@@ -5,7 +5,7 @@ import { isFrontSheet } from "../document/front-sheets.ts";
 import { EDC_LOGO_SVG } from "../document/print-logo-svg.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { figureSvg } from "./figures.ts";
-import { coverFieldOf, legendBlockOf } from "../document/page-sources.ts";
+import { coverFieldOf, legendBlockOf, legendLists, type LegendLists } from "../document/page-sources.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 
 /**
@@ -54,6 +54,7 @@ function itemSvg(item: FrontItem): string {
 function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[]): string {
   if (sheet.kind !== "cover" && sheet.kind !== "legend") return "";
   const taken = new Set<string>();
+  let lists: LegendLists | null = null;
   return items
     .map((item) => {
       if (item.kind !== "text") return "";
@@ -66,7 +67,8 @@ function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[])
         const field = coverFieldOf(doc, sheet, item.text);
         return field ? box(left - 0.05, w, `data-open-field="${esc(field)}"`, `${item.text}: double-click to change it`) : "";
       }
-      const blockId = legendBlockOf(doc, item.text, taken);
+      lists ??= legendLists(doc);
+      const blockId = legendBlockOf(doc, item.text, taken, lists);
       if (!blockId) return "";
       taken.add(blockId);
       // The row's symbol sits to the left of its name.

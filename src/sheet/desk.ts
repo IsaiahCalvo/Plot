@@ -646,6 +646,8 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
 }
 
 type DeskLive = { sheet: Sheet; document: PlotDocument | undefined };
+/** The page's fonts landed once: a new desk need not wait on `document.fonts.ready` again. */
+let fontsLanded = false;
 let currentLive: DeskLive | null = null;
 /** The bound desk's own Sheet/Viewport switch; null until a desk is bound. */
 let modeSwitch: ((focus: DeskFocus) => boolean) | null = null;
@@ -1460,8 +1462,11 @@ export function bindDesk(input: {
   // hands the second half of a double-click a desk that has moved under it.
   startCamera();
   // Tag widths are measured in Geist; measure again once the font has landed.
-  if (typeof document !== "undefined" && document.fonts) {
+  // Reading `fonts.ready` lays out the page's styles (7 ms on a plan Sheet), so
+  // once the fonts have landed it is read only while a face is loading again.
+  if (typeof document !== "undefined" && document.fonts && (!fontsLanded || document.fonts.status === "loading")) {
     void document.fonts.ready.then(() => {
+      fontsLanded = true;
       if (desk.isConnected) {
         if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
       }

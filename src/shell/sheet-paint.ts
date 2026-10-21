@@ -30,8 +30,24 @@ type Tag = { readonly name: string; readonly attrs: string; text: string; hasChi
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const TOKEN = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)/g;
 
+/**
+ * The last few skeletons read, by their markup: one paint reads the last
+ * skeleton and the new one two or three times over (chromeEdits, caughtUp,
+ * applyChromeEdits), 3 to 5 ms a read on the Sample School (2026-10-21).
+ */
+const tagsRead = new Map<string, readonly Tag[] | null>();
+
 /** Every start tag in order, with the text directly inside it. Null on markup it does not follow. */
-function tags(html: string): Tag[] | null {
+function tags(html: string): readonly Tag[] | null {
+  const hit = tagsRead.get(html);
+  if (hit !== undefined) return hit;
+  const read = readTags(html);
+  tagsRead.set(html, read);
+  if (tagsRead.size > 4) tagsRead.delete(tagsRead.keys().next().value!);
+  return read;
+}
+
+function readTags(html: string): Tag[] | null {
   const out: Tag[] = [];
   const open: Tag[] = [];
   for (const match of html.matchAll(TOKEN)) {
@@ -78,7 +94,7 @@ export function chromeShapeDiff(before: string, after: string): string {
   const a = tags(before);
   const b = tags(after);
   if (!a || !b) return "markup it cannot follow";
-  const at = (list: Tag[], i: number): string => list.slice(Math.max(0, i - 2), i + 2).map((tag) => `<${tag.name}${tag.attrs.slice(0, 70)}>`).join(" ");
+  const at = (list: readonly Tag[], i: number): string => list.slice(Math.max(0, i - 2), i + 2).map((tag) => `<${tag.name}${tag.attrs.slice(0, 70)}>`).join(" ");
   for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
     if (a[i]!.name !== b[i]!.name) return `tag ${i}: ${at(a, i)} -> ${at(b, i)}`;
     if (a[i]!.text !== b[i]!.text && (a[i]!.hasChildren || b[i]!.hasChildren)) return `words in a parent at ${i}: ${at(a, i)}`;
@@ -153,6 +169,34 @@ export function applyChromeEdits(app: Element, skeleton: string, edits: readonly
   return true;
 }
 
+/**
+ * True when each edit only brings the skeleton up to what is on screen already:
+ * every attribute it changes the live node has now, or is one of `allowed`.
+ * The rail opens and closes the left panel in place (bind-chrome.ts), so the
+ * next paint's skeleton differs from the last in the frame's `is-left-open`,
+ * a rail button's `aria-pressed` and a pane's `hidden`, though nothing on
+ * screen does: that rebuilt the app on the first Library card after opening
+ * the Stencil (300 ms, 2026-10-21). Writing such edits changes nothing a
+ * listener could have read.
+ */
+export function caughtUp(app: Element, before: string, edits: readonly ChromeEdit[], allowed: ReadonlySet<string>): boolean {
+  const all = tags(before);
+  const live = chromeElements(app);
+  if (!all || all.length !== live.length) return false;
+  const scratch = app.ownerDocument.createElement("textarea");
+  const norm = (name: string, value: string | null | undefined): string | null => (value == null ? null : name === "class" ? value.split(/\s+/).filter(Boolean).sort().join(" ") : value);
+  return edits.every((edit) => {
+    if (edit.text) return false;
+    if (edit.attrs === undefined) return true;
+    const el = live[edit.index]!;
+    if (el.localName.toLowerCase() !== all[edit.index]!.name) return false;
+    const was = attrMap(all[edit.index]!.attrs, scratch);
+    const now = attrMap(edit.attrs, scratch);
+    const names = new Set([...was.keys(), ...now.keys()]);
+    return [...names].every((name) => norm(name, was.get(name)) === norm(name, now.get(name)) || allowed.has(name) || norm(name, now.get(name)) === norm(name, el.getAttribute(name)));
+  });
+}
+
 const STRIP_OPEN = '<div class="title-strip ';
 
 /** The desk's skeleton with the title strip's inside cut out, and that inside. Null unless there is exactly one strip. */
@@ -217,7 +261,7 @@ export function applyStripEdits(strip: Element, before: string, edits: readonly 
  * slot holds (the dock, Search, a placing bar) for the CSS; nothing reads it
  * at bind time, so Search and an armed Library card patch (2026-10-21).
  */
-const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key", "data-slot-shows"]);
+export const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key", "data-slot-shows"]);
 
 /** True when every edit changes only words, so no listener bound to the old node can have read anything stale. */
 export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean {

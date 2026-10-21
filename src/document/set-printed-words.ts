@@ -12,19 +12,62 @@ import type { Sheet } from "./sheet.ts";
  */
 export function setPrintedWords(host: object): readonly string[] {
   const values = printedInputs(host);
-  if (last && last.values.length === values.length && last.values.every((value, i) => value === values[i])) return last.words;
-  const sections = (host as { sections?: readonly { sheets: readonly Sheet[] }[] }).sections ?? [];
+  if (last && sameValues(last.values, values)) return last.words;
+  const part = partOf(values);
   const words: string[] = [];
-  for (const sheet of sections.flatMap((section) => section.sheets)) {
-    if (isFrontSheet(sheet)) continue;
-    const ops = madeContentOps(host as PrintDocument, sheet);
-    if (ops) words.push(...shownStrings(ops));
-  }
+  for (const sheet of drawnSheets(host)) words.push(...wordsOf(host, sheet, part));
   last = { values, words };
+  partial = null;
   return words;
 }
 
 let last: { values: readonly unknown[]; words: readonly string[] } | null = null;
+
+/** Pages drawn ahead in idle time, for the job as it stands (`warmSetPrintedWords`). */
+let partial: { values: readonly unknown[]; done: Map<Sheet, readonly string[]> } | null = null;
+
+function sameValues(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+function partOf(values: readonly unknown[]): Map<Sheet, readonly string[]> {
+  if (!partial || !sameValues(partial.values, values)) partial = { values, done: new Map() };
+  return partial.done;
+}
+
+function drawnSheets(host: object): Sheet[] {
+  const sections = (host as { sections?: readonly { sheets: readonly Sheet[] }[] }).sections ?? [];
+  return sections.flatMap((section) => section.sheets).filter((sheet) => !isFrontSheet(sheet));
+}
+
+function wordsOf(host: object, sheet: Sheet, part: Map<Sheet, readonly string[]>): readonly string[] {
+  let words = part.get(sheet);
+  if (!words) {
+    const ops = madeContentOps(host as PrintDocument, sheet);
+    words = ops ? shownStrings(ops) : [];
+    part.set(sheet, words);
+  }
+  return words;
+}
+
+/**
+ * Draw the set's pages a few at a time while Plot is idle, so the first visit
+ * to the Legend or the Abbreviations does not draw them all at once (500 ms on
+ * A02 in the Sample School, 2026-10-21). `more()` says whether there is time
+ * for another page. True once every page is drawn for the job as it stands.
+ */
+export function warmSetPrintedWords(host: object, more: () => boolean): boolean {
+  const values = printedInputs(host);
+  if (last && sameValues(last.values, values)) return true;
+  const part = partOf(values);
+  for (const sheet of drawnSheets(host)) {
+    if (part.has(sheet)) continue;
+    if (!more()) return false;
+    wordsOf(host, sheet, part);
+  }
+  setPrintedWords(host);
+  return true;
+}
 
 /**
  * What the drawn pages are made from: the job's parts, less the pick, the

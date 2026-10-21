@@ -289,12 +289,23 @@ export function coverFieldOf(doc: PlotDocument, sheet: Sheet, text: string): str
 }
 
 /** The Legend symbol row a printed name stands for (the first match only: Abbreviations repeat the words). */
-export function legendBlockOf(doc: PlotDocument, text: string, taken: ReadonlySet<string>): string | null {
+export function legendBlockOf(doc: PlotDocument, text: string, taken: ReadonlySet<string>, lists: LegendLists = legendLists(doc)): string | null {
   const words = text.trim();
-  const row = legendRows(doc).find((item) => !item.hidden && !taken.has(item.blockId) && (item.name === words || `${item.code} ${item.name}` === words));
+  const row = lists.rows.find((item) => !item.hidden && !taken.has(item.blockId) && (item.name === words || `${item.code} ${item.name}` === words));
   if (row) return row.blockId;
   // A row prints its symbol's words when they differ from the Block's name ("Fixed camera, interior (CD53)").
-  return legendSymbolRows(doc).rows.find((item) => !taken.has(item.blockId) && item.name === words)?.blockId ?? null;
+  return lists.symbolRows.find((item) => !taken.has(item.blockId) && item.name === words)?.blockId ?? null;
+}
+
+export type LegendLists = { readonly rows: ReturnType<typeof legendRows>; readonly symbolRows: ReturnType<typeof legendSymbolRows>["rows"] };
+
+/**
+ * The two lists `legendBlockOf` searches. A Legend page asks once per printed
+ * line, so it reads them once and hands them in: built per line, they cost
+ * 240 ms on the first visit to A02 (2026-10-21).
+ */
+export function legendLists(doc: PlotDocument): LegendLists {
+  return { rows: legendRows(doc), symbolRows: legendSymbolRows(doc).rows };
 }
 
 /** One printed schedule row, Viewport inches, the Device it reads first, every Device behind it, and its number in the table (1 up). */

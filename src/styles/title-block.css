@@ -92,9 +92,12 @@
   z-index: 1;
 }
 
-.tb-inner:has(> .tb-lines) .tb-main,
-.tb-inner:has(> .tb-lines) .tb-main *,
-.tb-inner:has(> .tb-lines) .tb-brand {
+/* A class, not `.tb-inner:has(> .tb-lines)`: a :has() before a universal
+   `*` was tested on every element of the page on each style pass, 30 to 50 ms
+   of each Sheet switch (scripts/perf/has-bench.mjs, 2026-10-21). */
+.tb-inner.has-lines .tb-main,
+.tb-inner.has-lines .tb-main *,
+.tb-inner.has-lines .tb-brand {
   border-color: transparent;
 }
 

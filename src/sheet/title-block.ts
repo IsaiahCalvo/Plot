@@ -76,7 +76,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
   const { sheet, document } = input;
   const tb = sheet.titleBlock;
   return `
-    <div class="tb-inner">
+    <div class="tb-inner has-lines">
       <div class="tb-main">
         <div class="tb-meta">
           <div class="systems">

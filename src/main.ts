@@ -19,6 +19,7 @@ import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
 import { giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
+import { warmSetPrintedWords } from "./document/set-printed-words.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -115,7 +116,7 @@ import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boo
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
-import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
+import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
@@ -856,6 +857,110 @@ function menuPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   return true;
 }
 
+/**
+ * The chrome's skeleton changed only where the screen already shows the change
+ * (the rail opened a panel in place; sheet-paint.ts `caughtUp`), plus words:
+ * write it and patch the slots. False, with nothing written, sends the caller on.
+ */
+function catchUpPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  if (before.focus !== state.focus || before.sheetId !== state.selectedSheetId) return false;
+  const was = splitDesk(before.skeleton);
+  const now = splitDesk(paint.skeleton);
+  if (!was || !now || was.desk !== now.desk) return false;
+  const edits = chromeEdits(was.chrome, now.chrome);
+  if (!edits || !caughtUp(app, was.chrome, edits, WORD_ATTRS)) return false;
+  if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  lastPaint = { ...before, skeleton: paint.skeleton, key };
+  if (!patchPaint(app, paint)) {
+    lastPaint = null;
+    return false;
+  }
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  return true;
+}
+
+/** bindKey's slot for the open Schedule. */
+const SCHEDULE_KEY_SLOT = 13;
+
+function onlyScheduleDiffers(before: string, after: string): boolean {
+  if (before === after) return false;
+  const a = JSON.parse(before) as unknown[];
+  const b = JSON.parse(after) as unknown[];
+  return a.length === b.length && a.every((value, index) => index === SCHEDULE_KEY_SLOT || JSON.stringify(value) === JSON.stringify(b[index]));
+}
+
+const DOCK_OPEN = '<aside class="schedule-dock">';
+
+/** A paint's markup with the Schedule dock and the app's `has-schedule` cut out, and the dock. Null on markup it does not follow. */
+function cutScheduleDock(html: string): { rest: string; dock: string } | null {
+  const at = html.indexOf(DOCK_OPEN);
+  let rest = html;
+  let dock = "";
+  if (at >= 0) {
+    const end = html.indexOf("</aside>", at);
+    if (end < 0 || html.indexOf("<aside", at + 1) < end && html.indexOf("<aside", at + 1) >= 0) return null;
+    dock = html.slice(at, end + "</aside>".length);
+    rest = html.slice(0, at) + html.slice(end + "</aside>".length);
+  }
+  const app = rest.indexOf('<div class="app is-desk ');
+  const close = rest.indexOf(">", app);
+  if (app < 0 || close < 0) return null;
+  return { rest: rest.slice(0, app) + rest.slice(app, close).replace(" has-schedule", " ") + rest.slice(close), dock };
+}
+
+/**
+ * A Schedule opened, closed or switched for another: only the dock under the
+ * canvas and the app's `has-schedule` change, with the slots (the Schedules
+ * list's pressed card). The dock alone is built and bound again; the grid moves
+ * across as a full paint would carry it. A full paint rebuilt the app here:
+ * 280 to 490 ms each way (2026-10-21). False, before anything is written when
+ * it can tell, sends the caller on.
+ */
+function schedulePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  if (before.focus !== state.focus || before.sheetId !== state.selectedSheetId || !bindScheduleDockNow) return false;
+  const was = cutScheduleDock(before.skeleton);
+  const now = cutScheduleDock(paint.skeleton);
+  if (!was || !now) return false;
+  // The rest may differ only where the screen shows it already (a panel the rail opened).
+  const wasSplit = splitDesk(was.rest);
+  const nowSplit = splitDesk(now.rest);
+  if (!wasSplit || !nowSplit || wasSplit.desk !== nowSplit.desk) return false;
+  const edits = was.rest === now.rest ? [] : chromeEdits(wasSplit.chrome, nowSplit.chrome);
+  if (!edits) return false;
+  const root = app.querySelector<HTMLElement>(":scope > .app");
+  const frame = root?.querySelector<HTMLElement>(":scope > [data-app-frame]");
+  const old = root?.querySelector<HTMLElement>(":scope > .schedule-dock") ?? null;
+  if (!root || !frame || Boolean(old) !== Boolean(was.dock)) return false;
+  const filled = now.dock ? cutScheduleDock(fillSlots(paint))?.dock ?? null : "";
+  if (filled === null) return false;
+  const inDock = new Set(splitSlots(filled).slots.keys());
+  const names = changedSlots(before.slots, paint.slots).filter((name) => !inDock.has(name));
+  lastPaint = null;
+  stashScheduleGrid();
+  old?.remove();
+  root.classList.toggle("has-schedule", Boolean(now.dock));
+  // With the old dock out, the chrome on screen is the cut skeleton's (a full paint follows a miss).
+  if (edits.length > 0 && (!caughtUp(app, wasSplit.chrome, edits, WORD_ATTRS) || !applyChromeEdits(app, wasSplit.chrome, edits))) return false;
+  if (filled) frame.insertAdjacentHTML("afterend", filled);
+  if (!patchSlots(app, paint.slots, names)) return false;
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  const dock = root.querySelector<HTMLElement>(":scope > .schedule-dock");
+  if (dock) bindScheduleDockNow(dock);
+  mountScheduleGrid({
+    slot: dock?.querySelector<HTMLElement>("[data-schedule-grid-slot]") ?? null,
+    document: state.document,
+    kind: state.document?.scheduleView ?? null,
+    handlers: scheduleGridHandlers,
+  });
+  placeFlyouts();
+  return true;
+}
+
+/** The Schedule dock's half of `bind()`, kept so opening a Schedule can bind the dock alone. */
+let bindScheduleDockNow: ((dock: HTMLElement) => void) | null = null;
+
 let paintSerial = 0;
 /** Why the last mode flip could not patch, for `__plotPaintWhy`. */
 let modePaintMiss = "";
@@ -964,6 +1069,31 @@ function render(): void {
     restoreScroll();
   }
   markNotesSettling();
+  warmWhenIdle();
+}
+
+/**
+ * While he is not doing anything, draw the set's pages ahead, a few at a time,
+ * for the words the Legend and the Abbreviations read (set-printed-words.ts).
+ * The first visit to A02 drew them all in one go: half a second (2026-10-21).
+ */
+let idleWarm = 0;
+let idleWarmWait = 0;
+function warmWhenIdle(): void {
+  const idle = (globalThis as { requestIdleCallback?: (run: (deadline: { timeRemaining(): number }) => void) => number }).requestIdleCallback;
+  if (!idle) return;
+  // Only after a pause: while he is working, each edit would draw them all again.
+  window.clearTimeout(idleWarmWait);
+  idleWarmWait = window.setTimeout(() => warmSoon(idle), 1200);
+}
+function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) => number): void {
+  if (idleWarm) return;
+  idleWarm = idle((deadline) => {
+    idleWarm = 0;
+    const doc = state.document;
+    if (!doc || gestureLive) return;
+    if (!warmSetPrintedWords(doc, () => deadline.timeRemaining() > 4)) warmSoon(idle);
+  });
 }
 
 /** One paint of `#app`: a patch when it can, else a full paint. */
@@ -993,6 +1123,10 @@ function paintInto(app: HTMLElement): void {
     return;
   }
   modePaintMiss = "";
+  if (lastPaint && lastPaint.key === key && lastPaint.skeleton !== paint.skeleton && catchUpPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && (lastPaint.key !== key || lastPaint.skeleton !== paint.skeleton) && state.tool === "select" && modePaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
@@ -1000,6 +1134,10 @@ function paintInto(app: HTMLElement): void {
   // Another Sheet, another tool or another pen: the chrome keeps its nodes and
   // only the desk is built and bound again. Arming a tool used to rebuild the
   // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && onlyScheduleDiffers(lastPaint.key, key) && schedulePaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && onlyMenuDiffers(lastPaint.key, key) && menuPaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
@@ -1137,15 +1275,18 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   // The desk's own slots come with it; the chrome's changed slots are patched.
   const deskSlots = new Set(splitSlots(filled.desk).slots.keys());
   const names = changedSlots(before.slots, paint.slots).filter((name) => !deskSlots.has(name));
+  lastPaint = null;
+  // The chrome's slots first, while the old desk is still laid out: the right
+  // panel's settle reads its height before and after, and after the new desk
+  // went in each read laid the whole new desk out (10 to 30 ms a switch).
+  // The desk binds the Layers list itself, so its slot binder is skipped here.
+  if (!patchSlots(app, paint.slots, names, { skipDeskBinders: true })) return false;
   stashUnderlayGraphic(app);
   const keepMenusStill = holdOpenMenus(app);
   region.innerHTML = filled.desk;
   keepMenusStill();
   adoptDeviceLayer(app);
   clearDirtySlots();
-  lastPaint = null;
-  // The desk binds the Layers list itself, so its slot binder is skipped here.
-  if (!patchSlots(app, paint.slots, names, { skipDeskBinders: true })) return false;
   lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
   bindDeskScope(stack, bindAgain);
   bindAppFrame();
@@ -2116,6 +2257,7 @@ function bind(): void {
       onCustomEdit: (action: GridEditAction) => void commitTableActions([action]),
     };
     bindScheduleView(scheduleViewInput);
+    bindScheduleDockNow = (dock) => bindScheduleView({ ...scheduleViewInput, root: dock });
     // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
     onSlotPatched("schedules-list", (root) => bindScheduleView({ ...scheduleViewInput, root }));
   }
