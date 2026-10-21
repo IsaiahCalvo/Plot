@@ -106,6 +106,8 @@ export interface Table {
   readonly foot?: string;
   /** Per row, the Device a double-click on it opens ("device:<id>") and the words its hint says. */
   readonly rowRefs?: readonly ({ readonly ref: string; readonly label: string; readonly shows?: readonly string[] } | null)[];
+  /** With no row refs, the table a double-click on it opens ("table:<schedule kind>"). */
+  readonly tableRef?: string;
 }
 
 /** Schneider's schedule rows measure 11.25 pt; Plot's 8.5 pt words need 11.5 pt. */
@@ -171,6 +173,7 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
     cx += w;
     ink.line(cx, start, cx, top, GRID.inner);
   }
+  if (table.tableRef && !table.rowRefs) ink.hit(x, y, total, top - y, table.tableRef, table.title);
   if (table.foot) top = ink.para(x, top + 0.04, table.foot, Math.max(total, 4), PT.small) + 0.08;
   return top;
 }

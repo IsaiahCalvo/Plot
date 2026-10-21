@@ -123,8 +123,8 @@ export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Tabl
   // rather than printing an empty header row (bughunt 4).
   const distribution = distributionRows(builds, detail);
   return [
-    { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: boardRows(builds, detail) },
-    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supplyRows(builds, detail), foot: "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." },
-    ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution }] : []),
+    { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: boardRows(builds, detail), tableRef: "table:board" },
+    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supplyRows(builds, detail), foot: "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes.", tableRef: "table:board" },
+    ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution, tableRef: "table:board" }] : []),
   ];
 }

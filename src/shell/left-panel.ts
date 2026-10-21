@@ -18,6 +18,7 @@ import { renderClosetsPaneHtml } from "../sheet/closets-pane.ts";
 import { saveState } from "./contracts.ts";
 import { renderLinksListHtml } from "../sheet/links-panel.ts";
 import { leftPanelResizeHtml } from "./panel-resize.ts";
+import { paneCloseHtml } from "./pane-close.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -161,7 +162,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   lastInput = input;
   const open = chromeState().leftPanel;
   const head = (title: string, extra = ""): string =>
-    `<div class="panel-head"><h2>${escapeAttr(title)}</h2><span class="grow"></span>${extra}</div>`;
+    `<div class="panel-head"><h2>${escapeAttr(title)}</h2><span class="grow"></span>${extra}${paneCloseHtml()}</div>`;
   const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const addSheet = firstTitled

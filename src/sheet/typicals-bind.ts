@@ -10,6 +10,7 @@ import { editHost } from "./edit-spec.ts";
 import { currentLibrary, loadLibrary, onLibraryChange, saveToLibrary } from "./typicals-library-client.ts";
 import { typicalsPaneState } from "./typicals-pane.ts";
 import { bindTypicalsEvents } from "./typicals-bind-events.ts";
+import { revealShown } from "./schedule-link.ts";
 
 /**
  * The Typicals panel's wiring, delegated once on the document so a repaint
@@ -222,6 +223,75 @@ function commitHeight(field: HTMLInputElement | HTMLTextAreaElement, was: string
   sendFrom(field, action, setHeightDone(action), step);
 }
 
+/** Where the list was scrolled when a Typical opened over it; All Typicals goes back there. */
+let listScroll = 0;
+
+function paneBody(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-left-pane="typicals"] .pane-body');
+}
+
+/**
+ * The open Typical's column on its detail Sheet wears the pick outline while
+ * its form is up, so the form and the drawing read as one thing, as a picked
+ * shape and its Shape Data do in Visio. Only while the Typicals pane shows.
+ */
+function markOpenOnSheet(): void {
+  let style = document.querySelector<HTMLStyleElement>("style[data-ty-open-mark]");
+  if (!style) {
+    style = document.createElement("style");
+    style.dataset.tyOpenMark = "";
+    document.head.append(style);
+  }
+  const id = typicalsPaneState.openId;
+  style.textContent = id
+    ? `[data-app-frame][data-open-pane="typicals"] .detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"] { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`
+    : "";
+}
+
+/** Put the pane at a scroll before the frame shows, and again after any paint that keeps the old one. */
+function scrollPaneTo(top: number): void {
+  const set = (): void => {
+    const body = paneBody();
+    if (body) body.scrollTop = top;
+  };
+  set();
+  requestAnimationFrame(set);
+}
+
+/**
+ * One Typical in the pane, alone and from its top. The keyboard lands on its
+ * name, not in the Code box: a double-click that opened with a caret in a
+ * field read as "type here" (Isaiah, 2026-10-21).
+ */
+export function showTypical(id: string): void {
+  beginTypical(id);
+  openLeftPanel("typicals");
+  repaintApp.peek()?.();
+  settleTypical();
+  requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor-title]")?.focus({ preventScroll: true }));
+}
+
+/** A Typical about to open in the pane (Add and library copy repaint through their own action). */
+export function beginTypical(id: string): void {
+  if (typicalsPaneState.openId === null) listScroll = paneBody()?.scrollTop ?? 0;
+  typicalsPaneState.openId = id;
+}
+
+/** After the paint that opened or shut a Typical: the sheet outline, and the pane's scroll (top, or the list's). */
+export function settleTypical(): void {
+  markOpenOnSheet();
+  scrollPaneTo(typicalsPaneState.openId === null ? listScroll : 0);
+}
+
+/** Back to the list where he left it, with the keyboard on the row he opened. */
+export function showTypicalList(): void {
+  const id = typicalsPaneState.openId;
+  typicalsPaneState.openId = null;
+  repaintApp.peek()?.();
+  settleTypical();
+  if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-ty-open="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
+}
+
 let bound = false;
 
 /** Called once from main.ts: every Typicals panel field and button, delegated. */
@@ -231,10 +301,10 @@ export function bindTypicalsPanel(): void {
   void loadLibrary();
   onLibraryChange(() => repaintApp.peek()?.());
   window.addEventListener("plot:open-typical", (event) => {
-    typicalsPaneState.openId = String((event as CustomEvent).detail ?? "");
-    openLeftPanel("typicals");
-    repaintApp.peek()?.();
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor] [data-ty-key]")?.focus());
+    const id = String((event as CustomEvent).detail ?? "");
+    showTypical(id);
+    // The pane opening can cover the detail he double-clicked: slide it back into the clear.
+    requestAnimationFrame(() => revealShown(`.detail-sheet [data-open-typical="${CSS.escape(id)}"]`, "smooth"));
   });
   bindTypicalsEvents();
 }

@@ -14,7 +14,7 @@ export type IconName =
   | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
-  | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
+  | "search" | "chev" | "chevs" | "chevLeft" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
   | LayerIconName
@@ -103,6 +103,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Lucide arrow-down-up: the Projects page's sort pick, as Rayon's home has (UI audit 25).
   sort: `<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>`,
   chev: `<path d="m6 9 6 6 6-6"/>`,
+  // Lucide chevron-left: back out of a pane's inner page.
+  chevLeft: `<path d="m15 18-6-6 6-6"/>`,
   chevs: `<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>`,
   plus: `<path d="M5 12h14"/><path d="M12 5v14"/>`,
   minus: `<path d="M5 12h14"/>`,

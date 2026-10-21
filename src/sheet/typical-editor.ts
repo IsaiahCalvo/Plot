@@ -9,7 +9,9 @@ import { typicalMovesHtml } from "./mounting-heights-pane.ts";
 
 /**
  * The open Typical's form in the Typicals panel, on the right panel's 28 px
- * rows: code, title, drawing (picture or another firm's detail), keyed parts,
+ * rows. It takes the pane alone, with All Typicals at the top to go back, as
+ * Visio's Shape Data window shows only the picked shape: under the list it
+ * opened out of sight at the pane's foot (Isaiah, 2026-10-21). It holds code, title, drawing (picture or another firm's detail), keyed parts,
  * operation, notes, default cable and label rule, pin, and which Blocks give
  * it by default. Fields carry `data-ty-key` so focus comes back after a save.
  */
@@ -143,8 +145,8 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
   const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
   const cable = cableSpecText(typical.defaultCable, document.cableTypes);
   return `<section class="ty-editor" data-ty-editor="${esc(typical.id)}" aria-label="${esc(`Edit ${typicalCode(typical)}`)}">
-      <div class="ty-editor-head"><h3 class="num">${esc(typicalHeading(typical))}</h3>
-        <button type="button" class="p-btn is-icon" data-ty-close aria-label="Close ${esc(typicalCode(typical))}">${icon("x", 16)}</button></div>
+      <button type="button" class="ty-back" data-ty-close data-pane-back aria-label="Back to all Typicals">${icon("chevLeft", 14)}All Typicals</button>
+      <div class="ty-editor-head"><h3 class="num" tabindex="-1" data-ty-editor-title>${esc(typicalHeading(typical))}</h3></div>
       ${row("Code", code)}
       ${row("", `<button type="button" class="pp-btn pp-btn-inline" data-ty-renumber="${esc(typical.family)}" ${edit ? "" : "disabled"} title="Number ${esc(typical.family)} Typicals 1, 2, 3 with no gaps">Close gaps in ${esc(typical.family)}</button>`)}
       ${row("Title", field("title", typical.title, "Title", edit, `placeholder="${esc(info.titleWord)}"`))}

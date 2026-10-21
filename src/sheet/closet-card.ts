@@ -4,6 +4,7 @@ import { closetsOf } from "../document/wall-fields/closets.ts";
 import { closetGear } from "../document/wall-fields/gear.ts";
 import { esc, sheetHost } from "./sheet-manage.ts";
 import { floatBeside } from "../shell/float.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { bindEquipment, equipmentHtml } from "./closet-equipment.ts";
 import { choiceResetActions, closetChoiceOf, plotChoice, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
 import { CHOICE_WORDS } from "../document/wall-fields/gear-words.ts";
@@ -54,7 +55,7 @@ function cardHtml(key: string): string | null {
     ? `<p class="closet-card-sub">Check these:</p><ul class="closet-card-checks">${gear.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`
     : `<p class="closet-card-sub">Nothing to check.</p>`;
   return `
-    <p class="popover-head">${esc(closet.name)}</p>
+    <p class="popover-head" tabindex="-1" data-closet-head>${esc(closet.name)}</p>
     <p class="closet-card-sub">${floorText(closet.floor)}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
     ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
     ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}`))}
@@ -155,7 +156,10 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
     close();
   };
   const close = (): void => {
+    // The keyboard goes back to the Sheet it came from, not to the page.
+    const had = card.contains(document.activeElement);
     holder.remove();
+    if (had) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
     closeOpen = null;
     window.removeEventListener("pointerdown", away, true);
   };
@@ -167,5 +171,6 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
     if (event.key === "Escape") { event.preventDefault(); close(); }
   });
   bind();
-  card.querySelector<HTMLSelectElement>("[data-closet-wall]")?.focus({ preventScroll: true });
+  // The keyboard lands on the card, not in its first box: a ring on Wall read as a change he had not made.
+  card.querySelector<HTMLElement>("[data-closet-head]")?.focus({ preventScroll: true });
 }

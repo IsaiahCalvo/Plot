@@ -11,6 +11,10 @@ import {
   openTypical,
   saveToLibrary,
   say,
+  beginTypical,
+  settleTypical,
+  showTypical,
+  showTypicalList,
   send,
   showError,
   typicalsDocument,
@@ -33,26 +37,17 @@ function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
-function repaintThenFocus(selector: string): void {
-  repaintApp.peek()?.();
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
-}
-
 function onClick(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null;
   if (!target || !inPane(target)) return;
   const hit = (selector: string): HTMLElement | null => target.closest<HTMLElement>(selector);
   const open = hit("[data-ty-open]");
   if (open) {
-    const id = open.dataset.tyOpen ?? null;
-    typicalsPaneState.openId = typicalsPaneState.openId === id ? null : id;
-    repaintThenFocus(`[data-ty-open="${CSS.escape(id ?? "")}"]`);
+    showTypical(open.dataset.tyOpen ?? "");
     return;
   }
   if (hit("[data-ty-close]")) {
-    const id = typicalsPaneState.openId;
-    typicalsPaneState.openId = null;
-    repaintThenFocus(`[data-ty-open="${CSS.escape(id ?? "")}"]`);
+    showTypicalList();
     return;
   }
   if (hit("[data-ty-heights-open]")) {
@@ -78,8 +73,10 @@ function onClick(event: MouseEvent): void {
   if (hit("[data-ty-add]")) {
     const kind = (document.querySelector<HTMLSelectElement>("[data-ty-new-kind]")?.value ?? "door") as TypicalKind;
     const id = newId("typical");
-    typicalsPaneState.openId = id;
+    beginTypical(id);
     const refused = send({ type: "addTypical", kind, id }, "Typical added");
+    if (refused) typicalsPaneState.openId = null;
+    settleTypical();
     if (refused) say(refused);
     requestAnimationFrame(() => focusKey("subtitle"));
     return;
@@ -90,10 +87,12 @@ function onClick(event: MouseEvent): void {
     const source = library.typicals.find((item) => libraryIdOf(item) === copy.dataset.tyCopy);
     if (!source) return;
     const id = newId("typical");
-    typicalsPaneState.openId = id;
+    beginTypical(id);
     const refused = send({ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, id }, "Typical copied into this job");
+    if (refused) typicalsPaneState.openId = null;
+    settleTypical();
     if (refused) say(refused);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-ty-open="${CSS.escape(id)}"]`)?.focus());
+    else requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor-title]")?.focus({ preventScroll: true }));
     return;
   }
   const renumber = hit("[data-ty-renumber]");
@@ -177,7 +176,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
   if (remove) {
     const refused = send({ type: "deleteTypical", typicalId }, typicalDeletedWords(typicalsDocument(), typical));
     if (refused) showError(remove, refused);
-    else typicalsPaneState.openId = null;
+    else showTypicalList();
   }
 }
 

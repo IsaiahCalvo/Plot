@@ -117,5 +117,8 @@ export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: numbe
   for (const x of xs.slice(1, -1)) ink.line(x, top, x, y, GRID.inner);
   ink.rect(x0, top, total, y - top, GRID.outer);
   if (rows.length === 0) ink.text(x0, y + 0.25, "No enclosures yet. Place an ACP on a floor plan.", BODY_PT);
-  return { width: w, height: h, prims: ink.prims, face: FACE };
+  // The title and table, one double-click target that opens the Enclosure table (the one double-click rule).
+  const titleTop = SCHEDULE_TITLE_BASELINE_IN11 - 0.2;
+  const hits = [{ x: x0, y: titleTop, w: total, h: y - titleTop, ref: "table:enclosure", label: "Enclosure Schedule" }];
+  return { width: w, height: h, prims: ink.prims, face: FACE, hits };
 }

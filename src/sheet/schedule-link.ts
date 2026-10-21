@@ -137,7 +137,7 @@ export function revealDevice(deviceOrRef: string): boolean {
  * matches (a riser group, a wall box, a panel row Show on outlined), brought
  * into the clear and pulsed once.
  */
-export function revealShown(selector: string): boolean {
+export function revealShown(selector: string, behavior: ScrollBehavior = "auto"): boolean {
   const desk = document.querySelector<HTMLElement>("[data-desk]");
   const mark = selector ? desk?.querySelector<SVGGraphicsElement | HTMLElement>(selector) : null;
   if (!desk || !mark) {
@@ -150,7 +150,7 @@ export function revealShown(selector: string): boolean {
   const pad = 32;
   const inside = cx > free.left + pad && cx < free.right - pad && cy > free.top + pad && cy < free.bottom - pad;
   if (!inside) {
-    desk.scrollBy({ left: cx - (free.left + free.right) / 2, top: cy - (free.top + free.bottom) / 2, behavior: "auto" });
+    desk.scrollBy({ left: cx - (free.left + free.right) / 2, top: cy - (free.top + free.bottom) / 2, behavior });
   }
   mark.classList.remove("is-found");
   void (mark as HTMLElement).getBoundingClientRect();
