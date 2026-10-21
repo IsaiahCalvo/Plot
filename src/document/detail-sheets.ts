@@ -9,7 +9,7 @@ import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
-import { artReady } from "./typical-gen/art.ts";
+import { artGeneration, artReady } from "./typical-gen/art.ts";
 import { detailSheetScale, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
@@ -242,7 +242,8 @@ export function typicalSheetOf(host: Pick<DetailHost, "typicals" | "devices" | "
 let sheetIndexCache: { key: readonly unknown[]; index: Map<string, string> } | null = null;
 
 function detailSheetIndex(host: Pick<DetailHost, "typicals" | "devices" | "sections">): Map<string, string> {
-  const key = [host.sections, host.typicals, host.devices];
+  // The paging measures the art: an index made before it landed (the test site) put every door detail on L01.
+  const key = [host.sections, host.typicals, host.devices, artGeneration()];
   if (sheetIndexCache && sheetIndexCache.key.every((item, at) => item === key[at])) return sheetIndexCache.index;
   const index = new Map<string, string>();
   for (const section of host.sections) {

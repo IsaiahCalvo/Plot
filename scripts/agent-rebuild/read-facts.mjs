@@ -14,7 +14,11 @@ function titleBlock(page) {
   // The project's four lines share one left edge (their y, turned) in the middle of the strip.
   const project = turned.filter((line) => line.text.startsWith("Job Number:"))[0];
   const block = project ? turned.filter((line) => Math.abs(line.y - project.y) < 2 && line.x <= project.x) : [];
-  const title = turned.filter((line) => line.size > 9.5).sort((a, b) => b.x - a.x)[0];
+  // The Drawing Title starts on the project lines' left edge, right of them; it can shrink to 70% to fit
+  // its box (title-block-fit.ts), below the meta values' 7.88 pt, so its place finds it, not its size.
+  const title = project
+    ? turned.filter((line) => line.x > project.x + 1 && Math.abs(line.y - project.y) < 4).sort((a, b) => b.x - a.x)[0]
+    : turned.filter((line) => line.size > 9.5).sort((a, b) => b.x - a.x)[0];
   const status = turned.find((line) => line.text === "REVISION");
   return {
     systems: after("Systems Description")?.text,

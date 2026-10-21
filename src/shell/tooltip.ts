@@ -113,6 +113,11 @@ function onOver(event: PointerEvent): void {
   if (event.pointerType === "touch") {
     return;
   }
+  // No tip while a button is held: a Sheet row dragged up the list showed each row's name under it.
+  if (event.buttons !== 0) {
+    hideTooltip();
+    return;
+  }
   promoteTitle(event.target);
   const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
   if (from === target) {
