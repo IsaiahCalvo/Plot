@@ -71,7 +71,8 @@ function markFound(el: HTMLElement): void {
 function focusPanel(selector: string): void {
   let tries = 0;
   const go = (): void => {
-    const el = document.querySelector<HTMLElement>(`.pp-body ${selector}`);
+    // The rail's windows sit beside the panel's body, not in it (rail-more.ts).
+    const el = document.querySelector<HTMLElement>(`.pp-body ${selector}, [data-rail-window-pop] ${selector}, [data-rail-more-pop] ${selector}`);
     if (!el) {
       if ((tries += 1) < 20) window.setTimeout(go, 50);
       return;
@@ -143,7 +144,7 @@ export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Con
         showTitleField.peek()?.(context.sheet.id, go.field.slice(3));
         return;
       }
-      focusPanel(go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? ".fp-list [data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
+      focusPanel(go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? "[data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
       return;
   }
 }
