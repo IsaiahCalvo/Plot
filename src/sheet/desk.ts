@@ -1529,6 +1529,12 @@ export function bindDesk(input: {
     const detail = (event as CustomEvent<{ left?: number; right?: number; bottom?: number }>).detail ?? {};
     const was = deskInset;
     deskInset = { left: detail.left ?? 0, right: detail.right ?? 0, bottom: detail.bottom ?? 0 };
+    // Each paint that keeps the frame publishes it once more, unchanged: this desk
+    // was fitted to it already, and fitting again laid the whole Sheet out a
+    // second time (90 ms of a long schedule's Detach, 2026-10-21).
+    if (was.left === deskInset.left && was.right === deskInset.right && was.bottom === deskInset.bottom) {
+      return;
+    }
     // A phone drawer stands over the desk and goes again: the plan holds still
     // under it (critique 3, finding 4). Panels at the sides refit.
     const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
