@@ -219,3 +219,29 @@ export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean
     return [...names].every((name) => was.get(name) === now.get(name) || WORD_ATTRS.has(name));
   });
 }
+
+/** A class list read as its set of names, so `"a  b"` and `"a b"` match. */
+function sameAttrs(was: Map<string, string>, now: Map<string, string>, skip: string): boolean {
+  const names = new Set([...was.keys(), ...now.keys()]);
+  names.delete(skip);
+  const norm = (name: string, value: string | undefined) => (name === "class" && value !== undefined ? value.split(/\s+/).filter(Boolean).sort().join(" ") : value);
+  return [...names].every((name) => norm(name, was.get(name)) === norm(name, now.get(name)));
+}
+
+/**
+ * True when two skeletons of the desk differ only in the desk's own
+ * `data-tool`: arming a tool, so the nodes on screen can stay (main.ts toolPaint).
+ */
+export function onlyToolDiffers(before: string, after: string): boolean {
+  const a = tags(before);
+  const b = tags(after);
+  if (!a || !b || a.length !== b.length || typeof document === "undefined") return false;
+  const scratch = document.createElement("textarea");
+  return a.every((x, i) => {
+    const y = b[i]!;
+    if (x.name !== y.name || x.text.trim() !== y.text.trim()) return false;
+    if (x.attrs === y.attrs) return true;
+    const was = attrMap(x.attrs, scratch);
+    return sameAttrs(was, attrMap(y.attrs, scratch), was.has("data-desk") ? "data-tool" : "");
+  });
+}

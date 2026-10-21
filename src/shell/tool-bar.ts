@@ -10,6 +10,7 @@ import { renderCommandLineHtml } from "./command-line.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
 import { keyText } from "./keymap.ts";
 import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
+import { slot } from "./paint-slots.ts";
 
 export { paintCommandPrompt } from "./command-bar.ts";
 
@@ -166,9 +167,12 @@ export function renderToolBarHtml(input: {
   const body = line.open
     ? `<div class="dock-search-host">${renderCommandLineHtml()}${renderDockHtml(input)}</div>`
     : command || placing || renderDockHtml(input);
+  // The dock and the command stack that takes its place share a slot, so arming
+  // a tool swaps them in place instead of rebuilding the app (a 200 to 300 ms
+  // stall after each tool button, 2026-10-21).
   return `
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
-      ${body}
+      ${slot("dock", body)}
     </div>
     ${proxyActionsHtml(input.hasUnderlay)}`;
 }

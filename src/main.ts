@@ -114,7 +114,7 @@ import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boo
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
-import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
+import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyToolDiffers, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
@@ -948,6 +948,10 @@ function paintInto(app: HTMLElement): void {
   // Another Sheet, another tool or another pen: the chrome keeps its nodes and
   // only the desk is built and bound again. Arming a tool used to rebuild the
   // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && lastPaint.focus === state.focus && lastPaint.sheetId === state.selectedSheetId && onlyDeskInputsDiffer(lastPaint.key, key) && toolPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && lastPaint.focus === state.focus && onlyDeskInputsDiffer(lastPaint.key, key) && sheetPaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
@@ -1097,6 +1101,50 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   restoreDeviceFocus();
   followDerivedRooms();
   syncSheetStrip();
+  syncDeviceTabStop(app);
+  syncKeyPlace();
+  syncFramePick();
+  return true;
+}
+
+/**
+ * Another tool, construction or pen on the same Sheet: the desk's markup
+ * differs only in its `data-tool`, so nothing is built again. The chrome's
+ * attributes and words are written in place, the changed slots (the dock and
+ * the command stack, the right panel) are swapped, and the desk is bound again
+ * on the nodes it already has, since its gestures read the tool at bind time.
+ * A sheetPaint rebuilt the whole desk here: 150 to 250 ms after each tool
+ * button (2026-10-21). False, with nothing written, sends the caller on.
+ */
+function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const stack = app.querySelector<HTMLElement>(".desk-stack");
+  const bindAgain = rebindDesk?.stack === stack ? rebindDesk.run : null;
+  const desk = app.querySelector<HTMLElement>("[data-desk]");
+  const was = splitDesk(before.skeleton);
+  const now = splitDesk(paint.skeleton);
+  if (!bindAgain || !stack || !desk || !state.document || !selectedSheet() || !was || !now || !onlyToolDiffers(was.desk, now.desk)) return false;
+  const edits = chromeEdits(was.chrome, now.chrome);
+  if (!edits) return false;
+  const restorePanelFocus = keepPanelFocus();
+  const restoreNoteFocus = keepNoteFocus();
+  const restoreDeviceFocus = keepDeviceFocus();
+  clearPortaledPopovers();
+  if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  desk.dataset.tool = state.tool;
+  const names = changedSlots(before.slots, paint.slots);
+  const keepMenusStill = holdOpenMenus(app);
+  lastPaint = null;
+  if (!updateDeskLive(selectedSheet()!, state.document) || !patchSlots(app, paint.slots, names, { skipDeskBinders: true })) return false;
+  keepMenusStill();
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  bindDeskScope(stack, bindAgain);
+  bindAppFrame();
+  placeFlyouts();
+  reattachTextEditor();
+  restorePanelFocus();
+  restoreNoteFocus();
+  restoreDeviceFocus();
   syncDeviceTabStop(app);
   syncKeyPlace();
   syncFramePick();
