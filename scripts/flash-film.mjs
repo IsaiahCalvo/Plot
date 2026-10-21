@@ -139,6 +139,46 @@ const scenes = {
     await film(page, "tab-D1-A2", tab("A2"), 1500);
     await ctx.close();
   },
+  // Faster sheet switching (2026-10-21): each of these used to rebuild the app.
+  async "schedule-dock"() {
+    const { ctx, page } = await boot("B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.waitForTimeout(600);
+    await film(page, "schedule-open", () => page.locator('.left-panel [data-open-schedule="camera"]').click(), 1500);
+    await film(page, "schedule-switch", () => page.locator('.left-panel [data-open-schedule="door"]').click(), 1500);
+    await film(page, "schedule-close", () => page.keyboard.press("Escape"), 1500);
+    await ctx.close();
+  },
+  async "library-pick"() {
+    const { ctx, page } = await boot("B1");
+    await page.locator('[data-left-panel="stencil"]').click();
+    await page.waitForTimeout(600);
+    await page.locator('[data-stencil-tab="libraries"]').click();
+    await page.waitForTimeout(600);
+    const card = page.locator('button[aria-label*="Drag it onto the Viewport"], button[title*="Drag it onto the Viewport"], button[data-tip*="Drag it onto the Viewport"]').first();
+    await film(page, "library-first-pick", () => card.click(), 1200);
+    await ctx.close();
+  },
+  async "add-sheet"() {
+    const { ctx, page } = await boot("B1");
+    await page.locator('[data-left-panel="sheets"]').click();
+    await page.waitForTimeout(600);
+    await film(page, "add-sheet", () => page.locator('.sl-add[data-add-sheet="B"]').click(), 1500);
+    await film(page, "undo-add-sheet", () => page.keyboard.press("Control+z"), 1500);
+    await ctx.close();
+  },
+  async "tool-arm"() {
+    const { ctx, page } = await boot("B1");
+    await film(page, "tool-arm-wall", () => page.locator('.dock-btn[data-desk-tool="wall"]:visible').first().click(), 900);
+    await film(page, "tool-esc", () => page.keyboard.press("Escape"), 900);
+    await ctx.close();
+  },
+  async "detach"() {
+    const { ctx, page } = await boot("G4");
+    page.on("dialog", (d) => d.accept());
+    await film(page, "detach-g04", () => page.locator("[data-pc-detach]").click(), 2500);
+    await ctx.close();
+  },
 };
 for (const [name, run] of Object.entries(scenes)) {
   if (only.length && !only.includes(name)) continue;

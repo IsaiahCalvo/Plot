@@ -220,6 +220,8 @@ export type ScrollbarHandle = {
   show(): void;
   /** Re-derive both thumbs from the live scroll extents. */
   refresh(): void;
+  /** The scroll Plot is about to make (a refit) is its own: the thumbs follow, the bars stay away. */
+  hush(): void;
   destroy(): void;
 };
 
@@ -294,7 +296,15 @@ export function bindScrollbars(input: {
   // (a Sheet opened, a tool picked, a menu opened). That scroll is not his, so
   // the bars stay away: they used to blink up after every such paint.
   let settling = true;
-  requestAnimationFrame(() => requestAnimationFrame(() => (settling = false)));
+  let hushed = 0;
+  const settle = (): void => {
+    const at = ++hushed;
+    settling = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (at === hushed) settling = false;
+    }));
+  };
+  settle();
   const onScroll = (): void => (settling ? refresh() : show());
   desk.addEventListener("scroll", onScroll, { passive: true });
   // Rayon paints no scrollbar at rest. They show on scroll, wheel, zoom and
@@ -362,6 +372,7 @@ export function bindScrollbars(input: {
   return {
     show,
     refresh,
+    hush: settle,
     destroy(): void {
       desk.removeEventListener("scroll", onScroll);
       desk.removeEventListener("pointermove", nearTrack);

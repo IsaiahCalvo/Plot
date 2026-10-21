@@ -1351,8 +1351,10 @@ export function bindDesk(input: {
       // left, so the title block never slides under a panel (critique 3,
       // finding 7). At a zoom he chose, the zoom stays, and so does the point
       // at the center of what he can see (Rayon, feel audit 13).
-      // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up.
+      // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
+      // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
       quietBars = true;
+      bars?.hush();
       try {
         if (camera.fitted || layoutMoved(sheet.id)) {
           if (!fitPlanForPhone()) fitSheet();
@@ -1363,6 +1365,11 @@ export function bindDesk(input: {
         }
       } finally {
         quietBars = false;
+        // The tags are laid out for the new zoom before this frame is drawn, as on a new desk.
+        if (zoomLayersFrame) {
+          cancelAnimationFrame(zoomLayersFrame);
+          runZoomLayers();
+        }
       }
     },
     reveal,
