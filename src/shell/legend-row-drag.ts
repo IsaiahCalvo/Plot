@@ -11,17 +11,60 @@ const canEdit = (): boolean => ppKit.canEdit();
  * past the line between them, and the drop is one step. Rows may differ in
  * height (a Block that prints two symbols), so each slot is measured. The
  * Legend sheet slides its rows to match after the paint (paint-slots.ts
- * captureRowMoves).
+ * captureRowMoves). The Abbreviations card's rows move the same way
+ * (Isaiah, 2026-10-21); their drop saves his own order of the codes. A long
+ * list scrolls under the lifted row when it nears the window's top or foot.
  */
 
 const SLIDE_MS = 150;
 const HYSTERESIS_PX = 8;
 const ACTIVATE_PX = 6;
 const LIFTED_OPACITY = "0.62";
+/** How near the scroll box's edge the pointer starts it scrolling, and its top speed a frame. */
+const EDGE_PX = 32;
+const SCROLL_MAX = 14;
+
+/** A list that drags: its grip, its row, the row's key, and the step a drop makes. */
+type Kind = {
+  readonly grip: string;
+  readonly row: string;
+  readonly key: (row: HTMLElement) => string;
+  readonly move: (rows: readonly HTMLElement[], from: number, to: number) => void;
+};
+
+const KINDS: readonly Kind[] = [
+  {
+    grip: "[data-legend-grip]",
+    row: "[data-front-legend-row]",
+    key: (row) => row.dataset.frontLegendRow ?? "",
+    move: (rows, from, to) => moveTo(rows[from]?.dataset.frontLegendRow ?? "", to),
+  },
+  {
+    grip: "[data-abbr-grip]",
+    row: "[data-abbr-code]",
+    key: (row) => row.dataset.abbrCode ?? "",
+    move: (rows, from, to) => {
+      const codes = rows.map((row) => row.dataset.abbrCode ?? "");
+      const [code] = codes.splice(from, 1);
+      codes.splice(to, 0, code!);
+      panelAction.peek()?.({ type: "editFront", edit: { field: "abbreviationOrder", order: codes } }, `${code} moved in Abbreviations`);
+    },
+  },
+];
+
+function kindOf(target: EventTarget | null): { kind: Kind; grip: HTMLElement } | null {
+  if (!(target instanceof Element)) return null;
+  for (const kind of KINDS) {
+    const grip = target.closest<HTMLElement>(kind.grip);
+    if (grip) return { kind, grip };
+  }
+  return null;
+}
 
 type Slot = { readonly top: number; readonly height: number };
 
 type Drag = {
+  readonly kind: Kind;
   readonly row: HTMLElement;
   readonly rows: readonly HTMLElement[];
   readonly slots: readonly Slot[];
@@ -33,6 +76,11 @@ type Drag = {
   /** What the others shift by to make room: the lifted row and one gap. */
   readonly room: number;
   readonly pointerId: number;
+  /** The box that scrolls the list, and where it stood at the press: a scroll moves the row with the pointer. */
+  readonly scroller: HTMLElement | null;
+  readonly scrollTop0: number;
+  lastY: number;
+  frame: number;
   lifted: boolean;
   to: number;
 };
@@ -82,14 +130,41 @@ function lift(d: Drag): void {
   d.row.style.opacity = LIFTED_OPACITY;
 }
 
+function scrolled(d: Drag): number {
+  return d.scroller ? d.scroller.scrollTop - d.scrollTop0 : 0;
+}
+
+/** Near the scroll box's top or foot, scroll it a little each frame, faster the nearer the edge. */
+function edgeScroll(d: Drag): void {
+  d.frame = 0;
+  const box = d.scroller;
+  if (drag !== d || !d.lifted || !box) return;
+  const rect = box.getBoundingClientRect();
+  const above = rect.top + EDGE_PX - d.lastY;
+  const below = d.lastY - (rect.bottom - EDGE_PX);
+  const step = above > 0 ? -Math.ceil((Math.min(above, EDGE_PX) / EDGE_PX) * SCROLL_MAX) : below > 0 ? Math.ceil((Math.min(below, EDGE_PX) / EDGE_PX) * SCROLL_MAX) : 0;
+  if (step === 0) return;
+  const was = box.scrollTop;
+  box.scrollTop = was + step;
+  if (box.scrollTop === was) return;
+  follow(d);
+  d.frame = requestAnimationFrame(() => edgeScroll(d));
+}
+
 function onMove(event: PointerEvent): void {
   const d = drag;
   if (!d || event.pointerId !== d.pointerId) return;
-  const raw = event.clientY - d.startY;
+  d.lastY = event.clientY;
   if (!d.lifted) {
-    if (Math.abs(raw) < ACTIVATE_PX) return;
+    if (Math.abs(event.clientY - d.startY) < ACTIVATE_PX) return;
     lift(d);
   }
+  follow(d);
+  if (!d.frame) d.frame = requestAnimationFrame(() => edgeScroll(d));
+}
+
+function follow(d: Drag): void {
+  const raw = d.lastY - d.startY + scrolled(d);
   const dy = Math.min(Math.max(raw, d.minY), d.maxY);
   d.row.style.transform = `translateY(${dy}px)`;
   // The pointer picks the slot, so the first and last slots stay in reach while the row is held at the ends.
@@ -104,12 +179,12 @@ function end(event: PointerEvent): void {
   const d = drag;
   if (!d || event.pointerId !== d.pointerId) return;
   drag = null;
+  if (d.frame) cancelAnimationFrame(d.frame);
   window.removeEventListener("pointermove", onMove, true);
   window.removeEventListener("pointerup", end, true);
   window.removeEventListener("pointercancel", end, true);
   if (!d.lifted) return;
-  const blockId = d.row.dataset.frontLegendRow ?? "";
-  const keep = event.type === "pointerup" && d.to !== d.from && blockId;
+  const keep = event.type === "pointerup" && d.to !== d.from && d.kind.key(d.row) !== "";
   // The lifted row settles into its slot (or back home on a cancel), then the step lands.
   const to = keep ? d.to : d.from;
   if (!keep) {
@@ -130,7 +205,7 @@ function end(event: PointerEvent): void {
     if (!keep) return clear();
     // The step lands while every row still shows where it settled, so the
     // paint reads those places and nothing jumps home and slides back.
-    moveTo(blockId, d.to);
+    d.kind.move(d.rows, d.from, d.to);
     queueMicrotask(clear);
   };
   window.setTimeout(done, SLIDE_MS);
@@ -138,12 +213,13 @@ function end(event: PointerEvent): void {
 
 function onDown(event: PointerEvent): void {
   if (event.button !== 0 || !canEdit()) return;
-  const grip = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-legend-grip]") : null;
-  const row = grip?.closest<HTMLElement>("[data-front-legend-row]");
+  const hit = kindOf(event.target);
+  const grip = hit?.grip;
+  const row = grip?.closest<HTMLElement>(hit!.kind.row);
   const list = row?.parentElement;
-  if (!grip || !row || !list || grip.matches(":disabled")) return;
+  if (!hit || !grip || !row || !list || grip.matches(":disabled")) return;
   event.preventDefault();
-  const rows = [...list.querySelectorAll<HTMLElement>(":scope > [data-front-legend-row]")];
+  const rows = [...list.querySelectorAll<HTMLElement>(`:scope > ${hit.kind.row}`)];
   const from = rows.indexOf(row);
   if (from < 0 || rows.length < 2) return;
   const origin = list.getBoundingClientRect().top;
@@ -155,7 +231,9 @@ function onDown(event: PointerEvent): void {
   const first = slots[0]!;
   const last = slots[slots.length - 1]!;
   const gap = Math.max(0, slots[1]!.top - (first.top + first.height));
+  const scroller = scrollBox(list);
   drag = {
+    kind: hit.kind,
     row,
     rows,
     slots,
@@ -166,6 +244,10 @@ function onDown(event: PointerEvent): void {
     maxY: last.top + last.height - self.height - self.top,
     room: self.height + gap,
     pointerId: event.pointerId,
+    scroller,
+    scrollTop0: scroller?.scrollTop ?? 0,
+    lastY: event.clientY,
+    frame: 0,
     lifted: false,
   };
   window.addEventListener("pointermove", onMove, true);
@@ -173,16 +255,25 @@ function onDown(event: PointerEvent): void {
   window.addEventListener("pointercancel", end, true);
 }
 
+/** The nearest box that scrolls the list, or null when none does. */
+function scrollBox(from: HTMLElement): HTMLElement | null {
+  for (let el = from.parentElement; el; el = el.parentElement) {
+    const { overflowY } = getComputedStyle(el);
+    if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight) return el;
+  }
+  return null;
+}
+
 function onKey(event: KeyboardEvent): void {
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-  const grip = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-legend-grip]") : null;
-  if (!grip || !canEdit()) return;
+  const hit = kindOf(event.target);
+  if (!hit || !canEdit()) return;
   event.preventDefault();
-  const at = Number(grip.dataset.at);
+  const rows = [...(hit.grip.closest(hit.kind.row)?.parentElement?.querySelectorAll<HTMLElement>(`:scope > ${hit.kind.row}`) ?? [])];
+  const at = Number(hit.grip.dataset.at);
   const to = at + (event.key === "ArrowUp" ? -1 : 1);
-  const count = grip.closest("[data-front-legend-row]")?.parentElement?.querySelectorAll(":scope > [data-front-legend-row]").length ?? 0;
-  if (to < 0 || to >= count) return;
-  moveTo(grip.dataset.legendGrip ?? "", to);
+  if (to < 0 || to >= rows.length) return;
+  hit.kind.move(rows, at, to);
 }
 
 let bound = false;

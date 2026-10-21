@@ -1,4 +1,4 @@
-import type { Abbreviation, FrontMatter } from "./front-matter.ts";
+import type { Abbreviation, AbbreviationOrder, FrontMatter } from "./front-matter.ts";
 
 /**
  * The company master list of abbreviations (front-of-set decision 11). The
@@ -134,4 +134,19 @@ export function abbreviationsInSet(front: FrontMatter, texts: Iterable<string>, 
   });
   // A code he took off stays off, his own meaning for it too.
   return [...used, ...front.abbreviations.filter((item) => !hidden.has(item.code.toUpperCase()))].sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/**
+ * The list in the order he picked (Isaiah, 2026-10-21): A to Z unless he
+ * picked Z to A or dragged codes into his own order. In his own order a code
+ * he never placed (one the set picks up later) follows the placed ones, A to Z.
+ */
+export function orderAbbreviations(list: readonly Abbreviation[], order: AbbreviationOrder | undefined): Abbreviation[] {
+  const az = [...list].sort((a, b) => a.code.localeCompare(b.code));
+  if (!order) return az;
+  if (order === "za") return az.reverse();
+  const at = new Map(order.map((code, index) => [code.toUpperCase(), index]));
+  const rank = (item: Abbreviation): number => at.get(item.code.toUpperCase()) ?? Infinity;
+  // A stable sort keeps the unplaced ones A to Z.
+  return az.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
 }

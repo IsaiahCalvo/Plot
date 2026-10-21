@@ -38,6 +38,8 @@ export type Attachment = { readonly title: string; readonly file?: AttachmentFil
 /** Longest attachment title, as a Drawing List row prints it. */
 export const ATTACHMENT_TITLE_MAX = 120;
 
+export type AbbreviationOrder = "za" | readonly string[];
+
 export type FrontMatter = {
   /** EDC's own job number. Prints on the cover and every title block only when he types one (decision 7). */
   readonly jobNumber: string;
@@ -52,6 +54,11 @@ export type FrontMatter = {
   readonly abbreviations: readonly Abbreviation[];
   /** Master codes he hid on this job. */
   readonly abbreviationsHidden: readonly string[];
+  /**
+   * The order the Abbreviations print in (Isaiah, 2026-10-21): missing is A to Z, "za" is Z to A, and a list of
+   * codes is his own order from a drag. A code the list lacks (one the set picks up later) follows, A to Z.
+   */
+  readonly abbreviationOrder?: AbbreviationOrder;
   /** A small job's Legend and Drawing List on one Sheet (decision 2). */
   readonly combineLegendAndList: boolean;
   /** The Pending RFI Log's rows (UI audit 5). Missing on older jobs: none. */
@@ -176,6 +183,7 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     customStatus: text(raw.customStatus, 60),
     abbreviations: Array.isArray(raw.abbreviations) ? raw.abbreviations.map(parseAbbreviation).filter((item): item is Abbreviation => item !== null) : [],
     abbreviationsHidden: strings(raw.abbreviationsHidden),
+    ...(raw.abbreviationOrder === "za" ? { abbreviationOrder: "za" as const } : Array.isArray(raw.abbreviationOrder) ? { abbreviationOrder: strings(raw.abbreviationOrder).map((code) => code.slice(0, 20)) } : {}),
     combineLegendAndList: raw.combineLegendAndList === true,
     ...(Array.isArray(raw.rfis) ? { rfis: raw.rfis.flatMap((item) => parseRfi(item) ?? []) } : {}),
     ...(Array.isArray(raw.attachments) ? { attachments: raw.attachments.flatMap((item) => parseAttachment(item) ?? []) } : {}),
@@ -218,6 +226,8 @@ export type FrontEdit =
   | { readonly field: "legendOrder"; readonly blockId: string; readonly to: number; readonly by?: "desk" | "cli" }
   | { readonly field: "abbreviation"; readonly code: string; readonly meaning: string }
   | { readonly field: "abbreviationShown"; readonly code: string; readonly shown: boolean }
+  /** The Abbreviations' order: "az" (the default), "za", or his own order of codes. */
+  | { readonly field: "abbreviationOrder"; readonly order: "az" | AbbreviationOrder }
   /** One Pending RFI Log row: `index` past the end adds it; null, or all three blank, takes it out. */
   | { readonly field: "rfi"; readonly index: number; readonly rfi: PendingRfi | null }
   /** One Attached row: `index` at the end adds it; null takes it out. A blank name is refused. */
@@ -278,6 +288,14 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       const file = edit.attachment.file;
       list[edit.index] = file ? { title, file } : { title };
       return { ...front, attachments: list };
+    }
+    case "abbreviationOrder": {
+      const { abbreviationOrder: _, ...rest } = front;
+      if (edit.order === "az") return rest;
+      if (edit.order === "za") return { ...rest, abbreviationOrder: "za" };
+      const seen = new Set<string>();
+      const order = edit.order.map((code) => code.trim()).filter((code) => code && !seen.has(code.toUpperCase()) && seen.add(code.toUpperCase()));
+      return order.length > 0 ? { ...rest, abbreviationOrder: order } : rest;
     }
     case "abbreviationShown":
       return { ...front, abbreviationsHidden: toggled(front.abbreviationsHidden, edit.code, !edit.shown) };

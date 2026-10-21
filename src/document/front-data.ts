@@ -1,4 +1,4 @@
-import { abbreviationMeaning, abbreviationsInSet } from "./abbreviations.ts";
+import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
 import { blockPlainName, isBlockCode } from "./block-words.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
@@ -334,7 +334,7 @@ export function abbreviationsFor(host: FrontHost): Abbreviation[] {
     .filter((row) => row.code && row.name !== row.code && !have.has(row.code) && !hidden.has(row.code))
     .map((row) => ({ code: row.code, meaning: row.name }));
   const unique = extra.filter((item, i) => extra.findIndex((other) => other.code === item.code) === i);
-  return unique.length ? [...listed, ...unique].sort((a, b) => a.code.localeCompare(b.code)) : listed;
+  return orderAbbreviations([...listed, ...unique], front.abbreviationOrder);
 }
 
 /** One Drawing List row: a Sheet, or an outside document marked Attached (`attached`), which has no Drawing Number and no X. */

@@ -132,8 +132,10 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     const col = index >= split ? 1 : 0;
     const left = x + col * colW;
     const base = y + heights[col]! + BODY_PT / 72;
-    out.push(text(left, base, item.code, BODY_PT));
-    lines[index]!.forEach((line, at) => out.push(text(left + codeW, base + at * inner, line, BODY_PT)));
+    // Keyed by code, so the desk slides a row to its new place when he reorders the list (Isaiah, 2026-10-21).
+    const keyed = (printed: FrontItem, part: string): FrontItem => ({ ...(printed as Extract<FrontItem, { kind: "text" }>), flip: `abbr:${item.code}:${part}` });
+    out.push(keyed(text(left, base, item.code, BODY_PT), "code"));
+    lines[index]!.forEach((line, at) => out.push(keyed(text(left + codeW, base + at * inner, line, BODY_PT), String(at))));
     heights[col]! += tall[index]!;
   });
   return y + Math.max(...heights) + 0.4;

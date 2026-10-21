@@ -3194,7 +3194,20 @@ button.sc-sync:hover > span {
 }
 
 .fp-abbr-tools {
+  align-items: center;
   margin: 0 0 var(--sp-2);
+}
+
+/* A to Z or Z to A, at the tools row's far end; neither is pressed once he drags his own order. */
+.fp-abbr-tools .fp-abbr-sort {
+  flex: none;
+  width: auto;
+  margin-left: auto;
+}
+
+#app .fp-abbr-sort .seg-item {
+  padding: 0 var(--sp-3);
+  white-space: nowrap;
 }
 
 /* A code just added glows once where it landed in A to Z. */
@@ -3343,7 +3356,8 @@ button.sc-sync:hover > span {
   margin-top: var(--sp-2);
 }
 
-#app .fp-words .fp-grip {
+#app .fp-words .fp-grip,
+#app .fp-abbr .fp-grip {
   flex: none;
   width: var(--h-icon-button, 24px);
   height: var(--h-icon-button, 24px);
@@ -3351,13 +3365,16 @@ button.sc-sync:hover > span {
   touch-action: none;
 }
 
-#app .fp-words.is-lifted {
+#app .fp-words.is-lifted,
+#app .fp-row.fp-abbr.is-lifted {
+  position: relative;
   z-index: 2;
   background: var(--chrome);
   box-shadow: var(--shadow-popover);
 }
 
-#app .fp-words.is-lifted .fp-grip {
+#app .fp-words.is-lifted .fp-grip,
+#app .fp-abbr.is-lifted .fp-grip {
   cursor: grabbing;
 }
 

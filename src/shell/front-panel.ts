@@ -12,6 +12,7 @@ import { listOverflow } from "../document/front-layout.ts";
 import { styleKey, symbolStyleOf } from "../document/plan-symbols.ts";
 import { figureSvg } from "../sheet/figures.ts";
 import { ppKit } from "./selection-panel.ts";
+import { holdRowMoves } from "./paint-slots.ts";
 import { rfiClickAction, rfiFieldAction, rfiPanelHtml } from "./front-rfi-panel.ts";
 import { attachClickAction, attachFieldAction, attachPanelHtml } from "./front-attach-panel.ts";
 
@@ -106,8 +107,9 @@ function legendHtml(document: PlotDocument): string {
  * The Abbreviations list: the short codes the set prints (IDF, PoE, REX),
  * spelled out on the Legend. Plot finds each code the set uses on the
  * company list; he adds his own, types over a meaning, or takes a row off.
- * It stays A to Z, as every drawing set's abbreviation list does (the
- * National CAD Standard's lists are alphabetical), so there is no drag.
+ * It prints A to Z, as drawing sets' lists do (the National CAD Standard's are
+ * alphabetical), until he picks Z to A or drags a row by its grip into his
+ * own order (Isaiah, 2026-10-21); A to Z puts it back.
  * Add opens a blank row at the top (front-abbr-add.ts); x takes a row off:
  * his own code is deleted, a company code is hidden and waits below with an
  * eye to bring it back. Ctrl+Z takes any of it back.
@@ -118,17 +120,23 @@ function abbreviationRows(document: PlotDocument): string {
   const off = canEdit() ? "" : "disabled";
   const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const own = new Set(front.abbreviations.map((item) => item.code.toUpperCase()));
-  const shown = used.map((item) => {
+  const sorted = front.abbreviationOrder === undefined ? "az" : front.abbreviationOrder === "za" ? "za" : "own";
+  const orderWords = sorted === "az" ? "A to Z" : sorted === "za" ? "Z to A" : "in your order";
+  const shown = used.map((item, at) => {
     const company = abbreviationMeaning(item.code);
     const mine = own.has(item.code.toUpperCase());
     const tip = mine && company ? `Your meaning. Clear it for the company's: ${company}` : company ? "The company's meaning. Type over it to change what prints" : "Your code";
     const meaning = `<label class="pp-input fp-abbr-meaning"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="80" data-pp-edit="front-abbr-edit" data-code="${esc(item.code)}" value="${esc(item.meaning)}" data-pp-was="${esc(item.meaning)}" aria-label="What ${esc(item.code)} means" placeholder="${esc(company || "Meaning")}" title="${esc(tip)}" /></label>`;
     const remove = `<button type="button" class="row-toggle fp-toggle" data-front-abbr-drop="${esc(item.code)}" data-own="${mine && !company ? "1" : "0"}" aria-label="${esc(`Take ${item.code} off the Legend`)}" title="Take it off" ${off}>${icon("x", 14)}</button>`;
-    return `<div class="fp-row fp-abbr fp-item" role="listitem" data-abbr-code="${esc(item.code)}"><span class="fp-abbr-code">${esc(item.code)}</span>${meaning}${remove}</div>`;
+    const grip = used.length > 1 ? `<button type="button" class="icon-btn fp-grip" data-abbr-grip="${esc(item.code)}" data-at="${at}" aria-label="Drag to move ${esc(item.code)}. Arrow keys move it one row." title="Drag to move" ${off}>${icon("grip", 14)}</button>` : "";
+    return `<div class="fp-row fp-abbr fp-item" role="listitem" data-abbr-code="${esc(item.code)}" data-flip-key="abbr-row:${esc(item.code)}"><span class="fp-abbr-code">${esc(item.code)}</span>${meaning}${remove}${grip}</div>`;
   }).join("");
   const hidden = front.abbreviationsHidden.map((code) => `<div class="fp-row fp-abbr fp-item is-hidden" role="listitem"><span class="fp-abbr-code">${esc(code)}</span><span class="fp-count">${esc(abbreviationMeaning(code))}</span>${eyeButton(`data-front-abbr-show="${esc(code)}"`, true, `Show ${code} on the Legend again`, off)}</div>`).join("");
-  const note = `<p class="pp-note">Short codes your sheets print, spelled out on the Legend so a reader knows IDF means Intermediate Distribution Frame. Plot lists the ${used.length} code${used.length === 1 ? "" : "s"} your set uses, A to Z.</p>`;
-  const add = canEdit() ? `<div class="pp-actions fp-abbr-tools"><button type="button" class="pp-btn" data-front-abbr-add data-autofocus>${icon("plus", 14)}<span>Add an abbreviation</span></button></div>` : "";
+  const note = `<p class="pp-note">Short codes your sheets print, spelled out on the Legend so a reader knows IDF means Intermediate Distribution Frame. Plot lists the ${used.length} code${used.length === 1 ? "" : "s"} your set uses, ${orderWords}. Drag a row by its grip to move it.</p>`;
+  const sortItem = (value: "az" | "za", label: string): string => `<button type="button" class="seg-item" data-front-abbr-sort="${value}" aria-pressed="${sorted === value}" ${off}>${label}</button>`;
+  const sort = used.length > 1 ? `<div class="seg pp-seg fp-abbr-sort" role="group" aria-label="Order of the list">${sortItem("az", "A to Z")}${sortItem("za", "Z to A")}</div>` : "";
+  const addButton = canEdit() ? `<button type="button" class="pp-btn" data-front-abbr-add data-autofocus>${icon("plus", 14)}<span>Add an abbreviation</span></button>` : "";
+  const add = addButton || sort ? `<div class="pp-actions fp-abbr-tools">${addButton}${sort}</div>` : "";
   const left = hidden ? `<p class="pp-note fp-sub">Taken off the Legend</p><div class="fp-list" role="list" aria-label="Abbreviations taken off">${hidden}</div>` : "";
   return `${note}${add}<div class="fp-list" role="list" aria-label="Abbreviations" data-abbr-list>${shown}</div>${left}`;
 }
@@ -230,7 +238,7 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 export function frontClickAction(target: Element): Edit | null {
   const cable = cableTypesClickAction(target) ?? rfiClickAction(target) ?? attachClickAction(target);
   if (cable) return cable;
-  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove], [data-front-abbr-drop]");
+  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove], [data-front-abbr-drop], [data-front-abbr-sort]");
   if (!el) return null;
   const data = el.dataset;
   if (data.frontLegendMove) return edit({ field: "legendOrder", blockId: data.frontLegendMove, to: Number(data.to) }, "Row moved on the Legend");
@@ -241,6 +249,12 @@ export function frontClickAction(target: Element): Edit | null {
   if (data.frontAbbrShow) return edit({ field: "abbreviationShown", code: data.frontAbbrShow, shown: true }, `${data.frontAbbrShow} prints again`);
   if (data.frontAbbrHide) return edit({ field: "abbreviationShown", code: data.frontAbbrHide, shown: false }, `${data.frontAbbrHide} hidden`);
   if (data.frontAbbrRemove) return edit({ field: "abbreviation", code: data.frontAbbrRemove, meaning: "" }, `${data.frontAbbrRemove} removed`);
+  if (data.frontAbbrSort === "az" || data.frontAbbrSort === "za") {
+    // Pressing the order it already has is no step for Ctrl+Z to undo.
+    if (el.getAttribute("aria-pressed") === "true") return null;
+    holdRowMoves();
+    return edit({ field: "abbreviationOrder", order: data.frontAbbrSort }, data.frontAbbrSort === "az" ? "Abbreviations listed A to Z" : "Abbreviations listed Z to A");
+  }
   // Take a row off: his own code goes; a company code is hidden, to bring back with its eye.
   if (data.frontAbbrDrop) {
     return data.own === "1"

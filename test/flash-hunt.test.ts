@@ -10,13 +10,16 @@ describe("the Legend rows window and sheet stay still", () => {
   it("lands a dragged row while every row still shows its settled place, then clears", () => {
     const drag = readFileSync("src/shell/legend-row-drag.ts", "utf8");
     const done = drag.slice(drag.indexOf("const done = (): void => {"));
-    expect(done.indexOf("moveTo(blockId, d.to);")).toBeLessThan(done.indexOf("queueMicrotask(clear);"));
+    expect(done.indexOf("d.kind.move(d.rows, d.from, d.to);")).toBeGreaterThan(0);
+    expect(done.indexOf("d.kind.move(d.rows, d.from, d.to);")).toBeLessThan(done.indexOf("queueMicrotask(clear);"));
   });
 
   it("slides a sheet row in its parent's units, not a nested symbol's viewBox", () => {
     const slots = readFileSync("src/shell/paint-slots.ts", "utf8");
     const slide = slots.slice(slots.indexOf("export function captureRowMoves("), slots.indexOf("function measureForSettle("));
-    expect(slide).toContain("(row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.()?.d");
+    expect(slide).toContain("(row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.()");
+    expect(slide).toContain("if (ctm?.d) dy /= ctm.d;");
+    expect(slide).toContain("if (ctm?.a) dx /= ctm.a;");
     expect(slide).not.toContain("getBBox");
   });
 
