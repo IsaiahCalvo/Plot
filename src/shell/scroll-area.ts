@@ -37,8 +37,17 @@ export function bindScrollAreas(): void {
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 }
 
+/** Panels a repaint handed their old scroll (keep-scroll.ts): that scroll is not his, so it shows no bar. */
+const muted = new WeakSet<Element>();
+
+/** The next scroll event on `el` comes from Plot putting its place back; it paints no bar. */
+export function muteNextScroll(el: Element): void {
+  muted.add(el);
+}
+
 function onScroll(event: Event): void {
   const target = event.target === document ? document.scrollingElement : event.target;
+  if (target instanceof Element && muted.delete(target)) return;
   if (!(target instanceof HTMLElement) || target.matches(OWN)) return;
   showScrollArea(target);
 }

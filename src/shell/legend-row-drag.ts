@@ -120,12 +120,18 @@ function end(event: PointerEvent): void {
   d.row.style.transform = `translateY(${landing(d, to)}px)`;
   d.row.style.opacity = "";
   const done = (): void => {
-    for (const row of d.rows) {
-      row.style.transition = "";
-      row.style.transform = "";
-      row.classList.remove("is-lifted");
-    }
-    if (keep) moveTo(blockId, d.to);
+    const clear = (): void => {
+      for (const row of d.rows) {
+        row.style.transition = "";
+        row.style.transform = "";
+        row.classList.remove("is-lifted");
+      }
+    };
+    if (!keep) return clear();
+    // The step lands while every row still shows where it settled, so the
+    // paint reads those places and nothing jumps home and slides back.
+    moveTo(blockId, d.to);
+    queueMicrotask(clear);
   };
   window.setTimeout(done, SLIDE_MS);
 }

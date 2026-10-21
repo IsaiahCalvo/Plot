@@ -865,6 +865,14 @@
   font: 400 var(--nt-size) / var(--nt-line) var(--font-paper-arial);
   cursor: move;
   touch-action: none;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+/* Notes Plot placed, before their first spot on this Sheet is known (main.ts markNotesSettling). */
+.notes-frame.is-settling {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 
 .notes-heading {
