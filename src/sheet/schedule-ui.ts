@@ -224,7 +224,13 @@ function countSoon(document: PlotDocument): void {
   const idle = subsWaiting === null;
   subsWaiting = document;
   if (!idle) return;
-  window.setTimeout(() => {
+  // When the page is idle (40 ms of counting each time a cell is typed must not land on the next key), and within a second.
+  const later = (globalThis as { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+  const wait = (run: () => void): void => {
+    if (later) later(run, { timeout: 1000 });
+    else window.setTimeout(run, 120);
+  };
+  wait(() => {
     const next = subsWaiting;
     subsWaiting = null;
     if (!next) return;
@@ -241,7 +247,7 @@ function countSoon(document: PlotDocument): void {
         mark.setAttribute("aria-label", sync.line);
       }
     }
-  }, 120);
+  });
 }
 
 function cardSubs(document: PlotDocument): CardSubs {
@@ -536,11 +542,6 @@ export function bindScheduleView(input: PrintHandlers & {
   bindCustomColumns(input.root, input.customDocument?.() ?? null, input.onCustomEdit);
   input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
     input.onFillRooms?.();
-  });
-  input.root.querySelector("[data-put-schedule-sheets]")?.addEventListener("click", () => {
-    input.root.querySelector<HTMLDetailsElement>(".sc-print")?.removeAttribute("open");
-    forgetPrintOpen();
-    input.onPutOnSheets?.();
   });
   bindSchedulePrint(input.root, input);
   bindSyncLine(input.root, input.onSyncPick);

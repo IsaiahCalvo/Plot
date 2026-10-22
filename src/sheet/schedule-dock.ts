@@ -154,11 +154,12 @@ export function syncScheduleDock(options: { ease?: boolean } = {}): void {
 
 function setHeight(height: number | null, keep: boolean): void {
   liveHeight = height === null ? null : clampDockHeight(height, areaHeight());
-  syncScheduleDock();
+  // Kept first: a reset (double-click, Enter) read the old kept height back and stayed put.
   if (keep) {
     writeDockHeight(liveHeight);
     liveHeight = null;
   }
+  syncScheduleDock();
 }
 
 function currentHeight(dock: HTMLElement): number {

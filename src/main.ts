@@ -1669,7 +1669,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // answering) used to pull him off a Sheet tab or the rail mid Tab walk.
   const active = document.activeElement;
   const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
-  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section]"))) {
+  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
@@ -5831,12 +5831,6 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
-    // Esc puts a Schedule card away, as it closes every other floating card.
-    if (event.key === "Escape" && state.document?.scheduleView && !isTextEntryTarget(event.target)) {
-      event.preventDefault();
-      void closeSchedule();
-      return;
-    }
     // One Esc, one step back (round 7 review): placing or a tool stops first and
     // the Viewport keeps its zoom; the next Esc leaves the Viewport.
     if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.pendingBlockId) {
@@ -5852,6 +5846,14 @@ function bindGlobalKeys(): void {
       state.tool = "select";
       setStatus("Select");
       render();
+      return;
+    }
+    // Esc puts the Schedule dock away, as it closes every other card, once a
+    // placing or a tool has stopped: one Esc, one step back (AutoCAD's Esc
+    // cancels the command first). It used to close the dock under an armed tool.
+    if (event.key === "Escape" && state.document?.scheduleView && !isTextEntryTarget(event.target)) {
+      event.preventDefault();
+      void closeSchedule();
       return;
     }
     // A pick is let go before the mode is: Esc in the Viewport with a Device

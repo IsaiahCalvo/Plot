@@ -8,6 +8,7 @@ import { icon } from "./icons.ts";
 import { pageGo } from "./page-card.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { revealShown } from "../sheet/schedule-link.ts";
+import { onMoreOpen, openMoreKey } from "./rail-more.ts";
 
 /**
  * Show on… (ux-architecture, slice 3). The Device card lists every page and
@@ -59,6 +60,34 @@ function linkRow(place: ShownPlace, index: number): string {
     ? `<button type="button" class="pp-btn pp-btn-icon so-grid" data-show-table="${index}" title="Open the ${esc(place.title)} table" aria-label="Open the ${esc(place.title)} table">${icon("table", 14)}</button>`
     : "";
   return ppKit.row(placeLabel(place), `<div class="so-val">${main}${grid}</div>`, `data-show-kind="${place.kind}"`);
+}
+
+/**
+ * The Show on section behind a More door: built only while that More is open.
+ * Working out every page that shows a Device walks each riser and wall layout,
+ * 36 ms on each paint of a typed schedule cell (control check, 2026-10-22),
+ * for a section that sits closed. The door's own opening builds it in place.
+ */
+let later: { document: PlotDocument; deviceIds: readonly string[] } | null = null;
+
+export function showOnBehindMore(moreKey: string, document: PlotDocument, deviceIds: readonly string[]): string {
+  installShowOn();
+  if (openMoreKey() === moreKey) {
+    later = null;
+    return showOnSectionHtml(document, deviceIds);
+  }
+  later = { document, deviceIds };
+  listed = null;
+  return `<div data-show-on-later hidden></div>`;
+}
+
+function fillLater(pop: HTMLElement): void {
+  const slot = pop.querySelector<HTMLElement>("[data-show-on-later]");
+  if (!slot || !later) return;
+  const html = showOnSectionHtml(later.document, later.deviceIds);
+  later = null;
+  if (html) slot.outerHTML = html;
+  else slot.remove();
 }
 
 /** The card's Show on section for one or more picked Devices; blank when nothing shows them. */
@@ -229,6 +258,7 @@ export function installShowOn(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof window === "undefined" || marks.__plotShowOn) return;
   marks.__plotShowOn = true;
+  onMoreOpen(fillLater);
   selection.onChange((current) => writeOutline(live, current));
   window.document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;

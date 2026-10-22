@@ -274,6 +274,26 @@ function onOver(event: MouseEvent): void {
   }
 }
 
+/**
+ * Up and Down walk an open menu's rows, wrapping; Home and End go to the first
+ * and last (Windows menus, as Excel's and Visio's right-click menus do).
+ * Enter and Space press the focused row as any button does.
+ */
+function walkMenu(event: KeyboardEvent): boolean {
+  if (!open || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return false;
+  const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const menu = from?.closest<HTMLElement>(".canvas-menu") ?? open;
+  const items = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+  if (items.length === 0) return false;
+  const at = from ? items.indexOf(from) : -1;
+  const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : at < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  menu.classList.remove("by-pointer");
+  items[next]?.focus({ preventScroll: true });
+  return true;
+}
+
 function onKey(event: KeyboardEvent): void {
   if (open && event.key === "Escape") {
     event.preventDefault();
@@ -281,6 +301,7 @@ function onKey(event: KeyboardEvent): void {
     close();
     return;
   }
+  if (walkMenu(event)) return;
   if (isTextEntryTarget(event.target) || !editDesk() || event.altKey || modalShown()) return;
   const act = (run: () => void): void => {
     event.preventDefault();

@@ -20,6 +20,11 @@ export function derivedRooms(): ReadonlyMap<string, string> {
   return rooms;
 }
 
+/** Bumps with each new reading, so a view made before it is made again (schedule-grid-map.ts). */
+export function derivedRoomsSerial(): number {
+  return serial;
+}
+
 /** Store a new reading. True when it differs from the last one, so the grid should redraw. */
 export function setDerivedRooms(next: ReadonlyMap<string, string>): boolean {
   const same = next.size === rooms.size && [...next].every(([id, room]) => rooms.get(id) === room);

@@ -1,6 +1,6 @@
 import type { GridColumnKey, GridView } from "./schedule-grid-map.ts";
 import type { GridKeyTarget } from "./schedule-grid-keys.ts";
-import { keyText } from "../shell/keymap.ts";
+import { bindingText, keyText } from "../shell/keymap.ts";
 
 /**
  * A Schedule row and its Device, linked both ways (workflow audit 3), the way
@@ -70,6 +70,17 @@ export function scheduleContextItems(input: {
   }
   items.push(
     {
+      // Excel's cell menu starts with Cut: the words go to the clipboard and the cells empty, one undo step.
+      title: "Cut",
+      shortcut: keyText("cut"),
+      onclick: () => {
+        const text = target.copyText();
+        if (text === null) return;
+        void navigator.clipboard?.writeText(text).catch(() => undefined);
+        target.clear();
+      },
+    },
+    {
       title: "Copy",
       shortcut: keyText("copy"),
       onclick: () => {
@@ -86,6 +97,11 @@ export function scheduleContextItems(input: {
     },
     { title: "Clear", shortcut: keyText("delete"), onclick: () => target.clear() },
   );
+  // Excel's "Pick From Drop-down List": the column's own entries, or its list (Alt+Down).
+  if (target.openList) {
+    const pick = target.openList;
+    items.push({ type: "line", title: "" }, { title: "Pick from list", shortcut: bindingText("Alt+ArrowDown"), onclick: () => void pick() });
+  }
   return items;
 }
 

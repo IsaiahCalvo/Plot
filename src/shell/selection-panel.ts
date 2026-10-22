@@ -53,7 +53,7 @@ import { installRailFit } from "./rail-fit.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard } from "./page-card.ts";
-import { showOnSectionHtml, syncShowOn } from "./show-on.ts";
+import { showOnBehindMore, showOnSectionHtml, syncShowOn } from "./show-on.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -333,7 +333,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   const more = [
     panel ? links : "",
     modifyRows ? section("modify", "Position on the plan", modifyRows) : "",
-    showOnSectionHtml(document, [device.id]),
+    showOnBehindMore("device", document, [device.id]),
     section("kind", "Kind and Layer", kindRows + row("Layer", layerValue(document, device.layerId, [{ kind: "device", id: device.id }]))),
     deviceCableSection(document, device),
     networkSection(document, device),

@@ -70,8 +70,45 @@ function ctrl(event: KeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && !event.altKey;
 }
 
+/**
+ * Excel's End mode (Microsoft, "Keyboard shortcuts in Excel"): End turns it
+ * on, and the status bar says "End Mode". The next arrow jumps as Ctrl+Arrow
+ * does (Shift extends), End then Home goes to the last cell, and any other key
+ * or End again turns it off.
+ */
+let endMode = false;
+
+function setEndMode(target: GridKeyTarget, on: boolean): void {
+  endMode = on;
+  // After the card's sync line, where it moves no other words.
+  const card = target.host.closest("[data-schedule]");
+  card?.querySelectorAll(".sc-end-mode").forEach((tag) => tag.remove());
+  const line = card?.querySelector("[data-schedule-sync]");
+  if (on && line) {
+    const tag = window.document.createElement("span");
+    tag.className = "sc-end-mode";
+    tag.setAttribute("role", "status");
+    tag.textContent = "End Mode";
+    line.append(tag);
+  }
+}
+
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
+
 function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
   if (target.editing()) {
+    if (endMode) setEndMode(target, false);
+    return;
+  }
+  if (MODIFIERS.has(event.key)) {
+    return;
+  }
+  const armed = endMode && !event.ctrlKey && !event.metaKey && !event.altKey;
+  if (endMode) setEndMode(target, false);
+  if (event.key === "End" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!armed) setEndMode(target, true);
     return;
   }
   if (event.key === "Escape") {
@@ -121,7 +158,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
   }
   const ends = target.ends?.();
   const step = ARROWS[event.key];
-  if (step && ends && target.filled && ctrl(event) && rows > 0 && cols > 0) {
+  if (step && ends && target.filled && (ctrl(event) || armed) && rows > 0 && cols > 0) {
     // The engine jumped to the grid's last column or row, past every gap.
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -131,12 +168,13 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     else target.pick(to.x, to.y, to.x, to.y);
     return;
   }
-  if (box && (event.key === "End" || event.key === "Home") && ctrl(event) && rows > 0 && cols > 0) {
+  if (box && (((event.key === "End" || event.key === "Home") && ctrl(event)) || (armed && event.key === "Home")) && rows > 0 && cols > 0) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    // Ctrl+Home is the first cell, Ctrl+End the last; Shift extends the pick there.
-    const [x, y] = event.key === "End" ? [cols - 1, rows - 1] : [0, 0];
-    if (event.shiftKey) target.pick(event.key === "End" ? box.x1 : box.x2, event.key === "End" ? box.y1 : box.y2, x, y);
+    // Ctrl+Home is the first cell, Ctrl+End (or End then Home) the last; Shift extends the pick there.
+    const last = event.key === "End" || armed;
+    const [x, y] = last ? [cols - 1, rows - 1] : [0, 0];
+    if (event.shiftKey) target.pick(last ? box.x1 : box.x2, last ? box.y1 : box.y2, x, y);
     else target.pick(x, y, x, y);
     return;
   }
@@ -175,6 +213,9 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
 function bindSink(target: GridKeyTarget): void {
   const { sink } = target;
   sink.addEventListener("keydown", (event) => onSinkKey(target, event));
+  sink.addEventListener("blur", () => {
+    if (endMode) setEndMode(target, false);
+  });
   sink.addEventListener("input", () => {
     sink.value = "";
   });
