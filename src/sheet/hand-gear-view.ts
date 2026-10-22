@@ -6,7 +6,7 @@ import { boxPart, boxRects, handArea, HAND_TITLE, type HandLayout } from "../doc
 import { handSheetItem } from "../document/hand-gear-draw.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { artReady } from "../document/typical-gen/art.ts";
-import { handPick, scheduleHandSync } from "./hand-gear-pick.ts";
+import { isHandPicked, scheduleHandSync } from "./hand-gear-pick.ts";
 
 /**
  * A layout he draws himself, on the desk (BUILD-PLAN slice 18): the same
@@ -28,14 +28,13 @@ export function hitsSvg(sheet: Sheet & { handLayout: HandLayout }): string {
   const layout = sheet.handLayout;
   const area = handArea(layout, viewportBoxInches(sheet));
   const rects = boxRects(layout);
-  const picked = handPick();
   const order = [...layout.boxes].sort((a, b) => (LAYER[boxPart(a)?.role ?? "box"] + (a.rack ? 1 : 0)) - (LAYER[boxPart(b)?.role ?? "box"] + (b.rack ? 1 : 0)));
   return order.map((box) => {
     const at = rects.get(box.id);
     const part = boxPart(box);
     if (!at || !part) return "";
     const name = [box.tag, part.label].filter(Boolean).join(", ");
-    const on = picked?.sheetId === sheet.id && picked.boxId === box.id;
+    const on = isHandPicked(sheet.id, box.id);
     return `<rect class="hand-hit${on ? " is-picked" : ""}" data-hand-box="${esc(box.id)}" data-hand-role="${part.role}" x="${r(area.x + at.x * area.s)}" y="${r(area.y + at.y * area.s)}" width="${r(at.w * area.s)}" height="${r(at.h * area.s)}"><title>${esc(`${name}. Drag to move it. Click to pick it; Delete removes it.`)}</title></rect>`;
   }).join("");
 }

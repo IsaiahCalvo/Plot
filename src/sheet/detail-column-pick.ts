@@ -102,6 +102,17 @@ export function bindDetailPick(): void {
       event.preventDefault();
       event.stopPropagation();
       openDetail(picked);
+      return;
+    }
+    // Visio's Tab and Shift+Tab, "Move from shape to shape on the drawing page" (Microsoft, "Keyboard
+    // shortcuts for Visio"): the pick goes to the next detail on the Sheet, or the one before, round the end.
+    if (event.key === "Tab") {
+      const ids = [...document.querySelectorAll(`[data-desk] ${HIT}`)].map((hit) => hit.getAttribute("data-open-typical") ?? "").filter(Boolean);
+      const at = ids.indexOf(picked);
+      if (at < 0 || ids.length < 2) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pickDetail(ids[(at + (event.shiftKey ? ids.length - 1 : 1)) % ids.length]!);
     }
   }, true);
 }

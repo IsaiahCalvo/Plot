@@ -97,7 +97,7 @@ function addTerminal(after: number | null): void {
   if (!target || !state) return;
   const at = after === null ? target.part.terminals.length : after + 1;
   state.focus = { row: at, col: "name" };
-  sendWiring({ op: "addTerminal", part: target.part.id, at }, "Terminal added; type its name");
+  sendWiring({ op: "addTerminal", part: target.part.id, at }, "Terminal added; type its name", true);
 }
 
 function moveTerminal(name: string, to: number, column: string): void {
@@ -126,6 +126,10 @@ function onKey(event: KeyboardEvent): void {
     else if (state.confirmDelete || state.savingAs) {
       state.confirmDelete = null;
       state.savingAs = false;
+      renderNow();
+    } else if (state.trace) {
+      // A traced circuit goes first, as its X does; the next Esc closes the editor (inner state first, as a pane's Esc).
+      state.trace = null;
       renderNow();
     } else closeTerminalEditor();
     return;

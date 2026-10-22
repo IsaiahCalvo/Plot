@@ -6,9 +6,10 @@ import { settle, type Landing } from "../document/hand-gear-snap.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import type { HandPart } from "../document/hand-parts.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { deletePicked, handPick, handSheetOf, runHand, setHandPick, syncHandCard } from "./hand-gear-pick.ts";
+import { deletePicked, duplicatePicked, handPick, handPicks, setHandPicks, handSheetOf, runHand, setHandPick, syncHandCard } from "./hand-gear-pick.ts";
 import { editTagInPlace, startsTyping } from "./hand-gear-text.ts";
 import { hitsSvg } from "./hand-gear-view.ts";
+import { nudgeGroup, pickAllBoxes, startGroupDrag, startHandArea } from "./hand-gear-group.ts";
 
 /**
  * Pick, drag and delete boxes on a layout he draws himself (BUILD-PLAN
@@ -85,7 +86,7 @@ function inchesPerPixel(svg: SVGSVGElement): number {
  * (draw.io moves the cells live, `maxLivePreview`; Visio moves the shape).
  * Null paints the job's own layout back.
  */
-function paintLive(svg: SVGSVGElement, sheet: Sheetish, layout: HandLayout | null, dragging: string | null): void {
+export function paintLive(svg: SVGSVGElement, sheet: Sheetish, layout: HandLayout | null, dragging: string | null): void {
   const live = layout ? { ...sheet, handLayout: layout } : sheet;
   const item = handSheetItem(live, viewportBoxInches(live));
   const art = svg.querySelector("g.ds-generated");
@@ -97,6 +98,10 @@ function paintLive(svg: SVGSVGElement, sheet: Sheetish, layout: HandLayout | nul
 
 /** The drag under way, so Esc can call it off (Visio and draw.io: Esc during a drag puts the shape back). */
 let cancelDrag: (() => void) | null = null;
+/** A group drag or an area select under way, so Esc can call it off. */
+export function setCancelDrag(cancel: (() => void) | null): void {
+  cancelDrag = cancel;
+}
 
 function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement): void {
   const host = sheetHost.peek();
@@ -201,6 +206,20 @@ function nudge(key: string, fine: boolean): boolean {
   return true;
 }
 
+/**
+ * Visio's Tab and Shift+Tab, "Move from shape to shape on the drawing page" (Microsoft, "Keyboard
+ * shortcuts for Visio"): the pick goes to the next box on the layout, or the one before, round the end.
+ * The card stays shut, as after a drag, so it never covers the box the pick lands on next.
+ */
+function pickNext(pick: { sheetId: string; boxId: string }, back: boolean): boolean {
+  const svg = document.querySelector<SVGSVGElement>(`[data-desk] svg[data-hand-sheet="${CSS.escape(pick.sheetId)}"]`);
+  const ids = svg ? [...svg.querySelectorAll<SVGRectElement>("[data-hand-box]")].map((hit) => hit.dataset.handBox ?? "").filter(Boolean) : [];
+  const at = ids.indexOf(pick.boxId);
+  if (at < 0) return false;
+  setHandPick({ sheetId: pick.sheetId, boxId: ids[(at + (back ? ids.length - 1 : 1)) % ids.length]! }, false);
+  return true;
+}
+
 /** The box under a point, unless his own Shapes, Notes or Markers sit over it (they keep the press). */
 function boxUnder(x: number, y: number): SVGRectElement | null {
   for (const node of document.elementsFromPoint(x, y)) {
@@ -220,22 +239,50 @@ export function bindHandGearDesk(): void {
     if (svg && hit) {
       event.stopPropagation();
       event.preventDefault();
-      startDrag(event, svg, hit);
+      const sheetId = svg.dataset.handSheet ?? "", id = hit.dataset.handBox ?? "";
+      const ids = handPicks().filter((one) => one.sheetId === sheetId).map((one) => one.boxId);
+      // Shift or Ctrl adds the box to the pick or takes it out (Visio: "press and hold Shift or Ctrl and select").
+      if (event.shiftKey || event.ctrlKey || event.metaKey) {
+        const next = ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id];
+        setHandPicks(sheetId, next, true);
+        return;
+      }
+      // A press on a box of a group pick drags the group; anywhere else, that box alone.
+      if (ids.length > 1 && ids.includes(id)) startGroupDrag(event, svg, id, ids);
+      else startDrag(event, svg, hit);
       return;
     }
+    if (startHandArea(event)) return;
     // A press anywhere else but the card lets go of the pick.
-    if (handPick() && !target.closest("[data-hand-card]")) setHandPick(null);
+    if (handPick() && !target.closest("[data-hand-card], .canvas-menu")) setHandPick(null);
   }, true);
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
+    if (typing(event.target) || event.altKey) return;
+    // Ctrl+A on a layout he draws picks every box on it (Visio: "Select all").
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "a" && document.querySelector("[data-desk]")?.getAttribute("data-focus") === "sheet") {
+      if (pickAllBoxes()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      return;
+    }
     const pick = handPick();
-    if (!pick || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!pick) return;
+    const several = handPicks().length > 1;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "d") {
+      if (duplicatePicked()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) return;
     let done = false;
     if (event.key === "Delete" || event.key === "Backspace") { deletePicked(); done = true; }
     else if (event.key === "Escape") { setHandPick(null); done = true; }
-    else if (event.key.startsWith("Arrow")) done = nudge(event.key, event.shiftKey);
-    // F2 edits the picked box's tag; typing a letter starts a new one (Visio: "When a shape is selected and you start typing").
-    else if (event.key === "F2") done = editTagInPlace(pick);
+    else if (event.key.startsWith("Arrow")) {
+      const svg = document.querySelector<SVGSVGElement>(`svg[data-hand-sheet="${CSS.escape(pick.sheetId)}"]`);
+      done = several ? nudgeGroup(event.key, event.shiftKey, svg ? inchesPerPixel(svg) : 0) : nudge(event.key, event.shiftKey);
+    }
+    else if (several) done = false;
+    else if (event.key === "Tab") done = pickNext(pick, event.shiftKey);
+    // F2 or Enter (Plot's Edit text keys, keymap.ts) edits the picked box's tag; typing a letter starts a new one (Visio: "When a shape is selected and you start typing").
+    else if (event.key === "F2" || event.key === "Enter") done = editTagInPlace(pick);
     else if (startsTyping(event)) done = editTagInPlace(pick, event.key);
     if (done) { event.preventDefault(); event.stopPropagation(); }
   }, true);

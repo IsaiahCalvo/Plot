@@ -3,7 +3,7 @@ import type { RackChoice, SwitchMaker } from "../document/wall-fields/catalog.ts
 import { closetsOf } from "../document/wall-fields/closets.ts";
 import { closetGear } from "../document/wall-fields/gear.ts";
 import { esc, sheetHost } from "./sheet-manage.ts";
-import { floatBeside } from "../shell/float.ts";
+import { placeFloating } from "../shell/float.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { bindEquipment, equipmentHtml } from "./closet-equipment.ts";
 import { choiceResetActions, closetChoiceOf, plotChoice, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
@@ -95,7 +95,16 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
     return { x: 0, y, width: window.innerWidth, height: window.innerHeight - y };
   };
   card.style.maxHeight = `${room().height - 16}px`;
-  floatBeside(card, at, { placement: "bottom-start", gap: 6, room });
+  // Placed once, then pinned: a change that adds a row (a dot, "Use Plot's") made the card taller, and the
+  // float slid it up 34 px a frame later, under the pointer. It now stays put and scrolls inside instead,
+  // as Visio's Shape Data window and Excel's dialogs stay where they opened.
+  card.style.position = "fixed";
+  card.style.left = `${Math.round(at.x)}px`;
+  card.style.top = `${Math.round(at.y)}px`;
+  void placeFloating(card, at, { placement: "bottom-start", gap: 6, room }).then(() => {
+    const top = card.getBoundingClientRect().top;
+    card.style.maxHeight = `${Math.max(160, Math.floor(window.innerHeight - top - 8))}px`;
+  });
   const send = (patch: { wall?: "new" | "existing"; network?: "edc" | "others"; rack?: RackChoice; switchMaker?: SwitchMaker }, words: string): void => {
     host.run([{ type: "setClosetSetting", closetKey: key, ...patch }], "Closet setting", words);
     redraw();
@@ -154,7 +163,13 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
     if (wrap) wrap.scrollTop = scroll;
     card.scrollTop = cardScroll;
     bind();
-    if (mark) card.querySelector<HTMLElement>(`[${mark}="${CSS.escape(markValue)}"]`)?.focus({ preventScroll: true });
+    if (!mark) return;
+    // A "Use Plot's" button goes once Plot's choice is back: the keyboard lands on the field it reset, not the page.
+    const same = card.querySelector<HTMLElement>(`[${mark}="${CSS.escape(markValue)}"]`);
+    const reset = mark === "data-closet-plot" ? card.querySelector<HTMLElement>(`#cc-${CSS.escape(markValue)}`)
+      : mark === "data-ce-reset" ? card.querySelector<HTMLElement>(`[data-ce-model="${CSS.escape(markValue)}"], [data-ce-row="${CSS.escape(markValue)}"] input`)
+      : mark === "data-ce-reset-all" ? card.querySelector<HTMLElement>("[data-closet-head]") : null;
+    (same ?? reset)?.focus({ preventScroll: true });
   };
   const away = (event: Event): void => {
     if (event.target instanceof Node && card.contains(event.target)) return;
