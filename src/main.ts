@@ -747,7 +747,9 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (message === "Select" || message === "Sheet" || /^Sheet \S+$/.test(message)) {
     return false;
   }
-  if (/^(Set|Click|Pick|Type) /.test(message)) {
+  // A tool's own prompt is on its command bar already: Pen's "Drag to draw" and
+  // Join's "Press Enter to join" also popped up as toasts on every arm.
+  if (/^(Set|Click|Pick|Type|Drag|Choose|Press) /.test(message)) {
     return false;
   }
   // Critique 4, item 18: undo and redo say their step in the Undo button, and

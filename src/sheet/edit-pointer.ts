@@ -158,7 +158,7 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     return;
   }
   if (tool === "extend") sendVerb({ verb: "extend", shapeId: shape.id, point }, "Extended", false);
-  else if (tool === "break") sendVerb({ verb: "break", shapeId: shape.id, point, mode: modeOf("break") === "crossings" ? "crossings" : "point" }, "Broke it", false);
+  else if (tool === "break") sendVerb({ verb: "break", shapeId: shape.id, point, mode: modeOf("break") === "crossings" ? "crossings" : "point" }, "Split the Shape", false);
   else if (tool === "divide") {
     const byLength = modeOf("divide") === "length";
     const size = byLength ? lengthArg("length", scale) : null;
