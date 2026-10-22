@@ -565,6 +565,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         // The engine only stops the browser's menu when it opens its own.
         at?.preventDefault();
         openMenuAt((at?.clientX ?? 0) + 2, at?.clientY ?? 0, menuRows(items), (at?.button ?? 2) === 2);
+        if (state) keysBackOnClose(state);
         return false as unknown as null;
       };
       if (state && role === "header") {
@@ -1367,6 +1368,7 @@ function menuTarget(state: Live): GridKeyTarget {
     copyText: () => (repick(), target.copied?.(), target.copyText()),
     clear: () => (repick(), target.clear()),
     paste: (text) => (repick(), target.paste(text)),
+    openList: () => (repick(), target.openList?.() ?? false),
   };
 }
 
@@ -1382,6 +1384,67 @@ function tilePaste(text: string, box: Box): { text: string; rows: number; cols: 
   if (rows === 0 || cols === 0 || height % rows !== 0 || width % cols !== 0 || (height === rows && width === cols)) return { text, rows, cols };
   const tiled = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => block[y % rows]?.[x % cols] ?? ""));
   return { text: toTsv(tiled, "\r\n"), rows: height, cols: width };
+}
+
+/**
+ * Excel's "Pick From Drop-down List" (Alt+Down on a cell with no list of its
+ * own): the entries already in the column, each once, A to Z, under the cell.
+ * Picking one writes it, one undo step; Esc leaves the cell as it was
+ * (Microsoft, "Automatically complete or fill data in worksheet cells" and
+ * "Keyboard shortcuts in Excel"). A cell Plot fills from the plan has none.
+ */
+function pickFromColumn(state: Live, at: Cell): boolean {
+  const column = state.view.columns[at.x];
+  const id = state.ids[at.y];
+  const td = cellAt(state, at.x, at.y);
+  if (!column || !id || !td || column.readOnly || state.view.locked?.has(`${id}:${column.key}`)) return false;
+  const own = String(state.sheet.getValueFromCoords(at.x, at.y) ?? "");
+  const seen = new Set<string>();
+  for (let y = 0; y < state.ids.length; y += 1) {
+    const value = String(state.sheet.getValueFromCoords(at.x, y) ?? "").trim();
+    if (value) seen.add(value);
+  }
+  const entries = [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  if (entries.length === 0) return false;
+  const rows: Row[] = entries.map((value, index) => ({
+    kind: "item",
+    id: `pick-${index}`,
+    label: value,
+    run: () => {
+      place(state, { x1: at.x, y1: at.y, x2: at.x, y2: at.y }, null);
+      jspreadsheet.current = state.sheet;
+      if (value !== own) state.handlers.onEdits(state.kind, [{ deviceId: id, key: column.key, value }]);
+      focusSinkSoon();
+    },
+  }));
+  const box = td.getBoundingClientRect();
+  openMenuAt(box.left, box.bottom, rows, false);
+  keysBackOnClose(state);
+  // The list opens on the cell's own entry, as Excel's does.
+  const now = entries.indexOf(own.trim());
+  if (now > 0) window.document.querySelectorAll<HTMLElement>(".canvas-menu .menu-item")[now]?.focus({ preventScroll: true });
+  return true;
+}
+
+/**
+ * When a menu the grid opened goes (Esc, or a row that leaves the keys
+ * nowhere), the grid takes the keys back with its pick, as Excel's cell does
+ * after its right-click menu. A click elsewhere that let go of the grid, or a
+ * row that sent the keys on (Show on plan), keeps its own.
+ */
+function keysBackOnClose(state: Live): void {
+  const menu = window.document.querySelector(".canvas-menu");
+  const parent = menu?.parentNode;
+  if (!menu || !parent) return;
+  const watch = new MutationObserver(() => {
+    if (menu.isConnected) return;
+    watch.disconnect();
+    const active = window.document.activeElement;
+    if (!state.host.isConnected || (active && active !== window.document.body) || !selectionOf(state) || editorOf(state)) return;
+    jspreadsheet.current = state.sheet;
+    state.sink.focus({ preventScroll: true });
+  });
+  watch.observe(parent, { childList: true });
 }
 
 function keyTarget(state: Live): GridKeyTarget {
@@ -1433,7 +1496,7 @@ function keyTarget(state: Live): GridKeyTarget {
       const raw = state.sheet.getSelection() as unknown;
       if (!Array.isArray(raw) || typeof raw[0] !== "number" || typeof raw[1] !== "number" || raw[0] < 0 || raw[1] < 0) return false;
       const columns = (state.sheet as unknown as { options?: { columns?: readonly { type?: string }[] } }).options?.columns;
-      if (columns?.[raw[0]]?.type !== "dropdown") return false;
+      if (columns?.[raw[0]]?.type !== "dropdown") return pickFromColumn(state, { x: raw[0], y: raw[1] });
       openAt(state, { x: raw[0], y: raw[1] }, false);
       return true;
     },

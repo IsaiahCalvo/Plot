@@ -2065,6 +2065,36 @@ button.sc-sync:hover > span {
   animation: sc-dock-sink var(--dur-grow) var(--ease-grow) forwards !important;
 }
 
+/* While it rises the plan keeps its full height under it, so no empty band
+   shows below the plan, and the tool bar rides up with it; while it sinks the
+   tool bar rides down (leave-fade.ts). */
+@media (min-width: 768px) {
+  html.is-dock-rising .app.has-schedule .region-desk,
+  html.is-dock-rising .app.has-schedule .region-canvas-top {
+    margin-bottom: 0;
+  }
+
+  html.is-dock-rising .app.has-schedule:not(:has(> .schedule-dock > .schedule-card.is-full)) .region-tool-bar {
+    animation: sc-tool-ride-up var(--dur-grow) var(--ease-grow);
+  }
+
+  html.is-dock-sinking .app:not(.has-schedule) .region-tool-bar {
+    animation: sc-tool-ride-down var(--dur-grow) var(--ease-grow);
+  }
+}
+
+@keyframes sc-tool-ride-up {
+  from {
+    transform: translateY(var(--sc-dock-h, 0px));
+  }
+}
+
+@keyframes sc-tool-ride-down {
+  from {
+    transform: translateY(calc(-1 * var(--sc-dock-h, 0px)));
+  }
+}
+
 @keyframes sc-dock-rise {
   from {
     transform: translateY(100%);
