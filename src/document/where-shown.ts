@@ -269,8 +269,20 @@ const attrValue = (value: string): string => `"${value.replaceAll("\\", "\\\\").
  * the detail columns of their Typicals. The desk and every split pane
  * outline these, so one pick shows everywhere.
  */
+const outlined = new WeakMap<PlotDocument, { ids: string; found: string[] }>();
+
 export function outlineSelectors(doc: PlotDocument, deviceIds: readonly string[]): string[] {
   if (deviceIds.length === 0) return [];
+  // Asked twice a paint for one job and pick (the pick's change and the card's paint): the riser model once.
+  const ids = deviceIds.join(" ");
+  const known = outlined.get(doc);
+  if (known?.ids === ids) return [...known.found];
+  const found = outlineSelectorsNow(doc, deviceIds);
+  outlined.set(doc, { ids, found });
+  return [...found];
+}
+
+function outlineSelectorsNow(doc: PlotDocument, deviceIds: readonly string[]): string[] {
   const want = new Set(deviceIds);
   const shows = deviceIds.map((id) => `[data-shows~=${attrValue(id)}]`);
   const groups = buildRiserModel(doc).groups.filter((group) => group.deviceIds.some((id) => want.has(id))).map((group) => `[data-riser-group=${attrValue(group.key)}]`);
