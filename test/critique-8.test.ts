@@ -137,6 +137,15 @@ describe("smaller things", () => {
     setDerivedRooms(new Map());
   });
 
+  it("a reopened job's table shows the plan's rooms that are read after it is first drawn", () => {
+    setDerivedRooms(new Map());
+    const d = zoned();
+    expect(gridViewOf(d, "camera").cells[0]).not.toContain("Library 103");
+    setDerivedRooms(new Map([[d.devices[0]!.id, "Library 103"]]));
+    expect(gridViewOf(d, "camera").cells[0]).toContain("Library 103");
+    setDerivedRooms(new Map());
+  });
+
   it("fills Location from the room the Device sits in, and typed text wins (Isaiah, 2026-10-02)", () => {
     let d = zoned();
     const id = d.devices[0]!.id;

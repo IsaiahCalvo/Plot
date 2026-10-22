@@ -20,6 +20,11 @@ export function derivedRooms(): ReadonlyMap<string, string> {
   return rooms;
 }
 
+/** Goes up with each new reading, so a view kept from before it is read again. */
+export function derivedRoomsSerial(): number {
+  return serial;
+}
+
 /** Store a new reading. True when it differs from the last one, so the grid should redraw. */
 export function setDerivedRooms(next: ReadonlyMap<string, string>): boolean {
   const same = next.size === rooms.size && [...next].every(([id, room]) => rooms.get(id) === room);
