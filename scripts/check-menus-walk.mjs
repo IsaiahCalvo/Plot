@@ -143,13 +143,19 @@ await page.keyboard.press("Escape"); await wait(300);
 // 9b. Buttons that open a menu carry the marker, so Enter, Space and Down open it on its first item.
 const inAMenu = () => page.evaluate(() => document.activeElement?.closest('[role="menu"]') !== null);
 for (const key of ["Enter", " ", "ArrowDown"]) {
-  await page.focus(".sc-more summary"); await page.keyboard.press(key === " " ? "Space" : key); await wait(300);
+  await page.focus(".sc-more summary");
+  // Space acts when it comes up, as a real key held a moment does.
+  if (key === " ") { await page.keyboard.down(" "); await wait(120); await page.keyboard.up(" "); } else await page.keyboard.press(key);
+  await wait(300);
   const opened = await page.evaluate(() => document.querySelector(".sc-more")?.open === true);
   const into = await inAMenu();
   await page.keyboard.press("Escape"); await wait(300);
   const back = await page.evaluate(() => document.querySelector(".sc-more")?.open === false && document.activeElement?.matches(".sc-more summary"));
   check(`Schedule More: ${key === " " ? "Space" : key} opens it on an item, Esc shuts it back to the button`, opened && into && back);
 }
+await page.focus("[data-rail-file]"); await page.keyboard.press("Enter"); await wait(300);
+await page.keyboard.press("Escape"); await wait(300);
+check("Esc in the File menu shuts the menu and leaves the schedule open", !(await shown(".file-popover")) && (await page.evaluate(() => !!document.querySelector(".sc-more"))));
 await page.keyboard.press("Alt+1"); await wait(500);
 for (const sel of ["[data-sheet-more]", "[data-section-more]"]) {
   await page.locator(sel).first().focus(); await page.keyboard.press("ArrowDown"); await wait(300);

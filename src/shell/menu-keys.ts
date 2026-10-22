@@ -158,12 +158,17 @@ function onKey(event: KeyboardEvent): void {
     }
     if (event.key === "Enter" || event.key === " ") {
       // The button's own click opens or shuts it; once open, the first item takes the focus.
-      after(() => {
+      const settle = (): void => after(() => {
         const button = refind(back);
         const open = button ? menuOf(button) : null;
         if (open && !open.contains(document.activeElement)) focusItem(open, "first");
         else if (!open) giveBack(menu, back);
       });
+      // Enter clicks on key down; Space clicks only when the key comes up
+      // (HTML's activation behavior for buttons and <summary>). Looked at
+      // before then, a Space held a moment found the menu still shut.
+      if (event.key === " " && !event.repeat) whenSpaceUp(settle);
+      else if (event.key === "Enter") settle();
       return;
     }
     if (event.key === "Escape" && menu) giveBack(menu, back);
@@ -177,6 +182,22 @@ function onKey(event: KeyboardEvent): void {
     event.stopImmediatePropagation();
     focusItem(menus[0]!, event.key === "ArrowDown" ? "first" : "last");
   }
+}
+
+/** Runs once the Space key comes up (or at once if it never does within 2 s). */
+function whenSpaceUp(run: () => void): void {
+  let done = false;
+  const go = (): void => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("keyup", onUp, true);
+    run();
+  };
+  const onUp = (event: KeyboardEvent): void => {
+    if (event.key === " ") go();
+  };
+  window.addEventListener("keyup", onUp, true);
+  window.setTimeout(go, 2000);
 }
 
 /** The menu button of the last item pressed, for the dialog that item opens (the menu shuts first). */
