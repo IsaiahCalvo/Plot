@@ -97,19 +97,22 @@
   overflow-y: auto;
 }
 
-.pp-more-body > .pp-sect:last-child,
-.rw-body > .pp-sect:last-child {
+.pp-more-body > .pp-sect:not(:has(~ .pp-sect)),
+.rw-body > .pp-sect:not(:has(~ .pp-sect)) {
   border-bottom: 0;
 }
 
 /* A window of one list says its name once, in its title bar: "Cable Types"
    over "Cable Types" read twice (UI audit 23). With no fold button left, the
    list always shows, even if it was folded when it lived in the rail. */
-.rw-body > .pp-sect:only-child > .pp-title {
+/* One section, counted among sections only: the window's scroll rails join
+   the body once it scrolls, and with :only-child that showed the title and
+   pushed the list down 22 px mid-scroll or mid-drag. */
+.rw-body:not(:has(> .pp-sect ~ .pp-sect)) > .pp-sect > .pp-title {
   display: none;
 }
 
-.rw-body > .pp-sect:only-child.is-folded > .pp-body {
+.rw-body:not(:has(> .pp-sect ~ .pp-sect)) > .pp-sect.is-folded > .pp-body {
   display: block;
 }
 
