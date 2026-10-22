@@ -1,6 +1,6 @@
 # Riser controls: check of Oct 22, 2026
 
-Area: every riser in the Sample School. That is the generated C1 riser (8 groups, MDF and IDF 1, one backbone) and the riser pages you add from the Sheet menu (network, paging, intercom, access, clock). The rule app is Visio. The test build is dist-site on port 8822, with Chromium at 1440x900. Proof: `node scripts/check-risers-walk.mjs` (40 checks, 4 filmed steps).
+Area: every riser in the Sample School. That is the generated C1 riser (8 groups, MDF and IDF 1, one backbone) and the riser pages you add from the Sheet menu (network, paging, intercom, access, clock). The rule app is Visio. The test build is dist-site on port 8822, with Chromium at 1440x900. Proof: `node scripts/check-risers-walk.mjs` (45 checks, 5 filmed steps).
 
 | Control | Where | Result | Note |
 |---|---|---|---|
@@ -55,13 +55,12 @@ Area: every riser in the Sample School. That is the generated C1 riser (8 groups
 | F2, Enter, double-click on a Text box | same | fixed | They edit its words. A double-click no longer enters Viewport mode. |
 | Shift+F10 / Menu key | same | fixed | Opens the picked Shape's menu (Edit text, Copy, Group...). |
 | Arrows, Delete, Ctrl+Z, Esc | same | ok | They work on the pick. |
-| Click again on a Shape in a group | same | left | See below. |
+| Click again on a Shape in a group | same | fixed | The first click picks the group and the second picks that Shape alone, as in Visio. A drag, the arrows, Delete or typing then act on it alone, and Ctrl+Z puts it back. Esc goes back to the group. The model gained `selectItems` with `member: true`; every other pick still takes whole groups. |
 | Floor plan B01: a click on a Device | B01 | ok | It still picks the frame (AutoCAD). The new rule covers only Section C plan Sheets with no Underlay. |
 | First group pick on C01 | C1 | fixed | It took about 115 ms, because "Shown on" rebuilt the riser model and the schedules for each Device. That work is now kept once per job revision, and the first pick takes about 70 ms. |
 
 ## What is left, and why
 
-- **Click again on a Shape in a group** still keeps the whole group. Plot's groups always pick whole: the selectItems action expands them, and the edits use expandGroups. Picking one member, as Visio does, needs a new pick action in the document model.
 - **Typing with nothing picked** on a diagram still opens the command line. That is a drawing tool, and it stays as it is.
 - **A closet moved with the arrows lands in one frame.** Visio arrow nudges are instant too. A drag settles with an animation.
 - **Closet undo and redo are instant**, as in Visio.
@@ -74,6 +73,7 @@ Shared files touched:
 - src/styles/desk.css (riser section only)
 - src/sheet/context-menu-bind.ts
 - src/document/where-shown.ts: the per-job cache. The pick outline is left to claude/check-schedules.
-- src/sheet/desk.ts and src/sheet/desk-tools.ts: one `isDiagramPage` test each.
+- src/sheet/desk.ts and src/sheet/desk-tools.ts: one `isDiagramPage` test each. desk-tools.ts also keeps a member pick on a press.
+- src/document/model.ts (`selectItems` gets an optional `member`), src/document/select.ts (`isMemberPick`) and src/sheet/edit-pick.ts (a member pick is not widened).
 
 src/sheet/page-go.ts is back as it was, because claude/check-sheets fixes it.

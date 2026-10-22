@@ -13,7 +13,7 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
-import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
+import { expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
 import { deviceBox, isClosedGeom, shapeBox, shownBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
@@ -1988,7 +1988,9 @@ export function bindShapeEditing(input: {
         input.viewport.querySelectorAll(".device-mark.is-selected").forEach((mark) => mark.classList.remove("is-selected"));
         input.viewport.querySelector("[data-resize-layer]")?.replaceChildren();
       }
-      input.onSelectItems?.(expandGroups(liveGroups().filter((group) => group.sheetId === input.sheet.id), next));
+      // A press on a Shape picked inside its group keeps that pick, so the drag moves it alone.
+      const sheetGroups = liveGroups().filter((group) => group.sheetId === input.sheet.id);
+      if (!(already && !event.shiftKey && isMemberPick(sheetGroups, selected()))) input.onSelectItems?.(expandGroups(sheetGroups, next));
       event.preventDefault();
       event.stopPropagation();
       return;

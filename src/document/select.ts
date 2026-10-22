@@ -107,6 +107,19 @@ export function expandGroups(groups: readonly Group[], items: readonly PickItem[
   return uniquePicks([...items, ...extra]);
 }
 
+/**
+ * A pick inside a group: some of a group's members are picked, not all. Only
+ * a member pick makes one (selectItems with `member`, Visio's click on a
+ * picked group's shape); every other pick takes whole groups (expandGroups).
+ * Edits then act on the picked members alone.
+ */
+export function isMemberPick(groups: readonly Group[], items: readonly PickItem[]): boolean {
+  return groups.some((group) => {
+    const inside = group.members.filter((member) => items.some((item) => samePick(item, member))).length;
+    return inside > 0 && inside < group.members.length;
+  });
+}
+
 function visibleOnSheet(sheet: Sheet, layerId: string): boolean {
   return !isLayerHidden(sheet.layerStates, layerId);
 }

@@ -292,6 +292,45 @@ report("paging riser: Ctrl+A picks every Shape", /Shapes/.test(await bar()), awa
 await page.keyboard.press("Escape");
 await wait();
 
+// 12. Click a group, then click one of its Shapes: that Shape alone (Visio). It moves alone; Esc goes back to the group.
+{
+  const [ga, gb] = [texts[1], texts[2]];
+  const xOf = (id) => page.evaluate((one) => Math.round(document.querySelector(`[data-text-shape="${one}"]`).getBoundingClientRect().x), id);
+  await page.mouse.click(ga.x, ga.y);
+  await wait(250);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(gb.x, gb.y);
+  await page.keyboard.up("Shift");
+  await wait(250);
+  await page.keyboard.press("Control+g");
+  await wait(400);
+  await page.keyboard.press("Escape");
+  await wait(250);
+  await page.mouse.click(gb.x, gb.y);
+  await wait(700);
+  const groupBar = await bar();
+  await film("member-pick", () => page.mouse.click(gb.x, gb.y));
+  report("group: the first click picks the group, the second its Shape", /2 Shapes/.test(groupBar) && /Text box/.test(await bar()), `${groupBar} -> ${await bar()}`);
+  const a0 = await xOf(ga.id), b0 = await xOf(gb.id);
+  await page.mouse.move(gb.x + 2, gb.y);
+  await page.mouse.down();
+  await page.mouse.move(gb.x + 60, gb.y + 20, { steps: 8 });
+  await page.mouse.up();
+  await wait(500);
+  report("group: a drag moves only the picked Shape", (await xOf(gb.id)) - b0 > 40 && (await xOf(ga.id)) === a0, `a ${a0}->${await xOf(ga.id)} b ${b0}->${await xOf(gb.id)}`);
+  await page.keyboard.press("Control+z");
+  await wait(500);
+  report("group: Ctrl+Z puts it back", (await xOf(gb.id)) === b0);
+  await page.mouse.click(gb.x, gb.y);
+  await wait(700);
+  if (!/Text box/.test(await bar())) { await page.mouse.click(gb.x, gb.y); await wait(700); }
+  await page.keyboard.press("Escape");
+  await wait();
+  report("group: Esc goes back to the whole group", /2 Shapes/.test(await bar()), await bar());
+  await page.keyboard.press("Escape");
+  await wait();
+}
+
 report("no page or console errors", errors.length === 0, errors.join(" | ").slice(0, 300));
 await browser.close();
 console.log(failed ? `${failed} check(s) failed` : "all riser checks passed");
