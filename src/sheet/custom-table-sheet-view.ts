@@ -2,7 +2,7 @@ import type { PlotDocument, Sheet } from "../document/model.ts";
 import { schedulePageItems } from "../document/set-schedules/layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { customKind, customPageOf } from "../document/tables/custom.ts";
-import { itemSvg } from "./set-schedule-sheet-view.ts";
+import { itemsSvg } from "./set-schedule-sheet-view.ts";
 
 /**
  * A custom table's Sheet on the desk (BUILD-PLAN slice 17): the same items the
@@ -34,7 +34,7 @@ export function renderCustomTableSheetSvg(input: { document: PlotDocument; sheet
   const hitRect = `<rect class="ds-hit" stroke-width="0" data-open-row="#table" data-row-schedule="${esc(kind)}" x="0" y="0" width="${r(right)}" height="${r(bottom)}"><title>${esc(`${page.table.title}: double-click to open it in the table`)}</title></rect>`;
   const svg = `<svg class="detail-sheet schedule-sheet custom-table-sheet" data-custom-table-sheet="${esc(page.table.id)}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(page.title)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
-      ${items.map(itemSvg).join("")}
+      ${itemsSvg(items)}
       ${hitRect}
     </svg>`;
   cache.set(input.sheet, { key, svg });

@@ -36,6 +36,34 @@ export function itemSvg(item: ScheduleItem): string {
   }
 }
 
+/**
+ * The page's items as SVG, each run of rules side by side drawn as one path:
+ * a long Cable Schedule page drew 1,566 lines, and laying out that many nodes
+ * was most of a switch to it (2026-10-22). The order, and so what covers
+ * what, is the items' own.
+ */
+export function itemsSvg(items: readonly ScheduleItem[]): string {
+  const out: string[] = [];
+  let run: { heavy: boolean; d: string[] } | null = null;
+  const flush = (): void => {
+    if (run) out.push(`<path class="ds-rule${run.heavy ? " is-heavy" : ""}" d="${run.d.join("")}"/>`);
+    run = null;
+  };
+  for (const item of items) {
+    if (item.kind !== "rule") {
+      flush();
+      out.push(itemSvg(item));
+      continue;
+    }
+    const heavy = Boolean(item.heavy);
+    if (run && run.heavy !== heavy) flush();
+    run ??= { heavy, d: [] };
+    run.d.push(`M${r(item.x1)} ${r(item.y1)}L${r(item.x2)} ${r(item.y2)}`);
+  }
+  flush();
+  return out.join("");
+}
+
 /** Cached per Sheet object and model state: a long schedule is many items to rebuild on every paint. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
@@ -55,7 +83,7 @@ export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet
     .join("");
   const svg = `<svg class="detail-sheet schedule-sheet" data-schedule-sheet="${kind}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
-      ${items.map(itemSvg).join("")}
+      ${itemsSvg(items)}
       ${hits}
     </svg>`;
   cache.set(input.sheet, { key, svg });
