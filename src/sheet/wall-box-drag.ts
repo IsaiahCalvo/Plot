@@ -406,6 +406,20 @@ function pickAll(): boolean {
 }
 
 /**
+ * Visio's Tab and Shift+Tab: "Move from shape to shape on the drawing page"
+ * (Microsoft, "Keyboard shortcuts for Visio"). From the last box picked to the
+ * next one on the page, or the one before, round the end.
+ */
+function pickNext(back: boolean): boolean {
+  const svg = deskSvg();
+  const keys = svg ? [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")].map((hit) => hit.getAttribute("data-wall-box") ?? "").filter(Boolean) : [];
+  const at = keys.indexOf(picks[picks.length - 1] ?? "");
+  if (keys.length === 0 || at < 0) return false;
+  pickBoxes([keys[(at + (back ? keys.length - 1 : 1)) % keys.length]!]);
+  return true;
+}
+
+/**
  * A drag from empty paper on a wall layout draws Visio's area select
  * (area-select.ts). A press that does not travel is a click, and picks the
  * Viewport frame as before.
@@ -486,6 +500,10 @@ export function bindWallBoxDrag(): void {
     }
     if (picks.length === 0 || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape") { setPicks([]); return; }
+    if (event.key === "Tab") {
+      if (pickNext(event.shiftKey)) { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
     if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey) {
       if (hidePicked()) { event.preventDefault(); event.stopPropagation(); }
       return;
