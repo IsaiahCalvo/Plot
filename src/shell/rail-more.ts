@@ -1,4 +1,5 @@
 import { icon } from "./icons.ts";
+import { cancelRowDrag } from "./legend-row-drag.ts";
 
 /**
  * The right rail never scrolls (right-rail redesign, 2026-10-07). What does
@@ -186,6 +187,12 @@ export function installRailMore(): void {
   document.addEventListener("click", onClick);
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || (!open.more && !open.window)) return;
+    // Esc mid-drag of a Legend or Abbreviations row puts the row back; the window stays.
+    if (cancelRowDrag()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     // A field's own Esc puts its old value back first; the next Esc closes.
     const field = event.target;
     if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.ppEdit !== undefined && field.value !== (field.dataset.ppWas ?? field.value)) return;

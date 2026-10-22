@@ -189,13 +189,29 @@ function follow(d: Drag): void {
 function end(event: PointerEvent): void {
   const d = drag;
   if (!d || event.pointerId !== d.pointerId) return;
+  settle(d, event.type === "pointerup");
+}
+
+/**
+ * Esc while a row is lifted puts it back home and ends the drag, as the Sheets
+ * pane's drag does (sheet-drag.ts); the window or pane around it stays open.
+ * rail-more.ts and this file's own key listener call it before anything closes.
+ */
+export function cancelRowDrag(): boolean {
+  const d = drag;
+  if (!d?.lifted) return false;
+  settle(d, false);
+  return true;
+}
+
+function settle(d: Drag, drop: boolean): void {
   drag = null;
   if (d.frame) cancelAnimationFrame(d.frame);
   window.removeEventListener("pointermove", onMove, true);
   window.removeEventListener("pointerup", end, true);
   window.removeEventListener("pointercancel", end, true);
   if (!d.lifted) return;
-  const keep = event.type === "pointerup" && d.to !== d.from && d.kind.key(d.row) !== "";
+  const keep = drop && d.to !== d.from && d.kind.key(d.row) !== "";
   // The lifted row settles into its slot (or back home on a cancel), then the step lands.
   const to = keep ? d.to : d.from;
   if (!keep) {
@@ -295,4 +311,9 @@ export function bindLegendRowDrag(): void {
   bound = true;
   document.addEventListener("pointerdown", onDown, true);
   document.addEventListener("keydown", onKey, true);
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !cancelRowDrag()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
 }
