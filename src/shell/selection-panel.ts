@@ -28,6 +28,7 @@ import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
 import { blockLabel } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
+import { foldSection } from "./pp-fold.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
@@ -614,7 +615,7 @@ function onFoldClick(event: MouseEvent): void {
   } else {
     folded.add(key);
   }
-  document.querySelectorAll<HTMLElement>(`[data-pp-sect="${key}"]`).forEach((node) => node.classList.toggle("is-folded", !open));
+  document.querySelectorAll<HTMLElement>(`[data-pp-sect="${key}"]`).forEach((node) => foldSection(node, open));
   document.querySelectorAll<HTMLElement>(`[data-pp-fold="${key}"]`).forEach((node) => node.setAttribute("aria-expanded", String(open)));
 }
 
