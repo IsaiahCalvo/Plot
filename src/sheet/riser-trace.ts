@@ -18,6 +18,8 @@ import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
+import { openClosetCard } from "./closet-card.ts";
+import { riserShapePick, setRiserShapePick, shapePickNode } from "./riser-shape-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
@@ -441,6 +443,7 @@ function onKey(event: KeyboardEvent): void {
     }
   }
   if (svg && !member && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && pickKeys(event, svg)) return;
+  if (svg && shapeKeys(event, svg)) return;
   if (!picked) return;
   const group = groupOf(picked);
   const still = group && pickedNow(group);
@@ -543,6 +546,71 @@ function pickKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
   return false;
 }
 
+/** The keys of a picked closet or backbone (riser-shape-pick.ts says which and why). */
+function shapeKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
+  const at = riserShapePick();
+  const node = at && shapePickNode(svg, at);
+  if (!at || !node || !current) {
+    if (at && !node) setRiserShapePick(null);
+    return false;
+  }
+  // A card or menu opened from the pick takes its own keys; Esc there closes it and keeps the pick.
+  if (event.target instanceof Element && event.target.closest(".popover, .canvas-menu, [role=dialog]")) return false;
+  if (event.key === "Escape") {
+    setRiserShapePick(null);
+    return false;
+  }
+  if (event.ctrlKey || event.metaKey) return false;
+  const box = node.getBoundingClientRect();
+  const plan = closetPlanOf(current);
+  const name = at.kind === "closet" ? findCloset(plan, at.id)?.name ?? "this closet" : "the backbone";
+  const done = (): true => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return true;
+  };
+  if (event.key === "Enter" || event.key === "F2") {
+    if (at.kind === "closet") openClosetCard(at.id, { x: box.left + 8, y: box.bottom });
+    else openClosetsPane();
+    return done();
+  }
+  if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
+    node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + Math.min(24, box.width / 2), clientY: box.top + box.height / 2 }));
+    return done();
+  }
+  if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey) {
+    editHost.peek()?.say(`Plot draws ${name} from the Closets panel. To remove it, delete it there.`);
+    return done();
+  }
+  const step = nudgeDelta(event.key, event);
+  if (!step) return false;
+  if (at.kind === "backbone") {
+    editHost.peek()?.say("Plot draws the backbone between its closets. Move a closet to move it.");
+    return done();
+  }
+  if (lockedPage(deskSheetId(svg))) {
+    editHost.peek()?.say("This page is locked. Unlock it in the right panel to move its closets.");
+    return done();
+  }
+  if (step.dxIn === 0) {
+    editHost.peek()?.say(`A closet keeps its floor. To put ${name} on another floor, change its floor in the Closets panel.`);
+    return done();
+  }
+  // Left and Right: one place along the floor, as a sideways drag drops it.
+  const closet = findCloset(plan, at.id);
+  const mine = boxOf(svg, at.id);
+  if (!closet || !mine) return done();
+  const cx = (el: SVGRectElement): number => el.x.baseVal.value + el.width.baseVal.value / 2;
+  const others = plan.closets.filter((one) => one.id !== at.id && sameBuilding(one.building, closet.building) && one.buildingFloor === closet.buildingFloor).flatMap((one) => {
+    const el = boxOf(svg, one.id);
+    return el ? [cx(el)] : [];
+  });
+  const slot = others.filter((x) => x < cx(mine)).length;
+  const to = Math.max(0, Math.min(others.length, slot + (step.dxIn > 0 ? 1 : -1)));
+  if (to !== slot) panelAction.peek()?.({ type: "moveRiserCloset", closetId: at.id, toIndex: to }, `Moved ${closet.name}`);
+  return done();
+}
+
 /** Every group drawn on the page, in page order. */
 function groupKeys(svg: SVGSVGElement): string[] {
   return [...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean);
@@ -603,14 +671,14 @@ function boxOf(svg: SVGSVGElement, id: string): SVGRectElement | null {
 /** Which closet an item belongs to: its box and words, or a group drawn in its column. Backbones run between two. */
 function ownerOf(el: Element, groups: Map<string, string>): string | null {
   // The backbone's words under a box belong to that box: they ride along when it is dragged, as a shape's text does in Visio.
-  const closet = el.getAttribute("data-riser-closet") ?? el.getAttribute("data-open-closet") ?? el.getAttribute("data-riser-under");
+  const closet = el.getAttribute("data-riser-closet") ?? el.getAttribute("data-open-closet") ?? el.getAttribute("data-riser-under") ?? el.getAttribute("data-riser-pick");
   if (closet) return closet;
   const group = el.getAttribute("data-riser-group");
   return group ? groups.get(group) ?? null : null;
 }
 
 function closetItems(svg: SVGSVGElement, id: string, groups: Map<string, string>): SVGElement[] {
-  return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group], [data-riser-under]")].filter((el) => ownerOf(el, groups) === id);
+  return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group], [data-riser-under], [data-riser-pick]")].filter((el) => ownerOf(el, groups) === id);
 }
 
 /** Every box's left edge as drawn now, the dragged one where the pointer holds it. */
@@ -774,6 +842,8 @@ function onClosetMove(event: PointerEvent): void {
 
 function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   closetDrag = null;
+  // Visio keeps the shape it dragged picked.
+  setRiserShapePick({ kind: "closet", id: d.id });
   document.documentElement.classList.remove("is-riser-dragging");
   justDragged = true;
   if (!current) return;
@@ -892,6 +962,9 @@ export function bindRiserTrace(): void {
   selection.onChange(() => {
     const group = member ? groupOf(member.key) : undefined;
     if (member && !(group && pickedNow(group))) setMember(null);
+    // Any real pick ends a closet's or a backbone's.
+    const now = selection.get();
+    if (now && now.kind !== "none") setRiserShapePick(null);
   });
   document.addEventListener("pointerover", (event) => {
     if (!drag?.moved) light(traced(event.target));
@@ -954,6 +1027,8 @@ export function bindRiserTrace(): void {
       return;
     }
     setMember(null);
+    // A closet box or a backbone picks as a shape (riser-shape-pick.ts); it holds no Devices.
+    if (!adding) setRiserShapePick(hit.attr === "data-riser-closet" ? { kind: "closet", id: hit.value } : hit.attr === "data-riser-backbone" ? { kind: "backbone", id: hit.value } : null);
     const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, adding) : [];
     // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
     picked = group && !adding ? group.key : null;
@@ -1032,10 +1107,12 @@ function onPaperDown(event: PointerEvent): void {
         parts.set(key, [...(parts.get(key) ?? []), el]);
       }
       const inside = [...parts].filter(([, els]) => els.every((el) => insideArea(el, rect))).map(([key]) => key);
+      if (!adding) setRiserShapePick(null);
       pickGroups(inside, adding);
     },
     click: () => {
       picked = null;
+      setRiserShapePick(null);
       if (current && current.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
       pickFrame(sheetId);
     },

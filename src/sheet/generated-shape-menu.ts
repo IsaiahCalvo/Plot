@@ -7,6 +7,7 @@ import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
 import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
+import { setRiserShapePick } from "./riser-shape-pick.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
 
@@ -92,10 +93,14 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
   const closet = el.closest("[data-riser-closet]")?.getAttribute("data-riser-closet") ?? el.closest(".riser-sheet [data-open-closet]")?.getAttribute("data-open-closet");
   if (closet) {
     panelAction.peek()?.({ type: "clearSelection" }, "");
+    // Visio picks the shape a right-click lands on.
+    setRiserShapePick({ kind: "closet", id: closet });
     return [item("riser-closet", "Closet settings…", () => openClosetCard(closet, at))];
   }
-  if (el.closest("[data-riser-backbone]")) {
+  const backbone = el.closest("[data-riser-backbone]")?.getAttribute("data-riser-backbone");
+  if (backbone) {
     panelAction.peek()?.({ type: "clearSelection" }, "");
+    setRiserShapePick({ kind: "backbone", id: backbone });
     return [item("riser-backbone", "Edit the backbone…", () => {
       openClosetsPane();
     })];

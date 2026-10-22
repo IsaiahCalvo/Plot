@@ -4,6 +4,7 @@ import { isRiserSheet, riserItemsForSheet } from "../document/riser/riser-sheets
 import { viewportBoxInches } from "../document/sheet.ts";
 import { runsWidth, textRuns } from "../document/riser/print-riser.ts";
 import { rememberRiserDocument, riserHitWidth } from "./riser-trace.ts";
+import { pickMarkSvg, riserShapePick } from "./riser-shape-pick.ts";
 
 /**
  * A riser Sheet on the desk: the same items the Issue prints, as one SVG in
@@ -123,6 +124,14 @@ export function riserGroupSvg(items: readonly RiserItem[], key: string): string 
   return own.map(itemSvg).join("") + (box ? labelBoxSvg(key, box) : "");
 }
 
+/** The picked closet's outer box (its first box drawn), for its outline (riser-shape-pick.ts). */
+function pickedCloset(items: readonly RiserItem[]): { x: number; y: number; w: number; h: number } | null {
+  const at = riserShapePick();
+  if (at?.kind !== "closet") return null;
+  const box = items.find((item) => item.kind === "box" && item.trace?.kind === "closet" && item.trace.id === at.id);
+  return box?.kind === "box" ? { x: box.x, y: box.y, w: box.w, h: box.h } : null;
+}
+
 export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isRiserSheet(input.sheet)) return "";
   rememberRiserDocument(input.document);
@@ -134,6 +143,6 @@ export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Shee
   return `<svg class="riser-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" style="--rs-hit:${riserHitWidth()}" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${closetHits(items)}
-      ${items.map(itemSvg).join("")}${[...labelBoxes(items)].map(([key, one]) => labelBoxSvg(key, one)).join("")}${empty}
+      ${items.map(itemSvg).join("")}${[...labelBoxes(items)].map(([key, one]) => labelBoxSvg(key, one)).join("")}${empty}${pickMarkSvg(pickedCloset(items))}
     </svg>`;
 }
