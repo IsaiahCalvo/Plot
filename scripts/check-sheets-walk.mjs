@@ -157,6 +157,64 @@ async function lift(page, box, dy) {
   await ctx.close();
 }
 
+// 5. Notes pane: Add note and Place marker swap the desk, never rebuild the app.
+{
+  const { ctx, page } = await boot();
+  await page.locator('[data-left-panel="notes"]').click();
+  await wait(page, 500);
+  const full = () => page.evaluate(() => globalThis.__plotPaints?.full ?? 0);
+  const f0 = await full();
+  await page.locator("[data-nl-add]").click();
+  await wait(page, 400);
+  await page.keyboard.type("Walk note");
+  const mark = page.locator('[data-left-pane] [data-forward="[data-place-marker]"]');
+  await mark.click();
+  await wait(page, 600);
+  const vp = await page.locator("[data-viewport]").first().boundingBox();
+  const m0 = await page.locator("[data-marker-id]").count();
+  await page.mouse.click(vp.x + vp.width * 0.5, vp.y + vp.height * 0.5);
+  await wait(page, 400);
+  await page.keyboard.press("Escape");
+  await wait(page, 400);
+  check("Place marker drops a Marker", (await page.locator("[data-marker-id]").count()) === m0 + 1);
+  check("Add note and Place marker: no full paint", (await full()) === f0, `${(await full()) - f0} full`);
+  await ctx.close();
+}
+
+// 6. Every Sheet tab, there and back: no full paint, and the switch is drawn in about 100 ms.
+{
+  const { ctx, page } = await boot();
+  const tabs = await page.evaluate(() => [...document.querySelectorAll("[data-sheet-tab]")].map((e) => e.dataset.sheetTab));
+  const times = [];
+  let fulls = 0;
+  for (const id of [...tabs, ...[...tabs].reverse()]) {
+    const r = await page.evaluate((id) => new Promise((res) => {
+      const f0 = globalThis.__plotPaints?.full ?? 0;
+      const t0 = performance.now();
+      document.querySelector(`[data-sheet-tab="${id}"]`).click();
+      requestAnimationFrame(() => setTimeout(() => res({ ms: performance.now() - t0, full: (globalThis.__plotPaints?.full ?? 0) - f0 }), 0));
+    }), id);
+    times.push(r.ms);
+    fulls += r.full;
+    await wait(page, 250);
+  }
+  times.sort((a, b) => a - b);
+  const median = Math.round(times[Math.floor(times.length / 2)]);
+  check("Sheet tab switches: no full paint", fulls === 0, `${fulls} full`);
+  check("Sheet tab switches: median under 100 ms", median < 100, `median ${median} ms, p90 ${Math.round(times[Math.floor(times.length * 0.9)])} ms`);
+  // The Legend's codes are kept per job: taking one off still shows at once.
+  await page.locator('[data-sheet-tab="A2"]').click();
+  await wait(page, 500);
+  await page.locator('[data-rail-window="front-abbr"]').click();
+  await wait(page, 400);
+  const rows = () => page.locator('[data-rail-window-pop="front-abbr"] [data-abbr-code]').count();
+  const n0 = await rows();
+  await page.locator('[data-rail-window-pop="front-abbr"] [data-front-abbr-drop]').first().click();
+  await wait(page, 400);
+  check("taking a code off the Abbreviations shows at once", (await rows()) === n0 - 1, `${n0} -> ${await rows()}`);
+  await ctx.close();
+}
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 console.log(failed.length ? `${failed.length} failed` : "all passed");
 await browser.close();

@@ -1,6 +1,6 @@
 # Control check, 2026-10-22: Sheets, Legend, title block and left panes
 
-Every control below was pressed in Chromium (1440 x 900) on the built test site, timed (last DOM change after the press), counted for full paints (`__plotPaints`, `__plotPaintWhy`), watched for console errors, and filmed where it moves. Fixes are proved by `scripts/check-sheets-walk.mjs` (16 checks, all pass).
+Every control below was pressed in Chromium (1440 x 900) on the built test site, timed (last DOM change after the press), counted for full paints (`__plotPaints`, `__plotPaintWhy`), watched for console errors, and filmed where it moves. Fixes are proved by `scripts/check-sheets-walk.mjs` (22 checks, all pass).
 
 ## Controls
 
@@ -42,7 +42,7 @@ Every control below was pressed in Chromium (1440 x 900) on the built test site,
 | Main / Make main, Kind, Add backbone, systems, Add closet, Show on plan | Closets pane | ok | |
 | Markup rows | Markups pane | ok | |
 | Links pane | Links pane | ok | read-only text on the sample job |
-| Add note, Place marker | Notes pane | left | full paint (selection of the Notes frame is in the desk's bind key); filmed, nothing visible replays |
+| Add note, Place marker | Notes pane | fixed | full paint (340 ms); now a desk swap, no full paint, filmed: no flash (Place marker's scroll to the Viewport is by design) |
 | Insert page, library Add | Notes pane | ok | |
 | History steps | History pane | ok | |
 | Ctrl+F find, Enter picks, Esc | Find | ok | |
@@ -67,9 +67,37 @@ Every control below was pressed in Chromium (1440 x 900) on the built test site,
 
 ## Left, and why
 
-- **Notes pane Add note / Place marker** make a full paint: picking the Notes frame changes `bindKey` slot 10 in `src/main.ts`. Nothing visible replays on film, so it is within the rule; taking it off the full-paint path is a desk core change.
 - **Sheet setup paper size** lives in Project settings (Menu checker). There is no printed-scale lock control on a plan Sheet without a View; the View card's Lock is the floor-plan checker's.
-- **Sheets pane row double-click** opens the Sheet (it does not rename, as the tab does). No source says which Rayon does; left as is.
+- **Sheets pane row double-click** opens the Sheet (it does not rename, as the tab does). Left as is (coordinator, follow-up item 3).
+- **G04 tab switch** still draws in 85 to 110 ms: about 40 ms of it is the browser styling and laying out the wall layout's own 2,500 drawn nodes. Cutting that is the wall-layout drawing's business.
+
+## Follow-up: Notes pane and tab switch speed
+
+**Notes pane.** `bindKey` slots 4 and 5 (the Note whose Marker is being placed, its puff) and 10 (a Note picked) joined `DESK_KEY_SLOTS` in `src/main.ts`, so Add note and Place marker swap and rebind the desk instead of rebuilding the app. Add note was a 340 ms full paint. Now there is no full paint, and the sync work takes 35 to 90 ms. Placing a Marker, Esc, picking a note row and clicking the empty desk all patch.
+
+**Tab switch, all 25 tabs.** Timed from the press to the first frame after it (rAF, then a task). Two passes there and back, with the before and after builds open side by side and interleaved, because the box was shared (4 cores, load average 9 to 12):
+
+| | same kind, median / p90 | cross kind, median / p90 | over 100 ms |
+|---|---|---|---|
+| before | 63 / 107 ms | 63 / 102 ms | 13 of 97 |
+| after | 56 / 120 ms | 57 / 80 ms | 10 of 97 |
+
+The paired median gain is 6 ms a switch. By target, the worst ones moved like this:
+- A02, the Legend: 146 to 104 ms in the first run, and about 61 ms when warm.
+- G04: 127 to 108 ms (paired medians).
+- N01: 120 to 88 ms.
+- O01: 139 to 57 ms.
+
+In the walk, the median is 56 ms and p90 is 96 ms. None of the switches is a full paint.
+
+What was cut:
+- `src/sheet/desk.ts`: `sizedFor` read the new desk's size before `presize` set the zoom. That forced a whole-desk style and layout which presize then threw away. G04 laid out 3,234 objects twice, 15 to 25 ms. The size is now taken when the camera starts.
+- `src/document/front-data.ts`: `legendSymbolRows` (3 ms) and `abbreviationsFor` (6 ms) were each worked out three times per Legend paint. Both are now kept per job, in a WeakMap keyed on the document; the abbreviations are also keyed on the drawing art. This follows the `overrides-list.ts` cache. A02's right panel build went from about 40 ms to 2 ms.
+
+What is left on a switch is building the desk itself:
+- parsing its HTML: 3 to 12 ms;
+- styling and laying it out: 8 to 43 ms, depending on how much the Sheet draws;
+- `bindDesk`'s querySelector calls over the whole page: about 5 ms.
 
 ## Shared files touched
 
@@ -78,3 +106,6 @@ Every control below was pressed in Chromium (1440 x 900) on the built test site,
 - `src/shell/legend-row-drag.ts`: `addRowDragKind` and `cancelRowDrag`.
 - `src/document/page-sources.ts`: the Cables link names the Cable Types part.
 - `src/shell/title-bar.ts`: tab `tabindex`.
+- `src/main.ts`: `DESK_KEY_SLOTS` gains slots 4, 5 and 10 (follow-up).
+- `src/sheet/desk.ts`: `sizedFor` taken at camera start (follow-up).
+- `src/document/front-data.ts`: per-job cache for `legendSymbolRows` and `abbreviationsFor` (follow-up).
