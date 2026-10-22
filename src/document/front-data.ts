@@ -9,6 +9,7 @@ import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type Fro
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
 import { setPrintedWords } from "./set-printed-words.ts";
+import { artGeneration } from "./typical-gen/art.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
@@ -157,6 +158,22 @@ export function legendSymbols(host: FrontHost): LegendSymbol[] {
  * (plan-symbols.ts). A Block added by hand with nothing placed keeps one row.
  */
 export function legendSymbolRows(host: FrontHost, options: { readonly merge?: boolean } = {}): { rows: LegendSymbol[]; style: SymbolStyle } {
+  // A job is never changed in place, so its rows are worked out once: one A02
+  // paint asked three times, 3 ms each (control check 2026-10-22).
+  const merge = options.merge !== false;
+  const kept = symbolRowsCache.get(host)?.[merge ? 1 : 0];
+  if (kept) return kept;
+  const made = symbolRowsOf(host, merge);
+  const pair = symbolRowsCache.get(host) ?? [undefined, undefined];
+  pair[merge ? 1 : 0] = made;
+  symbolRowsCache.set(host, pair);
+  return made;
+}
+
+type SymbolRows = { rows: LegendSymbol[]; style: SymbolStyle };
+const symbolRowsCache = new WeakMap<FrontHost, [SymbolRows | undefined, SymbolRows | undefined]>();
+
+function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
   const style = symbolStyleOf(host);
   const sheets = new Set(authoredSheets(host).map((sheet) => sheet.id));
   const rows = legendSymbols(host).flatMap((row) => {
@@ -212,7 +229,7 @@ export function legendSymbolRows(host: FrontHost, options: { readonly merge?: bo
     });
   });
   // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.
-  return { rows: options.merge === false ? rows : sameSymbolOnce(rows), style };
+  return { rows: merge ? sameSymbolOnce(rows) : rows, style };
 }
 
 /** The symbol a Block draws before any of its Devices is placed: its default Typical's, as a new Device would. */
@@ -323,7 +340,19 @@ function setTexts(host: FrontHost): string[] {
   ];
 }
 
+/** Once per job and drawing art (setPrintedWords reads the art): a Legend paint asked three times, 6 ms each. */
+const abbreviationsCache = new WeakMap<FrontHost, { art: number; list: Abbreviation[] }>();
+
 export function abbreviationsFor(host: FrontHost): Abbreviation[] {
+  const art = artGeneration();
+  const kept = abbreviationsCache.get(host);
+  if (kept && kept.art === art) return kept.list;
+  const list = abbreviationsOf(host);
+  abbreviationsCache.set(host, { art, list });
+  return list;
+}
+
+function abbreviationsOf(host: FrontHost): Abbreviation[] {
   const listed = abbreviationsInSet(frontOf(host), setTexts(host), setPrintedWords(host));
   // A Legend row's code the master list lacks (SPK, ST-I, CW) is spelled out
   // here too, so every tag prefix on the plans has a meaning (bughunt 1).
