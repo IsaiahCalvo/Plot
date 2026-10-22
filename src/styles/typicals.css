@@ -185,6 +185,7 @@
 .ty-parts .pp-actions,
 .ty-cables .pp-actions,
 .ty-actions {
+  flex-wrap: wrap;
   padding: 0;
 }
 

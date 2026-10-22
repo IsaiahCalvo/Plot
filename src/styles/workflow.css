@@ -642,3 +642,38 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 .layer-pick-stack .command-bar {
   pointer-events: auto;
 }
+
+/* New Block (block-new.ts): one quiet button under the last group, and its window's symbol preview. */
+.stencil-new {
+  display: flex;
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+
+.stencil-new .p-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.block-new-symbol {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+
+.block-new-symbol label {
+  flex: 1;
+}
+
+.block-new-figure {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  color: var(--ink);
+}
+
+.block-new-figure svg {
+  width: 28px;
+  height: 28px;
+}
