@@ -7,6 +7,7 @@ import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableSpec } from "../device-links.ts";
 import { deviceField, findBlock, findCategory, type Device, type Stencil } from "../device.ts";
 import { typicalSheetOf } from "../detail-sheets.ts";
+import { probe } from "./device-reads.ts";
 import type { Sheet } from "../sheet.ts";
 import { drawingNumber } from "../sheet.ts";
 import { typicalCode, type Typical } from "../typicals.ts";
@@ -309,6 +310,7 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
 export function typicalDetailText(host: SetScheduleHost, device: Device): string {
   const code = typicalText(host, device);
   const typical = typicalOf(host, device);
-  const sheet = typical ? typicalSheetOf(host, typical.id) : null;
+  // The detail Sheet comes from how every detail is paged: noted as its answer, not as each Typical's drawing read.
+  const sheet = typical ? probe(`detailSheet:${typical.id}`, host, (job) => typicalSheetOf(job, typical.id)) : null;
   return sheet ? `${code}(${sheet})` : code;
 }

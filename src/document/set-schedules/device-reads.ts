@@ -1,91 +1,149 @@
 import type { Device } from "../device.ts";
+import type { Typical } from "../typicals.ts";
 
 /**
- * Which parts of which Devices a schedule read while it was worked out, so a
- * later job can tell whether that schedule would come out the same. A Device
- * edit (one camera's Description typed in its grid) then lays out only the
- * schedules that read what changed, not all eleven: they cost 45 ms on every
- * typed cell of the Sample School (control check, 2026-10-22).
+ * Which parts of which Devices and Typicals a schedule read while it was
+ * worked out, so a later job can tell whether that schedule would come out
+ * the same. A Device edit (one camera's Description typed in its grid) or a
+ * Typical edit (a door detail's picture) then lays out only the schedules
+ * that read what changed, not all eleven: they cost 20 to 45 ms on each edit
+ * of the Sample School (control check, 2026-10-22).
  *
- * The reads are watched, not listed by hand: each Device is handed to the
- * schedule as a Proxy that notes every property it reads (a `fields` entry by
- * its own key). A whole-Device read (spread, keys, JSON) notes the Device
- * itself. Devices are never changed in place, so equal values mean equal reads.
+ * The reads are watched, not listed by hand: each Device and Typical is handed
+ * to the schedule as a Proxy that notes every property it reads (a Device's
+ * `fields` entry by its own key). A whole-item read (spread, keys, JSON) notes
+ * the item itself. Nothing in the job is changed in place, so equal values
+ * mean equal reads. An answer worked out from the whole job, such as the
+ * detail Sheet a Typical prints on (its paging), is noted as a probe: its
+ * answer, asked again of the next job (`probe`).
  */
 
-/** "*" is the whole Device; "fields" the whole fields object; "fields?" whether it has one; "fields.x" one field; else a top-level property. */
+/** "*" is the whole item; "fields" a Device's whole fields object; "fields?" whether it has one; "fields.x" one field; else a top-level property. */
 type Read = string;
 
-export type DeviceReads = {
-  /** Every Device id, in order: one added, removed or moved in the list is a change. */
+type ListReads = {
+  /** Every id, in order: one added, removed or moved in the list is a change. */
   readonly ids: string;
-  /** Per Device id, each read and the value it saw. */
+  /** Per id, each read and the value it saw. */
   readonly seen: ReadonlyMap<string, ReadonlyMap<Read, unknown>>;
 };
 
-function valueOf(device: Device, read: Read): unknown {
-  if (read === "*") return device;
-  if (read === "fields?") return Boolean(device.fields);
-  if (read.startsWith("fields.")) return device.fields?.[read.slice(7) as keyof NonNullable<Device["fields"]>];
-  return (device as unknown as Record<string, unknown>)[read];
+type Probe = { readonly ask: (host: never) => unknown; readonly answer: unknown };
+
+export type DeviceReads = {
+  readonly devices: ListReads;
+  readonly typicals: ListReads;
+  readonly probes: ReadonlyMap<string, Probe>;
+};
+
+type Item = { readonly id: string; readonly fields?: Readonly<Record<string, string | undefined>> };
+
+function valueOf(item: Item, read: Read): unknown {
+  if (read === "*") return item;
+  if (read === "fields?") return Boolean(item.fields);
+  if (read.startsWith("fields.")) return item.fields?.[read.slice(7)];
+  return (item as unknown as Record<string, unknown>)[read];
 }
 
-const idsOf = (devices: readonly Device[]): string => devices.map((device) => device.id).join("\u0001");
+const idsOf = (items: readonly Item[]): string => items.map((item) => item.id).join("\u0001");
 
-/** True when every read in `reads` sees the same value in these Devices. */
-export function sameReads(reads: DeviceReads, devices: readonly Device[]): boolean {
-  if (idsOf(devices) !== reads.ids) return false;
-  const byId = new Map(devices.map((device) => [device.id, device]));
+function sameList(reads: ListReads, items: readonly Item[]): boolean {
+  if (idsOf(items) !== reads.ids) return false;
+  const byId = new Map(items.map((item) => [item.id, item]));
   for (const [id, seen] of reads.seen) {
-    const device = byId.get(id);
-    if (!device) return false;
-    for (const [read, value] of seen) if (valueOf(device, read) !== value) return false;
+    const item = byId.get(id);
+    if (!item) return false;
+    for (const [read, value] of seen) if (valueOf(item, read) !== value) return false;
   }
   return true;
 }
 
+/** A kept answer used inside a watch: the watch read what it read. */
+export function noteReads(reads: DeviceReads): void {
+  if (!running) return;
+  mergeInto(running, { probes: new Map(reads.probes), host: running.host, paused: 0, devices: reads.devices.seen as Map<string, Map<Read, unknown>>, typicals: reads.typicals.seen as Map<string, Map<Read, unknown>> });
+}
+
+/** True when every read sees the same value in this job, and every probe gives the same answer. */
+export function sameReads(reads: DeviceReads, host: { readonly devices: readonly Device[]; readonly typicals: readonly Typical[] }): boolean {
+  if (!sameList(reads.devices, host.devices) || !sameList(reads.typicals, host.typicals)) return false;
+  for (const probe of reads.probes.values()) if ((probe.ask as (host: object) => unknown)(host) !== probe.answer) return false;
+  return true;
+}
+
+/** The watch running now: its probes and the job as it really is. */
+type Running = { probes: Map<string, Probe>; host: object; paused: number; devices: Map<string, Map<Read, unknown>>; typicals: Map<string, Map<Read, unknown>> };
+
+let running: Running | null = null;
+
+/** A schedule worked out inside another's watch: the outer one read all it read too. */
+function mergeInto(outer: Running, inner: Running): void {
+  for (const [into, from] of [[outer.devices, inner.devices], [outer.typicals, inner.typicals]] as const) {
+    for (const [id, reads] of from) {
+      let mine = into.get(id);
+      if (!mine) into.set(id, (mine = new Map()));
+      for (const [read, value] of reads) if (!mine.has(read)) mine.set(read, value);
+    }
+  }
+  for (const [key, one] of inner.probes) if (!outer.probes.has(key)) outer.probes.set(key, one);
+}
+
 /**
- * Work something out over watched Devices: `run` gets the Devices as Proxies
- * and what it read comes back with its answer. The Proxies stop noting once
- * `run` returns, so an answer that keeps one notes nothing later.
+ * An answer worked out from the whole job, noted as one read: `ask` runs on
+ * the job itself, unwatched, and runs again on the next job to compare. The
+ * answer must compare with ===, a string or a number.
  */
-export function watchDeviceReads<T>(devices: readonly Device[], run: (watched: readonly Device[]) => T): { value: T; reads: DeviceReads } {
-  const seen = new Map<string, Map<Read, unknown>>();
-  let on = true;
-  const note = (device: Device, read: Read): void => {
-    if (!on) return;
-    let mine = seen.get(device.id);
-    if (!mine) seen.set(device.id, (mine = new Map()));
-    if (!mine.has(read)) mine.set(read, valueOf(device, read));
+export function probe<Host extends object, T>(key: string, host: Host, ask: (host: Host) => T): T {
+  const now = running;
+  if (!now) return ask(host);
+  const known = now.probes.get(key);
+  if (known) return known.answer as T;
+  now.paused += 1;
+  try {
+    const answer = ask(now.host as Host);
+    now.probes.set(key, { ask: ask as (host: never) => unknown, answer });
+    return answer;
+  } finally {
+    now.paused -= 1;
+  }
+}
+
+function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Read, unknown>>, on: () => boolean): T[] {
+  const note = (item: Item, read: Read): void => {
+    if (!on()) return;
+    let mine = seen.get(item.id);
+    if (!mine) seen.set(item.id, (mine = new Map()));
+    if (!mine.has(read)) mine.set(read, valueOf(item, read));
   };
   const fieldProxies = new Map<object, object>();
-  const watchFields = (device: Device, fields: object): object => {
+  const watchFields = (item: Item, fields: object): object => {
     let made = fieldProxies.get(fields);
-    if (!made) fieldProxies.set(fields, (made = fieldsProxy(device, fields)));
+    if (!made) {
+      made = new Proxy(fields, {
+        get: (target, key, receiver) => {
+          if (typeof key === "string") note(item, `fields.${key}`);
+          return Reflect.get(target, key, receiver);
+        },
+        has: (target, key) => {
+          if (typeof key === "string") note(item, `fields.${key}`);
+          return Reflect.has(target, key);
+        },
+        ownKeys: (target) => {
+          note(item, "fields");
+          return Reflect.ownKeys(target);
+        },
+        getOwnPropertyDescriptor: (target, key) => {
+          if (typeof key === "string") note(item, `fields.${key}`);
+          return Reflect.getOwnPropertyDescriptor(target, key);
+        },
+      });
+      fieldProxies.set(fields, made);
+    }
     return made;
   };
-  const fieldsProxy = (device: Device, fields: object): object =>
-    new Proxy(fields, {
-      get: (target, key, receiver) => {
-        if (typeof key === "string") note(device, `fields.${key}`);
-        return Reflect.get(target, key, receiver);
-      },
-      has: (target, key) => {
-        if (typeof key === "string") note(device, `fields.${key}`);
-        return Reflect.has(target, key);
-      },
-      ownKeys: (target) => {
-        note(device, "fields");
-        return Reflect.ownKeys(target);
-      },
-      getOwnPropertyDescriptor: (target, key) => {
-        if (typeof key === "string") note(device, `fields.${key}`);
-        return Reflect.getOwnPropertyDescriptor(target, key);
-      },
-    });
-  const watched = devices.map(
-    (device) =>
-      new Proxy(device, {
+  return items.map(
+    (item) =>
+      new Proxy(item, {
         get: (target, key, receiver) => {
           const value = Reflect.get(target, key, receiver);
           if (typeof key !== "string") return value;
@@ -93,9 +151,9 @@ export function watchDeviceReads<T>(devices: readonly Device[], run: (watched: r
             note(target, key);
             return value;
           }
-          // The fields object is watched key by key: a schedule that reads only Location keeps when Model changes.
+          // A Device's fields are watched key by key: a schedule that reads only Location keeps when Model changes.
           note(target, "fields?");
-          return value && typeof value === "object" && on ? watchFields(target, value) : value;
+          return value && typeof value === "object" && on() ? watchFields(target, value) : value;
         },
         has: (target, key) => {
           if (typeof key === "string") note(target, key);
@@ -111,10 +169,30 @@ export function watchDeviceReads<T>(devices: readonly Device[], run: (watched: r
         },
       }),
   );
+}
+
+/**
+ * Work something out over a watched job: `run` gets the job with its Devices
+ * and Typicals as Proxies, and what it read comes back with its answer. The
+ * Proxies stop noting once `run` returns, so an answer that keeps one notes
+ * nothing later.
+ */
+export function watchDeviceReads<Host extends { readonly devices: readonly Device[]; readonly typicals: readonly Typical[] }, T>(host: Host, run: (watched: Host) => T): { value: T; reads: DeviceReads } {
+  const deviceSeen = new Map<string, Map<Read, unknown>>();
+  const typicalSeen = new Map<string, Map<Read, unknown>>();
+  const probes = new Map<string, Probe>();
+  const outer = running;
+  const mine: Running = { probes, host: host as object, paused: 0, devices: deviceSeen, typicals: typicalSeen };
+  let done = false;
+  const on = (): boolean => !done && running === mine && mine.paused === 0;
+  const watched = { ...host, devices: watchList(host.devices, deviceSeen, on), typicals: watchList(host.typicals as readonly Item[], typicalSeen, on) as unknown as readonly Typical[] };
+  running = mine;
   try {
     const value = run(watched);
-    return { value, reads: { ids: idsOf(devices), seen } };
+    return { value, reads: { devices: { ids: idsOf(host.devices), seen: deviceSeen }, typicals: { ids: idsOf(host.typicals), seen: typicalSeen }, probes } };
   } finally {
-    on = false;
+    done = true;
+    running = outer;
+    if (outer) mergeInto(outer, mine);
   }
 }

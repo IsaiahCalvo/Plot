@@ -11,7 +11,7 @@ import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
 import { jobKey, sameJob } from "../job-key.ts";
-import { sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
+import { noteReads, sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
 
 export * from "./table.ts";
 export { accessSchedule, accessDoors } from "./access.ts";
@@ -62,21 +62,25 @@ export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
  * Sample School (2026-10-21). Nothing in the job is changed in place, so the
  * same parts give the same tables (job-key.ts).
  */
-let tables: { key: readonly unknown[]; byKind: Map<SetScheduleKind, SetTable> } | null = null;
+let tables: { key: readonly unknown[]; byKind: Map<SetScheduleKind, Kept> } | null = null;
+
+type Kept = { rest: readonly unknown[]; reads: DeviceReads; table: SetTable };
 
 /**
- * And per schedule, across Device edits: the job but its Devices, and what
- * the schedule read of each Device (device-reads.ts). A camera's Description
- * typed in its grid then works out the Camera Schedule again and keeps the
- * Cable Schedule and the bill of materials (control check, 2026-10-22).
+ * And per schedule, across edits: the job but its Devices and Typicals, and
+ * what the schedule read of each Device and Typical (device-reads.ts). A
+ * camera's Description typed in its grid, or a door detail's picture changed,
+ * then works out only the schedules that read it (control check, 2026-10-22).
  */
-const byReads = new Map<SetScheduleKind, { rest: readonly unknown[]; reads: DeviceReads; table: SetTable }>();
+const byReads = new Map<SetScheduleKind, Kept>();
 
-/** The job key with its Devices left out. */
+/** The job key with its Devices and Typicals left out. */
 function restKey(host: SetScheduleHost): unknown[] {
   const key = jobKey(host);
-  const at = key.indexOf("devices");
-  if (at >= 0 && key[at + 1] === host.devices) key.splice(at, 2);
+  for (const [name, list] of [["devices", host.devices], ["typicals", host.typicals]] as const) {
+    const at = key.indexOf(name);
+    if (at >= 0 && key[at + 1] === list) key.splice(at, 2);
+  }
   return key;
 }
 
@@ -97,20 +101,21 @@ function sameRest(a: readonly unknown[], b: readonly unknown[]): boolean {
 export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   const key = jobKey(host);
   if (!tables || !sameJob(tables.key, key)) tables = { key, byKind: new Map() };
-  let table = tables.byKind.get(kind);
-  if (!table) {
+  let kept = tables.byKind.get(kind);
+  if (!kept) {
     const rest = restKey(host);
-    const kept = byReads.get(kind);
-    if (kept && sameRest(kept.rest, rest) && sameReads(kept.reads, host.devices)) {
-      table = kept.table;
+    const was = byReads.get(kind);
+    if (was && sameRest(was.rest, rest) && sameReads(was.reads, host)) {
+      kept = was;
     } else {
-      const made = watchDeviceReads(host.devices, (devices) => workOut({ ...host, devices }, kind));
-      table = made.value;
-      byReads.set(kind, { rest, reads: made.reads, table });
+      const made = watchDeviceReads(host, (watched) => workOut(watched, kind));
+      kept = { rest, reads: made.reads, table: made.value };
+      byReads.set(kind, kept);
     }
-    tables.byKind.set(kind, table);
+    tables.byKind.set(kind, kept);
   }
-  return table;
+  noteReads(kept.reads);
+  return kept.table;
 }
 
 function workOut(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
