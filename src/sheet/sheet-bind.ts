@@ -33,6 +33,29 @@ function refocus(kind: "row" | "tab", letter: SectionLetter, index: number): voi
   });
 }
 
+/**
+ * The tab strip is one Tab stop (the open Sheet's tab), and the arrows move
+ * between tabs, Home and End to the ends: the WAI-ARIA tabs pattern
+ * (w3.org/WAI/ARIA/apg/patterns/tabs). Enter or Space opens the focused tab,
+ * so an arrow never loads a Sheet on its own (manual activation).
+ */
+function moveTabFocus(tab: HTMLElement, event: KeyboardEvent): boolean {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  const tabs = [...document.querySelectorAll<HTMLElement>("[data-sheet-tabs] [data-sheet-tab]")].filter((item) => !item.hidden);
+  const at = tabs.indexOf(tab);
+  if (at < 0) return false;
+  const to = event.key === "ArrowRight" ? at + 1 : event.key === "ArrowLeft" ? at - 1 : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+  if (to === null) return false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const next = tabs[(to + tabs.length) % tabs.length];
+  if (!next) return true;
+  tabs.forEach((item) => item.setAttribute("tabindex", item === next ? "0" : "-1"));
+  next.focus();
+  next.scrollIntoView({ block: "nearest", inline: "nearest" });
+  return true;
+}
+
 function onKey(event: KeyboardEvent): void {
   // Esc closes this module's question, card or menu before the chrome closes
   // a phone drawer under it. Installed before the chrome's keys, so it is first.
@@ -46,6 +69,7 @@ function onKey(event: KeyboardEvent): void {
     }
   }
   const target = event.target instanceof Element ? event.target : null;
+  if (target?.matches("[data-sheet-tab]") && moveTabFocus(target as HTMLElement, event)) return;
   if (!target?.matches(".sl-row, [data-sheet-tab]") || !sheetHost.peek()) return;
   const found = sheetOf(target);
   const doc = sheetHost.peek()?.document();
