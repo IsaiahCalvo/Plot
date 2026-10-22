@@ -110,6 +110,13 @@
   box-shadow: var(--focus-ring);
 }
 
+/* A file picker is a label over a see-through file box (.sr-file, a real hit
+   for the click): the label shows the ring when the keys reach the box. */
+label:has(> .sr-file:focus-visible) {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 button:disabled,
 .menu-item:disabled,
 [aria-disabled="true"] {
@@ -1405,6 +1412,14 @@ label.dock-btn {
   color: var(--accent);
 }
 
+/* The check is always drawn and shows only when the row is on, so turning
+   snap tracking on or off (F10, F11) changes an attribute, not the menu's
+   shape: it was a whole-app repaint, 200 to 500 ms. F3 set aria-checked
+   alone and left a stale check on Snapping until the next full paint. */
+.menu-item.is-check[aria-checked="false"] > .ic:first-child {
+  visibility: hidden;
+}
+
 .menu-rule {
   flex: 0 0 auto;
   height: 1px;
@@ -1443,6 +1458,11 @@ label.dock-btn {
 .field-error {
   color: var(--error);
   font-size: var(--text-sm);
+}
+
+/* The Rename field's line is always drawn, so a wrong name repaints only its words. */
+.menu-field .field-error:empty {
+  display: none;
 }
 
 /* --- tooltip -------------------------------------------------------------- */

@@ -368,7 +368,10 @@ export function attachedLine(prompt: Pick<PrintPrompt, "attached" | "kind">): st
 
 /**
  * Issue, on the one dialog pattern: 12/600 title with a close button, a muted
- * line under it, then a segmented Pages toggle (Whole set / Page range), the
+ * line under it, then a segmented Pages toggle (Whole set / Page range) over
+ * a From, to row that stays put and greys out for the whole set, as Acrobat's
+ * Print dialog keeps its Pages box (a row that came and went moved the whole
+ * centered dialog up and down), the
  * Patching table style behind an Advanced disclosure, and a footer with the
  * page count on the left and Cancel then Issue PDF on the right.
  */
@@ -400,10 +403,10 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               <div class="p-seg" role="radiogroup" aria-labelledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
             </div>
             ${paperHtml(prompt)}
-            <div class="p-row print-range" ${range ? "" : "hidden"}><span class="p-label">From, to</span>
+            <div class="p-row print-range"><span class="p-label">From, to</span>
               <span class="pp-pair">
-                <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(prompt.from)}" ${disabled} />
-                <input class="p-input" data-print-to type="number" min="1" step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(prompt.to)}" ${disabled} />
+                <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${range ? disabled : "disabled"} />
+                <input class="p-input" data-print-to type="number" min="1" step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${range ? disabled : "disabled"} />
               </span>
             </div>
           </div>
@@ -464,8 +467,10 @@ function readFields(root: ParentNode): Partial<PrintPrompt> {
     return field instanceof HTMLInputElement ? field.value : undefined;
   };
   const patch: Record<string, string> = {};
-  const from = read("[data-print-from]");
-  const to = read("[data-print-to]");
+  // Whole set greys the range at 1 to the last page; those are not his.
+  const typed = (selector: string): string | undefined => (root.querySelector<HTMLInputElement>(selector)?.disabled ? undefined : read(selector));
+  const from = typed("[data-print-from]");
+  const to = typed("[data-print-to]");
   if (from !== undefined) patch.from = from;
   if (to !== undefined) patch.to = to;
   for (const field of STYLE_FIELDS) {

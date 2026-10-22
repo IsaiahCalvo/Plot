@@ -3,12 +3,17 @@
  * page by page with pdf.js into a full-screen sheet with a Close button.
  */
 import { pdfjs } from "../sheet/pdfjs.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<void> {
   document.querySelector("[data-demo-preview]")?.remove();
   const host = document.createElement("div");
   host.className = "demo-preview";
   host.dataset.demoPreview = "";
+  // A dialog over the whole app: the focus trap (modal-trap.ts) puts the keys on Close and gives them back after.
+  host.setAttribute("role", "dialog");
+  host.setAttribute("aria-modal", "true");
+  host.setAttribute("aria-label", `Issued PDF ${name}`);
   host.innerHTML = `
     <div class="demo-preview-bar">
       <span class="demo-preview-title">Issued · ${name.replace(/[<>&]/g, "")}</span>
@@ -18,8 +23,18 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
     <div class="demo-preview-pages" data-demo-pages><p class="demo-preview-wait">Drawing the PDF…</p></div>`;
   document.body.append(host);
   const close = (): void => {
-    host.remove();
     window.removeEventListener("keydown", onKey, true);
+    // It fades out as it faded in, then goes; it no longer takes keys or clicks while it fades.
+    host.removeAttribute("aria-modal");
+    host.inert = true;
+    host.classList.add("is-leaving-preview");
+    const gone = (): void => host.remove();
+    // The Issue dialog that sent him here is gone: the keys go back to the desk.
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
+    });
+    host.addEventListener("animationend", gone, { once: true });
+    window.setTimeout(gone, 400);
   };
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {

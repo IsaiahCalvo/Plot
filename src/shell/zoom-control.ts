@@ -104,10 +104,10 @@ function snapHtml(): string {
       <button type="button" class="strip-caret" data-flyout="snap" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Snap settings")}>${icon("caret", 12)}</button>
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${polar ? icon("check", 14) : ""}<span>Lock to 45°</span></button>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${track.objectTrack ? icon("check", 14) : ""}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${track.polarTrack ? icon("check", 14) : ""}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${icon("check", 14)}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${icon("check", 14)}<span>Lock to 45°</span></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${icon("check", 14)}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${icon("check", 14)}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
         <p class="menu-group">Polar angle</p>
         <div class="polar-steps" role="group" aria-label="Polar angle">${steps}</div>
         <div class="menu-rule"></div>
@@ -115,7 +115,7 @@ function snapHtml(): string {
         ${SNAP_LEGEND.map(([kind, label]) => {
           // Each mark is its own switch, AutoCAD's object snap list (curve fillet slice).
           const kindOn = isSnapKindOn(kind);
-          return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}">${kindOn ? icon("check", 14) : ""}${legendGlyph(kind)}<span>${label}</span></button>`;
+          return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}">${icon("check", 14)}${legendGlyph(kind)}<span>${label}</span></button>`;
         }).join("")}
         <div class="menu-rule"></div>
         <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Hold Shift to lock to 15° steps.</p>
@@ -143,7 +143,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>${keyText("zoom-out")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>${keyText("zoom-selection")}</kbd></button>
         ${rows}
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${minimapOn() ? icon("check", 14) : ""}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
         <p class="menu-group">${slot("scale-menu", `Drawing Scale · ${escapeHtml(scale)}`)}</p>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>

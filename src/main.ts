@@ -1,3 +1,4 @@
+import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { syncFramePick } from "./sheet/frame-pick.ts";
@@ -677,6 +678,52 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
 
 function closeChromeMenus(): void {
   state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+}
+
+function chromeMenuOpen(): boolean {
+  const open = state.chrome;
+  return open.file || open.sheets || open.layers || open.draw || open.notes || open.schedules || Boolean(open.more);
+}
+
+/**
+ * The File menu shuts the way desktop menus and Radix's DropdownMenu (modal by
+ * default) do. Picking an item shuts it: "Project settings…" and "Save now"
+ * left it open behind the window. A press on the paper only shuts it: the
+ * desk's own press handlers stop the event, so the menu stayed open over the
+ * plan, and a press that picked a shape under the menu was a surprise.
+ */
+function bindMenuDismiss(): void {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotMenuDismiss) return;
+  marks.__plotMenuDismiss = true;
+  window.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>(".file-popover [role='menuitem']") : null;
+    if (!item || !state.chrome.file) return;
+    closeChromeMenus();
+    // Shut now, in the DOM too, so the item's own handlers see it shut (About, Keyboard shortcuts).
+    item.closest<HTMLElement>(".file-popover")?.setAttribute("hidden", "");
+    document.querySelector("[data-rail-file]")?.setAttribute("aria-expanded", "false");
+    // Then paint it shut, so the next paint knows it is shut.
+    window.setTimeout(() => render(), 0);
+  }, true);
+  let swallowClick = false;
+  window.addEventListener("pointerdown", (event) => {
+    swallowClick = false;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || !chromeMenuOpen() || event.button !== 0) return;
+    if (!target.closest(".desk-stack") || target.closest(`.tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk], .dialog-backdrop, ${CHROME_SURFACES}`)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    swallowClick = true;
+    closeChromeMenus();
+    render();
+  }, true);
+  window.addEventListener("click", (event) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 }
 
 function statusCopy(message: string, kind: "ok" | "error"): string {
@@ -1560,6 +1607,23 @@ function keepDialogFocus(): () => void {
   };
 }
 
+/**
+ * A field with an id (the File menu's Rename) keeps the focus and caret when
+ * its slot is swapped: a wrong name redrew the menu to say why under the
+ * field, and the focus fell to the plan, so the next letters went to the plan.
+ */
+function keepFieldFocus(): () => void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement) || !active.id) return () => {};
+  const { id, selectionStart: from, selectionEnd: to } = active;
+  return () => {
+    const again = document.getElementById(id);
+    if (!(again instanceof HTMLInputElement) || again === document.activeElement || again.getClientRects().length === 0) return;
+    again.focus({ preventScroll: true });
+    if (from !== null && to !== null) again.setSelectionRange(from, to);
+  };
+}
+
 /** Swap only the slots that changed. False sends the caller to a full paint. */
 function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const names = changedSlots(lastPaint!.slots, paint.slots);
@@ -1571,6 +1635,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   const restoreDialogFocus = names.some((name) => name.startsWith("dialog-")) ? keepDialogFocus() : () => {};
+  const restoreFieldFocus = keepFieldFocus();
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
   const keepMenusStill = holdOpenMenus(app);
@@ -1596,6 +1661,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   restoreNoteFocus();
   restoreDeviceFocus();
   restoreDialogFocus();
+  restoreFieldFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working. A control he reached from the keyboard keeps the
@@ -2561,6 +2627,8 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
+    // Done: the menu shuts, as a menu does after its command (the toast says the new name).
+    closeChromeMenus();
     jobExcelEdits = saved.excelKept === true;
     writeSession();
     const renamed = `${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
@@ -3538,12 +3606,18 @@ async function startPasteSchedule(): Promise<void> {
       // Fall through to the paste box when the clipboard is locked.
     }
     if (text.trim().length > 0) {
+      let parsed: { patching: PatchingExcelRow[] } | { rows: ScheduleExcelRow[] };
       try {
-        if (state.document.scheduleView === "patching") {
-          await applyPatchingRows(parsePatchingTsv(text));
-        } else {
-          await applyScheduleRows(parseScheduleTsv(text));
-        }
+        parsed = state.document.scheduleView === "patching" ? { patching: parsePatchingTsv(text) } : { rows: parseScheduleTsv(text) };
+      } catch (error) {
+        // Rows with no Tag column said nothing at all: the apply below never ran to say it.
+        setStatus(error instanceof Error ? error.message : "Plot can't paste that Schedule", "error");
+        render();
+        return;
+      }
+      try {
+        if ("patching" in parsed) await applyPatchingRows(parsed.patching);
+        else await applyScheduleRows(parsed.rows);
       } catch {
         // applyScheduleRows already set clashPrompt or status.
       }
@@ -3570,10 +3644,10 @@ async function applyPastedSchedule(text: string): Promise<void> {
       render();
       return;
     }
+    // The paste box says why under the rows; a toast on top said it twice (critique 6's rule).
     state.pastePrompt = {
       error: error instanceof Error ? error.message : "Plot can't paste that Schedule",
     };
-    setStatus(state.pastePrompt.error, "error");
   }
   render();
 }
@@ -5628,9 +5702,12 @@ let spacePanned = false;
  * Held with a drag, it is still the desk's pan, so a tap is a short press with
  * no pointer down in between.
  */
+/** Space presses a focused button, box or menu item, as in every desktop app; it is the command key only on the paper. */
+const PRESSABLE = "button, a[href], summary, select, input, [role='button'], [role^='menuitem'], [role='checkbox'], [role='switch'], [role='radio'], [role='tab'], [role='option']";
+
 function bindSpaceTap(): void {
   window.addEventListener("keydown", (event) => {
-    if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) {
+    if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target) || (event.target instanceof Element && event.target.closest(PRESSABLE))) {
       return;
     }
     event.preventDefault();
@@ -5698,6 +5775,7 @@ function bindGlobalKeys(): void {
     }
   });
   bindSpaceTap();
+  bindMenuDismiss();
   bindDrawRepeat();
   window.addEventListener("resize", () => {
     applyChromeState();
@@ -5707,8 +5785,17 @@ function bindGlobalKeys(): void {
     const menus = state.chrome;
     if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
       event.preventDefault();
+      // Esc keeps the name, as the field's own error line says and as Esc
+      // cancels a rename in Windows; the focus goes back to Menu (WAI-ARIA
+      // menu button pattern), not to the page.
+      const inRename = event.target instanceof Element && event.target.closest(".file-popover") !== null;
+      if (menus.file && state.document) {
+        state.renameName = state.document.project.name;
+        state.renameError = "";
+      }
       closeChromeMenus();
       render();
+      if (inRename) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
       return;
     }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
@@ -6030,6 +6117,9 @@ async function createAndSave(): Promise<void> {
 }
 
 async function renameAndSave(name?: string): Promise<void> {
+  // Typed in the File menu: once renamed, the focus goes back to the menu's button.
+  const fromMenu = document.activeElement instanceof Element && document.activeElement.closest(".file-popover") !== null;
+  let renamedHere = false;
   if (state.busy || !state.document || !state.openPath) {
     return;
   }
@@ -6043,8 +6133,8 @@ async function renameAndSave(name?: string): Promise<void> {
   try {
     validatePlotName(state.renameName, "Project name");
   } catch (error) {
+    // Said under the field, as a blank name is; a toast on top said it twice.
     state.renameError = error instanceof Error ? error.message : "Plot can't use that Project name";
-    setStatus(state.renameError, "error");
     render();
     return;
   }
@@ -6067,6 +6157,10 @@ async function renameAndSave(name?: string): Promise<void> {
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
+    // Done: the menu shuts, as a menu does after its command (the toast says the new name),
+    // and the focus goes back to its button (WAI-ARIA menu button pattern).
+    closeChromeMenus();
+    renamedHere = true;
     jobExcelEdits = saved.excelKept === true;
     writeSession();
     const renamed = `Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`;
@@ -6077,6 +6171,7 @@ async function renameAndSave(name?: string): Promise<void> {
   } finally {
     state.busy = false;
     render();
+    if (fromMenu && renamedHere) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
   }
 }
 

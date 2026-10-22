@@ -2,7 +2,6 @@ import { geomSegments } from "../document/shapes.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { camera } from "../shell/contracts.ts";
 import { editDesk } from "./edit-command.ts";
-import { icon } from "../shell/icons.ts";
 
 /**
  * Rayon's minimap (study section 4): 180 x 120 at the top-right of the
@@ -54,10 +53,8 @@ function n(value: number): string {
 /** Paints, moves or removes the minimap. Called after every desk paint and every camera move. */
 export function paintMinimap(): void {
   document.querySelectorAll<HTMLElement>("[data-minimap-toggle]").forEach((row) => {
+    // The check is always there; aria-checked shows or hides it (chrome.css).
     row.setAttribute("aria-checked", String(on));
-    const glyph = row.querySelector("svg");
-    if (on && !glyph) row.insertAdjacentHTML("afterbegin", icon("check", 14));
-    if (!on) glyph?.remove();
   });
   const d = editDesk();
   const readout = document.querySelector<HTMLElement>("[data-canvas-readout]");
@@ -71,7 +68,7 @@ export function paintMinimap(): void {
   }
   if (!box || box.parentElement !== host) {
     box?.remove();
-    host.insertAdjacentHTML("beforeend", `<div class="minimap" data-minimap role="img" aria-label="Minimap. Click to move there."></div>`);
+    host.insertAdjacentHTML("beforeend", `<div class="minimap" data-minimap data-paint-kept role="img" aria-label="Minimap. Click to move there."></div>`);
     box = host.querySelector<HTMLElement>("[data-minimap]")!;
     bindDrag(box);
   }

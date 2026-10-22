@@ -13,7 +13,8 @@ import { ghostOf, identity, reducedMotion } from "./dialog-fade.ts";
  * and style it, and fades. The copy is inert and has no ids or data hooks.
  */
 
-const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock";
+// Toasts too: one left in a single frame when its time was up (Sonner and Rayon fade theirs out).
+const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack";
 
 /** Things that rise into place when they first come, and are not menus: the Schedule dock. */
 const RISERS = ".schedule-dock";
@@ -28,6 +29,8 @@ function fadeBeside(el: Element, parent: Node, before: Node | null): void {
   ghost.classList.remove("is-leaving");
   ghost.classList.add("is-leaving-pop");
   ghost.removeAttribute("hidden");
+  // Not the app's own chrome: a paint while it fades lines the screen up without it (sheet-paint.ts).
+  ghost.setAttribute("data-paint-kept", "");
   parent.insertBefore(ghost, before && before.parentNode === parent ? before : null);
   const sinking = ghost.matches(RISERS);
   if (sinking) setDockMotion("is-dock-sinking");

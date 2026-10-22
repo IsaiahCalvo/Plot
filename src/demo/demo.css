@@ -9,6 +9,11 @@
   animation: plot-pop-up var(--dur-fade) var(--ease);
 }
 
+.demo-preview.is-leaving-preview {
+  animation: plot-overlay-in var(--dur-fade) var(--ease) reverse forwards;
+  pointer-events: none;
+}
+
 .demo-preview-bar {
   display: flex;
   align-items: center;
