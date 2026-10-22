@@ -116,6 +116,9 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     showGuides(paper, []);
     if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!was.moved) {
+      // Already picked: nothing to paint. A repaint here replaced the frame between the two
+      // clicks of a double-click, and the browser sent no dblclick: the view never went live.
+      if (pickedEnlargedPlan() === id && frame.classList.contains("is-picked")) return;
       pickEnlargedPlan(id);
       // A finger's first tap may be half a double-tap into the view: paint the pick after the pair's window.
       if (event.pointerType === "touch") window.setTimeout(repaint, DOUBLE_TAP_MAX_DELAY_MS + 20);
