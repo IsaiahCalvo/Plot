@@ -445,6 +445,17 @@ function onKey(event: KeyboardEvent): void {
     }
     return;
   }
+  if (event.key === "Tab" && !event.ctrlKey && !event.metaKey) {
+    // Visio: "Move from shape to shape on the drawing page", Tab forward and Shift+Tab back
+    // (Microsoft, "Keyboard shortcuts for Visio"). Round the end, as on wall layouts.
+    const keys = [...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean);
+    const at = keys.indexOf(picked);
+    if (at < 0 || keys.length < 2) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    pickGroups([keys[(at + (event.shiftKey ? keys.length - 1 : 1)) % keys.length]!], false);
+    return;
+  }
   if (event.key === "F2" || (event.key === "Enter" && !event.ctrlKey && !event.metaKey)) {
     event.preventDefault();
     event.stopImmediatePropagation();
