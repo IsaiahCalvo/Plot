@@ -489,6 +489,11 @@ function installScheduleKeys(): void {
     if (!card || document.querySelector(".dialog-backdrop:not(.is-leaving)")) {
       return;
     }
+    // A menu open elsewhere (the File menu) takes this Esc: it shuts, and the card stays.
+    const menuElsewhere = [...document.querySelectorAll<HTMLElement>('[role="menu"]')].some((menu) => !card.contains(menu) && !menu.closest("[hidden], .is-leaving-pop") && (menu.checkVisibility?.() ?? menu.getClientRects().length > 0));
+    if (menuElsewhere) {
+      return;
+    }
     const open = card.querySelector<HTMLDetailsElement>(".sc-more[open], .sc-print[open]");
     const active = document.activeElement;
     // A cell being typed in belongs to the grid: its Esc puts the old value back.
