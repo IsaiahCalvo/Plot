@@ -701,6 +701,7 @@ function commitByKey(field: PanelField, step: number | null): void {
     focusField(index);
     return;
   }
+  showStored(field);
   if (step === null) {
     if (field.isConnected) field.blur();
     else document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
@@ -708,6 +709,21 @@ function commitByKey(field: PanelField, step: number | null): void {
   }
   const count = fields.length;
   focusField(count ? (index + step + count) % count : 0);
+}
+
+/**
+ * After Enter or Tab, the field shows the value as Plot stored it ("-1" reads
+ * "P1", "Mezz" reads "M1"). The paint ran while the field still held the
+ * keyboard, and a paint never rewrites the field being typed in, so the typed
+ * words stayed. Only while the field still holds just what was sent.
+ */
+function showStored(field: PanelField): void {
+  const sent = field.value;
+  requestAnimationFrame(() => {
+    if (!field.isConnected || document.activeElement === field || field.value !== sent) return;
+    const stored = field instanceof HTMLTextAreaElement ? field.defaultValue : field.getAttribute("value");
+    if (stored !== null && stored !== field.value) field.value = stored;
+  });
 }
 
 function onFieldKey(event: KeyboardEvent): void {

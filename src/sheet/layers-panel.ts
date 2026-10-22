@@ -118,7 +118,6 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
   why.className = "layer-name-why";
   why.id = `layer-why-${layerId}`;
   why.setAttribute("role", "alert");
-  row.draggable = false;
   name.replaceWith(field);
   field.focus();
   field.select();
@@ -134,8 +133,10 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
     done = true;
     quiet();
     const next = field.value.trim();
+    const hadFocus = document.activeElement === field;
     field.replaceWith(name);
-    row.draggable = true;
+    // Esc, or Enter on the same name, left the keyboard on the page body: the desk keys stopped.
+    if (hadFocus) document.querySelector<HTMLElement>(".desk[data-desk]")?.focus({ preventScroll: true });
     if (keep && next && next !== name.textContent) onRename(layerId, next);
   };
   field.addEventListener("input", () => {

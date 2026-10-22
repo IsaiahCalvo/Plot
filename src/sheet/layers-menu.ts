@@ -79,12 +79,12 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const rows = input.colorsOnly
     ? ""
     : `${item("rename", "Rename", icon("text", 14))}
-      ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Sheet", "", onIt.length === 0)}
-      ${item("isolate", "Isolate", "")}
-      ${isolated ? item("unisolate", "Unisolate", "") : ""}
-      ${vp ? item("view-hide", viewHidden ? `Show in ${layerViewName(desk.sheet, vp)}` : `Hide in ${layerViewName(desk.sheet, vp)} only`, "") : ""}
-      ${item("up", "Move up", "", index === 0)}
-      ${item("down", "Move down", "", index === layers.length - 1)}
+      ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Sheet", icon("select", 14), onIt.length === 0)}
+      ${item("isolate", "Isolate", icon("layers", 14))}
+      ${isolated ? item("unisolate", "Unisolate", icon("eye", 14)) : ""}
+      ${vp ? item("view-hide", viewHidden ? `Show in ${layerViewName(desk.sheet, vp)}` : `Hide in ${layerViewName(desk.sheet, vp)} only`, icon(viewHidden ? "viewEye" : "viewEyeOff", 14)) : ""}
+      ${item("up", "Move up", icon("arrowUp", 14), index === 0)}
+      ${item("down", "Move down", icon("arrowDown", 14), index === layers.length - 1)}
       <div class="menu-rule" role="separator"></div>
       ${item("delete", isBuiltinLayer(layer.id) ? "Delete (Plot's own Layer)" : "Delete…", icon("trash", 14), isBuiltinLayer(layer.id))}`;
   const menu = document.createElement("div");
