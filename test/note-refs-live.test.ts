@@ -33,7 +33,7 @@ function oldNotes(): PlotDocument {
     sample(),
     { type: "addNoteItem", sheetId: "B1", text: "See C01 for the riser." },
     { type: "addNoteItem", sheetId: "B1", text: "Rack in the MDF, see G02." },
-    { type: "addNoteItem", sheetId: "B1", text: "Camera details on O01 through O03." },
+    { type: "addNoteItem", sheetId: "B1", text: "Camera details on O01 through O02." },
     { type: "addNoteItem", sheetId: "B1", text: "Door hardware on L01." },
     { type: "addNoteItem", sheetId: "B1", text: "Typical A2 is on L01. Cat6 C1 is not a page; nor is Z99." },
   );
@@ -48,7 +48,7 @@ describe("the picker's pages", { timeout: 60_000 }, () => {
     expect(by("{sheet:list}").label).toBe("Drawing List");
     expect(by("{sheet:typical:A1}").prints).toBe("L01");
     expect(by("{sheet:wall:MDF}").prints).toBe("G02");
-    expect(by("{sheets:O}").prints).toBe("O01 through O03");
+    expect(by("{sheets:O}").prints).toBe("O01 through O02");
     expect(by("{sheet:schedule:cable:1}").label).toBe("Cable Schedule 1 of 2");
     // The riser and MDF pages are named once, by role, not again by key.
     expect(choices.some((item) => item.token === "{sheet:riser:1}" || item.token === "{sheet:wall:closet-mdf}")).toBe(false);
@@ -74,7 +74,7 @@ describe("make page numbers live", () => {
     const doc = oldNotes();
     const plan = makeLivePlan(doc);
     const made = plan.made.map((find) => `${find.typed}=${find.certain!.token}`);
-    expect(made).toEqual(["C01={sheet:riser}", "G02={sheet:wall:MDF}", "O01 through O03={sheets:O}", "L01={sheet:typical:A2}"]);
+    expect(made).toEqual(["C01={sheet:riser}", "G02={sheet:wall:MDF}", "O01 through O02={sheets:O}", "L01={sheet:typical:A2}"]);
     expect(plan.ask.map((find) => find.typed)).toEqual(["L01"]);
     expect(plan.ask[0]!.choices.map((item) => item.token)).toContain("{sheet:detail:door:1}");
     expect(liveMadeWords(plan.made[0]!)).toMatch(/^Note \d+ on B01: C01 now follows the riser\.$/);
