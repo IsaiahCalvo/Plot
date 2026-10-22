@@ -140,6 +140,19 @@ check("No Tag column: the window says so and no toast repeats it",
   /Tag column/.test(said) && !(await page.evaluate(() => /Tag column/.test(document.querySelector(".toast")?.textContent ?? ""))));
 await page.keyboard.press("Escape"); await wait(300);
 
+// 10. Project settings: Enter keeps the field; Esc cancels, then a second Esc shuts the window.
+await page.click("[data-rail-file]"); await wait(250);
+await page.click(".file-popover [data-rail-window=project]"); await wait(500);
+const sym = "[data-pp-edit=project-symbol]";
+await page.fill(sym, "0.3"); await page.press(sym, "Enter"); await wait(800);
+check("Enter in a window field keeps the focus in it", await page.evaluate((sym) => document.activeElement?.matches(sym) ?? false, sym));
+await page.keyboard.type("abc"); await page.keyboard.press("Enter"); await wait(300);
+await page.keyboard.press("Escape"); await wait(300);
+check("Esc cancels the edit, clears the red line, keeps the field",
+  (await page.inputValue(sym)) === "0.3" && (await page.evaluate((sym) => document.activeElement?.matches(sym) && !document.querySelector("[aria-modal=true] .pp-error"), sym)));
+await page.keyboard.press("Escape"); await wait(500);
+check("A second Esc shuts the window, the focus back on Menu", !(await page.evaluate(() => !!document.querySelector("[aria-modal=true]"))) && (await onMenuButton()), await focused());
+
 check("No page or console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 console.log(fails ? `${fails} FAILED` : "all ok");

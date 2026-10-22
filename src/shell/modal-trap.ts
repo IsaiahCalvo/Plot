@@ -79,9 +79,16 @@ function trap(modal: HTMLElement): void {
   // A dialog that put the caret in itself before the trap came (Keyboard shortcuts, About) goes back to what had it before.
   const active = document.activeElement;
   const was = active && modal.contains(active) ? lastOutside : { el: active, keys: active instanceof HTMLElement && active.matches(":focus-visible") };
-  const home = fromMenu ?? returnSpot(was.el);
+  // A repaint can swap a dialog for its copy while the old one is still up:
+  // the copy goes back where the dialog it replaces would have, not to
+  // whatever had the focus when the copy came.
+  const twin = [...traps.keys()].find((other) => other !== modal && other.className === modal.className);
+  const gone = lastReleased && lastReleased.name === modal.className && performance.now() - lastReleased.at < 250 ? lastReleased.homing : undefined;
+  const carried = (twin ? homes.get(twin) : undefined) ?? gone;
+  const home = carried ? carried.home : fromMenu ?? returnSpot(was.el);
   // Reached from the keyboard or a menu: the paint that shuts the dialog hands the keys to the desk, but he goes back where he was.
-  const byKeys = fromMenu !== null || was.keys;
+  const byKeys = carried ? carried.byKeys : fromMenu !== null || was.keys;
+  homes.set(modal, { home, byKeys });
   const focusTrap = createFocusTrap(modal, {
     // The dialog decides its first field; take focus only when nothing inside has it.
     initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
@@ -113,6 +120,8 @@ function trap(modal: HTMLElement): void {
 function sweep(): void {
   for (const [modal, focusTrap] of traps) {
     if (!isShown(modal) || modal.getAttribute("aria-modal") !== "true") {
+      const homing = homes.get(modal);
+      if (homing) lastReleased = { name: modal.className, homing, at: performance.now() };
       traps.delete(modal);
       focusTrap.deactivate();
     }
@@ -121,6 +130,12 @@ function sweep(): void {
 }
 
 let bound = false;
+
+/** Where each trapped dialog sends the focus back, for a copy that replaces it. */
+const homes = new WeakMap<HTMLElement, { home: ReturnType<typeof returnSpot>; byKeys: boolean }>();
+
+/** The dialog let go of last, for its copy when the repaint puts the copy up just after. */
+let lastReleased: { name: string; homing: { home: ReturnType<typeof returnSpot>; byKeys: boolean }; at: number } | null = null;
 
 /** What had the focus last outside any dialog, and whether the keyboard put it there. */
 let lastOutside: { el: Element | null; keys: boolean } = { el: null, keys: false };
