@@ -27,11 +27,18 @@ import { generatedShapeRows } from "./generated-shape-menu.ts";
 
 let open: HTMLElement | null = null;
 let rows: Row[] = [];
+/** Where the keys were before the menu took them: the desk, so Del, arrows and Ctrl+= work after it shuts. */
+let keysWere: HTMLElement | null = null;
 
 function close(): void {
+  const hadKeys = Boolean(open && document.activeElement instanceof Node && open.contains(document.activeElement));
   open?.remove();
   open = null;
   document.querySelectorAll(".canvas-menu").forEach((node) => node.remove());
+  // A removed menu leaves the keys on <body>, where the desk's keys never land.
+  const back = keysWere?.isConnected ? keysWere : document.querySelector<HTMLElement>("[data-desk]");
+  keysWere = null;
+  if (hadKeys || document.activeElement === document.body) back?.focus({ preventScroll: true });
 }
 
 /**
@@ -141,6 +148,8 @@ function vertexUnder(event: MouseEvent, at: Point, hit: PickItem | null): Vertex
  */
 export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide = false): void {
   close();
+  const was = document.activeElement;
+  keysWere = was instanceof HTMLElement && was !== document.body ? was : document.querySelector<HTMLElement>("[data-desk]");
   rows = list;
   const menu = document.createElement("div");
   menu.className = wide ? "canvas-menu is-wide" : "canvas-menu";

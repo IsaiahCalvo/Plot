@@ -15,6 +15,7 @@ import { chainLineOf, draftDimension } from "./dimension-draft.ts";
 import { isSnapping } from "./draw-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { paintedScale } from "./viewport-camera.ts";
+import { editHost } from "./edit-spec.ts";
 
 /**
  * Dimension and Measure on the paper. `main.ts` calls `bindAnnotate` after each
@@ -124,7 +125,15 @@ export function commitDimension(geom: DimensionGeom): void {
   }
   const id = crypto.randomUUID();
   const { a, b, angleRad, offsetIn, aLink, bLink } = geom;
-  send({ type: "drawDimension", sheetId: l.sheet.id, id, a, b, angleRad, offsetIn, aLink, bLink, style: annotateModes.style }, "Dimension placed");
+  const draw: PlotAction = { type: "drawDimension", sheetId: l.sheet.id, id, a, b, angleRad, offsetIn, aLink, bLink, style: annotateModes.style };
+  const host = editHost.peek();
+  if (annotateModes.chain !== "chained" && chromeState().drawRepeat === "once" && host) {
+    // Placed, picked and back on Select in one paint: three paints took 640 ms on B01.
+    resetAnnotate(l.sheet.id);
+    host.run(draw, "Dimension placed", undefined, { pick: [{ kind: "shape", id }], tool: "select" });
+    return;
+  }
+  send(draw, "Dimension placed");
   if (annotateModes.chain === "chained") {
     annotate.chainLine = chainLineOf(geom);
     annotate.a = geom.b;

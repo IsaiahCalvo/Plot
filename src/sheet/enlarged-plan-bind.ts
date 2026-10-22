@@ -200,6 +200,29 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
   });
 }
 
+/**
+ * Esc lets go of a picked view, as it lets go of any pick (AutoCAD: Esc clears
+ * the grips). The view stayed picked with its card up until a click elsewhere.
+ */
+function onEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || event.defaultPrevented || !pickedEnlargedPlan()) return;
+  const from = event.target instanceof Element ? event.target : null;
+  if (from?.closest("input, textarea, select, [contenteditable='true'], [role='dialog'], .canvas-menu")) return;
+  if (document.querySelector(".canvas-menu, .dialog[aria-modal='true']")) return;
+  // In a view, Esc steps out of it first (main.ts); this is the Sheet's Esc.
+  if (document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus !== "sheet") return;
+  pickEnlargedPlan(null);
+  panningId = null;
+  repaint();
+}
+if (typeof window !== "undefined") {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (!marks.__plotViewEsc) {
+    marks.__plotViewEsc = true;
+    window.addEventListener("keydown", onEscape);
+  }
+}
+
 /** Wires every added view on the desk; a press anywhere else on the paper lets go of the picked one. */
 export function bindEnlargedPlans(input: { root: ParentNode; paper: HTMLElement; sheet: Sheet; closets: readonly Closet[] }): void {
   if (panningId && !findViewport(input.sheet, panningId)) panningId = null;

@@ -1,6 +1,7 @@
 import { isDisplayOnlyLayer, isLayerHidden, isLayerLocked, layerColor } from "../document/layers.ts";
 import type { PickItem, PlotDocument } from "../document/model.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
+import { applyChromeState } from "../shell/bind-chrome.ts";
 import { icon } from "../shell/icons.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
@@ -76,9 +77,10 @@ function install(): void {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-layer-jump]") : null;
     if (!button) return;
     layerFocus.id = button.dataset.layerJump || null;
+    const name = editDesk()?.document.layers.find((layer) => layer.id === layerFocus.id)?.name;
     openLeftPanel("layers");
-    const desk = editDesk();
-    const name = desk?.document.layers.find((layer) => layer.id === layerFocus.id)?.name;
+    // Open it in place, as the rail does: the paint that says so then only patches (it rebuilt the app).
+    applyChromeState();
     editHost.peek()?.say(name ? `${name} in Layers` : "Layers");
   });
 }

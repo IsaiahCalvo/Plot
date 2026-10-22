@@ -85,6 +85,22 @@ function legendGlyph(kind: SnapKind): string {
 }
 
 /**
+ * The Snap menu's switches written on screen before the paint that follows a
+ * change: the paint then finds only what is shown already and patches. F10,
+ * F11 or a click on a row rebuilt the whole app (120 to 230 ms, the open menu
+ * painted again).
+ */
+export function syncSnapMenu(root: ParentNode = document): void {
+  const track = trackingState();
+  const set = (selector: string, on: boolean): void => root.querySelectorAll(selector).forEach((node) => node.setAttribute("aria-checked", String(on)));
+  set('[data-polar-toggle][role="menuitemcheckbox"]', isPolarLock());
+  set('[data-object-track-toggle][role="menuitemcheckbox"]', track.objectTrack);
+  set('[data-polar-track-toggle][role="menuitemcheckbox"]', track.polarTrack);
+  root.querySelectorAll<HTMLElement>('[data-snap-kind][role="menuitemcheckbox"]').forEach((node) => node.setAttribute("aria-checked", String(isSnapKindOn((node.dataset.snapKind ?? "") as SnapKind))));
+  root.querySelectorAll<HTMLElement>("[data-polar-step]").forEach((node) => node.setAttribute("aria-checked", String(track.polarTrack && track.polarDeg === Number(node.dataset.polarStep))));
+}
+
+/**
  * One magnet and its menu, as Rayon's strip has: snap tracking and polar
  * tracking are switches in the menu (F11, F10). Two more buttons in the 263 px
  * strip cut the Drawing Scale to "3/16…" and Undo to 21 px (UI audit 25).

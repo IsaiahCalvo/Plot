@@ -21,7 +21,10 @@ function boxOf(vp: PlotViewport): { crop: { xIn: number; yIn: number; widthIn: n
  */
 
 const RESOLUTION = 2;
+const MAX_PIXELS = 8_000_000;
 const cache = new Map<string, Promise<HTMLCanvasElement | null>>();
+/** The canvas last put on screen for each render: a full paint drops it, and the next paint moves it back instead of copying it again. */
+const shownCanvas = new Map<string, HTMLCanvasElement>();
 
 function keyOf(underlay: Underlay, vp: PlotViewport): string {
   const { crop, widthIn, heightIn } = boxOf(vp);
@@ -33,14 +36,18 @@ function keyOf(underlay: Underlay, vp: PlotViewport): string {
 async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCanvasElement | null> {
   const k = vp.k;
   const { crop, widthIn, heightIn } = boxOf(vp);
-  const scalePx = PX_PER_IN * RESOLUTION;
+  // Twice the frame's pixels, but no more than MAX_PIXELS: the main view's picture,
+  // shown while another view is live, was 6196 x 4399 (27 million pixels, 250 ms to
+  // fill and copy on the double-click into the view).
+  const fit = Math.min(1, Math.sqrt(MAX_PIXELS / Math.max(1, widthIn * heightIn * (PX_PER_IN * RESOLUTION) ** 2)));
+  const scalePx = PX_PER_IN * RESOLUTION * fit;
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(widthIn * scalePx));
   canvas.height = Math.max(1, Math.round(heightIn * scalePx));
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) return null;
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  // No white fill here: pdf.js fills the page white itself (beginDrawing). Ours ran
+  // on the paint's own turn, 100 ms on a big view, before the render even started.
   const task = pdfjs.getDocument({ data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true });
   const pdf = await task.promise;
   try {
@@ -59,7 +66,29 @@ async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCan
   return canvas;
 }
 
+/**
+ * The main view's picture, drawn ahead in idle time on a Sheet with added views:
+ * the double-click into one shows it in place of the live plan, and drawing it
+ * then left the main plan blank for half a second (control check 2026-10-22).
+ */
+let warmTimer = 0;
+function warmMainPicture(sheet: Sheet): void {
+  const underlay = sheet.viewport.underlay;
+  const main = findViewport(sheet, "main");
+  if (!underlay || underlay.source.kind === "image" || !main || (sheet.enlargedPlans?.length ?? 0) === 0) return;
+  const key = keyOf(underlay, main);
+  if (cache.has(key)) return;
+  window.clearTimeout(warmTimer);
+  warmTimer = window.setTimeout(() => {
+    const idle = (globalThis as { requestIdleCallback?: (run: () => void) => number }).requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 0));
+    idle(() => {
+      if (!cache.has(key)) cache.set(key, renderCrop(underlay, main).catch(() => null));
+    });
+  }, 800);
+}
+
 export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: readonly PlotViewport[] = []): Promise<void> {
+  warmMainPicture(sheet);
   const underlay = sheet.viewport.underlay;
   for (const frame of root.querySelectorAll<HTMLElement>("[data-enlarged-plan], [data-viewport-picture]")) {
     const crop = frame.querySelector<HTMLElement>("[data-enlarged-crop]");
@@ -99,14 +128,21 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
       crop.replaceChildren();
       continue;
     }
-    const canvas = document.createElement("canvas");
+    // Copying a big view's pixels took 95 ms on every desk paint (entering a view, leaving it).
+    const kept = shownCanvas.get(key);
+    const reuse = kept && (!kept.isConnected || kept.parentElement === crop) ? kept : null;
+    const canvas = reuse ?? document.createElement("canvas");
+    if (!reuse) {
+      canvas.width = source.width;
+      canvas.height = source.height;
+      canvas.getContext("2d")?.drawImage(source, 0, 0);
+      shownCanvas.set(key, canvas);
+      if (shownCanvas.size > 24) shownCanvas.delete(shownCanvas.keys().next().value!);
+    }
     canvas.className = "underlay-graphic";
     canvas.dataset.tone = display.tone;
-    canvas.width = source.width;
-    canvas.height = source.height;
-    canvas.getContext("2d")?.drawImage(source, 0, 0);
     const size = boxOf(plan);
     canvas.style.cssText = `left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
-    crop.replaceChildren(canvas);
+    if (crop.firstChild !== canvas || crop.childElementCount !== 1) crop.replaceChildren(canvas);
   }
 }
