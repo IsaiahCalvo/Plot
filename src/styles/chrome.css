@@ -1460,6 +1460,11 @@ label.dock-btn {
   font-size: var(--text-sm);
 }
 
+/* The Rename field's line is always drawn, so a wrong name repaints only its words. */
+.menu-field .field-error:empty {
+  display: none;
+}
+
 /* --- tooltip -------------------------------------------------------------- */
 
 /* White, a 1px hairline border, radius 8, padding 5 9, no shadow, no fade. */

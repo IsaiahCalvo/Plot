@@ -1607,6 +1607,23 @@ function keepDialogFocus(): () => void {
   };
 }
 
+/**
+ * A field with an id (the File menu's Rename) keeps the focus and caret when
+ * its slot is swapped: a wrong name redrew the menu to say why under the
+ * field, and the focus fell to the plan, so the next letters went to the plan.
+ */
+function keepFieldFocus(): () => void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement) || !active.id) return () => {};
+  const { id, selectionStart: from, selectionEnd: to } = active;
+  return () => {
+    const again = document.getElementById(id);
+    if (!(again instanceof HTMLInputElement) || again === document.activeElement || again.getClientRects().length === 0) return;
+    again.focus({ preventScroll: true });
+    if (from !== null && to !== null) again.setSelectionRange(from, to);
+  };
+}
+
 /** Swap only the slots that changed. False sends the caller to a full paint. */
 function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const names = changedSlots(lastPaint!.slots, paint.slots);
@@ -1618,6 +1635,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   const restoreDialogFocus = names.some((name) => name.startsWith("dialog-")) ? keepDialogFocus() : () => {};
+  const restoreFieldFocus = keepFieldFocus();
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
   const keepMenusStill = holdOpenMenus(app);
@@ -1643,6 +1661,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   restoreNoteFocus();
   restoreDeviceFocus();
   restoreDialogFocus();
+  restoreFieldFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working. A control he reached from the keyboard keeps the
@@ -2608,6 +2627,8 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
+    // Done: the menu shuts, as a menu does after its command (the toast says the new name).
+    closeChromeMenus();
     jobExcelEdits = saved.excelKept === true;
     writeSession();
     const renamed = `${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
@@ -6085,6 +6106,9 @@ async function createAndSave(): Promise<void> {
 }
 
 async function renameAndSave(name?: string): Promise<void> {
+  // Typed in the File menu: once renamed, the focus goes back to the menu's button.
+  const fromMenu = document.activeElement instanceof Element && document.activeElement.closest(".file-popover") !== null;
+  let renamedHere = false;
   if (state.busy || !state.document || !state.openPath) {
     return;
   }
@@ -6098,8 +6122,8 @@ async function renameAndSave(name?: string): Promise<void> {
   try {
     validatePlotName(state.renameName, "Project name");
   } catch (error) {
+    // Said under the field, as a blank name is; a toast on top said it twice.
     state.renameError = error instanceof Error ? error.message : "Plot can't use that Project name";
-    setStatus(state.renameError, "error");
     render();
     return;
   }
@@ -6122,6 +6146,10 @@ async function renameAndSave(name?: string): Promise<void> {
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
+    // Done: the menu shuts, as a menu does after its command (the toast says the new name),
+    // and the focus goes back to its button (WAI-ARIA menu button pattern).
+    closeChromeMenus();
+    renamedHere = true;
     jobExcelEdits = saved.excelKept === true;
     writeSession();
     const renamed = `Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`;
@@ -6132,6 +6160,7 @@ async function renameAndSave(name?: string): Promise<void> {
   } finally {
     state.busy = false;
     render();
+    if (fromMenu && renamedHere) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
   }
 }
 

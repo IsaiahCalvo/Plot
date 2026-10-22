@@ -105,7 +105,7 @@ export function renderFileMenuHtml(input: {
         <form class="rename" id="rename-form">
           <label class="menu-field">Rename this Project
             <input id="rename" value="${escapeAttr(input.renameName)}" autocomplete="off" />
-            ${input.renameError ? `<span class="field-error">${escapeAttr(input.renameError)}</span>` : ""}
+            <span class="field-error">${escapeAttr(input.renameError)}</span>
           </label>
           <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
         </form>
