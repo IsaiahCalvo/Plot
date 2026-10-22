@@ -563,6 +563,10 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   const host = window.document.createElement("div");
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
+  // The grid outlives paints and no skeleton draws its inside: a patch that
+  // writes the chrome in place reads past it. Counted, every Sheet switch with
+  // a Schedule open was a full repaint (Go to Sheet, a tab click; 2026-10-22).
+  host.dataset.paintKept = "";
   const key = keyColumnIndex(input.view);
   host.dataset.keyX = String(key);
   const source = typeSource(input.document, input.kind);
@@ -1785,6 +1789,7 @@ export function refreshScheduleGrid(document: PlotDocument): void {
       live.host.replaceWith(spot);
       destroy();
       live = create({ document, kind: document.scheduleView, view, handlers });
+      live.host.dataset.paintKept = "inside";
       spot.replaceWith(live.host);
     }
     sync(live, view);
@@ -1860,6 +1865,8 @@ export function mountScheduleGrid(input: {
     live = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
   }
   live.handlers = input.handlers;
+  // It stands where the paint's empty slot was, so the paint counts it and skips its inside.
+  live.host.dataset.paintKept = "inside";
   input.slot.replaceWith(live.host);
   sync(live, view);
   link(live, selectedDeviceIds(input.document.selection));

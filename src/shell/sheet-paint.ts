@@ -113,7 +113,8 @@ function decode(text: string, scratch: HTMLTextAreaElement): string {
 /**
  * The chrome's elements on screen in skeleton order: slot contents, the desk's
  * inside, and nodes kept across paints that no skeleton draws (the Library's
- * cards, `data-paint-kept`) left out.
+ * cards, `data-paint-kept`) left out. A kept node marked "inside" takes the
+ * place of one the skeleton draws, so it counts and only its inside is left out.
  */
 function chromeElements(app: Element): Element[] {
   const out: Element[] = [];
@@ -131,6 +132,8 @@ function chromeElements(app: Element): Element[] {
     if (slot !== null || (desk && desk.contains(node)) || (kept && kept.contains(node))) continue;
     if ((node as Element).hasAttribute("data-paint-kept")) {
       kept = node as Element;
+      // "inside": the node stands in for one the skeleton draws (the strip's grid for its empty slot), so it counts.
+      if (kept.getAttribute("data-paint-kept") === "inside") out.push(kept);
       continue;
     }
     const el = node as Element;
@@ -149,6 +152,8 @@ export function applyChromeEdits(app: Element, skeleton: string, edits: readonly
   for (const edit of edits) {
     const el = live[edit.index]!;
     if (edit.text && (el.childElementCount > 0 || el.textContent !== decode(edit.text.was, scratch))) return false;
+    // A node standing in for the skeleton's has its own attributes: the skeleton's are not its to take.
+    if (edit.attrs !== undefined && el.hasAttribute("data-paint-kept")) return false;
   }
   for (const edit of edits) {
     const el = live[edit.index]!;

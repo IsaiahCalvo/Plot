@@ -1553,6 +1553,7 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: st
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
+  const restoreGridFocus = keepGridFocus();
   clearPortaledPopovers();
   if (!applyChromeEdits(app, was.chrome, edits)) return false;
   // The desk's own slots come with it; the chrome's changed slots are patched.
@@ -1581,12 +1582,27 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: st
   restorePanelFocus();
   restoreNoteFocus();
   restoreDeviceFocus();
+  restoreGridFocus();
   followDerivedRooms();
   syncSheetStrip();
   syncDeviceTabStop(app);
   syncKeyPlace();
   syncFramePick();
   return true;
+}
+
+/**
+ * The open Schedule's grid keeps the keys across a Sheet switch it caused (a
+ * row picked on another Sheet): the new desk took them, so the next letter
+ * opened the command line instead of typing into the cell. A full paint gives
+ * them back through the grid's own mount.
+ */
+function keepGridFocus(): () => void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !active.closest("[data-schedule-grid]")) return () => {};
+  return () => {
+    if (active.isConnected && document.activeElement !== active) active.focus({ preventScroll: true });
+  };
 }
 
 /**
