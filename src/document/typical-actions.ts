@@ -59,6 +59,8 @@ export type TypicalAction =
   | { readonly type: "addTypical"; readonly kind: TypicalKind; readonly family?: string; readonly id?: string; readonly patch?: TypicalPatch }
   /** With `deviceIds`, the copy is also set on those Devices (the rail's library pick): one undo step. */
   | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string; readonly deviceIds?: readonly string[] }
+  /** A copy of a job Typical, numbered next in its family, to change for one job (Revit's Duplicate type). */
+  | { readonly type: "duplicateTypical"; readonly typicalId: string; readonly id?: string }
   | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
   /** One terminal or landing edit in the terminal editor: one undo step. */
   | { readonly type: "editTypicalWiring"; readonly typicalId: string; readonly edit: WiringEdit }
@@ -76,7 +78,7 @@ export type TypicalAction =
   | { readonly type: "setTagStyle"; readonly style: TagStyle };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
-  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
+  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
   "addBlock",
 ];
@@ -232,6 +234,15 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       // The rail's library pick: copied in and set on the picked Devices, one undo step.
       const value = { kind: "ref" as const, typicalId: copied.typical.id };
       return { ...added, devices: editDevices({ ...host, ...added }, action.deviceIds, (device) => withTypicalChoice(device, value)) };
+    }
+    case "duplicateTypical": {
+      const current = requireTypical(host, action.typicalId);
+      const id = action.id ?? newId("typical");
+      if (host.typicals.some((item) => item.id === id)) throw new TypicalActionError("That Typical is already here");
+      // A new Typical of his own: no library link (Save back adds it as new), not pinned, no Device on it yet.
+      const { library: _library, ...rest } = current;
+      const copy: Typical = { ...rest, id, number: nextTypicalNumber(host.typicals, current.family), pinned: false };
+      return { typicals: [...host.typicals, copy] };
     }
     case "editTypical": {
       const current = requireTypical(host, action.typicalId);

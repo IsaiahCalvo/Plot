@@ -165,6 +165,16 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
     send({ type: "setBlockDefaultTypical", blockId: blockClear.dataset.tyBlockClear ?? "", typicalId: null }, "New Devices of that Block take no Typical");
     return;
   }
+  if (hit("[data-ty-duplicate]")) {
+    const id = newId("typical");
+    beginTypical(id);
+    const refused = send({ type: "duplicateTypical", typicalId, id }, `Copy of ${typical.family}${typical.number} added`);
+    if (refused) typicalsPaneState.openId = typicalId;
+    settleTypical();
+    if (refused) say(refused);
+    else requestAnimationFrame(() => focusKey("subtitle"));
+    return;
+  }
   if (hit("[data-ty-save-library]")) {
     const doc = typicalsDocument();
     void saveToLibrary(typical, doc?.cableTypes ?? [])

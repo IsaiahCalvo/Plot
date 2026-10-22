@@ -19,6 +19,7 @@ import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
 import { handSheetOf } from "./hand-gear-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
+import { bindNewBlock, newBlockButtonHtml, rememberNewBlockDocument } from "./block-new.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -99,7 +100,7 @@ export function renderStencilHtml(input: {
           <input type="search" data-stencil-search placeholder="Search Blocks" value="${escapeAttr(stencilQuery)}" autocomplete="off" spellcheck="false" />
         </label>
       </div>
-      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}<section class="lib-hits" data-lib-hits hidden></section></div>
+      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}<section class="lib-hits" data-lib-hits hidden></section>${newBlockButtonHtml(true)}</div>
       <section class="rail-foot ${unplaced.length ? "" : "is-empty"}" data-unplaced-well>
         <h3 class="cat-head"><span class="cat-fold">Unplaced</span><span class="cat-count num">${unplaced.length}</span></h3>
         ${unplacedItems || `<p class="unplaced-hint">Drop a Block here to add it without a spot on the plan.</p>`}
@@ -302,6 +303,8 @@ export function bindStencil(input: {
     bindEquipmentStencil(input.root);
     return;
   }
+  rememberNewBlockDocument(input.document);
+  bindNewBlock();
   bindLibrary({ root: input.root, document: input.document, getZoom: input.getZoom, onRejected: input.onDropRejected, onArmed: input.onStatus ?? (() => {}) });
 
   searchHost.document = input.document;

@@ -165,6 +165,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
       ${blocksHtml(document, typical, edit)}
       <label class="p-check ty-pin"><input type="checkbox" data-ty-key="pinned" data-ty-field="pinned" ${typical.pinned ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Print on the detail Sheets even when no Device uses it</span></label>
       <div class="pp-actions ty-actions">
+        <button type="button" class="p-btn" data-ty-duplicate ${edit ? "" : "disabled"} title="${esc(`A copy of ${typicalCode(typical)} with the next free ${typical.family} number, to change for this job`)}">${icon("copy", 14)}Duplicate</button>
         <button type="button" class="p-btn" data-ty-save-library ${edit ? "" : "disabled"}>Save back to library</button>
         <button type="button" class="p-btn is-ghost" data-ty-delete ${edit ? "" : "disabled"}>${icon("trash", 14)}Delete</button>
       </div>
