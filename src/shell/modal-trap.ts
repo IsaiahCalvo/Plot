@@ -76,9 +76,12 @@ function trap(modal: HTMLElement): void {
   }
   // A dialog opened from a menu item goes back to the menu's button: the item is gone with its menu.
   const fromMenu = recentMenuSpot();
-  const home = fromMenu ?? returnSpot(document.activeElement);
+  // A dialog that put the caret in itself before the trap came (Keyboard shortcuts, About) goes back to what had it before.
+  const active = document.activeElement;
+  const was = active && modal.contains(active) ? lastOutside : { el: active, keys: active instanceof HTMLElement && active.matches(":focus-visible") };
+  const home = fromMenu ?? returnSpot(was.el);
   // Reached from the keyboard or a menu: the paint that shuts the dialog hands the keys to the desk, but he goes back where he was.
-  const byKeys = fromMenu !== null || (document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"));
+  const byKeys = fromMenu !== null || was.keys;
   const focusTrap = createFocusTrap(modal, {
     // The dialog decides its first field; take focus only when nothing inside has it.
     initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
@@ -119,10 +122,21 @@ function sweep(): void {
 
 let bound = false;
 
+/** What had the focus last outside any dialog, and whether the keyboard put it there. */
+let lastOutside: { el: Element | null; keys: boolean } = { el: null, keys: false };
+
 /** Called once from `main.ts`. */
 export function bindModalTraps(): void {
   if (bound || typeof MutationObserver === "undefined") return;
   bound = true;
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      const el = event.target;
+      if (el instanceof HTMLElement && !el.closest(MODAL)) lastOutside = { el, keys: el.matches(":focus-visible") };
+    },
+    true,
+  );
   new MutationObserver(sweep).observe(document.body, {
     childList: true,
     subtree: true,

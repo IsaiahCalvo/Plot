@@ -3589,6 +3589,15 @@ button.sc-sync:hover > span {
   background: var(--chrome);
 }
 
+/* Whole set greys the From, to row instead of taking it away, as Acrobat's
+   Print dialog keeps its Pages box: the row coming and going moved the whole
+   centered dialog up and down. */
+.print-dialog .print-range .p-input:disabled {
+  border-color: transparent;
+  color: var(--ink-faint);
+  cursor: default;
+}
+
 /* Pending RFIs on the Drawing List panel (UI audit 5): GC and SE numbers side by side, the words under them with Remove. */
 .fp-rfi + .fp-rfi {
   border-top: 1px solid var(--hairline);
