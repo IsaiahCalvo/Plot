@@ -329,10 +329,13 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
 
   beforeAll(async () => {
     page = await browser.newPage({ viewport: { width, height } });
+    // Plot's slides and fades stop for reduced motion (tokens.css, dialog-fade.ts), and CSS
+    // transitions are cut too: a shot taken while one is still running read as the words moving.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await openFilledSheet(page, server.baseUrl);
     await page.addStyleTag({
       content:
-        "*, *::before, *::after { caret-color: transparent !important; } [data-w4-shot-hidden] { visibility: hidden !important; }" +
+        "*, *::before, *::after { caret-color: transparent !important; transition: none !important; animation: none !important; } [data-w4-shot-hidden] { visibility: hidden !important; }" +
         // The mode's blue edge is meant to change (title-block-expand.css); this diff guards the words.
         " .title-strip .tb-main, .title-strip .tb-brand { outline: none !important; } .title-strip .tb-ring { stroke: currentColor !important; }",
     });

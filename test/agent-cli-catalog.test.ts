@@ -95,6 +95,8 @@ const ALL = [
   "moveRiserCloset",
   // The main Viewport's view kept in the job (AutoCAD keeps a viewport's view). plot act only.
   "setViewportViews",
+  // Duplicate a job Typical to change it for one job (Revit's Duplicate type). plot act only.
+  "duplicateTypical",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

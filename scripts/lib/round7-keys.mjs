@@ -43,7 +43,9 @@ export async function checkKeyboard(ctx, page, width) {
   await page.keyboard.press("Shift+?");
   await page.waitForTimeout(250);
   const rows = await page.$$eval(".keys-row", (list) => Object.fromEntries(list.map((r) => [r.querySelector("dt").textContent, r.querySelector("kbd").textContent])));
-  ctx.report(`keys-sheet-${width}`, rows.Redo === "Ctrl Y, Ctrl ⇧ Z" && rows.Undo === "Ctrl Z" && rows["Save now"] === "Ctrl S", { redo: rows.Redo, undo: rows.Undo, save: rows["Save now"] });
+  // A Mac's browser spells the command key ⌘ (keymap.ts MOD_TEXT).
+  const mod = (await page.evaluate(() => /Mac|iPod|iPhone|iPad/.test(navigator.platform))) ? "⌘" : "Ctrl";
+  ctx.report(`keys-sheet-${width}`, rows.Redo === `${mod} Y, ${mod} ⇧ Z` && rows.Undo === `${mod} Z` && rows["Save now"] === `${mod} S`, { redo: rows.Redo, undo: rows.Undo, save: rows["Save now"] });
   await ctx.shot(page, `keys-sheet-${width}`);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);

@@ -51,7 +51,7 @@ export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet
   const items = schedulePageItems(layout, page);
   // A hit per row: a double-click opens the table with that row picked (desk.ts).
   const hits = scheduleRowHits(input.document, input.sheet)
-    .map((hit) => `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(hit.deviceId)}" data-row-schedule="${kind}"${showsAttr(hit.deviceIds)} x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`)
+    .map((hit) => `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(hit.deviceId)}" data-row-schedule="${kind}" data-row-n="${hit.row}"${showsAttr(hit.deviceIds)} x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`)
     .join("");
   const svg = `<svg class="detail-sheet schedule-sheet" data-schedule-sheet="${kind}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>

@@ -20,7 +20,7 @@ export function derivedRooms(): ReadonlyMap<string, string> {
   return rooms;
 }
 
-/** Bumps with each new reading, so a view made before it is made again (schedule-grid-map.ts). */
+/** Goes up with each new reading, so a view kept from before it is read again. */
 export function derivedRoomsSerial(): number {
   return serial;
 }

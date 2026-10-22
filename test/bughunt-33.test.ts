@@ -40,7 +40,7 @@ describe("make page numbers live reads only page numbers (bughunt 32 left 1)", {
   it("still makes a number live after See, Refer to, on and Sheet", () => {
     expect(madeLive("See C01 for the riser.").after).toBe("See {sheet:riser} for the riser.");
     expect(madeLive("Refer to G02 for the rack.").after).toBe("Refer to {sheet:wall:MDF} for the rack.");
-    expect(madeLive("Camera details on O01 through O03.").after).toBe("Camera details on {sheets:O}.");
+    expect(madeLive("Camera details on O01 through O02.").after).toBe("Camera details on {sheets:O}.");
     expect(madeLive("Riser is Sheet C01.").after).toBe("Riser is Sheet {sheet:riser}.");
   });
 
@@ -50,11 +50,11 @@ describe("make page numbers live reads only page numbers (bughunt 32 left 1)", {
 });
 
 describe("a SEC- range is one Section (bughunt 32 left 3)", { timeout: 60_000 }, () => {
-  it("makes SEC-O01 through SEC-O03 the O Section, so a new O page joins it", () => {
-    const { doc, after } = madeLive("See SEC-O01 through SEC-O03 for camera details.");
+  it("makes SEC-O01 through SEC-O02 the O Section, so a new O page joins it", () => {
+    const { doc, after } = madeLive("See SEC-O01 through SEC-O02 for camera details.");
     expect(after).toBe("See {sheets:O} for camera details.");
     const grown = run(doc, { type: "createSheet", section: "O" });
-    expect(noteText(grown, after)).toBe("See O01 through O04 for camera details.");
+    expect(noteText(grown, after)).toBe("See O01 through O03 for camera details.");
   });
 
   it("reads a lone SEC- number as its page", () => {

@@ -13,6 +13,7 @@ import { sheetHost } from "./sheet-manage.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
+import { markOpened } from "./page-opened.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { selection } from "../shell/contracts.ts";
 import { pickDevices, pickedDeviceIds } from "../shell/show-on.ts";
@@ -489,12 +490,13 @@ export function bindWallBoxDrag(): void {
     const hit = target?.closest<SVGRectElement>("svg.wall-field-sheet [data-wall-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
     if (!hit || !openBoxCard(hit)) return;
     event.preventDefault();
-    event.stopPropagation();
+    // The desk still takes the double-click into the Viewport, as on every page (desk.ts).
+    markOpened(event);
   }, true);
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
     if (typing(event.target) || event.altKey) return;
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "a" && deskSvg() && document.querySelector("[data-desk]")?.getAttribute("data-focus") === "sheet") {
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "a" && deskSvg() && ["sheet", "viewport"].includes(document.querySelector("[data-desk]")?.getAttribute("data-focus") ?? "")) {
       if (pickAll()) { event.preventDefault(); event.stopPropagation(); }
       return;
     }

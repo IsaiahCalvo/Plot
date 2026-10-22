@@ -387,6 +387,7 @@ const LABELS: Record<string, string | null> = {
   deleteCableType: "Delete Cable Type",
   addTypical: "Add Typical",
   copyLibraryTypical: "Add Typical from the library",
+  duplicateTypical: "Duplicate Typical",
   editTypical: "Edit Typical",
   editTypicalWiring: "Edit terminals",
   setTypicalWiring: "Replace the wiring",
@@ -537,8 +538,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const wiring = before.typicals.find((item) => item.id === action.typicalId)?.wiring;
     return wiring ? wiringStepName(wiring, action.edit) : label;
   }
-  if (action.type === "addTypical" || action.type === "copyLibraryTypical" || action.type === "setTypicalCode" || action.type === "editTypical") {
-    const id = action.type === "addTypical" || action.type === "copyLibraryTypical"
+  if (action.type === "addTypical" || action.type === "copyLibraryTypical" || action.type === "duplicateTypical" || action.type === "setTypicalCode" || action.type === "editTypical") {
+    const id = action.type === "addTypical" || action.type === "copyLibraryTypical" || action.type === "duplicateTypical"
       ? next.typicals.find((item) => !before.typicals.some((old) => old.id === item.id))?.id
       : action.typicalId;
     const typical = next.typicals.find((item) => item.id === id);

@@ -48,6 +48,23 @@ export function avDevices(host: SetScheduleHost): Device[] {
   return host.devices.filter((device) => isAvDevice(host, device));
 }
 
+/** SE-011 K01's title for a job whose K schedule holds only intercoms. */
+export const INTERCOM_SCHEDULE_TITLE = "Intercom Schedule";
+
+function isIntercom(host: SetScheduleHost, device: Device): boolean {
+  return typicalOf(host, device)?.kind === "intercom" || categoryIdOf(host, device) === "intercoms" || mainPart(host, device)?.kind === "intercom";
+}
+
+/**
+ * The K schedule's title: "Intercom Schedule" when every row is an intercom, as SE-011's K01 is,
+ * else "AV and Paging Schedule" (Schneider comparison, 2026-10-22: a hotel with three intercoms
+ * printed "AV and Paging Schedule").
+ */
+export function avScheduleTitle(host: SetScheduleHost): string {
+  const devices = avDevices(host);
+  return devices.length > 0 && devices.every((device) => isIntercom(host, device)) ? INTERCOM_SCHEDULE_TITLE : "AV and Paging Schedule";
+}
+
 function mainPart(host: SetScheduleHost, device: Device) {
   const parts = typicalOf(host, device)?.wiring?.parts ?? [];
   return parts.find((part) => AV_PARTS.includes(part.kind) && !part.byOthers && part.role !== "remote") ?? parts.find((part) => AV_PARTS.includes(part.kind));
@@ -106,7 +123,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: "AV and Paging Schedule", columns: COLUMNS, groups: [{ heading: "", rows }] };
+  return { title: avScheduleTitle(host), columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
 }
 
 /**

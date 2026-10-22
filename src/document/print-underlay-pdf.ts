@@ -1,4 +1,4 @@
-import { PDFDict, PDFDocument, PDFName, PDFRef } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { FADED_DISPLAY, type UnderlayDisplay } from "./underlay-display.ts";
@@ -177,6 +177,113 @@ export function drawPdfUnderlay(
   return { name: UNDERLAY_FORM_NAME, source };
 }
 
+/** An optional content group's name: a text string, literal or hex, or a name from a loose writer. */
+function layerName(dict: PDFDict | undefined): string | null {
+  const name = dict?.get(PDFName.of("Name"));
+  const value = name instanceof PDFRef ? dict?.context.lookup(name) : name;
+  if (value instanceof PDFString || value instanceof PDFHexString) return value.decodeText();
+  if (value instanceof PDFName) return value.decodeText();
+  return null;
+}
+
+/** The refs in a dictionary entry that holds one ref or an array of them. */
+function refsAt(dict: PDFDict, key: string): PDFRef[] {
+  const value = dict.get(PDFName.of(key));
+  if (value instanceof PDFRef) return [value];
+  const array = value instanceof PDFArray ? value : dict.lookupMaybe(PDFName.of(key), PDFArray);
+  return array ? array.asArray().filter((item): item is PDFRef => item instanceof PDFRef) : [];
+}
+
+/**
+ * The layers the plan's own file starts hidden: an architect sends a PDF with
+ * his furniture or a consultant's tags turned off, and the desk (pdf.js) honors
+ * that. Names only, and only a name every group bearing it is off for, since the
+ * page is copied into another file. Schneider comparison, 2026-10-22.
+ */
+export function hiddenLayerNames(doc: PDFDocument): Set<string> {
+  const props = doc.catalog.lookupMaybe(PDFName.of("OCProperties"), PDFDict);
+  const view = props?.lookupMaybe(PDFName.of("D"), PDFDict);
+  if (!props || !view) return new Set();
+  const all = refsAt(props, "OCGs");
+  const key = (ref: PDFRef): string => ref.toString();
+  const baseOff = view.lookupMaybe(PDFName.of("BaseState"), PDFName)?.asString() === "/OFF";
+  const on = new Set(refsAt(view, "ON").map(key));
+  const offList = new Set(refsAt(view, "OFF").map(key));
+  const isOff = (ref: PDFRef): boolean => (baseOff ? !on.has(key(ref)) : offList.has(key(ref)));
+  const off = new Set<string>();
+  const shown = new Set<string>();
+  for (const ref of all) {
+    const name = layerName(doc.context.lookupMaybe(ref, PDFDict));
+    if (name === null) continue;
+    (isOff(ref) ? off : shown).add(name);
+  }
+  for (const name of shown) off.delete(name);
+  return off;
+}
+
+/** Every optional content group the copied page's content can name, through forms and membership dicts. */
+function layersUnder(out: PDFDocument, ref: PDFRef): Map<string, PDFRef> {
+  const found = new Map<string, PDFRef>();
+  const seen = new Set<string>();
+  const visitGroup = (groupRef: PDFRef): void => {
+    if (seen.has(groupRef.toString())) return;
+    seen.add(groupRef.toString());
+    const dict = out.context.lookupMaybe(groupRef, PDFDict);
+    if (!dict) return;
+    const type = dict.lookupMaybe(PDFName.of("Type"), PDFName)?.asString();
+    if (type === "/OCMD") {
+      for (const inner of refsAt(dict, "OCGs")) visitGroup(inner);
+      return;
+    }
+    if (type === "/OCG") found.set(groupRef.toString(), groupRef);
+  };
+  const visitForm = (formRef: PDFRef): void => {
+    if (seen.has(formRef.toString())) return;
+    seen.add(formRef.toString());
+    const form = out.context.lookup(formRef);
+    const dict = form instanceof PDFStream ? form.dict : form instanceof PDFDict ? form : undefined;
+    if (!dict) return;
+    const ownGroup = dict.get(PDFName.of("OC"));
+    if (ownGroup instanceof PDFRef) visitGroup(ownGroup);
+    const resources = dict.lookupMaybe(PDFName.of("Resources"), PDFDict);
+    const properties = resources?.lookupMaybe(PDFName.of("Properties"), PDFDict);
+    for (const [, value] of properties?.entries() ?? []) if (value instanceof PDFRef) visitGroup(value);
+    const xobjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+    for (const [, value] of xobjects?.entries() ?? []) if (value instanceof PDFRef) visitForm(value);
+  };
+  visitForm(ref);
+  return found;
+}
+
+/**
+ * Keeps the plan's hidden layers hidden on the issued set: the copied groups
+ * join the file's optional content, off, and out of the reader's layer list
+ * (no Order entry), so the set prints what the desk shows.
+ */
+function hideCopiedLayers(out: PDFDocument, formRef: PDFRef, hidden: ReadonlySet<string>): void {
+  if (hidden.size === 0) return;
+  const refs = [...layersUnder(out, formRef).values()].filter((ref) => hidden.has(layerName(out.context.lookupMaybe(ref, PDFDict)) ?? ""));
+  if (refs.length === 0) return;
+  const context = out.context;
+  let props = out.catalog.lookupMaybe(PDFName.of("OCProperties"), PDFDict);
+  if (!props) {
+    props = context.obj({ OCGs: [], D: { Order: [], OFF: [] } });
+    out.catalog.set(PDFName.of("OCProperties"), props);
+  }
+  const groups = props.lookupMaybe(PDFName.of("OCGs"), PDFArray) ?? context.obj([]);
+  props.set(PDFName.of("OCGs"), groups);
+  const view = props.lookupMaybe(PDFName.of("D"), PDFDict) ?? context.obj({});
+  props.set(PDFName.of("D"), view);
+  const off = view.lookupMaybe(PDFName.of("OFF"), PDFArray) ?? context.obj([]);
+  view.set(PDFName.of("OFF"), off);
+  const listed = new Set(groups.asArray().map((item) => item.toString()));
+  const offed = new Set(off.asArray().map((item) => item.toString()));
+  for (const ref of refs) {
+    if (!listed.has(ref.toString())) groups.push(ref);
+    if (!offed.has(ref.toString())) off.push(ref);
+  }
+}
+
 /**
  * Attaches each page's Underlay Form XObject and blend states to the built
  * Issue PDF. pdf-lib rewrites the file only when a PDF Underlay prints, and
@@ -199,6 +306,11 @@ export async function attachPdfUnderlays(
     }
     const source = use.source.doc.getPage(use.source.pageIndex);
     const embedded = await out.embedPage(source, { ...use.source.box });
+    const hidden = hiddenLayerNames(use.source.doc);
+    if (hidden.size > 0) {
+      await embedded.embed();
+      hideCopiedLayers(out, embedded.ref, hidden);
+    }
     const resources = page.node.Resources() ?? out.context.obj({});
     page.node.set(PDFName.of("Resources"), resources);
     const xobjects = resources.lookupMaybe(PDFName.of("XObject"), PDFDict) ?? out.context.obj({});

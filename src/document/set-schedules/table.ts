@@ -86,6 +86,8 @@ export type SetTable = {
   readonly total?: readonly string[];
   /** Leading columns printed once per run of equal cells, as Schneider merges Termination Location. */
   readonly mergedColumns?: number;
+  /** A flat device list (cameras, intercoms): Schneider prints these at 9 pt, so they grow to it when their words fit across. */
+  readonly deviceList?: true;
 };
 
 export function rowCount(table: SetTable): number {

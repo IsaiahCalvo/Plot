@@ -1,6 +1,6 @@
 import { FLOOR_IN_TAG, floorTwo, parseFloor } from "../floor-label.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
-import type { Device } from "../device.ts";
+import { numberInTag, ownNumber, type Device } from "../device.ts";
 import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import { findTypical, type Typical } from "../typicals.ts";
@@ -94,7 +94,7 @@ function doorNumbers(host: TagHost): Map<string, number> {
   return out;
 }
 
-const byTag = (a: Device, b: Device): number => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
+const byTag = (a: Device, b: Device): number => a.buildingFloor - b.buildingFloor || (numberInTag(a) === null ? 1 : 0) - (numberInTag(b) === null ? 1 : 0) || a.seriesId.localeCompare(b.seriesId) || ownNumber(a) - ownNumber(b) || a.name.localeCompare(b.name);
 
 function build(host: TagHost): Map<string, number> {
   const base = buildWith(host, new Map());
@@ -106,14 +106,14 @@ function build(host: TagHost): Map<string, number> {
   for (const id of base.keys()) {
     const n = held.get(id);
     const device = host.devices.find((item) => item.id === id);
-    if (n !== undefined && device && n !== device.sequence) pins.set(id, n);
+    if (n !== undefined && device && n !== ownNumber(device)) pins.set(id, n);
   }
   return pins.size > 0 ? buildWith(host, pins) : base;
 }
 
 function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string, number> {
   const doors = doorNumbers(host);
-  const keeps = (device: Device): number => ((doors.get(device.id) ?? device.sequence) === device.sequence ? 0 : 1);
+  const keeps = (device: Device): number => ((doors.get(device.id) ?? ownNumber(device)) === ownNumber(device) ? 0 : 1);
   const typed = new Set(runsOf(host).flatMap((run) => (run.label?.trim() ? [run.label.trim().toUpperCase()] : [])));
   const taken = new Set<string>();
   const out = new Map<string, number>();
@@ -127,7 +127,7 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   const order = host.devices.filter((device) => device.typical?.kind === "ref" && !out.has(device.id)).sort((a, b) => keeps(a) - keeps(b) || byTag(a, b));
   const moving: Device[] = [];
   for (const device of order) {
-    const keys = keysOf(host, device, device.sequence);
+    const keys = keysOf(host, device, ownNumber(device));
     if (keys.some((key) => taken.has(key))) moving.push(device);
     else for (const key of keys) taken.add(key);
   }
@@ -136,7 +136,7 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   for (const device of moving.sort(byTag)) {
     const door = doors.get(device.id);
     const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(key));
-    let n = door !== undefined && door !== device.sequence && free(door) ? door : device.sequence + 1;
+    let n = door !== undefined && door !== ownNumber(device) && free(door) ? door : ownNumber(device) + 1;
     while (!free(n)) n += 1;
     for (const key of keysOf(host, device, n)) taken.add(key);
     out.set(device.id, n);
@@ -171,7 +171,7 @@ export function movedTagNumbers(host: TagHost): Map<string, number> {
 
 /** The number this Device's cable tags carry: its own, unless a clash moved it. */
 export function tagNumber(host: TagHost, device: Device): number {
-  return movedTagNumbers(host).get(device.id) ?? device.sequence;
+  return movedTagNumbers(host).get(device.id) ?? ownNumber(device);
 }
 
 /** Run with every Device on its own number, as Plot tagged cables before this slice: the Issue dialog's baseline for a job issued then. */

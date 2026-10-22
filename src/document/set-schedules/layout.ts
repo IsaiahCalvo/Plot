@@ -144,6 +144,37 @@ function linesOf(table: SetTable, widths: readonly number[], typePt: number, lin
  * its need and the long columns (Cable Type, Terminations) split the rest by weight and wrap.
  * An empty table keeps the weighted widths.
  */
+/** What each column needs at this size: its longest cell, or its header's longest word. */
+function columnNeeds(table: SetTable, typePt: number): number[] {
+  const rows = table.groups.flatMap((group) => group.rows);
+  const pad = LEFT_INSET * 2 + 0.02;
+  return table.columns.map((column, index) => {
+    const header = Math.max(0, ...column.header.split(" ").map((word) => widthIn(word, typePt, true)));
+    let cells = 0;
+    for (const row of rows) {
+      const cell = row.cells[index] ?? "";
+      for (const part of column.stack ? cell.split(" / ") : [cell]) cells = Math.max(cells, widthIn(part, typePt, false));
+    }
+    return Math.max(header, cells) + pad;
+  });
+}
+
+/**
+ * The type a schedule prints at. A camera or intercom list takes Schneider's 9 pt (SE-011 N01, K01),
+ * else 8.24 pt, when every column's words fit across the page at that size; otherwise the size its
+ * column count gives (Schneider comparison, 2026-10-22: twelve cameras printed at 6.74 pt in a strip
+ * across the top of an empty N01).
+ */
+export function fittedTypePt(table: SetTable, inner: number): number {
+  const base = scheduleTypePt(table.columns.length);
+  if (!table.deviceList || table.groups.every((group) => group.rows.length === 0)) return base;
+  for (const size of [canvasPt(TYPE.tableNK), canvasPt(TYPE.tableGH)]) {
+    if (size <= base) break;
+    if (columnNeeds(table, size).reduce((sum, width) => sum + width, 0) <= inner) return size;
+  }
+  return base;
+}
+
 export function columnWidths(table: SetTable, inner: number, typePt: number): number[] {
   const all = table.columns.map((_, index) => index);
   const weights = table.columns.map((column) => column.weight);
@@ -153,16 +184,7 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
   };
   const rows = table.groups.flatMap((group) => group.rows);
   if (rows.length === 0) return all.map((index) => byWeight(all, inner).get(index)!);
-  const pad = LEFT_INSET * 2 + 0.02;
-  const need = table.columns.map((column, index) => {
-    const header = Math.max(0, ...column.header.split(" ").map((word) => widthIn(word, typePt, true)));
-    let cells = 0;
-    for (const row of rows) {
-      const cell = row.cells[index] ?? "";
-      for (const part of column.stack ? cell.split(" / ") : [cell]) cells = Math.max(cells, widthIn(part, typePt, false));
-    }
-    return Math.max(header, cells) + pad;
-  });
+  const need = columnNeeds(table, typePt);
   const total = need.reduce((sum, width) => sum + width, 0);
   if (total <= inner) {
     const extra = byWeight(all, inner - total);
@@ -184,9 +206,9 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
 export function layoutSchedule(table: SetTable, box: { readonly w: number; readonly h: number }, empty = "No rows yet."): ScheduleLayout {
   stackedNow = table.columns.map((column) => column.stack === true);
   const centered = table.columns.map((column) => column.align === "center");
-  const typePt = scheduleTypePt(table.columns.length);
-  const lineIn = (typePt * LINE_PITCH) / 72;
   const inner = box.w - PAGE_PAD_IN * 2;
+  const typePt = fittedTypePt(table, inner);
+  const lineIn = (typePt * LINE_PITCH) / 72;
   const widths = columnWidths(table, inner, typePt);
   const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);
   const top = SCHEDULE_TABLE_TOP_IN;

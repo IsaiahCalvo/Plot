@@ -4,6 +4,7 @@ import { typicalOfDevice } from "../document/systems/host.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices } from "../shell/show-on.ts";
 import { sheetHost } from "./sheet-manage.ts";
+import { paperPressOn, startAreaSelect, touchesArea } from "./area-select.ts";
 
 /**
  * A Typical's detail on an L, O or T Sheet is one shape, as a Visio shape is:
@@ -11,11 +12,17 @@ import { sheetHost } from "./sheet-manage.ts";
  * pick before, never the Viewport frame; Esc lets go; Enter or F2 opens it in
  * Typicals, as a double-click does ("Keyboard shortcuts for Visio": F2 edits
  * the selected shape's text). Its right-click menu is generated-shape-menu.ts.
+ *
+ * A drag draws Visio's area select (area-select.ts). The details fill the page
+ * edge to edge and never move, so the drag may start on one; the box picks every
+ * detail it touches, Visio's "Select shapes partially within area" option, since
+ * a box that started inside a detail could never hold all of it. Shift or Ctrl
+ * adds to the pick.
  */
 
 const HIT = "svg.detail-sheet [data-open-typical]";
 
-let picked: string | null = null;
+let picked: readonly string[] = [];
 let pickSheet: CSSStyleSheet | null = null;
 
 function paint(): void {
@@ -28,17 +35,29 @@ function paint(): void {
       return;
     }
   }
-  pickSheet.replaceSync(picked ? `svg.detail-sheet .ds-hit[data-open-typical="${CSS.escape(picked)}"] { fill: var(--accent-wash); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+  const hits = picked.map((id) => `svg.detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"]`).join(", ");
+  pickSheet.replaceSync(hits ? `:is(${hits}) { fill: var(--accent-wash); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+}
+
+/** Pick these details by their Typicals' ids; none lets go. */
+export function pickDetails(ids: readonly string[]): void {
+  const next = [...new Set(ids)];
+  if (next.length === picked.length && next.every((id, i) => id === picked[i])) return;
+  picked = next;
+  paint();
 }
 
 /** Pick a detail by its Typical's id, or let go (null). */
 export function pickDetail(id: string | null): void {
-  if (picked === id) return;
-  picked = id;
-  paint();
+  pickDetails(id ? [id] : []);
 }
 
+/** The picked detail when exactly one is picked. */
 export function pickedDetail(): string | null {
+  return picked.length === 1 ? picked[0]! : null;
+}
+
+export function pickedDetails(): readonly string[] {
   return picked;
 }
 
@@ -70,6 +89,30 @@ export function openDetail(id: string): void {
   window.dispatchEvent(new CustomEvent("plot:open-typical", { detail: id }));
 }
 
+/** A press on a detail page: a click picks the detail under it, a drag boxes every detail it touches. */
+function startArea(event: PointerEvent, svg: SVGSVGElement, under: string | null): void {
+  const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+  startAreaSelect(event, {
+    area: (rect, add) => {
+      const inside = [...svg.querySelectorAll<SVGElement>("[data-open-typical]")].filter((hit) => touchesArea(hit, rect)).map((hit) => hit.getAttribute("data-open-typical") ?? "");
+      if (!add) panelAction.peek()?.({ type: "clearSelection" }, "");
+      pickDetails(add ? [...picked, ...inside] : inside);
+    },
+    click: () => {
+      if (!under) {
+        if (!adding) pickDetail(null);
+        return;
+      }
+      if (adding) {
+        pickDetails(picked.includes(under) ? picked.filter((id) => id !== under) : [...picked, under]);
+        return;
+      }
+      if (!picked.includes(under) || picked.length > 1) panelAction.peek()?.({ type: "clearSelection" }, "");
+      pickDetail(under);
+    },
+  });
+}
+
 let bound = false;
 
 export function bindDetailPick(): void {
@@ -80,17 +123,25 @@ export function bindDetailPick(): void {
     if (target?.closest(".canvas-menu")) return;
     const desk = target?.closest("[data-desk]");
     const hit = desk && (event.button === 0 || event.button === 2) ? detailUnder(event.clientX, event.clientY) : null;
+    const paper = event.button === 0 ? paperPressOn(event, "svg.detail-sheet:has([data-open-typical])") : null;
+    if (paper && (hit || !detailUnder(event.clientX, event.clientY))) {
+      // In Viewport mode the plan's own pick and marquee (desk-tools.ts) would answer the same press.
+      if (desk?.getAttribute("data-focus") === "viewport") event.stopPropagation();
+      startArea(event, paper.svg, hit?.getAttribute("data-open-typical") ?? null);
+      return;
+    }
     if (!hit) {
       if (!target?.closest("[data-selection-section], .left-panel")) pickDetail(null);
       return;
     }
     const id = hit.getAttribute("data-open-typical");
-    if (id !== picked && !event.shiftKey) panelAction.peek()?.({ type: "clearSelection" }, "");
-    pickDetail(id);
+    if (!picked.includes(id ?? "") && !event.shiftKey) panelAction.peek()?.({ type: "clearSelection" }, "");
+    // A right-click on a picked detail keeps the whole pick, as Visio's shape menu does.
+    if (!picked.includes(id ?? "")) pickDetail(id);
   }, true);
   window.addEventListener("keydown", (event) => {
-    if (!picked || isTextEntryTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (!document.querySelector(`[data-desk] ${HIT}[data-open-typical="${CSS.escape(picked)}"]`)) {
+    if (picked.length === 0 || isTextEntryTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!picked.some((id) => document.querySelector(`[data-desk] ${HIT}[data-open-typical="${CSS.escape(id)}"]`))) {
       pickDetail(null);
       return;
     }
@@ -98,17 +149,17 @@ export function bindDetailPick(): void {
       pickDetail(null);
       return;
     }
-    if (event.key === "F2" || event.key === "Enter") {
+    if ((event.key === "F2" || event.key === "Enter") && picked.length === 1) {
       event.preventDefault();
       event.stopPropagation();
-      openDetail(picked);
+      openDetail(picked[0]!);
       return;
     }
     // Visio's Tab and Shift+Tab, "Move from shape to shape on the drawing page" (Microsoft, "Keyboard
     // shortcuts for Visio"): the pick goes to the next detail on the Sheet, or the one before, round the end.
     if (event.key === "Tab") {
       const ids = [...document.querySelectorAll(`[data-desk] ${HIT}`)].map((hit) => hit.getAttribute("data-open-typical") ?? "").filter(Boolean);
-      const at = ids.indexOf(picked);
+      const at = ids.indexOf(picked[picked.length - 1]!);
       if (at < 0 || ids.length < 2) return;
       event.preventDefault();
       event.stopPropagation();

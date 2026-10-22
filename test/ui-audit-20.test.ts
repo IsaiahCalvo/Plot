@@ -51,12 +51,13 @@ describe("renaming a closet carries its plan words with it", () => {
 });
 
 describe("camera details print their words at Schneider's size", () => {
-  it("sets two camera details to a Sheet, the pole camera's halves side by side, every word at 5.04 pt or more", () => {
+  it("sets up to three camera details to a Sheet, as SE-011 does, the pole camera's halves side by side, every word at 5.04 pt or more", () => {
     const sheets = doc.sections.find((s) => s.letter === "O")!.sheets.filter((s) => s.kind === "detail");
-    expect(sheets.length).toBe(3);
+    // SE-011 fits two or three camera details on a page (O01 to O05; real-job-rock-center.md).
+    expect(sheets.length).toBe(2);
     for (const sheet of sheets) {
       const typicals = typicalsOnDetailSheet(doc, sheet);
-      expect(typicals.length).toBeLessThanOrEqual(2);
+      expect(typicals.length).toBeLessThanOrEqual(3);
       const view = viewportBoxInches(sheet);
       const items = detailItems({ typicals, cableTypes: [], columns: detailColumnsOf(doc, sheet), w: view.w, h: view.h });
       for (const item of items) if (item.kind === "generated") expect(item.scale, sheet.id).toBeGreaterThanOrEqual(SCHNEIDER_BODY_SCALE * 0.999);

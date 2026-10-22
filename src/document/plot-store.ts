@@ -236,12 +236,13 @@ export function writePlot(input: {
   const filePath = input.path;
   const name = path.basename(filePath);
   const current = readRevision(filePath);
-  if (input.create && current) {
-    throw new PlotSaveRefused("exists", `${name} already exists in this job folder. Pick another name.`, current);
-  }
+  // The twin first: a Mac's disk, like Windows, finds Gym.plt when asked for gym.plt.
   const twin = input.create ? caseTwinOf(filePath) : null;
   if (twin) {
     throw new PlotSaveRefused("exists", `${twin} already exists in this job folder. Windows counts names that differ only by capitals as the same file, so pick another name.`);
+  }
+  if (input.create && current) {
+    throw new PlotSaveRefused("exists", `${name} already exists in this job folder. Pick another name.`, current);
   }
   if (!input.create && typeof input.baseRevision === "string") {
     if (!current) {
@@ -457,12 +458,13 @@ export function renamePlot(input: {
       throw new PlotSaveRefused("stale", `${path.basename(from)} changed in another window since this one last saved.`, current);
     }
   }
-  if (!caseOnly && existsSync(to)) {
-    throw new PlotSaveRefused("exists", `${path.basename(to)} already exists in this job folder. Pick another name.`, readRevision(to));
-  }
+  // The twin first: a Mac's disk, like Windows, finds Gym.plt when asked for gym.plt.
   const twin = caseOnly ? null : caseTwinOf(to);
   if (twin && path.resolve(path.dirname(to), twin).toLowerCase() !== path.resolve(from).toLowerCase()) {
     throw new PlotSaveRefused("exists", `${twin} already exists in this job folder. Windows counts names that differ only by capitals as the same file, so pick another name.`);
+  }
+  if (!caseOnly && existsSync(to)) {
+    throw new PlotSaveRefused("exists", `${path.basename(to)} already exists in this job folder. Pick another name.`, readRevision(to));
   }
   if (current) {
     backupBeforeWrite(from, { ...(input.policy ?? DEFAULT_BACKUP_POLICY), minIntervalMs: 0 }, input.now);

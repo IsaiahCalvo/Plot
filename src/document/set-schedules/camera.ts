@@ -8,7 +8,7 @@ import { lensRange } from "../typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalDetailText, typicalOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { closetText, homeClosetOf, runClosetOf } from "./where.ts";
 import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
 
@@ -294,7 +294,8 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         deviceField(device, "model").trim() || gear.part || view.model,
         gear.part1,
         gear.part2,
-        typicalDetailText(host, device),
+        // SE-011 N01 prints the code alone ("N1"); the point schedule keeps "A1(SEC-L01)" (Schneider comparison, 2026-10-22).
+        typicalText(host, device),
         terminationText(host, device, gear.home),
         view.mount,
         view.lens,
@@ -305,5 +306,5 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }] };
+  return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
 }

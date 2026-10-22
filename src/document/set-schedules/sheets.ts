@@ -7,6 +7,7 @@ import { applyTableView, isScheduleOff, type TableViews } from "../schedule-plac
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { many } from "../tables/spec.ts";
+import { avScheduleTitle, INTERCOM_SCHEDULE_TITLE } from "./av.ts";
 
 /**
  * The set's schedule Sheets (Schneider's I point schedules, N camera
@@ -122,8 +123,18 @@ export function setSchedulesOnSheets(sections: readonly SectionLike[]): Set<SetS
   return on;
 }
 
-function titleOf(kind: SetScheduleKind, index: number, count: number): string {
-  const base = SET_SCHEDULE_INFO[kind].title;
+/** The title a schedule's Sheets print: the K schedule says "Intercom Schedule" when it holds only intercoms. */
+function baseTitleOf(host: SetScheduleHost, kind: SetScheduleKind): string {
+  return kind === "av" ? avScheduleTitle(host) : SET_SCHEDULE_INFO[kind].title;
+}
+
+/** True when a schedule Sheet's title is one Plot gave it, so a new count or kind of rows may change it. */
+function plotTitled(kind: SetScheduleKind, title: string): boolean {
+  return title.startsWith(SET_SCHEDULE_INFO[kind].title) || (kind === "av" && title.startsWith(INTERCOM_SCHEDULE_TITLE));
+}
+
+function titleOf(host: SetScheduleHost, kind: SetScheduleKind, index: number, count: number): string {
+  const base = baseTitleOf(host, kind);
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
 }
 
@@ -152,7 +163,7 @@ function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName:
 export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetScheduleKind[]): PageWant[] {
   return kinds.flatMap((kind) => {
     const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
-    return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: titleOf(kind, index, count) }));
+    return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: titleOf(host, kind, index, count) }));
   });
 }
 
@@ -179,7 +190,7 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
       make: (want, id, existing) => {
         const kind = want.key.split(":")[1] as SetScheduleKind;
         if (!existing || setScheduleKindOfSheet(existing) !== kind) return { ...makeSheet(kind, id, want.title, host.project.name, titleFrom), generated: want };
-        return refreshPage(existing, id, want, (title) => title.startsWith(SET_SCHEDULE_INFO[kind].title));
+        return refreshPage(existing, id, want, (title) => plotTitled(kind, title));
       },
     });
     if (!sheets) return section;

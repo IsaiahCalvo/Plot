@@ -12,7 +12,7 @@ import { pickedWallBox, pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
 import { copyPicked, deletePicked, duplicatePicked, handPick, handPicks, handSheetOf, isHandPicked, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
-import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing } from "./detail-column-pick.ts";
+import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing, pickedDetails } from "./detail-column-pick.ts";
 
 /**
  * The right-click menu on a shape Plot draws: a box on a wall layout, a
@@ -116,7 +116,7 @@ function detailRows(hit: SVGElement): Row[] | null {
   const id = hit.getAttribute("data-open-typical");
   const doc = sheetHost.peek()?.document();
   if (!id || !doc) return null;
-  pickDetail(id);
+  if (!pickedDetails().includes(id)) pickDetail(id);
   const count = devicesUsing(doc, id).length;
   return [
     item("detail-open", "Open in Typicals", () => openDetail(id), { key: keyText("edit-text") }),
