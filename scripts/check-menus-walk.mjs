@@ -140,6 +140,24 @@ check("No Tag column: the window says so and no toast repeats it",
   /Tag column/.test(said) && !(await page.evaluate(() => /Tag column/.test(document.querySelector(".toast")?.textContent ?? ""))));
 await page.keyboard.press("Escape"); await wait(300);
 
+// 9b. Buttons that open a menu carry the marker, so Enter, Space and Down open it on its first item.
+const inAMenu = () => page.evaluate(() => document.activeElement?.closest('[role="menu"]') !== null);
+for (const key of ["Enter", " ", "ArrowDown"]) {
+  await page.focus(".sc-more summary"); await page.keyboard.press(key === " " ? "Space" : key); await wait(300);
+  const opened = await page.evaluate(() => document.querySelector(".sc-more")?.open === true);
+  const into = await inAMenu();
+  await page.keyboard.press("Escape"); await wait(300);
+  const back = await page.evaluate(() => document.querySelector(".sc-more")?.open === false && document.activeElement?.matches(".sc-more summary"));
+  check(`Schedule More: ${key === " " ? "Space" : key} opens it on an item, Esc shuts it back to the button`, opened && into && back);
+}
+await page.keyboard.press("Alt+1"); await wait(500);
+for (const sel of ["[data-sheet-more]", "[data-section-more]"]) {
+  await page.locator(sel).first().focus(); await page.keyboard.press("ArrowDown"); await wait(300);
+  const into = await inAMenu();
+  await page.keyboard.press("Escape"); await wait(300);
+  check(`${sel === "[data-sheet-more]" ? "A Sheet's" : "A Section's"} More: Down opens it on an item, Esc goes back`, into && (await page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, sel)));
+}
+
 // 10. Project settings: Enter keeps the field; Esc cancels, then a second Esc shuts the window.
 await page.click("[data-rail-file]"); await wait(250);
 await page.click(".file-popover [data-rail-window=project]"); await wait(500);

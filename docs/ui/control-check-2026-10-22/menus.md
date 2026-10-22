@@ -7,7 +7,7 @@ app it copies. `node scripts/check-menus-walk.mjs` proves the fixes; it prints o
 
 ## Controls
 
-The table has 44 rows: 24 fixed and 20 ok. The 7 items left are listed after the table; each one belongs to another checker or is by design.
+The table has 45 rows: 25 fixed and 20 ok. The 6 items left are listed after the table; each one belongs to another checker or is by design.
 
 | Control | Where | Result | Note |
 |---|---|---|---|
@@ -55,11 +55,10 @@ The table has 44 rows: 24 fixed and 20 ok. The 7 items left are listed after the
 | Toasts | app-wide | fixed | Fade out (they blinked off); wording and timing ok |
 | Dialog focus ring, Tab order, Enter, Esc | every dialog | ok | Tab never leaves an open dialog |
 | Menus: open and close fade, hover | every menu | ok | No flash (filmed) |
+| Schedule More, a Sheet's More, a Section's More | schedule card, Sheets pane | fixed | Each now says it opens a menu: Enter, Space or Down opens it on the first item and Esc goes back to the button. Swept every menu: the rest already said so or open only by right-click |
 
 ## What is left, and why
 
-- **The schedule More menu (a `<details>` summary) has no `aria-haspopup`.** Down walks into it,
-  but Enter only opens it. It is the schedules checker's file, so it is left to them.
 - **Full paints on Duplicate Sheet, Delete Sheet, Create empty and Rename.** These come from the
   left pane and the title changing shape. Filming shows nothing visibly replays, and the left pane
   belongs to the sheets checker.

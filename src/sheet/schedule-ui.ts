@@ -115,7 +115,7 @@ function scheduleHeadHtml(input: {
           <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />`}
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
           <details class="sc-more">
-            <summary class="p-btn is-icon" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>
+            <summary class="p-btn is-icon" aria-haspopup="menu" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>
             <div class="sc-menu" role="menu">${folded}${more}</div>
           </details>
           <span class="sc-sep" aria-hidden="true"></span>
