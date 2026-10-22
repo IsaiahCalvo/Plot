@@ -8,7 +8,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { pageGo } from "../shell/page-card.ts";
 import { openMore, openRailWindow } from "../shell/rail-more.ts";
 import { openClosetCard } from "./closet-card.ts";
-import { linkScheduleRow } from "./schedule-grid.ts";
+import { pickScheduleRow } from "./schedule-grid.ts";
 import { showTitleField } from "./print-ui.ts";
 
 /**
@@ -92,7 +92,7 @@ function openScheduleAt(kind: string, deviceId: string | undefined): void {
   let tries = 0;
   const mark = (): void => {
     if (document.querySelector(".sc-grid tbody tr")) {
-      linkScheduleRow(deviceId);
+      pickScheduleRow(deviceId);
       return;
     }
     if ((tries += 1) < 30) window.setTimeout(mark, 50);

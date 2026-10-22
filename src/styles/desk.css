@@ -330,13 +330,15 @@
   font-weight: 700;
 }
 
-.detail-sheet .ds-hit {
+.detail-sheet .ds-hit,
+.patching-sheet-table .ds-hit {
   fill: transparent;
   pointer-events: all;
   cursor: pointer;
 }
 
-.detail-sheet .ds-hit:hover {
+.detail-sheet .ds-hit:hover,
+.patching-sheet-table .ds-hit:hover {
   fill: var(--accent-wash);
   fill-opacity: 0.35;
 }

@@ -1567,6 +1567,25 @@ export function linkScheduleRow(deviceId: string | null): void {
   }
 }
 
+/**
+ * A double-click on a row of a printed table opens the grid with that row
+ * picked: its first cell is the active cell and the grid has the keys, so an
+ * arrow, Enter or a typed word works at once, as in the sheet Excel opens to
+ * (interaction-rules.md, Schedules: "opens the grid with that row picked").
+ */
+export function pickScheduleRow(deviceId: string): void {
+  const state = live;
+  if (!state || !state.host.isConnected) return;
+  link(state, deviceId);
+  const y = state.ids.findIndex((_, at) => deviceOfRow(state, at) === deviceId);
+  if (y < 0) return;
+  const x = keyColumnIndex(state.view);
+  place(state, { x1: x, y1: y, x2: x, y2: y }, null);
+  state.picked = deviceId;
+  jspreadsheet.current = state.sheet;
+  if (!window.matchMedia?.("(pointer: coarse)").matches) state.sink.focus({ preventScroll: true });
+}
+
 /** Grids in split view panes (mountPaneGrid), beside the strip's `live`. */
 const paneGrids = new Set<Live>();
 
