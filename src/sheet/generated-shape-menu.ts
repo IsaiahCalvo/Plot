@@ -1,13 +1,11 @@
 import { byActions, GearError, hideActions, offsetActions } from "../document/wall-fields/gear-actions.ts";
 import { fixedBox } from "../document/wall-fields/gear-edit.ts";
 import type { PlotAction } from "../document/model.ts";
-import { openLeftPanel } from "../shell/chrome-state.ts";
-import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { keyText } from "../shell/keymap.ts";
 import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
-import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
+import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
@@ -99,8 +97,7 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
   if (el.closest("[data-riser-backbone]")) {
     panelAction.peek()?.({ type: "clearSelection" }, "");
     return [item("riser-backbone", "Edit the backbone…", () => {
-      openLeftPanel("closets");
-      repaintApp.peek()?.();
+      openClosetsPane();
     })];
   }
   return null;

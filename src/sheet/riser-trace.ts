@@ -18,6 +18,7 @@ import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
+import { sheetHost } from "./sheet-manage.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
 import { commitTextEditor, isEditingText, openTextEditor } from "./text-edit.ts";
@@ -285,8 +286,11 @@ function deskSheetId(svg: Element): string {
 
 /** A locked page draws the job as it stood: its labels stay put until he unlocks it. */
 function lockedPage(sheetId: string): boolean {
-  const sheet = sheetOf(sheetId);
-  return !!current && !!sheet && drawSource(current, sheet).locked;
+  // The live job: a locked page is drawn from the copy it was locked to, and that copy (the one
+  // remembered while drawing) holds no locks, so a locked page's labels still moved and retyped.
+  const live = sheetHost.peek()?.document() ?? current;
+  const sheet = live ? findSheet(live, sheetId) : undefined;
+  return !!live && !!sheet && drawSource(live, sheet).locked;
 }
 
 function onLabelDown(event: PointerEvent): void {
@@ -436,7 +440,7 @@ function onKey(event: KeyboardEvent): void {
       return;
     }
   }
-  if (svg && !member && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && pickKeys(event)) return;
+  if (svg && !member && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && pickKeys(event, svg)) return;
   if (!picked) return;
   const group = groupOf(picked);
   const still = group && pickedNow(group);
@@ -451,7 +455,7 @@ function onKey(event: KeyboardEvent): void {
   if (event.key === "Tab" && !event.ctrlKey && !event.metaKey) {
     // Visio: "Move from shape to shape on the drawing page", Tab forward and Shift+Tab back
     // (Microsoft, "Keyboard shortcuts for Visio"). Round the end, as on wall layouts.
-    const keys = [...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean);
+    const keys = groupKeys(svg);
     const at = keys.indexOf(picked);
     if (at < 0 || keys.length < 2) return;
     event.preventDefault();
@@ -507,8 +511,22 @@ function onKey(event: KeyboardEvent): void {
  * drawn from the Devices. They said nothing, and the next Paste said
  * "Copy something first".
  */
-function pickKeys(event: KeyboardEvent): boolean {
+function pickKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
   const mod = event.ctrlKey || event.metaKey;
+  // Tab after a box select or Ctrl+A goes on from the last group picked, as Visio's Tab goes from the selection.
+  if (event.key === "Tab" && !mod && !picked) {
+    const keys = groupKeys(svg);
+    const last = [...keys].reverse().find((key) => {
+      const group = groupOf(key);
+      return group && pickedNow(group);
+    });
+    if (!last || keys.length < 2) return false;
+    const at = keys.indexOf(last);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    pickGroups([keys[(at + (event.shiftKey ? keys.length - 1 : 1)) % keys.length]!], false);
+    return true;
+  }
   if ((event.key === "Delete" || event.key === "Backspace") && !mod && !event.shiftKey) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -523,6 +541,11 @@ function pickKeys(event: KeyboardEvent): boolean {
     return true;
   }
   return false;
+}
+
+/** Every group drawn on the page, in page order. */
+function groupKeys(svg: SVGSVGElement): string[] {
+  return [...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean);
 }
 
 /** True while the group's Devices are still the pick, so a click elsewhere ends the label's pick too. */
@@ -948,8 +971,7 @@ export function bindRiserTrace(): void {
     event.preventDefault();
     event.stopPropagation();
     if (hit.attr !== "data-riser-group") {
-      openLeftPanel("closets");
-      repaintApp.peek()?.();
+      openClosetsPane();
       return;
     }
     // On the words: type over them in place, as Visio edits a shape's text on a double-click.
@@ -1037,6 +1059,22 @@ function onSelectAll(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
   pickGroups([...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean), false);
+}
+
+/**
+ * Open the Closets pane through its rail button, so it slides in (pane-slide.ts).
+ * A repaint of the whole app popped it in one frame and pushed the page sideways.
+ * (page-go.ts openPaneStill does the same; importing it here would loop.)
+ */
+export function openClosetsPane(): void {
+  const rail = document.querySelector<HTMLElement>('[data-left-panel="closets"]');
+  if (rail?.getAttribute("aria-pressed") === "true") return;
+  if (rail) {
+    rail.click();
+    return;
+  }
+  openLeftPanel("closets");
+  repaintApp.peek()?.();
 }
 
 /** Open the plan Sheet that holds the group's first Device, with the group's Devices there picked. */
