@@ -1799,6 +1799,14 @@ span.cat-fold {
   line-height: var(--lh-xs);
 }
 
+/* Excel's status bar word while End mode is on, after the sync line's words. */
+.sc-sync > .sc-end-mode {
+  flex: none;
+  margin-left: var(--sp-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 @media (max-width: 767px) {
   .sc-grid-hint {
     display: none;
