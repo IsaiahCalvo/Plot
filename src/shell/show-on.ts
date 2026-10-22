@@ -8,6 +8,8 @@ import { icon } from "./icons.ts";
 import { pageGo } from "./page-card.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { revealShown } from "../sheet/schedule-link.ts";
+import { paperPressOn, startAreaSelect, touchesArea } from "../sheet/area-select.ts";
+import { pickFrame } from "../sheet/frame-pick.ts";
 
 /**
  * Show on… (ux-architecture, slice 3). The Device card lists every page and
@@ -109,8 +111,36 @@ export function showOnStyleSheet(): CSSStyleSheet | null {
   return sheet;
 }
 
+/**
+ * The schedule rows he picked himself, by schedule and row number, and the
+ * Devices they hold. Excel shows the rows you picked, nothing else: a row
+ * picked on a schedule outlines that row alone, not every Parts or Cables row
+ * that also counts its Devices (Isaiah, 2026-10-22: a click on N1 lit up A1).
+ * Any other pick drops it, and the outline follows the Devices again.
+ */
+let pickedRows: { rows: readonly { schedule: string; n: string }[]; ids: readonly string[] } | null = null;
+
+const sameIds = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id) => b.includes(id));
+
+/** Only the picked rows wear the outline on a schedule page, while the pick is still theirs. */
+function pickedRowsCss(deviceIds: readonly string[]): string {
+  if (!pickedRows) return "";
+  if (!sameIds(pickedRows.ids, deviceIds)) {
+    pickedRows = null;
+    return "";
+  }
+  const mine = pickedRows.rows.map((row) => `[data-row-schedule="${CSS.escape(row.schedule)}"][data-row-n="${CSS.escape(row.n)}"]`).join(", ");
+  // A pick lives on one plan Sheet, so rows of Devices on two floors outline even when the pick holds one floor's.
+  return [
+    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:is(${mine}) { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:not(${mine}) { stroke: none; }`,
+    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:not(${mine}):not(:hover) { fill: transparent; }`,
+  ].join("\n");
+}
+
 function writeOutline(document: PlotDocument | null, current: PlotSelection | null): void {
-  const css = document ? showOnCss(document, pickedDeviceIds(current)) : "";
+  const ids = pickedDeviceIds(current);
+  const css = document ? [showOnCss(document, ids), pickedRowsCss(ids)].filter(Boolean).join("\n") : "";
   if (css === lastCss) return;
   lastCss = css;
   showOnStyleSheet()?.replaceSync(css);
@@ -125,17 +155,22 @@ export function syncShowOn(document: PlotDocument, current: PlotSelection | null
 
 // --- picking a Device from a page Plot draws ----------------------------------
 
+/** The Devices `pickDevices` picks from these: the ones on the plan Sheet of the first placed one. */
+function devicesToPick(document: PlotDocument, ids: readonly string[], openSheetId: string): { sheetId: string; on: PlotDocument["devices"][number][] } {
+  const devices = ids.flatMap((id) => document.devices.find((device) => device.id === id) ?? []);
+  const first = devices.find((device) => device.placement.kind === "placed" && findSheet(document, device.placement.sheetId));
+  const sheetId = first?.placement.kind === "placed" ? first.placement.sheetId : openSheetId;
+  return { sheetId, on: devices.filter((device) => !first || (device.placement.kind === "placed" && device.placement.sheetId === sheetId)) };
+}
+
 /**
  * Pick these Devices as the plan does: on the plan Sheet that holds the
  * first one, so the card, the selection bar and every page agree. A Device
  * on no Sheet yet is picked on the open Sheet.
  */
 export function pickDevices(document: PlotDocument, ids: readonly string[], openSheetId: string, quiet = false): void {
-  const devices = ids.flatMap((id) => document.devices.find((device) => device.id === id) ?? []);
-  if (devices.length === 0) return;
-  const first = devices.find((device) => device.placement.kind === "placed" && findSheet(document, device.placement.sheetId));
-  const sheetId = first?.placement.kind === "placed" ? first.placement.sheetId : openSheetId;
-  const on = devices.filter((device) => !first || (device.placement.kind === "placed" && device.placement.sheetId === sheetId));
+  const { sheetId, on } = devicesToPick(document, ids, openSheetId);
+  if (on.length === 0) return;
   const words = quiet ? "" : on.length === 1 ? `${on[0]!.name} on ${drawingNumber(sheetId)}` : `${on.length} Devices on ${drawingNumber(sheetId)}`;
   panelAction.peek()?.({ type: "selectItems", sheetId, items: on.map((device) => ({ kind: "device" as const, id: device.id })) }, words);
 }
@@ -164,24 +199,86 @@ export function withPicked(document: PlotDocument, current: PlotSelection | null
 /** The spots a click picks Devices from: a wall box, a panel board or door row, a schedule row. */
 const PICK_SELECTOR = "[data-wall-box], [data-open-device], [data-open-row]";
 
-/** What a spot picks: a box's own Device, else the Devices that land on it; a board's panel; a row's Device. */
+/** What a spot picks: a box's own Device, else the Devices that land on it; a board's panel; every Device a schedule row counts. */
 function spotPicks(spot: HTMLElement): string[] {
+  // A row of a schedule is all of its Devices, as Excel picks the whole row: N1 with 5 cameras picks the 5.
+  if (spot.dataset.rowN && spot.dataset.shows) return spot.dataset.shows.split(" ").filter(Boolean);
   const own = spot.dataset.pickDevice ?? spot.dataset.openDevice ?? spot.dataset.openRow;
   if (own) return [own];
   return spot.hasAttribute("data-wall-box") ? (spot.dataset.shows ?? "").split(" ").filter(Boolean) : [];
 }
 
-/** The Devices under a point; null when no spot is there (a box that holds no Device gives none). */
-function pickAt(desk: HTMLElement, x: number, y: number): string[] | null {
+/** The spot under a point; null when his own Shapes or Notes are on top, or no spot is there. */
+function spotAt(desk: HTMLElement, x: number, y: number): HTMLElement | null {
   if (typeof window.document.elementsFromPoint !== "function") return null;
   for (const node of window.document.elementsFromPoint(x, y)) {
     if (!desk.contains(node)) continue;
     // His own Shapes and Notes on top win, as the double-click rule has it.
     if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
     const spot = node.closest<HTMLElement>(PICK_SELECTOR);
-    if (spot) return spotPicks(spot);
+    if (spot) return spot;
   }
   return null;
+}
+
+type RowRef = { schedule: string; n: string };
+const rowOf = (spot: HTMLElement): RowRef | null => (spot.dataset.rowN && spot.dataset.rowSchedule ? { schedule: spot.dataset.rowSchedule, n: spot.dataset.rowN } : null);
+const sameRow = (a: RowRef, b: RowRef): boolean => a.schedule === b.schedule && a.n === b.n;
+
+/**
+ * Pick schedule rows, as Excel does: the rows' Devices are the pick, and only
+ * these rows wear the outline. Adding toggles a row in or out of the rows
+ * picked before, when the pick is still theirs.
+ */
+function pickRows(document: PlotDocument, spots: readonly HTMLElement[], adding: boolean): void {
+  const before = adding && pickedRows && sameIds(pickedRows.ids, pickedDeviceIds(selection.get() ?? document.selection)) ? pickedRows.rows : [];
+  let rows: RowRef[] = [...before];
+  for (const spot of spots) {
+    const row = rowOf(spot);
+    if (!row) continue;
+    const had = rows.some((one) => sameRow(one, row));
+    rows = had && adding && spots.length === 1 ? rows.filter((one) => !sameRow(one, row)) : had ? rows : [...rows, row];
+  }
+  const desk = window.document.querySelector<HTMLElement>("[data-desk]");
+  const ids = [...new Set(rows.flatMap((row) => {
+    const spot = desk?.querySelector<HTMLElement>(`.schedule-sheet [data-row-schedule="${CSS.escape(row.schedule)}"][data-row-n="${CSS.escape(row.n)}"]`);
+    return spot ? spotPicks(spot) : [];
+  }))];
+  const on = devicesToPick(document, ids, openSheetId()).on.map((device) => device.id);
+  if (on.length === 0) {
+    pickedRows = null;
+    panelAction.peek()?.({ type: "clearSelection" }, "");
+    return;
+  }
+  // Set before the pick: the selection's change writes the outline straight away.
+  pickedRows = { rows, ids: on };
+  pickDevices(document, on, openSheetId());
+  // The pick may hold the same Devices as before (two rows of one Device): write the outline now.
+  writeOutline(document, selection.get() ?? document.selection);
+}
+
+/** A drag on a schedule page picks every row it touches, as a drag down Excel's rows does. A click is the click handler's. */
+let areaEndedAt = -1;
+function startRowArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string, onRow: boolean): void {
+  startAreaSelect(event, {
+    area: (rect, adding) => {
+      areaEndedAt = performance.now();
+      const doc = live;
+      if (!doc) return;
+      const spots = [...svg.querySelectorAll<HTMLElement>(".ds-hit[data-row-n]")].filter((hit) => touchesArea(hit, rect));
+      if (spots.length === 0 && !adding) {
+        panelAction.peek()?.({ type: "clearSelection" }, "");
+        return;
+      }
+      pickRows(doc, spots, adding);
+    },
+    click: () => {
+      // A click off the rows, on the page's own paper, picks the Viewport frame as before.
+      if (onRow) return;
+      if (live && live.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
+      pickFrame(sheetId);
+    },
+  });
 }
 
 // --- following a link ---------------------------------------------------------
@@ -230,6 +327,21 @@ export function installShowOn(): void {
   if (typeof window === "undefined" || marks.__plotShowOn) return;
   marks.__plotShowOn = true;
   selection.onChange((current) => writeOutline(live, current));
+  window.addEventListener("pointerdown", (event) => {
+    if (!live) return;
+    const paper = paperPressOn(event, "svg.schedule-sheet[data-schedule-sheet]");
+    if (!paper) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const desk = target?.closest<HTMLElement>("[data-desk]");
+    const onRow = Boolean(desk && spotAt(desk, event.clientX, event.clientY));
+    // Off the rows, ahead of the frame's own pick (desk-tools.ts), which would flash blue under the box;
+    // in Viewport mode, ahead of the plan's own pick and marquee.
+    if (!onRow || desk?.dataset.focus === "viewport") {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+    startRowArea(event, paper.svg, paper.sheetId, onRow);
+  }, true);
   window.document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const link = target?.closest<HTMLElement>("[data-selection-section] [data-show-on], [data-selection-section] [data-show-table]");
@@ -245,9 +357,16 @@ export function installShowOn(): void {
     // A click on a riser group is riser-trace.ts's; a click on a box, a board, a door row or a schedule row picks its Device here.
     const desk = target?.closest<HTMLElement>("[data-desk]");
     if (!desk || !live || event.button !== 0 || event.defaultPrevented) return;
-    const ids = pickAt(desk, event.clientX, event.clientY);
-    if (!ids) return;
+    // The click that ends a drag box is not a pick of the row under the pointer.
+    if (performance.now() - areaEndedAt < 400) return;
+    const spot = spotAt(desk, event.clientX, event.clientY);
+    if (!spot) return;
     const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (rowOf(spot)) {
+      pickRows(live, [spot], adding);
+      return;
+    }
+    const ids = spotPicks(spot);
     const next = ids.length > 0 ? withPicked(live, selection.get() ?? live.selection, ids, adding) : [];
     if (next.length > 0) pickDevices(live, next, openSheetId());
     // A click on a UPS or a rack picks that box alone (wall-box-drag.ts), as a click on another shape does in Visio.
