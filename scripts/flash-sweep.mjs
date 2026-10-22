@@ -1,6 +1,9 @@
 // Press every chrome control once on each Sheet kind and list the ones that
 // painted the whole app (__plotPaintWhy) or replayed an open window's fade-in.
 //   node scripts/flash-sweep.mjs http://localhost:8811/ A1,A2,B1
+// PREP=schedule opens the Camera Schedule first, and scrolls the open pane, so
+// the presses run with the grid and a pane's scroll bar on the page (both hid
+// full repaints from the plain sweep, 2026-10-22).
 import { chromium } from "playwright";
 const [base = "http://localhost:8811/", sheetList = "A1,A2,A3,B1,C1,D1,G1,H1,K1,O1,T1"] = process.argv.slice(2);
 const SKIP = /issue|delete|detach|remove|print|export|download|save|open|new |import|replace|close project|sign|reset|clear|undo|redo|duplicate|add front|place floor|choose|upload|attach|rename|share/i;
@@ -24,6 +27,15 @@ for (const sheet of sheetList.split(",")) {
   await page.waitForTimeout(1500);
   await page.evaluate((s) => document.querySelector(`[data-sheet-tab="${s}"]`)?.click(), sheet);
   await page.waitForTimeout(1200);
+  if (process.env.PREP === "schedule") {
+    await page.evaluate(() => document.querySelector('[data-left-panel="schedules"]')?.click());
+    await page.waitForTimeout(800);
+    await page.evaluate(() => document.querySelector('[data-open-schedule="camera"]')?.click());
+    await page.waitForTimeout(1500);
+    const pane = await page.$('[data-left-pane]:not([hidden]) .pane-body');
+    if (pane) { await pane.hover(); await page.mouse.wheel(0, 150); await page.waitForTimeout(300); }
+    console.log(sheet, "prep: grid", await page.evaluate(() => Boolean(document.querySelector("[data-schedule-grid]"))));
+  }
   await page.evaluate(() => {
     window.__dips = [];
     const tick = () => {
