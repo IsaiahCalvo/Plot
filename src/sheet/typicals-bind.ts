@@ -6,6 +6,7 @@ import { setHeightDone } from "../document/mounting-heights-actions.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { repaintApp, saveState } from "../shell/contracts.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
+import { applyChromeState } from "../shell/bind-chrome.ts";
 import { editHost } from "./edit-spec.ts";
 import { currentLibrary, loadLibrary, onLibraryChange, saveToLibrary } from "./typicals-library-client.ts";
 import { typicalsPaneState } from "./typicals-pane.ts";
@@ -130,7 +131,8 @@ let savedBefore: string | undefined;
 function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: string, step: number): void {
   const typical = openTypical();
   const value = field instanceof HTMLInputElement && field.type === "checkbox" ? String(field.checked) : field.value;
-  if (field instanceof HTMLInputElement && field.type !== "checkbox" && value === was) {
+  // A text box too: Tab committed a note, then its change on the way out sent the same words again (a second step, 30 to 60 ms).
+  if ((field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type !== "checkbox")) && value === was) {
     if (step) focusKey(field.dataset.tyKey ?? null, step);
     return;
   }
@@ -265,7 +267,10 @@ function scrollPaneTo(top: number): void {
  */
 export function showTypical(id: string): void {
   beginTypical(id);
+  // Opened as the rail opens a pane: in place, its list built alone (bind-chrome.ts). The paint
+  // after it then patches; with the pane shut it rebuilt the whole app, 160 to 390 ms.
   openLeftPanel("typicals");
+  applyChromeState();
   repaintApp.peek()?.();
   settleTypical();
   requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor-title]")?.focus({ preventScroll: true }));

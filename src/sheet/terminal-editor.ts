@@ -4,6 +4,7 @@ import type { WiringEdit } from "../document/typical-wiring.ts";
 import { typicalCode, type Typical } from "../document/typicals.ts";
 import { currentDocument, historyFacts, saveState } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
+import { morphInner } from "../shell/paint-slots.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { applyCameras } from "./terminal-editor-camera.ts";
 import { editorFootHtml } from "./terminal-editor-panes.ts";
@@ -65,13 +66,15 @@ export function rootEl(): HTMLElement | null {
 }
 
 /** One edit, one undo step. A refusal comes back as words under the table. */
-export function sendWiring(edit: WiringEdit, done: string): boolean {
+/** One wiring edit. `now` draws the window in the same task, for a click: nothing waits on focus to move, and the app and the window lay out once. */
+export function sendWiring(edit: WiringEdit, done: string, now = false): boolean {
   const target = editorTarget();
   const sender = panelAction.peek();
   if (!state || !target || !sender || !canEditWiring()) return false;
   const refused = sender({ type: "editTypicalWiring", typicalId: target.typical.id, edit }, done, true);
   state.note = typeof refused === "string" ? refused : null;
-  scheduleRender();
+  if (now) renderNow();
+  else scheduleRender();
   return typeof refused !== "string";
 }
 
@@ -125,6 +128,8 @@ function restore(root: HTMLElement, focus: EditorState["focus"]): void {
     const row = rows[Math.max(0, Math.min(rows.length - 1, focus.row))];
     el = row?.querySelector<HTMLElement>(`[data-te-key^="${CSS.escape(focus.col)}:"]`) ?? root.querySelector<HTMLElement>('[data-te-key="add"]');
   }
+  // Already there (the window changed in place): focusing it again only forced a layout.
+  if (el && el === document.activeElement) return;
   el?.focus({ preventScroll: false });
   if (el instanceof HTMLInputElement) el.select();
 }
@@ -151,13 +156,17 @@ export function renderNow(): void {
   const scroll = root.querySelector(".te-left")?.scrollTop ?? 0;
   const edit = canEditWiring();
   const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen, trace: state.trace };
-  root.innerHTML = `<section class="dialog te-dialog" role="dialog" aria-modal="true" aria-labelledby="te-title">
+  const html = `<section class="dialog te-dialog" role="dialog" aria-modal="true" aria-labelledby="te-title">
       <div class="dialog-head te-head"><h2 id="te-title">${esc(`Terminals: ${target.part.label}`)} <span class="te-code num">${esc(view.code)}</span></h2>
         <button type="button" class="p-btn is-icon dialog-x" data-te-close data-te-key="close" aria-label="Close the terminal editor" data-tip="Close">${icon("x", 16)}</button></div>
       ${state.note ? `<p class="pp-error te-note" role="alert">${icon("warn", 14)}<span>${esc(state.note)}</span></p>` : ""}
       <div class="te-body">${editorBodyHtml(view)}</div>
       ${editorFootHtml(view)}
     </section>`;
+  // An edit changes the window in place (paint-slots.ts): the dialog keeps its nodes, its focus trap
+  // and the field or button he is on. Rebuilt whole, Add terminal took 30 to 140 ms here.
+  if (root.querySelector(":scope > .te-dialog")) morphInner(root, html);
+  else root.innerHTML = html;
   const left = root.querySelector(".te-left");
   if (left) left.scrollTop = scroll;
   applyCameras(root, `${state.typicalId}/${state.partId}`);

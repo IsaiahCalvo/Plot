@@ -183,7 +183,9 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
  * The Sheet tabs and the Sheets list change in place too, so a Sheet added or
  * dropped (a Device deleted with its generated page) moves no tab he is on.
  */
-const MORPHED = new Set(["props", "made", "sheet-tab-groups", "sheets-list"]);
+// The Typicals pane too: a swap took away the button or field he had just used, so the desk took the
+// keys (a forced layout, 40 ms) before the pane's field took them back (control check, 2026-10-22).
+const MORPHED = new Set(["props", "made", "sheet-tab-groups", "sheets-list", "typicals-pane"]);
 
 const MATCH_KEYS = ["data-flip-key", "data-front-legend-row", "data-rail-window-pop", "data-rail-more-pop", "id"] as const;
 
@@ -201,10 +203,16 @@ function sameKind(a: Node, b: Node): boolean {
 }
 
 function morphAttributes(old: Element, next: Element): void {
-  for (const { name } of [...old.attributes]) {
+  // Indexed, not spread: a Typical's detail Sheet morphs thousands of SVG nodes, and copying each
+  // node's attributes into arrays was 25 ms of an Add terminal (control check, 2026-10-22).
+  const had = old.attributes;
+  for (let at = had.length - 1; at >= 0; at -= 1) {
+    const name = had[at]!.name;
     if (!next.hasAttribute(name)) old.removeAttribute(name);
   }
-  for (const { name, value } of [...next.attributes]) {
+  const wants = next.attributes;
+  for (let at = 0; at < wants.length; at += 1) {
+    const { name, value } = wants[at]!;
     if (old.getAttribute(name) !== value) old.setAttribute(name, value);
   }
   // A field's live value is a property, not its attribute: set it, unless he is typing in it.
@@ -224,6 +232,9 @@ function morphNode(old: Node, next: Node): void {
     return;
   }
   if (old instanceof Element && next instanceof Element) {
+    // Drawing that did not change is left alone: the browser compares it faster than a walk does. SVG
+    // only, where no field holds a live value its attributes do not show.
+    if (old instanceof SVGElement && old.isEqualNode(next)) return;
     morphAttributes(old, next);
     morphChildren(old, next.childNodes);
     if (old instanceof HTMLSelectElement && next instanceof HTMLSelectElement && old.value !== next.value) old.value = next.value;
@@ -268,6 +279,17 @@ function morphRun(parent: Node, first: ChildNode | null, end: Node | null, wante
     if (gone instanceof HTMLElement && gone.dataset.morphKeep !== undefined) continue;
     gone.remove();
   }
+}
+
+/**
+ * Make an element's children match `html` in place, the way a morphed slot changes (above): what is
+ * still there keeps its node, its focus and any trap or listener on it. For a window drawn outside
+ * the app's slots (the terminal editor), so an edit does not rebuild it.
+ */
+export function morphInner(el: Element, html: string): void {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  morphChildren(el, range.createContextualFragment(html).childNodes);
 }
 
 function morphBetween(start: Comment, end: Comment, fresh: DocumentFragment): void {

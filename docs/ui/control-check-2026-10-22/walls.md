@@ -2,7 +2,7 @@
 
 Area: every wall layout Sheet (G02, G03; G01 is the Enclosure Schedule and has no boxes), a wall layout you draw yourself, every Typical Sheet (L01, L02, O01 to O03, T01), the closet card, the Typicals pane and the terminal editor. Checked on the built test site at 1440 x 900 in headless Chromium, with the rules in `docs/ui/interaction-rules.md` (Visio for both, draw.io for glued wire ends).
 
-How each control was judged: pressed in the browser; time from press to the last change on screen (aim under 100 ms); full paints (`__plotPaints`); console and page errors; and a film of each step (`scripts/flash-film-diff.py`) for any frame that blinks or jumps. Proof walk: `node scripts/check-walls-walk.mjs <base url> <shots dir>` (50 checks, all pass), with the older `visio-wall-walk`, `visio-hand-walk`, `visio-shape-menu-walk`, `visio-tab-walk` and `visio-terminal-walk` still passing.
+How each control was judged: pressed in the browser; time from press to the last change on screen (aim under 100 ms); full paints (`__plotPaints`); console and page errors; and a film of each step (`scripts/flash-film-diff.py`) for any frame that blinks or jumps. Proof walk: `node scripts/check-walls-walk.mjs <base url> <shots dir>` (58 checks, all pass), with the older `visio-wall-walk`, `visio-hand-walk`, `visio-shape-menu-walk`, `visio-tab-walk` and `visio-terminal-walk` still passing.
 
 ## Wall layouts Plot draws (G02, G03)
 
@@ -68,7 +68,7 @@ How each control was judged: pressed in the browser; time from press to the last
 |---|---|---|---|
 | Click a detail | L01 | ok | Picks the detail, not the frame; about 60 ms |
 | Tab, Shift+Tab | L01 | fixed | Sent the keyboard to the dock; now detail to detail |
-| Enter, F2, double-click | L01, O01 | ok | Opens it in Typicals; 220 to 390 ms with a full paint (left: speed) |
+| Enter, F2, double-click | L01, O01 | fixed | Opens it in Typicals. With the pane shut it rebuilt the whole app ("a words paint did not line up"): median 128 to 153 ms. Now the pane opens in place as a rail click does and the paint patches: 43 to 78 ms |
 | Esc | L01 | ok | Lets go |
 | Right-click: Open in Typicals, Select the N Devices that use it | L01 | ok | |
 | Shift+F10 or the menu key | L01 | fixed | Opens the detail's menu |
@@ -87,10 +87,10 @@ How each control was judged: pressed in the browser; time from press to the last
 | Heights (16 fields) | Pane | ok | |
 | Cable Types: code, conductors, application, maker, part number, longest run, Delete, Add | Pane | ok | |
 | Family, Number, Close gaps, Title, Subtitle | Typical page | ok | Enter keeps; Esc puts the saved words back |
-| Generated, Picture, Other firm, Import picture | Typical page | ok | 130 to 220 ms (the detail Sheet redraws) |
-| Parts: description, maker, part no., By others, Delete, Add part | Typical page | ok | 90 to 180 ms |
+| Generated, Picture, Other firm, Import picture | Typical page | ok | Patches (no full paint). Median 70 to 119 ms, from 87 to 146 ms; see "What is left" |
+| Parts: description, maker, part no., By others, Delete, Add part | Typical page | ok | Median 57 to 68 ms (was 57 to 81 ms) |
 | Edit terminals, Change the job's heights | Typical page | ok | |
-| Ingress, Egress, Fire alarm, Notes, Default cable, Cable label rule | Typical page | ok | |
+| Ingress, Egress, Fire alarm, Notes, Default cable, Cable label rule | Typical page | fixed | A note sent with Tab went in twice (two undo steps, 120 ms); now once, 71 ms. A refused Default cable no longer makes the next edit a full paint |
 | Default Typical for a Block: give, stop | Typical page | ok | |
 | Pinned, Save back to library, Delete | Typical page | ok | |
 
@@ -98,7 +98,7 @@ How each control was judged: pressed in the browser; time from press to the last
 
 | Control | Where | Result | Note |
 |---|---|---|---|
-| Add terminal, Delete terminal | Editor | ok | About 180 ms (the app repaints before the editor) |
+| Add terminal, Delete terminal | Editor | fixed | The editor was rebuilt whole on each edit, and its focus trap set up again. Now it changes in place, drawn in the same task as the click: median 129 to 105 ms until the new row is drawn and focused |
 | Pin, Name, Kind, Lead; grip drag and Alt+arrows | Editor | ok | |
 | Lands on, Delete conductor, cable + color + Add conductor | Editor | ok | |
 | Trace its circuit, the trace's X | Editor | ok | |
@@ -111,7 +111,7 @@ How each control was judged: pressed in the browser; time from press to the last
 | Ctrl+Z, Ctrl+Y in the editor | Editor | ok | About 135 ms |
 | Use a library part, Save part to library…, Done, X | Editor | ok | |
 
-## Fixed (11)
+## Fixed (15)
 
 1. Typical Sheets: Tab and Shift+Tab move the pick from detail to detail (`detail-column-pick.ts`).
 2. A wall layout you draw: Tab and Shift+Tab move the pick from box to box; Enter edits the tag (`hand-gear-desk.ts`).
@@ -124,14 +124,37 @@ How each control was judged: pressed in the browser; time from press to the last
 9. A wall layout you draw: several boxes at once, by area drag, Ctrl+A, Shift+click or Ctrl+click; dragged, nudged, deleted and duplicated together (`hand-gear-group.ts`, `hand-gear-pick.ts`, `hand-gear-desk.ts`, reusing `area-select.ts`).
 10. A wall layout you draw: Ctrl+C, Ctrl+X, Ctrl+V and the menu's Cut and Copy, on the same Sheet and across wall layouts (`hand-gear-clip.ts`; `context-menu-bind.ts` hands the keys to his boxes before the plan's).
 11. Paste and Duplicate shut the box card before the step, so it is not built again for the old pick and faded out a second time.
+12. Opening a Typical from its detail with the Typicals pane shut: the pane now opens in place as the rail opens it, so the paint patches instead of rebuilding the app (`typicals-bind.ts`).
+13. The Typicals pane changes in place instead of being swapped (`paint-slots.ts`). The field or button he used keeps its node. A refused field no longer forces the next edit into a full paint, and the "node to be removed is no longer a child" errors on the old build are gone.
+14. A note committed with Tab is one step, not two (`typicals-bind.ts`).
+15. The terminal editor changes in place (`terminal-editor.ts`, with `morphInner` in `paint-slots.ts`). Its dialog and focus trap stay, and Add terminal draws in the same task. The morph compares unchanged SVG natively and reads attributes without copying them, so morphing a detail Sheet costs less.
+
+Before and after (median of 5 to 6 tries, input to the next frame drawn, site build, 1440x900):
+
+| Step | Before | After |
+|---|---|---|
+| Enter on a detail, pane shut | 128 ms, full paint | 43 ms, patch |
+| Double-click a detail, pane shut | 153 ms, full paint | 78 ms, patch |
+| Title + Enter | 89 ms | 75 ms |
+| Picture | 146 ms | 119 ms |
+| Other firm | 94 ms | 70 ms |
+| Generated | 87 ms | 81 ms |
+| Part maker + Tab | 69 ms | 68 ms |
+| By others | 81 ms | 68 ms |
+| Ingress + Tab | 120 ms (two steps) | 71 ms |
+| Cable label rule + Tab | 97 ms | 59 ms |
+| Add terminal, to the new row drawn and focused | 129 ms | 105 ms |
 
 Sources: Microsoft, "Keyboard shortcuts for Visio" (Tab, Shift+Tab, Shift+F10, F2, Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D, the arrows); Microsoft, "Select shapes on a page" in Visio (area select, Shift or Ctrl+click to add or remove, a drag moves the whole selection, Shift while dragging holds an axis); Plot's own no-jump rule; Plot's pane Esc rule (inner state first, 2861821).
 
-Shared files touched (kept small): `context-menu-bind.ts` (Shift+F10 branch; Ctrl+C, Ctrl+X, Ctrl+V go to his boxes first, and the plan's copy says so to the box clipboard), `generated-shape-menu.ts` (the menus for a picked box, detail and hand box), `terminal-editor-events.ts` (Esc). Tests: `test/hand-gear-clip.test.ts`.
+Shared files touched (kept small): `paint-slots.ts` (`typicals-pane` joins the morphed slots; a faster morph; `morphInner`), `context-menu-bind.ts` (Shift+F10 branch; Ctrl+C, Ctrl+X, Ctrl+V go to his boxes first, and the plan's copy says so to the box clipboard), `generated-shape-menu.ts` (the menus for a picked box, detail and hand box), `terminal-editor-events.ts` (Esc). Tests: `test/hand-gear-clip.test.ts`.
 
 ## What is left, and why
 
-- **Speed.** Opening a Typical from its detail (Enter, F2, double-click) takes 220 to 390 ms with a full paint; a Typical's field edits take 130 to 220 ms and the terminal editor's Add terminal about 180 ms, because the whole app repaints before the pane or editor draws. This is the shared paint path, not this area's code.
+- **Speed of a Typical's edits (most now under 100 ms).** Picture (about 120 ms) and Add terminal (about 105 ms) are still over 100 ms. What remains is in shared code:
+  - the model step lays the set's schedules out again on every Typical edit, 20 to 45 ms (`setSchedulesInStep`, keyed on the whole Typicals list; the door rows' "see L01" depends on how the details page, so it cannot safely skip a Typical edit);
+  - the detail Sheet is drawn again;
+  - the desk takes the keys back after a click on a pane button, which forces a layout of 25 to 40 ms (`patchPaint` in `main.ts`, left as it is).
 - **A click right after a box drop: not a bug.** Rechecked 28 times (0 to 120 ms after a drag drop or a click-to-add): Type a part number opened every time. The earlier "lost" click hit a form that was already open from the Sheet before, so it shut. (The change seen about 0.7 s after each edit in a pane is only the floating scroll bar hiding, `scrollbars.ts`; nothing is drawn again.)
 - **Copying his boxes to the plan, or plan Devices to his layout.** The clipboard holds one or the other; Ctrl+V on his layout pastes boxes only after a box copy, and the plan's copy takes Ctrl+V back.
 

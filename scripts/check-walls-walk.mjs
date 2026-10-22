@@ -8,6 +8,8 @@
 //   "N boxes picked"; a drag on any of them moves them all; the arrows nudge them; Ctrl+A picks all;
 //   Ctrl+C / Ctrl+V paste copies with the next tags, picked, on the same Sheet and on another one; Ctrl+X cuts.
 // - Terminal editor: Esc clears a traced circuit before it closes; a moved terminal keeps its wire end.
+// - Typical speed: Enter on a detail, Picture, a note's Tab and Add terminal patch the app (no full paint),
+//   the pane and the editor change in place, and a note sent with Tab is one undo step.
 // Each step is filmed and checked for frames that blink (flash-film-diff.py's rule); the Saving chip, an
 // opening or closing menu, a box's card and a toast fade on purpose, so the film leaves them out.
 // On the built site (npm run site:build):  node scripts/check-walls-walk.mjs <base url> <shots dir>
@@ -342,6 +344,55 @@ try {
   await page.keyboard.press("Escape");
   await wait(300);
   check(await page.$("[data-terminal-editor]") === null, "the next Esc closes the editor");
+  // 5. Typical speed: opening one from its detail, its fields and Add terminal patch the app; nothing blinks.
+  const fulls = () => page.evaluate(() => globalThis.__plotPaints?.full ?? 0);
+  if (await page.$("[data-ty-close]")) { await page.click("[data-ty-close]"); await wait(300); }
+  if (await page.$('[data-left-pane="typicals"]:not([hidden])')) { await page.click('[data-left-panel="typicals"]'); await wait(400); }
+  await page.click('[data-sheet-tab="L1"]');
+  await wait(900);
+  const det = await centre("svg.detail-sheet [data-open-typical]");
+  await page.mouse.click(det.x, det.y);
+  await wait(300);
+  let f0 = await fulls();
+  // From a shut pane the pane slides in and the Sheet re-fits, as a rail click does (pane-slide.ts): checked for paints, not filmed.
+  await page.keyboard.press("Enter");
+  await wait(900);
+  check(await fulls() === f0 && await page.$("[data-ty-close]") !== null, "Enter on a detail opens its Typical in the shut pane with a patch, not a full paint");
+  await page.click("[data-ty-close]");
+  await wait(400);
+  const det2 = await centre("svg.detail-sheet [data-open-typical]");
+  await page.mouse.click(det2.x, det2.y);
+  await wait(300);
+  f0 = await fulls();
+  // The Sheet slides the detail into the clear (revealShown, a smooth camera move), so the film watches the rest.
+  const deskBox = await page.evaluate(() => { const r = document.querySelector("[data-desk]").getBoundingClientRect(); return `${r.left},${r.top},${r.right},${r.bottom}`; });
+  await filmed("ty-open", () => page.keyboard.press("Enter"), [deskBox]);
+  check(await fulls() === f0 && await page.$("[data-ty-close]") !== null, "with the pane on its list, Enter opens the Typical with a patch");
+  f0 = await fulls();
+  await page.evaluate(() => { window.__tyPick = document.querySelector("[data-ty-drawing-kind=image]"); });
+  await filmed("ty-picture", () => page.click("[data-ty-drawing-kind=image]"));
+  check(await fulls() === f0 && await page.evaluate(() => window.__tyPick.isConnected), "Picture changes the Typical with a patch; the pane keeps its buttons (changed in place)");
+  await page.click("[data-ty-drawing-kind=generated]");
+  await wait(400);
+  const ingress = await page.inputValue("[data-ty-key=ingress]");
+  await page.fill("[data-ty-key=ingress]", `${ingress} Checked.`);
+  await page.press("[data-ty-key=ingress]", "Tab");
+  await wait(400);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("Control+z");
+  await wait(400);
+  check(await page.inputValue("[data-ty-key=ingress]") === ingress, "a note committed with Tab is one undo step (it was sent twice)");
+  await page.locator("[data-ty-terminals]").first().click();
+  await page.waitForSelector("[data-te-svg]");
+  await wait(500);
+  await page.evaluate(() => { window.__teDialog = document.querySelector(".te-dialog"); });
+  f0 = await fulls();
+  await filmed("te-add", () => page.click("[data-te-add]"));
+  const teAfter = await page.evaluate(() => ({ same: document.querySelector(".te-dialog") === window.__teDialog, key: document.activeElement?.dataset.teKey ?? "" }));
+  check(await fulls() === f0 && teAfter.same && teAfter.key.startsWith("name:"), `Add terminal changes the editor in place and puts the keys on the new name (${teAfter.key})`);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await wait(300);
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
 } catch (error) {
   console.log("FAIL", error.message.split("\n")[0]);
