@@ -14,6 +14,7 @@ import { bindLibrary } from "./library-bind.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
 import { paneCloseHtml } from "../shell/pane-close.ts";
+import { slot } from "../shell/paint-slots.ts";
 import { armTopHit, paintLibraryHits } from "./stencil-search.ts";
 import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
@@ -101,9 +102,9 @@ export function renderStencilHtml(input: {
         </label>
       </div>
       <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}<section class="lib-hits" data-lib-hits hidden></section>${newBlockButtonHtml(true)}</div>
-      <section class="rail-foot ${unplaced.length ? "" : "is-empty"}" data-unplaced-well>
+      <section class="rail-foot" data-unplaced-well>
         <h3 class="cat-head"><span class="cat-fold">Unplaced</span><span class="cat-count num">${unplaced.length}</span></h3>
-        ${unplacedItems || `<p class="unplaced-hint">Drop a Block here to add it without a spot on the plan.</p>`}
+        ${slot("unplaced", unplacedItems || `<p class="unplaced-hint">Drop a Block here to add it without a spot on the plan.</p>`)}
       </section>
     </aside>`;
 }
@@ -376,20 +377,16 @@ export function bindStencil(input: {
       }
     });
   });
-  input.root.querySelectorAll<HTMLButtonElement>("[data-select-device]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.selectDevice;
-      if (id) {
-        input.onSelectDevice(id);
-      }
-    });
-  });
-  input.root.querySelectorAll<HTMLButtonElement>("[data-delete-device]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.deleteDevice;
-      if (id) {
-        input.onDeleteDevice(id);
-      }
+  // The Unplaced rows are a paint slot, swapped in place when a Sheet's Devices
+  // lose their spots (a Sheet deleted, or that undone): one listener on the well
+  // reads whichever row was pressed, so new rows need no binding.
+  input.root.querySelectorAll<HTMLElement>("[data-unplaced-well]").forEach((well) => {
+    well.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const select = target?.closest<HTMLElement>("[data-select-device]")?.dataset.selectDevice;
+      const drop = target?.closest<HTMLElement>("[data-delete-device]")?.dataset.deleteDevice;
+      if (select) input.onSelectDevice(select);
+      else if (drop) input.onDeleteDevice(drop);
     });
   });
 

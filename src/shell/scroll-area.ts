@@ -71,6 +71,9 @@ function makeBar(el: HTMLElement): Bar | null {
     rail.className = "scroll-rail is-floating";
     rail.dataset.scrollRail = axis;
     rail.setAttribute("aria-hidden", "true");
+    // Not the paint's: a patch that writes words in place reads past it. A bar
+    // left in a pane made every such patch after a scroll there a full repaint.
+    rail.dataset.paintKept = "";
     const thumb = document.createElement("div");
     thumb.className = "scroll-thumb";
     thumb.dataset.scrollThumb = axis;
