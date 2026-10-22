@@ -3,7 +3,8 @@ import type { RiserItem, RiserTrace } from "../document/riser/riser-items.ts";
 import { isRiserSheet, riserItemsForSheet } from "../document/riser/riser-sheets.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { runsWidth, textRuns } from "../document/riser/print-riser.ts";
-import { rememberRiserDocument } from "./riser-trace.ts";
+import { rememberRiserDocument, riserHitWidth } from "./riser-trace.ts";
+import { pickMarkSvg, riserShapePick } from "./riser-shape-pick.ts";
 
 /**
  * A riser Sheet on the desk: the same items the Issue prints, as one SVG in
@@ -41,13 +42,28 @@ function textSvg(item: Extract<RiserItem, { kind: "text" }>, attrs: string): str
   return `<text class="${cls}"${attrs}${label} x="${r(item.x)}" y="${r(item.y)}" font-size="${size}" text-anchor="${item.anchor}">${body}</text>`;
 }
 
+/**
+ * A line that stands for cables is a quarter point wide: at Fit it is a
+ * third of a screen pixel, too thin to hover or click. draw.io draws an
+ * unseen wider stroke under each edge for the pointer (maxGraph
+ * `Shape.svgStrokeTolerance`, 8 px), so its lines pick from a few pixels off
+ * (its width follows the zoom: riser-trace.ts riserHitWidth).
+ * The hit carries the same trace, so it hovers, picks and drags as the line.
+ */
+function hitSvg(item: RiserItem, attrs: string): string {
+  if (!attrs) return "";
+  if (item.kind === "line") return `<line class="rs-hit-line"${attrs} x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}"/>`;
+  if (item.kind === "path") return `<path class="rs-hit-line"${attrs} d="${pathD(item)}"/>`;
+  return "";
+}
+
 export function itemSvg(item: RiserItem): string {
   const attrs = traceAttrs(item.trace);
   switch (item.kind) {
     case "line":
-      return `<line class="rs-line"${attrs}${sw(item.widthPt)} x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}"/>`;
+      return `<line class="rs-line"${attrs}${sw(item.widthPt)} x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}"/>${hitSvg(item, attrs)}`;
     case "path":
-      return `<path class="rs-line"${attrs}${sw(item.widthPt)} d="${pathD(item)}"/>`;
+      return `<path class="rs-line"${attrs}${sw(item.widthPt)} d="${pathD(item)}"/>${hitSvg(item, attrs)}`;
     case "box":
       return `<rect class="rs-box"${attrs}${sw(item.widthPt)}${item.dash ? ` stroke-dasharray="${r(item.dash[0])} ${r(item.dash[1])}"` : ""} x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}"/>`;
     case "tick":
@@ -59,12 +75,14 @@ export function itemSvg(item: RiserItem): string {
 
 /**
  * A hit under each closet box: a double-click there opens the closet's card
- * (desk.ts). Under the items, so a cable run's label on top still wins.
+ * (desk.ts). Under the items, so a cable run's label on top still wins. Its
+ * tip is Plot's (riser-trace.ts describeTrace): an SVG title here showed the
+ * browser's own box as well, with other words.
  */
 function closetHits(items: readonly RiserItem[]): string {
   return items
     .map((item) => (item.kind === "box" && item.trace?.kind === "closet"
-      ? `<rect class="rs-hit" stroke-width="0" data-open-closet="${esc(item.trace.id)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all" style="cursor:move"><title>Double-click to change this closet. Drag it sideways to move it on its floor.</title></rect>`
+      ? `<rect class="rs-hit" stroke-width="0" data-open-closet="${esc(item.trace.id)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all" style="cursor:move"></rect>`
       : ""))
     .join("");
 }
@@ -106,6 +124,14 @@ export function riserGroupSvg(items: readonly RiserItem[], key: string): string 
   return own.map(itemSvg).join("") + (box ? labelBoxSvg(key, box) : "");
 }
 
+/** The picked closet's outer box (its first box drawn), for its outline (riser-shape-pick.ts). */
+function pickedCloset(items: readonly RiserItem[]): { x: number; y: number; w: number; h: number } | null {
+  const at = riserShapePick();
+  if (at?.kind !== "closet") return null;
+  const box = items.find((item) => item.kind === "box" && item.trace?.kind === "closet" && item.trace.id === at.id);
+  return box?.kind === "box" ? { x: box.x, y: box.y, w: box.w, h: box.h } : null;
+}
+
 export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isRiserSheet(input.sheet)) return "";
   rememberRiserDocument(input.document);
@@ -114,9 +140,9 @@ export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Shee
   const empty = items.length === 0
     ? `<text class="rs-text" x="${r(box.w / 2)}" y="${r(box.h / 2)}" font-size="0.25" text-anchor="middle">Add a second closet in the Closets panel to draw the riser.</text>`
     : "";
-  return `<svg class="riser-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
+  return `<svg class="riser-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" style="--rs-hit:${riserHitWidth()}" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${closetHits(items)}
-      ${items.map(itemSvg).join("")}${[...labelBoxes(items)].map(([key, one]) => labelBoxSvg(key, one)).join("")}${empty}
+      ${items.map(itemSvg).join("")}${[...labelBoxes(items)].map(([key, one]) => labelBoxSvg(key, one)).join("")}${empty}${pickMarkSvg(pickedCloset(items))}
     </svg>`;
 }

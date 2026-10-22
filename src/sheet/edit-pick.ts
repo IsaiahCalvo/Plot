@@ -1,7 +1,7 @@
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { PlotDocument, PickItem } from "../document/model.ts";
-import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
+import { expandGroups, isMemberPick, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
 import { boxContains, deviceBox, type Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { interiorShapeUnderPointer, topShapeUnderPointer } from "./hit.ts";
@@ -16,6 +16,8 @@ export function editableItems(document: PlotDocument | undefined, sheet: Sheet):
   if (!document || document.selection.kind === "none" || document.selection.sheetId !== sheet.id) return [];
   const editable = (item: PickItem): boolean => item.kind === "shape" || item.kind === "device" || item.kind === "pathway";
   const items = selectionItems(document.selection).filter(editable);
+  // A Shape picked inside its group is edited alone (select.ts isMemberPick).
+  if (isMemberPick(document.groups, items)) return items;
   return expandGroups(document.groups, items).filter(editable);
 }
 

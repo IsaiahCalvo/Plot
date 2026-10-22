@@ -12,15 +12,19 @@ import { buildRiserModel, type RiserGroup } from "../document/riser/riser-model.
 import { tagRange } from "../document/riser/riser-words.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
-import { repaintApp } from "../shell/contracts.ts";
+import { camera, repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
+import { openClosetCard } from "./closet-card.ts";
+import { riserShapePick, setRiserShapePick, shapePickNode } from "./riser-shape-pick.ts";
+import { sheetHost } from "./sheet-manage.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
-import { isEditingText, openTextEditor } from "./text-edit.ts";
+import { commitTextEditor, isEditingText, openTextEditor } from "./text-edit.ts";
+import { bindDiagramPage } from "./diagram-page.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
@@ -76,7 +80,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     return backbone && from && to ? `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
   }
   const closet = findCloset(plan, value);
-  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it.` : "";
+  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it. Drag it sideways to move it on its floor.` : "";
 }
 
 /**
@@ -142,7 +146,7 @@ function paintMember(): void {
   const own = member.part === "label" ? label : `${key}:not([data-riser-label])`;
   memberSheet.replaceSync([
     // The rest of the group: faint, the group still picked behind the part.
-    `.riser-sheet :is(line, path, ellipse)${rest} { stroke: var(--accent-mid) !important; stroke-width: 1px !important; }`,
+    `.riser-sheet :is(line, path, ellipse):not(.rs-hit-line)${rest} { stroke: var(--accent-mid) !important; stroke-width: 1px !important; }`,
     `.riser-sheet text${rest} { fill: var(--accent-mid) !important; }`,
     `.riser-sheet rect.rs-label-box${rest} { stroke: none !important; }`,
     // The part: its words' box drawn solid, as Visio draws a subselected shape's box.
@@ -285,8 +289,11 @@ function deskSheetId(svg: Element): string {
 
 /** A locked page draws the job as it stood: its labels stay put until he unlocks it. */
 function lockedPage(sheetId: string): boolean {
-  const sheet = sheetOf(sheetId);
-  return !!current && !!sheet && drawSource(current, sheet).locked;
+  // The live job: a locked page is drawn from the copy it was locked to, and that copy (the one
+  // remembered while drawing) holds no locks, so a locked page's labels still moved and retyped.
+  const live = sheetHost.peek()?.document() ?? current;
+  const sheet = live ? findSheet(live, sheetId) : undefined;
+  return !!live && !!sheet && drawSource(live, sheet).locked;
 }
 
 function onLabelDown(event: PointerEvent): void {
@@ -412,6 +419,8 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   if (!current || isEditingText() || isTextEntryTarget(event.target) || event.altKey) return;
+  // An open shape menu takes the keys: its arrows and Enter used to nudge and retype the label under it.
+  if (document.querySelector(".canvas-menu")) return;
   const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
   // On a riser the picked Devices sit on a plan Sheet out of sight: the arrows must never move them from here.
   if (svg && nudgeDelta(event.key, event) && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && !picked) {
@@ -434,6 +443,8 @@ function onKey(event: KeyboardEvent): void {
       return;
     }
   }
+  if (svg && !member && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && pickKeys(event, svg)) return;
+  if (svg && shapeKeys(event, svg)) return;
   if (!picked) return;
   const group = groupOf(picked);
   const still = group && pickedNow(group);
@@ -448,12 +459,23 @@ function onKey(event: KeyboardEvent): void {
   if (event.key === "Tab" && !event.ctrlKey && !event.metaKey) {
     // Visio: "Move from shape to shape on the drawing page", Tab forward and Shift+Tab back
     // (Microsoft, "Keyboard shortcuts for Visio"). Round the end, as on wall layouts.
-    const keys = [...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean);
+    const keys = groupKeys(svg);
     const at = keys.indexOf(picked);
     if (at < 0 || keys.length < 2) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     pickGroups([keys[(at + (event.shiftKey ? keys.length - 1 : 1)) % keys.length]!], false);
+    return;
+  }
+  // Visio: Shift+F10 or the menu key opens "the shortcut menu for the selected item" ("Keyboard
+  // shortcuts for Visio"). The group's own menu opens at its words, as a right-click there would.
+  if ((event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.metaKey) || event.key === "ContextMenu") {
+    const words = svg.querySelector<SVGGraphicsElement>(`rect.rs-label-box[data-riser-label="${CSS.escape(picked)}"]`);
+    const box = words?.getBoundingClientRect();
+    if (!words || !box) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    words.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + box.width / 2, clientY: box.bottom }));
     return;
   }
   if (event.key === "F2" || (event.key === "Enter" && !event.ctrlKey && !event.metaKey)) {
@@ -482,6 +504,117 @@ function onKey(event: KeyboardEvent): void {
   const was = riserLabelOffsets(current)[picked] ?? { dxIn: 0, dyIn: 0 };
   const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, v));
   panelAction.peek()?.({ type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Nudged the label");
+}
+
+/**
+ * Delete and the copy keys with riser groups picked. Visio's Delete takes the
+ * picked shape off the page ("Keyboard shortcuts for Visio": Delete, "delete
+ * the selected shapes"); a riser group is its Devices, so Delete asks the
+ * selection bar's Delete question (Renumber or Leave a gap). It used to do
+ * nothing at all. Copy, Cut and Duplicate cannot make a group: the riser is
+ * drawn from the Devices. They said nothing, and the next Paste said
+ * "Copy something first".
+ */
+function pickKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
+  const mod = event.ctrlKey || event.metaKey;
+  // Tab after a box select or Ctrl+A goes on from the last group picked, as Visio's Tab goes from the selection.
+  if (event.key === "Tab" && !mod && !picked) {
+    const keys = groupKeys(svg);
+    const last = [...keys].reverse().find((key) => {
+      const group = groupOf(key);
+      return group && pickedNow(group);
+    });
+    if (!last || keys.length < 2) return false;
+    const at = keys.indexOf(last);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    pickGroups([keys[(at + (event.shiftKey ? keys.length - 1 : 1)) % keys.length]!], false);
+    return true;
+  }
+  if ((event.key === "Delete" || event.key === "Backspace") && !mod && !event.shiftKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    document.querySelector<HTMLButtonElement>("[data-delete-selected]")?.click();
+    return true;
+  }
+  const key = event.key.toLowerCase();
+  if (mod && !event.shiftKey && (key === "c" || key === "x" || key === "d")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    editHost.peek()?.say("Plot draws the riser from your Devices, so you can't copy a group. To copy the Devices, open their plan.");
+    return true;
+  }
+  return false;
+}
+
+/** The keys of a picked closet or backbone (riser-shape-pick.ts says which and why). */
+function shapeKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
+  const at = riserShapePick();
+  const node = at && shapePickNode(svg, at);
+  if (!at || !node || !current) {
+    if (at && !node) setRiserShapePick(null);
+    return false;
+  }
+  // A card or menu opened from the pick takes its own keys; Esc there closes it and keeps the pick.
+  if (event.target instanceof Element && event.target.closest(".popover, .canvas-menu, [role=dialog]")) return false;
+  if (event.key === "Escape") {
+    setRiserShapePick(null);
+    return false;
+  }
+  if (event.ctrlKey || event.metaKey) return false;
+  const box = node.getBoundingClientRect();
+  const plan = closetPlanOf(current);
+  const name = at.kind === "closet" ? findCloset(plan, at.id)?.name ?? "this closet" : "the backbone";
+  const done = (): true => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return true;
+  };
+  if (event.key === "Enter" || event.key === "F2") {
+    if (at.kind === "closet") openClosetCard(at.id, { x: box.left + 8, y: box.bottom });
+    else openClosetsPane();
+    return done();
+  }
+  if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
+    node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + Math.min(24, box.width / 2), clientY: box.top + box.height / 2 }));
+    return done();
+  }
+  if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey) {
+    editHost.peek()?.say(`Plot draws ${name} from the Closets panel. To remove it, delete it there.`);
+    return done();
+  }
+  const step = nudgeDelta(event.key, event);
+  if (!step) return false;
+  if (at.kind === "backbone") {
+    editHost.peek()?.say("Plot draws the backbone between its closets. Move a closet to move it.");
+    return done();
+  }
+  if (lockedPage(deskSheetId(svg))) {
+    editHost.peek()?.say("This page is locked. Unlock it in the right panel to move its closets.");
+    return done();
+  }
+  if (step.dxIn === 0) {
+    editHost.peek()?.say(`A closet keeps its floor. To put ${name} on another floor, change its floor in the Closets panel.`);
+    return done();
+  }
+  // Left and Right: one place along the floor, as a sideways drag drops it.
+  const closet = findCloset(plan, at.id);
+  const mine = boxOf(svg, at.id);
+  if (!closet || !mine) return done();
+  const cx = (el: SVGRectElement): number => el.x.baseVal.value + el.width.baseVal.value / 2;
+  const others = plan.closets.filter((one) => one.id !== at.id && sameBuilding(one.building, closet.building) && one.buildingFloor === closet.buildingFloor).flatMap((one) => {
+    const el = boxOf(svg, one.id);
+    return el ? [cx(el)] : [];
+  });
+  const slot = others.filter((x) => x < cx(mine)).length;
+  const to = Math.max(0, Math.min(others.length, slot + (step.dxIn > 0 ? 1 : -1)));
+  if (to !== slot) panelAction.peek()?.({ type: "moveRiserCloset", closetId: at.id, toIndex: to }, `Moved ${closet.name}`);
+  return done();
+}
+
+/** Every group drawn on the page, in page order. */
+function groupKeys(svg: SVGSVGElement): string[] {
+  return [...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean);
 }
 
 /** True while the group's Devices are still the pick, so a click elsewhere ends the label's pick too. */
@@ -539,14 +672,14 @@ function boxOf(svg: SVGSVGElement, id: string): SVGRectElement | null {
 /** Which closet an item belongs to: its box and words, or a group drawn in its column. Backbones run between two. */
 function ownerOf(el: Element, groups: Map<string, string>): string | null {
   // The backbone's words under a box belong to that box: they ride along when it is dragged, as a shape's text does in Visio.
-  const closet = el.getAttribute("data-riser-closet") ?? el.getAttribute("data-open-closet") ?? el.getAttribute("data-riser-under");
+  const closet = el.getAttribute("data-riser-closet") ?? el.getAttribute("data-open-closet") ?? el.getAttribute("data-riser-under") ?? el.getAttribute("data-riser-pick");
   if (closet) return closet;
   const group = el.getAttribute("data-riser-group");
   return group ? groups.get(group) ?? null : null;
 }
 
 function closetItems(svg: SVGSVGElement, id: string, groups: Map<string, string>): SVGElement[] {
-  return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group], [data-riser-under]")].filter((el) => ownerOf(el, groups) === id);
+  return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group], [data-riser-under], [data-riser-pick]")].filter((el) => ownerOf(el, groups) === id);
 }
 
 /** Every box's left edge as drawn now, the dragged one where the pointer holds it. */
@@ -710,6 +843,8 @@ function onClosetMove(event: PointerEvent): void {
 
 function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   closetDrag = null;
+  // Visio keeps the shape it dragged picked.
+  setRiserShapePick({ kind: "closet", id: d.id });
   document.documentElement.classList.remove("is-riser-dragging");
   justDragged = true;
   if (!current) return;
@@ -795,11 +930,44 @@ function cancelClosetDrag(): boolean {
   return true;
 }
 
+/** Screen px of the unseen stroke a riser line picks from (maxGraph `Shape.svgStrokeTolerance`). */
+const HIT_PX = 8;
+let hitWidth = "0.08px";
+let hitPage: SVGSVGElement | null = null;
+let hitStale = true;
+
+/**
+ * The hit stroke's width in the riser's own units: inches, written as CSS px,
+ * which are SVG user units. Chrome hit-tests a non-scaling stroke at its
+ * unscaled width (8 px there was 2 px at Fit), so the width follows the zoom.
+ */
+export function riserHitWidth(): string {
+  return hitWidth;
+}
+
+function syncHitWidth(): void {
+  const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
+  if (!svg || (svg === hitPage && !hitStale)) return;
+  const a = svg.getScreenCTM()?.a ?? 0;
+  if (!(a > 0)) return;
+  hitPage = svg;
+  hitStale = false;
+  hitWidth = `${Math.round((HIT_PX / a) * 10000) / 10000}px`;
+  svg.style.setProperty("--rs-hit", hitWidth);
+}
+
 export function bindRiserTrace(): void {
+  // Hand-drawn risers and system diagrams pick like Visio pages too (diagram-page.ts).
+  bindDiagramPage();
+  camera.onChange(() => (hitStale = true));
+  document.addEventListener("pointermove", syncHitWidth, { capture: true, passive: true });
   // A part's pick ends with its group's: a click elsewhere, the panel, Esc or Undo.
   selection.onChange(() => {
     const group = member ? groupOf(member.key) : undefined;
     if (member && !(group && pickedNow(group))) setMember(null);
+    // Any real pick ends a closet's or a backbone's.
+    const now = selection.get();
+    if (now && now.kind !== "none") setRiserShapePick(null);
   });
   document.addEventListener("pointerover", (event) => {
     if (!drag?.moved) light(traced(event.target));
@@ -810,9 +978,18 @@ export function bindRiserTrace(): void {
     const hit = traced(event.target);
     const el = event.target instanceof Element ? event.target.closest<SVGElement>(TRACED) : null;
     if (!hit || !el || !current) return;
+    // No tip over an open shape menu: the pick under it is redrawn, and the tip came up on top of the menu.
+    if (document.querySelector(".canvas-menu")) {
+      delete el.dataset.tip;
+      return;
+    }
     const words = describeTrace(current, hit.attr, hit.value);
     if (words) el.dataset.tip = words;
     else delete el.dataset.tip;
+  }, true);
+  window.addEventListener("contextmenu", () => {
+    if (!document.querySelector("[data-desk] svg.riser-sheet")) return;
+    document.querySelectorAll<SVGElement>(".riser-sheet [data-tip]").forEach((el) => delete el.dataset.tip);
   }, true);
   // The click a drag ends with is swallowed, however late it comes: after Esc he may hold the
   // button a while, and that release used to land on the desk and let go of the pick.
@@ -853,10 +1030,14 @@ export function bindRiserTrace(): void {
       return;
     }
     setMember(null);
+    // A closet box or a backbone picks as a shape (riser-shape-pick.ts); it holds no Devices.
+    if (!adding) setRiserShapePick(hit.attr === "data-riser-closet" ? { kind: "closet", id: hit.value } : hit.attr === "data-riser-backbone" ? { kind: "backbone", id: hit.value } : null);
     const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, adding) : [];
     // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
     picked = group && !adding ? group.key : null;
-    if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+    // Quiet, as Tab, Ctrl+A and a box select are: the outlines and the selection bar are the answer
+    // (Visio says nothing on a pick). A toast on every click covered the top of the page.
+    if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "", true);
     // A backbone or a closet has no Devices of its own to pick: a click on it lets go of the last pick, as a click on another shape does in Visio.
     else if (group || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
   }, true);
@@ -868,8 +1049,7 @@ export function bindRiserTrace(): void {
     event.preventDefault();
     event.stopPropagation();
     if (hit.attr !== "data-riser-group") {
-      openLeftPanel("closets");
-      repaintApp.peek()?.();
+      openClosetsPane();
       return;
     }
     // On the words: type over them in place, as Visio edits a shape's text on a double-click.
@@ -914,6 +1094,9 @@ function pickGroups(keys: readonly string[], adding: boolean): void {
 function onPaperDown(event: PointerEvent): void {
   const paper = paperPressOn(event, "svg.riser-sheet");
   if (!paper || !current || drag || closetDrag) return;
+  // A press outside the label being typed ends the typing and keeps it (Visio, Survey). This
+  // handler stops the press before the editor's own outside-press listener on the document hears it.
+  if (isEditingText()) commitTextEditor();
   if (document.elementsFromPoint(event.clientX, event.clientY).some((node) => node.matches(RISER_ITEMS))) return;
   // Ahead of the frame's own pick (desk-tools.ts), which would flash blue under a box select.
   event.stopPropagation();
@@ -927,10 +1110,12 @@ function onPaperDown(event: PointerEvent): void {
         parts.set(key, [...(parts.get(key) ?? []), el]);
       }
       const inside = [...parts].filter(([, els]) => els.every((el) => insideArea(el, rect))).map(([key]) => key);
+      if (!adding) setRiserShapePick(null);
       pickGroups(inside, adding);
     },
     click: () => {
       picked = null;
+      setRiserShapePick(null);
       if (current && current.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
       pickFrame(sheetId);
     },
@@ -956,6 +1141,22 @@ function onSelectAll(event: KeyboardEvent): void {
   pickGroups([...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean), false);
 }
 
+/**
+ * Open the Closets pane through its rail button, so it slides in (pane-slide.ts).
+ * A repaint of the whole app popped it in one frame and pushed the page sideways.
+ * (page-go.ts openPaneStill does the same; importing it here would loop.)
+ */
+export function openClosetsPane(): void {
+  const rail = document.querySelector<HTMLElement>('[data-left-panel="closets"]');
+  if (rail?.getAttribute("aria-pressed") === "true") return;
+  if (rail) {
+    rail.click();
+    return;
+  }
+  openLeftPanel("closets");
+  repaintApp.peek()?.();
+}
+
 /** Open the plan Sheet that holds the group's first Device, with the group's Devices there picked. */
 export function showRiserGroupOnPlan(key: string): boolean {
   const group = groupOf(key);
@@ -977,7 +1178,7 @@ export function pickRiserGroup(key: string): void {
   if (!current || !group) return;
   picked = key;
   if (pickedNow(group)) return;
-  pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+  pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "", true);
 }
 
 /** Has the group's label been dragged off its place? */

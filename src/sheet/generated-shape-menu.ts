@@ -1,13 +1,12 @@
 import { byActions, GearError, hideActions, offsetActions } from "../document/wall-fields/gear-actions.ts";
 import { fixedBox } from "../document/wall-fields/gear-edit.ts";
 import type { PlotAction } from "../document/model.ts";
-import { openLeftPanel } from "../shell/chrome-state.ts";
-import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { keyText } from "../shell/keymap.ts";
 import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
-import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
+import { setRiserShapePick } from "./riser-shape-pick.ts";
+import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
@@ -87,20 +86,23 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
     ];
     const moved = riserLabelMoved(group), retyped = riserLabelRetyped(group);
     if (moved || retyped) rows.push(rule);
-    if (moved) rows.push(item("riser-home", "Put the label back", () => panelAction.peek()?.({ type: "moveRiserLabel", key: group, dxIn: 0, dyIn: 0 }, "The label is back in its place"), { off: locked }));
-    if (retyped) rows.push(item("riser-plot-words", "Use Plot's words", () => panelAction.peek()?.({ type: "setRiserLabelWords", key: group, words: "" }, "Plot's words are back"), { off: locked }));
+    if (moved) rows.push(item("riser-home", "Put the label back", () => panelAction.peek()?.({ type: "moveRiserLabel", key: group, dxIn: 0, dyIn: 0 }, "Moved the label back"), { off: locked }));
+    if (retyped) rows.push(item("riser-plot-words", "Use Plot's words", () => panelAction.peek()?.({ type: "setRiserLabelWords", key: group, words: "" }, "Changed the label back to Plot's words"), { off: locked }));
     return rows;
   }
   const closet = el.closest("[data-riser-closet]")?.getAttribute("data-riser-closet") ?? el.closest(".riser-sheet [data-open-closet]")?.getAttribute("data-open-closet");
   if (closet) {
     panelAction.peek()?.({ type: "clearSelection" }, "");
+    // Visio picks the shape a right-click lands on.
+    setRiserShapePick({ kind: "closet", id: closet });
     return [item("riser-closet", "Closet settings…", () => openClosetCard(closet, at))];
   }
-  if (el.closest("[data-riser-backbone]")) {
+  const backbone = el.closest("[data-riser-backbone]")?.getAttribute("data-riser-backbone");
+  if (backbone) {
     panelAction.peek()?.({ type: "clearSelection" }, "");
+    setRiserShapePick({ kind: "backbone", id: backbone });
     return [item("riser-backbone", "Edit the backbone…", () => {
-      openLeftPanel("closets");
-      repaintApp.peek()?.();
+      openClosetsPane();
     })];
   }
   return null;

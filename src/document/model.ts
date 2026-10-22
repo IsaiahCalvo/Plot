@@ -615,7 +615,8 @@ export type PlotAction =
   | { readonly type: "deleteMarker"; readonly sheetId: string; readonly markerId: string }
   | { readonly type: "selectNote"; readonly sheetId: string; readonly noteId: string | null }
   | { readonly type: "selectMarker"; readonly sheetId: string; readonly markerId: string | null }
-  | { readonly type: "selectItems"; readonly sheetId: string; readonly items: readonly PickItem[] }
+  /** `member`: pick these Shapes inside their group, not the whole group (Visio's click again on a picked group). */
+  | { readonly type: "selectItems"; readonly sheetId: string; readonly items: readonly PickItem[]; readonly member?: boolean }
   | { readonly type: "selectWindow"; readonly sheetId: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
   | { readonly type: "selectCrossing"; readonly sheetId: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
   | { readonly type: "selectLasso"; readonly sheetId: string; readonly points: readonly Point[] }
@@ -1298,10 +1299,11 @@ function selectItemsOn(input: {
   document: PlotDocument;
   sheetId: string;
   items: readonly PickItem[];
+  member?: boolean;
   now?: Date;
 }): PlotDocument {
   requireSheet(input.document, input.sheetId);
-  const items = expandGroups(input.document.groups, input.items);
+  const items = input.member ? input.items : expandGroups(input.document.groups, input.items);
   return withSelection(input.document, selectionOfItems(input.sheetId, items), input.now);
 }
 
@@ -2508,7 +2510,7 @@ function applyActionCore(input: {
         selectMarkerOn(sheet, document.selection, action.markerId),
       );
     case "selectItems":
-      return selectItemsOn({ document, sheetId: action.sheetId, items: action.items, now: input.now });
+      return selectItemsOn({ document, sheetId: action.sheetId, items: action.items, member: action.member, now: input.now });
     case "selectWindow":
       return selectGeometryOn({
         document,

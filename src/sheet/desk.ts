@@ -104,6 +104,7 @@ import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
+import { isDiagramPage } from "../document/diagram-page.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
@@ -2222,7 +2223,8 @@ export function bindDesk(input: {
         return;
       }
       // A Patching Sheet's Viewport holds a table, not a plan: no Viewport mode.
-      if (inViewport && !isPatchingSheet(sheet)) {
+      // A diagram he draws is a Visio page: a double-click edits the Shape's text (diagram-page.ts).
+      if (inViewport && !isPatchingSheet(sheet) && !isDiagramPage(sheet)) {
         const hit = viewUnder(event.clientX, event.clientY);
         if (input.focus !== "viewport" || (hit ?? null) !== liveViewportId()) {
           event.preventDefault();

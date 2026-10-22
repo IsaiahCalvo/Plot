@@ -93,10 +93,31 @@ type Ctx = { readonly doc: PlotDocument; readonly device: Device; readonly id: s
 
 const pageOf = (kind: ShownKind, sheet: Sheet) => ({ kind, sheetId: sheet.id, number: drawingNumber(sheet.id), title: titleOf(sheet) });
 
+/**
+ * The riser model, the closet plan and each riser page's group keys, worked
+ * out once per document and shared by every Device asked about it. A pick of
+ * one group asks for each of its Devices, and building the model for each
+ * took most of a 115 ms first pick (riser check, 2026-10-22). Documents are
+ * never changed in place, so any edit makes a new document and a new entry.
+ * The gear, panel, schedule and patching facts are kept the same way.
+ */
+const docFacts = new WeakMap<PlotDocument, Map<string, unknown>>();
+
+/** One answer per document and key, shared by every Device asked about in it. */
+function kept<T>(doc: PlotDocument, key: string, make: () => T): T {
+  let facts = docFacts.get(doc);
+  if (!facts) {
+    facts = new Map();
+    docFacts.set(doc, facts);
+  }
+  if (!facts.has(key)) facts.set(key, make());
+  return facts.get(key) as T;
+}
+
 function riserPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
-  const keys = new Set(riserItemsForSheet(ctx.doc, sheet).flatMap((item) => (item.trace?.kind === "group" ? [item.trace.key] : [])));
-  const plan = closetPlanOf(ctx.doc);
-  return buildRiserModel(ctx.doc).groups
+  const keys = kept(ctx.doc, `riser-keys ${sheet.id}`, () => new Set(riserItemsForSheet(ctx.doc, sheet).flatMap((item) => (item.trace?.kind === "group" ? [item.trace.key] : []))));
+  const plan = kept(ctx.doc, "closet-plan", () => closetPlanOf(ctx.doc));
+  return kept(ctx.doc, "riser-model", () => buildRiserModel(ctx.doc)).groups
     .filter((group) => keys.has(group.key) && group.deviceIds.includes(ctx.id))
     .map((group) => {
       const closet = findCloset(plan, group.closetId);
@@ -107,10 +128,10 @@ function riserPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
 }
 
 function wallPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
-  const boxes = gearBoxes(ctx.doc);
-  const all = closetPlanOf(ctx.doc).closets;
+  const boxes = kept(ctx.doc, "gear-boxes", () => gearBoxes(ctx.doc));
+  const all = kept(ctx.doc, "closet-plan", () => closetPlanOf(ctx.doc)).closets;
   const names = new Map(all.map((closet) => [closet.id, closetLabelIn(closet, all)]));
-  const keys = [...new Set(wallColumnsOnSheet(ctx.doc, sheet).map((column) => column.closetKey))];
+  const keys = kept(ctx.doc, `wall-keys ${sheet.id}`, () => [...new Set(wallColumnsOnSheet(ctx.doc, sheet).map((column) => column.closetKey))]);
   return keys.flatMap((key) => {
     const tags = [...new Set((boxes.get(key) ?? []).filter((box) => box.shows.includes(ctx.id)).map((box) => box.item.tag || box.item.label))];
     if (tags.length === 0) return [];
@@ -121,7 +142,7 @@ function wallPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
 }
 
 function panelPlaces(ctx: Ctx, sheets: readonly Sheet[]): ShownPlace[] {
-  const pages = panelLayoutPages(ctx.doc, (typicalId) => typicalSheetOf(ctx.doc, typicalId));
+  const pages = kept(ctx.doc, "panel-pages", () => panelLayoutPages(ctx.doc, (typicalId) => typicalSheetOf(ctx.doc, typicalId)));
   return pages.flatMap((page, index) => {
     const sheet = sheets[index];
     if (page.kind !== "type" || !sheet) return [];
@@ -159,15 +180,15 @@ function schedulePlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
   const kind = setScheduleKindOfSheet(sheet);
   // The bill of materials counts a Device by its type; no row is its own.
   if (!kind || kind === "bom") return [];
-  const rows = scheduleRowHits(ctx.doc, sheet).filter((hit) => hit.deviceIds.includes(ctx.id)).map((hit) => hit.row);
+  const rows = kept(ctx.doc, `schedule-rows ${sheet.id}`, () => scheduleRowHits(ctx.doc, sheet)).filter((hit) => hit.deviceIds.includes(ctx.id)).map((hit) => hit.row);
   if (rows.length === 0) return [];
   return [{ ...pageOf("schedule", sheet), title: SET_SCHEDULE_INFO[kind].title, words: rowWords(rows), ...(isOpenScheduleKind(kind) ? { table: kind } : {}), deviceIds: [ctx.id] }];
 }
 
 function patchingPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
   const index = patchingSheetIndex(sheet.id);
-  if (index === null || !rowsOnPatchingSheet(ctx.doc, index).some((row) => row.deviceId === ctx.id)) return [];
-  const row = patchingRowsOf(ctx.doc).findIndex((one) => one.deviceId === ctx.id) + 1;
+  if (index === null || !kept(ctx.doc, `patching-rows ${index}`, () => rowsOnPatchingSheet(ctx.doc, index)).some((row) => row.deviceId === ctx.id)) return [];
+  const row = kept(ctx.doc, "patching-all", () => patchingRowsOf(ctx.doc)).findIndex((one) => one.deviceId === ctx.id) + 1;
   return [{ ...pageOf("patching", sheet), title: "Patching Schedule", words: row > 0 ? `row ${row}` : "", table: "patching", deviceIds: [] }];
 }
 
@@ -176,10 +197,10 @@ function tablePlaces(ctx: Ctx, shown: readonly ShownPlace[]): ShownPlace[] {
   const has = new Set(shown.flatMap((place) => (place.table ? [place.table] : [])));
   const out: ShownPlace[] = [];
   for (const kind of ["camera", "door"] as const) {
-    if (has.has(kind) || !devicesOnSchedule(ctx.doc, kind).some((device) => device.id === ctx.id)) continue;
+    if (has.has(kind) || !kept(ctx.doc, `schedule-devices ${kind}`, () => devicesOnSchedule(ctx.doc, kind)).some((device) => device.id === ctx.id)) continue;
     out.push({ kind: "table", sheetId: null, number: "", title: scheduleTitle(kind), words: "", table: kind, deviceIds: [ctx.id] });
   }
-  if (!has.has("patching") && patchingRowsOf(ctx.doc).some((row) => row.deviceId === ctx.id)) {
+  if (!has.has("patching") && kept(ctx.doc, "patching-all", () => patchingRowsOf(ctx.doc)).some((row) => row.deviceId === ctx.id)) {
     out.push({ kind: "table", sheetId: null, number: "", title: "Patching Schedule", words: "", table: "patching", deviceIds: [ctx.id] });
   }
   return out;

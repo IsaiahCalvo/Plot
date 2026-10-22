@@ -165,6 +165,19 @@ export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean
     menu.classList.add("by-pointer");
     menu.addEventListener("keydown", () => menu.classList.remove("by-pointer"), { once: true });
   }
+  // A shortcut menu's keys (Windows, and Visio's Shift+F10 menu): Up and Down move between the rows,
+  // round the ends; Home and End jump to the first and last. Enter runs the row, as before.
+  menu.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!step && event.key !== "Home" && event.key !== "End") return;
+    const items = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+    if (items.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + step + items.length) % items.length;
+    items[next]?.focus({ preventScroll: true });
+  });
 }
 
 /** The menu for what is picked, at the middle of the plan: the keys have no pointer to aim with. */
