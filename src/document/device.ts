@@ -5,7 +5,7 @@ import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type Device
 import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
-import { FLOOR_HINT, floorLabel, parseFloor } from "./floor-label.ts";
+import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -602,6 +602,29 @@ export function isIpBlock(stencil: Stencil, block: Block): boolean {
 export function isIpDevice(stencil: Stencil, device: Device): boolean {
   const block = findBlock(stencil, device.blockId);
   return block ? isIpBlock(stencil, block) : false;
+}
+
+/**
+ * The number a Device's tag carries: the last number of a tag he typed, as D-5-24 on a floor 5
+ * reader gives 24, else its sequence. A Plot tag ends in its sequence, so most Devices keep it.
+ * Door point names and cable tags count from this, so a set rebuilt from an old one (a reader
+ * tagged D-5-24 after a CR-5-EL took sequence 1) prints D-5-24 on I01, H02 and its cables, as the
+ * plan bubble does (Schneider comparison, 2026-10-22). Made by Claude; Isaiah may overrule.
+ */
+export function ownNumber(device: Pick<Device, "name" | "buildingFloor" | "sequence">): number {
+  return numberInTag(device) ?? device.sequence;
+}
+
+/**
+ * The number a Device's tag ends in on its own floor, or null for a tag like CR-5-EL. A Device whose
+ * tag names its number claims that number before one that only has its sequence, so CR-5-EL never
+ * takes D-5-01 from the reader tagged D-5-01.
+ */
+export function numberInTag(device: Pick<Device, "name" | "buildingFloor">): number | null {
+  const match = new RegExp(`^[A-Za-z][A-Za-z0-9]*-(${FLOOR_IN_TAG})-(\\d{1,4})$`).exec(device.name.trim());
+  if (!match || parseFloor(match[1]) !== device.buildingFloor) return null;
+  const n = Number(match[2]);
+  return n > 0 ? n : null;
 }
 
 export function formatDeviceName(series: Series, buildingFloor: number, sequence: number): string {

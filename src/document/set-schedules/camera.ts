@@ -305,5 +305,5 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }] };
+  return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
 }

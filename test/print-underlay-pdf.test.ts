@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, rgb } from "pdf-lib";
+import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString, rgb } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, inspectIssuePdf, renderIssuePdf } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
@@ -110,5 +110,48 @@ describe("a PDF Underlay prints as vector artwork", () => {
     const [tx, ty] = apply(0, 400);
     expect(tx).toBeCloseTo(5 * PT_PER_IN, 6);
     expect(ty).toBeCloseTo(ARCH_D_HEIGHT_PT - 1 * PT_PER_IN, 6);
+  });
+});
+
+describe("a PDF Underlay keeps the layers its file starts hidden", () => {
+  // Schneider comparison (2026-10-22): an architect's plan with a consultant's tags turned off
+  // showed them on the issued set, though the desk (pdf.js) hid them.
+  async function layered(): Promise<Uint8Array> {
+    const source = await PDFDocument.create();
+    const page = source.addPage([600, 400]);
+    const walls = source.context.register(source.context.obj({ Type: "OCG", Name: PDFString.of("A-WALL") }));
+    const tags = source.context.register(source.context.obj({ Type: "OCG", Name: PDFString.of("SE Tags") }));
+    page.node.Resources()!.set(PDFName.of("Properties"), source.context.obj({ MC0: walls, MC1: tags }));
+    const content = "/OC /MC0 BDC 0 0 0 RG 10 10 m 500 10 l S EMC\n/OC /MC1 BDC 0 0 0 RG 10 200 m 500 200 l S EMC";
+    page.node.set(PDFName.of("Contents"), source.context.register(source.context.flateStream(content)));
+    source.catalog.set(PDFName.of("OCProperties"), source.context.obj({ OCGs: [walls, tags], D: { Order: [walls, tags], OFF: [tags] } }));
+    return source.save();
+  }
+
+  it("reads the hidden layer names, honoring a base state of off", async () => {
+    const { hiddenLayerNames } = await import("../src/document/print-underlay-pdf.ts");
+    const doc = await PDFDocument.load(await layered());
+    expect([...hiddenLayerNames(doc)]).toEqual(["SE Tags"]);
+    const props = doc.catalog.lookup(PDFName.of("OCProperties"), PDFDict);
+    const view = props.lookup(PDFName.of("D"), PDFDict);
+    view.set(PDFName.of("BaseState"), PDFName.of("OFF"));
+    view.set(PDFName.of("ON"), doc.context.obj([props.lookup(PDFName.of("OCGs"), PDFArray).get(0)]));
+    view.delete(PDFName.of("OFF"));
+    expect([...hiddenLayerNames(doc)]).toEqual(["SE Tags"]);
+  });
+
+  it("turns the copied hidden group off on the issued set, out of the reader's list", async () => {
+    const bytes = await renderIssuePdf(withPdfUnderlay(await layered(), 1, 1, { w: 600, h: 400 }));
+    const doc = await PDFDocument.load(bytes);
+    const props = doc.catalog.lookup(PDFName.of("OCProperties"), PDFDict);
+    const view = props.lookup(PDFName.of("D"), PDFDict);
+    const nameOf = (ref: unknown): string => (doc.context.lookup(ref as PDFRef, PDFDict).lookup(PDFName.of("Name")) as unknown as { decodeText(): string }).decodeText();
+    const off = view.lookup(PDFName.of("OFF"), PDFArray).asArray().map(nameOf);
+    expect(off).toEqual(["SE Tags"]);
+    const groups = props.lookup(PDFName.of("OCGs"), PDFArray).asArray().map(nameOf);
+    expect(groups).toContain("SE Tags");
+    const order = view.lookupMaybe(PDFName.of("Order"), PDFArray)?.asArray().map(nameOf) ?? [];
+    expect(order).not.toContain("SE Tags");
+    expect(order).not.toContain("A-WALL");
   });
 });

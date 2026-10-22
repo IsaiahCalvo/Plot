@@ -154,18 +154,30 @@ export function typedVerkadaBoard(model: string): Board | null {
   return VERKADA_BOARDS.find((b) => new RegExp(`\\b${b.model.slice(0, 2)}[\\s-]?${b.model.slice(2)}\\b`).test(m)) ?? null;
 }
 
+/** An AC42 takes four PIM400-485s daisy-chained on Door 1 and wired doors on Doors 2 to 4. */
+const AC42_PIMS = 4;
+const AC42_WIRED_DOORS = 3;
+
 /**
  * Plot's Verkada pick when the Model is blank. A typed Model always wins. When the doors include a PIM (a C2
  * door or an M4 gateway), the AC43 (no wireless locks) gives way to the AC42, which takes up to four PIMs on
- * Door 1 and three wired doors (ruling 2026-10-03, made by Claude, Isaiah may overrule).
+ * Door 1 and three wired doors (ruling 2026-10-03, made by Claude, Isaiah may overrule). A floor of
+ * wireless locks too big for that used to get an AC62, which takes no PIM, so Issue warned about Plot's own
+ * pick: now the PIMs get AC42s, four to each, and the wired doors left over get the usual pick (Schneider
+ * comparison, 2026-10-22).
  */
-function verkadaBoards(model: string, count: number, intercoms: number, pims = false): { boards: Board[]; fixed: boolean } {
+function verkadaBoards(model: string, count: number, intercoms: number, pims = 0): { boards: Board[]; fixed: boolean } {
   // A typed Model Plot knows stays known with only an intercom on the panel: Issue said "Plot doesn't know AC12" (bughunt 28).
   if (count === 0 && intercoms > 0) return { boards: [], fixed: !!typedVerkadaBoard(model) };
   const typed = typedVerkadaBoard(model);
   if (typed) return { boards: [typed], fixed: true };
-  const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: pims ? VERKADA_AC42 : VERKADA_AC43, AC62: VERKADA_AC62 };
-  return { boards: verkadaControllers(count).map((m) => byModel[m]), fixed: false };
+  const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: pims > 0 ? VERKADA_AC42 : VERKADA_AC43, AC62: VERKADA_AC62 };
+  const plain = verkadaControllers(count);
+  if (pims === 0 || !plain.includes("AC62")) return { boards: plain.map((m) => byModel[m]), fixed: false };
+  const pimBoards = Math.ceil(pims / AC42_PIMS);
+  const wiredLeft = Math.max(0, count - pims - pimBoards * AC42_WIRED_DOORS);
+  const rest = wiredLeft > 0 ? verkadaControllers(wiredLeft).map((m) => byModel[m]) : [];
+  return { boards: [...Array.from({ length: pimBoards }, () => VERKADA_AC42), ...rest], fixed: false };
 }
 
 function mercuryBoards(family: PanelFamily, count: number): Board[] {
@@ -270,7 +282,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
   const lsp = (family === "mercury" || family === "amag") && lifeSafetyPower(panel.model);
   const access = family !== "lens";
-  const pims = doors.some((door) => door.gateway || hasPim(door.wiring));
+  const pims = doors.filter((door) => door.gateway || hasPim(door.wiring)).length;
   const pick = (count: number) => {
     const amag = family === "amag" ? amagBuild(count) : null;
     const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;

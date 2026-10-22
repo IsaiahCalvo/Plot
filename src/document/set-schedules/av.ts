@@ -106,7 +106,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: "AV and Paging Schedule", columns: COLUMNS, groups: [{ heading: "", rows }] };
+  return { title: "AV and Paging Schedule", columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
 }
 
 /**

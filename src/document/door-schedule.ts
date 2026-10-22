@@ -1,5 +1,5 @@
 import { floorLabel } from "./floor-label.ts";
-import { deviceField, findBlock, type Device, type Stencil } from "./device.ts";
+import { deviceField, findBlock, numberInTag, ownNumber, type Device, type Stencil } from "./device.ts";
 import { doorGroups, doorScope, type DoorGroup } from "./door-groups.ts";
 import type { Sheet } from "./sheet.ts";
 import type { HeldNumbers } from "./issued-numbers.ts";
@@ -128,8 +128,10 @@ export function isDoorScheduleRow(stencil: Stencil, device: Device, attached: Re
 export function doorPointName(members: readonly Device[], groupName: string, lead: Device, book?: ReadonlyMap<string, string>): string {
   if (members.some((device) => deviceField(device, "door").trim())) return groupName;
   if (groupName && !/ door( \d+)?$/.test(groupName)) return groupName;
-  return book?.get(lead.id) ?? madeName(lead.buildingFloor, lead.sequence);
+  return book?.get(lead.id) ?? madeName(lead.buildingFloor, ownNumber(lead));
 }
+
+const untagged = (device: Device): number => (numberInTag(device) === null ? 1 : 0);
 
 const madeName = (floor: number, n: number): string => `D-${floorLabel(floor)}-${String(n).padStart(2, "0")}`;
 
@@ -149,20 +151,20 @@ export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: H
   const pins = new Map<string, number>();
   for (const device of leads) {
     const n = held.get(device.id);
-    if (n === undefined || n === device.sequence || doorRoleOf(stencil, device) === "door") continue;
-    if (base.get(device.id) !== madeName(device.buildingFloor, device.sequence)) pins.set(device.id, n);
+    if (n === undefined || n === ownNumber(device) || doorRoleOf(stencil, device) === "door") continue;
+    if (base.get(device.id) !== madeName(device.buildingFloor, ownNumber(device))) pins.set(device.id, n);
   }
   return pins.size > 0 ? bookOf(stencil, leads, pins) : base;
 }
 
 function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>): Map<string, string> {
-  const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map((device) => madeName(device.buildingFloor, device.sequence)));
+  const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map((device) => madeName(device.buildingFloor, ownNumber(device))));
   const out = new Map<string, string>();
-  for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, madeName(device.buildingFloor, device.sequence));
+  for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, madeName(device.buildingFloor, ownNumber(device)));
   const rest = leads
     .filter((device) => doorRoleOf(stencil, device) !== "door")
     .slice()
-    .sort((a, b) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence);
+    .sort((a, b) => a.buildingFloor - b.buildingFloor || untagged(a) - untagged(b) || a.seriesId.localeCompare(b.seriesId) || ownNumber(a) - ownNumber(b));
   for (const device of rest) {
     const pin = pins.get(device.id);
     const name = pin === undefined ? "" : madeName(device.buildingFloor, pin);
@@ -172,7 +174,7 @@ function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<st
   }
   for (const device of rest) {
     if (out.has(device.id)) continue;
-    let n = device.sequence;
+    let n = ownNumber(device);
     while (taken.has(madeName(device.buildingFloor, n))) n += 1;
     const name = madeName(device.buildingFloor, n);
     taken.add(name);
