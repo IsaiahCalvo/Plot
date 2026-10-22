@@ -2077,6 +2077,7 @@ function bind(): void {
       focus: state.focus,
       pendingBlockId: state.pendingBlockId,
       onFocus: (focus) => {
+        if (state.focus === "viewport" && focus !== "viewport") dropPlanPick();
         state.focus = focus;
         render();
       },
@@ -4811,6 +4812,22 @@ function setDevicePin(deviceId: string, pin: DevicePin | null): void {
   saveSoon("Saved");
 }
 
+/**
+ * Leaving the plan lets go of what was picked inside it, by every door (Done,
+ * Esc, a click outside, a double-click into the title block): a click on the
+ * margin already did, and Done left the Device picked with its panel up over
+ * the Sheet. AutoCAD's paper space cannot hold a pick of model objects.
+ */
+function dropPlanPick(): void {
+  if (!state.document || state.document.selection.kind === "none") return;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "clearSelection" } });
+    syncSelectedDevice();
+  } catch {
+    // Nothing picked to let go of.
+  }
+}
+
 async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -4928,6 +4945,12 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
+  takeDeskTool(tool);
+  render();
+}
+
+/** Arms a tool without painting, for a caller that paints next anyway. */
+function takeDeskTool(tool: DeskTool): void {
   state.tool = tool;
   // Each drawing tool draws with the paint it used last (Survey's tools do).
   if (isPaintTool(tool)) {
@@ -4940,7 +4963,6 @@ function armDeskTool(tool: DeskTool): void {
     resetDrawSession();
   }
   setStatus(commandPrompt(tool, 0) || "Select");
-  render();
 }
 
 function toolLabel(tool: DeskTool): string {
@@ -5785,6 +5807,7 @@ function bindGlobalKeys(): void {
     }
     if (event.key === "Escape" && (state.focus === "viewport" || state.focus === "titleBlock")) {
       event.preventDefault();
+      if (state.focus === "viewport") dropPlanPick();
       resetDrawSession();
       state.pendingBlockId = null;
       state.focus = "sheet";
@@ -6538,13 +6561,17 @@ function provideSlots(): void {
   });
   // The edit commands (src/sheet/edit-*.ts): one action, one undo step, the result left picked.
   editHost.provide({
-    run: (action, word, step) => {
+    run: (action, word, step, then) => {
       if (!state.document) return false;
       try {
         state.document = applyTracked({ document: state.document, action });
+        if (then?.pick && state.selectedSheetId) {
+          state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
+        }
         syncSelectedDevice();
         void persistOpen("Saved");
         setStatus(word, "ok", null, step ?? null);
+        if (then?.tool) takeDeskTool(then.tool);
         render();
         return true;
       } catch (error) {
