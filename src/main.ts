@@ -5785,8 +5785,17 @@ function bindGlobalKeys(): void {
     const menus = state.chrome;
     if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
       event.preventDefault();
+      // Esc keeps the name, as the field's own error line says and as Esc
+      // cancels a rename in Windows; the focus goes back to Menu (WAI-ARIA
+      // menu button pattern), not to the page.
+      const inRename = event.target instanceof Element && event.target.closest(".file-popover") !== null;
+      if (menus.file && state.document) {
+        state.renameName = state.document.project.name;
+        state.renameError = "";
+      }
       closeChromeMenus();
       render();
+      if (inRename) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
       return;
     }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
