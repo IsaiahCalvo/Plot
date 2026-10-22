@@ -146,9 +146,9 @@ describe("object snap tracking (CADCraft's model)", () => {
 
 describe("tracking settings, kept per user with the tool paint", () => {
   it("are on at 15° by default, and keep only what differs", () => {
-    expect(trackingSettings(defaultToolSettings())).toEqual({ objectTrack: true, polarTrack: true, polarDeg: 15 });
+    expect(trackingSettings(defaultToolSettings())).toEqual({ objectTrack: true, polarTrack: true, polarDeg: 15, ortho: false });
     const off = parseToolSettings({ objectTrack: false, polarTrack: false, polarDeg: 45 });
-    expect(trackingSettings(off)).toEqual({ objectTrack: false, polarTrack: false, polarDeg: 45 });
+    expect(trackingSettings(off)).toEqual({ objectTrack: false, polarTrack: false, polarDeg: 45, ortho: false });
     expect(parseToolSettings({ objectTrack: "no", polarTrack: 0, polarDeg: 7 })).toEqual(defaultToolSettings());
     expect(parseToolSettings({ polarDeg: 15 }).polarDeg).toBeUndefined();
     expect(POLAR_STEPS).toContain(15);

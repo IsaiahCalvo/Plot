@@ -14,10 +14,11 @@ function sayState(what: string, on: boolean, key: string, onMore = ""): void {
   showStatus.peek()?.(on ? `${what} is on${onMore}` : `${what} is off · ${key} turns it back on`);
 }
 
-function withTracking(settings: ToolSettings, next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number }): ToolSettings {
-  const { objectTrack: _o, polarTrack: _p, polarDeg: _d, ...rest } = settings;
+function withTracking(settings: ToolSettings, next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho: boolean }): ToolSettings {
+  const { objectTrack: _o, polarTrack: _p, polarDeg: _d, ortho: _r, ...rest } = settings;
   return {
     ...rest,
+    ...(next.ortho ? { ortho: true as const } : {}),
     ...(next.objectTrack ? {} : { objectTrack: false as const }),
     ...(next.polarTrack ? {} : { polarTrack: false as const }),
     ...(next.polarDeg !== DEFAULT_POLAR_DEG && POLAR_STEPS.includes(next.polarDeg) ? { polarDeg: next.polarDeg } : {}),
@@ -34,7 +35,8 @@ export function toggleObjectTrack(): void {
 export function togglePolarTrack(): void {
   const settings = toolSettings();
   const now = trackingSettings(settings);
-  setToolSettings(withTracking(settings, { ...now, polarTrack: !now.polarTrack }));
+  // AutoCAD: turning polar tracking on turns Ortho off.
+  setToolSettings(withTracking(settings, { ...now, polarTrack: !now.polarTrack, ortho: now.polarTrack ? now.ortho : false }));
   sayState("Polar tracking", !now.polarTrack, keyText("polar-track"), `, every ${now.polarDeg}°`);
 }
 
@@ -42,5 +44,17 @@ export function togglePolarTrack(): void {
 export function setPolarStep(deg: number): void {
   if (!POLAR_STEPS.includes(deg)) return;
   const settings = toolSettings();
-  setToolSettings(withTracking(settings, { ...trackingSettings(settings), polarTrack: true, polarDeg: deg }));
+  setToolSettings(withTracking(settings, { ...trackingSettings(settings), polarTrack: true, polarDeg: deg, ortho: false }));
+}
+
+/**
+ * F8, AutoCAD's Ortho: the cursor goes only square to the plan while drawing and
+ * moving, and Shift held flips it. Turning it on turns polar tracking off; an
+ * object snap or a typed length still wins (AutoCAD, About Orthogonal Locking).
+ */
+export function toggleOrtho(): void {
+  const settings = toolSettings();
+  const now = trackingSettings(settings);
+  setToolSettings(withTracking(settings, { ...now, ortho: !now.ortho, polarTrack: now.ortho && now.polarTrack }));
+  sayState("Ortho", !now.ortho, keyText("ortho"));
 }

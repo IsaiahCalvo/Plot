@@ -4,6 +4,7 @@ import { markSlotDirty } from "../shell/paint-slots.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { planDeltaToScreen, screenDeltaToPlan } from "./viewport-camera.ts";
+import { orthoNow } from "./tracking-ui.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 
 /**
@@ -92,13 +93,15 @@ export function bindDeviceDrag(input: {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
     // The move along the plan's own axes, so a drag in a turned view follows
     // the cursor (viewport-camera.ts, the one turned mapping).
-    let { dx, dy } = screenDeltaToPlan(event.clientX - press!.x, event.clientY - press!.y);
-    // Critique 4: Shift, pressed at any time in the drag, holds the move to the
-    // plan axis it has traveled furthest along, as a Shape's move does.
-    if (event.shiftKey) {
-      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-      else dx = 0;
+    let sx = event.clientX - press!.x;
+    let sy = event.clientY - press!.y;
+    // Ortho (F8; Shift, pressed at any time in the drag, flips it): the move holds
+    // level or plumb, whichever it has traveled furthest along (AutoCAD ORTHOMODE).
+    if (orthoNow(event.shiftKey)) {
+      if (Math.abs(sx) >= Math.abs(sy)) sy = 0;
+      else sx = 0;
     }
+    const { dx, dy } = screenDeltaToPlan(sx, sy);
     const free = { dxIn: dx / scale, dyIn: dy / scale };
     if (!input.hold || press!.tag) return free;
     const held = input.hold(press!.ids, free.dxIn, free.dyIn);

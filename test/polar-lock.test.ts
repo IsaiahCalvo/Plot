@@ -28,9 +28,11 @@ describe("Lock to 45° (Takeoff's polar lock)", () => {
     expect(segmentAxis(from, { xIn: 2, yIn: 1 }, false)).toBeNull();
   });
 
-  it("keeps Shift at 15° steps", () => {
+  it("holds Ortho square, never on the 45° steps", () => {
     setPolarLock(true);
-    expect(deg(segmentAxis(from, { xIn: 2, yIn: 1 }, true)!.angleRad)).toBe(30);
+    expect(deg(segmentAxis(from, { xIn: 2, yIn: 1 }, true)!.angleRad)).toBe(0);
+    expect(deg(segmentAxis(from, { xIn: 1, yIn: 2 }, true)!.angleRad)).toBe(90);
+    expect(deg(segmentAxis(from, { xIn: 2, yIn: 2.1 }, true)!.angleRad)).toBe(90);
   });
 
   it("is saved with his tool settings, off by default", () => {

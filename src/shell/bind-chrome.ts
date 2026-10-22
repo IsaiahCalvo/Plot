@@ -21,7 +21,7 @@ import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRe
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
-import { setPolarStep, toggleObjectTrack, togglePolarTrack } from "./tracking-toggles.ts";
+import { setPolarStep, toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 
 /**
  * Everything the chrome listens to, plus the one function that puts W1's own
@@ -185,6 +185,11 @@ function onChromeClick(event: MouseEvent): void {
 
   if (hit("[data-polar-track-toggle]")) {
     togglePolarTrack();
+    return;
+  }
+
+  if (hit("[data-ortho-toggle]")) {
+    toggleOrtho();
     return;
   }
 
@@ -397,6 +402,12 @@ function bindKeys(): void {
       if (matchesShortcut(event, "polar-track")) {
         event.preventDefault();
         togglePolarTrack();
+        return;
+      }
+      // AutoCAD's F8: Ortho.
+      if (matchesShortcut(event, "ortho")) {
+        event.preventDefault();
+        toggleOrtho();
         return;
       }
       // Alt+0 folds the left panel, as Rayon's does; Alt+1 again opens the last one.

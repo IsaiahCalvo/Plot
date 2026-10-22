@@ -57,7 +57,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
-import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
+import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -534,31 +534,31 @@ export function drawHint(tool: DeskTool, pending: number): string {
   if (tool === "pathway") {
     return pending
       ? "Pathway · Click the next point · Click a Device to link it · Enter or double-click finishes · Esc cancels"
-      : "Pathway · Click points from the Devices to the closet · Shift locks 15°";
+      : "Pathway · Click points from the Devices to the closet · Shift for Ortho";
   }
   if (tool === "matchline") {
     return pending
-      ? "Match line · Click the other end · Shift locks 15° · Esc cancels"
+      ? "Match line · Click the other end · Shift for Ortho · Esc cancels"
       : "Match line · Click two points where this plan stops and the next Sheet picks up";
   }
   if (tool === "divider") {
     return pending
-      ? "Zone divider · Click on the far wall · Shift locks 15° · Esc cancels"
+      ? "Zone divider · Click on the far wall · Shift for Ortho · Esc cancels"
       : "Zone divider · Click on a wall, then across the room to another wall";
   }
   if (tool === "line") {
-    return pending ? "Line · Click the other end · Shift locks 15° · Esc cancels" : "Line · Click two points · Shift locks 15° · Esc cancels";
+    return pending ? "Line · Click the other end · Shift for Ortho · Esc cancels" : "Line · Click two points · Shift for Ortho · Esc cancels";
   }
   if (tool === "wall") {
     return pending
       ? "Wall · Click the next corner or type a length · Click the first corner to close the room · Enter finishes"
-      : "Wall · Click each corner · Shift locks 15° · Esc cancels";
+      : "Wall · Click each corner · Shift for Ortho · Esc cancels";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side the copy sits on";
   }
   if (tool === "arrow") {
-    return pending ? "Arrow · Click the tip · Shift locks 15° · Esc cancels" : "Arrow · Click two points · Shift locks 15°";
+    return pending ? "Arrow · Click the tip · Shift for Ortho · Esc cancels" : "Arrow · Click two points · Shift for Ortho";
   }
   if (tool === "polyline") {
     return pending
@@ -1222,13 +1222,14 @@ export function isPolarLock(): boolean {
  * building axis (trace.ts) the steps start from it, so a turned school's walls
  * square to the school and not to the page.
  */
-export function segmentAxis(from: Point, cursor: Point, shift: boolean, axisDeg: number | null = null): SnapAxis | null {
+export function segmentAxis(from: Point, cursor: Point, ortho: boolean, axisDeg: number | null = null): SnapAxis | null {
+  // Ortho (F8, or Shift flipping it) always holds square; off, a segment near square still locks.
   const angleRad = lockToAxis({
     from,
     cursor,
-    axisDeg: axisDeg ?? 0,
-    stepDeg: shift ? 15 : polarLock ? 45 : 90,
-    lockDeg: shift ? null : axisDeg !== null ? TRACE_LOCK_DEG : SQUARE_LOCK_DEG,
+    axisDeg: ortho ? orthoBaseDeg(axisDeg) : axisDeg ?? 0,
+    stepDeg: ortho ? 90 : polarLock ? 45 : 90,
+    lockDeg: ortho ? null : axisDeg !== null ? TRACE_LOCK_DEG : SQUARE_LOCK_DEG,
   });
   return angleRad === null ? null : { from, angleRad };
 }
@@ -1338,14 +1339,15 @@ export function resolveDrawPoint(input: {
     live.sheetAxis = sheetAxisDeg(input.sheet);
   }
   const axisDeg = liveAxis(live, input.sheet);
-  const freeFirstEdge = traceMode && live?.tool === "polygon" && axisDeg === null && !input.shift;
+  const ortho = orthoNow(input.shift);
+  const freeFirstEdge = traceMode && live?.tool === "polygon" && axisDeg === null && !ortho;
   if (traceMode) {
     warmEdgeField(input.sheet);
   }
   // Line up's clicks hop between the outline and the photo: no squaring between them.
   // A sliding tangent start has no fixed corner to square from.
   const sliding = Boolean(live?.tangentStart && live.points.length === 1);
-  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding ? segmentAxis(from, input.cursor, ortho, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {
@@ -1365,7 +1367,8 @@ export function resolveDrawPoint(input: {
         devices: input.devices,
         from,
         zoom: input.zoom,
-        axis,
+        // AutoCAD: an object snap wins over Ortho, anywhere it is.
+        axis: ortho ? null : axis,
         deviceSnap,
         deferTangent: !from && TANGENT_TOOLS.has(live?.tool ?? ""),
       })
@@ -1373,7 +1376,7 @@ export function resolveDrawPoint(input: {
   // Object snap tracking (F11) and polar tracking (F10), after the snaps: tracking-ui.ts.
   noteSnap(snap, snapping && !matchPick);
   const guided =
-    snap || matchPick
+    snap || matchPick || (ortho && axis)
       ? null
       : trackPoint({
           cursor: input.cursor,

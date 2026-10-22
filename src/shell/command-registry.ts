@@ -6,7 +6,7 @@ import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 import { placeCommands, settingCommands } from "./setting-commands.ts";
 import type { FoundCommand } from "./find-commands.ts";
-import { toggleObjectTrack, togglePolarTrack } from "./tracking-toggles.ts";
+import { toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
@@ -166,6 +166,7 @@ export function allCommands(): Command[] {
     },
     { id: "object-track", label: "Snap tracking on or off", icon: "crosshair", words: "object snap tracking otrack line up", key: keyText("object-track"), run: toggleObjectTrack },
     { id: "polar-track", label: "Polar tracking on or off", icon: "draftingCompass", words: "polar tracking angle guides", key: keyText("polar-track"), run: togglePolarTrack },
+    { id: "ortho", label: "Ortho on or off", icon: "draftingCompass", words: "ortho orthogonal square horizontal vertical orthomode", key: keyText("ortho"), run: toggleOrtho },
     ...extra,
   ];
 }

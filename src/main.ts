@@ -5095,7 +5095,7 @@ function toolLabel(tool: DeskTool): string {
     return "Match line · click two points where this plan stops";
   }
   if (tool === "line") {
-    return "Line · click two points · Shift locks 15°";
+    return "Line · click two points · Shift for Ortho";
   }
   if (tool === "wall") {
     return "Wall · click each corner · Done or Enter finishes";
@@ -5104,7 +5104,7 @@ function toolLabel(tool: DeskTool): string {
     return "Offset · click a Line, then click the side";
   }
   if (tool === "arrow") {
-    return "Arrow · click two points · Shift locks 15°";
+    return "Arrow · click two points · Shift for Ortho";
   }
   if (tool === "polyline") {
     return "Polyline · click points · Enter finishes";

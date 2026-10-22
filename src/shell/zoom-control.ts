@@ -96,6 +96,7 @@ export function syncSnapMenu(root: ParentNode = document): void {
   set('[data-polar-toggle][role="menuitemcheckbox"]', isPolarLock());
   set('[data-object-track-toggle][role="menuitemcheckbox"]', track.objectTrack);
   set('[data-polar-track-toggle][role="menuitemcheckbox"]', track.polarTrack);
+  set('[data-ortho-toggle][role="menuitemcheckbox"]', track.ortho);
   root.querySelectorAll<HTMLElement>('[data-snap-kind][role="menuitemcheckbox"]').forEach((node) => node.setAttribute("aria-checked", String(isSnapKindOn((node.dataset.snapKind ?? "") as SnapKind))));
   root.querySelectorAll<HTMLElement>("[data-polar-step]").forEach((node) => node.setAttribute("aria-checked", String(track.polarTrack && track.polarDeg === Number(node.dataset.polarStep))));
 }
@@ -124,6 +125,7 @@ function snapHtml(): string {
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${icon("check", 14)}<span>Lock to 45°</span></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${icon("check", 14)}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${icon("check", 14)}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-ortho-toggle aria-checked="${track.ortho}">${icon("check", 14)}<span>Ortho</span><kbd>${keyText("ortho")}</kbd></button>
         <p class="menu-group">Polar angle</p>
         <div class="polar-steps" role="group" aria-label="Polar angle">${steps}</div>
         <div class="menu-rule"></div>
@@ -134,7 +136,7 @@ function snapHtml(): string {
           return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}">${icon("check", 14)}${legendGlyph(kind)}<span>${label}</span></button>`;
         }).join("")}
         <div class="menu-rule"></div>
-        <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Hold Shift to lock to 15° steps.</p>
+        <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Ortho holds lines and moves square; hold Shift to flip it.</p>
         <p class="menu-note">Rest on a snap point to track from it. On a guide, type a length.</p>
       </div>
     </span>`;

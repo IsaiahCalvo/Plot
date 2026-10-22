@@ -188,7 +188,40 @@ const l1 = await paints();
 const toast = await page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
 check("Show in Layers opens the pane without rebuilding the app", (l1.full ?? 0) === (l0.full ?? 0) && / in Layers$/.test(toast), `${(l1.full ?? 0) - (l0.full ?? 0)} full paints, toast "${toast}"`);
 
-// 8. An added view goes live and back without rebuilding the app, its plan held sharp.
+// 8. F8 Ortho holds a line level; Shift held flips it (AutoCAD ORTHOMODE).
+{
+  await page.keyboard.press("Escape");
+  await wait(300);
+  const p0 = await paints();
+  await page.keyboard.press("F8");
+  await wait(400);
+  const p1 = await paints();
+  const box = async (shift, y) => {
+    const s = { x: bare.x + 330, y };
+    await page.mouse.move(s.x + 200, s.y);
+    await page.keyboard.type("l");
+    await page.keyboard.press("Space");
+    await wait(300);
+    await page.mouse.click(s.x, s.y);
+    await wait(150);
+    if (shift) await page.keyboard.down("Shift");
+    await page.mouse.move(s.x + 100, s.y - 40, { steps: 4 });
+    await wait(150);
+    await page.mouse.click(s.x + 100, s.y - 40);
+    await wait(500);
+    if (shift) await page.keyboard.up("Shift");
+    await page.keyboard.press("Escape");
+    await wait(300);
+    return page.evaluate(() => Math.round([...document.querySelectorAll("[data-shape-id]")].at(-1).getBoundingClientRect().height));
+  };
+  const held = await box(false, bare.y - 20);
+  const flipped = await box(true, bare.y - 120);
+  await page.keyboard.press("F8");
+  await wait(300);
+  check("F8 Ortho holds a line level, Shift flips it, no full paint", held === 0 && flipped === 40 && (p1.full ?? 0) === (p0.full ?? 0), `heights ${held} and ${flipped} px, ${(p1.full ?? 0) - (p0.full ?? 0)} full paints`);
+}
+
+// 9. An added view goes live and back without rebuilding the app, its plan held sharp.
 await page.goto(base, { waitUntil: "commit" });
 await page.waitForSelector("html[data-booted]", { state: "attached", timeout: 60000 });
 await wait(1500);

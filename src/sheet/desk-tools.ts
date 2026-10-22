@@ -34,7 +34,8 @@ import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sh
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { arrowToPlanAxis, liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
+import { arrowToPlanAxis, liveViewportTurn, paintedScale, planDeltaToScreen, screenDeltaToPlan } from "./viewport-camera.ts";
+import { orthoNow } from "./tracking-ui.ts";
 import { boxPillsSvg, pillSvg, segmentPillsSvg } from "./canvas-feedback.ts";
 import { pageScaleOf } from "../document/scale.ts";
 
@@ -1565,12 +1566,14 @@ export function bindShapeEditing(input: {
       // with the rest of the Sheet, and the magenta guides say which. Alt skips.
       let dx = point.xIn - drag.origin.xIn;
       let dy = point.yIn - drag.origin.yIn;
-      // draw.io and AutoCAD's ortho: Shift, pressed at any time in the drag,
-      // holds the move to the axis it has traveled furthest along (audit 16).
-      const locked = event.shiftKey;
+      // AutoCAD's Ortho (F8; Shift, pressed at any time in the drag, flips it):
+      // the move holds level or plumb on screen, whichever it has traveled furthest along (audit 16).
+      const locked = orthoNow(event.shiftKey);
       if (locked) {
-        if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-        else dx = 0;
+        const seen = planDeltaToScreen(dx, dy);
+        const square = Math.abs(seen.dx) >= Math.abs(seen.dy) ? screenDeltaToPlan(seen.dx, 0) : screenDeltaToPlan(0, seen.dy);
+        dx = square.dx;
+        dy = square.dy;
       }
       let lines: readonly GuideLine[] = [];
       if (drag.box && !event.altKey && !locked) {
