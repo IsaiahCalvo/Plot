@@ -1405,6 +1405,14 @@ label.dock-btn {
   color: var(--accent);
 }
 
+/* The check is always drawn and shows only when the row is on, so turning
+   snap tracking on or off (F10, F11) changes an attribute, not the menu's
+   shape: it was a whole-app repaint, 200 to 500 ms. F3 set aria-checked
+   alone and left a stale check on Snapping until the next full paint. */
+.menu-item.is-check[aria-checked="false"] > .ic:first-child {
+  visibility: hidden;
+}
+
 .menu-rule {
   flex: 0 0 auto;
   height: 1px;

@@ -28,6 +28,8 @@ function fadeBeside(el: Element, parent: Node, before: Node | null): void {
   ghost.classList.remove("is-leaving");
   ghost.classList.add("is-leaving-pop");
   ghost.removeAttribute("hidden");
+  // Not the app's own chrome: a paint while it fades lines the screen up without it (sheet-paint.ts).
+  ghost.setAttribute("data-paint-kept", "");
   parent.insertBefore(ghost, before && before.parentNode === parent ? before : null);
   const done = (): void => ghost.remove();
   ghost.addEventListener("animationend", (event) => {

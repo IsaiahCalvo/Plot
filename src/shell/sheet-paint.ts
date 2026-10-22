@@ -267,7 +267,8 @@ export function applyStripEdits(strip: Element, before: string, edits: readonly 
  * slot holds (the dock, Search, a placing bar) for the CSS; nothing reads it
  * at bind time, so Search and an armed Library card patch (2026-10-21).
  */
-export const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key", "data-slot-shows"]);
+// `aria-checked` ticks a menu row (the Snap menu's checks show from it, chrome.css); nothing reads it at bind time, so F10 and F11 patch.
+export const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key", "data-slot-shows", "aria-checked"]);
 
 /** True when every edit changes only words, so no listener bound to the old node can have read anything stale. */
 export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean {
