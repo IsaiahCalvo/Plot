@@ -2,7 +2,7 @@
 
 Branch `claude/check-schedules`. The rule for schedules is Excel. Every control below was pressed in a real browser (Playwright, 1440x900) on the test site with the Sample School. Visual changes were filmed with a CDP screencast and `scripts/flash-film-diff.py`.
 
-Proof walk: `node scripts/check-schedules-walk.mjs http://localhost:8824` (33 checks, all ok).
+Proof walk: `node scripts/check-schedules-walk.mjs http://localhost:8824` (43 checks, all ok).
 
 ## Controls
 
@@ -27,7 +27,7 @@ Proof walk: `node scripts/check-schedules-walk.mjs http://localhost:8824` (33 ch
 | Find (magnifier) and Enter, Esc | Dock card | ok | |
 | Print panel: column ticks, Up, sort, Descending, Set, Reset | Dock card | fixed | Each tick rebuilt the whole app (a full paint). The panel now updates in place and stays open. |
 | Put on Schedule Sheets | Print panel | ok | Now closes the panel first. |
-| Import .xlsx | Dock card | ok | Round trip on Camera: one changed Description came back as "Updated 1 Device", and Ctrl+Z undoes it. |
+| Import .xlsx | Dock card | fixed | Round trip on Camera: one changed Description came back as "Updated 1 Device", and Ctrl+Z undoes it. An untouched export used to say "Updated 9 Devices"; it now says "Nothing changed". |
 | Export .xlsx | Dock card | ok | Camera, Door, Patching and Cable each download one row per grid row. |
 | Lock, In the set, For record On/Off | Schedule Sheet right panel | ok | About 150 ms. |
 | Sheet name field (rename, Enter, Ctrl+Z) | Schedule Sheet right panel | ok | Renames the tab's sheet and the paper title, and undoes. |
@@ -39,7 +39,7 @@ Proof walk: `node scripts/check-schedules-walk.mjs http://localhost:8824` (33 ch
 | Enter, F2, typing over; Esc puts the old words back | Grid | ok | |
 | Arrows, Ctrl+Arrow, Shift+Arrow, Ctrl+Shift+Arrow | Grid | ok | |
 | Home, Ctrl+Home, Ctrl+End | Grid | ok | |
-| End | Grid | left | Moves to the last column. Excel's End starts End mode (End then Arrow). |
+| End (End mode) | Grid | fixed | Moved to the last column. Now it is Excel's End mode: End, then an arrow jumps to the data's edge (Shift extends), End then Home goes to the last cell, and "End Mode" shows after the sync line until the next key. |
 | Page Up and Down, with Shift, with Alt | Grid | ok | |
 | Tab and Enter walk inside a range, with wrap | Grid | ok | |
 | Ctrl+Enter, Shift+Space, Ctrl+Space, Ctrl+A | Grid | ok | |
@@ -59,16 +59,16 @@ Proof walk: `node scripts/check-schedules-walk.mjs http://localhost:8824` (33 ch
 | Ctrl+wheel zoom | Grid | ok | No flash in the film. |
 | Location column shows the plan's room when blank | Grid (Camera) | fixed | The Camera grid never showed the automatic rooms, because the view cache ignored rooms that arrived later. After Copy as text and paste, 9 Locations looked blank. |
 | Typing and undo on Door, Patching, Access, Cable, AV, Termination, Cable Types | Grid | ok | |
-| Typed cell then Enter | Grid | left | Takes 140 to 390 ms. See Left. |
+| Typed cell then Enter | Grid | fixed | The cell and the moved pick now paint in the next frame (16 to 35 ms). The Project's step lands 85 to 180 ms after Enter (it was 140 to 390 ms). See Left. |
+| Typed words in a list cell (Type, Typical, Cable, Position), then Enter or Tab | Grid | fixed | Wrote whatever line the list had under its cursor, often a blank: "N1" in Typical set None and blanked the Cable. Now the words put in the entry they name, in any case. Words that name no entry are refused and the cell stays open, as Excel's Stop alert does. |
+| Cable column list | Grid | fixed | Cable is a reference to the Cable Types table, so it now opens a fixed list: Same as its Typical, each code, --, TBD. Two or more cables are typed in the right panel. |
 
-Counts: 52 controls checked, 13 fixed, 5 left (the two "left" rows plus three notes, all listed below).
+Counts: 54 controls checked, 18 fixed, 3 left (listed below).
 
 ## Left, and why
 
-- **Enter after typing a cell takes 140 to 390 ms.** Enter makes two renders: one for the commit, and one when the next row's Device is picked, which is Excel's move down. Most of each render is shared core outside this area: building the right panel's "Shows on" list (`whereShownAll`, about 36 ms) and the plan's pathway layer (about 16 ms). Speeding this up means caching in the right panel's code.
+- **The Project's step after a typed cell lands 85 to 180 ms after Enter.** The cell itself paints in the next frame. What is left is shared core: the model lays out every schedule Sheet again on each Device edit (`setSchedulesInStep`, about 45 ms: the Cable Schedule's runs, the BOM, the Access and Camera tables), and then the plan and panel paint (about 45 ms). Cutting it means finer caches in `src/document/set-schedules`, which other areas own.
 - **Go to Sheet (266 to 411 ms) and Detach (about 808 ms).** The time goes to switching Sheets and binding the desk, which is shared core.
-- **End.** It moves to the last column. Excel's End starts End mode, which waits for an Arrow. Changing it would change a key other areas share, so it is left for a decision.
-- **Re-importing an untouched export can report "Updated 9 Devices".** A typed Location that equals the plan's room comes back as automatic. That follows the owner's 2026-09-29 decision in `excelLocation`, and what the grid shows stays the same.
 - **After Enter in the right panel's Sheet name field, focus goes to the page body.** That panel is shared with every Sheet, so it is left to the Sheets checker.
 
 ## Shared files touched
@@ -80,3 +80,6 @@ Counts: 52 controls checked, 13 fixed, 5 left (the two "left" rows plus three no
 - `src/styles/chrome.css`: removes the stray gap from the dock's left edge when the left pane is open.
 - `src/styles/desk.css`: hit areas on the Patching Sheet's rows.
 - `src/sheet/page-go.ts`: a double-click on a printed row picks that row in the grid.
+- `src/shell/show-on.ts`, `src/shell/rail-more.ts`, `src/shell/selection-panel.ts`: the right panel's Shows on is built only when its More opens (`onMoreOpen` hook in rail-more).
+- `src/document/where-shown.ts`: the pick's outline selectors are kept per job and pick.
+- `src/document/schedule.ts`, `src/document/excel-import.ts`: a typed Location turned automatic does not count as an update; "Nothing changed" when nothing did.

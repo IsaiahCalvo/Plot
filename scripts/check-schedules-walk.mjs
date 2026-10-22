@@ -211,6 +211,77 @@ for (const id of ["N1", "D1"]) {
   await wait(500);
 }
 
+// 10. End mode (Excel): End, then an arrow jumps to the data's edge; "End Mode" shows while it is on.
+{
+  await openSchedule("camera");
+  const active = () => page.evaluate((G) => { const td = document.querySelector(`${G} tbody td.highlight-selected`); return td ? `${td.dataset.x},${td.dataset.y}` : ""; }, G);
+  const rows = await page.$$eval(`${G} tbody tr`, (t) => t.length);
+  await cell(3, 2).click();
+  await wait(200);
+  await page.keyboard.press("End");
+  check("End shows End Mode", (await page.locator(".sc-end-mode").textContent().catch(() => "")) === "End Mode", "");
+  await page.keyboard.press("ArrowDown");
+  await wait(200);
+  check("End then Down jumps to the last row", (await active()) === `3,${rows - 1}`, await active());
+  check("End Mode goes off after the arrow", (await page.locator(".sc-end-mode").count()) === 0, "");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Home");
+  await wait(200);
+  const cols = await page.$$eval(`${G} thead td[data-x]`, (t) => t.length);
+  check("End then Home goes to the last cell", (await active()) === `${cols - 1},${rows - 1}`, await active());
+}
+
+// 11. List cells: typed words go in on Enter; Cable picks from the Cable Types.
+{
+  const heads = await page.$$eval(`${G} thead td[data-x]`, (t) => t.map((x) => x.textContent.trim()));
+  const tx = heads.indexOf("Typical");
+  const cx = heads.indexOf("Cable");
+  await cell(tx, 1).click();
+  await wait(200);
+  await page.keyboard.type("n1");
+  await page.keyboard.press("Enter");
+  await wait(800);
+  check("typed n1 in Typical goes in as N1", (await text(tx, 1)) === "N1", await text(tx, 1));
+  await page.keyboard.press("Control+z");
+  await wait(500);
+  await cell(cx, 1).click();
+  await wait(200);
+  await page.keyboard.type("zz9");
+  await page.keyboard.press("Enter");
+  await wait(500);
+  check("a code not in Cable Types is refused and the cell stays open", await page.evaluate((G) => Boolean(document.querySelector(`${G} tbody td.editor`)), G), "");
+  await page.keyboard.press("Escape");
+  await wait(300);
+  check("Esc puts the Cable back", (await text(cx, 1)) === "A1", await text(cx, 1));
+  await cell(cx, 1).click();
+  await page.keyboard.press("Alt+ArrowDown");
+  await wait(300);
+  const items = await page.$$eval(".jdropdown-container .jdropdown-item", (t) => t.filter((e) => e.offsetParent).map((e) => e.textContent.trim()));
+  check("Cable's list is the Cable Types codes", items[0] === "Same as its Typical" && items.includes("A1") && items.includes("TBD"), items.slice(0, 4));
+  await page.keyboard.press("Escape");
+  await wait(200);
+}
+
+// 12. A typed cell shows in the next frame; the Project's step follows.
+{
+  await cell(6, 3).click();
+  await wait(200);
+  await page.keyboard.type("Hall");
+  await page.evaluate(() => {
+    window.__first = 0;
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") requestAnimationFrame(() => { window.__first = Math.round(performance.now() - e.timeStamp); });
+    }, { capture: true, once: true });
+  });
+  await page.keyboard.press("Enter");
+  await wait(800);
+  const first = await page.evaluate(() => window.__first);
+  check(`typed cell paints in the next frame (${first} ms)`, first > 0 && first < 100, first);
+  check("and the edit is kept", (await text(6, 3)) === "Hall", await text(6, 3));
+  await page.keyboard.press("Control+z");
+  await wait(500);
+}
+
 check("no page errors", errors.length === 0, errors);
 const bad = results.filter((ok) => !ok).length;
 console.log(`\n${results.length - bad}/${results.length} ok`);
