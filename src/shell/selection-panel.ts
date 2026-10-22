@@ -702,6 +702,7 @@ function commitByKey(field: PanelField, step: number | null): void {
     return;
   }
   if (step === null) {
+    if (stayInWindow(field)) return;
     if (field.isConnected) field.blur();
     else document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
     return;
@@ -731,12 +732,35 @@ function onFieldKey(event: KeyboardEvent): void {
     event.stopPropagation();
     commitByKey(field, event.shiftKey ? -1 : 1);
   } else if (event.key === "Escape") {
+    // In a window (Project settings) an Esc with nothing to cancel is the
+    // window's own: it shuts, as Esc shuts every dialog.
+    const was = field.dataset.ppWas ?? "";
+    if (field.closest(MODAL) && field.value === was && !refusals.has(field)) return;
     event.preventDefault();
     event.stopPropagation();
-    field.value = field.dataset.ppWas ?? "";
+    field.value = was;
     field.dataset.ppSent = field.value;
-    field.blur();
+    refusals.get(field)?.();
+    if (!stayInWindow(field)) field.blur();
   }
+}
+
+const MODAL = '[aria-modal="true"]';
+
+/**
+ * Enter or Esc in a window's field keeps the focus in that field, text
+ * picked. A blur there has nowhere to go: the focus fell to the page and the
+ * window's focus trap then threw it on the window's first field, so the next
+ * keys typed into Project name. Returns false outside a window.
+ */
+function stayInWindow(field: PanelField): boolean {
+  const name = field.dataset.ppEdit;
+  if (!field.closest(MODAL) && !(name && !field.isConnected)) return false;
+  const again = field.isConnected ? field : document.querySelector<PanelField>(`${MODAL} [data-pp-edit="${CSS.escape(name ?? "")}"]`);
+  if (!again || !again.closest(MODAL)) return false;
+  again.focus({ preventScroll: true });
+  again.select();
+  return true;
 }
 
 /**
