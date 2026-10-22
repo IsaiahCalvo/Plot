@@ -19,6 +19,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
 import { caretAtX, cellsReplaced, copyBlock, fillEdits, moveEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
+import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -119,6 +120,17 @@ function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
 }
 
 /**
+ * The Cable column is a reference to the Cable Types table, so it picks from
+ * that table's codes, as Excel's list-validated cells pick from a range
+ * (Microsoft, "Apply data validation to cells"). It leads with "Same as its
+ * Typical" (the cable the Typical gives), and ends with no cable and TBD.
+ * Two or more cables ("L, D1", "(2)E1") are typed in the right panel's Cable.
+ */
+function cablePicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
+  return [{ id: "default", name: "Same as its Typical" }, ...(view.cableSource ?? []).map((code) => ({ id: code, name: code })), { id: NONE_TEXT, name: NONE_TEXT }, { id: TBD_TEXT, name: TBD_TEXT }];
+}
+
+/**
  * A column of fixed answers opens a pick list, as Excel's validated cells do
  * (2026-10-21: the Termination Schedule's Position, the Access and AV
  * schedules' Typical, a door's Termination Enclosure took any typing and only
@@ -128,12 +140,42 @@ function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
  */
 type ColumnPick = { readonly list: readonly jspreadsheet.DropdownSourceItem[]; readonly byRow?: ReadonlyMap<string, readonly string[]>; readonly raw: boolean };
 
+/**
+ * A typed cell is committed just after the frame that shows it: the cell and
+ * the moved pick paint at once, as Excel's do, and the Project's own step
+ * (every schedule Sheet, the plan, the panel: 100 ms and more) follows. Any
+ * key or press first commits what waits, so Ctrl+Z, a second Enter or a click
+ * always lands after the edit it follows.
+ */
+let pendingCommit: (() => void) | null = null;
+
+function flushCommit(): void {
+  const run = pendingCommit;
+  pendingCommit = null;
+  run?.();
+}
+
+function commitAfterPaint(run: () => void): void {
+  flushCommit();
+  pendingCommit = run;
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (!marks.__plotGridCommitFlush) {
+    marks.__plotGridCommitFlush = true;
+    window.addEventListener("keydown", flushCommit, true);
+    window.addEventListener("pointerdown", flushCommit, true);
+  }
+  window.requestAnimationFrame(() => window.setTimeout(flushCommit, 0));
+  // A hidden tab paints no frame: the step still lands.
+  window.setTimeout(flushCommit, 150);
+}
+
 function pickOf(view: GridView, index: number, types: readonly jspreadsheet.DropdownSourceItem[]): ColumnPick | null {
   const column = view.columns[index];
   const how = view.setEdits?.[index];
   if (!column || column.readOnly) return null;
   if (column.key === "type" && types.length > 0) return { list: types, raw: false };
   if (column.key === "typical" || (how?.kind === "link" && how.field === "typical")) return { list: typicalPicks(view), raw: true };
+  if (view.cableSource && (column.key === "cable" || (how?.kind === "link" && how.field === "cable"))) return { list: cablePicks(view), raw: true };
   if (how?.kind === "field" && how.field === "panel" && view.panelTags?.length) return { list: view.panelTags.map((tag) => ({ id: tag, name: tag })), raw: true };
   if (how?.kind === "panelPort" && how.field === "board" && view.boardsByRow) {
     const letters = [...new Set([...view.boardsByRow.values()].flat())].sort();
@@ -649,8 +691,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       });
       if (edits.length < changes.length) window.setTimeout(() => sync(target, target.view), 0);
       // Let the grid finish the key that made the change (Enter still moves
-      // down) before Plot commits and repaints.
-      window.setTimeout(() => target.handlers.onEdits(target.kind, edits), 0);
+      // down) and show it, then Plot commits and repaints.
+      commitAfterPaint(() => target.handlers.onEdits(target.kind, edits));
     },
     onsort: (_sheet, col, dir) => {
       if (!state) {
@@ -903,6 +945,42 @@ function stopKey(event: KeyboardEvent): void {
   event.stopImmediatePropagation();
 }
 
+/**
+ * Words typed into a list cell, then Enter or Tab: the entry the words name
+ * goes in and the pick moves on, as in a list-validated cell in Excel. Words
+ * that name no entry are refused and the cell stays open (Excel's Stop alert:
+ * "This value doesn't match the data validation restrictions defined for
+ * this cell"; Microsoft, "Apply data validation to cells"). Left to the
+ * list, Enter wrote whatever line it had under its cursor, often a blank.
+ */
+function typedInList(state: Live, editing: HTMLTableCellElement, event: KeyboardEvent): boolean {
+  const header = editing.querySelector<HTMLInputElement>(".jdropdown-header");
+  const typed = header?.value.trim() ?? "";
+  const x = Number(editing.dataset.x), y = Number(editing.dataset.y);
+  const pick = pickOf(state.view, x, state.types);
+  if (!header || !typed || !pick) return false;
+  const want = typed.toUpperCase();
+  const item = pick.list.find((one) => typeof one === "object" && (String(one.id).toUpperCase() === want || String(one.name).toUpperCase() === want));
+  stopKey(event);
+  if (!item || typeof item !== "object") {
+    state.handlers.onError?.(`${typed} is not on the ${state.view.columns[x]?.title ?? ""} list. Alt+Down shows the list.`);
+    header.select();
+    return true;
+  }
+  state.sheet.closeEditor(editing, false);
+  const value = String(item.id);
+  const rowId = state.ids[y];
+  const column = state.view.columns[x];
+  if (rowId && column && value !== String(state.sheet.getValueFromCoords(x, y) ?? "")) {
+    state.handlers.onEdits(state.kind, [{ deviceId: rowId, key: column.key, value }]);
+  }
+  const step = event.key === "Tab" ? [event.shiftKey ? -1 : 1, 0] : [0, event.shiftKey ? -1 : 1];
+  const nx = Math.min(state.view.columns.length - 1, Math.max(0, x + step[0]!)), ny = Math.min(state.ids.length - 1, Math.max(0, y + step[1]!));
+  place(state, { x1: nx, y1: ny, x2: nx, y2: ny }, null);
+  focusSinkSoon();
+  return true;
+}
+
 const ARROWS: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 /**
@@ -930,6 +1008,7 @@ function onExcelKey(event: KeyboardEvent): void {
       focusSinkSoon();
       return;
     }
+    if (plain && (event.key === "Enter" || event.key === "Tab") && !range && typedInList(state, editing, event)) return;
     if (plain && (event.key === "Enter" || event.key === "Tab") && range && box) {
       const at = activeCell(state) ?? { x: box.x1, y: box.y1 };
       stopKey(event);

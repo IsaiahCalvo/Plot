@@ -75,6 +75,8 @@ export type GridView = {
   readonly overridden?: ReadonlySet<string>;
   /** The Typical column's picks: every code, then TBD and blank. */
   readonly typicalSource?: readonly string[];
+  /** The Cable column's picks: the Project's Cable Types codes, in that table's order. */
+  readonly cableSource?: readonly string[];
   /** A schedule read off the model: what typing in each column changes, by column. */
   readonly setEdits?: readonly (SetCellEdit | undefined)[];
   /** And which Device and cable run each row writes to, by row id. */
@@ -243,9 +245,10 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     // codes for a Typical column, the board letters for a Position.
     const typicalSource = grid.setEdits.some((how) => how?.kind === "link" && how.field === "typical") ? typicalSourceOf(shown) : undefined;
     const boardsByRow = grid.setEdits.some((how) => how?.kind === "panelPort" && how.field === "board") ? boardsOf(document, grid.targets) : undefined;
+    const cableSource = grid.setEdits.some((how) => how?.kind === "link" && how.field === "cable") ? shown.cableTypes.map((type) => type.code) : undefined;
     // A door no board takes (an intercom that is its own controller) has no Position or Port to pick.
     const locked = boardsByRow ? lockBoardless(grid, boardsByRow) : grid.locked;
-    return { kind, ...grid, locked, ...(panelTags ? { panelTags } : {}), ...(typicalSource ? { typicalSource } : {}), ...(boardsByRow ? { boardsByRow } : {}) };
+    return { kind, ...grid, locked, ...(panelTags ? { panelTags } : {}), ...(typicalSource ? { typicalSource } : {}), ...(cableSource ? { cableSource } : {}), ...(boardsByRow ? { boardsByRow } : {}) };
   }
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
@@ -266,6 +269,7 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     autoLocation,
     overridden,
     typicalSource,
+    cableSource: shown.cableTypes.map((type) => type.code),
   };
 }
 
