@@ -1,3 +1,4 @@
+import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { syncFramePick } from "./sheet/frame-pick.ts";
@@ -677,6 +678,52 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
 
 function closeChromeMenus(): void {
   state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+}
+
+function chromeMenuOpen(): boolean {
+  const open = state.chrome;
+  return open.file || open.sheets || open.layers || open.draw || open.notes || open.schedules || Boolean(open.more);
+}
+
+/**
+ * The File menu shuts the way desktop menus and Radix's DropdownMenu (modal by
+ * default) do. Picking an item shuts it: "Project settings…" and "Save now"
+ * left it open behind the window. A press on the paper only shuts it: the
+ * desk's own press handlers stop the event, so the menu stayed open over the
+ * plan, and a press that picked a shape under the menu was a surprise.
+ */
+function bindMenuDismiss(): void {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotMenuDismiss) return;
+  marks.__plotMenuDismiss = true;
+  window.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>(".file-popover [role='menuitem']") : null;
+    if (!item || !state.chrome.file) return;
+    closeChromeMenus();
+    // Shut now, in the DOM too, so the item's own handlers see it shut (About, Keyboard shortcuts).
+    item.closest<HTMLElement>(".file-popover")?.setAttribute("hidden", "");
+    document.querySelector("[data-rail-file]")?.setAttribute("aria-expanded", "false");
+    // Then paint it shut, so the next paint knows it is shut.
+    window.setTimeout(() => render(), 0);
+  }, true);
+  let swallowClick = false;
+  window.addEventListener("pointerdown", (event) => {
+    swallowClick = false;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || !chromeMenuOpen() || event.button !== 0) return;
+    if (!target.closest(".desk-stack") || target.closest(`.tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk], .dialog-backdrop, ${CHROME_SURFACES}`)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    swallowClick = true;
+    closeChromeMenus();
+    render();
+  }, true);
+  window.addEventListener("click", (event) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 }
 
 function statusCopy(message: string, kind: "ok" | "error"): string {
@@ -5628,9 +5675,12 @@ let spacePanned = false;
  * Held with a drag, it is still the desk's pan, so a tap is a short press with
  * no pointer down in between.
  */
+/** Space presses a focused button, box or menu item, as in every desktop app; it is the command key only on the paper. */
+const PRESSABLE = "button, a[href], summary, select, input, [role='button'], [role^='menuitem'], [role='checkbox'], [role='switch'], [role='radio'], [role='tab'], [role='option']";
+
 function bindSpaceTap(): void {
   window.addEventListener("keydown", (event) => {
-    if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) {
+    if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target) || (event.target instanceof Element && event.target.closest(PRESSABLE))) {
       return;
     }
     event.preventDefault();
@@ -5698,6 +5748,7 @@ function bindGlobalKeys(): void {
     }
   });
   bindSpaceTap();
+  bindMenuDismiss();
   bindDrawRepeat();
   window.addEventListener("resize", () => {
     applyChromeState();

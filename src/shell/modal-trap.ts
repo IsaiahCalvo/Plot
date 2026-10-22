@@ -1,4 +1,5 @@
 import { createFocusTrap, type FocusTrap } from "focus-trap";
+import { recentMenuSpot, returnSpot, spotElement } from "./menu-keys.ts";
 
 /**
  * Every dialog that says `aria-modal="true"` keeps the keyboard inside it,
@@ -22,7 +23,8 @@ const traps = new Map<HTMLElement, FocusTrap>();
 
 function focusIsLost(): boolean {
   const active = document.activeElement;
-  return !active || active === document.body || !active.isConnected;
+  // A field in a window that was just hidden still holds the focus until the browser lets go.
+  return !active || active === document.body || !active.isConnected || active.getClientRects().length === 0;
 }
 
 /** On the page and drawn: a dialog kept in the DOM but `hidden` traps nothing. */
@@ -72,6 +74,11 @@ function trap(modal: HTMLElement): void {
     // The fallback when a dialog has nothing to tab to yet (a busy one).
     modal.setAttribute("tabindex", "-1");
   }
+  // A dialog opened from a menu item goes back to the menu's button: the item is gone with its menu.
+  const fromMenu = recentMenuSpot();
+  const home = fromMenu ?? returnSpot(document.activeElement);
+  // Reached from the keyboard or a menu: the paint that shuts the dialog hands the keys to the desk, but he goes back where he was.
+  const byKeys = fromMenu !== null || (document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"));
   const focusTrap = createFocusTrap(modal, {
     // The dialog decides its first field; take focus only when nothing inside has it.
     initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
@@ -85,8 +92,11 @@ function trap(modal: HTMLElement): void {
     allowOutsideClick: true,
     returnFocusOnDeactivate: true,
     // A repaint swaps a dialog for its copy: the copy keeps focus, nothing returns.
-    setReturnFocus: (previous) =>
-      focusIsLost() && !document.querySelector(MODAL) && previous instanceof HTMLElement && previous.isConnected ? previous : false,
+    setReturnFocus: (previous) => {
+      const toDesk = byKeys && document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-desk]");
+      if (!(focusIsLost() || toDesk) || document.querySelector(MODAL)) return false;
+      return spotElement(home) ?? (previous instanceof HTMLElement && previous.isConnected ? previous : false);
+    },
     tabbableOptions: { displayCheck: "full" },
   });
   traps.set(modal, focusTrap);
