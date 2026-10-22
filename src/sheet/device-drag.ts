@@ -219,7 +219,8 @@ export function bindDeviceDrag(input: {
     if (event.button !== 0 || event.shiftKey || !input.enabled()) {
       return;
     }
-    const hit = event.target instanceof Element ? event.target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
+    const padTag = tagUnderPad(event);
+    const hit = padTag ? padTag.closest<HTMLElement>(".device-mark[data-device-id]") : event.target instanceof Element ? event.target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
     // Under a Shape drawn over it, the Device is still the one that drags.
     const under = hit ? null : event.target instanceof Element && event.target.closest("[data-handle], [data-resize-handle], [data-cone-handle], [data-text-shape]") ? null : devicesAt(event.clientX, event.clientY)[0];
     const id = hit?.dataset.deviceId ?? under;
@@ -236,7 +237,7 @@ export function bindDeviceDrag(input: {
       attach();
       return;
     }
-    const tag = hit && input.onMoveTag && event.target instanceof Element ? event.target.closest<HTMLElement>(".device-label") : null;
+    const tag = padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && event.target instanceof Element ? event.target.closest<HTMLElement>(".device-label") : null;
     if (tag) {
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [id], live: false, tag };
       attach();
@@ -276,4 +277,19 @@ function paintTag(label: HTMLElement, dxIn: number, dyIn: number): void {
 function swallowClick(event: MouseEvent): void {
   event.preventDefault();
   event.stopPropagation();
+}
+
+/**
+ * A press on a grip's invisible pad, off the grip itself, that lands on a Device's tag.
+ * A small Device's pads reach over its tag; the tag still drags, as AutoCAD text keeps
+ * its own grip (interaction-rules: grips never take over a label). The drawn grip wins
+ * a direct hit, since it paints over its pad.
+ */
+export function tagUnderPad(event: PointerEvent): HTMLElement | null {
+  if (!(event.target instanceof Element) || !event.target.matches(".handle-pad")) return null;
+  for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
+    const tag = node.closest<HTMLElement>(".device-label");
+    if (tag?.closest(".device-mark[data-device-id]")) return tag;
+  }
+  return null;
 }

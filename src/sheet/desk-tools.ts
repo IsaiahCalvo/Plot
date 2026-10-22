@@ -4,6 +4,7 @@ import {
   nudgeDelta,
   rotationDeg,
 } from "../document/drawing-geometry.ts";
+import { tagUnderPad } from "./device-drag.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -445,7 +446,7 @@ export function bindUnderlay(input: {
     const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
     const deviceId = handle?.getAttribute("data-device-id");
     const corner = handle?.getAttribute("data-resize-handle");
-    if (!handle || !deviceId || !corner || event.button !== 0) {
+    if (!handle || !deviceId || !corner || event.button !== 0 || tagUnderPad(event)) {
       return false;
     }
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
