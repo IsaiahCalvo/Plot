@@ -29,7 +29,7 @@ import type { OpenScheduleKind } from "./schedule.ts";
 
 /** Where a link or a double-click takes him. */
 export type PageGo =
-  | { readonly kind: "pane"; readonly pane: "closets" | "typicals" | "sheets" | "stencil" }
+  | { readonly kind: "pane"; readonly pane: "closets" | "typicals" | "sheets" | "stencil"; readonly part?: "cables" }
   | { readonly kind: "sheet"; readonly sheetId: string }
   | { readonly kind: "closet"; readonly key: string }
   | { readonly kind: "typical"; readonly id: string }
@@ -133,7 +133,7 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
     const shown = legendRows(doc).filter((row) => !row.hidden).length;
     return made(recipe, "Plot lists what the set uses.", [
       { label: "Symbols", words: plural(shown, "kind"), go: { kind: "field", field: "front-legend" } },
-      { label: "Cables", words: plural(doc.cableTypes.length, "cable type"), go: { kind: "pane", pane: "typicals" } },
+      { label: "Cables", words: plural(doc.cableTypes.length, "cable type"), go: { kind: "pane", pane: "typicals", part: "cables" } },
       { label: "Typicals", words: plural(doc.typicals.length, "Typical"), go: { kind: "pane", pane: "typicals" } },
     ], "Double-click a symbol to find its row below.");
   }

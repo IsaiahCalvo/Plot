@@ -41,16 +41,12 @@
   border-color: var(--accent);
 }
 
-.layer-row.is-dragging {
-  opacity: 0.4;
-}
-
-.layer-row.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-
-.layer-row.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+.layer-row.is-lifted {
+  position: relative;
+  z-index: 2;
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  cursor: grabbing;
 }
 
 .layer-pill {

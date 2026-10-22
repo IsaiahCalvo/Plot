@@ -153,7 +153,8 @@ export function bindSheetDrag(): void {
   window.addEventListener("keydown", (event) => {
     if (live && event.key === "Escape") {
       event.preventDefault();
-      event.stopPropagation();
+      // Immediate: the chrome's Esc on the same window would also shut the pane under the drag.
+      event.stopImmediatePropagation();
       finish(false);
     }
   }, true);

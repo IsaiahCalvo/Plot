@@ -30,9 +30,13 @@ type Kind = {
   readonly row: string;
   readonly key: (row: HTMLElement) => string;
   readonly move: (rows: readonly HTMLElement[], from: number, to: number) => void;
+  /** A press on one of these, inside the grip, is its own button and starts no drag. */
+  readonly skip?: string;
+  /** Whether the list may change now; the panel's own edit check when left out. */
+  readonly canEdit?: () => boolean;
 };
 
-const KINDS: readonly Kind[] = [
+const KINDS: Kind[] = [
   {
     grip: "[data-legend-grip]",
     row: "[data-front-legend-row]",
@@ -52,10 +56,17 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
+/** Another list that moves the same way (the Layers pane's rows): one call per list, at its bind. */
+export function addRowDragKind(kind: Kind): void {
+  if (!KINDS.some((have) => have.grip === kind.grip)) KINDS.push(kind);
+  bindLegendRowDrag();
+}
+
 function kindOf(target: EventTarget | null): { kind: Kind; grip: HTMLElement } | null {
   if (!(target instanceof Element)) return null;
   for (const kind of KINDS) {
     const grip = target.closest<HTMLElement>(kind.grip);
+    if (grip && kind.skip && target.closest(kind.skip)) return null;
     if (grip) return { kind, grip };
   }
   return null;
@@ -178,13 +189,29 @@ function follow(d: Drag): void {
 function end(event: PointerEvent): void {
   const d = drag;
   if (!d || event.pointerId !== d.pointerId) return;
+  settle(d, event.type === "pointerup");
+}
+
+/**
+ * Esc while a row is lifted puts it back home and ends the drag, as the Sheets
+ * pane's drag does (sheet-drag.ts); the window or pane around it stays open.
+ * rail-more.ts and this file's own key listener call it before anything closes.
+ */
+export function cancelRowDrag(): boolean {
+  const d = drag;
+  if (!d?.lifted) return false;
+  settle(d, false);
+  return true;
+}
+
+function settle(d: Drag, drop: boolean): void {
   drag = null;
   if (d.frame) cancelAnimationFrame(d.frame);
   window.removeEventListener("pointermove", onMove, true);
   window.removeEventListener("pointerup", end, true);
   window.removeEventListener("pointercancel", end, true);
   if (!d.lifted) return;
-  const keep = event.type === "pointerup" && d.to !== d.from && d.kind.key(d.row) !== "";
+  const keep = drop && d.to !== d.from && d.kind.key(d.row) !== "";
   // The lifted row settles into its slot (or back home on a cancel), then the step lands.
   const to = keep ? d.to : d.from;
   if (!keep) {
@@ -212,8 +239,9 @@ function end(event: PointerEvent): void {
 }
 
 function onDown(event: PointerEvent): void {
-  if (event.button !== 0 || !canEdit()) return;
+  if (event.button !== 0) return;
   const hit = kindOf(event.target);
+  if (!hit || !(hit.kind.canEdit ?? canEdit)()) return;
   const grip = hit?.grip;
   const row = grip?.closest<HTMLElement>(hit!.kind.row);
   const list = row?.parentElement;
@@ -267,7 +295,7 @@ function scrollBox(from: HTMLElement): HTMLElement | null {
 function onKey(event: KeyboardEvent): void {
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   const hit = kindOf(event.target);
-  if (!hit || !canEdit()) return;
+  if (!hit || hit.kind.skip || !(hit.kind.canEdit ?? canEdit)()) return;
   event.preventDefault();
   const rows = [...(hit.grip.closest(hit.kind.row)?.parentElement?.querySelectorAll<HTMLElement>(`:scope > ${hit.kind.row}`) ?? [])];
   const at = Number(hit.grip.dataset.at);
@@ -283,4 +311,9 @@ export function bindLegendRowDrag(): void {
   bound = true;
   document.addEventListener("pointerdown", onDown, true);
   document.addEventListener("keydown", onKey, true);
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !cancelRowDrag()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
 }

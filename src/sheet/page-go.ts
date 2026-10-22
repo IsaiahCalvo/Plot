@@ -2,13 +2,14 @@ import type { PlotDocument } from "../document/model.ts";
 import { drawingNumber, findSheet, type Sheet } from "../document/sheet.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isOpenScheduleKind } from "../document/schedule.ts";
+import { applyChromeState } from "../shell/bind-chrome.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
-import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pageGo } from "../shell/page-card.ts";
 import { openMore, openRailWindow } from "../shell/rail-more.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { pickScheduleRow } from "./schedule-grid.ts";
+import { typicalsPaneState } from "./typicals-pane.ts";
 import { showTitleField } from "./print-ui.ts";
 
 /**
@@ -114,12 +115,33 @@ function openDevice(id: string, context: Context): void {
   panelAction.peek()?.({ type: "selectItems", sheetId, items: [{ kind: "device", id }] }, `${device.name} on ${drawingNumber(sheetId)}`);
 }
 
+/**
+ * Open a left pane the way its rail button does: only the pane is built, not
+ * the whole app (a full paint here flashed the paper). On the Typicals pane the
+ * list shows, not an open Typical; "37 cable types" unfolds the Cable Types and
+ * brings them into view.
+ */
+function openPane(pane: "closets" | "typicals" | "sheets" | "stencil", part?: "cables"): void {
+  if (pane === "typicals") {
+    typicalsPaneState.openId = null;
+    if (part === "cables") typicalsPaneState.cablesOpen = true;
+  }
+  openLeftPanel(pane);
+  applyChromeState();
+  if (part !== "cables") return;
+  requestAnimationFrame(() => {
+    const fold = document.querySelector<HTMLDetailsElement>('[data-ty-fold="cables"]');
+    if (!fold) return;
+    fold.open = true;
+    fold.scrollIntoView({ block: "start" });
+  });
+}
+
 /** Where a card link or a double-click on a generated page takes him. */
 export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Context): void {
   switch (go.kind) {
     case "pane":
-      openLeftPanel(go.pane);
-      repaintApp.peek()?.();
+      openPane(go.pane, go.part);
       return;
     case "sheet":
       openSheetTab(go.sheetId);

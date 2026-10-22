@@ -5,6 +5,7 @@ import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { icon } from "../shell/icons.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
+import { addRowDragKind } from "../shell/legend-row-drag.ts";
 import { layerFocus } from "./layer-move.ts";
 import { editDesk } from "./edit-command.ts";
 import { openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
@@ -75,7 +76,7 @@ function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], pick
     ? `<button type="button" class="row-toggle layer-toggle" data-layer-view-hide="${escapeAttr(layer.id)}" aria-pressed="${viewHidden}" aria-label="${escapeAttr(viewLabel)}" title="${escapeAttr(viewLabel)}">${icon(viewHidden ? "viewEyeOff" : "viewEye", 14)}</button>`
     : "";
   return `
-    <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${focus}" role="listitem" draggable="true" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
+    <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${focus}" role="listitem" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
       <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Color of ${escapeAttr(layer.name)}" title="Color"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
       <span class="layer-name">${escapeAttr(layer.name)}</span>
       ${viewToggle}
@@ -117,7 +118,6 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
   why.className = "layer-name-why";
   why.id = `layer-why-${layerId}`;
   why.setAttribute("role", "alert");
-  row.draggable = false;
   name.replaceWith(field);
   field.focus();
   field.select();
@@ -133,8 +133,10 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
     done = true;
     quiet();
     const next = field.value.trim();
+    const hadFocus = document.activeElement === field;
     field.replaceWith(name);
-    row.draggable = true;
+    // Esc, or Enter on the same name, left the keyboard on the page body: the desk keys stopped.
+    if (hadFocus) document.querySelector<HTMLElement>(".desk[data-desk]")?.focus({ preventScroll: true });
     if (keep && next && next !== name.textContent) onRename(layerId, next);
   };
   field.addEventListener("input", () => {
@@ -163,47 +165,24 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
   field.addEventListener("blur", () => finish(true));
 }
 
-let dragged: string | null = null;
-
-function clearDrop(list: Element): void {
-  list.querySelectorAll(".drop-before, .drop-after, .is-dragging").forEach((node) => node.classList.remove("drop-before", "drop-after", "is-dragging"));
-}
-
-/** Rayon's tree rows drag up and down the list; the line shows where it lands. */
-function bindReorder(list: HTMLElement): void {
-  list.addEventListener("dragstart", (event) => {
-    const row = event.target instanceof Element ? event.target.closest<HTMLElement>(".layer-row") : null;
-    if (!row?.dataset.layerId) return;
-    dragged = row.dataset.layerId;
-    row.classList.add("is-dragging");
-    event.dataTransfer?.setData("text/plain", dragged);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-  });
-  list.addEventListener("dragover", (event) => {
-    const row = event.target instanceof Element ? event.target.closest<HTMLElement>(".layer-row") : null;
-    if (!dragged || !row) return;
-    event.preventDefault();
-    const box = row.getBoundingClientRect();
-    const after = event.clientY > box.top + box.height / 2;
-    list.querySelectorAll(".drop-before, .drop-after").forEach((node) => node.classList.remove("drop-before", "drop-after"));
-    if (row.dataset.layerId !== dragged) row.classList.add(after ? "drop-after" : "drop-before");
-  });
-  list.addEventListener("drop", (event) => {
-    const row = event.target instanceof Element ? event.target.closest<HTMLElement>(".layer-row") : null;
-    const moving = dragged;
-    dragged = null;
-    clearDrop(list);
-    if (!moving || !row?.dataset.layerId || row.dataset.layerId === moving) return;
-    event.preventDefault();
-    const box = row.getBoundingClientRect();
-    const after = event.clientY > box.top + box.height / 2;
-    const order = [...list.querySelectorAll<HTMLElement>(".layer-row")].map((node) => node.dataset.layerId).filter((id) => id !== moving);
-    const at = order.indexOf(row.dataset.layerId) + (after ? 1 : 0);
-    runLayer({ type: "moveLayer", layerId: moving, toIndex: at }, "Layer moved");
-  });
-  list.addEventListener("dragend", () => {
-    dragged = null;
-    clearDrop(list);
+/**
+ * Layer rows drag up and down the list the way Survey's lists move (its
+ * reorder/SortableRearrangeList.jsx), the same as the Legend rows: the row
+ * lifts once the pointer has gone 6 px and the others slide out of its way
+ * (legend-row-drag.ts). It used to be the browser's own drag and drop, a
+ * see-through copy of the row and a line. A press on the row's buttons, or in
+ * its rename field, starts no drag.
+ */
+function bindReorder(): void {
+  addRowDragKind({
+    grip: "[data-layers] > .layer-row[data-layer-id]",
+    row: ".layer-row[data-layer-id]",
+    skip: "button, input",
+    key: (row) => row.dataset.layerId ?? "",
+    move: (rows, from, to) => {
+      const layerId = rows[from]?.dataset.layerId;
+      if (layerId) runLayer({ type: "moveLayer", layerId, toIndex: to }, "Layer moved");
+    },
   });
 }
 
@@ -279,8 +258,7 @@ export function bindLayersPanel(input: {
     renameNext.id = id;
     if (!runLayer({ type: "addLayer", id }, "Added a Layer")) renameNext.id = null;
   }));
-  const list = input.root.querySelector<HTMLElement>("[data-layers]");
-  if (list) bindReorder(list);
+  bindReorder();
   const fresh = renameNext.id ? input.root.querySelector<HTMLElement>(`.layer-row[data-layer-id="${renameNext.id}"]`) : null;
   if (fresh) {
     renameNext.id = null;

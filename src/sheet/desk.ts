@@ -1181,7 +1181,10 @@ export function bindDesk(input: {
   };
 
   /** The desk size the paper and its margin were last laid out for. */
-  let sizedFor = { width: desk.clientWidth, height: desk.clientHeight };
+  // Taken when the camera starts, not here: read here, before presize, it laid
+  // the new desk out at the old zoom and presize threw that layout away, 15 to
+  // 25 ms a Sheet switch on a Wall Layout (control check 2026-10-22).
+  let sizedFor = { width: 0, height: 0 };
   /** §7.3 — the graphite margin is part of the scrollable content. */
   const sizePaper = (zoom: number): void => {
     // Only on a change: a custom property written on the desk, even to the
@@ -1748,6 +1751,7 @@ export function bindDesk(input: {
       return;
     }
     lastDeskSize = { width: desk.clientWidth, height: desk.clientHeight };
+    sizedFor = lastDeskSize;
     started = true;
     if (railMount) {
       bars = bindScrollbars({ desk, mount: railMount, content: deskSpace });

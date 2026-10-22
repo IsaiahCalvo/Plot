@@ -49,6 +49,9 @@ function showError(field: HTMLElement, why: string): void {
   }, { once: true });
 }
 
+/** The field Tab or Shift+Tab is moving to, by its key, so the repaint after the commit keeps it there. */
+let tabbedTo: string | undefined;
+
 function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void {
   const value = field instanceof HTMLInputElement ? field.value : null;
   const key = field.dataset.clKey;
@@ -57,8 +60,13 @@ function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void 
   // is no second undo step (bughunt 5).
   const was = field.dataset.was;
   if (value !== null) field.dataset.was = value;
+  const ahead = tabbedTo;
+  tabbedTo = undefined;
   const refused = send(action, done);
-  if (!refused) return;
+  if (!refused) {
+    if (ahead) keepAhead(ahead, 3);
+    return;
+  }
   if (was === undefined) delete field.dataset.was;
   else field.dataset.was = was;
   // The repaint rebuilt the pane: put his text back and say why there.
@@ -66,6 +74,18 @@ function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void 
   if (again instanceof HTMLInputElement && value !== null) again.value = value;
   showError(again, refused);
   again.focus();
+}
+
+/** The repaint lands a frame or two later; each time focus left the pane, hand it back to that field. */
+function keepAhead(key: string, frames: number): void {
+  if (!document.activeElement?.closest("[data-closets-pane]")) {
+    const next = document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`);
+    if (next) {
+      next.focus({ preventScroll: true });
+      if (next instanceof HTMLInputElement) next.select();
+    }
+  }
+  if (frames > 0) requestAnimationFrame(() => keepAhead(key, frames - 1));
 }
 
 function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: ClosetAction; done: string } | null {
@@ -196,6 +216,25 @@ export function bindClosetsPanel(): void {
   document.addEventListener("click", onClick);
   document.addEventListener("keydown", (event) => {
     const field = event.target;
+    // Tab and Shift+Tab move field to field, as the right panel and Excel do. The
+    // commit repaints the pane and used to drop the keyboard on the desk.
+    if (event.key === "Tab" && !event.altKey && !event.ctrlKey && (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && field.dataset.clKey && field.closest("[data-closets-pane]")) {
+      const fields = [...document.querySelectorAll<HTMLElement>("[data-closets-pane] [data-cl-key]")].filter((el) => !(el as HTMLInputElement).disabled && el.getClientRects().length > 0);
+      const at = fields.indexOf(field);
+      const next = fields[at + (event.shiftKey ? -1 : 1)];
+      if (at < 0 || !next?.dataset.clKey) return;
+      event.preventDefault();
+      tabbedTo = next.dataset.clKey;
+      const changed = field instanceof HTMLInputElement && field.type !== "checkbox" && field.value !== (field.dataset.was ?? field.value);
+      const key = tabbedTo;
+      if (changed) field.dispatchEvent(new Event("change", { bubbles: true }));
+      tabbedTo = undefined;
+      const now = document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`);
+      now?.focus({ preventScroll: false });
+      if (now instanceof HTMLInputElement) now.select();
+      keepAhead(key, 3);
+      return;
+    }
     if (event.key === "Enter" && field instanceof HTMLInputElement && field.closest("[data-closets-pane]") && field.type !== "checkbox") {
       event.preventDefault();
       field.dispatchEvent(new Event("change", { bubbles: true }));

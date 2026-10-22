@@ -1,4 +1,5 @@
 import { icon } from "./icons.ts";
+import { cancelRowDrag } from "./legend-row-drag.ts";
 
 /**
  * The right rail never scrolls (right-rail redesign, 2026-10-07). What does
@@ -18,8 +19,8 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-type Open = { more: string | null; anchor: number; moreTop: number; window: string | null };
-const open: Open = { more: null, anchor: 96, moreTop: 96, window: null };
+type Open = { more: string | null; anchor: number; moreTop: number; window: string | null; windowTop: number | null };
+const open: Open = { more: null, anchor: 96, moreTop: 96, window: null, windowTop: null };
 
 export function openMoreKey(): string | null {
   return open.more;
@@ -66,7 +67,8 @@ export function windowButtonHtml(key: string, label: string, count = ""): string
 export function railWindowHtml(key: string, title: string, body: string, options: { wide?: boolean; lead?: string } = {}): string {
   const shown = open.window === key;
   const lead = options.lead ? `<p class="rw-lead">${esc(options.lead)}</p>` : "";
-  return `<div class="rw-backdrop" data-rail-window-pop="${esc(key)}" ${shown ? "" : "hidden"}>
+  const pin = shown && open.windowTop !== null ? ` is-pinned" style="--rw-top:${open.windowTop}px` : "";
+  return `<div class="rw-backdrop${pin}" data-rail-window-pop="${esc(key)}" ${shown ? "" : "hidden"}>
       <div class="rw-window${options.wide ? " is-wide" : ""}" role="dialog" ${shown ? `aria-modal="true"` : ""} aria-labelledby="rw-title-${esc(key)}">
         <div class="rw-head"><h2 id="rw-title-${esc(key)}">${esc(title)}</h2><button type="button" class="icon-btn" data-rail-close aria-label="Close">${icon("x", 14)}</button></div>
         ${lead}<div class="rw-body">${body}</div>
@@ -108,7 +110,25 @@ function sync(): void {
     const win = pop.querySelector<HTMLElement>(".rw-window");
     if (shown) win?.setAttribute("aria-modal", "true");
     else win?.removeAttribute("aria-modal");
+    if (shown && win) pin(pop, win);
   });
+  if (!open.window) open.windowTop = null;
+}
+
+/**
+ * A window opens centered, then its top stays where it opened: a row hidden
+ * on the Legend, or a refusal note, grew the window and the centering moved
+ * all of it up by half the growth, a jump under the pointer. It grows down
+ * now, as a Visio or Excel dialog keeps its place. offsetTop, not the box, so
+ * the open animation's scale does not skew it.
+ */
+function pin(pop: HTMLElement, win: HTMLElement): void {
+  if (open.windowTop === null) {
+    if (pop.closest(".is-phone")) return;
+    open.windowTop = Math.max(0, Math.round(win.offsetTop));
+  }
+  pop.classList.add("is-pinned");
+  pop.style.setProperty("--rw-top", `${open.windowTop}px`);
 }
 
 /** Opens a window by key (the Menu's "Project settings", the find box). */
@@ -195,6 +215,12 @@ export function installRailMore(): void {
   document.addEventListener("click", onClick);
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || (!open.more && !open.window)) return;
+    // Esc mid-drag of a Legend or Abbreviations row puts the row back; the window stays.
+    if (cancelRowDrag()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     // A field's own Esc puts its old value back first; the next Esc closes.
     const field = event.target;
     if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.ppEdit !== undefined && field.value !== (field.dataset.ppWas ?? field.value)) return;

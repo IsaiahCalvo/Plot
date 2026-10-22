@@ -879,8 +879,14 @@ function bindKey(focus: DeskFocus = state.focus, sheetId: string | null = state.
   ]);
 }
 
-/** bindKey's slots a desk swap can take: the Sheet, the tool, the Stencil tile being placed, the circle and arc construction, the pen. */
-const DESK_KEY_SLOTS = new Set([0, 2, 3, 7, 8, 9]);
+/**
+ * bindKey's slots a desk swap can take: the Sheet, the tool, the Stencil tile
+ * being placed, the Note whose Marker is being placed and its puff, the circle
+ * and arc construction, the pen, and whether a Note is picked. The desk is bound
+ * again on each. Add note and Place marker rebuilt the whole app (a 340 ms
+ * stall, control check 2026-10-22).
+ */
+const DESK_KEY_SLOTS = new Set([0, 2, 3, 4, 5, 7, 8, 9, 10]);
 
 function onlyDeskInputsDiffer(before: string, after: string): boolean {
   if (before === after) return false;

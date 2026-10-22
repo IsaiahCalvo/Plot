@@ -701,14 +701,45 @@ function commitByKey(field: PanelField, step: number | null): void {
     focusField(index);
     return;
   }
+  showStored(field);
   if (step === null) {
     if (stayInWindow(field)) return;
-    if (field.isConnected) field.blur();
-    else document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+    handBack(field);
     return;
   }
   const count = fields.length;
   focusField(count ? (index + step + count) % count : 0);
+}
+
+/**
+ * After Enter or Tab, the field shows the value as Plot stored it ("-1" reads
+ * "P1", "Mezz" reads "M1"). The paint ran while the field still held the
+ * keyboard, and a paint never rewrites the field being typed in, so the typed
+ * words stayed. Only while the field still holds just what was sent.
+ */
+function showStored(field: PanelField): void {
+  const sent = field.value;
+  requestAnimationFrame(() => {
+    if (!field.isConnected || document.activeElement === field || field.value !== sent) return;
+    const stored = field instanceof HTMLTextAreaElement ? field.defaultValue : field.getAttribute("value");
+    if (stored !== null && stored !== field.value) field.value = stored;
+  });
+}
+
+/**
+ * Enter or Esc leaves the field and hands the keyboard to the desk, as Excel's
+ * Enter and Esc hand it back to the sheet. A plain blur left it on the page
+ * body. Inside a window or dialog the field keeps the keyboard: the window
+ * holds it anyway (modal-trap.ts), and a blur dropped it on the page body.
+ */
+function handBack(field: PanelField): void {
+  if (field.isConnected && field.closest('[role="dialog"], .popover')) {
+    // The field keeps the keyboard, its words picked, ready for the next edit or Tab.
+    if (field instanceof HTMLInputElement) field.select();
+    return;
+  }
+  if (field.isConnected) field.blur();
+  document.querySelector<HTMLElement>(".desk[data-desk], [data-desk]")?.focus({ preventScroll: true });
 }
 
 function onFieldKey(event: KeyboardEvent): void {
@@ -741,7 +772,7 @@ function onFieldKey(event: KeyboardEvent): void {
     field.value = was;
     field.dataset.ppSent = field.value;
     refusals.get(field)?.();
-    if (!stayInWindow(field)) field.blur();
+    if (!stayInWindow(field)) handBack(field);
   }
 }
 
