@@ -67,7 +67,7 @@ Counts: 54 controls checked, 18 fixed, 3 left (listed below).
 
 ## Left, and why
 
-- **The Project's step after a typed cell lands 85 to 180 ms after Enter.** The cell itself paints in the next frame. What is left is shared core: the model lays out every schedule Sheet again on each Device edit (`setSchedulesInStep`, about 45 ms: the Cable Schedule's runs, the BOM, the Access and Camera tables), and then the plan and panel paint (about 45 ms). Cutting it means finer caches in `src/document/set-schedules`, which other areas own.
+- **The Project's step after a typed cell.** The cell paints in the next frame. Since b05f888 each set schedule is kept with what it read of each Device (`src/document/set-schedules/device-reads.ts`), so a typed cell works out only the schedules that read it. The model step (node, median) went from 30.8 to 12.3 ms for Description, 56.0 to 12.5 ms for Mount height, and 43.6 to 33.3 ms for Location (the Cable Schedule reads Location). The paint of the plan and panel after it (about 45 ms) is shared core. Browser timings on the shared machine (load 13 on 4 CPUs) were too noisy to compare.
 - **Go to Sheet (266 to 411 ms) and Detach (about 808 ms).** The time goes to switching Sheets and binding the desk, which is shared core.
 - **After Enter in the right panel's Sheet name field, focus goes to the page body.** That panel is shared with every Sheet, so it is left to the Sheets checker.
 
