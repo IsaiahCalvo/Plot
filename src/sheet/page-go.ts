@@ -2,7 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { drawingNumber, findSheet, type Sheet } from "../document/sheet.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isOpenScheduleKind } from "../document/schedule.ts";
-import { openLeftPanel, type LeftPane } from "../shell/chrome-state.ts";
+import { openLeftPanel } from "../shell/chrome-state.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pageGo } from "../shell/page-card.ts";
@@ -114,28 +114,12 @@ function openDevice(id: string, context: Context): void {
   panelAction.peek()?.({ type: "selectItems", sheetId, items: [{ kind: "device", id }] }, `${device.name} on ${drawingNumber(sheetId)}`);
 }
 
-/**
- * Open a left pane through its rail button: the chrome flips in place and the
- * pane slides in (pane-slide.ts). A repaint of the whole app instead popped
- * it in one frame and pushed the page sideways (the riser card's Closets link,
- * 2026-10-22).
- */
-export function openPaneStill(pane: LeftPane): void {
-  const rail = document.querySelector<HTMLElement>(`[data-left-panel="${pane}"]`);
-  if (rail?.getAttribute("aria-pressed") === "true") return;
-  if (rail) {
-    rail.click();
-    return;
-  }
-  openLeftPanel(pane);
-  repaintApp.peek()?.();
-}
-
 /** Where a card link or a double-click on a generated page takes him. */
 export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Context): void {
   switch (go.kind) {
     case "pane":
-      openPaneStill(go.pane);
+      openLeftPanel(go.pane);
+      repaintApp.peek()?.();
       return;
     case "sheet":
       openSheetTab(go.sheetId);

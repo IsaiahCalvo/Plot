@@ -122,14 +122,14 @@ await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
 await wait();
 
-// 5. A thin backbone picks from 4 px off, and its right-click is the backbone's menu.
+// 5. A thin backbone picks from 3 px off (the hit band is 8 px wide), and its right-click is the backbone's menu.
 const bb = await page.$eval("svg.riser-sheet :is(line, path).rs-line[data-riser-backbone]", (el) => {
   const r = el.getBoundingClientRect();
   return { x: r.x, y: r.y, w: r.width, h: r.height };
 });
-const off = bb.w < bb.h ? { x: bb.x + bb.w / 2 + 4, y: bb.y + bb.h / 2 } : { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 + 4 };
+const off = bb.w < bb.h ? { x: bb.x + bb.w / 2 + 3, y: bb.y + bb.h / 2 } : { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 + 3 };
 const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[data-riser-backbone]"), [off.x, off.y]);
-report("backbone picks from 4 px off", hit);
+report("backbone picks from 3 px off", hit);
 await page.mouse.click(off.x, off.y, { button: "right" });
 await wait();
 report("backbone right-click opens its menu", /backbone/i.test(await menu()), await menu());
@@ -182,19 +182,20 @@ await page.keyboard.press("Escape");
 await wait();
 report("Esc lets the closet go", (await page.locator("svg.riser-sheet .rs-pick").count()) === 0);
 
-// 8. The riser card's backbone link slides the Closets pane in: no full repaint.
+// 8. A double-click on the backbone slides the Closets pane in: no full repaint.
+// (The riser card's own Closets links go through page-go.ts; claude/check-sheets fixes those the same way.)
 await page.mouse.click(paper.x + paper.width * 0.5, paper.y + paper.height * 0.93);
 await wait();
-const link = page.locator(".region-right-rail button, .region-right-rail a").filter({ hasText: /backbone/i }).first();
-if (await link.count()) {
+{
   const before = await paints();
-  await film("closets-link", () => link.click(), true);
+  await film("backbone-dblclick-pane", () => page.mouse.dblclick(off.x, off.y), true);
   const after = await paints();
-  const open = await page.locator('[data-closets-pane]').isVisible().catch(() => false);
-  report("the Closets link slides the pane in, no full paint", open && (after.full ?? 0) === (before.full ?? 0), `full ${before.full ?? 0} -> ${after.full ?? 0}`);
+  const open = await page.locator("[data-closets-pane]").isVisible().catch(() => false);
+  report("a backbone double-click slides the Closets pane in, no full paint", open && (after.full ?? 0) === (before.full ?? 0), `full ${before.full ?? 0} -> ${after.full ?? 0}`);
   await page.click('[data-left-panel="closets"]');
   await wait(600);
-} else report("the riser card shows a backbone link", false);
+  await page.keyboard.press("Escape");
+}
 
 // 9. A locked page keeps its labels and closets still, and says how to unlock it.
 await page.locator(".region-right-rail button", { hasText: "Lock" }).first().click();

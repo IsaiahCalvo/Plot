@@ -1,6 +1,6 @@
 # Riser controls: check of Oct 22, 2026
 
-Area: every riser in the Sample School. That is the generated C1 riser (8 groups, MDF and IDF 1, one backbone) and the riser pages you add from the Sheet menu (network, paging, intercom, access, clock). The rule app is Visio. The test build is dist-site on port 8822, with Chromium at 1440x900. Proof: `node scripts/check-risers-walk.mjs` (28 checks, 3 filmed steps).
+Area: every riser in the Sample School. That is the generated C1 riser (8 groups, MDF and IDF 1, one backbone) and the riser pages you add from the Sheet menu (network, paging, intercom, access, clock). The rule app is Visio. The test build is dist-site on port 8822, with Chromium at 1440x900. Proof: `node scripts/check-risers-walk.mjs` (40 checks, 4 filmed steps).
 
 | Control | Where | Result | Note |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Area: every riser in the Sample School. That is the generated C1 riser (8 groups
 | Esc (menu, member, group, nothing) | C1 | ok | Each press backs out one level. |
 | Right-click a group label or symbol | C1 | ok | Put the label back, Use Plot's words, Edit the words, Show on plan. |
 | Menu picks: Put the label back, Use Plot's words | menu | fixed | Their toasts popped up each time. Now they say "Moved the label back" and "Changed the label back to Plot's words", and they stay quiet like other edits. |
-| Right-click a thin backbone line | C1 | fixed | It missed the 1 px line and opened the plan menu. The line now picks from 4 px off at any zoom. |
+| Right-click a thin backbone line | C1 | fixed | It missed the 1 px line and opened the plan menu. The line now has an 8 px hit band (it picks from 3 px off) at any zoom. |
 | Thin lines: click, hover | C1 | fixed | Same hit fix. |
 | Shift+F10 / Menu key | any pick | fixed | They did nothing. Now they open the pick's menu. |
 | Arrow keys, Home, End in a shape menu | menu | fixed | The arrows stopped at the ends. Now they wrap, and Home and End jump. (Shared file context-menu-bind.ts.) |
@@ -39,7 +39,8 @@ Area: every riser in the Sample School. That is the generated C1 riser (8 groups
 | Branch lines follow a closet drag | C1 | ok | |
 | Double-click a symbol | C1 | ok | Opens its plan with the Device picked. |
 | Double-click a closet | C1 | ok | Opens its card. |
-| Double-click a backbone, "Edit the backbone", Closets/Backbones links | C1 | fixed | The app repainted and the pane popped in. Now the pane slides in, with no full paint. |
+| Double-click a backbone, "Edit the backbone" | C1 | fixed | The app repainted and the pane popped in. Now the pane slides in, with no full paint. |
+| Riser card's Closets / Backbones links | right panel | fixed elsewhere | These go through page-go.ts, which claude/check-sheets fixes the same way. I took my copy out so the two branches merge cleanly. |
 | Double-click empty paper | C1 | ok | It does not enter the Viewport. |
 | Ctrl+wheel, wheel, Shift+wheel, space drag, middle drag | C1 | ok | |
 | Ctrl+0, Ctrl+=, Ctrl+- | C1 | ok | A 1 px settle after a zoom comes from the shared camera. |
@@ -47,15 +48,32 @@ Area: every riser in the Sample School. That is the generated C1 riser (8 groups
 | Right panel with several groups picked: Align | multi pick | fixed | Align showed and said "Pick something to align" in red. It is hidden now (shared file selection-panel.ts). |
 | Selection bar: Move to Sheet, Send to closet, Typical, Status, Delete | group pick | ok | Filmed with no flash. |
 | Riser closet flows: send to closet, undo | bar menu | ok | |
-| Hand-drawn riser / system diagram pages (paging, clock, LENS) | added Sheets | left | See below. |
+| First click on a Shape | paging, LENS, clock risers, system diagram | fixed | It picked the Viewport frame and needed a double-click into Viewport mode, where a zoom moved the drawing inside the frame. Now a click picks the Shape in Sheet mode, with the paper's own zoom, as on a Visio page. |
+| Drag a Shape, drag on the paper (box select), Ctrl+A | same | fixed | They work in Sheet mode now. Before, they needed Viewport mode. |
+| Tab / Shift+Tab | same | fixed | They pick the next or the last Shape; a group goes as one. Before, they moved focus to the rail buttons. |
+| Type over a picked Text box | same | fixed | Your letters replace its words, as in Visio. Before, typing opened the command line. |
+| F2, Enter, double-click on a Text box | same | fixed | They edit its words. A double-click no longer enters Viewport mode. |
+| Shift+F10 / Menu key | same | fixed | Opens the picked Shape's menu (Edit text, Copy, Group...). |
+| Arrows, Delete, Ctrl+Z, Esc | same | ok | They work on the pick. |
+| Click again on a Shape in a group | same | left | See below. |
+| Floor plan B01: a click on a Device | B01 | ok | It still picks the frame (AutoCAD). The new rule covers only Section C plan Sheets with no Underlay. |
+| First group pick on C01 | C1 | fixed | It took about 115 ms, because "Shown on" rebuilt the riser model and the schedules for each Device. That work is now kept once per job revision, and the first pick takes about 70 ms. |
 
 ## What is left, and why
 
-- **Hand-drawn riser pages act like AutoCAD, not Visio.** They are plan Sheets made of Shapes. The first click picks the frame (Viewport rules), and they have no Tab and no type-over. Making them act like Visio pages is a design change across the plan desk. **Isaiah's decision:** should they?
-- **The first group pick is 115 ms** (later ones about 70 ms). Most of the time goes to the right panel's "Shown on" list, whereShown → riserPlaces, which rebuilds the riser model once per Device. Caching it per job is a change to a shared document file (where-shown.ts), so I left it for one owner.
+- **Click again on a Shape in a group** still keeps the whole group. Plot's groups always pick whole: the selectItems action expands them, and the edits use expandGroups. Picking one member, as Visio does, needs a new pick action in the document model.
+- **Typing with nothing picked** on a diagram still opens the command line. That is a drawing tool, and it stays as it is.
 - **A closet moved with the arrows lands in one frame.** Visio arrow nudges are instant too. A drag settles with an animation.
 - **Closet undo and redo are instant**, as in Visio.
 - **The selection bar floats over the riser drawing** (shared bar placement, owned by the Sheets checker).
 - **A sub-pixel frame-border shimmer** shows in the film during the closet settle. You can't see it on screen.
+- **The film check of a pane slide** can fail when the machine is busy: it then catches too few frames to see the slide.
 
-Shared files touched: src/shell/selection-panel.ts, src/styles/desk.css (riser section only), src/sheet/context-menu-bind.ts, src/sheet/page-go.ts.
+Shared files touched:
+- src/shell/selection-panel.ts
+- src/styles/desk.css (riser section only)
+- src/sheet/context-menu-bind.ts
+- src/document/where-shown.ts: the per-job cache. The pick outline is left to claude/check-schedules.
+- src/sheet/desk.ts and src/sheet/desk-tools.ts: one `isDiagramPage` test each.
+
+src/sheet/page-go.ts is back as it was, because claude/check-sheets fixes it.

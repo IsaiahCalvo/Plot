@@ -5,9 +5,9 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { keyText } from "../shell/keymap.ts";
 import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
+import { setRiserShapePick } from "./riser-shape-pick.ts";
 import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { setRiserShapePick } from "./riser-shape-pick.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
 
