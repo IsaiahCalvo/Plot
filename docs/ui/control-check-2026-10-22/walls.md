@@ -59,7 +59,7 @@ How each control was judged: pressed in the browser; time from press to the last
 | Right panel with a box picked | New G Sheet | left | Shows the Sheet; the box's data is in its card; see "Needs a decision" |
 | This is the wall for, Name, Floor, In the set | Right panel | ok | |
 | Equipment Stencil: Search parts, click a tile, drag a tile, Scale | Left pane | ok | Scale makes a full paint; filmed, nothing blinks |
-| Type a part number, its form | Left pane | ok | A click within about 100 ms of a box drop can be lost while the pane redraws |
+| Type a part number, its form | Left pane | ok | A click within about 100 ms of a box drop can be lost while the pane redraws (left) |
 
 ## Typical Sheets (L01, L02, O01 to O03, T01)
 
@@ -128,7 +128,7 @@ Sources: Microsoft, "Keyboard shortcuts for Visio" (Tab, Shift+Tab, Shift+F10, F
 - **Several boxes at once on a wall layout you draw** (box select, Ctrl+A, Shift+click, then move, nudge or delete them together). Visio does it, and Plot's own layouts do it. The hand layout keeps one pick and its card; a group pick needs a group drag and a group card. It is a slice, not a fix.
 - **Ctrl+C and Ctrl+V of a box you drew.** Nothing happens. Duplicate (Ctrl+D) covers copying on the same page.
 - **Speed.** Opening a Typical from its detail (Enter, F2, double-click) takes 220 to 390 ms with a full paint; a Typical's field edits take 130 to 220 ms and the terminal editor's Add terminal about 180 ms, because the whole app repaints before the pane or editor draws. This is the shared paint path, not this area's code.
-- **A late redraw.** About 0.7 s after an edit, the open pane (Typicals, Equipment Stencil, the closet card's table) is drawn again once more. Nothing visible changes, but a click that lands in that moment can be lost (seen once on Type a part number).
+- **A click right after a box drop.** A click on Type a part number within about 100 ms of a stencil drop was lost once while the pane redrew. (The change seen about 0.7 s after each edit in a pane is only the floating scroll bar hiding, `scrollbars.ts`; nothing is drawn again.)
 
 ## Needs a decision
 
