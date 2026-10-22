@@ -70,10 +70,17 @@ function after(run: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(run));
 }
 
+/** An item takes the focus itself, or through the file box it wraps (Place floor plan… is a label over one). */
+function focusOn(item: HTMLElement | undefined): void {
+  if (!item) return;
+  const inner = item.matches("label") ? item.querySelector<HTMLElement>("input, button") : null;
+  (inner ?? item).focus({ preventScroll: false });
+}
+
 function focusItem(menu: HTMLElement | null, which: "first" | "last"): void {
   if (!menu) return;
   const items = menuItems(menu);
-  (which === "first" ? items[0] : items[items.length - 1])?.focus({ preventScroll: false });
+  focusOn(which === "first" ? items[0] : items[items.length - 1]);
 }
 
 /** After the menu closes, give the focus back to its button if nothing else took it. */
@@ -93,7 +100,8 @@ function giveBack(menu: HTMLElement | null, back: { el: HTMLElement; key: string
 function move(menu: HTMLElement, event: KeyboardEvent): boolean {
   const items = menuItems(menu);
   if (items.length === 0) return false;
-  const at = items.indexOf(document.activeElement as HTMLElement);
+  const active = document.activeElement;
+  const at = items.findIndex((item) => item === active || item.contains(active));
   let next: HTMLElement | undefined;
   if (event.key === "ArrowDown") next = items[(at + 1) % items.length];
   else if (event.key === "ArrowUp") next = items[at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length];
@@ -109,7 +117,7 @@ function move(menu: HTMLElement, event: KeyboardEvent): boolean {
     }
     if (!next) return false;
   } else return false;
-  next?.focus({ preventScroll: false });
+  focusOn(next);
   return true;
 }
 
@@ -118,7 +126,8 @@ function onKey(event: KeyboardEvent): void {
   const target = event.target instanceof HTMLElement ? event.target : null;
   const inMenu = target?.closest<HTMLElement>(MENU) ?? null;
   // A field inside a menu (the File menu's Rename) keeps its own keys.
-  if (isTextEntryTarget(target)) return;
+  const typed = isTextEntryTarget(target) && !(target instanceof HTMLInputElement && ["file", "checkbox", "radio", "button"].includes(target.type));
+  if (typed) return;
   if (inMenu && shown(inMenu)) {
     if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
       giveBack(inMenu, openerOf(inMenu));

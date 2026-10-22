@@ -13,7 +13,8 @@ import { ghostOf, identity, reducedMotion } from "./dialog-fade.ts";
  * and style it, and fades. The copy is inert and has no ids or data hooks.
  */
 
-const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock";
+// Toasts too: one left in a single frame when its time was up (Sonner and Rayon fade theirs out).
+const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack";
 
 /** Things that rise into place when they first come, and are not menus: the Schedule dock. */
 const RISERS = ".schedule-dock";

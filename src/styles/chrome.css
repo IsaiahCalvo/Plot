@@ -110,6 +110,13 @@
   box-shadow: var(--focus-ring);
 }
 
+/* A file picker is a label over a see-through file box (.sr-file, a real hit
+   for the click): the label shows the ring when the keys reach the box. */
+label:has(> .sr-file:focus-visible) {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 button:disabled,
 .menu-item:disabled,
 [aria-disabled="true"] {
