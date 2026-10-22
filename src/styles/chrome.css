@@ -1405,6 +1405,12 @@ label.dock-btn {
   color: var(--accent);
 }
 
+/* The Snap and Zoom menus paint every row's check and hide the ones that are off, so
+   a toggle changes one attribute, not the menu's shape (a shape change was a full paint). */
+.menu-item.is-check[aria-checked="false"] > .ic:first-child {
+  visibility: hidden;
+}
+
 .menu-rule {
   flex: 0 0 auto;
   height: 1px;

@@ -246,6 +246,7 @@ import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT } from "./document/text-size.ts";
+import { syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 
@@ -6510,6 +6511,7 @@ function provideSlots(): void {
     if (isPaintTool(state.tool)) {
       state.stroke = paintForTool(toolSettings(), state.tool).stroke;
     }
+    syncSnapMenu();
     render();
   });
   void loadToolSettings();
