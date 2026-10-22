@@ -73,6 +73,8 @@ export const KEYMAP = {
   "rename-sheet": { label: "Rename", keys: ["F2"] },
   "sheet-earlier": { label: "Move earlier", keys: ["Alt+ArrowUp"], also: ["Alt+ArrowLeft"] },
   "sheet-later": { label: "Move later", keys: ["Alt+ArrowDown"], also: ["Alt+ArrowRight"] },
+  // Excel's "Pick From Drop-down List" in a schedule cell (schedule-grid.ts, schedule-link.ts).
+  "pick-list": { label: "Pick from list", keys: ["Alt+ArrowDown"] },
   "row-add": { label: "Add a row below", keys: ["$mod+Enter"] },
   "row-delete": { label: "Delete the row", keys: ["$mod+Delete"], also: ["$mod+Backspace"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },

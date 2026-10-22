@@ -120,7 +120,7 @@ describe("the Libraries tab while a symbol is armed (UI audit 37)", () => {
     expect(arm).toContain("`Click the plan to place ${symbol.name}. R turns it, Esc stops.`");
     // "Click …" is a status-line word, not a toast (main.ts toastWorthy).
     const main = read("src/main.ts");
-    expect(main.slice(main.indexOf("function toastWorthy("))).toContain("/^(Set|Click|Pick|Type) /");
+    expect(main.slice(main.indexOf("function toastWorthy("))).toContain("/^(Set|Click|Pick|Type|Drag|Choose|Press) /");
   });
 
   it("says a card's two ways to place in plain words", () => {

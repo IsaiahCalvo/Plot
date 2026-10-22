@@ -100,7 +100,7 @@ export function scheduleContextItems(input: {
   // Excel's "Pick From Drop-down List": the column's own entries, or its list (Alt+Down).
   if (target.openList) {
     const pick = target.openList;
-    items.push({ type: "line", title: "" }, { title: "Pick from list", shortcut: bindingText("Alt+ArrowDown"), onclick: () => void pick() });
+    items.push({ type: "line", title: "" }, { title: "Pick from list", shortcut: keyText("pick-list"), onclick: () => void pick() });
   }
   return items;
 }

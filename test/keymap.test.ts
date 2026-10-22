@@ -83,8 +83,10 @@ describe("spelling a shortcut", () => {
 
   it("no two shortcuts show the same key", () => {
     const shown = Object.values(KEYMAP).flatMap((spec) => spec.keys as readonly string[]);
-    // Space finishes a command or repeats the last one: the same press, read by where he is.
-    const dupes = shown.filter((binding, i) => shown.indexOf(binding) !== i && binding !== "Space");
+    // Space finishes a command or repeats the last one, and Alt+Down moves a Sheet tab later or opens
+    // a schedule cell's list (Excel): the same press, read by where he is.
+    const byPlace = new Set(["Space", "Alt+ArrowDown"]);
+    const dupes = shown.filter((binding, i) => shown.indexOf(binding) !== i && !byPlace.has(binding));
     expect(dupes).toEqual([]);
   });
 });

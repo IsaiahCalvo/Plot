@@ -455,7 +455,7 @@
    maxGraph's 8 px svgStrokeTolerance). Never inked, whatever pick or hover look lands on it. */
 .riser-sheet .rs-hit-line {
   fill: none;
-  stroke: #000;
+  stroke: currentColor;
   stroke-opacity: 0 !important;
   /* 8 screen px, in the riser's inches (riser-trace.ts riserHitWidth); a non-scaling stroke hit-tests unscaled in Chrome. */
   stroke-width: var(--rs-hit, 0.08px) !important;
