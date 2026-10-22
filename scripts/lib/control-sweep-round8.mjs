@@ -41,9 +41,17 @@ const hatchBy = (letters) => ({
 /** A strip button's pressed state before and after a key or a click. */
 const toggles = (control, selector, act) => ({
   control,
-  expected: "the strip's button turns on or off, and back",
+  expected: "the snap menu's check turns on or off, and back",
   run: async (page) => {
-    const state = () => visible(page, `.strip-btn${selector}`).getAttribute("aria-pressed");
+    // The toggles live in the snap menu beside the zoom (Bughunt 30), checked or not.
+    const state = async () => {
+      await visible(page, '[data-flyout="snap"]').click();
+      await wait(page, 200);
+      const on = await visible(page, selector).getAttribute("aria-checked");
+      await page.keyboard.press("Escape");
+      await wait(page, 200);
+      return on;
+    };
     const was = await state();
     await act(page);
     const now = await state();
@@ -58,7 +66,11 @@ const key = (k) => async (page) => {
   await wait(page, 300);
 };
 const click = (selector) => async (page) => {
-  await visible(page, `.strip-btn${selector}`).click();
+  await visible(page, '[data-flyout="snap"]').click();
+  await wait(page, 200);
+  await visible(page, selector).click();
+  // A check item keeps its menu open, as menus' checkboxes do: shut it.
+  if (await page.locator('[data-flyout="snap"][aria-expanded="true"]').count()) await page.keyboard.press("Escape");
   await wait(page, 300);
 };
 
