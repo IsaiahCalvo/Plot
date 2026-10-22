@@ -11,7 +11,7 @@ const desk = (focus: string, title: string) => {
       <div class="tb-inner"><div class="proj-title" data-field="drawingTitle">${title}</div></div>
       ${editing ? `<div class="title-edit"><input class="tb-commit" data-tb-field="drawingTitle" value="${title}"></div>` : ""}
     </div>
-  </div><div class="dock" data-edit-mode="${focus}">${`<!--mode-strip-->${editing ? "<div>Title block</div>" : ""}<!--/mode-strip-->`}`;
+  </div><div class="dock-slot" data-dock-slot data-slot-shows="dock" data-edit-mode="${focus}" data-has-underlay="true">${`<!--mode-strip-->${editing ? "<div>Title block</div>" : ""}<!--/mode-strip-->`}`;
 };
 
 describe("Title block mode as a patch paint", () => {

@@ -6,6 +6,7 @@ import { modelProblems } from "../src/document/links/document.ts";
 import { printPromptFrom } from "../src/sheet/print-ui.ts";
 import { sampleSchool, sampleTwoStory } from "../scripts/demo/make-site-jobs.ts";
 import { skeletonInMode } from "../src/shell/mode-paint.ts";
+import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { chromeEdits, splitDesk } from "../src/shell/sheet-paint.ts";
 
 /**
@@ -62,7 +63,7 @@ describe("Viewport mode is a switch on the desk, not a repaint (finding 11)", ()
     '<div class="desk" data-desk="sheet" data-sheet-id="B1" data-focus="sheet" data-tool="select" tabindex="0">',
     '<div class="viewport-hit    " data-viewport="true"></div><svg class="viewport-edge" data-viewport-edge></svg></div>',
     '<div class="sheet-tabs" data-sheet-tabs-host><div class="sheet-tab-rail" data-sheet-tab-rail></div><!--mode-strip--><!--/mode-strip--></div>',
-    '<div class="dock-slot" data-dock-slot data-slot-shows="dock" data-edit-mode="sheet">\n      <div class="dock"></div></div>',
+    '<div class="dock-slot" data-dock-slot data-slot-shows="dock" data-edit-mode="sheet" data-has-underlay="true">\n      <div class="dock"></div></div>',
   ].join("");
   const bar = '<div class="mode-strip" data-edit-crumbs="viewport">Viewport</div>';
   const viewport = sheet
@@ -70,11 +71,21 @@ describe("Viewport mode is a switch on the desk, not a repaint (finding 11)", ()
     .replace('class="viewport-hit    "', 'class="viewport-hit is-live   "')
     .replace('class="viewport-edge"', 'class="viewport-edge is-live"')
     .replace("<!--mode-strip--><!--/mode-strip-->", `<!--mode-strip-->${bar}<!--/mode-strip-->`)
-    .replace('data-edit-mode="sheet">', 'data-edit-mode="viewport">');
+    .replace('data-edit-mode="sheet"', 'data-edit-mode="viewport"');
 
   it("rewrites the four marks of the mode both ways", () => {
     expect(skeletonInMode(sheet, "sheet", "viewport", { from: "", to: bar })).toBe(viewport);
     expect(skeletonInMode(viewport, "viewport", "sheet", { from: bar, to: "" })).toBe(sheet);
+  });
+
+  it("finds the mode on the dock slot tool-bar.ts really paints", () => {
+    // A hand-made dock slot here drifted from the real one, and every switch
+    // into the plan rebuilt the app for a day (2026-10-22).
+    const dock = (focus: "sheet" | "viewport") => renderToolBarHtml({ tool: "select", hasUnderlay: true, focus });
+    const real = (focus: "sheet" | "viewport", mode: string) => sheet.replace(/<div class="dock-slot"[\s\S]*$/, dock(focus)).replace('data-focus="sheet"', `data-focus="${mode}"`);
+    const into = skeletonInMode(real("sheet", "sheet"), "sheet", "viewport", { from: "", to: bar });
+    expect(into).not.toBeNull();
+    expect(into).toContain(dock("viewport"));
   });
 
   it("says so when a mark is missing, so the app paints in full", () => {

@@ -47,7 +47,11 @@ export function skeletonInMode(skeleton: string, from: PlainMode, to: PlainMode,
   if (!edges || edges.length !== 1) return null;
   out = out.replace(edges[0]!, `class="viewport-edge${to === "viewport" ? " is-live" : ""}"`);
   // tool-bar.ts: the dock slot's mode; title-bar.ts: the mode strip under the tab card.
-  out = swapOnce(out, `data-edit-mode="${from}">`, `data-edit-mode="${to}">`);
+  const dock = out.match(/<div class="dock-slot" data-dock-slot [^>]*>/g);
+  if (!dock || dock.length !== 1) return null;
+  // Read inside the dock slot's tag, so an attribute added after it keeps the match.
+  const dockTo = swapOnce(dock[0]!, ` data-edit-mode="${from}"`, ` data-edit-mode="${to}"`);
+  out = dockTo && out.replace(dock[0]!, () => dockTo);
   return out && swapOnce(out, stripSlot(bars.from), stripSlot(bars.to));
 }
 
