@@ -120,7 +120,7 @@ import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
 import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onViewportViewMoved, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
-import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
+import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
@@ -1322,6 +1322,10 @@ function paintInto(app: HTMLElement): void {
   // Another Sheet, another tool or another pen: the chrome keeps its nodes and
   // only the desk is built and bound again. Arming a tool used to rebuild the
   // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && lastPaint.focus !== state.focus && modeDeskPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && onlyScheduleDiffers(lastPaint.key, key) && schedulePaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
@@ -1419,6 +1423,32 @@ function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
 }
 
 /**
+ * A mode flip whose desk changes more than its mode marks: an added view going
+ * live (the plan moves onto the view's frame), Calibrate (its card and scale
+ * line). The chrome switches in place as in `modePaint`, and only the desk is
+ * built and bound again, as a Sheet switch does. A full paint here replayed the
+ * panels and shifted the frame for a frame (Isaiah: no flash or jump, ever).
+ */
+function modeDeskPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const from = before.focus;
+  const to = state.focus;
+  if (before.sheetId !== state.selectedSheetId || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
+  const bars = { from: stripSlot(editBarHtml(from)), to: stripSlot(editBarHtml(to)) };
+  const dock = before.skeleton.match(/<div class="dock-slot" data-dock-slot [^>]*>/g);
+  if (dock?.length !== 1 || before.skeleton.split(bars.from).length !== 2) return false;
+  // The last skeleton as the screen shows it once the dock and strip are switched.
+  const shown = before.skeleton
+    .replace(bars.from, () => bars.to)
+    .replace(dock[0]!, () => dock[0]!.replace(` data-edit-mode="${from}"`, ` data-edit-mode="${to}"`));
+  if (!setDockMode(app, to, editBarHtml(to))) return false;
+  if (sheetPaint(app, paint, key, shown)) return true;
+  // Half switched: the full paint that follows rebuilds it all.
+  lastPaint = null;
+  return false;
+}
+
+/**
  * Two skeletons that differ only in the chrome's words and attributes and in the
  * title strip's: the writer that puts them on screen, or null. The chrome may
  * also differ where the screen shows it already: a pane the rail opened in
@@ -1477,12 +1507,12 @@ let rebindDesk: { readonly stack: HTMLElement; readonly run: () => void } | null
  * chrome slots, and bind the desk alone (src/shell/sheet-paint.ts). False,
  * before anything is written when it can tell, sends the caller to a full paint.
  */
-function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: string): boolean {
   const before = lastPaint!;
   const stack = app.querySelector<HTMLElement>(".desk-stack");
   const bindAgain = rebindDesk?.stack === stack ? rebindDesk.run : null;
   const region = app.querySelector<HTMLElement>('[data-region="desk"]');
-  const was = splitDesk(before.skeleton);
+  const was = splitDesk(shown ?? before.skeleton);
   const now = splitDesk(paint.skeleton);
   const filled = splitDesk(fillSlots(paint));
   if (!bindAgain || !state.document || !selectedSheet() || !stack || !region || !was || !now || !filled) {

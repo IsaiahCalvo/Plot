@@ -90,6 +90,7 @@ function warmMainPicture(sheet: Sheet): void {
 export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: readonly PlotViewport[] = []): Promise<void> {
   warmMainPicture(sheet);
   const underlay = sheet.viewport.underlay;
+  seedLiveDetail(root, sheet);
   for (const frame of root.querySelectorAll<HTMLElement>("[data-enlarged-plan], [data-viewport-picture]")) {
     const crop = frame.querySelector<HTMLElement>("[data-enlarged-crop]");
     const id = frame.dataset.enlargedPlan ?? frame.dataset.viewportPicture ?? "";
@@ -140,9 +141,37 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
       if (shownCanvas.size > 24) shownCanvas.delete(shownCanvas.keys().next().value!);
     }
     canvas.className = "underlay-graphic";
+    delete canvas.dataset.seed;
     canvas.dataset.tone = display.tone;
     const size = boxOf(plan);
     canvas.style.cssText = `left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
     if (crop.firstChild !== canvas || crop.childElementCount !== 1) crop.replaceChildren(canvas);
   }
+}
+
+/**
+ * The double-click into an added view: its picture was drawn sharp at the view's
+ * zoom, while the live plan under it is the one 96 px an inch bitmap, soft until
+ * the sharp redraw lands 300 ms later (underlay-detail.ts). The picture goes in
+ * as that redraw's stand-in, so the plan reads the same before and after the
+ * switch; the redraw replaces it when it lands.
+ */
+function seedLiveDetail(root: ParentNode, sheet: Sheet): void {
+  const hit = root.querySelector<HTMLElement>("[data-live-viewport]");
+  const host = hit?.querySelector<HTMLElement>("[data-underlay-host]");
+  const vp = hit ? findViewport(sheet, hit.dataset.liveViewport ?? "") : null;
+  const underlay = sheet.viewport.underlay;
+  if (!host || !vp || underlay?.source.kind !== "pdf" || host.querySelector(".underlay-detail")) return;
+  if (isLayerHidden(sheet.layerStates, underlay.layerId) || vp.hiddenLayerIds.includes(underlay.layerId)) return;
+  const picture = shownCanvas.get(keyOf(underlay, vp));
+  if (!picture || picture.isConnected) return;
+  const base = host.querySelector<HTMLElement>('canvas[data-underlay="pdf"]');
+  const crop = viewportCrop(vp);
+  const display = underlayDisplayOf(underlay);
+  picture.className = "underlay-graphic underlay-detail";
+  picture.dataset.seed = "";
+  picture.dataset.tone = display.tone;
+  delete picture.dataset.baked;
+  picture.style.cssText = `left:${crop.xIn * PX_PER_IN}px;top:${crop.yIn * PX_PER_IN}px;width:${crop.widthIn * PX_PER_IN}px;height:${crop.heightIn * PX_PER_IN}px;opacity:${base?.style.opacity || display.opacity}`;
+  host.append(picture);
 }
