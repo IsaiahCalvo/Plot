@@ -87,8 +87,8 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
     ];
     const moved = riserLabelMoved(group), retyped = riserLabelRetyped(group);
     if (moved || retyped) rows.push(rule);
-    if (moved) rows.push(item("riser-home", "Put the label back", () => panelAction.peek()?.({ type: "moveRiserLabel", key: group, dxIn: 0, dyIn: 0 }, "The label is back in its place"), { off: locked }));
-    if (retyped) rows.push(item("riser-plot-words", "Use Plot's words", () => panelAction.peek()?.({ type: "setRiserLabelWords", key: group, words: "" }, "Plot's words are back"), { off: locked }));
+    if (moved) rows.push(item("riser-home", "Put the label back", () => panelAction.peek()?.({ type: "moveRiserLabel", key: group, dxIn: 0, dyIn: 0 }, "Moved the label back"), { off: locked }));
+    if (retyped) rows.push(item("riser-plot-words", "Use Plot's words", () => panelAction.peek()?.({ type: "setRiserLabelWords", key: group, words: "" }, "Changed the label back to Plot's words"), { off: locked }));
     return rows;
   }
   const closet = el.closest("[data-riser-closet]")?.getAttribute("data-riser-closet") ?? el.closest(".riser-sheet [data-open-closet]")?.getAttribute("data-open-closet");

@@ -412,6 +412,8 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   if (!current || isEditingText() || isTextEntryTarget(event.target) || event.altKey) return;
+  // An open shape menu takes the keys: its arrows and Enter used to nudge and retype the label under it.
+  if (document.querySelector(".canvas-menu")) return;
   const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
   // On a riser the picked Devices sit on a plan Sheet out of sight: the arrows must never move them from here.
   if (svg && nudgeDelta(event.key, event) && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && !picked) {
@@ -455,6 +457,17 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     pickGroups([keys[(at + (event.shiftKey ? keys.length - 1 : 1)) % keys.length]!], false);
+    return;
+  }
+  // Visio: Shift+F10 or the menu key opens "the shortcut menu for the selected item" ("Keyboard
+  // shortcuts for Visio"). The group's own menu opens at its words, as a right-click there would.
+  if ((event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.metaKey) || event.key === "ContextMenu") {
+    const words = svg.querySelector<SVGGraphicsElement>(`rect.rs-label-box[data-riser-label="${CSS.escape(picked)}"]`);
+    const box = words?.getBoundingClientRect();
+    if (!words || !box) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    words.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + box.width / 2, clientY: box.bottom }));
     return;
   }
   if (event.key === "F2" || (event.key === "Enter" && !event.ctrlKey && !event.metaKey)) {
@@ -866,9 +879,18 @@ export function bindRiserTrace(): void {
     const hit = traced(event.target);
     const el = event.target instanceof Element ? event.target.closest<SVGElement>(TRACED) : null;
     if (!hit || !el || !current) return;
+    // No tip over an open shape menu: the pick under it is redrawn, and the tip came up on top of the menu.
+    if (document.querySelector(".canvas-menu")) {
+      delete el.dataset.tip;
+      return;
+    }
     const words = describeTrace(current, hit.attr, hit.value);
     if (words) el.dataset.tip = words;
     else delete el.dataset.tip;
+  }, true);
+  window.addEventListener("contextmenu", () => {
+    if (!document.querySelector("[data-desk] svg.riser-sheet")) return;
+    document.querySelectorAll<SVGElement>(".riser-sheet [data-tip]").forEach((el) => delete el.dataset.tip);
   }, true);
   // The click a drag ends with is swallowed, however late it comes: after Esc he may hold the
   // button a while, and that release used to land on the desk and let go of the pick.
