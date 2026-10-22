@@ -7,7 +7,7 @@
  * One rename is one undo step.
  */
 
-let open: { input: HTMLInputElement; tab: HTMLElement } | null = null;
+let open: { input: HTMLInputElement; tab: HTMLElement; back: HTMLElement | null } | null = null;
 
 export function isRenamingSheet(): boolean {
   return open !== null && open.input.isConnected;
@@ -29,8 +29,18 @@ function finish(keep: boolean, commit: (name: string) => void, was: string): voi
   if (!current) return;
   open = null;
   const name = current.input.value.trim();
+  const hadFocus = document.activeElement === current.input;
   current.input.remove();
   current.tab.hidden = false;
+  // Esc, or Enter on an unchanged name, used to drop the keyboard on the page body,
+  // so the desk keys stopped until a click. Hand it back to where it was, as Excel does.
+  if (hadFocus) {
+    const shown = (el: HTMLElement | null | undefined): el is HTMLElement => !!el?.isConnected && el.getClientRects().length > 0 && !el.closest("[hidden], .popover");
+    // A row in the Sheets pane keeps the keyboard on itself; a tab hands it to the desk.
+    const row = current.tab.closest<HTMLElement>(".sl-row");
+    const back = shown(current.back) ? current.back : shown(row) ? row : document.querySelector<HTMLElement>(".desk[data-desk]");
+    back?.focus({ preventScroll: true });
+  }
   if (keep && name && name !== was) {
     commit(name);
   }
@@ -52,9 +62,11 @@ export function startSheetRename(tab: HTMLElement, name: string, commit: (name: 
   };
   size();
   input.addEventListener("input", size);
+  const was = document.activeElement;
+  const back = was instanceof HTMLElement && was !== document.body && was !== tab ? was : null;
   tab.after(input);
   tab.hidden = true;
-  open = { input, tab };
+  open = { input, tab, back };
   input.addEventListener("keydown", (event) => {
     // Every key belongs to the name: no tool letter or desk shortcut.
     event.stopPropagation();

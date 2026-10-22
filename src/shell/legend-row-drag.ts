@@ -30,9 +30,13 @@ type Kind = {
   readonly row: string;
   readonly key: (row: HTMLElement) => string;
   readonly move: (rows: readonly HTMLElement[], from: number, to: number) => void;
+  /** A press on one of these, inside the grip, is its own button and starts no drag. */
+  readonly skip?: string;
+  /** Whether the list may change now; the panel's own edit check when left out. */
+  readonly canEdit?: () => boolean;
 };
 
-const KINDS: readonly Kind[] = [
+const KINDS: Kind[] = [
   {
     grip: "[data-legend-grip]",
     row: "[data-front-legend-row]",
@@ -52,10 +56,17 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
+/** Another list that moves the same way (the Layers pane's rows): one call per list, at its bind. */
+export function addRowDragKind(kind: Kind): void {
+  if (!KINDS.some((have) => have.grip === kind.grip)) KINDS.push(kind);
+  bindLegendRowDrag();
+}
+
 function kindOf(target: EventTarget | null): { kind: Kind; grip: HTMLElement } | null {
   if (!(target instanceof Element)) return null;
   for (const kind of KINDS) {
     const grip = target.closest<HTMLElement>(kind.grip);
+    if (grip && kind.skip && target.closest(kind.skip)) return null;
     if (grip) return { kind, grip };
   }
   return null;
@@ -212,8 +223,9 @@ function end(event: PointerEvent): void {
 }
 
 function onDown(event: PointerEvent): void {
-  if (event.button !== 0 || !canEdit()) return;
+  if (event.button !== 0) return;
   const hit = kindOf(event.target);
+  if (!hit || !(hit.kind.canEdit ?? canEdit)()) return;
   const grip = hit?.grip;
   const row = grip?.closest<HTMLElement>(hit!.kind.row);
   const list = row?.parentElement;
@@ -267,7 +279,7 @@ function scrollBox(from: HTMLElement): HTMLElement | null {
 function onKey(event: KeyboardEvent): void {
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   const hit = kindOf(event.target);
-  if (!hit || !canEdit()) return;
+  if (!hit || hit.kind.skip || !(hit.kind.canEdit ?? canEdit)()) return;
   event.preventDefault();
   const rows = [...(hit.grip.closest(hit.kind.row)?.parentElement?.querySelectorAll<HTMLElement>(`:scope > ${hit.kind.row}`) ?? [])];
   const at = Number(hit.grip.dataset.at);
