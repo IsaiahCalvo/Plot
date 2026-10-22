@@ -1,3 +1,4 @@
+import { isDiagramPage } from "../document/diagram-page.ts";
 import {
   MARQUEE_DRAG_PX,
   movedFarEnough,
@@ -475,6 +476,8 @@ export function bindUnderlay(input: {
     (event) => {
       if (input.focus !== "sheet" || event.button !== 0 || (input.tool ?? "select") !== "select") return;
       if (input.pendingBlockId || input.pendingMarkerNoteId || calibrate.session) return;
+      // A diagram he draws is a Visio page: its Shapes pick, drag and box-select from here (diagram-page.ts).
+      if (isDiagramPage(input.sheet)) return;
       if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) return;
       if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) return;
       event.preventDefault();
@@ -779,7 +782,7 @@ export function bindUnderlay(input: {
     }
     // Picking by drag belongs to `bindShapeEditing`: one drag is one marquee,
     // with Shift and Alt, instead of version 1's corner-click-corner-click.
-    if (input.focus !== "viewport") {
+    if (input.focus !== "viewport" && !isDiagramPage(input.sheet)) {
       return;
     }
     if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) {

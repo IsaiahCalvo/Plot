@@ -24,6 +24,7 @@ import { sheetHost } from "./sheet-manage.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
 import { commitTextEditor, isEditingText, openTextEditor } from "./text-edit.ts";
+import { bindDiagramPage } from "./diagram-page.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
@@ -956,6 +957,8 @@ function syncHitWidth(): void {
 }
 
 export function bindRiserTrace(): void {
+  // Hand-drawn risers and system diagrams pick like Visio pages too (diagram-page.ts).
+  bindDiagramPage();
   camera.onChange(() => (hitStale = true));
   document.addEventListener("pointermove", syncHitWidth, { capture: true, passive: true });
   // A part's pick ends with its group's: a click elsewhere, the panel, Esc or Undo.
