@@ -16,6 +16,12 @@ export function insideArea(el: Element, area: AreaRect): boolean {
   return r.width + r.height > 0 && r.left >= area.left && r.right <= area.right && r.top >= area.top && r.bottom <= area.bottom;
 }
 
+/** Does the element's drawn box touch the area at all? Visio's "Select shapes partially within area". */
+export function touchesArea(el: Element, area: AreaRect): boolean {
+  const r = el.getBoundingClientRect();
+  return r.width + r.height > 0 && r.left <= area.right && r.right >= area.left && r.top <= area.bottom && r.bottom >= area.top;
+}
+
 /** Start the area select from a press; returns the way to cancel it. */
 export function startAreaSelect(event: PointerEvent, then: { area: (rect: AreaRect, adding: boolean) => void; click: () => void; ended?: () => void }): () => void {
   const sx = event.clientX, sy = event.clientY;
@@ -62,11 +68,12 @@ export function startAreaSelect(event: PointerEvent, then: { area: (rect: AreaRe
   return end;
 }
 
-/** A press on a drawn page's paper, away from his own Shapes and the page's other controls, in Sheet mode with the pick tool. */
+/** A press on a drawn page's paper, away from his own Shapes and the page's other controls, in Sheet or Viewport mode with the pick tool. */
 export function paperPressOn(event: PointerEvent, page: string): { svg: SVGSVGElement; sheetId: string } | null {
   const target = event.target instanceof Element ? event.target : null;
   const desk = target?.closest<HTMLElement>("[data-desk]");
-  if (!desk || event.button !== 0 || desk.dataset.focus !== "sheet" || (desk.dataset.tool ?? "select") !== "select") return null;
+  // Viewport mode on a page Plot draws is only its zoom and pan: the page's shapes pick the same in it.
+  if (!desk || event.button !== 0 || (desk.dataset.focus !== "sheet" && desk.dataset.focus !== "viewport") || (desk.dataset.tool ?? "select") !== "select") return null;
   if (desk.classList.contains("space-pan") || desk.classList.contains("is-panning")) return null;
   if (!target?.closest("[data-viewport]") || target.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id], .viewport-tools, .sheet-tools")) return null;
   const svg = desk.querySelector<SVGSVGElement>(page);

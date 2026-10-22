@@ -107,6 +107,7 @@ import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
+import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
@@ -2208,17 +2209,30 @@ export function bindDesk(input: {
       // detail, a panel board or door row, a schedule row, a cover line, a
       // Legend row). Found by the pointer, not the target: the plan's layers
       // sit over the sheet's drawing.
-      const hit = live.document && isPatchingSheet(sheet) ? generatedHitAt(desk, event.clientX, event.clientY) : null;
+      const hit = live.document && isPatchingSheet(sheet) && !wasOpened(event) ? generatedHitAt(desk, event.clientX, event.clientY) : null;
       if (hit && live.document) {
         event.preventDefault();
         event.stopPropagation();
         // The first click of the pair picked the whole frame; the item opened is the pick now.
         clearFramePick();
         runPageGo(hit, { x: event.clientX, y: event.clientY }, { document: live.document, sheet });
+        // And the double-click goes into the Viewport, as on a plan (Isaiah, 2026-10-22: the
+        // plan's double-click said "Viewport", another page's said nothing): one rule on every
+        // page, so zoom and pan work inside any Viewport. A pick on the page stays its own.
+        if (inViewport && input.focus !== "viewport") input.onFocus("viewport");
         return;
       }
-      // A Patching Sheet's Viewport holds a table, not a plan: no Viewport mode.
-      if (inViewport && !isPatchingSheet(sheet)) {
+      // A page Plot draws has no Devices to pick and no added views: its Viewport mode is the zoom and pan.
+      if (inViewport && isPatchingSheet(sheet)) {
+        if (input.focus !== "viewport") {
+          event.preventDefault();
+          event.stopPropagation();
+          clearFramePick();
+          input.onFocus("viewport");
+        }
+        return;
+      }
+      if (inViewport) {
         const hit = viewUnder(event.clientX, event.clientY);
         if (input.focus !== "viewport" || (hit ?? null) !== liveViewportId()) {
           event.preventDefault();
@@ -2283,7 +2297,7 @@ export function bindDesk(input: {
         ? null
         : target.closest("[data-title-block]")
           ? "titleBlock"
-          : (target.closest("[data-viewport]") || clickHitsViewport(desk, event.clientX, event.clientY)) && !isPatchingSheet(sheet)
+          : target.closest("[data-viewport]") || clickHitsViewport(desk, event.clientX, event.clientY)
             ? "viewport"
             : null;
       const pair = modeTaps.register({ key, x: event.clientX, y: event.clientY, t: event.timeStamp, pointerType: "touch" });

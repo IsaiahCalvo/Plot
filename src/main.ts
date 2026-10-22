@@ -5744,8 +5744,8 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
-    // Esc puts a Schedule card away, as it closes every other floating card.
-    if (event.key === "Escape" && state.document?.scheduleView && !isTextEntryTarget(event.target)) {
+    // Esc puts a Schedule card away, as it closes every other floating card. Done leaves the mode and leaves the card open.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.document?.scheduleView && !isTextEntryTarget(event.target)) {
       event.preventDefault();
       void closeSchedule();
       return;
@@ -6690,8 +6690,9 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
   // A pick on another Sheet does not follow him to this one.
   const picked = selectionSheetId(next.selection);
   state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
+  // An edit on the open Sheet (a wall box moved in Viewport mode) keeps the mode he is in; another Sheet opens in Sheet mode.
+  if (follow !== state.selectedSheetId || open) state.focus = "sheet";
   state.selectedSheetId = follow;
-  state.focus = "sheet";
   // A new Sheet opens on its empty-Sheet card; a phone drawer would cover it.
   if (open) setChromeState({ phoneStop: null });
   syncSelectedSheet();

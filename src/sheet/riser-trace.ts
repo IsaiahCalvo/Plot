@@ -17,6 +17,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
+import { markOpened } from "./page-opened.ts";
 import { editHost } from "./edit-spec.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
@@ -866,12 +867,14 @@ export function bindRiserTrace(): void {
     const hit = traced(event.target);
     if (!hit || !current) return;
     event.preventDefault();
-    event.stopPropagation();
     if (hit.attr !== "data-riser-group") {
+      // The desk still takes the double-click into the Viewport, as on every page (desk.ts).
+      markOpened(event);
       openLeftPanel("closets");
       repaintApp.peek()?.();
       return;
     }
+    event.stopPropagation();
     // On the words: type over them in place, as Visio edits a shape's text on a double-click.
     const label = event.target instanceof Element ? event.target.closest<SVGElement>("[data-riser-label]") : null;
     if (label) {
@@ -950,7 +953,7 @@ function onSelectAll(event: KeyboardEvent): void {
   if (isTextEntryTarget(event.target) || isEditingText()) return;
   const desk = document.querySelector<HTMLElement>("[data-desk]");
   const svg = desk?.querySelector("svg.riser-sheet");
-  if (!svg || desk?.dataset.focus !== "sheet") return;
+  if (!svg || (desk?.dataset.focus !== "sheet" && desk?.dataset.focus !== "viewport")) return;
   event.preventDefault();
   event.stopPropagation();
   pickGroups([...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean), false);
