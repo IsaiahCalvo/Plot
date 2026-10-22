@@ -29,7 +29,7 @@ describe("the Layers panel, Layers 2", () => {
     expect(before).toContain(`data-layer-print="layer-cameras" aria-pressed="false" aria-label="Don't print Cameras"`);
     const after = panel(applyAction({ document: job(), action: { type: "setLayerPrint", layerId: LAYER_CAMERAS, print: false } }));
     expect(after).toContain('aria-label="Print Cameras"');
-    expect(after).toMatch(/layer-row[^"]*is-noprint[^"]*" role="listitem" draggable="true" data-layer-id="layer-cameras"/);
+    expect(after).toMatch(/layer-row[^"]*is-noprint[^"]*" role="listitem" data-layer-id="layer-cameras"/);
     expect(after).toContain("#ic-printOff");
   });
 
