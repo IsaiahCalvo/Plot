@@ -26,7 +26,8 @@ const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
 async function drawBy(page, letters, points) {
   await typeCommand(page, letters);
   for (const p of points) await click(page, p, 150);
-  await page.keyboard.press("Escape");
+  // Esc lets go of the Shape it left picked. A second Esc would leave the
+  // Viewport, and a click on the Sheet picks only the Viewport.
   await page.keyboard.press("Escape");
   await wait(page, 300);
 }

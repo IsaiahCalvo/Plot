@@ -1507,6 +1507,11 @@ function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   const restoreDeviceFocus = keepDeviceFocus();
   clearPortaledPopovers();
   if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  // The desk is kept, so a finished draw's preview would stay painted over the
+  // Shape it made and take the click meant for it. A rebuild cleared it.
+  if (desk.dataset.tool !== state.tool && isDrawTool((desk.dataset.tool ?? "select") as DeskTool)) {
+    desk.querySelector("[data-draw-overlay]")?.replaceChildren();
+  }
   desk.dataset.tool = state.tool;
   const names = changedSlots(before.slots, paint.slots);
   const keepMenusStill = holdOpenMenus(app);
