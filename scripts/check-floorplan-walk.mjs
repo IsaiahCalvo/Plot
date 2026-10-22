@@ -144,6 +144,50 @@ if (small) {
   check("a small Device with a tag is on the plan", false);
 }
 
+// 6. Hatch fills, picks and is back on Select in one paint.
+{
+  const r = { x: bare.x + 150, y: bare.y - 90 };
+  await page.mouse.move(r.x + 300, r.y);
+  await page.keyboard.type("rec");
+  await page.keyboard.press("Space");
+  await wait(300);
+  await page.mouse.click(r.x, r.y);
+  await wait(150);
+  await page.mouse.click(r.x + 100, r.y + 60);
+  await wait(600);
+  await page.keyboard.press("Escape");
+  await wait(300);
+  await page.keyboard.type("h");
+  await page.keyboard.press("Space");
+  await wait(400);
+  await page.mouse.move(r.x + 50, r.y + 30, { steps: 3 });
+  await wait(300);
+  const h0 = await paints();
+  await page.mouse.click(r.x + 50, r.y + 30);
+  await wait(600);
+  const h1 = await paints();
+  const n = (h1.full ?? 0) - (h0.full ?? 0) + (h1.patch ?? 0) - (h0.patch ?? 0);
+  const undo = await page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label"));
+  check("Hatch fills in one paint, back on Select", n === 1 && (await tool()) === "select" && undo === "Undo Hatch", `${n} paints, tool ${await tool()}, ${undo}`);
+}
+
+// 7. Show in Layers opens the Layers pane in place.
+await page.keyboard.press("Escape");
+await wait(300);
+d = await device();
+await page.mouse.click(d.x, d.y);
+await wait(400);
+// One Device keeps its Layer row under More.
+await page.locator('.region-right-rail button:has-text("More")').first().click();
+await wait(300);
+const l0 = await paints();
+const jump = page.locator(".region-right-rail [data-layer-jump]").first();
+await jump.click();
+await wait(600);
+const l1 = await paints();
+const toast = await page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
+check("Show in Layers opens the pane without rebuilding the app", (l1.full ?? 0) === (l0.full ?? 0) && / in Layers$/.test(toast), `${(l1.full ?? 0) - (l0.full ?? 0)} full paints, toast "${toast}"`);
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 process.exit(failed ? 1 : 0);
