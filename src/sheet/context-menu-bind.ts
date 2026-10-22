@@ -202,6 +202,9 @@ function onContextMenu(event: MouseEvent): void {
   if (from?.matches("[data-desk]")) {
     event.preventDefault();
     event.stopImmediatePropagation();
+    // The same key's keydown already opened the picked shape's own menu (a riser group,
+    // a closet, a diagram's Shape: riser-trace.ts, diagram-page.ts). That menu stays.
+    if (open?.isConnected) return;
     if (d?.viewport.isConnected) showForKeys(d);
     return;
   }

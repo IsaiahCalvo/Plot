@@ -44,6 +44,13 @@ async function film(name, run, slide = false) {
     frames.push(f.data);
     await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
   });
+  // Toasts from earlier steps fade on their own: let them go first, so a fade is not read as a flash.
+  await page.waitForFunction(() => !document.querySelector(".toast-stack")?.innerText.trim(), null, { timeout: 8000 }).catch(() => {});
+  const boxes = () => page.evaluate(() => [".save-state", ".canvas-menu", ".toast-stack", ".popover"].flatMap((s) => [...document.querySelectorAll(s)].map((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? `${r.left - 40},${r.top - 4},${r.right + 4},${r.bottom + 4}` : null;
+  }).filter(Boolean)));
+  const before = await boxes();
   await page.screenshot({ path: `${dir}/000.png` });
   await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
   await wait(250);
@@ -52,10 +59,7 @@ async function film(name, run, slide = false) {
   await cdp.send("Page.stopScreencast");
   await page.screenshot({ path: `${dir}/999.png` });
   frames.forEach((f, i) => writeFileSync(`${dir}/${String(i + 1).padStart(3, "0")}.png`, Buffer.from(f, "base64")));
-  const skip = await page.evaluate(() => [".save-state", ".canvas-menu", ".toast-stack", ".popover"].flatMap((s) => [...document.querySelectorAll(s)].map((el) => {
-    const r = el.getBoundingClientRect();
-    return `${r.left - 40},${r.top - 4},${r.right + 4},${r.bottom + 4}`;
-  })));
+  const skip = [...before, ...(await boxes())];
   const flash = execFileSync("python3", ["scripts/flash-film-diff.py", dir, ...skip], { encoding: "utf8" });
   const jump = execFileSync("python3", ["scripts/errors/jump-diff.py", dir], { encoding: "utf8" });
   const worst = Number(/worst transient (\d+)/.exec(flash)?.[1] ?? 0);
