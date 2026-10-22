@@ -201,6 +201,20 @@ function nudge(key: string, fine: boolean): boolean {
   return true;
 }
 
+/**
+ * Visio's Tab and Shift+Tab, "Move from shape to shape on the drawing page" (Microsoft, "Keyboard
+ * shortcuts for Visio"): the pick goes to the next box on the layout, or the one before, round the end.
+ * The card stays shut, as after a drag, so it never covers the box the pick lands on next.
+ */
+function pickNext(pick: { sheetId: string; boxId: string }, back: boolean): boolean {
+  const svg = document.querySelector<SVGSVGElement>(`[data-desk] svg[data-hand-sheet="${CSS.escape(pick.sheetId)}"]`);
+  const ids = svg ? [...svg.querySelectorAll<SVGRectElement>("[data-hand-box]")].map((hit) => hit.dataset.handBox ?? "").filter(Boolean) : [];
+  const at = ids.indexOf(pick.boxId);
+  if (at < 0) return false;
+  setHandPick({ sheetId: pick.sheetId, boxId: ids[(at + (back ? ids.length - 1 : 1)) % ids.length]! }, false);
+  return true;
+}
+
 /** The box under a point, unless his own Shapes, Notes or Markers sit over it (they keep the press). */
 function boxUnder(x: number, y: number): SVGRectElement | null {
   for (const node of document.elementsFromPoint(x, y)) {
@@ -234,8 +248,9 @@ export function bindHandGearDesk(): void {
     if (event.key === "Delete" || event.key === "Backspace") { deletePicked(); done = true; }
     else if (event.key === "Escape") { setHandPick(null); done = true; }
     else if (event.key.startsWith("Arrow")) done = nudge(event.key, event.shiftKey);
-    // F2 edits the picked box's tag; typing a letter starts a new one (Visio: "When a shape is selected and you start typing").
-    else if (event.key === "F2") done = editTagInPlace(pick);
+    else if (event.key === "Tab") done = pickNext(pick, event.shiftKey);
+    // F2 or Enter (Plot's Edit text keys, keymap.ts) edits the picked box's tag; typing a letter starts a new one (Visio: "When a shape is selected and you start typing").
+    else if (event.key === "F2" || event.key === "Enter") done = editTagInPlace(pick);
     else if (startsTyping(event)) done = editTagInPlace(pick, event.key);
     if (done) { event.preventDefault(); event.stopPropagation(); }
   }, true);

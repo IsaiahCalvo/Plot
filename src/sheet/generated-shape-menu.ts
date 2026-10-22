@@ -10,6 +10,9 @@ import type { Row } from "./context-menu.ts";
 import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
+import { deletePicked, handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
+import { editTagInPlace } from "./hand-gear-text.ts";
+import { findBox } from "../document/hand-gear.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
 
 /**
@@ -119,6 +122,33 @@ function detailRows(hit: SVGElement): Row[] | null {
   ];
 }
 
+/**
+ * A box on a layout he draws himself: the right-click picks it and opens its own
+ * menu (its tag, who furnishes it, Delete), as on the layouts Plot draws. It
+ * showed the plan's Copy, Cut and Resize everything, none of which acts on a box.
+ */
+function handBoxRows(hit: SVGElement): Row[] | null {
+  const sheetId = hit.closest<SVGSVGElement>("svg[data-hand-sheet]")?.dataset.handSheet ?? "";
+  const boxId = hit.getAttribute("data-hand-box") ?? "";
+  const sheet = handSheetOf(sheetHost.peek()?.document(), sheetId);
+  const box = sheet ? findBox(sheet.handLayout, boxId) : undefined;
+  if (!sheet || !box) return null;
+  const pick = { sheetId, boxId };
+  // Picked with its card shut, so the card never covers the menu.
+  setHandPick(pick, false);
+  const name = box.tag || "It";
+  return [
+    item("hand-tag", "Edit the tag", () => editTagInPlace(pick), { key: keyText("edit-text") }),
+    item("hand-by", box.byOthers ? "Mark by EDC" : "Mark by others", () =>
+      runHand([{ type: "editHandBox", sheetId, box: boxId, byOthers: !box.byOthers }], "Change who furnishes a box", box.byOthers ? `${name} is furnished by EDC` : `${name} is furnished by others`)),
+    rule,
+    item("hand-delete", "Delete", () => {
+      setHandPick(pick, false);
+      deletePicked();
+    }, { key: keyText("delete") }),
+  ];
+}
+
 /** The menu rows for the drawn shape under a right-click, or null when it is on none. */
 export function generatedShapeRows(target: Element | null, at: { x: number; y: number }): Row[] | null {
   if (!target) return null;
@@ -126,6 +156,8 @@ export function generatedShapeRows(target: Element | null, at: { x: number; y: n
   if (target.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
   const box = target.closest<SVGElement>("svg.wall-field-sheet [data-wall-box]") ?? under(at, "svg.wall-field-sheet [data-wall-box]");
   if (box) return wallBoxRows(box, at);
+  const hand = target.closest<SVGElement>("svg[data-hand-sheet] [data-hand-box]") ?? under(at, "svg[data-hand-sheet] [data-hand-box]");
+  if (hand) return handBoxRows(hand);
   const detail = target.closest<SVGElement>("svg.detail-sheet [data-open-typical]") ?? detailUnder(at.x, at.y);
   if (detail) return detailRows(detail);
   const riser = target.closest(".riser-sheet") ? target : under(at, ".riser-sheet [data-riser-group], .riser-sheet [data-riser-label], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet], .riser-sheet [data-riser-backbone]");
