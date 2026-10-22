@@ -440,6 +440,19 @@
   stroke: var(--accent);
 }
 
+/* The unseen wider stroke under a riser line that takes the pointer (riser-sheet-view.ts hitSvg,
+   maxGraph's 8 px svgStrokeTolerance). Never inked, whatever pick or hover look lands on it. */
+.riser-sheet .rs-hit-line {
+  fill: none;
+  stroke: #000;
+  stroke-opacity: 0 !important;
+  /* 8 screen px, in the riser's inches (riser-trace.ts riserHitWidth); a non-scaling stroke hit-tests unscaled in Chrome. */
+  stroke-width: var(--rs-hit, 0.08px) !important;
+  vector-effect: none !important;
+  pointer-events: stroke;
+  animation: none !important;
+}
+
 /* Text takes the accent as fill only: a stroke on text would use SVG's 1-inch default here. */
 .riser-sheet text.is-traced {
   fill: var(--accent);

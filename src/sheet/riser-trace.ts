@@ -12,7 +12,7 @@ import { buildRiserModel, type RiserGroup } from "../document/riser/riser-model.
 import { tagRange } from "../document/riser/riser-words.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
-import { repaintApp } from "../shell/contracts.ts";
+import { camera, repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
@@ -20,7 +20,7 @@ import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
-import { isEditingText, openTextEditor } from "./text-edit.ts";
+import { commitTextEditor, isEditingText, openTextEditor } from "./text-edit.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
@@ -76,7 +76,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     return backbone && from && to ? `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
   }
   const closet = findCloset(plan, value);
-  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it.` : "";
+  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it. Drag it sideways to move it on its floor.` : "";
 }
 
 /**
@@ -142,7 +142,7 @@ function paintMember(): void {
   const own = member.part === "label" ? label : `${key}:not([data-riser-label])`;
   memberSheet.replaceSync([
     // The rest of the group: faint, the group still picked behind the part.
-    `.riser-sheet :is(line, path, ellipse)${rest} { stroke: var(--accent-mid) !important; stroke-width: 1px !important; }`,
+    `.riser-sheet :is(line, path, ellipse):not(.rs-hit-line)${rest} { stroke: var(--accent-mid) !important; stroke-width: 1px !important; }`,
     `.riser-sheet text${rest} { fill: var(--accent-mid) !important; }`,
     `.riser-sheet rect.rs-label-box${rest} { stroke: none !important; }`,
     // The part: its words' box drawn solid, as Visio draws a subselected shape's box.
@@ -434,6 +434,7 @@ function onKey(event: KeyboardEvent): void {
       return;
     }
   }
+  if (svg && !member && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && pickKeys(event)) return;
   if (!picked) return;
   const group = groupOf(picked);
   const still = group && pickedNow(group);
@@ -482,6 +483,33 @@ function onKey(event: KeyboardEvent): void {
   const was = riserLabelOffsets(current)[picked] ?? { dxIn: 0, dyIn: 0 };
   const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, v));
   panelAction.peek()?.({ type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Nudged the label");
+}
+
+/**
+ * Delete and the copy keys with riser groups picked. Visio's Delete takes the
+ * picked shape off the page ("Keyboard shortcuts for Visio": Delete, "delete
+ * the selected shapes"); a riser group is its Devices, so Delete asks the
+ * selection bar's Delete question (Renumber or Leave a gap). It used to do
+ * nothing at all. Copy, Cut and Duplicate cannot make a group: the riser is
+ * drawn from the Devices. They said nothing, and the next Paste said
+ * "Copy something first".
+ */
+function pickKeys(event: KeyboardEvent): boolean {
+  const mod = event.ctrlKey || event.metaKey;
+  if ((event.key === "Delete" || event.key === "Backspace") && !mod && !event.shiftKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    document.querySelector<HTMLButtonElement>("[data-delete-selected]")?.click();
+    return true;
+  }
+  const key = event.key.toLowerCase();
+  if (mod && !event.shiftKey && (key === "c" || key === "x" || key === "d")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    editHost.peek()?.say("Plot draws the riser from your Devices, so you can't copy a group. To copy the Devices, open their plan.");
+    return true;
+  }
+  return false;
 }
 
 /** True while the group's Devices are still the pick, so a click elsewhere ends the label's pick too. */
@@ -795,7 +823,35 @@ function cancelClosetDrag(): boolean {
   return true;
 }
 
+/** Screen px of the unseen stroke a riser line picks from (maxGraph `Shape.svgStrokeTolerance`). */
+const HIT_PX = 8;
+let hitWidth = "0.08px";
+let hitPage: SVGSVGElement | null = null;
+let hitStale = true;
+
+/**
+ * The hit stroke's width in the riser's own units: inches, written as CSS px,
+ * which are SVG user units. Chrome hit-tests a non-scaling stroke at its
+ * unscaled width (8 px there was 2 px at Fit), so the width follows the zoom.
+ */
+export function riserHitWidth(): string {
+  return hitWidth;
+}
+
+function syncHitWidth(): void {
+  const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
+  if (!svg || (svg === hitPage && !hitStale)) return;
+  const a = svg.getScreenCTM()?.a ?? 0;
+  if (!(a > 0)) return;
+  hitPage = svg;
+  hitStale = false;
+  hitWidth = `${Math.round((HIT_PX / a) * 10000) / 10000}px`;
+  svg.style.setProperty("--rs-hit", hitWidth);
+}
+
 export function bindRiserTrace(): void {
+  camera.onChange(() => (hitStale = true));
+  document.addEventListener("pointermove", syncHitWidth, { capture: true, passive: true });
   // A part's pick ends with its group's: a click elsewhere, the panel, Esc or Undo.
   selection.onChange(() => {
     const group = member ? groupOf(member.key) : undefined;
@@ -856,7 +912,9 @@ export function bindRiserTrace(): void {
     const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, adding) : [];
     // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
     picked = group && !adding ? group.key : null;
-    if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+    // Quiet, as Tab, Ctrl+A and a box select are: the outlines and the selection bar are the answer
+    // (Visio says nothing on a pick). A toast on every click covered the top of the page.
+    if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "", true);
     // A backbone or a closet has no Devices of its own to pick: a click on it lets go of the last pick, as a click on another shape does in Visio.
     else if (group || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
   }, true);
@@ -914,6 +972,9 @@ function pickGroups(keys: readonly string[], adding: boolean): void {
 function onPaperDown(event: PointerEvent): void {
   const paper = paperPressOn(event, "svg.riser-sheet");
   if (!paper || !current || drag || closetDrag) return;
+  // A press outside the label being typed ends the typing and keeps it (Visio, Survey). This
+  // handler stops the press before the editor's own outside-press listener on the document hears it.
+  if (isEditingText()) commitTextEditor();
   if (document.elementsFromPoint(event.clientX, event.clientY).some((node) => node.matches(RISER_ITEMS))) return;
   // Ahead of the frame's own pick (desk-tools.ts), which would flash blue under a box select.
   event.stopPropagation();
@@ -977,7 +1038,7 @@ export function pickRiserGroup(key: string): void {
   if (!current || !group) return;
   picked = key;
   if (pickedNow(group)) return;
-  pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+  pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "", true);
 }
 
 /** Has the group's label been dragged off its place? */

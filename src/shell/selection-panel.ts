@@ -530,7 +530,14 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const style = shapes.length > 0 ? section("style", "Style", styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
-  const movable = devices + shapeIds.length;
+  // Only what lies on this Sheet lines up: a riser group's Devices sit on their plan, out of sight,
+  // and Align there said "Pick something to align" in red.
+  const onSheet = (id: string): boolean => {
+    const placement = document.devices.find((d) => d.id === id)?.placement;
+    return placement?.kind === "placed" && placement.sheetId === sheet.id;
+  };
+  const here = items.filter((item) => item.kind === "device" && onSheet(item.id)).length;
+  const movable = here + shapeIds.length;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : "";
   // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
   const sameKind = other === 0 && shapeIds.length === 0 ? oneKindPick(document, items.map((item) => item.id)) : null;
