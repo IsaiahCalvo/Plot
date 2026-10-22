@@ -1214,12 +1214,30 @@ function warmWhenIdle(): void {
   window.clearTimeout(idleWarmWait);
   idleWarmWait = window.setTimeout(() => warmSoon(idle), 1200);
 }
+/**
+ * A page can't be cut in two (20 to 200 ms), so one starts only once the pointer and keys
+ * have been still a while: a click comes after the pointer moves, and the page in flight
+ * ends before it lands. A page drawn under a hand at work held its click up to 270 ms.
+ */
+const WARM_STILL_MS = 800;
+let lastInputAt = 0;
+for (const type of ["pointermove", "pointerdown", "keydown", "wheel"] as const) {
+  window.addEventListener(type, () => { lastInputAt = performance.now(); }, { capture: true, passive: true });
+}
 function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) => number): void {
   if (idleWarm) return;
   idleWarm = idle((deadline) => {
     idleWarm = 0;
     const doc = state.document;
     if (!doc || gestureLive) return;
+    const still = performance.now() - lastInputAt;
+    if (still < WARM_STILL_MS) {
+      idleWarm = window.setTimeout(() => {
+        idleWarm = 0;
+        warmSoon(idle);
+      }, WARM_STILL_MS - still);
+      return;
+    }
     // The Schedules list's grids go first: each idle spell drew a page before them, so none was ready for the click.
     if (nextGridToPrep()) {
       warmSoon(idle);
