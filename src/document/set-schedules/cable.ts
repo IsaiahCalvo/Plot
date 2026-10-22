@@ -1,5 +1,5 @@
 import { closetsOf } from "../links/types.ts";
-import { jobKey, sameJob } from "../job-key.ts";
+import { sharedAnswer } from "./device-reads.ts";
 import { estimateFeet } from "./route-estimate.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
@@ -367,11 +367,6 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
 }
 
 /**
- * The last host's runs. The cable schedule, the bill of materials and the AV
- * schedule each read them in one layout pass; every field of the host the
- * same (the model is never changed in place) gives the same runs.
- */
-/**
  * A paging head end's (V17) or amplifier's (V18) own 70 V zone line is its speakers' line, which
  * the speakers' rows already carry. Its row stays on the Cable Schedule, naming the zone and
  * sharing the zone's tag (bughunt 7, decisions audit 5), but the Bill of Materials counts the line
@@ -384,15 +379,15 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
   return head === "pa" || head === "amp";
 }
 
-let runsCache: { key: readonly unknown[]; runs: CableRun[] } | null = null;
+/**
+ * The job's runs. The cable schedule, the bill of materials and the AV
+ * schedule each read them in one layout pass. Only EDC's work pulls cable: an
+ * existing or demolished Device has none on the schedule (device-status.ts).
+ */
+const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device)));
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
-  const key = jobKey(host);
-  if (runsCache && sameJob(runsCache.key, key)) return [...runsCache.runs];
-  // Only EDC's work pulls cable: an existing or demolished Device has none on the schedule (device-status.ts).
-  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
-  runsCache = { key, runs };
-  return [...runs];
+  return [...sharedRuns(host)];
 }
 
 const COLUMNS: readonly SetColumn[] = [

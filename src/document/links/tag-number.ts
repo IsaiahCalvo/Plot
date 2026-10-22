@@ -8,6 +8,7 @@ import { isPimRule } from "./pim-number.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
 import { runsOf, type LinkLists } from "./types.ts";
+import { sharedAnswer } from "../set-schedules/device-reads.ts";
 
 /**
  * The number a Device's cable tags carry (the yy in CR-D-xx-yy), unique in the job (cable tag slice,
@@ -144,29 +145,26 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   return out;
 }
 
-/** The last few hosts' numbers: a schedule asks for every Device's tags in one pass. */
-let recent: { parts: readonly unknown[]; numbers: Map<string, number> }[] = [];
 let plain = 0;
 let building = false;
 
 const partsOf = (host: TagHost): readonly unknown[] => [host.devices, host.typicals, host.cableRuns, host.stencil, host.sections, host.issues];
 
+/** The last few jobs' numbers, shared by every schedule's watch: a schedule asks for every Device's tags in one pass. */
+const sharedNumbers = sharedAnswer((host: TagHost): Map<string, number> => {
+  building = true;
+  try {
+    return build(host);
+  } finally {
+    building = false;
+  }
+}, partsOf);
+
 /** Device id to its moved number, for every Device whose tag would clash. Most jobs: empty. */
 export function movedTagNumbers(host: TagHost): Map<string, number> {
   // Reading the doors must never ask for tags again; if it does, it reads plain numbers.
   if (plain > 0 || building) return new Map();
-  const parts = partsOf(host);
-  const hit = recent.find((item) => item.parts.every((part, at) => part === parts[at]));
-  if (hit) return hit.numbers;
-  building = true;
-  let numbers: Map<string, number>;
-  try {
-    numbers = build(host);
-  } finally {
-    building = false;
-  }
-  recent = [{ parts, numbers }, ...recent].slice(0, 4);
-  return numbers;
+  return sharedNumbers(host);
 }
 
 /** The number this Device's cable tags carry: its own, unless a clash moved it. */

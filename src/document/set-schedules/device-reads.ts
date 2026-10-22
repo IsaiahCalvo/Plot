@@ -1,5 +1,6 @@
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
+import { jobKey, sameJob } from "../job-key.ts";
 
 /**
  * Which parts of which Devices and Typicals a schedule read while it was
@@ -72,7 +73,7 @@ export function sameReads(reads: DeviceReads, host: { readonly devices: readonly
 }
 
 /** The watch running now: its probes and the job as it really is. */
-type Running = { probes: Map<string, Probe>; host: object; paused: number; devices: Map<string, Map<Read, unknown>>; typicals: Map<string, Map<Read, unknown>> };
+type Running = { probes: Map<string, Probe>; host: object; watched?: object; paused: number; devices: Map<string, Map<Read, unknown>>; typicals: Map<string, Map<Read, unknown>> };
 
 let running: Running | null = null;
 
@@ -186,6 +187,7 @@ export function watchDeviceReads<Host extends { readonly devices: readonly Devic
   let done = false;
   const on = (): boolean => !done && running === mine && mine.paused === 0;
   const watched = { ...host, devices: watchList(host.devices, deviceSeen, on), typicals: watchList(host.typicals as readonly Item[], typicalSeen, on) as unknown as readonly Typical[] };
+  mine.watched = watched;
   running = mine;
   try {
     const value = run(watched);
@@ -195,4 +197,34 @@ export function watchDeviceReads<Host extends { readonly devices: readonly Devic
     running = outer;
     if (outer) mergeInto(outer, mine);
   }
+}
+
+/**
+ * One answer every schedule worked out from the same job can share, such as
+ * the cable runs the Cable Schedule, the BOM and the AV schedule each read.
+ * Each schedule is watched on its own copy of the job, so a cache keyed on
+ * the job it is handed missed every time: 15 to 22 ms each on the Sample
+ * School, on every Typical edit (2026-10-22). This keys on the job itself and
+ * notes, in each watch, the reads the answer took. The answer must be plain
+ * data that holds no Device or Typical, since those would be another watch's
+ * Proxies. `keyOf` lists what the answer depends on, the whole job by default.
+ */
+export function sharedAnswer<Host extends { readonly devices: readonly Device[]; readonly typicals: readonly Typical[] }, T>(work: (host: Host) => T, keyOf: (host: Host) => readonly unknown[] = jobKey): (host: Host) => T {
+  let recent: { key: readonly unknown[]; value: T; reads: DeviceReads | null }[] = [];
+  return (host) => {
+    const now = running;
+    // Only the watch's own copy stands for the job: a schedule may hand in a job of its own making.
+    const job = (now && now.watched === host ? now.host : host) as Host;
+    const key = keyOf(job);
+    const hit = recent.find((one) => sameJob(one.key, key) && (one.reads || !now));
+    if (hit) {
+      if (hit.reads) noteReads(hit.reads);
+      return hit.value;
+    }
+    let made: { value: T; reads: DeviceReads | null };
+    if (now && job !== host) made = watchDeviceReads(job, work);
+    else made = { value: work(host), reads: null };
+    recent = [{ key, ...made }, ...recent.filter((one) => !sameJob(one.key, key))].slice(0, 4);
+    return made.value;
+  };
 }
