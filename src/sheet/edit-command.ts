@@ -1,12 +1,13 @@
 import type { EditVerb } from "../document/edit-verbs.ts";
 import { picksOn } from "../document/edit-shared.ts";
-import { constrainSegmentTo15, type Point } from "../document/geom.ts";
+import { type Point } from "../document/geom.ts";
 import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { snapPoint, type SnapHit } from "../document/snap.ts";
 import { crossSvg, snapGlyphSvg } from "./canvas-feedback.ts";
-import { noteSnap, trackingSvg, trackPoint } from "./tracking-ui.ts";
+import { noteSnap, orthoNow, trackingSvg, trackPoint } from "./tracking-ui.ts";
+import { onAxis, segmentAxis } from "./draw-ui.ts";
 import { promptHtml } from "../shell/command-bar.ts";
 import { armTool, selectItems, statusFacts } from "../shell/contracts.ts";
 import { repaintEditBar } from "./edit-bar.ts";
@@ -66,7 +67,7 @@ let editSnap: SnapHit | null = null;
 
 /**
  * Snapped like a drawn point, then object snap and polar tracking (F11, F10)
- * from the base point, and Shift holds 15° from the base.
+ * from the base point, and Ortho (F8, Shift flips it) holds square from the base.
  */
 export function snapped(raw: Point, shift: boolean): Point {
   const s = editSession();
@@ -78,8 +79,10 @@ export function snapped(raw: Point, shift: boolean): Point {
   noteSnap(hit, snapOn);
   editSnap = hit;
   if (hit) return hit.point;
-  const held = from && shift ? constrainSegmentTo15(from, raw, true) : null;
-  const axis = from && held ? { from, angleRad: Math.atan2(held.yIn - from.yIn, held.xIn - from.xIn) } : null;
+  // Ortho (F8, Shift flips it): square from the base point, as AutoCAD's MOVE and COPY under ORTHOMODE.
+  const axis = from && orthoNow(shift) ? segmentAxis(from, raw, true) : null;
+  const held = axis ? onAxis(axis, raw) : null;
+  if (held) return held;
   const guided = trackPoint({ cursor: raw, sheet: desk.sheet, devices, zoom: desk.zoom(), base: from, axis, deviceSnap: "last", snapOn });
   return guided?.point ?? held ?? raw;
 }

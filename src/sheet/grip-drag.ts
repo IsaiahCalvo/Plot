@@ -4,6 +4,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { geomBox, shapeBox, type Box, type Shape } from "../document/shapes.ts";
 import { snapPoint } from "../document/snap.ts";
 import { isSnapping, onAxis, segmentAxis } from "./draw-ui.ts";
+import { orthoNow } from "./tracking-ui.ts";
 
 /**
  * Where a grip drag puts the grip. Three things keep it from jumping, the way
@@ -13,7 +14,7 @@ import { isSnapping, onAxis, segmentAxis } from "./draw-ui.ts";
  *   the whole drag, so the first move does not pull the grip onto the cursor;
  * - the Shape being edited is left out of snapping, so a grip never snaps back
  *   onto where it already was, and never onto a point that moves with it;
- * - Shift locks the side to 15 degree steps from `anchor`, as drawing does.
+ * - Ortho (F8, Shift flips it) holds the side square from `anchor`, as drawing does.
  */
 export function gripCursor(input: {
   raw: Point;
@@ -30,9 +31,10 @@ export function gripCursor(input: {
 }): Point {
   const cursor = { xIn: input.raw.xIn + input.grab.xIn, yIn: input.raw.yIn + input.grab.yIn };
   const others: Sheet = { ...input.sheet, shapes: input.sheet.shapes.filter((shape) => shape.id !== input.shapeId) };
-  const axis = input.axis !== false && input.shiftKey && input.anchor ? segmentAxis(input.anchor, cursor, true) : null;
+  const axis = input.axis !== false && orthoNow(input.shiftKey) && input.anchor ? segmentAxis(input.anchor, cursor, true) : null;
+  // An object snap wins over Ortho (AutoCAD, About Orthogonal Locking).
   const snap = isSnapping()
-    ? snapPoint({ cursor, sheet: others, devices: input.devices, zoom: input.zoom, axis, from: input.anchor, deviceSnap: "last" })
+    ? snapPoint({ cursor, sheet: others, devices: input.devices, zoom: input.zoom, axis: null, from: input.anchor, deviceSnap: "last" })
     : null;
   if (snap) {
     return snap.point;

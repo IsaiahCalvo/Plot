@@ -120,7 +120,7 @@ import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
 import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onViewportViewMoved, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
-import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
+import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
@@ -1220,12 +1220,30 @@ function warmWhenIdle(): void {
   window.clearTimeout(idleWarmWait);
   idleWarmWait = window.setTimeout(() => warmSoon(idle), 1200);
 }
+/**
+ * A page can't be cut in two (20 to 200 ms), so one starts only once the pointer and keys
+ * have been still a while: a click comes after the pointer moves, and the page in flight
+ * ends before it lands. A page drawn under a hand at work held its click up to 270 ms.
+ */
+const WARM_STILL_MS = 800;
+let lastInputAt = 0;
+for (const type of ["pointermove", "pointerdown", "keydown", "wheel"] as const) {
+  window.addEventListener(type, () => { lastInputAt = performance.now(); }, { capture: true, passive: true });
+}
 function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) => number): void {
   if (idleWarm) return;
   idleWarm = idle((deadline) => {
     idleWarm = 0;
     const doc = state.document;
     if (!doc || gestureLive) return;
+    const still = performance.now() - lastInputAt;
+    if (still < WARM_STILL_MS) {
+      idleWarm = window.setTimeout(() => {
+        idleWarm = 0;
+        warmSoon(idle);
+      }, WARM_STILL_MS - still);
+      return;
+    }
     // The Schedules list's grids go first: each idle spell drew a page before them, so none was ready for the click.
     if (nextGridToPrep()) {
       warmSoon(idle);
@@ -1328,6 +1346,10 @@ function paintInto(app: HTMLElement): void {
   // Another Sheet, another tool or another pen: the chrome keeps its nodes and
   // only the desk is built and bound again. Arming a tool used to rebuild the
   // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && lastPaint.focus !== state.focus && modeDeskPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && onlyScheduleDiffers(lastPaint.key, key) && schedulePaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
@@ -1425,6 +1447,32 @@ function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
 }
 
 /**
+ * A mode flip whose desk changes more than its mode marks: an added view going
+ * live (the plan moves onto the view's frame), Calibrate (its card and scale
+ * line). The chrome switches in place as in `modePaint`, and only the desk is
+ * built and bound again, as a Sheet switch does. A full paint here replayed the
+ * panels and shifted the frame for a frame (Isaiah: no flash or jump, ever).
+ */
+function modeDeskPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const from = before.focus;
+  const to = state.focus;
+  if (before.sheetId !== state.selectedSheetId || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
+  const bars = { from: stripSlot(editBarHtml(from)), to: stripSlot(editBarHtml(to)) };
+  const dock = before.skeleton.match(/<div class="dock-slot" data-dock-slot [^>]*>/g);
+  if (dock?.length !== 1 || before.skeleton.split(bars.from).length !== 2) return false;
+  // The last skeleton as the screen shows it once the dock and strip are switched.
+  const shown = before.skeleton
+    .replace(bars.from, () => bars.to)
+    .replace(dock[0]!, () => dock[0]!.replace(` data-edit-mode="${from}"`, ` data-edit-mode="${to}"`));
+  if (!setDockMode(app, to, editBarHtml(to))) return false;
+  if (sheetPaint(app, paint, key, shown)) return true;
+  // Half switched: the full paint that follows rebuilds it all.
+  lastPaint = null;
+  return false;
+}
+
+/**
  * Two skeletons that differ only in the chrome's words and attributes and in the
  * title strip's: the writer that puts them on screen, or null. The chrome may
  * also differ where the screen shows it already: a pane the rail opened in
@@ -1483,12 +1531,12 @@ let rebindDesk: { readonly stack: HTMLElement; readonly run: () => void } | null
  * chrome slots, and bind the desk alone (src/shell/sheet-paint.ts). False,
  * before anything is written when it can tell, sends the caller to a full paint.
  */
-function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: string): boolean {
   const before = lastPaint!;
   const stack = app.querySelector<HTMLElement>(".desk-stack");
   const bindAgain = rebindDesk?.stack === stack ? rebindDesk.run : null;
   const region = app.querySelector<HTMLElement>('[data-region="desk"]');
-  const was = splitDesk(before.skeleton);
+  const was = splitDesk(shown ?? before.skeleton);
   const now = splitDesk(paint.skeleton);
   const filled = splitDesk(fillSlots(paint));
   if (!bindAgain || !state.document || !selectedSheet() || !stack || !region || !was || !now || !filled) {
@@ -5053,7 +5101,7 @@ function toolLabel(tool: DeskTool): string {
     return "Match line · click two points where this plan stops";
   }
   if (tool === "line") {
-    return "Line · click two points · Shift locks 15°";
+    return "Line · click two points · Shift for Ortho";
   }
   if (tool === "wall") {
     return "Wall · click each corner · Done or Enter finishes";
@@ -5062,7 +5110,7 @@ function toolLabel(tool: DeskTool): string {
     return "Offset · click a Line, then click the side";
   }
   if (tool === "arrow") {
-    return "Arrow · click two points · Shift locks 15°";
+    return "Arrow · click two points · Shift for Ortho";
   }
   if (tool === "polyline") {
     return "Polyline · click points · Enter finishes";

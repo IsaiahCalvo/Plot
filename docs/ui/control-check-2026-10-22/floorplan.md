@@ -41,20 +41,21 @@ Source app: AutoCAD (docs/ui/interaction-rules.md).
 | Pan: Space-drag, middle-drag | plan desk | ok | |
 | Snap menu rows: Snapping, kinds, polar, object track, polar track, polar steps | status bar | fixed | Each switch rebuilt the whole app (150–300 ms full paint). Now in place, about 50 ms. The Snapping row's check now hides when off. |
 | F10 (polar), F11 (object track) | keys | fixed | Same full paint as the menu. Now in place. |
-| F8 (ortho) | keys | left | Does nothing. Plot has no ortho mode. Not invented. |
+| F8 (Ortho) | keys, Snap menu | fixed | Did nothing. Now AutoCAD's Ortho: lines, walls, grips, Move, Copy and dragged Devices and Shapes go only level or plumb. Shift held flips it, an object snap wins, and it turns polar tracking off. It has a Snap menu check and is saved with the tool settings. The help pages are cited in the commit. |
 | Right panel fields: Device, Wall, Door, Window, Zone, Line, Arrow, Polyline, Rectangle, Circle, Cloud, Dimension, Text, Callout | right panel | ok | 60–150 ms long tasks, patch only, no errors. |
 | Right panel: several Devices (Layer, Renumber, Typical, Cable, Align ×6, Distribute ×2) | right panel | ok | Patch only. "Align bottoms" took one 363 ms task once. Not repeatable. |
 | Show in Layers | right panel | fixed | It rebuilt the app (150–300 ms) and its toast said "Layers". Now the pane opens in place, as the rail does, and the toast names the Layer. |
 | Viewport panel: Sheet name, Floor, Faded/Color, Opacity, In the set, More | right panel | ok | Patch only, 40–280 ms. |
-| Calibrate Drawing Scale | right panel, Viewport | left | Works, but going in is a full paint (150 ms task) because the Calibrate card and overlay are in the paint skeleton. |
+| Calibrate Drawing Scale | right panel, Viewport | fixed | Going in was a full paint (156 ms task). Now the chrome switches in place and only the desk is rebuilt (0 full paints, 100 ms task). The card works. |
 | Opening placing bar: Door, Double, Sliding, Window | dock | ok | One patch each. Focus stays on the plan. |
 | Added view (enlarged plan): double-click in | Sheet | fixed | The main plan went blank for about 500 ms while its picture was drawn. The picture is now drawn ahead in idle time, and the canvas is reused. The render dropped from 310 to 190 ms. |
+| Added view: double-click when already picked | Sheet | fixed | It did not go in: the click repainted and replaced the frame between the two clicks, so the browser sent no double-click. A click on a picked view now paints nothing. |
 | Added view: Esc with a view picked | Sheet | fixed | Esc did nothing. It now lets go of the view (AutoCAD: Esc clears the selection). |
 | Added view cards: rename, move, pick | Sheet | ok | |
-| Added view: enter and leave | Sheet | left | Still a full paint. The frame edge shifts about 3 px and the plan text is soft for one frame. See below. |
-| Viewport to Title block switch | mode strip | left | The two mode strips overlap for one frame. |
+| Added view: enter and leave | Sheet | fixed | It was a full paint each way, and the plan went soft for 300 ms, then moved a pixel. Now the chrome switches in place and only the desk is rebuilt. The view's sharp picture stays in as the live plan's detail. Film: transient pixels in the plan went from 4,692 to 0. |
+| Viewport to Title block switch | mode strip | fixed | The two strips showed stacked for about 150 ms (one folding, one dropping). A quick switch now holds the strip still. Film: 29,223 transient pixels to 0, both ways. |
 
-Counts: 37 rows covering about 150 controls: 20 ok, 13 fixed, 4 left. Items 1 and 2 below are left too, but they are costs across the whole plan, not single controls.
+Counts: 38 rows covering about 150 controls: 20 ok, 18 fixed, 0 left. Item 1 below is left: it is a cost across the whole plan, not a single control.
 
 ## What is left, and why
 
@@ -62,27 +63,27 @@ Counts: 37 rows covering about 150 controls: 20 ok, 13 fixed, 4 left. Items 1 an
    call `repaint`, and each prompt step paints the desk. All are patches, not full paints, so
    nothing flashes. Making a step cheaper means a command-line slot outside the render, a
    main.ts change too big for this pass.
-2. **Idle page draws can delay a click.** `warmSoon` in main.ts runs `warmSetPrintedWords`
-   in idle time, and one draw takes 80–200 ms. A click that lands during one waits. Needs
-   Isaiah's call: smaller idle slices, or stop warming while the plan is open.
-3. **Entering or leaving an added view is a full paint.** `skeletonInMode` (mode-paint.ts) does
-   not know a live view: the main viewport is redrawn as a picture, so the skeleton changes
-   shape. The frame edge shifts about 3 px and the plan text is soft for one frame.
-   Teaching mode-paint the live-view swap is a shared-core change; it needs Isaiah's go-ahead.
-4. **Calibrate Drawing Scale goes in with a full paint.** The crosshair class, the stored scale
-   line and the Calibrate card (a form bound at paint time) are all in the skeleton. I tried
-   carrying the first two in place, but the card needs binding after the switch, so I reverted it.
-5. **Viewport to Title block:** the two mode strips overlap for one frame during the switch.
-   It is in the shared title-bar and mode-strip code.
-6. **F8 (ortho) does nothing.** AutoCAD's F8 turns on Ortho mode. Plot has polar tracking (F10)
-   but no ortho. I did not invent it; Isaiah decides whether Plot should have it.
+2. **Idle page draws (fixed in the second pass).** A page can't be split (20 to 270 ms), so
+   a page now starts only after the pointer and keys have been still for 800 ms. The
+   mouse-down round trip while pages are drawn ahead (B01, 10 rounds): with a move before
+   the click, p95 went from 28 to 11 ms and max from 33 to 19 ms. With no move before it,
+   max went from 105 to 48 ms. A click with no move, during a page, can still wait up to
+   about 50 ms; drawing pages in a worker would end that.
 
 ## Shared files touched
 
-- `src/main.ts`: `dropPlanPick()` when leaving the plan; `takeDeskTool()`; `editHost.run`
+- `src/main.ts`: `modeDeskPaint()` (a mode switch the in-place patch can't do rebuilds only
+  the desk, through `sheetPaint`, which takes the skeleton as shown); the still-hand guard on
+  the idle page draws; `dropPlanPick()` when leaving the plan; `takeDeskTool()`; `editHost.run`
   takes `then: { pick, tool }`; the quiet-toast regex; `syncSnapMenu()` before render on a tool
   settings change.
-- `src/sheet/desk-tools.ts`: one guard in `beginDeviceResize` (the tag under a grip pad).
+- `src/sheet/desk-tools.ts`: one guard in `beginDeviceResize` (the tag under a grip pad);
+  Ortho in the Shape drag.
+- `src/shell/mode-strip-motion.ts`: a quick switch keeps the strip still.
+- Ortho: `src/document/tool-settings.ts`, `src/sheet/tracking-ui.ts`, `src/sheet/draw-ui.ts`,
+  `src/sheet/grip-drag.ts`, `src/sheet/device-drag.ts`, `src/shell/tracking-toggles.ts`,
+  `src/shell/bind-chrome.ts` (F8 and the menu row), `src/shell/keymap.ts`,
+  `src/shell/command-registry.ts`, `src/shell/shortcuts.ts`.
 - `src/shell/zoom-control.ts`: `syncSnapMenu()`.
 - `src/styles/chrome.css`: a check icon hides when its row is off.
 - `src/sheet/context-menu-bind.ts`: focus goes back on close. The schedules checker adds keys in

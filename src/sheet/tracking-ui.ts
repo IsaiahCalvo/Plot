@@ -27,16 +27,37 @@ const tracker = new Tracker();
 /** The lock-only track (Shift, or square): measured, not drawn. */
 let quiet: Track | null = null;
 
+let ortho = false;
+
 /** His settings (tool-settings.ts), applied by main.ts. */
-export function setTracking(next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number }): void {
+export function setTracking(next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho?: boolean }): void {
   objectTrack = next.objectTrack;
-  polarTrack = next.polarTrack;
+  ortho = next.ortho === true;
+  polarTrack = next.polarTrack && !ortho;
   polarDeg = next.polarDeg;
   if (!objectTrack) tracker.clear();
 }
 
-export function trackingState(): { objectTrack: boolean; polarTrack: boolean; polarDeg: number } {
-  return { objectTrack, polarTrack, polarDeg };
+export function trackingState(): { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho: boolean } {
+  return { objectTrack, polarTrack, polarDeg, ortho };
+}
+
+/**
+ * AutoCAD's Ortho (F8) as it stands for this point: Shift held flips it, its
+ * temporary override (AutoCAD, Temporary Override Keys: Shift toggles ORTHOMODE).
+ */
+export function orthoNow(shift: boolean): boolean {
+  return ortho !== shift;
+}
+
+/**
+ * The angle Ortho squares to, in plan degrees: the building's axis when the
+ * Sheet has one (Plot's UCS), else level on screen in a turned view.
+ */
+export function orthoBaseDeg(axisDeg: number | null = null): number {
+  if (axisDeg !== null) return axisDeg;
+  const level = screenDeltaToPlan(1, 0, liveViewportTurn());
+  return (Math.atan2(level.dy, level.dx) * 180) / Math.PI;
 }
 
 /** The tool ended or changed: acquired points go, as AutoCAD drops them. */

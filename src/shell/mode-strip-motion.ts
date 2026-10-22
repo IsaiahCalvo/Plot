@@ -66,6 +66,15 @@ export function animateModeStrip(frame: HTMLElement): void {
     const rest = rail?.getBoundingClientRect().width ?? 0;
     const need = stripNeed(strip);
     setWidths(strip.closest<HTMLElement>(".sheet-tabs"), need, rest);
+    // The last mode's copy still folding (the first click of a double-click from the
+    // Viewport into the title block left the Viewport): this is a switch between modes,
+    // so the strip stays still. Folding one while the next dropped showed both, stacked.
+    const folding = strip.parentElement?.querySelector<HTMLElement>(":scope > .mode-strip.is-ghost");
+    if (folding) {
+      folding.remove();
+      shown = { html, need, rest, tabs };
+      return;
+    }
     if (!shown && !calm) {
       strip.classList.add("is-opening");
       afterGrow(strip, () => strip.classList.remove("is-opening"));

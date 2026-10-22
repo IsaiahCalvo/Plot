@@ -66,19 +66,23 @@ export type ToolSettings = {
   readonly objectTrack?: false;
   /** F10, polar tracking: guides every `polarDeg` from the point being placed from. Absent is on. */
   readonly polarTrack?: false;
-  /** The polar increment in degrees, one of `POLAR_STEPS`. Absent is 15, Shift's step. */
+  /** The polar increment in degrees, one of `POLAR_STEPS`. Absent is 15. */
   readonly polarDeg?: number;
+  /** F8, AutoCAD's Ortho: points and moves go only square to the plan. Absent is off. Never on with polar tracking. */
+  readonly ortho?: true;
 };
 
-/** The polar increments offered, as AutoCAD's list; 15 matches Shift's step. */
+/** The polar increments offered, as AutoCAD's list. */
 export const POLAR_STEPS: readonly number[] = [90, 45, 30, 22.5, 15, 10, 5];
 export const DEFAULT_POLAR_DEG = 15;
 
 /** The tracking settings as the desk reads them. */
-export function trackingSettings(settings: ToolSettings): { objectTrack: boolean; polarTrack: boolean; polarDeg: number } {
+export function trackingSettings(settings: ToolSettings): { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho: boolean } {
   return {
     objectTrack: settings.objectTrack !== false,
-    polarTrack: settings.polarTrack !== false,
+    // AutoCAD: Ortho and polar tracking are never on together.
+    polarTrack: settings.polarTrack !== false && settings.ortho !== true,
+    ortho: settings.ortho === true,
     polarDeg: settings.polarDeg ?? DEFAULT_POLAR_DEG,
   };
 }
@@ -180,6 +184,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     ...(raw.polarLock === true ? { polarLock: true } : {}),
     ...(raw.objectTrack === false ? { objectTrack: false as const } : {}),
     ...(raw.polarTrack === false ? { polarTrack: false as const } : {}),
+    ...(raw.ortho === true ? { ortho: true as const } : {}),
     ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}),
     ...(typeof raw.polarDeg === "number" && POLAR_STEPS.includes(raw.polarDeg) && raw.polarDeg !== DEFAULT_POLAR_DEG ? { polarDeg: raw.polarDeg } : {}),
   };

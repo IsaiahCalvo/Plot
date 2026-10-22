@@ -188,6 +188,72 @@ const l1 = await paints();
 const toast = await page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
 check("Show in Layers opens the pane without rebuilding the app", (l1.full ?? 0) === (l0.full ?? 0) && / in Layers$/.test(toast), `${(l1.full ?? 0) - (l0.full ?? 0)} full paints, toast "${toast}"`);
 
+// 8. F8 Ortho holds a line level; Shift held flips it (AutoCAD ORTHOMODE).
+{
+  await page.keyboard.press("Escape");
+  await wait(300);
+  const p0 = await paints();
+  await page.keyboard.press("F8");
+  await wait(400);
+  const p1 = await paints();
+  const box = async (shift, y) => {
+    const s = { x: bare.x + 330, y };
+    await page.mouse.move(s.x + 200, s.y);
+    await page.keyboard.type("l");
+    await page.keyboard.press("Space");
+    await wait(300);
+    await page.mouse.click(s.x, s.y);
+    await wait(150);
+    if (shift) await page.keyboard.down("Shift");
+    await page.mouse.move(s.x + 100, s.y - 40, { steps: 4 });
+    await wait(150);
+    await page.mouse.click(s.x + 100, s.y - 40);
+    await wait(500);
+    if (shift) await page.keyboard.up("Shift");
+    await page.keyboard.press("Escape");
+    await wait(300);
+    return page.evaluate(() => Math.round([...document.querySelectorAll("[data-shape-id]")].at(-1).getBoundingClientRect().height));
+  };
+  const held = await box(false, bare.y - 20);
+  const flipped = await box(true, bare.y - 120);
+  await page.keyboard.press("F8");
+  await wait(300);
+  check("F8 Ortho holds a line level, Shift flips it, no full paint", held === 0 && flipped === 40 && (p1.full ?? 0) === (p0.full ?? 0), `heights ${held} and ${flipped} px, ${(p1.full ?? 0) - (p0.full ?? 0)} full paints`);
+}
+
+// 9. An added view goes live and back without rebuilding the app, its plan held sharp.
+await page.goto(base, { waitUntil: "commit" });
+await page.waitForSelector("html[data-booted]", { state: "attached", timeout: 60000 });
+await wait(1500);
+await page.click('[data-sheet-tab="B1"]');
+await wait(1200);
+await page.locator("[data-open-command-line]:visible").first().click();
+await page.keyboard.type("Add a view");
+await wait(300);
+await page.keyboard.press("Enter");
+await wait(500);
+const a = { x: vp.x + vp.width * 0.6, y: vp.y + vp.height * 0.6 };
+await page.mouse.move(a.x, a.y);
+await page.mouse.down();
+await page.mouse.move(a.x + 80, a.y + 60, { steps: 6 });
+await page.mouse.up();
+await wait(1500);
+await page.keyboard.press("Escape");
+await wait(1200);
+const f = await page.locator("[data-enlarged-plan]").first().boundingBox();
+await page.mouse.click(f.x + f.width / 2, f.y + f.height / 2);
+await wait(600);
+const v0 = await paints();
+await page.mouse.dblclick(f.x + f.width / 2, f.y + f.height / 2);
+await wait(1500);
+const v1 = await paints();
+const seeded = await page.evaluate(() => Boolean(document.querySelector("[data-live-viewport] .underlay-detail[data-seed]")));
+check("double-click into an added view: no full paint, its sharp picture kept", (v1.full ?? 0) === (v0.full ?? 0) && seeded && (await focus()) === "viewport", `${(v1.full ?? 0) - (v0.full ?? 0)} full paints, picture kept ${seeded}`);
+await page.keyboard.press("Escape");
+await wait(800);
+const v2 = await paints();
+check("Esc out of the added view: no full paint", (v2.full ?? 0) === (v1.full ?? 0) && (await focus()) === "sheet", `${(v2.full ?? 0) - (v1.full ?? 0)} full paints, focus ${await focus()}`);
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 process.exit(failed ? 1 : 0);

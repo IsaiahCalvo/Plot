@@ -54,6 +54,7 @@ export const KEYMAP = {
   snap: { label: "Snap on or off", keys: ["F3"] },
   // AutoCAD's keys. F10 and F11 opened Notes and Schedules; Alt 8 and Alt 4 still do.
   "polar-track": { label: "Polar tracking on or off", keys: ["F10"] },
+  ortho: { label: "Ortho on or off", keys: ["F8"] },
   "object-track": { label: "Snap tracking on or off", keys: ["F11"] },
   "left-panel": { label: "Show or hide the panel", keys: ["F7"] },
   "panel-layers": { label: "Layers", keys: ["F9"] },

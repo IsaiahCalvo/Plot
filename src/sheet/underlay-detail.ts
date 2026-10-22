@@ -62,16 +62,31 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
   const cssW = Number.parseFloat(base.style.width) || base.width;
   const cssH = Number.parseFloat(base.style.height) || base.height;
   const box = base.getBoundingClientRect();
-  const view = desk.getBoundingClientRect();
+  // The Viewport clips the plan: only its part of the desk shows.
+  const deskBox = desk.getBoundingClientRect();
+  const clip = base.closest("[data-viewport]")?.getBoundingClientRect() ?? deskBox;
+  const view = { left: Math.max(deskBox.left, clip.left), top: Math.max(deskBox.top, clip.top), right: Math.min(deskBox.right, clip.right), bottom: Math.min(deskBox.bottom, clip.bottom) };
   // Device px on screen per bitmap px now (a turned view paints a wider box).
   const need = ((paintedScale(base) || box.width / cssW) * cssW / base.width) * (window.devicePixelRatio || 1);
   const band = need <= 1.25 ? 1 : Math.min(8, 2 ** Math.ceil(Math.log2(need)));
+  // What shows, in the bitmap's CSS px, with a margin so a short pan stays sharp.
+  const { left, top, right, bottom } = shownPart(box, view, cssW, cssH, liveViewportTurn());
+  // The added view's own picture, put in when it went live (enlarged-plan-paint.ts): while it
+  // covers what shows at the pixels the zoom needs, it stays. Drawing again moved the plan a
+  // pixel a second after the double-click.
+  const seed = host.querySelector<HTMLCanvasElement>(".underlay-detail[data-seed]");
+  if (seed) {
+    const sx = (Number.parseFloat(seed.style.left) || 0) - (Number.parseFloat(base.style.left) || 0);
+    const sy = (Number.parseFloat(seed.style.top) || 0) - (Number.parseFloat(base.style.top) || 0);
+    const sw = Number.parseFloat(seed.style.width) || 1;
+    const sh = Number.parseFloat(seed.style.height) || 1;
+    const sharp = seed.width / sw >= (need * base.width) / cssW / 1.25;
+    if (sharp && sx <= left + 0.5 && sy <= top + 0.5 && sx + sw >= right - 0.5 && sy + sh >= bottom - 0.5) return;
+  }
   if (band === 1) {
     clearUnderlayDetail(host);
     return;
   }
-  // What shows, in the bitmap's CSS px, with a margin so a short pan stays sharp.
-  const { left, top, right, bottom } = shownPart(box, view, cssW, cssH, liveViewportTurn());
   if (right <= left || bottom <= top) return;
   const padX = (right - left) * 0.25;
   const padY = (bottom - top) * 0.25;
@@ -143,7 +158,7 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
  * bitmap's client box is the box around the turned page, so each desk corner
  * is taken back through the turn about the page's middle.
  */
-function shownPart(box: DOMRect, view: DOMRect, cssW: number, cssH: number, turnDeg: number): { left: number; top: number; right: number; bottom: number } {
+function shownPart(box: DOMRect, view: { left: number; top: number; right: number; bottom: number }, cssW: number, cssH: number, turnDeg: number): { left: number; top: number; right: number; bottom: number } {
   if (!turnDeg) {
     const per = box.width / cssW;
     return {
