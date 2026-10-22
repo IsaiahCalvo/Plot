@@ -2,7 +2,7 @@
 
 Area: every wall layout Sheet (G02, G03; G01 is the Enclosure Schedule and has no boxes), a wall layout you draw yourself, every Typical Sheet (L01, L02, O01 to O03, T01), the closet card, the Typicals pane and the terminal editor. Checked on the built test site at 1440 x 900 in headless Chromium, with the rules in `docs/ui/interaction-rules.md` (Visio for both, draw.io for glued wire ends).
 
-How each control was judged: pressed in the browser; time from press to the last change on screen (aim under 100 ms); full paints (`__plotPaints`); console and page errors; and a film of each step (`scripts/flash-film-diff.py`) for any frame that blinks or jumps. Proof walk: `node scripts/check-walls-walk.mjs <base url> <shots dir>` (31 checks, all pass), with the older `visio-wall-walk`, `visio-hand-walk`, `visio-shape-menu-walk`, `visio-tab-walk` and `visio-terminal-walk` still passing.
+How each control was judged: pressed in the browser; time from press to the last change on screen (aim under 100 ms); full paints (`__plotPaints`); console and page errors; and a film of each step (`scripts/flash-film-diff.py`) for any frame that blinks or jumps. Proof walk: `node scripts/check-walls-walk.mjs <base url> <shots dir>` (50 checks, all pass), with the older `visio-wall-walk`, `visio-hand-walk`, `visio-shape-menu-walk`, `visio-tab-walk` and `visio-terminal-walk` still passing.
 
 ## Wall layouts Plot draws (G02, G03)
 
@@ -54,12 +54,13 @@ How each control was judged: pressed in the browser; time from press to the last
 | Ctrl+D | New G Sheet | fixed | Did nothing; now a copy one grid step down and right (or in the same rack), next tag, picked |
 | Shift+F10 or the menu key | New G Sheet | fixed | Opens the box's menu |
 | Card: Tag, Furnished by others, Move to, Delete, Done | Box card | ok | |
-| Box select, Ctrl+A, Shift+click several | New G Sheet | left | One box at a time; see "What is left" |
-| Ctrl+C, Ctrl+V on a box | New G Sheet | left | Nothing happens; Duplicate covers the common case |
+| Box select, Ctrl+A, Shift+click and Ctrl+click several | New G Sheet | fixed | One box at a time; now a drag on empty paper picks the boxes wholly inside it, Ctrl+A picks all, Shift or Ctrl+click adds or takes out; the card says "N boxes picked" |
+| Drag, arrows, Delete, Ctrl+D on several | New G Sheet | fixed | A drag on any picked box moves them all live under the pointer (one undo step, no jump on the drop, Shift holds an axis, Esc puts them back); the arrows nudge them; Delete and Ctrl+D act on all |
+| Ctrl+C, Ctrl+X, Ctrl+V; the menu's Cut and Copy | New G Sheet | fixed | Did nothing; now a rack keeps its gear (a cut takes the gear too), copies take the next tags and are picked; pasting again steps one grid on; a cut goes back in its own spot; another wall layout gets them at the same spot |
 | Right panel with a box picked | New G Sheet | left | Shows the Sheet; the box's data is in its card; see "Needs a decision" |
 | This is the wall for, Name, Floor, In the set | Right panel | ok | |
 | Equipment Stencil: Search parts, click a tile, drag a tile, Scale | Left pane | ok | Scale makes a full paint; filmed, nothing blinks |
-| Type a part number, its form | Left pane | ok | A click within about 100 ms of a box drop can be lost while the pane redraws (left) |
+| Type a part number, its form | Left pane | ok | Clicked 0 to 120 ms after a drop and after a click-to-add, 28 times: it opened each time, and the pane is not rebuilt after a drop. The one "lost" click was the form already open from the Sheet before (it keeps its open state), so the click shut it |
 
 ## Typical Sheets (L01, L02, O01 to O03, T01)
 
@@ -110,7 +111,7 @@ How each control was judged: pressed in the browser; time from press to the last
 | Ctrl+Z, Ctrl+Y in the editor | Editor | ok | About 135 ms |
 | Use a library part, Save part to library…, Done, X | Editor | ok | |
 
-## Fixed (8)
+## Fixed (11)
 
 1. Typical Sheets: Tab and Shift+Tab move the pick from detail to detail (`detail-column-pick.ts`).
 2. A wall layout you draw: Tab and Shift+Tab move the pick from box to box; Enter edits the tag (`hand-gear-desk.ts`).
@@ -120,15 +121,19 @@ How each control was judged: pressed in the browser; time from press to the last
 6. The closet card no longer slides 34 px when a change adds a row (`closet-card.ts`).
 7. After Use Plot's choice or Use Plot's, the keyboard lands on the field it reset (`closet-card.ts`).
 8. The terminal editor's Esc clears a trace before it closes (`terminal-editor-events.ts`).
+9. A wall layout you draw: several boxes at once, by area drag, Ctrl+A, Shift+click or Ctrl+click; dragged, nudged, deleted and duplicated together (`hand-gear-group.ts`, `hand-gear-pick.ts`, `hand-gear-desk.ts`, reusing `area-select.ts`).
+10. A wall layout you draw: Ctrl+C, Ctrl+X, Ctrl+V and the menu's Cut and Copy, on the same Sheet and across wall layouts (`hand-gear-clip.ts`; `context-menu-bind.ts` hands the keys to his boxes before the plan's).
+11. Paste and Duplicate shut the box card before the step, so it is not built again for the old pick and faded out a second time.
 
-Sources: Microsoft, "Keyboard shortcuts for Visio" (Tab, Shift+Tab, Shift+F10, F2, Ctrl+D); Plot's own no-jump rule; Plot's pane Esc rule (inner state first, 2861821).
+Sources: Microsoft, "Keyboard shortcuts for Visio" (Tab, Shift+Tab, Shift+F10, F2, Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D, the arrows); Microsoft, "Select shapes on a page" in Visio (area select, Shift or Ctrl+click to add or remove, a drag moves the whole selection, Shift while dragging holds an axis); Plot's own no-jump rule; Plot's pane Esc rule (inner state first, 2861821).
+
+Shared files touched (kept small): `context-menu-bind.ts` (Shift+F10 branch; Ctrl+C, Ctrl+X, Ctrl+V go to his boxes first, and the plan's copy says so to the box clipboard), `generated-shape-menu.ts` (the menus for a picked box, detail and hand box), `terminal-editor-events.ts` (Esc). Tests: `test/hand-gear-clip.test.ts`.
 
 ## What is left, and why
 
-- **Several boxes at once on a wall layout you draw** (box select, Ctrl+A, Shift+click, then move, nudge or delete them together). Visio does it, and Plot's own layouts do it. The hand layout keeps one pick and its card; a group pick needs a group drag and a group card. It is a slice, not a fix.
-- **Ctrl+C and Ctrl+V of a box you drew.** Nothing happens. Duplicate (Ctrl+D) covers copying on the same page.
 - **Speed.** Opening a Typical from its detail (Enter, F2, double-click) takes 220 to 390 ms with a full paint; a Typical's field edits take 130 to 220 ms and the terminal editor's Add terminal about 180 ms, because the whole app repaints before the pane or editor draws. This is the shared paint path, not this area's code.
-- **A click right after a box drop.** A click on Type a part number within about 100 ms of a stencil drop was lost once while the pane redrew. (The change seen about 0.7 s after each edit in a pane is only the floating scroll bar hiding, `scrollbars.ts`; nothing is drawn again.)
+- **A click right after a box drop: not a bug.** Rechecked 28 times (0 to 120 ms after a drag drop or a click-to-add): Type a part number opened every time. The earlier "lost" click hit a form that was already open from the Sheet before, so it shut. (The change seen about 0.7 s after each edit in a pane is only the floating scroll bar hiding, `scrollbars.ts`; nothing is drawn again.)
+- **Copying his boxes to the plan, or plan Devices to his layout.** The clipboard holds one or the other; Ctrl+V on his layout pastes boxes only after a box copy, and the plan's copy takes Ctrl+V back.
 
 ## Needs a decision
 
