@@ -10,7 +10,7 @@ import type { Row } from "./context-menu.ts";
 import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickedWallBox, pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
-import { deletePicked, duplicatePicked, handPick, handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
+import { copyPicked, deletePicked, duplicatePicked, handPick, handPicks, handSheetOf, isHandPicked, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing } from "./detail-column-pick.ts";
@@ -134,22 +134,21 @@ function handBoxRows(hit: SVGElement): Row[] | null {
   const box = sheet ? findBox(sheet.handLayout, boxId) : undefined;
   if (!sheet || !box) return null;
   const pick = { sheetId, boxId };
-  // Picked with its card shut, so the card never covers the menu.
-  setHandPick(pick, false);
+  // Picked with its card shut, so the card never covers the menu; a box already in a group pick keeps the group (Visio).
+  const group = isHandPicked(sheetId, boxId) && handPicks().length > 1;
+  if (!group) setHandPick(pick, false);
+  const keep = (): void => { if (!group) setHandPick(pick, false); };
   const name = box.tag || "It";
   return [
     item("hand-tag", "Edit the tag", () => editTagInPlace(pick), { key: keyText("edit-text") }),
     item("hand-by", box.byOthers ? "Mark by EDC" : "Mark by others", () =>
       runHand([{ type: "editHandBox", sheetId, box: boxId, byOthers: !box.byOthers }], "Change who furnishes a box", box.byOthers ? `${name} is furnished by EDC` : `${name} is furnished by others`)),
-    item("hand-duplicate", "Duplicate", () => {
-      setHandPick(pick, false);
-      duplicatePicked();
-    }, { key: keyText("duplicate") }),
     rule,
-    item("hand-delete", "Delete", () => {
-      setHandPick(pick, false);
-      deletePicked();
-    }, { key: keyText("delete") }),
+    item("hand-cut", "Cut", () => { keep(); copyPicked(true); }, { key: keyText("cut") }),
+    item("hand-copy", "Copy", () => { keep(); copyPicked(false); }, { key: keyText("copy") }),
+    item("hand-duplicate", "Duplicate", () => { keep(); duplicatePicked(); }, { key: keyText("duplicate") }),
+    rule,
+    item("hand-delete", "Delete", () => { keep(); deletePicked(); }, { key: keyText("delete") }),
   ];
 }
 
