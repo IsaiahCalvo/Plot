@@ -49,6 +49,8 @@ import {
   deskFocus,
   historyFacts,
   repaintApp,
+  repaintDock,
+  paintsSoFar,
   fillSlot,
   currentDocument,
   showStatus,
@@ -136,7 +138,7 @@ import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
-import { renderAppFrameHtml } from "./shell/frame.ts";
+import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
@@ -1679,6 +1681,43 @@ function keepFieldFocus(): () => void {
     again.focus({ preventScroll: true });
     if (from !== null && to !== null) again.setSelectionRange(from, to);
   };
+}
+
+const DOCK_SHOWS = /<div class="dock-slot" data-dock-slot data-slot-shows="[^"]*"/g;
+
+/**
+ * Search opened or closed, or its tab switched: only the tool bar is drawn, and
+ * the dock slot's own mark and markup change in place. Drawing the whole app
+ * for it was 20 to 25 ms of each typed command's first key (2026-10-22). The
+ * last paint is kept in step, so the next paint compares against what shows.
+ * False sends the caller to a repaint.
+ */
+function dockPaint(): boolean {
+  const app = document.querySelector<HTMLElement>("#app");
+  const before = lastPaint;
+  const sheet = selectedSheet();
+  if (!app || !before || !state.document || !sheet || before.key !== bindKey() || before.sheetId !== state.selectedSheetId || before.focus !== state.focus) return false;
+  const now = splitSlots(frameToolBarHtml({ sheet, tool: state.tool, circleConstruction: state.circleConstruction, arcConstruction: state.arcConstruction, focus: state.focus }));
+  const shows = now.skeleton.match(DOCK_SHOWS);
+  if (shows?.length !== 1 || before.skeleton.match(DOCK_SHOWS)?.length !== 1) return false;
+  const skeleton = before.skeleton.replace(DOCK_SHOWS, shows[0]!);
+  // The tool bar's frame must read as it does in the whole paint, or this is not the only change.
+  if (!skeleton.includes(now.skeleton) || [...now.slots.keys()].some((name) => !before.slots.has(name))) return false;
+  const holder = app.querySelector<HTMLElement>("[data-dock-slot]");
+  if (!holder) return false;
+  // Not changedSlots: it clears the dirty marks of every slot, and this paint draws only these.
+  const names = [...now.slots].filter(([name, html]) => before.slots.get(name) !== html).map(([name]) => name);
+  const slots = new Map(before.slots);
+  for (const name of names) slots.set(name, now.slots.get(name)!);
+  holder.dataset.slotShows = /data-slot-shows="([^"]*)"/.exec(shows[0]!)![1]!;
+  lastPaint = null;
+  if (!patchSlots(app, now.slots, names)) return false;
+  lastPaint = { ...before, skeleton, slots };
+  paintCounts.patch += 1;
+  applyChromeState();
+  // Closing it takes the focused field away: the desk takes the keys back, as a patch does.
+  if (document.activeElement === document.body || !document.activeElement) focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
+  return true;
 }
 
 /** Swap only the slots that changed. False sends the caller to a full paint. */
@@ -6530,6 +6569,10 @@ function provideSlots(): void {
   repaintApp.provide(() => {
     render();
   });
+  repaintDock.provide(() => {
+    if (!dockPaint()) render();
+  });
+  paintsSoFar.provide(() => paintSerial);
   fillSlot.provide((name, html) => {
     const app = document.querySelector<HTMLElement>("#app");
     if (!app || !lastPaint?.slots.has(name) || !patchSlots(app, new Map([[name, html]]), [name])) return false;

@@ -189,6 +189,12 @@ export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
 
 export const repaintApp: Slot<() => void> = createSlot("repaintApp");
 
+/** Search opened, closed or its tab switched: `main.ts` draws only the tool bar when nothing else changed. */
+export const repaintDock: Slot<() => void> = createSlot("repaintDock");
+
+/** How many times `main.ts` has painted the app: a caller can tell whether a step already painted. */
+export const paintsSoFar: Slot<() => number> = createSlot("paintsSoFar");
+
 /** Swap one slot's markup in place and keep the last paint in step (`main.ts`). False sends the caller to a repaint. */
 export const fillSlot: Slot<(name: string, html: string) => boolean> = createSlot("fillSlot");
 

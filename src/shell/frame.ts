@@ -67,14 +67,7 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
       ${slot("toast", renderToastHtml(noteFromToastHtml(input.toast)))}
       ${slot("readout", renderCanvasReadoutHtml())}`,
     desk: renderDeskRegionHtml(input),
-    "tool-bar": `${renderToolBarHtml({
-      tool,
-      hasUnderlay: Boolean(sheet?.viewport.underlay),
-      scaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)),
-      circle: input.circleConstruction,
-      arc: input.arcConstruction,
-      focus: input.focus,
-    })}${renderPhoneToolsHtml(tool)}`,
+    "tool-bar": frameToolBarHtml(input),
     "right-rail": renderContextRailHtml({
       document: input.document,
       sheet,
@@ -86,6 +79,23 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
     }),
     phone: `${renderPhoneBottomBarHtml()}${renderPhoneFileDrawerHtml({ document: input.document, openFile: input.openFile ?? null })}`,
   }, initialFrameClass());
+}
+
+/**
+ * The tool bar region alone, as the frame paints it: Search opening or closing
+ * draws only this (main.ts dockPaint), not the whole app.
+ */
+export function frameToolBarHtml(input: Pick<DeskRenderInput, "sheet" | "tool" | "circleConstruction" | "arcConstruction" | "focus">): string {
+  const sheet = input.sheet ?? null;
+  const tool = input.tool ?? "select";
+  return `${renderToolBarHtml({
+    tool,
+    hasUnderlay: Boolean(sheet?.viewport.underlay),
+    scaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)),
+    circle: input.circleConstruction,
+    arc: input.arcConstruction,
+    focus: input.focus,
+  })}${renderPhoneToolsHtml(tool)}`;
 }
 
 /**

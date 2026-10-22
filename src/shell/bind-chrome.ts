@@ -1,4 +1,4 @@
-import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import {
   chromeState,
@@ -511,7 +511,7 @@ export function bindAppFrame(root: ParentNode = document): void {
  * without listeners.
  */
 function repaintDockSlot(): void {
-  const repaint = repaintApp.peek();
+  const repaint = repaintDock.peek() ?? repaintApp.peek();
   if (repaint) {
     repaint();
   } else {

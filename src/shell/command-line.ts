@@ -1,7 +1,7 @@
 import { chromeState, setChromeState, openLeftPanel } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { commandById, exactShortName, runCommand, searchCommands, type Command } from "./command-registry.ts";
-import { activeTool } from "./contracts.ts";
+import { activeTool, paintsSoFar, repaintApp } from "./contracts.ts";
 import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts";
 import { armSymbol } from "../sheet/library-place.ts";
 
@@ -212,10 +212,17 @@ function runActive(): void {
 }
 
 function runPicked(command: Command): void {
+  const painted = paintsSoFar.peek()?.();
   if (!runCommand(command)) {
     return;
   }
-  repaint();
+  // Most commands paint the app themselves, with the strip already shut: a
+  // second paint was 15 ms more on each Enter (2026-10-22). One that did not
+  // paint may have changed the job, not just the dock, so the whole app paints.
+  if (painted !== undefined && paintsSoFar.peek()?.() !== painted) return;
+  const app = repaintApp.peek();
+  if (app) app();
+  else repaint();
 }
 
 /** Focus the input after a paint that rebuilt it, caret at the end. */
