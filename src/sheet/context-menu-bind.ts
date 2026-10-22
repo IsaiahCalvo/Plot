@@ -16,7 +16,7 @@ import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { modalShown } from "../shell/modal-trap.ts";
-import { generatedShapeRows } from "./generated-shape-menu.ts";
+import { generatedShapeRows, pickedShapeMenu } from "./generated-shape-menu.ts";
 
 /**
  * Opens the canvas menu on a right-click over the Sheet, and owns the
@@ -266,7 +266,10 @@ function onKey(event: KeyboardEvent): void {
     close();
     run();
   };
-  if (matchesShortcut(event, "copy") && currentItems().length > 0) act(copySelection);
+  // Shift+F10 or the menu key opens a picked drawn shape's own menu (generated-shape-menu.ts).
+  const shape = (event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.metaKey) || event.key === "ContextMenu" ? pickedShapeMenu() : null;
+  if (shape) act(() => openMenuAt(shape.at.x, shape.at.y, shape.rows, false));
+  else if (matchesShortcut(event, "copy") && currentItems().length > 0) act(copySelection);
   else if (matchesShortcut(event, "cut") && currentItems().length > 0) act(cutSelection);
   else if (matchesShortcut(event, "paste") || matchesShortcut(event, "paste-in-place")) act(() => pasteClip(event.shiftKey, pointerAt()));
   else if (matchesShortcut(event, "duplicate") && currentItems().length > 0) act(duplicateSelection);

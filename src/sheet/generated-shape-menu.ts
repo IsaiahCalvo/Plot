@@ -9,11 +9,11 @@ import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
 import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
-import { deletePicked, duplicatePicked, handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
+import { pickedWallBox, pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
+import { deletePicked, duplicatePicked, handPick, handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
-import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
+import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing } from "./detail-column-pick.ts";
 
 /**
  * The right-click menu on a shape Plot draws: a box on a wall layout, a
@@ -176,4 +176,24 @@ function under(at: { x: number; y: number }, selector: string): SVGElement | nul
     if (node instanceof SVGElement && node.matches(selector)) return node;
   }
   return null;
+}
+
+/**
+ * Shift+F10 or the menu key with a drawn shape picked: that shape's menu, under the shape
+ * ("Keyboard shortcuts for Visio": Shift+F10 or the context key opens the shortcut menu for the
+ * selected item). Null when nothing drawn is picked, so the plan's own keys go on.
+ */
+export function pickedShapeMenu(): { rows: Row[]; at: { x: number; y: number } } | null {
+  const wall = pickedWallBox();
+  const hand = handPick();
+  const detail = pickedDetail();
+  const el = wall ? document.querySelector<SVGElement>(`[data-desk] svg.wall-field-sheet [data-wall-box="${CSS.escape(wall)}"]`)
+    : hand ? document.querySelector<SVGElement>(`[data-desk] svg[data-hand-sheet="${CSS.escape(hand.sheetId)}"] [data-hand-box="${CSS.escape(hand.boxId)}"]`)
+    : detail ? document.querySelector<SVGElement>(`[data-desk] svg.detail-sheet [data-open-typical="${CSS.escape(detail)}"]`) : null;
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  // Under the shape's top-left, kept on the screen when the shape is taller than it.
+  const at = { x: Math.max(8, Math.min(window.innerWidth - 8, r.left + 8)), y: Math.max(8, Math.min(window.innerHeight - 8, Math.min(r.bottom, r.top + 24))) };
+  const rows = wall ? wallBoxRows(el, at) : hand ? handBoxRows(el) : detailRows(el);
+  return rows ? { rows, at } : null;
 }
