@@ -57,8 +57,9 @@ describe("the Legend's windows", () => {
 
   it("names a window of one list once, in its title bar, and never leaves that list folded", () => {
     const css = readFileSync("src/styles/right-rail.css", "utf8");
-    expect(css).toMatch(/\.rw-body > \.pp-sect:only-child > \.pp-title \{\s*display: none;/);
-    expect(css).toMatch(/\.rw-body > \.pp-sect:only-child\.is-folded > \.pp-body \{\s*display: block;/);
+    // Counted among sections only: the scroll rails join the body when it scrolls.
+    expect(css).toMatch(/\.rw-body:not\(:has\(> \.pp-sect ~ \.pp-sect\)\) > \.pp-sect > \.pp-title \{\s*display: none;/);
+    expect(css).toMatch(/\.rw-body:not\(:has\(> \.pp-sect ~ \.pp-sect\)\) > \.pp-sect\.is-folded > \.pp-body \{\s*display: block;/);
     const legend = allSheets(school).find((s) => s.id === "A2")!;
     const { windows } = frontRailParts(school, legend);
     // Cable Types and Abbreviations hold one section each; the Legend rows window holds two, so both keep their titles.
