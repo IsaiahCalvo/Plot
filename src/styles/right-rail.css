@@ -144,6 +144,16 @@
   width: min(720px, calc(100vw - var(--sp-8)));
 }
 
+/* Pinned where it opened (rail-more.ts pin): it grows down, never re-centers. */
+.rw-backdrop.is-pinned {
+  align-items: start;
+}
+
+.rw-backdrop.is-pinned > .rw-window {
+  margin-top: calc(var(--rw-top) - var(--sp-4));
+  max-height: calc(100dvh - var(--rw-top) - var(--sp-4));
+}
+
 .rw-lead {
   margin: 0;
   padding: var(--sp-2) var(--sp-3) 0;

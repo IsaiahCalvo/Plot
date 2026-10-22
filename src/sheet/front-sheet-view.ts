@@ -36,7 +36,11 @@ function itemSvg(item: FrontItem): string {
       return `<polygon class="fs-ring" points="${item.points.map((point) => `${r(point.x)},${r(point.y)}`).join(" ")}" stroke-width="${r(item.weight)}"/>`;
     case "figure": {
       const half = item.size / 2;
-      return figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"${flipAttr(item.flip)}`, item.style);
+      // The slide's key goes on a group around the symbol: Chrome does not move a
+      // nested <svg> by a transform, so the symbols sat still while their names
+      // slid, then jumped home at the end (paint-slots.ts captureRowMoves).
+      const symbol = figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`, item.style);
+      return item.flip ? `<g${flipAttr(item.flip)}>${symbol}</g>` : symbol;
     }
     case "logo":
       return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" href="${LOGO_HREF}"/>`;
