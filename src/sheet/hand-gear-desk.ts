@@ -6,7 +6,7 @@ import { settle, type Landing } from "../document/hand-gear-snap.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import type { HandPart } from "../document/hand-parts.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { deletePicked, handPick, handSheetOf, runHand, setHandPick, syncHandCard } from "./hand-gear-pick.ts";
+import { deletePicked, duplicatePicked, handPick, handSheetOf, runHand, setHandPick, syncHandCard } from "./hand-gear-pick.ts";
 import { editTagInPlace, startsTyping } from "./hand-gear-text.ts";
 import { hitsSvg } from "./hand-gear-view.ts";
 
@@ -243,7 +243,12 @@ export function bindHandGearDesk(): void {
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
     const pick = handPick();
-    if (!pick || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!pick || typing(event.target) || event.altKey) return;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "d") {
+      if (duplicatePicked()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) return;
     let done = false;
     if (event.key === "Delete" || event.key === "Backspace") { deletePicked(); done = true; }
     else if (event.key === "Escape") { setHandPick(null); done = true; }

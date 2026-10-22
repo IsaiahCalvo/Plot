@@ -10,7 +10,7 @@ import type { Row } from "./context-menu.ts";
 import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
-import { deletePicked, handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
+import { deletePicked, duplicatePicked, handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
@@ -141,6 +141,10 @@ function handBoxRows(hit: SVGElement): Row[] | null {
     item("hand-tag", "Edit the tag", () => editTagInPlace(pick), { key: keyText("edit-text") }),
     item("hand-by", box.byOthers ? "Mark by EDC" : "Mark by others", () =>
       runHand([{ type: "editHandBox", sheetId, box: boxId, byOthers: !box.byOthers }], "Change who furnishes a box", box.byOthers ? `${name} is furnished by EDC` : `${name} is furnished by others`)),
+    item("hand-duplicate", "Duplicate", () => {
+      setHandPick(pick, false);
+      duplicatePicked();
+    }, { key: keyText("duplicate") }),
     rule,
     item("hand-delete", "Delete", () => {
       setHandPick(pick, false);

@@ -127,6 +127,10 @@ function onKey(event: KeyboardEvent): void {
       state.confirmDelete = null;
       state.savingAs = false;
       renderNow();
+    } else if (state.trace) {
+      // A traced circuit goes first, as its X does; the next Esc closes the editor (inner state first, as a pane's Esc).
+      state.trace = null;
+      renderNow();
     } else closeTerminalEditor();
     return;
   }

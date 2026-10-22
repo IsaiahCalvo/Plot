@@ -1,6 +1,6 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
-import { boxPart, findBox, type HandBox, type HandLayout } from "../document/hand-gear.ts";
+import { boxPart, findBox, GRID_IN, nextBoxId, type HandBox, type HandLayout } from "../document/hand-gear.ts";
 import { floatBeside } from "../shell/float.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { bindHandGearDesk } from "./hand-gear-desk.ts";
@@ -124,6 +124,24 @@ export function deletePicked(): void {
   const inside = sheet.handLayout.boxes.some((one) => one.rack?.box === box.id);
   picked = null;
   runHand([{ type: "deleteHandBox", sheetId: sheet.id, box: box.id }], "Delete a box", `Deleted ${box.tag || boxPart(box)?.label || "the box"}${inside ? ". Its gear stays on the wall" : ""}. Ctrl+Z brings it back.`);
+}
+
+/**
+ * Visio's Ctrl+D, "Duplicate the selected shape" (Microsoft, "Keyboard shortcuts for Visio"): a copy of
+ * the picked box one grid step down and right, or in the same rack's first free U, with the next tag.
+ * The copy is picked, as Visio picks the duplicate. One undo step.
+ */
+export function duplicatePicked(): boolean {
+  const host = sheetHost.peek();
+  const sheet = handSheetOf(host?.document(), picked?.sheetId);
+  const box = sheet && picked ? findBox(sheet.handLayout, picked.boxId) : undefined;
+  if (!sheet || !box || host?.current() !== sheet.id) return false;
+  const step = GRID_IN[sheet.handLayout.kind];
+  const id = nextBoxId(sheet.handLayout);
+  const spot = box.rack ? { xIn: box.xIn, yIn: box.yIn, rack: box.rack.box } : { xIn: box.xIn + step, yIn: box.yIn + step };
+  const ok = runHand([{ type: "addHandBox", sheetId: sheet.id, part: box.part, ...spot, ...(box.byOthers ? { byOthers: true } : {}) }], "Duplicate a box", `Duplicated ${box.tag || boxPart(box)?.label || "the box"}`);
+  if (ok) setHandPick({ sheetId: sheet.id, boxId: id }, false);
+  return true;
 }
 
 /** Put the card by the picked box, or take it away. Runs after each paint. */
