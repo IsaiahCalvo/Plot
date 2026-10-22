@@ -1,4 +1,4 @@
-import type { PlotAction } from "../document/model.ts";
+import type { PickItem, PlotAction } from "../document/model.ts";
 import { createSlot } from "../shell/store.ts";
 import type { DeskTool } from "./draw-ui.ts";
 
@@ -139,8 +139,12 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
 
 /** What `main.ts` lends the edit flow: run one document action as one undo step. */
 export type EditHost = {
-  /** Applies, saves, repaints, and says `word` in the status. False when the model refused. */
-  run(action: PlotAction, word: string, step?: { label: string; run: () => void }): boolean;
+  /**
+   * Applies, saves, repaints, and says `word` in the status. False when the model refused.
+   * `then` picks and arms in the same paint: a once command used to paint the desk
+   * three times (the change, the pick, Select), 250 ms to 400 ms for one Explode.
+   */
+  run(action: PlotAction, word: string, step?: { label: string; run: () => void }, then?: { pick?: readonly PickItem[]; tool?: DeskTool }): boolean;
   /** The message line, for a refusal that never reached the model. */
   say(text: string, tone?: "error"): void;
 };

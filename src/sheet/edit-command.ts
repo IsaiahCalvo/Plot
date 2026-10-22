@@ -113,7 +113,11 @@ export function send(action: PlotAction, word: string, once: boolean, step?: { l
   const host = editHost.peek();
   if (!host) return false;
   const before = new Set(desk?.sheet.shapes.map((shape) => shape.id) ?? []);
-  const ok = step ? host.run(action, word, step) : host.run(action, word);
+  const corner0 = action.type === "filletLines" || action.type === "chamferLines" || action.type === "filletPolyline" || action.type === "chamferPolyline";
+  // A once command's change and its hand back to Select in one paint, not two (the paint ends the edit).
+  const oneGo = once && !corner0 && action.type !== "offsetLine" && action.type !== "drawTangentCircle";
+  const ok = host.run(action, word, step, oneGo ? { tool: "select" } : undefined);
+  if (ok && oneGo) return ok;
   const corner = action.type === "filletLines" || action.type === "chamferLines" || action.type === "filletPolyline" || action.type === "chamferPolyline";
   if (ok && (action.type === "offsetLine" || action.type === "drawTangentCircle" || corner) && desk) {
     // The model leaves these picks alone; Rayon leaves the result picked.
