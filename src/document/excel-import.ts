@@ -64,6 +64,7 @@ export function decideField(base: string, mine: string, excel: string): "same" |
 export function importSummary(report: ImportReport): string {
   const parts: string[] = [];
   const updated = report.updated.length;
+  if (updated === 0 && report.added.length === 0 && report.skipped.length === 0) return "Nothing changed";
   parts.push(updated === 0 ? "No Device changed" : `Updated ${updated} Device${updated === 1 ? "" : "s"}`);
   if (report.added.length > 0) {
     parts.push(`added ${report.added.length} Unplaced`);
