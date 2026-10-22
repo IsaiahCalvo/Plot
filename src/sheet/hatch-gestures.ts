@@ -6,6 +6,7 @@ import { armTool, selectItems } from "../shell/contracts.ts";
 import { chromeState } from "../shell/chrome-state.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { toolSettings } from "./tool-settings-client.ts";
+import { editHost } from "./edit-spec.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { DeskTool } from "./draw-ui.ts";
 
@@ -72,7 +73,15 @@ function onDown(event: PointerEvent): void {
   paint("");
   const id = crypto.randomUUID();
   const fill = paintForTool(toolSettings(), "hatch").fill;
-  panelAction.peek()?.({ type: "drawHatch", sheetId: c.sheet.id, at: point, id, ...(fill ? { fillStyle: fill } : {}) }, "Hatched the area");
+  const draw = { type: "drawHatch", sheetId: c.sheet.id, at: point, id, ...(fill ? { fillStyle: fill } : {}) } as const;
+  const host = editHost.peek();
+  if (chromeState().drawRepeat === "once" && host) {
+    // Filled, picked and back on Select in one paint, as a placed Dimension (three paints before).
+    // A click where no area closes is refused and keeps Hatch armed.
+    host.run(draw, "Hatched the area", undefined, { pick: [{ kind: "shape", id }], tool: "select" });
+    return;
+  }
+  panelAction.peek()?.(draw, "Hatched the area");
   if (chromeState().drawRepeat === "once" && ctx?.sheet.shapes.some((shape) => shape.id === id)) {
     armTool.peek()?.("select");
     selectItems.peek()?.([{ kind: "shape", id }]);
