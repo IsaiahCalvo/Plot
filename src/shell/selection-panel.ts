@@ -703,8 +703,7 @@ function commitByKey(field: PanelField, step: number | null): void {
   }
   showStored(field);
   if (step === null) {
-    if (field.isConnected) field.blur();
-    else document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+    handBack(field);
     return;
   }
   const count = fields.length;
@@ -724,6 +723,22 @@ function showStored(field: PanelField): void {
     const stored = field instanceof HTMLTextAreaElement ? field.defaultValue : field.getAttribute("value");
     if (stored !== null && stored !== field.value) field.value = stored;
   });
+}
+
+/**
+ * Enter or Esc leaves the field and hands the keyboard to the desk, as Excel's
+ * Enter and Esc hand it back to the sheet. A plain blur left it on the page
+ * body. Inside a window or dialog the field keeps the keyboard: the window
+ * holds it anyway (modal-trap.ts), and a blur dropped it on the page body.
+ */
+function handBack(field: PanelField): void {
+  if (field.isConnected && field.closest('[role="dialog"], .popover')) {
+    // The field keeps the keyboard, its words picked, ready for the next edit or Tab.
+    if (field instanceof HTMLInputElement) field.select();
+    return;
+  }
+  if (field.isConnected) field.blur();
+  document.querySelector<HTMLElement>(".desk[data-desk], [data-desk]")?.focus({ preventScroll: true });
 }
 
 function onFieldKey(event: KeyboardEvent): void {
@@ -751,7 +766,7 @@ function onFieldKey(event: KeyboardEvent): void {
     event.stopPropagation();
     field.value = field.dataset.ppWas ?? "";
     field.dataset.ppSent = field.value;
-    field.blur();
+    handBack(field);
   }
 }
 
