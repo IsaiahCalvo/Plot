@@ -1429,6 +1429,14 @@ function keyTarget(state: Live): GridKeyTarget {
       const edits = editsOver(state, (x, y, box) => (box.x2 > box.x1 ? (x === box.x1 ? null : cell(box.x1, y)) : x > 0 ? cell(x - 1, y) : null));
       if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
     },
+    openList: () => {
+      const raw = state.sheet.getSelection() as unknown;
+      if (!Array.isArray(raw) || typeof raw[0] !== "number" || typeof raw[1] !== "number" || raw[0] < 0 || raw[1] < 0) return false;
+      const columns = (state.sheet as unknown as { options?: { columns?: readonly { type?: string }[] } }).options?.columns;
+      if (columns?.[raw[0]]?.type !== "dropdown") return false;
+      openAt(state, { x: raw[0], y: raw[1] }, false);
+      return true;
+    },
     box: () => selectionOf(state),
     size: () => ({ cols: state.view.columns.length, rows: state.ids.length }),
     pick: (x1, y1, x2, y2) => state.sheet.updateSelectionFromCoords(x1, y1, x2, y2),

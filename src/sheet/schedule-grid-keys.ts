@@ -32,6 +32,8 @@ export type GridKeyTarget = {
   readonly pick: (x1: number, y1: number, x2: number, y2: number) => void;
   /** The pick as the engine holds it: the active cell, then the corner a Shift move drags. */
   readonly ends?: () => { x1: number; y1: number; x2: number; y2: number } | null;
+  /** Excel's Alt+Down: open the active cell's pick list. False when its column has none. */
+  readonly openList?: () => boolean;
   /** True when the cell holds something. */
   readonly filled?: (x: number, y: number) => boolean;
 };
@@ -109,6 +111,12 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     event.stopImmediatePropagation();
     if (event.shiftKey) target.pick(0, box.y1, cols - 1, box.y2);
     else target.pick(box.x1, 0, box.x2, rows - 1);
+    return;
+  }
+  if (event.key === "ArrowDown" && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && target.openList?.()) {
+    // "Alt+Down arrow: open a drop-down list" (Microsoft, "Keyboard shortcuts in Excel").
+    event.preventDefault();
+    event.stopImmediatePropagation();
     return;
   }
   const ends = target.ends?.();
