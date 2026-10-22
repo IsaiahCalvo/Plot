@@ -158,9 +158,31 @@ export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean
   }
 }
 
+/** The menu for what is picked, at the middle of the plan: the keys have no pointer to aim with. */
+function showForKeys(d: NonNullable<ReturnType<typeof editDesk>>): void {
+  close();
+  const box = d.viewport.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const at = d.pointFromEvent(new PointerEvent("pointermove", { clientX: x, clientY: y }));
+  const pick = currentItems();
+  const device = pick.length === 1 && pick[0]!.kind === "device" ? pick[0]!.id : null;
+  openMenuAt(x, y, rowsFor(at, device, pick, null), false);
+}
+
 function onContextMenu(event: MouseEvent): void {
   const d = editDesk();
   const from = event.target instanceof Element ? event.target : null;
+  // Shift+F10 or the Menu key with the desk holding the keys: the browser sends
+  // the event to the desk itself. Windows opens the focused thing's own menu
+  // (support.microsoft.com, Windows keyboard shortcuts: "Shift+F10, display the
+  // shortcut menu for the selected item"), never the browser's Back / Reload.
+  if (from?.matches("[data-desk]")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (d?.viewport.isConnected) showForKeys(d);
+    return;
+  }
   if (!d || !from || !d.viewport.isConnected || !d.viewport.contains(from)) return;
   event.preventDefault();
   event.stopImmediatePropagation();

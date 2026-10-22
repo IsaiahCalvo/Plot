@@ -83,6 +83,17 @@ export function shortcutGroups(): readonly Group[] {
     { title: "Panels", rows: [keys("left-panel"), ["Left panels, in order", `${keyText("pane-1")} to ${keyText("pane-9")}`], keys("pane-fold"), keys("panel-layers"), keys("command-line", "Find a setting or command"), keys("snap"), keys("object-track"), keys("polar-track")] },
     { title: "File", rows: [keys("save"), keys("issue"), keys("shortcuts", "This sheet")] },
     {
+      // The menu keys every menu takes now (menu-keys.ts), and F6, which was in no list.
+      title: "Menus and windows",
+      rows: [
+        keys("open-menu", "Open the right-click menu"),
+        ["Walk a menu", "↑ ↓, Home, End"],
+        ["Pick in a menu", "↵ or Space"],
+        ["Close a menu or window", keyText("stop")],
+        ["Next, previous pane", `${keyText("next-pane")}, ${keyText("prev-pane")}`],
+      ],
+    },
+    {
       title: "Terminal table",
       rows: [["Next field", "Tab"], ["Same field, next row", "↵"], keys("row-add", "Add a terminal below"), keys("row-delete", "Delete the terminal"), keys("sheet-earlier", "Move the terminal up"), keys("sheet-later", "Move the terminal down")],
     },
