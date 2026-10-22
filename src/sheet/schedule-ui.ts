@@ -537,11 +537,6 @@ export function bindScheduleView(input: PrintHandlers & {
   input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
     input.onFillRooms?.();
   });
-  input.root.querySelector("[data-put-schedule-sheets]")?.addEventListener("click", () => {
-    input.root.querySelector<HTMLDetailsElement>(".sc-print")?.removeAttribute("open");
-    forgetPrintOpen();
-    input.onPutOnSheets?.();
-  });
   bindSchedulePrint(input.root, input);
   bindSyncLine(input.root, input.onSyncPick);
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
