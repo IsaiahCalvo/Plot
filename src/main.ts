@@ -3585,12 +3585,18 @@ async function startPasteSchedule(): Promise<void> {
       // Fall through to the paste box when the clipboard is locked.
     }
     if (text.trim().length > 0) {
+      let parsed: { patching: PatchingExcelRow[] } | { rows: ScheduleExcelRow[] };
       try {
-        if (state.document.scheduleView === "patching") {
-          await applyPatchingRows(parsePatchingTsv(text));
-        } else {
-          await applyScheduleRows(parseScheduleTsv(text));
-        }
+        parsed = state.document.scheduleView === "patching" ? { patching: parsePatchingTsv(text) } : { rows: parseScheduleTsv(text) };
+      } catch (error) {
+        // Rows with no Tag column said nothing at all: the apply below never ran to say it.
+        setStatus(error instanceof Error ? error.message : "Plot can't paste that Schedule", "error");
+        render();
+        return;
+      }
+      try {
+        if ("patching" in parsed) await applyPatchingRows(parsed.patching);
+        else await applyScheduleRows(parsed.rows);
       } catch {
         // applyScheduleRows already set clashPrompt or status.
       }
@@ -3617,10 +3623,10 @@ async function applyPastedSchedule(text: string): Promise<void> {
       render();
       return;
     }
+    // The paste box says why under the rows; a toast on top said it twice (critique 6's rule).
     state.pastePrompt = {
       error: error instanceof Error ? error.message : "Plot can't paste that Schedule",
     };
-    setStatus(state.pastePrompt.error, "error");
   }
   render();
 }
