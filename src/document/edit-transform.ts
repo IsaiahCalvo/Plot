@@ -20,7 +20,7 @@ export type Placement = {
   readonly turn?: number;
 };
 
-export type EditResult = { readonly sheet: Sheet; readonly devices: Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[] } };
+export type EditResult = { readonly sheet: Sheet; readonly devices: readonly Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[] } };
 
 export function translation(dxIn: number, dyIn: number): Placement {
   return { shape: (shape) => translateShape(shape, dxIn, dyIn), point: (p) => ({ xIn: p.xIn + dxIn, yIn: p.yIn + dyIn }) };
@@ -106,7 +106,8 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
   const shaped = { ...input.sheet, shapes: input.sheet.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) };
   return {
     sheet: carryPathwaysOn(shaped, pathwayIds, input.placement.point),
-    devices: input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point, input.placement.turn) : device)),
+    // The same list when no Device moves, so the set's schedules are not laid out again.
+    devices: deviceIds.size === 0 ? input.devices : input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point, input.placement.turn) : device)),
     picked: { shapes: [...shapeIds], devices: [...deviceIds], pathways: pathwayIds },
   };
 }

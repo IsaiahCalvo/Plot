@@ -1965,12 +1965,52 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
 }
 
 /**
+ * Shapes no schedule reads: a line, a cloud, a picture. A Zone names rooms, a
+ * Wall or opening sits in a door's row, and a Text box can be a closet's tag
+ * that cable lengths are measured from (route-estimate.ts), so those count.
+ */
+const DRAWING_ONLY = new Set(["line", "arrow", "polyline", "rectangle", "circle", "arc", "pen", "curve", "cloud", "callout", "image"]);
+
+/**
+ * True when the two section lists differ only in drawing-only Shapes. Moving
+ * a line laid every schedule in the set out again, 80 ms of the 250 ms Move
+ * took to show (2026-10-22).
+ */
+function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["sections"]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((sa, i) => {
+    const sb = b[i]!;
+    if (sa === sb) return true;
+    if (sa.sheets.length !== sb.sheets.length || !sameExcept(sa, sb, "sheets")) return false;
+    return sa.sheets.every((ha, j) => {
+      const hb = sb.sheets[j]!;
+      if (ha === hb) return true;
+      if (!sameExcept(ha, hb, "shapes")) return false;
+      const was = new Map(ha.shapes.map((shape) => [shape.id, shape]));
+      const now = new Map(hb.shapes.map((shape) => [shape.id, shape]));
+      const inert = (shape: Shape | undefined): boolean => !shape || DRAWING_ONLY.has(shape.geom.kind);
+      for (const [id, shape] of was) if (now.get(id) !== shape && !(inert(shape) && inert(now.get(id)))) return false;
+      for (const [id, shape] of now) if (!was.has(id) && !inert(shape)) return false;
+      return true;
+    });
+  });
+}
+
+/** Every own field but `skip` is the same object. */
+function sameExcept<T extends object>(a: T, b: T, skip: keyof T): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  keys.delete(skip as string);
+  for (const key of keys) if ((a as Record<string, unknown>)[key] !== (b as Record<string, unknown>)[key]) return false;
+  return true;
+}
+
+/**
  * The set's schedule Sheets lay themselves out again whenever their rows may
  * have changed, before the detail Sheets take the numbers left in a Section
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && after.sections === before.sections && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
