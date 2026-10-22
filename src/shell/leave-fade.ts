@@ -29,12 +29,30 @@ function fadeBeside(el: Element, parent: Node, before: Node | null): void {
   ghost.classList.add("is-leaving-pop");
   ghost.removeAttribute("hidden");
   parent.insertBefore(ghost, before && before.parentNode === parent ? before : null);
-  const done = (): void => ghost.remove();
+  const sinking = ghost.matches(RISERS);
+  if (sinking) setDockMotion("is-dock-sinking");
+  const done = (): void => {
+    ghost.remove();
+    if (sinking && document.documentElement.classList.contains("is-dock-sinking") && !document.querySelector(`${RISERS}.is-leaving-pop`)) setDockMotion(null);
+  };
   ghost.addEventListener("animationend", (event) => {
     if (event.target === ghost) done();
   });
   // A backstop if the animation never runs (a hidden tab, a duration of zero).
   window.setTimeout(done, 400);
+}
+
+/**
+ * While the dock rises the plan keeps its full height under it, and while it
+ * sinks the tool bar rides down with it (panels.css): the band the dock takes
+ * never shows empty, and the tool bar never jumps 400 px in one frame. A
+ * class on the root, not a `:has()` on the app (a whole-app `:has()` cost
+ * about 7 ms a restyle).
+ */
+function setDockMotion(motion: "is-dock-rising" | "is-dock-sinking" | null): void {
+  const root = document.documentElement;
+  root.classList.toggle("is-dock-rising", motion === "is-dock-rising");
+  root.classList.toggle("is-dock-sinking", motion === "is-dock-sinking");
 }
 
 /**
@@ -54,8 +72,13 @@ function rise(records: MutationRecord[]): void {
       // Rising over a copy still sinking: that copy goes at once.
       document.querySelectorAll(`${RISERS}.is-leaving-pop`).forEach((ghost) => ghost.remove());
       dock.classList.add("is-rising");
-      dock.addEventListener("animationend", () => dock.classList.remove("is-rising"), { once: true });
-      window.setTimeout(() => dock.classList.remove("is-rising"), 400);
+      setDockMotion("is-dock-rising");
+      const landed = (): void => {
+        dock.classList.remove("is-rising");
+        if (document.documentElement.classList.contains("is-dock-rising")) setDockMotion(null);
+      };
+      dock.addEventListener("animationend", (event) => event.target === dock && landed());
+      window.setTimeout(landed, 400);
       return;
     }
   }

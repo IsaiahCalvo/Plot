@@ -86,8 +86,17 @@ function place(pop: HTMLElement): void {
   pop.style.setProperty("--more-top", `${open.moreTop}px`);
 }
 
+/** Parts of a More popover built only when it opens (show-on.ts: where a Device shows). */
+const fillers: ((pop: HTMLElement) => void)[] = [];
+
+export function onMoreOpen(fill: (pop: HTMLElement) => void): void {
+  fillers.push(fill);
+}
+
 function sync(): void {
   document.querySelectorAll<HTMLElement>("[data-rail-more-pop]").forEach((pop) => {
+    const opening = pop.hidden && pop.dataset.railMorePop === open.more;
+    if (opening) fillers.forEach((fill) => fill(pop));
     pop.hidden = pop.dataset.railMorePop !== open.more;
     if (!pop.hidden) place(pop);
   });

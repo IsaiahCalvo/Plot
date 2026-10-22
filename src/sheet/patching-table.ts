@@ -89,11 +89,17 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
           })
           .join("");
 
+  // A hit per row, as the other printed tables have: a double-click opens the grid with that row picked (page-go.ts).
+  const hits = lines
+    .map((line, lineIndex) => (line.kind === "row" ? `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(line.row.deviceId)}" data-row-schedule="patching" x="${x}" y="${y + headerH + lineIndex * dataH}" width="${width}" height="${dataH}"><title>${esc(`${line.row.tag}: double-click to open it in the table`)}</title></rect>` : ""))
+    .join("");
+
   return `
     <svg class="patching-sheet-table" letter-spacing="0" viewBox="0 0 ${box.w} ${box.h}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${PATCHING_TITLE}">
       <rect x="0" y="0" width="${box.w}" height="${box.h}" fill="#fff"/>
       <text x="${pad}" y="${pad + 0.3}" font-size="0.25" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#111">${esc(input.sheet.titleBlock.drawingTitle || PATCHING_TITLE)}</text>
       ${headerCells}
       ${body}
+      ${hits}
     </svg>`;
 }

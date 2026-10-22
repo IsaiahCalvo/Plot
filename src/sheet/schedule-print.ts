@@ -1,4 +1,5 @@
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
+import { slot } from "../shell/paint-slots.ts";
 import { isPatchingSheet, PATCHING_TITLE } from "../document/patching.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
@@ -112,10 +113,11 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
       ${on && ids.length > 0 ? columnsHtml(document, target) : ""}`;
     // A schedule with no rows prints nothing yet, so its columns and order wait until it does (control sweep 2).
   }
-  const open = openFor === kind ? " open" : "";
-  return `<details class="sc-print" data-sc-print="${esc(kind)}"${open}>
+  // Left open across a repaint by the binding (bindSchedulePrint), not by the markup: an `open` the
+  // markup took after a press on Print made the next tick's paint miss the screen and rebuild the app.
+  return `<details class="sc-print" data-sc-print="${esc(kind)}">
       <summary class="p-btn sc-print-btn" title="Where this schedule prints, and what it prints">Print</summary>
-      <div class="sc-menu sc-print-menu" role="group" aria-label="Print">${body}</div>
+      <div class="sc-menu sc-print-menu" role="group" aria-label="Print">${slot("schedule-print", body)}</div>
     </details>`;
 }
 
@@ -140,10 +142,20 @@ function viewOfPanel(panel: HTMLElement, moveUp?: string): TableView {
   return { ...(all ? {} : { printColumns: ticked }), ...(moved ? { order: keys } : {}), ...(sortCol ? { sort: { col: sortCol, dir: desc ? "desc" : "asc" } } : {}) };
 }
 
-export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers): void {
+const boundPanels = new WeakSet<Element>();
+
+/**
+ * The panel's body is its own paint slot: ticking a column or moving it up
+ * swaps the body alone. It rebuilt the whole app, about 300 ms a tick
+ * ("the chrome changed shape"). So every control in it is heard on the panel
+ * itself, which stays, and a swapped body needs no binding of its own.
+ */
+export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers & { readonly onPutOnSheets?: () => void }): void {
   const details = root.querySelector<HTMLDetailsElement>("[data-sc-print]");
-  if (!details) return;
+  if (!details || boundPanels.has(details)) return;
+  boundPanels.add(details);
   const kind = details.dataset.scPrint as OpenScheduleKind;
+  if (openFor === kind) details.open = true;
   const target = printTargetOf(kind);
   // The menu opens upward from the band under the plan. Kept inside the window, it scrolls instead of
   // running off the top (UI audit 24: at 1366 x 768 its first 86 px, Take off the set among them, sat above it).
@@ -158,18 +170,24 @@ export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers): vo
     fit();
   });
   fit();
-  if (!target) return;
-  details.querySelector<HTMLButtonElement>("[data-print-set]")?.addEventListener("click", (event) => {
-    handlers.onPrintSet?.(target, (event.currentTarget as HTMLButtonElement).dataset.printSet === "on");
+  if (!menu) return;
+  const send = (moveUp?: string): void => {
+    if (target) handlers.onPrintView?.(target, viewOfPanel(menu, moveUp));
+  };
+  menu.addEventListener("change", (event) => {
+    if (event.target instanceof Element && event.target.matches("[data-print-col], [data-print-sort], [data-print-desc]")) send();
   });
-  const panel = details.querySelector<HTMLElement>(".sc-print-menu");
-  if (!panel) return;
-  const send = (moveUp?: string): void => handlers.onPrintView?.(target, viewOfPanel(panel, moveUp));
-  panel.querySelectorAll<HTMLInputElement>("[data-print-col]").forEach((box) => box.addEventListener("change", () => send()));
-  panel.querySelector("[data-print-sort]")?.addEventListener("change", () => send());
-  panel.querySelector("[data-print-desc]")?.addEventListener("change", () => send());
-  panel.querySelectorAll<HTMLButtonElement>("[data-print-up]").forEach((button) => button.addEventListener("click", () => send(button.dataset.printUp)));
-  panel.querySelector("[data-print-reset]")?.addEventListener("click", () => handlers.onPrintView?.(target, null));
+  menu.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
+    if (!button || !menu.contains(button)) return;
+    if (button.matches("[data-put-schedule-sheets]")) {
+      details.removeAttribute("open");
+      forgetPrintOpen();
+      handlers.onPutOnSheets?.();
+    } else if (target && button.dataset.printSet) handlers.onPrintSet?.(target, button.dataset.printSet === "on");
+    else if (button.dataset.printUp) send(button.dataset.printUp);
+    else if (target && button.matches("[data-print-reset]")) handlers.onPrintView?.(target, null);
+  });
 }
 
 /** Close the panel on the next paint (Esc, a press outside). */

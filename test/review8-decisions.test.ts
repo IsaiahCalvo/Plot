@@ -7,7 +7,8 @@ import { applyAction, createProject, type PlotDocument } from "../src/document/m
 import { findSheet } from "../src/document/index.ts";
 import { deviceField, nextSequence, sequenceInName } from "../src/document/device.ts";
 import { parsePatchingTable, parsePatchingXlsx, patchingXlsxPathFor, serializePatchingXlsx } from "../src/document/patching.ts";
-import { parseScheduleTable, parseScheduleXlsx, serializeScheduleXlsx } from "../src/document/schedule.ts";
+import { applyScheduleExcelOn, parseScheduleTable, parseScheduleXlsx, serializeScheduleXlsx } from "../src/document/schedule.ts";
+import { importSummary } from "../src/document/excel-import.ts";
 import { autoRoomsFor, excelLocation, withAutoLocations, zoneRoomsOf } from "../src/document/auto-location.ts";
 import { nextTagPreview } from "../src/shell/place-bar.ts";
 
@@ -146,6 +147,16 @@ describe("Excel's Location column is the room (Camera Schedule)", () => {
     doc = apply(doc, { type: "applyScheduleExcel", kind: "camera", rows: parseScheduleTable([["Tag", "Location"], ["C-1-01", "Library 103"]]) });
     expect(deviceField(doc.devices[0]!, "location")).toBe("");
     expect(shownLocation(doc)).toBe("Media Center");
+  });
+
+  it("an untouched round trip of a typed room counts no Device as changed (2026-10-22)", () => {
+    let doc = roomJob();
+    const id = doc.devices[0]!.id;
+    doc = apply(doc, { type: "editScheduleField", deviceId: id, field: "location", value: "Library 103" }, { type: "exportSchedule", kind: "camera" });
+    const result = applyScheduleExcelOn({ document: doc, kind: "camera", rows: parseScheduleTable([["Tag", "Location"], ["C-1-01", "Library 103"]]), rooms: autoRoomsFor(doc) });
+    expect(deviceField(result.devices.find((device) => device.id === id)!, "location")).toBe("");
+    expect(result.report.updated).toEqual([]);
+    expect(importSummary(result.report)).toBe("Nothing changed");
   });
 
   it("reads Excel's cell against the room: same is blank, different is typed", () => {

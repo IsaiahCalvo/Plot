@@ -1,5 +1,5 @@
 import { jobKey, sameJob } from "../document/job-key.ts";
-import { withDerivedLocations } from "./derived-rooms.ts";
+import { derivedRoomsSerial, withDerivedLocations } from "./derived-rooms.ts";
 import type { OpenScheduleKind, PlotDocument, ScheduleField } from "../document/model.ts";
 import {
   PATCHING_FIELDS,
@@ -75,6 +75,8 @@ export type GridView = {
   readonly overridden?: ReadonlySet<string>;
   /** The Typical column's picks: every code, then TBD and blank. */
   readonly typicalSource?: readonly string[];
+  /** The Cable column's picks: the Project's Cable Types codes, in that table's order. */
+  readonly cableSource?: readonly string[];
   /** A schedule read off the model: what typing in each column changes, by column. */
   readonly setEdits?: readonly (SetCellEdit | undefined)[];
   /** And which Device and cable run each row writes to, by row id. */
@@ -211,7 +213,7 @@ export function deviceOfGridRow(id: string | null | undefined): string | null {
   return device || null;
 }
 
-let views: { key: readonly unknown[]; byKind: Map<OpenScheduleKind, GridView> } | null = null;
+let views: { key: readonly unknown[]; rooms: number; byKind: Map<OpenScheduleKind, GridView> } | null = null;
 
 /**
  * The grid's rows, straight from the Devices: a row is a Device. Kept for the
@@ -220,7 +222,10 @@ let views: { key: readonly unknown[]; byKind: Map<OpenScheduleKind, GridView> } 
  */
 export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
   const key = jobKey(shown);
-  if (!views || !sameJob(views.key, key)) views = { key, byKind: new Map() };
+  // The plan's rooms arrive after a first open: a view made before them showed no room in a blank Location
+  // (the Camera Schedule never showed one, and a Copy as text pasted back blanked nine).
+  const rooms = derivedRoomsSerial();
+  if (!views || views.rooms !== rooms || !sameJob(views.key, key)) views = { key, rooms, byKind: new Map() };
   let view = views.byKind.get(kind);
   if (!view) {
     view = viewOf(shown, kind);
@@ -240,9 +245,10 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     // codes for a Typical column, the board letters for a Position.
     const typicalSource = grid.setEdits.some((how) => how?.kind === "link" && how.field === "typical") ? typicalSourceOf(shown) : undefined;
     const boardsByRow = grid.setEdits.some((how) => how?.kind === "panelPort" && how.field === "board") ? boardsOf(document, grid.targets) : undefined;
+    const cableSource = grid.setEdits.some((how) => how?.kind === "link" && how.field === "cable") ? shown.cableTypes.map((type) => type.code) : undefined;
     // A door no board takes (an intercom that is its own controller) has no Position or Port to pick.
     const locked = boardsByRow ? lockBoardless(grid, boardsByRow) : grid.locked;
-    return { kind, ...grid, locked, ...(panelTags ? { panelTags } : {}), ...(typicalSource ? { typicalSource } : {}), ...(boardsByRow ? { boardsByRow } : {}) };
+    return { kind, ...grid, locked, ...(panelTags ? { panelTags } : {}), ...(typicalSource ? { typicalSource } : {}), ...(cableSource ? { cableSource } : {}), ...(boardsByRow ? { boardsByRow } : {}) };
   }
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
@@ -263,6 +269,7 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     autoLocation,
     overridden,
     typicalSource,
+    cableSource: shown.cableTypes.map((type) => type.code),
   };
 }
 

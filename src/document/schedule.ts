@@ -552,6 +552,9 @@ export function applyScheduleExcelOn(input: {
   const clashes: ScheduleClash[] = [];
   const resolutions = input.resolutions ?? [];
   const updates = new Map<string, Device>();
+  // Devices whose every change shows the same words: a typed Location equal to
+  // the plan's room comes back automatic (2026-09-29), which reads no different.
+  const unseen = new Set<string>();
   const created: Device[] = [];
   const added: { tag: string; block: string }[] = [];
   const kindWord = input.kind === "camera" ? "camera" : "door";
@@ -589,6 +592,7 @@ export function applyScheduleExcelOn(input: {
 
     const base = baselineOf(copies, row.tag);
     let next = chosen ? withScheduleType(existing, chosen) : existing;
+    let seen = next !== existing;
     for (const field of SCHEDULE_FIELDS) {
       const raw = excelValueOf(row, field);
       if (raw === null || (field === "type" && chosen)) {
@@ -617,9 +621,11 @@ export function applyScheduleExcelOn(input: {
         }
       }
       next = withScheduleValue(next, stencil, input.kind, field, excel);
+      if (!(field === "location" && excel === "" && mine === input.rooms?.[existing.id])) seen = true;
     }
     if (JSON.stringify(next) !== JSON.stringify(existing)) {
       updates.set(existing.id, next);
+      if (!seen) unseen.add(existing.id);
     }
   }
 
@@ -633,7 +639,7 @@ export function applyScheduleExcelOn(input: {
     devices,
     copies: { ...input.document.scheduleCopies, [input.kind]: snapshotSchedule(nextDocument, input.kind, input.rooms) },
     report: {
-      updated: input.document.devices.filter((device) => updates.has(device.id)).map((device) => updates.get(device.id)!.name),
+      updated: input.document.devices.filter((device) => updates.has(device.id) && !unseen.has(device.id)).map((device) => updates.get(device.id)!.name),
       added,
       skipped,
     },

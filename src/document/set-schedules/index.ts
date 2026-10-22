@@ -11,6 +11,7 @@ import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
 import { jobKey, sameJob } from "../job-key.ts";
+import { sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
 
 export * from "./table.ts";
 export { accessSchedule, accessDoors } from "./access.ts";
@@ -63,16 +64,58 @@ export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
  */
 let tables: { key: readonly unknown[]; byKind: Map<SetScheduleKind, SetTable> } | null = null;
 
+/**
+ * And per schedule, across Device edits: the job but its Devices, and what
+ * the schedule read of each Device (device-reads.ts). A camera's Description
+ * typed in its grid then works out the Camera Schedule again and keeps the
+ * Cable Schedule and the bill of materials (control check, 2026-10-22).
+ */
+const byReads = new Map<SetScheduleKind, { rest: readonly unknown[]; reads: DeviceReads; table: SetTable }>();
+
+/** The job key with its Devices left out. */
+function restKey(host: SetScheduleHost): unknown[] {
+  const key = jobKey(host);
+  const at = key.indexOf("devices");
+  if (at >= 0 && key[at + 1] === host.devices) key.splice(at, 2);
+  return key;
+}
+
+/**
+ * Two job keys whose parts are the same, or are lists of the same things: an
+ * edit hands back new Sections and Groups lists holding the very same
+ * Sections and Groups (model.ts pruneDocument), which changes nothing printed.
+ */
+function sameRest(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((part, index) => {
+    const other = b[index];
+    if (part === other) return true;
+    return Array.isArray(part) && Array.isArray(other) && part.length === other.length && part.every((item, at) => item === other[at]);
+  });
+}
+
 export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   const key = jobKey(host);
   if (!tables || !sameJob(tables.key, key)) tables = { key, byKind: new Map() };
   let table = tables.byKind.get(kind);
   if (!table) {
-    // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
-    table = kind === "cable" || kind === "bom" || kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
+    const rest = restKey(host);
+    const kept = byReads.get(kind);
+    if (kept && sameRest(kept.rest, rest) && sameReads(kept.reads, host.devices)) {
+      table = kept.table;
+    } else {
+      const made = watchDeviceReads(host.devices, (devices) => workOut({ ...host, devices }, kind));
+      table = made.value;
+      byReads.set(kind, { rest, reads: made.reads, table });
+    }
     tables.byKind.set(kind, table);
   }
   return table;
+}
+
+function workOut(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
+  // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
+  return kind === "cable" || kind === "bom" || kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
 }
 
 function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
