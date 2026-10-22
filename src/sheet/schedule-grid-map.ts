@@ -1,5 +1,5 @@
 import { jobKey, sameJob } from "../document/job-key.ts";
-import { withDerivedLocations } from "./derived-rooms.ts";
+import { derivedRoomsSerial, withDerivedLocations } from "./derived-rooms.ts";
 import type { OpenScheduleKind, PlotDocument, ScheduleField } from "../document/model.ts";
 import {
   PATCHING_FIELDS,
@@ -211,7 +211,7 @@ export function deviceOfGridRow(id: string | null | undefined): string | null {
   return device || null;
 }
 
-let views: { key: readonly unknown[]; byKind: Map<OpenScheduleKind, GridView> } | null = null;
+let views: { key: readonly unknown[]; rooms: number; byKind: Map<OpenScheduleKind, GridView> } | null = null;
 
 /**
  * The grid's rows, straight from the Devices: a row is a Device. Kept for the
@@ -220,7 +220,10 @@ let views: { key: readonly unknown[]; byKind: Map<OpenScheduleKind, GridView> } 
  */
 export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
   const key = jobKey(shown);
-  if (!views || !sameJob(views.key, key)) views = { key, byKind: new Map() };
+  // The plan's rooms arrive after a first open: a view made before them showed no room in a blank Location
+  // (the Camera Schedule never showed one, and a Copy as text pasted back blanked nine).
+  const rooms = derivedRoomsSerial();
+  if (!views || views.rooms !== rooms || !sameJob(views.key, key)) views = { key, rooms, byKind: new Map() };
   let view = views.byKind.get(kind);
   if (!view) {
     view = viewOf(shown, kind);
