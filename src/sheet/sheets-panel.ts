@@ -40,12 +40,12 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
               <span class="sl-id num">${esc(drawingNumber(sheet.id))}</span>
               <span class="sl-title">${esc(title)}</span>${draft ? `<span class="sl-draft">Draft</span>` : ""}
             </button>
-            <button type="button" class="sl-more" data-sheet-more aria-label="More for ${esc(drawingNumber(sheet.id))}" title="Rename, move, duplicate, delete">${icon("more", 14)}</button>
+            <button type="button" class="sl-more" data-sheet-more aria-haspopup="menu" aria-label="More for ${esc(drawingNumber(sheet.id))}" title="Rename, move, duplicate, delete">${icon("more", 14)}</button>
           </div>`;
         })
         .join("");
       const add = section.title.length === 0 ? "" : `<button type="button" class="p-btn is-icon sl-add" data-add-sheet="${esc(section.letter)}" ${input.busy ? "disabled" : ""} aria-label="Add a Sheet to Section ${esc(section.letter)}" title="Add a Sheet to Section ${esc(section.letter)}">${icon("plus", 16)}</button>`;
-      const more = section.sheets.some((sheet) => !isPatchingSheet(sheet)) ? `<button type="button" class="sl-more is-section" data-section-more="${esc(section.letter)}" aria-label="More for Section ${esc(section.letter)}" title="Renumber Sheets in this Section">${icon("more", 14)}</button>` : "";
+      const more = section.sheets.some((sheet) => !isPatchingSheet(sheet)) ? `<button type="button" class="sl-more is-section" data-section-more="${esc(section.letter)}" aria-haspopup="menu" aria-label="More for Section ${esc(section.letter)}" title="Renumber Sheets in this Section">${icon("more", 14)}</button>` : "";
       const empty = section.sheets.length === 0 ? `<p class="sl-drop-hint">No Sheets. Drag one here.</p>` : "";
       return `
         <div class="sl-group" data-section="${esc(section.letter)}">

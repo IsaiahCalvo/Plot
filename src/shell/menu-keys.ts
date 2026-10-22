@@ -25,7 +25,8 @@ const ITEM = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio
 const OPENER = '[aria-haspopup="menu"], [aria-haspopup="true"]';
 
 function shown(el: Element | null): el is HTMLElement {
-  return el instanceof HTMLElement && el.isConnected && !el.closest("[hidden], [inert], .is-leaving-pop") && el.getClientRects().length > 0;
+  // A shut <details> (the schedule's More) keeps its menu laid out but unseen: checkVisibility sees that.
+  return el instanceof HTMLElement && el.isConnected && !el.closest("[hidden], [inert], .is-leaving-pop") && el.getClientRects().length > 0 && (el.checkVisibility?.() ?? true);
 }
 
 /** The items a key can land on: shown and not turned off. */
