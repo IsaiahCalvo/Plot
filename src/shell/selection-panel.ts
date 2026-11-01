@@ -48,6 +48,7 @@ import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSele
 import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } from "../sheet/range-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
 import { pageRailHtml } from "./page-rail.ts";
+import { devicePinPos, pinPosEdit, PIN_POS, shapePinPos, shapeTurns } from "../sheet/pin-pos.ts";
 import { installRailMore, moreHtml } from "./rail-more.ts";
 import { installRailFit } from "./rail-fit.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
@@ -312,6 +313,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     ${exitSupplyRow(document, device)}
     ${row("Description", area({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }), "data-tall")}
     ${place}`;
+  const pinPos = here && placed ? devicePinPos(document, device) : null;
   const modifyRows = here && placed
     ? `
     ${row("X,Y", pair(
@@ -323,6 +325,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}
     ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
+    ${pinPos ? pinPosRow(pinPos.value, pinPos.options, who) : ""}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : "";
   const kindRows = `${row("Category", stat(category?.name ?? "None"))}${row("Series", stat(series?.name ?? "None"))}`;
@@ -482,7 +485,8 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
       { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
     ))}
-    ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}`;
+    ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}
+    ${shapeTurns(shape) ? pinPosRow(shapePinPos(shape), [...PIN_POS.map((pos) => pos.name), "Custom"], who) : ""}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
   const revisionRow = drawsCloud(shape)
@@ -846,6 +850,17 @@ const refusals = new WeakMap<Element, () => void>();
 
 /** The Sheet's Drawing Scale, for feet-inches typed into a field. */
 let panelScale: number | null = null;
+/** What the panel last painted, for Visio's Pin Pos pick (pin-pos.ts). */
+let panelPinHost: { document: PlotDocument; sheet: Sheet | null } | null = null;
+
+/**
+ * Visio's Pin Pos row (Size & Position window): the nine spots for the pin,
+ * Custom once it has been dragged elsewhere. Picking one moves the pin only.
+ */
+function pinPosRow(value: string, options: readonly string[], data: string): string {
+  if (!canEdit()) return row("Pin Pos", stat(value));
+  return row("Pin Pos", selectBox(`data-pp-pin ${data}`, options.map((name) => ({ value: name, label: name, on: name === value })), "Pin position, the point the Shape turns about"));
+}
 
 function reads(field: HTMLInputElement): number | string {
   const read = readFieldLength(field.value.replace(/\s*in$/i, ""), panelScale);
@@ -932,6 +947,13 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.frontStatus !== undefined || field.dataset.frontSymbolStyle !== undefined) {
     const edit = frontSelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.ppPin !== undefined && panelPinHost) {
+    const action = pinPosEdit({
+      document: panelPinHost.document,
+      sheetShapes: panelPinHost.sheet?.shapes ?? [],
+      field: { value: field.value, deviceId: field.dataset.deviceId, shapeId: field.dataset.shapeIdEdit },
+    });
+    if (action) send(action, "Pin moved");
   } else if (field.dataset.ppStatus !== undefined && field.dataset.deviceId && isDeviceStatus(field.value)) {
     const status = field.value;
     send({ type: "setDeviceStatus", deviceIds: [field.dataset.deviceId], status }, status === "relocate" ? "Marked to relocate. Drag it to the new spot; the old spot stays dashed." : `Marked ${STATUS_WORDS[status]}`);
@@ -1159,6 +1181,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   installDimensionPanel();
   rememberDimensionSheet(input.sheet);
   rememberCableDocument(input.document);
+  panelPinHost = { document: input.document, sheet: input.sheet };
   panelScale = input.sheet ? sheetScale(input.sheet) : null;
   const current = selection.get() ?? input.document.selection;
   syncShowOn(input.document, current);

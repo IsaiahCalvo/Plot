@@ -8,7 +8,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
 import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, type Handle } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
-import { isCenterPin, KIT, kitFactor, pinFrom } from "./handle-kit.ts";
+import { KIT, kitFactor, pinFrom } from "./handle-kit.ts";
 import { devicePinInfo } from "./device-pin.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
 

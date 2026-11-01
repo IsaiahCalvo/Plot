@@ -2,7 +2,7 @@ import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { quietRoundVertices, quietSide } from "../document/round-grips.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
-import { armPx, isCenterPin, kitFactor, kitFrame, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
+import { armPx, kitFactor, kitFrame, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -186,11 +186,11 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   const arm = unitsFor(armPx(spec, input.zoom), input.zoom) / 96;
   const pin = pinPoint(input.box, input.pin);
   const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
-  // The pin shows only when all eight grabbers fit: on a smaller box it would
-  // sit on the body he grabs to move it (a camera's lens pin did). A hidden pin
-  // still holds: the turn still goes about it.
-  const showPin = spec === "all";
-  return showPin ? [...edges, ...corners, rotate, { id: "pin", shape: "pin", xIn: pin.xIn, yIn: pin.yIn }] : [...edges, ...corners, rotate];
+  // The pin rides along in every tier. It stays out of sight until the pointer
+  // rests on the rotate handle, as in Visio (pin-show.ts), so it never covers
+  // the body he grabs to move the thing, and a small camera can still have its
+  // pin dragged onto its lens.
+  return [...edges, ...corners, rotate, { id: "pin", shape: "pin", xIn: pin.xIn, yIn: pin.yIn }];
 }
 
 /**

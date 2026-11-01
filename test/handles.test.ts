@@ -83,14 +83,14 @@ describe("which handles a Shape gets", () => {
     expect(handles.find((handle) => handle.id === "pin")).toMatchObject({ xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
   });
 
-  it("puts the pin where he left it, and hides it on a box too small for all eight grabbers", () => {
+  it("puts the pin where he left it, and keeps it on a small box too (handles v3: it stays out of sight until the rotate handle)", () => {
     const box = { xIn: 0, yIn: 0, widthIn: 4, heightIn: 2 };
     const moved = boxHandles({ box, zoom: 1, pin: { fx: 0, fy: 1 } }).find((handle) => handle.id === "pin");
     expect(moved).toMatchObject({ xIn: 0, yIn: 2 });
     const small = { xIn: 0, yIn: 0, widthIn: 0.25, heightIn: 0.25 };
-    expect(boxHandles({ box: small, zoom: 1 }).some((handle) => handle.id === "pin")).toBe(false);
-    // Handles v2: a moved pin hides too, so it never sits on the body he grabs to move it.
-    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).some((handle) => handle.id === "pin")).toBe(false);
+    // Visio: the pin is reachable on any shape; pin-show.ts keeps it hidden, and
+    // pressless, until the pointer rests on the rotate handle, so it never blocks the body.
+    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).find((handle) => handle.id === "pin")).toMatchObject({ xIn: 0.25, yIn: 0.25 });
   });
 
   it("gives a Text box no rotate handle, because its words stay square to the page", () => {
@@ -113,7 +113,8 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box: tight, zoom: 1 })).toBe("corners");
     expect(adaptiveHandleSpec({ box: tiny, zoom: 1 })).toBe("single");
     // Survey keeps the rotate handle on its stem in the last tier (SVGSelectionOverlay.jsx).
-    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br", "mtr"]);
+    // The pin rides along too (handles v3), hidden until the rotate handle shows it.
+    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br", "mtr", "pin"]);
     expect(boxHandles({ box: tiny, zoom: 1, rotation: false }).map((handle) => handle.id)).toEqual(["br"]);
   });
 

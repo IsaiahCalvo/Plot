@@ -29,7 +29,9 @@ describe("handles never collide, at any zoom (Survey's rule, handles v2)", () =>
             const box = { xIn: 1, yIn: 1, widthIn: w, heightIn: h };
             const handles = boxHandles({ box, zoom, pin: { fx: 0.3, fy: 0.6 } });
             const svg = kitSvg({ handles, box, px: 96, zoom, own: (handle: Handle) => `data-handle="${handle.id}"`, coarse });
-            const rects = pads(svg, zoom);
+            // The pin is left out: it takes no presses until the rotate handle
+            // shows it (pin-show.ts), and then it sits on top, as Visio's does.
+            const rects = pads(svg, zoom).filter((rect) => rect.id !== "pin");
             for (let i = 0; i < rects.length; i += 1) {
               for (let j = i + 1; j < rects.length; j += 1) {
                 const clash = hitsOverlap(rects[i]!, rects[j]!);

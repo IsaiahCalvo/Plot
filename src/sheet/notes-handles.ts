@@ -107,7 +107,7 @@ export function bindNotesDrag(input: {
     }
     // draw.io's rule: Shift keeps the proportions, Ctrl or Cmd holds the center still.
     const centered = event.ctrlKey || event.metaKey;
-    const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, toPin: centered });
+    const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, centered });
     const raw = resizeAbout({ handle: drag.handle, box: drag.start, pointer: at, anchor, constrained: event.shiftKey });
     // Snapping one edge would pull a centered or proportional resize out of true.
     const free = event.altKey || centered || event.shiftKey;

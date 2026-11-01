@@ -11,7 +11,7 @@ import type { Box } from "../document/shapes.ts";
  * `mxVertexHandler.prototype.union` (https://github.com/jgraph/mxgraph),
  * Copyright (c) 2006-2020 JGraph Ltd, Apache License 2.0
  * (vendor/mxgraph/LICENSE). Plot generalizes its `centered` flag to any anchor
- * point, so a moved pin holds still the way the center does in draw.io.
+ * point; the callers pass the far side, or the middle with Ctrl or Cmd.
  */
 
 type Point = { xIn: number; yIn: number };
@@ -199,14 +199,14 @@ export function handlePoint(handle: string, box: Box): Point {
 }
 
 /**
- * What a resize holds still (ruling 4). Ctrl or Cmd (`toPin`) holds the pin,
- * which is the center until he moves it: draw.io's centered resize. A pin he
- * has moved holds still without a key, Visio's anchor. Otherwise the opposite
- * side holds, as in Survey and draw.io.
+ * What a resize holds still. Visio and draw.io hold the side across from the
+ * handle, wherever the pin is: the pin only says where a turn goes about, and
+ * it rides along inside the box (Visio's LocPinX defaults to Width*0.5, a
+ * share of the box, so it keeps its place as the box grows). Ctrl or Cmd
+ * (`centered`) holds the middle: draw.io's `isCenteredEvent`.
  */
-export function resizeAnchorFor(input: { handle: string; box: Box; pin?: Pin | null; toPin?: boolean }): Point {
-  const usePin = input.toPin === true || !isCenterPin(input.pin);
-  return usePin ? pinPoint(input.box, input.pin) : oppositePoint(input.handle, input.box);
+export function resizeAnchorFor(input: { handle: string; box: Box; centered?: boolean }): Point {
+  return input.centered === true ? { xIn: input.box.xIn + input.box.widthIn / 2, yIn: input.box.yIn + input.box.heightIn / 2 } : oppositePoint(input.handle, input.box);
 }
 
 /** Spec 5.5: nothing collapses to nothing. */

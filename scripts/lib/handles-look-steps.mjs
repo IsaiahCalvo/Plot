@@ -55,6 +55,10 @@ export async function run({ page, shot, check, wait, file, phone }) {
     await page.mouse.wheel(0, -100);
     await wait(150);
   }
+  // Sheet mode picks only the view; a double-click on bare plan opens Viewport mode, where the Shapes are.
+  const bare = await toScreen(page, 12, 9);
+  await page.mouse.dblclick(bare.x, bare.y);
+  await wait(600);
   const pick = async () => {
     const edge = await toScreen(page, 6.5, 6);
     await page.mouse.click(edge.x, edge.y);

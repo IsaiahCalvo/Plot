@@ -143,3 +143,36 @@ Survey's rules (`selectionHandleVisibility.js` `getAdaptiveSelectionHandleSpec`,
 Plot runs these on every handled thing: Shapes, a Device, a pick of several things, the Note: box, an added view's frame and a placed schedule (`src/sheet/handles.ts`, `src/sheet/kit-html.ts`). Plot's pad rule goes one step further than Survey's single spacing per box: `src/sheet/kit-tile.ts` checks every pair of grabbers (pills, the rotate handle and the pin too) and shrinks both pads until no two hit areas overlap; the pin steps out when it cannot fit, and it shows only in the all-eight tier, so on a small box it never covers the body you grab. `test/handles-v2-cull.test.ts` checks that no two hit pads overlap for boxes from 0.02 in to 8 in at zooms from 4% to 3000%, with a mouse and with a finger.
 
 The title block has no handles: Plot draws it in a fixed place up the Sheet's right edge, so it neither moves nor resizes. The main view's frame is fixed by the Sheet's layout the same way. Both show their pick without grabbers.
+
+## 10. Handles v3: the pin reworked to work like Visio's (2026-11-01)
+
+Isaiah: "I'm still not a fan of how the whole thing works when changing the rotation anchor. We're copying from Visio. I don't think draw.io has that feature."
+
+### What Plot did before, tried in a real browser
+
+1. The pin sat on every picked Shape all the time, on the body he grabs to move it.
+2. **Dragging the pin did not move it.** The pin stood still under the pointer for the whole drag, then jumped to the drop spot on release. Cause: `.kit-pin` wears the CSS `transform: scale(var(--handle-zoom-k))` that keeps handles one size while zooming (v183), and a CSS transform beats the SVG `transform` attribute the drag wrote.
+3. A pin dropped on a corner vanished: the "never collide" tiling dropped it as the optional grabber.
+4. While the pick turned, the pin slid away along the changing box, then jumped back on release.
+5. Undo of a turn left the pin in the wrong spot (it had been refit to the turned box).
+6. Moving the pin changed what a resize held still (ruling 4), and a double-click on it put it back. Neither comes from Visio.
+
+### What Visio does (sources)
+
+- The shape turns about its pin. **The pin is out of sight until you ask for it:** "To move the pin, rest the pointer over the rotation handle, and then move the pointer over the pin. Then drag it to a new location." (Microsoft, Select, move, resize, and rotate shapes: https://support.microsoft.com/en-us/visio/select-move-resize-and-rotate-shapes). The same page: the farther the pointer is from the shape while turning, the finer the steps.
+- The pin's spot inside the shape is `LocPinX`, `LocPinY`, "the x-coordinate of the shape's pin (center of rotation) in relation to the origin of the shape", default `Width*0.5` (https://learn.microsoft.com/en-us/office/client-developer/visio/locpinx-cell-shape-transform-section). As a share of the width it keeps its place when the shape is resized; resizing itself is the ordinary handle drag, the far side holding.
+- `PinX`, `PinY` are where the pin sits on the page, so the pin moves with the shape (Visio Guy forum, https://visguy.com/vgforum/index.php?topic=395.0; bVisual, https://bvisual.net/2017/08/09/anchoring-scaled-shapes-to-page-corners-in-visio/).
+- **Putting it back** is the Size & Position window's **Pin Pos** list: nine spots (Top-Left ... Center-Center ... Bottom-Right). "In the box to the right of Pin Pos use the dropdown arrow and select Centre-Centre. This should move the centre of rotation back into the middle of the shape." (https://www.stl-training.co.uk/post-10169-rotation-centre.html; Microsoft, Set the dimensions and position of a shape by using the Size & Position window: "The pin position ... also determines the point around which the shape rotates ... use the drop-down list in the Pin Pos field"). There is no double-click reset in any source.
+- A pin can go outside the shape (`Width*0.5*(-1)`, https://visguy.com/vgforum/index.php?topic=1526.0).
+- Snapping the pin to a shape's points (the center of a circle) is Isaiah's own Visio use (section 8). Not re-checked against a help page.
+
+### Plot now (src/sheet/pin-show.ts, pin-pos.ts, pin-state.ts, handle-svg.ts, handles.css)
+
+1. **Hidden until the rotate handle.** The pin shows (120 ms fade) when the pointer rests on the rotate handle, stays while the pointer is on the pick on its way to the pin, while the pin is dragged and while the pick turns, and goes when the pointer leaves the pick or presses elsewhere. A hidden pin takes no presses, so the body moves the Shape. On a touch screen (no hover) it always shows. It now rides along on small boxes too, so a camera's pin can be reached at any zoom.
+2. **The pin follows the pointer** while dragged (the slide is written on an outer `kit-pin-at` group the CSS scale does not touch), snapping as before with the mark and its name.
+3. It is left out of the never-collide tiling and paints on top, so it can sit on a corner as Visio's can.
+4. **It holds its spot on the paper while the pick turns**, and Undo or Redo of a turn put it back with the Shape (pin-state.ts remembers the pin each box had).
+5. **A resize holds the far side, pin or no pin** (Visio, draw.io). The pin keeps its share of the box. Ctrl or Cmd still resizes about the middle (draw.io's `isCenteredEvent`).
+6. **Pin Pos** in the panel (Modify for a Shape, Position on the plan for a Device) with Visio's nine names and Custom; a camera also offers "Block's pin" (its lens). Picking one moves only the pin. The double-click reset is gone.
+
+Not changed: snapping, the snap names, Shift's 15 degree turn, the Device pin saved in the job, typed ROTATE. A Shape's pin still lives on the desk, not in the file, since Plot's Shapes keep no angle (a turned Rectangle becomes a Polyline).

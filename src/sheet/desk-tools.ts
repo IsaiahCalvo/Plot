@@ -23,7 +23,9 @@ import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
 import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, type Pin } from "./handle-kit.ts";
-import { holdPinAt, pinFor, pinKey, resetPin, setPin } from "./pin-state.ts";
+import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin } from "./pin-state.ts";
+import { bindPinShow, holdPin } from "./pin-show.ts";
+import { PIN_MOVED_EVENT } from "./pin-pos.ts";
 import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from "./pin-drag.ts";
 import type { DevicePin } from "../document/device.ts";
 import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hit.ts";
@@ -1336,8 +1338,8 @@ export function bindShapeEditing(input: {
     // alike; otherwise the fitted circle slid off the corner it was anchored on.
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
-    // Ctrl or Cmd holds the pin; a pin he moved holds still on its own (ruling 4).
-    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, pin: state.pin, toPin: event.ctrlKey || event.metaKey });
+    // The far side holds still, as in Visio and draw.io; Ctrl or Cmd holds the middle.
+    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey });
     return unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
   };
 
@@ -1855,6 +1857,10 @@ export function bindShapeEditing(input: {
   };
 
   const attach = (): void => {
+    // Visio: the pin stays in sight while it is dragged and while the pick turns about it,
+    // and it holds its spot on the paper while the box round the pick changes.
+    if (drag?.kind === "pin" || drag?.kind === "rotate" || drag?.kind === "groupRotate") holdPin(true);
+    if (drag?.kind === "rotate" || drag?.kind === "groupRotate") holdPinAt(drag.key, drag.center, true);
     window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
@@ -1862,6 +1868,8 @@ export function bindShapeEditing(input: {
   };
 
   const detach = (): void => {
+    holdPin(false);
+    endTurnHolds();
     window.removeEventListener("pointerdown", onOther, true);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", finish);
@@ -1898,20 +1906,19 @@ export function bindShapeEditing(input: {
       const box = pickBox();
       const which = groupHandle.getAttribute("data-handle");
       if (box && which) {
-        // Visio's pin: the turn goes about it, and a moved pin (or Ctrl) holds a resize still.
+        // Visio's pin: the turn goes about it. A resize holds the far side (Ctrl: the middle).
         // A lone Device's pin is saved on it (device-pin.ts); a pick's lives on the desk.
         const target = pinTargetFor({ items: selected(), sheet: input.sheet, document: input.document, box });
         const key = target.key;
         const center = target.center;
         const pin = pinFrom(box, center);
         if (which === "pin") {
-          if (pressPin(event, key, target)) return;
           drag = { kind: "pin", key, box, press: point, moved: false, from: center, pin, target, point: center };
         } else if (which === "mtr") {
           drag = { kind: "groupRotate", center, from: rotationDeg(center, point), press: point, moved: false, last: 0, key };
         } else {
           const corner = cornerOf(which as HandleId, box);
-          let anchor = resizeAnchorFor({ handle: which, box, pin, toPin: event.ctrlKey || event.metaKey });
+          let anchor = resizeAnchorFor({ handle: which, box, centered: event.ctrlKey || event.metaKey });
           if (Math.hypot(anchor.xIn - corner.xIn, anchor.yIn - corner.yIn) < 1e-6) {
             anchor = resizeAnchorFor({ handle: which, box });
           }
@@ -1942,7 +1949,6 @@ export function bindShapeEditing(input: {
       const shape = id && !ghostBody ? shapeOf(id) : null;
       if (shape && which === "pin" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         const key = pinKey([{ kind: "shape", id: shape.id }]);
-        if (pressPin(event, key)) return;
         const box = shapeBox(shape);
         const pin = pinFor(key, box);
         const target = pinTargetFor({ items: [{ kind: "shape", id: shape.id }], sheet: input.sheet, document: input.document, box });
@@ -2059,25 +2065,13 @@ export function bindShapeEditing(input: {
     attach();
   };
 
-  /** A double-click on the pin puts it back in the middle (ruling 2). True when it did. */
-  const pressPin = (event: PointerEvent, key: string, target?: PinTarget): boolean => {
-    if (pressCount(event) < 2) return false;
-    // A Device's pin goes back to its Block's pin, saved; any other pick's back to the middle.
-    if (target?.device) input.onSetDevicePin?.(target.device.id, null);
-    else resetPin(key);
-    input.onSelectItems?.(selected());
-    event.preventDefault();
-    event.stopPropagation();
-    return true;
-  };
-
   /** Slide the painted pin to where the drag has it, without a repaint. */
   const paintPinAt = (from: ScalePoint, at: ScalePoint): void => {
     const dx = (at.xIn - from.xIn) * PX_PER_IN;
     const dy = (at.yIn - from.yIn) * PX_PER_IN;
-    input.viewport.querySelectorAll<SVGGElement>(".kit-pin").forEach((node) => {
+    input.viewport.querySelectorAll<SVGGElement>(".kit-pin-at").forEach((node) => {
       node.setAttribute("transform", `translate(${dx} ${dy})`);
-      node.classList.add("is-dragging");
+      node.querySelector(".kit-pin")?.classList.add("is-dragging");
     });
   };
 
@@ -2158,8 +2152,14 @@ export function bindShapeEditing(input: {
 
   input.viewport.addEventListener("pointerdown", onDown, true);
   window.addEventListener("keydown", onKeyDown, true);
+  const unbindPinShow = bindPinShow(input.viewport);
+  // Visio's Pin Pos, picked in the panel (pin-pos.ts): paint the pin in its new spot.
+  const onPinMoved = (): void => input.onSelectItems?.(selected());
+  window.addEventListener(PIN_MOVED_EVENT, onPinMoved);
   return () => {
     detach();
+    unbindPinShow();
+    window.removeEventListener(PIN_MOVED_EVENT, onPinMoved);
     input.viewport.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
   };

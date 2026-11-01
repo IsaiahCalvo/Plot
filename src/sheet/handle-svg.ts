@@ -1,6 +1,6 @@
 import type { Box } from "../document/shapes.ts";
 import { KIT, kitFactor, kitFrame, padFactor } from "./handle-kit.ts";
-import { clearBody, tileHits, type HitItem } from "./kit-tile.ts";
+import { clearBody, tileHits, type HitItem, type HitRect } from "./kit-tile.ts";
 import { handleSize, type Handle } from "./handles.ts";
 
 /**
@@ -41,12 +41,17 @@ export function kitSvg(input: KitPaint): string {
   const z = Math.max(input.zoom, 0.01);
   const scr = (handle: Handle) => ({ x: handle.xIn * 96 * z, y: handle.yIn * 96 * z });
   const base = (coarse ? KIT.padCoarse : KIT.padFine) * padFactor(input.zoom);
-  const items: HitItem[] = input.handles.map((handle) => ({ id: handle.id, ...scr(handle), ...visibleSize(handle, k), pad: handle.shape === "pin" ? (coarse ? 28 : 16) * padFactor(input.zoom) : base, optional: handle.shape === "pin" }));
+  // The pin stays out of the tiling: it is hidden and takes no presses until
+  // the pointer rests on the rotate handle (pin-show.ts), and once shown it
+  // paints last, on top, so it can sit on a corner as Visio's pin can.
+  const items: HitItem[] = input.handles.filter((handle) => handle.shape !== "pin").map((handle) => ({ id: handle.id, ...scr(handle), ...visibleSize(handle, k), pad: base }));
+  const pinPad = (coarse ? 28 : 16) * padFactor(input.zoom);
+  const pinRects: HitRect[] = pin ? [{ id: pin.id, ...scr(pin), w: Math.max(pinPad, visibleSize(pin, k).visW), h: Math.max(pinPad, visibleSize(pin, k).visH) }] : [];
   const tiled = tileHits(items);
   // A small box keeps its body for moving it: the pads slide out past its edges (kit-tile.ts clearBody).
   const body = { x: input.box.xIn * 96 * z, y: input.box.yIn * 96 * z, w: input.box.widthIn * 96 * z, h: input.box.heightIn * 96 * z };
   const kept = (id: string) => input.handles.some((handle) => handle.id === id && (handle.shape === "pin" || handle.shape === "rotate"));
-  const hit = new Map(clearBody(tiled.rects, items, body, base, kept).map((rect) => [rect.id, rect]));
+  const hit = new Map([...clearBody(tiled.rects, items, body, base, kept), ...pinRects].map((rect) => [rect.id, rect]));
   const padRect = (handle: Handle, cls: string, round: number): string => {
     const r = hit.get(handle.id);
     if (!r) return "";
@@ -113,20 +118,25 @@ function grabberSvg(handle: Handle, p: { x: number; y: number }, u: (px: number)
 }
 
 /**
- * Visio's pin: a ring with a dot and a cross through it. Its pad is small on
- * purpose, because the pin sits on the Shape's body and the body is where a
- * press moves the Shape.
+ * Visio's pin: a ring with a dot and a cross through it. It stays hidden until
+ * the pointer rests on the rotate handle, as in Visio (pin-show.ts). Its pad
+ * is small on purpose, because the pin sits on the Shape's body and the body
+ * is where a press moves the Shape.
+ *
+ * The outer `kit-pin-at` group carries the slide while the pin is dragged:
+ * `.kit-pin` itself wears the CSS zoom scale, and a CSS transform beats an SVG
+ * transform attribute, so a slide written on it never showed.
  */
 function pinSvg(_handle: Handle, p: { x: number; y: number }, u: (px: number) => number, own: string, pad: string): string {
   const r = u(KIT.pinR);
   const arm = u(KIT.pinR + 3);
   return (
-    `<g class="kit-pin">` +
+    `<g class="kit-pin-at"><g class="kit-pin">` +
     pad +
     `<path class="kit-pin-cross" d="M${p.x - arm} ${p.y}H${p.x + arm}M${p.x} ${p.y - arm}V${p.y + arm}" stroke-width="${u(1)}" />` +
     `<circle class="handle handle-pin" ${own} cx="${p.x}" cy="${p.y}" r="${r}" stroke-width="${u(1.5)}" />` +
     `<circle class="kit-pin-dot" cx="${p.x}" cy="${p.y}" r="${u(1.75)}" />` +
-    `</g>`
+    `</g></g>`
   );
 }
 
