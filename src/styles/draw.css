@@ -1453,3 +1453,14 @@
 .device-move-leader polygon {
   fill: var(--ink-faint);
 }
+
+/* Ctrl+drag (Cmd on a Mac) copies: the pointer wears a plus, as in Visio and draw.io (copy-drag.ts). */
+html.is-copy-drag,
+html.is-copy-drag * {
+  cursor: copy !important;
+}
+
+/* The original left at home under a copy drag: a still picture, never picked. */
+[data-copy-home] {
+  pointer-events: none !important;
+}

@@ -2,6 +2,7 @@ import { clipOf, type Clip } from "../document/edit-arrange.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { middleOf } from "./edit-commit.ts";
 import type { Point } from "../document/geom.ts";
+import type { PickItem } from "../document/model.ts";
 import { cameraApi } from "../shell/contracts.ts";
 import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
 
@@ -103,6 +104,20 @@ export function duplicateSelection(): void {
   }
   const copy = clipOf(picksOn(d.sheet, d.document.devices, items));
   sendVerb({ verb: "paste", clip: copy, dxIn: stepIn(d), dyIn: stepIn(d), duplicate: true }, "Duplicated", false);
+}
+
+/**
+ * The drop of a Ctrl+drag (Cmd on a Mac): copies of what was dragged, (dx, dy)
+ * from the originals, which stay put (copy-drag.ts: Visio and draw.io). One
+ * undo step; the copies are left picked. Routes picked with them come along,
+ * as they ride a move. A copied Device is a new Device with the next tag, as
+ * Paste makes one.
+ */
+export function dragCopy(items: readonly PickItem[], dxIn: number, dyIn: number): boolean {
+  const routes = currentItems().filter((item) => item.kind === "pathway" && !items.some((one) => one.kind === item.kind && one.id === item.id));
+  const all = [...items, ...routes];
+  if (all.length === 0 || (dxIn === 0 && dyIn === 0)) return false;
+  return sendVerb({ verb: "copy", items: all, dxIn, dyIn }, all.length === 1 ? "Copied it. Ctrl+Z takes it off." : `Copied ${all.length}. Ctrl+Z takes them off.`, false);
 }
 
 /** Zoom so the pick fills most of the desk, centered. Uses the drawn marks on screen. */
