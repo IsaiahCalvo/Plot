@@ -62,6 +62,36 @@
   fill: var(--handle-hover);
 }
 
+/* Visio keeps the pin out of sight until the pointer rests on the rotate
+   handle (pin-show.ts sets data-pin-shown on <body>). A hidden pin takes no
+   presses, so the body under it still moves the Shape. A finger has no hover,
+   so a touch screen always shows it. */
+.kit-pin {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+body:not([data-pin-shown]) .kit-pin * {
+  pointer-events: none !important;
+}
+[data-pin-shown] .kit-pin,
+.kit-pin.is-dragging {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .kit-pin {
+    opacity: 1;
+  }
+  body:not([data-pin-shown]) .kit-pin .handle-pin,
+  body:not([data-pin-shown]) .kit-pin .kit-pin-pad {
+    pointer-events: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-pin {
+    transition: none;
+  }
+}
+
 .kit-pad[data-handle="tl"],
 .kit-pad[data-handle="br"],
 .kit-dot[data-handle="tl"],

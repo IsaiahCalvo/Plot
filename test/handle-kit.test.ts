@@ -76,18 +76,18 @@ describe("draw.io's resize, about an anchor", () => {
   });
 
   it("grows from the center with Ctrl, as draw.io's centered resize does", () => {
-    const anchor = resizeAnchorFor({ handle: "mr", box, toPin: true });
+    const anchor = resizeAnchorFor({ handle: "mr", box, centered: true });
     expect(anchor).toEqual({ xIn: 2, yIn: 1 });
     expect(resizeAbout({ handle: "mr", box, pointer: { xIn: 5, yIn: 1 }, anchor })).toEqual({ xIn: -1, yIn: 0, widthIn: 6, heightIn: 2 });
   });
 
-  it("holds a moved pin still without a key, and falls back when the pin is on the grabbed edge", () => {
-    const pin = { fx: 0.25, fy: 0.5 };
-    const anchor = resizeAnchorFor({ handle: "mr", box, pin });
-    expect(anchor).toEqual({ xIn: 1, yIn: 1 });
-    expect(resizeAbout({ handle: "mr", box, pointer: { xIn: 7, yIn: 1 }, anchor })).toEqual({ xIn: -1, yIn: 0, widthIn: 8, heightIn: 2 });
-    const onEdge = resizeAnchorFor({ handle: "mr", box, pin: { fx: 1, fy: 0.5 } });
-    expect(resizeAbout({ handle: "mr", box, pointer: { xIn: 6, yIn: 1 }, anchor: onEdge })).toEqual({ xIn: 0, yIn: 0, widthIn: 6, heightIn: 2 });
+  it("holds the far side whatever the pin, as Visio does, and the pin rides along as a share of the box", () => {
+    // Visio: LocPinX = Width*0.25 keeps its share as the box grows; the far side holds.
+    const anchor = resizeAnchorFor({ handle: "mr", box });
+    expect(anchor).toEqual({ xIn: 0, yIn: 1 });
+    const grown = resizeAbout({ handle: "mr", box, pointer: { xIn: 8, yIn: 1 }, anchor });
+    expect(grown).toEqual({ xIn: 0, yIn: 0, widthIn: 8, heightIn: 2 });
+    expect(pinPoint(grown, { fx: 0.25, fy: 0.5 })).toEqual({ xIn: 2, yIn: 1 });
   });
 
   it("keeps the proportions with Shift, on a corner and on an edge pill", () => {

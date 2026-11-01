@@ -12,9 +12,28 @@ function boundsOf(geom) {
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 }
 
+/** Visio: rest the pointer on the rotate handle and the pin shows; then go to the pin (pin-show.ts). */
+async function showPin(page, own, handle, wait) {
+  const rot = center(await handle(page, "mtr", own));
+  await page.mouse.move(rot.x, rot.y);
+  await wait(250);
+}
+
+/** Visio's Pin Pos in the panel puts the pin on one of nine spots (pin-pos.ts). */
+async function pinPos(page, wait, name) {
+  await page.selectOption("[data-pp-pin]", name);
+  await wait(400);
+}
+
 export async function run({ page, shot, check, wait, file, phone, own, pick, drag, handle, inch, around, rectOf }) {
-  // The pin: drag it near the top left corner and it snaps there.
+  // The pin: hidden until the pointer rests on the rotate handle, as in Visio.
   await pick();
+  const hidden = await page.evaluate(() => getComputedStyle(document.querySelector(".kit-pin")).opacity);
+  if (!phone) check(hidden === "0", `the pin stays out of sight until the pointer rests on the rotate handle (opacity ${hidden})`);
+  await showPin(page, own, handle, wait);
+  const shown = await page.evaluate(() => getComputedStyle(document.querySelector(".kit-pin")).opacity);
+  check(shown === "1", `resting on the rotate handle shows the pin (opacity ${shown})`);
+  // Drag it near the top left corner and it snaps there.
   let pin = center(await handle(page, "pin", own));
   const tl = await toScreen(page, 4, 3);
   await drag(page, pin, { x: tl.x + 4, y: tl.y + 3 });
@@ -22,31 +41,33 @@ export async function run({ page, shot, check, wait, file, phone, own, pick, dra
   check(near(pin.x, tl.x, 4) && near(pin.y, tl.y, 4), `the pin snaps onto the top left corner (${Math.round(pin.x)},${Math.round(pin.y)} against ${Math.round(tl.x)},${Math.round(tl.y)})`);
   await shot("pin-on-corner", around);
 
-  // A double-click puts it back in the middle.
-  await page.mouse.dblclick(pin.x, pin.y);
-  await wait(400);
+  const said = await page.evaluate(() => document.querySelector("[data-pp-pin]")?.value ?? "");
+  check(said === "Top-Left", `the panel's Pin Pos reads Top-Left (${said})`);
+
+  // Visio's Pin Pos puts it back in the middle; the Shape stays where it is.
+  await pinPos(page, wait, "Center-Center");
   pin = center(await handle(page, "pin", own));
   const mid = await toScreen(page, 6.5, 4.5);
-  check(near(pin.x, mid.x, 4) && near(pin.y, mid.y, 4), "a double-click on the pin puts it back in the middle");
+  check(near(pin.x, mid.x, 4) && near(pin.y, mid.y, 4), "Pin Pos Center-Center puts the pin back in the middle");
 
-  // A moved pin holds still on a resize with no key (Visio's anchor). Alt drops it off the stops.
+  // A resize holds the far side wherever the pin is (Visio). Alt drops the pin off the stops.
   const fifth = await toScreen(page, 5, 4.5);
+  await showPin(page, own, handle, wait);
   await drag(page, pin, fifth, { keys: ["Alt"] });
   const mr = center(await handle(page, "mr", own));
   let size = [];
   await drag(page, mr, { x: mr.x + inch, y: mr.y }, { beforeUp: async () => { size = await readouts(page); } });
   let job = await waitForJob(file, (j) => near(rectOf(j).geom.b.xIn, 10, 0.08));
   let g = rectOf(job).geom;
-  check(near(g.a.xIn, 3.75, 0.08) && near(g.b.xIn, 10, 0.08), `with the pin moved left, the right pill scales about the pin (${g.a.xIn.toFixed(2)} to ${g.b.xIn.toFixed(2)}, 3.75 to 10 expected)`);
+  check(near(g.a.xIn, 4, 0.08) && near(g.b.xIn, 10, 0.08), `with the pin moved left, the right pill still holds the left side (${g.a.xIn.toFixed(2)} to ${g.b.xIn.toFixed(2)}, 4 to 10 expected)`);
   check(size.length > 0, `a resize shows its size while it moves (${size.slice(0, 2).join(", ")})`);
   await page.keyboard.press("Control+z");
   await waitForJob(file, (j) => near(rectOf(j).geom.b.xIn, 9, 0.02));
 
   // Turn about the pin: put it on the top left corner, then Shift-turn a quarter.
   await pick();
-  pin = center(await handle(page, "pin", own));
-  await page.mouse.dblclick(pin.x, pin.y);
-  await wait(300);
+  await pinPos(page, wait, "Center-Center");
+  await showPin(page, own, handle, wait);
   pin = center(await handle(page, "pin", own));
   // On a phone the box sits at the left edge, so the turn goes about the bottom right corner.
   const cornerIn = phone ? { xIn: 9, yIn: 6 } : { xIn: 4, yIn: 3 };
