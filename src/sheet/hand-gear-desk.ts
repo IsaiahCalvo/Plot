@@ -10,6 +10,8 @@ import { deletePicked, duplicatePicked, handPick, handPicks, setHandPicks, handS
 import { editTagInPlace, startsTyping } from "./hand-gear-text.ts";
 import { hitsSvg } from "./hand-gear-view.ts";
 import { nudgeGroup, pickAllBoxes, startGroupDrag, startHandArea } from "./hand-gear-group.ts";
+import { isCopyEvent, watchCopyKey } from "./copy-drag.ts";
+import { handCopyAt, type HandCopy } from "./hand-gear-copy.ts";
 
 /**
  * Pick, drag and delete boxes on a layout he draws himself (BUILD-PLAN
@@ -103,7 +105,15 @@ export function setCancelDrag(cancel: (() => void) | null): void {
   cancelDrag = cancel;
 }
 
-function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement): void {
+/** How a drag started: with Ctrl/Cmd held it copies; a press that never travels runs `click` instead of picking the box. */
+export type DragStart = { readonly copy?: boolean; readonly click?: () => void };
+
+/** Outline the copies under a copy drag, as the dragged box wears its outline. */
+export function markDragging(svg: SVGSVGElement, ids: readonly string[]): void {
+  ids.forEach((id) => svg.querySelector(`[data-hand-box="${CSS.escape(id)}"]`)?.classList.add("is-dragging"));
+}
+
+function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement, how: DragStart = {}): void {
   const host = sheetHost.peek();
   const sheet = handSheetOf(host?.document(), svg.dataset.handSheet);
   const box = sheet ? findBox(sheet.handLayout, hit.dataset.handBox ?? "") : undefined;
@@ -119,11 +129,29 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
   let shown: string | null = null;
   let frame = 0;
   let pending: { vx: number; vy: number } | null = null;
+  let seen: { vx: number; vy: number } | null = null;
+  let copied: HandCopy | null = null;
+  const scale = handArea(sheet.handLayout, viewportBoxInches(sheet)).s;
+  // Ctrl/Cmd pressed or let go mid-drag swaps copy and move at once (draw.io's key handler).
+  const keys = watchCopyKey(Boolean(how.copy), () => {
+    shown = null;
+    if (dragging && seen) { pending = seen; if (!frame) frame = requestAnimationFrame(paint); }
+  });
   const paint = (): void => {
     frame = 0;
     if (!pending) return;
     const { vx, vy } = pending;
     pending = null;
+    if (keys.copy()) {
+      // The box stays home; its copy is drawn where the drop puts it.
+      copied = handCopyAt(sheet, [box.id], (vx - from.x) / scale, (vy - from.y) / scale) ?? copied;
+      const key = `copy:${JSON.stringify(copied?.layout.boxes.filter((b) => copied!.ids.includes(b.id)))}`;
+      if (!copied || key === shown) return;
+      shown = key;
+      paintLive(svg, sheet, copied.layout, null);
+      markDragging(svg, copied.ids);
+      return;
+    }
     last = landingAt(sheet, part, vx, vy, box.id);
     const moved = movedLayout(sheet.handLayout, viewportBoxInches(sheet), box, last.real.x, last.real.y);
     const key = JSON.stringify(moved.layout.boxes.find((b) => b.id === box.id));
@@ -133,6 +161,8 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
   };
   const move = (e: PointerEvent): void => {
     if (!dragging && Math.hypot(e.clientX - sx, e.clientY - sy) < SLOP_PX) return;
+    // The card shuts as the drag starts, as a group's does, so it never covers the box or its copy on the way.
+    if (!dragging) setHandPick({ sheetId: sheet.id, boxId: box.id }, false);
     dragging = true;
     const p = svgPoint(svg, e.clientX, e.clientY);
     if (!p) return;
@@ -143,9 +173,12 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
       else dx = 0;
     }
     pending = { vx: from.x + dx, vy: from.y + dy };
+    seen = pending;
+    keys.see(e);
     if (!frame) frame = requestAnimationFrame(paint);
   };
   const stop = (): void => {
+    keys.stop();
     window.removeEventListener("pointermove", move, true);
     window.removeEventListener("pointerup", done, true);
     window.removeEventListener("pointercancel", done, true);
@@ -160,13 +193,26 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
     setHandPick({ sheetId: sheet.id, boxId: box.id }, false);
   };
   const done = (e: PointerEvent): void => {
+    // The keys at the release decide copy or move (draw.io reads them on mouse up).
+    if (e.type !== "pointercancel") keys.see(e);
     if (pending) paint();
+    const copy = keys.copy();
     stop();
-    if (!dragging || e.type === "pointercancel" || !last) {
-      if (!dragging) setHandPick({ sheetId: sheet.id, boxId: box.id });
+    if (!dragging) {
+      if (how.click) how.click();
+      else setHandPick({ sheetId: sheet.id, boxId: box.id });
+      return;
+    }
+    if (e.type === "pointercancel") { putBack(); return; }
+    if (copy) {
+      if (!copied) { putBack(); return; }
+      // One undo step; the copy is left picked, as draw.io picks its clones.
+      const ok = runHand(copied.actions, "Copy a box", `Copied ${box.tag || part.label}. Ctrl+Z takes it off.`);
+      if (ok) setHandPicks(sheet.id, copied.ids, false);
       else putBack();
       return;
     }
+    if (!last) { putBack(); return; }
     // Moved, it stays picked for the arrows and Delete, but its card stays shut: it came up
     // over the boxes beside it after every drag (riser walk, 2026-10-21). A click opens it.
     setHandPick({ sheetId: sheet.id, boxId: box.id }, false);
@@ -241,10 +287,22 @@ export function bindHandGearDesk(): void {
       event.preventDefault();
       const sheetId = svg.dataset.handSheet ?? "", id = hit.dataset.handBox ?? "";
       const ids = handPicks().filter((one) => one.sheetId === sheetId).map((one) => one.boxId);
-      // Shift or Ctrl adds the box to the pick or takes it out (Visio: "press and hold Shift or Ctrl and select").
-      if (event.shiftKey || event.ctrlKey || event.metaKey) {
+      // Shift adds the box to the pick or takes it out (Visio: "press and hold Shift or Ctrl and select").
+      if (event.shiftKey) {
         const next = ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id];
         setHandPicks(sheetId, next, true);
+        return;
+      }
+      // Ctrl (Cmd on a Mac) still adds the box to the pick, at once, as draw.io does. A drag from
+      // there copies the whole pick; a click on a box already picked takes it out, on the release,
+      // so a copy drag never drops the box it started on (draw.io's delayed selection).
+      if (isCopyEvent(event)) {
+        const had = ids.includes(id);
+        const next = had ? ids : [...ids, id];
+        if (!had) setHandPicks(sheetId, next, true);
+        const click = had ? () => setHandPicks(sheetId, ids.filter((one) => one !== id), true) : () => undefined;
+        if (next.length > 1) startGroupDrag(event, svg, id, next, { copy: true, click });
+        else startDrag(event, svg, hit, { copy: true, click });
         return;
       }
       // A press on a box of a group pick drags the group; anywhere else, that box alone.

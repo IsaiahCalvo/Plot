@@ -6,6 +6,8 @@ import { PX_PER_IN } from "./camera.ts";
 import { planDeltaToScreen, screenDeltaToPlan } from "./viewport-camera.ts";
 import { orthoNow } from "./tracking-ui.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
+import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
+import { dragCopy } from "./edit-clipboard.ts";
 
 /**
  * Rayon moves whatever you press on and drag, no Move command needed. A placed
@@ -54,6 +56,27 @@ export function bindDeviceDrag(input: {
   onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
 }): () => void {
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean; tag?: HTMLElement } | null = null;
+
+  /**
+   * Ctrl+drag (Cmd on a Mac) copies (copy-drag.ts): the Devices left at home
+   * as a still picture while the ones under the pointer are the copies. The
+   * keys can flip it either way until the release, which decides.
+   */
+  let copying: { keys: CopyWatch; home: ReturnType<typeof homeClones> } | null = null;
+  const startCopyWatch = (event: PointerEvent): void => {
+    const layer = document.querySelector<HTMLElement>("[data-device-layer]");
+    const wanted = new Set(press?.ids ?? []);
+    const marks = layer ? [...layer.children].filter((mark) => mark instanceof HTMLElement && wanted.has(mark.dataset.deviceId ?? "")) : [];
+    const home = homeClones(marks);
+    const keys = watchCopyKey(isCopyEvent(event), (copy) => home.show(copy));
+    home.show(keys.copy());
+    copying = { keys, home };
+  };
+  const endCopyWatch = (): void => {
+    copying?.home.drop();
+    copying?.keys.stop();
+    copying = null;
+  };
 
   /**
    * The held marks ride in one wrapper and only the wrapper moves: one
@@ -145,8 +168,11 @@ export function bindDeviceDrag(input: {
     if (!press.live && Math.hypot(event.clientX - press.x, event.clientY - press.y) < (event.pointerType === "touch" ? TOUCH_START_PX : START_PX)) {
       return;
     }
+    // Before the marks lift into the moving wrapper, so the picture left home is of them where they were.
+    if (!press.live && !press.tag) startCopyWatch(event);
     press.live = true;
     event.preventDefault();
+    copying?.keys.see(event);
     const { dxIn, dyIn } = offsetIn(event);
     paint(dxIn, dyIn);
   };
@@ -157,6 +183,10 @@ export function bindDeviceDrag(input: {
     }
     const done = press;
     const { dxIn, dyIn } = offsetIn(event);
+    // The keys at the release decide copy or move (draw.io reads them on mouse up).
+    copying?.keys.see(event);
+    const copy = Boolean(copying?.keys.copy());
+    endCopyWatch();
     detach();
     press = null;
     if (!done.live) {
@@ -178,10 +208,15 @@ export function bindDeviceDrag(input: {
       return;
     }
     if (lastHeld) noteDragHeld();
+    if (copy) {
+      dragCopy(done.ids.map((id) => ({ kind: "device" as const, id })), dxIn, dyIn);
+      return;
+    }
     input.onMoveDevices?.(done.ids, dxIn, dyIn);
   };
 
   const onCancel = (): void => {
+    endCopyWatch();
     paint(0, 0);
     detach();
     press = null;

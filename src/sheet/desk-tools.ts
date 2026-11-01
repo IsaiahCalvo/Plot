@@ -6,6 +6,8 @@ import {
   rotationDeg,
 } from "../document/drawing-geometry.ts";
 import { tagUnderPad } from "./device-drag.ts";
+import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
+import { dragCopy } from "./edit-clipboard.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -1564,6 +1566,9 @@ export function bindShapeEditing(input: {
       if (!drag.moved && !movedFarEnough(input.zoom(), drag.start, point)) {
         return;
       }
+      // Before the first write moves them: the picture left home is of the Shapes where they were.
+      if (!drag.moved) startCopyWatch(drag.ids, event);
+      copying?.keys.see(event);
       drag.moved = true;
       // Rayon's smart guides: the travel is pulled onto the nearest alignment
       // with the rest of the Sheet, and the magenta guides say which. Alt skips.
@@ -1712,8 +1717,22 @@ export function bindShapeEditing(input: {
     }
     if (state.kind === "move") {
       paintGuides([]);
+      // The keys at the release decide copy or move (draw.io reads them on mouse up).
+      copying?.keys.see(event);
+      const copy = Boolean(copying?.keys.copy());
+      endCopyWatch();
       if (state.moved) {
         if (state.held) noteDragHeld();
+        if (copy && (state.applied.dx || state.applied.dy)) {
+          // The page goes back to exactly how it stood at the press (the live frames
+          // wrote over it), then the copy is the one undo step. A copy Plot refuses
+          // drops as the move it showed instead, and says why.
+          input.onEditCancel?.();
+          if (!dragCopy(state.ids.map((id) => ({ kind: "shape" as const, id })), state.applied.dx, state.applied.dy)) {
+            input.onMoveShapes?.(state.ids, state.applied.dx, state.applied.dy, "normal");
+          }
+          return;
+        }
         input.onMoveShapes?.(state.ids, 0, 0, "normal");
       }
       return;
@@ -1790,7 +1809,28 @@ export function bindShapeEditing(input: {
     input.onBendShape?.(state.id, straight === null ? point : null, "normal");
   };
 
+  /**
+   * Ctrl+drag (Cmd on a Mac) copies (copy-drag.ts): the Shapes left at home
+   * as a still picture while the ones under the pointer are the copies. The
+   * keys can flip it either way until the release, which decides.
+   */
+  let copying: { keys: CopyWatch; home: ReturnType<typeof homeClones> } | null = null;
+  const startCopyWatch = (ids: readonly string[], event: PointerEvent): void => {
+    endCopyWatch();
+    const nodes = ids.flatMap((id) => [...input.viewport.querySelectorAll(`[data-shape-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
+    const home = homeClones(nodes);
+    const keys = watchCopyKey(isCopyEvent(event), (copy) => home.show(copy));
+    home.show(keys.copy());
+    copying = { keys, home };
+  };
+  const endCopyWatch = (): void => {
+    copying?.home.drop();
+    copying?.keys.stop();
+    copying = null;
+  };
+
   const abandon = (): void => {
+    endCopyWatch();
     if (drag?.kind === "marquee") {
       paintMarquee(drag.start, null);
     } else if (drag) {
