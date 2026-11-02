@@ -30,7 +30,7 @@ Generated (the security riser) and starter-then-hand (system diagrams). The two-
 ## 3. Navigation and flow
 
 - **Works:** hovering a group says "C-1-05 thru C-1-20: (16) A1 to MDF (120), on B01, B02. Double-click to select them. Drag the label to move it." (`w2-07-riser-click.png`). The riser trace (`riser-trace.ts`) maps every line and label to its Devices or backbone.
-- **Missing, reverse link:** a Device's right panel should say "On the riser: MDF (120), cameras group" with Show.
+- **Works, reverse link:** a Device's right panel, under More, Shows on, lists "Riser C01 MDF (120), Card Readers"; the link opens C01 with the group outlined.
 - **Missing, page settings:** the right panel on C01 shows Project and Sheet groups plus "Duplicate sheet". It should show the riser's settings (main closet, systems shown, reset labels) and a "Made by Plot from: closets, backbones, Devices" card with links to the Closets pane.
 - **Double-click a closet box** should open that closet's card (as G Sheets already do with `data-open-closet`), not the Viewport.
 
@@ -40,10 +40,10 @@ None printed on the riser. The backbones are a list in the Closets pane. A backb
 
 ## 5. Gaps found while walking it
 
-1. **"Duplicate sheet" on C01 does nothing.** `plot sheet duplicate <job> C01` replies `ok`, `changed: false`; the copy is a `riser` kind that `withRiserSheets` drops at once. The desk shows the button. Either hide it on generated Sheets or make it "Detach a copy" (a plain Sheet with the riser as Shapes).
+1. **Fixed (Nov 2): Duplicate on C01** copies the page as grouped Shapes onto a new Sheet right after it and opens it, while C01 stays live (Visio's page tab Duplicate). The tab menu, the Made by Plot card and `plot sheet duplicate` all do it; `scripts/riser-duplicate-walk.mjs`. It used to do nothing: `plot sheet duplicate <job> C01` replies `ok`, `changed: false`; the copy is a `riser` kind that `withRiserSheets` drops at once. The desk shows the button. Either hide it on generated Sheets or make it "Detach a copy" (a plain Sheet with the riser as Shapes).
 2. **Hand work is pinned to a page number.** A note drawn on C01 stays on C01 even when its closet moves to C02 after the riser grows.
 3. **Riser settings live only in the Closets pane.** Nothing on C01 says so except the hover hint.
-4. **No reverse link** from a Device, closet card or schedule row to its place on the riser.
+4. **Reverse link:** a picked Device lists its riser place under Shows on. A closet card has none yet.
 5. Open Schneider-fidelity lows: fiber lane square corners, drawing up to 40 pt left of Schneider's.
 
 ## Target for this page

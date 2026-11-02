@@ -1,3 +1,5 @@
+import { canDetach } from "../document/recipes/detach.ts";
+import { nextFreeSheetId } from "../document/sheet-actions.ts";
 import { floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
 import type { SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
@@ -61,6 +63,28 @@ export function mountMenu(menu: HTMLElement, x: number, y: number, anchor: HTMLE
   return done;
 }
 
+/**
+ * Duplicate on a page Plot draws (a riser, a wall layout, a schedule page): Visio's page tab
+ * Duplicate ("Copy pages and shapes in a Visio drawing"), with no floor to ask for. The copy is a
+ * plain Sheet of Shapes right after the page, and opens; the page itself stays live. It used to
+ * open the plan's floor dialog and then refuse.
+ */
+export function duplicateGeneratedPage(sheetId: string): boolean {
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  const sheet = doc ? findSheet(doc, sheetId) : undefined;
+  const where = doc ? sectionOfSheet(doc, sheetId) : null;
+  if (!host || !doc || !sheet?.generated || !where) return false;
+  if (!canDetach(sheet)) {
+    host.say("Plot can't copy this page yet. Lock it to keep it as it is.", "error");
+    return true;
+  }
+  const id = nextFreeSheetId(doc.sections, where.letter);
+  const from = drawingNumber(sheet.id);
+  host.run([{ type: "duplicatePage", sheetId: sheet.id }], `Duplicate ${from}`, `Copied ${from} to ${drawingNumber(id)} as Shapes you can move. ${from} stays live.`, id);
+  return true;
+}
+
 export function openSheetMenu(input: { sheetId: string; x: number; y: number; anchor: HTMLElement | null }): void {
   closeSheetMenu();
   const host = sheetHost.peek();
@@ -86,7 +110,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <p class="popover-head"><b class="num">${esc(drawingNumber(sheet.id))}</b> ${esc(sheetTitle(sheet))}</p>
     ${menuButton("open", "Open", icon("sheet", 14), sheet.id === host.current())}
     ${menuButton("rename", "Rename", icon("text", 14), false, keyText("rename-sheet"))}
-    ${menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
+    ${sheet.generated ? menuButton("duplicate", "Duplicate", icon("copy", 14), !canDetach(sheet)) : menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
     ${menuButton("add", `Add Sheet after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
     <div class="menu-rule" role="separator"></div>
     ${menuButton("up", "Move earlier", icon("chev", 14), Boolean(fixed) || where.index === 0, keyText("sheet-earlier"))}
@@ -122,6 +146,10 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     const what = item.dataset.sheetItem;
     if (what === "open") host.open(sheet.id);
     if (what === "rename") renameSheet(sheet.id, input.anchor?.isConnected ? input.anchor : null);
+    if (what === "duplicate" && sheet.generated) {
+      duplicateGeneratedPage(sheet.id);
+      return;
+    }
     if (what === "duplicate") {
       if (sheet.id !== host.current()) host.open(sheet.id);
       requestAnimationFrame(() => sheetHost.peek()?.duplicate());

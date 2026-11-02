@@ -3,6 +3,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { canLock, isLocked, lockedSourceOf } from "../document/recipes/page-state.ts";
 import { pageOutOfDate } from "../document/recipes/out-of-date.ts";
 import { canDetach } from "../document/recipes/detach.ts";
+import { duplicateGeneratedPage } from "../sheet/sheet-menu.ts";
 import { markDiff, pageChanges } from "../document/recipes/compare.ts";
 import { isComparing, setComparing } from "../sheet/page-state-view.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
@@ -41,9 +42,11 @@ export function lockCardHtml(document: PlotDocument, sheet: Sheet): string {
   const off = ppKit.canEdit() ? "" : "disabled";
   const id = esc(sheet.id);
   const detach = canDetach(sheet) ? btn(`data-pc-detach="${id}"`, "Detach", "Turn this page into Shapes you can move. Plot stops drawing it.", off) : "";
+  // Visio's page Duplicate: a copy in Shapes beside it, while this page stays live (sheet-menu.ts).
+  const duplicate = canDetach(sheet) ? btn(`data-pc-duplicate="${id}"`, `${icon("copy", 14)}Duplicate`, "Copy this page as Shapes you can move, onto a new Sheet after it. This page stays live.", off) : "";
   if (!isLocked(sheet)) {
     const lock = btn(`data-pc-lock="${id}"`, `${icon("lock", 14)}Lock`, "Keep this page as it is now, while the job changes", off);
-    return `<div class="pc-state" data-pc-state="live"><p class="pp-note">Live. Plot draws this page from the job. Lock keeps it as it is now.</p><div class="pp-actions">${lock}${detach}</div></div>`;
+    return `<div class="pc-state" data-pc-state="live"><p class="pp-note">Live. Plot draws this page from the job. Lock keeps it as it is now.</p><div class="pp-actions">${lock}${duplicate}${detach}</div></div>`;
   }
   const lock = sheet.generated!.lock!;
   const when = [dayOf(lock.at) && `on ${dayOf(lock.at)}`, lock.revision && `for Revision ${lock.revision}`].filter(Boolean).join(" ");
@@ -55,7 +58,7 @@ export function lockCardHtml(document: PlotDocument, sheet: Sheet): string {
   const head = `<p class="pp-note pc-locked">${icon("lock", 12)} Locked${when ? ` ${esc(when)}` : ""}. It prints as it was then.</p>`;
   if (!stale) {
     const unlock = btn(`data-pc-update="${id}"`, "Unlock", "Plot draws this page from the job again", off);
-    return `<div class="pc-state" data-pc-state="locked">${head}<p class="pp-note">The job has not changed this page since.</p><div class="pp-actions">${unlock}${detach}</div></div>`;
+    return `<div class="pc-state" data-pc-state="locked">${head}<p class="pp-note">The job has not changed this page since.</p><div class="pp-actions">${unlock}${duplicate}${detach}</div></div>`;
   }
   const on = isComparing(sheet.id);
   const update = btn(`data-pc-update="${id}"`, "Update", "Take Plot's drawing now. Your changes on the page stay.", off);
@@ -71,10 +74,14 @@ export function installLockCard(): void {
   marks.__plotLockCard = true;
   window.document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const button = target?.closest<HTMLButtonElement>("[data-pc-lock], [data-pc-update], [data-pc-compare], [data-pc-detach]");
+    const button = target?.closest<HTMLButtonElement>("[data-pc-lock], [data-pc-update], [data-pc-compare], [data-pc-detach], [data-pc-duplicate]");
     if (!button || button.disabled) return;
     const run = panelAction.peek();
-    const { pcLock, pcUpdate, pcCompare, pcDetach } = button.dataset;
+    const { pcLock, pcUpdate, pcCompare, pcDetach, pcDuplicate } = button.dataset;
+    if (pcDuplicate) {
+      duplicateGeneratedPage(pcDuplicate);
+      return;
+    }
     if (pcLock) run?.({ type: "lockPages", sheetIds: [pcLock] }, `Locked ${drawingNumber(pcLock)}. It keeps this drawing while the job changes.`);
     else if (pcUpdate) {
       setComparing(pcUpdate, false);

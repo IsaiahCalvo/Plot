@@ -155,11 +155,17 @@ describe("what still goes, and the riser", () => {
     expect(sheet(keepHandWork(was, after), "G5")?.kind).toBe("plan");
   });
 
-  it("refuses to duplicate a riser, in words, and changes nothing", async () => {
-    const revision = doc().project.updatedAt;
-    const reply = await fails("sheet", "duplicate", JOB, "C01");
-    expect(reply.error).toContain("You can duplicate a plan Sheet, not a riser. Plot draws the riser from your closets and Devices.");
-    expect(doc().project.updatedAt).toBe(revision);
+  it("duplicates a riser as a plain copy right after it, and the riser stays live (Visio's page Duplicate)", async () => {
+    const before = doc().sections.find((section) => section.letter === "C")!.sheets.map((one) => one.id);
+    await ok("sheet", "duplicate", JOB, "C01");
+    const ids = doc().sections.find((section) => section.letter === "C")!.sheets.map((one) => one.id);
+    const copy = sheet(doc(), ids[ids.indexOf("C1") + 1]!)!;
+    expect(before).not.toContain(copy.id);
+    expect(copy.generated).toBeUndefined();
+    expect(copy.shapes.length).toBeGreaterThan(10);
+    expect(sheet(doc(), "C1")!.generated).toBeTruthy();
+    await ok("undo", JOB);
+    expect(doc().sections.find((section) => section.letter === "C")!.sheets.map((one) => one.id)).toEqual(before);
   });
 
   it("a save on a Sheet the step took away still lands (the riser gone with the last IDF)", () => {
