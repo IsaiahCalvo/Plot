@@ -7,6 +7,7 @@ import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomCh
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
+import { ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
 import { minimapOn } from "../sheet/minimap.ts";
 import { keyText } from "./keymap.ts";
 import { trackingState } from "../sheet/tracking-ui.ts";
@@ -160,7 +161,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>${keyText("zoom-in")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>${keyText("zoom-out")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>${keyText("zoom-selection")}</kbd></button>
-        <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>ZP ↵</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>${ZOOM_PREVIOUS_ALIAS} ↵</kbd></button>
         ${rows}
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
