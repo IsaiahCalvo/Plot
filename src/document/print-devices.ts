@@ -17,6 +17,8 @@ import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
 import { wallScene, wordsAndGlyphs, zoneTagLines } from "./wall-scene.ts";
 import { printedMarkerNumber } from "./notes.ts";
+import { notesFrameAsPrinted } from "./notes-fit.ts";
+import { notesBackingBox } from "./print-notes.ts";
 import { MARKER_TEXT_PT, markerText, markerTextBox } from "./print-markers.ts";
 import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-lines.ts";
 import { matchLineText } from "./match-lines.ts";
@@ -353,6 +355,14 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
     const g = shape.geom;
     if ((g.kind !== "text" && g.kind !== "callout") || (g.kind === "text" && g.face) || !g.text.trim() || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
     out.push({ text: g.text, own: true, x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn });
+  }
+  // The General Notes' words (Davion gap 9): the notes print on white over the
+  // plan (print-notes.ts), so a bubble under them would be lost. Paper inches to Viewport inches.
+  const notes = sheet.notes ? notesFrameAsPrinted(sheet, (text) => text) : null;
+  const notesBox = notes && !isLayerHidden(sheet.layerStates, notes.layerId) ? notesBackingBox(notes) : null;
+  if (notesBox) {
+    const view = viewportBoxInches(sheet);
+    out.push({ text: "Notes", own: true, x0: notesBox.xIn - view.x, y0: notesBox.yIn - view.y, x1: notesBox.xIn - view.x + notesBox.widthIn, y1: notesBox.yIn - view.y + notesBox.heightIn });
   }
   for (const shape of sheet.shapes) {
     if (shape.geom.kind !== "matchline" || isLayerHidden(sheet.layerStates, shape.layerId)) continue;

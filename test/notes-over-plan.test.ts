@@ -53,4 +53,23 @@ describe("notes over a plan", () => {
     expect(setWarningText(found!)).toMatch(/under the Notes list on B01, so the notes print over/);
     expect(before.some((w) => w.kind === "devicesUnderNotes" && w.tags.includes(added.name))).toBe(false);
   });
+
+  it("a bubble beside the notes keeps off their words", async () => {
+    const { paperTagsFor } = await import("../src/document/print-devices.ts");
+    let doc = parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
+    doc = applyAction({ document: doc, action: { type: "addNotes", sheetId: "B1" } });
+    doc = applyAction({ document: doc, action: { type: "addNoteItem", sheetId: "B1", text: "Verify mounting height." } });
+    const sheet = allSheets(doc).find((one) => one.id === "B1")!;
+    const view = viewportBoxInches(sheet);
+    const words = notesBackingBox(notesFrameAsPrinted(sheet, (text) => text)!)!;
+    const box = { x0: words.xIn - view.x, y0: words.yIn - view.y, x1: words.xIn - view.x + words.widthIn, y1: words.yIn - view.y + words.heightIn };
+    const blockId = doc.stencil.blocks[0]!.id;
+    // Just below the words, where a bubble set above its symbol would land on them.
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId, xIn: (box.x0 + box.x1) / 2, yIn: box.y1 + 0.15 } as never });
+    const added = doc.devices[doc.devices.length - 1]!;
+    const p = added.placement as { xIn: number; yIn: number };
+    const tag = paperTagsFor(doc as never, allSheets(doc).find((one) => one.id === "B1")!).get(added.id)!;
+    const t = { l: p.xIn + tag.box.left, r: p.xIn + tag.box.right, t: p.yIn + tag.box.top, b: p.yIn + tag.box.bottom };
+    expect(t.r > box.x0 && t.l < box.x1 && t.b > box.y0 && t.t < box.y1).toBe(false);
+  });
 });
