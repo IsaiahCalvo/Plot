@@ -176,3 +176,22 @@ Isaiah: "I'm still not a fan of how the whole thing works when changing the rota
 6. **Pin Pos** in the panel (Modify for a Shape, Position on the plan for a Device) with Visio's nine names and Custom; a camera also offers "Block's pin" (its lens). Picking one moves only the pin. The double-click reset is gone.
 
 Not changed: snapping, the snap names, Shift's 15 degree turn, the Device pin saved in the job, typed ROTATE. A Shape's pin still lives on the desk, not in the file, since Plot's Shapes keep no angle (a turned Rectangle becomes a Polyline).
+
+## 11. The box turns with the Shape, as Survey's does (2026-11-02)
+
+Isaiah, 2026-11-01: "When I rotate it I want the bounding box to rotate as well, match what my app Survey does."
+
+Read from IsaiahCalvo/Survey (never changed):
+
+- `src/components/SVGSelectionOverlay.jsx`: the box and its handles are drawn upright in the shape's own frame (`bbox = { left, top, width, height, angle }`) and the whole overlay `<g>` wears `rotate(angle, cx, cy)` about the box middle. Each resize grabber's cursor is turned by the same angle (`resizeHandleCursor(id, angle)`).
+- `src/hooks/useSVGInteraction.js`, "rotation-aware resize" (2026-04-20): the pointer is turned back by `-angle` about the shape's middle, the size is worked out on the shape's own sides, and the far side holds still on the page. A tilted mark's edges do not snap to other marks.
+- Same file, group rotate, "PowerPoint approach" (v11, 2026-04-21): while several marks turn together, the box from the press turns with them; on release it squares up round the turned marks, each of which keeps its own angle. A group resize keeps the box upright.
+
+What Plot does now:
+
+1. A Shape keeps `turnDeg` (Survey's `angle`) next to its turned points: `src/document/shapes.ts` (`keepsTurn`, `shapeFrame`, `resizeInFrame`). Only kinds whose turn moves every point exactly keep one: Rectangle (turned into a Polyline, as before), Polyline, Pen, Curve, Circle, Zone and a Cloud drawn as a ring. A Symbol's turn is read off its own axes. A mirror turns the box the mirrored way (2f - t).
+2. The handle kit draws upright and turns as one `<g class="kit-turn" data-kit-turn>` (`src/sheet/handle-svg.ts`), with turned cursors. A Device's frame turns with its symbol, cameras too (`select-ui.ts`).
+3. A turned Shape's resize, pin, Pin Pos and rotate-handle press all work in its turned frame (`desk-tools.ts` `turnedResizeTarget`, `pin-drag.ts`, `pin-pos.ts`). A turned Device's corner pulls along the symbol's sides.
+4. A pick of several things: the box turns during the drag and squares up on release (`src/sheet/group-turn.ts`).
+
+Check: `node scripts/rotate-box-walk.mjs <dev url> <throwaway jobs root> <shots dir>`.

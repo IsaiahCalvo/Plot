@@ -17,7 +17,21 @@ import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
-import { deviceBox, isClosedGeom, shapeBox, shownBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
+import { deviceBox, frameMiddle, frameToPaper, isClosedGeom, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
+import { beginGroupTurn, endGroupTurn, setGroupTurn } from "./group-turn.ts";
+import { kitTurnOf } from "./handle-svg.ts";
+
+/** A slide turned `deg` (model degrees: clockwise on the page). */
+function turnBy(x: number, y: number, deg: number): { x: number; y: number } {
+  if (!deg) return { x, y };
+  const a = (deg * Math.PI) / 180;
+  return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+}
+
+/** The Shape stood upright in its own frame (shapeFrame), for sizes read off its sides. */
+function uprightOf(shape: Shape, frame: ShapeFrame): Shape {
+  return rotateShapeAbout(shape, -frame.deg, frameMiddle(frame));
+}
 import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
@@ -255,7 +269,7 @@ export function bindUnderlay(input: {
   bindCalibrateStart({ root: input.root, sheet: input.sheet, onFocus: input.onFocus });
 
   const drawOverlay = input.desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
-  let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string; scale: number } | null =
+  let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string; scale: number; turnDeg: number } | null =
     null;
   let bending: { shapeId: string } | null = null;
   let shiftHeld = false;
@@ -412,7 +426,9 @@ export function bindUnderlay(input: {
       return;
     }
     // Along the plan's axes: a turned view's handle pulls the way it looks.
-    const moved = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
+    const plan = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
+    // Survey: on a turned Device the corner pulls along the symbol's own sides.
+    const moved = (({ x, y }) => ({ dx: x, dy: y }))(turnBy(plan.dx, plan.dy, -resizing.turnDeg));
     const dx = moved.dx / (PX_PER_IN * resizing.scale);
     const dy = moved.dy / (PX_PER_IN * resizing.scale);
     const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
@@ -466,6 +482,7 @@ export function bindUnderlay(input: {
       // Both cameras: inside an added view the plan is drawn bigger than the sheet zoom alone
       // (round 13: a corner pulled 8 px grew a Device by 0.375 in at the view's 1/4" scale).
       scale: worldScale(),
+      turnDeg: kitTurnOf(handle),
     };
     window.addEventListener("pointermove", applyDeviceResize);
     window.addEventListener("pointerup", endDeviceResize);
@@ -1187,10 +1204,10 @@ type EditDrag =
       paints: Box[];
       held: boolean;
     }
-  | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin }
-  | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number; key: string }
+  | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame }
+  | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
-  | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint }
+  | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame }
   | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
   | {
       /** A vertex grip, or a ghost grip that has just added one (draw.io). */
@@ -1322,7 +1339,8 @@ export function bindShapeEditing(input: {
     });
 
   /** The box a resize frame asks for: the padded box resized, the pad taken back off. */
-  const resizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; pin: Pin }, event: PointerEvent): Box => {
+  const resizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; pin: Pin; frame: ShapeFrame }, event: PointerEvent): Box => {
+    if (state.frame.deg) return turnedResizeTarget(state, event);
     const pointer = gripCursor({
       raw: pointFrom(event),
       grab: state.grab,
@@ -1341,6 +1359,24 @@ export function bindShapeEditing(input: {
     // The far side holds still, as in Visio and draw.io; Ctrl or Cmd holds the middle.
     const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey });
     return unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
+  };
+
+  /**
+   * Survey's resize of a turned Shape (useSVGInteraction, "rotation-aware
+   * resize"): the pointer is turned back into the Shape's upright frame, the
+   * box grows there with the far side held, and the new box's middle is laid
+   * back onto the paper, so the far side stays put on the page. Like Survey, a
+   * turned Shape's edges do not snap to other marks.
+   */
+  const turnedResizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; frame: ShapeFrame }, event: PointerEvent): Box => {
+    const raw = paperToFrame(state.frame, pointFrom(event));
+    const pointer = { xIn: raw.xIn + state.grab.xIn, yIn: raw.yIn + state.grab.yIn };
+    const kind = shapeOf(state.id)?.geom.kind;
+    const round = kind === "circle" || kind === "arc";
+    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey });
+    const upright = unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
+    const middle = frameToPaper(state.frame, { xIn: upright.xIn + upright.widthIn / 2, yIn: upright.yIn + upright.heightIn / 2 });
+    return { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 };
   };
 
   /** Paint the picked grip without a repaint: the next repaint reads grip-state. */
@@ -1559,6 +1595,7 @@ export function bindShapeEditing(input: {
         // A Device keeps whole degrees (device.ts normalRotation), so the swing round the pin does too.
         const t = turnOf(drag, point, event.shiftKey);
         drag.last = selected().some((item) => item.kind === "device") ? Math.round(t) : t;
+        setGroupTurn(drag.last);
         input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center, turnDevices: true }, "skip");
         paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, screenScale()));
       }
@@ -1614,7 +1651,7 @@ export function bindShapeEditing(input: {
       // Alt lets it go anywhere.
       // The raw pointer, not the drawing snap: the pin has its own points to snap to.
       const snap = snapPinTo(drag.target, pointFrom(event), screenScale(), event.altKey);
-      drag.pin = pinFrom(drag.box, snap.point);
+      drag.pin = pinFrom(drag.box, drag.frame ? paperToFrame(drag.frame, snap.point) : snap.point);
       drag.point = snap.point;
       paintPinAt(drag.from, snap.point);
       paintGuides([], pinSnapSvg(snap.hit, screenScale()));
@@ -1628,7 +1665,8 @@ export function bindShapeEditing(input: {
       const next = resizeTarget(drag, event);
       input.onResizeShape?.(drag.id, next, "skip");
       // Survey's live readout: the new width and height beside the box.
-      paintGuides([], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
+      if (drag.frame.deg) paintGuides([]);
+      else paintGuides([], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
       return;
     }
     if (drag.kind === "vertex") {
@@ -1787,7 +1825,7 @@ export function bindShapeEditing(input: {
     if (state.kind === "rotate") {
       paintGuides([]);
       if (state.moved) {
-        holdPinAt(state.key, state.center);
+        if (!state.framed) holdPinAt(state.key, state.center);
         input.onRotateShape?.(state.id, 0, "normal", state.center);
       }
       return;
@@ -1860,7 +1898,8 @@ export function bindShapeEditing(input: {
     // Visio: the pin stays in sight while it is dragged and while the pick turns about it,
     // and it holds its spot on the paper while the box round the pick changes.
     if (drag?.kind === "pin" || drag?.kind === "rotate" || drag?.kind === "groupRotate") holdPin(true);
-    if (drag?.kind === "rotate" || drag?.kind === "groupRotate") holdPinAt(drag.key, drag.center, true);
+    // A turned frame keeps its pin as a share of its own box, so only an upright box needs the hold.
+    if ((drag?.kind === "rotate" && !drag.framed) || drag?.kind === "groupRotate") holdPinAt(drag.key, drag.center, true);
     window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
@@ -1868,6 +1907,7 @@ export function bindShapeEditing(input: {
   };
 
   const detach = (): void => {
+    endGroupTurn();
     holdPin(false);
     endTurnHolds();
     window.removeEventListener("pointerdown", onOther, true);
@@ -1916,6 +1956,8 @@ export function bindShapeEditing(input: {
           drag = { kind: "pin", key, box, press: point, moved: false, from: center, pin, target, point: center };
         } else if (which === "mtr") {
           drag = { kind: "groupRotate", center, from: rotationDeg(center, point), press: point, moved: false, last: 0, key };
+          // Survey: a pick of several things turns its box with it; a lone Device's frame turns on its own.
+          if (selected().length > 1) beginGroupTurn(key, box, center);
         } else {
           const corner = cornerOf(which as HandleId, box);
           let anchor = resizeAnchorFor({ handle: which, box, centered: event.ctrlKey || event.metaKey });
@@ -1949,10 +1991,12 @@ export function bindShapeEditing(input: {
       const shape = id && !ghostBody ? shapeOf(id) : null;
       if (shape && which === "pin" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         const key = pinKey([{ kind: "shape", id: shape.id }]);
-        const box = shapeBox(shape);
+        // The pin lives in the Shape's own turned frame, as Visio's LocPin does.
+        const frame = shapeFrame(shape);
+        const box = frame.box;
         const pin = pinFor(key, box);
-        const target = pinTargetFor({ items: [{ kind: "shape", id: shape.id }], sheet: input.sheet, document: input.document, box });
-        drag = { kind: "pin", key, box, press: point, moved: false, from: target.center, pin, target, point: target.center };
+        const target = pinTargetFor({ items: [{ kind: "shape", id: shape.id }], sheet: input.sheet, document: input.document, box, frame });
+        drag = { kind: "pin", key, box, press: point, moved: false, from: target.center, pin, target, point: target.center, frame };
         pointerId = event.pointerId;
         attach();
         event.preventDefault();
@@ -1961,7 +2005,9 @@ export function bindShapeEditing(input: {
       }
       // A press inside the body is a move even when the rotate handle is over it.
       // `grabForPress` owns that rule and says why.
-      const grab = shape ? grabForPress({ handle: which, box: shapeBox(shape), point }) : "handle";
+      // A turned Shape is asked in its own turned box, where its rotate handle stands clear of it.
+      const pressFrame = shape ? shapeFrame(shape) : null;
+      const grab = shape && pressFrame ? grabForPress({ handle: which, box: pressFrame.box, point: paperToFrame(pressFrame, point) }) : "handle";
       if (id && which && shape && grab === "handle" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         drag = dragForHandle(which, shape, point);
         pointerId = event.pointerId;
@@ -2070,22 +2116,28 @@ export function bindShapeEditing(input: {
     const dx = (at.xIn - from.xIn) * PX_PER_IN;
     const dy = (at.yIn - from.yIn) * PX_PER_IN;
     input.viewport.querySelectorAll<SVGGElement>(".kit-pin-at").forEach((node) => {
-      node.setAttribute("transform", `translate(${dx} ${dy})`);
+      // Inside a turned kit the slide is written in the kit's upright frame.
+      const local = turnBy(dx, dy, -kitTurnOf(node));
+      node.setAttribute("transform", `translate(${local.x} ${local.y})`);
       node.querySelector(".kit-pin")?.classList.add("is-dragging");
     });
   };
 
   const dragForHandle = (which: HandleId, shape: Shape, press: ScalePoint): EditDrag => {
     const id = shape.id;
-    const box = shapeBox(shape);
+    // Survey: the handles sit on the Shape's own turned box (shapeFrame).
+    const frame = shapeFrame(shape);
+    const box = frame.box;
     const key = pinKey([{ kind: "shape", id }]);
     const pin = pinFor(key, box);
     if (which === "mtr") {
       // Visio: the turn goes about the pin, which is the middle until he moves it.
       // It is measured from where the press landed, so the grab never jumps.
-      const center = pinPoint(box, pin);
+      const center = frameToPaper(frame, pinPoint(box, pin));
       if (vertexSpec(shape.geom) || shape.geom.kind === "rectangle") holdBoxMode(id);
-      return { kind: "rotate", id, center, from: rotationDeg(center, press), press, moved: false, applied: 0, key };
+      // A kind that keeps its turn keeps its box turned, so its pin stays a share of that box.
+      const framed = keepsTurn(shape.geom) || shape.geom.kind === "symbol";
+      return { kind: "rotate", id, center, from: rotationDeg(center, press), press, moved: false, applied: 0, key, framed };
     }
     if ((which === "p1" || which === "p2") && "a" in shape.geom && "b" in shape.geom) {
       const geom = shape.geom as { a: ScalePoint; b: ScalePoint };
@@ -2097,7 +2149,8 @@ export function bindShapeEditing(input: {
       return { kind: "bend", id, press, moved: false };
     }
     const corner = cornerOf(which, box);
-    return { kind: "resize", id, handle: which, box, grab: grabOffset(corner, press), pad: boxPad(shape), press, moved: false, pin };
+    // The grab is measured in the upright frame, so a turned Shape's corner never jumps to the pointer.
+    return { kind: "resize", id, handle: which, box, grab: grabOffset(corner, paperToFrame(frame, press)), pad: frame.deg ? boxPad(uprightOf(shape, frame)) : boxPad(shape), press, moved: false, pin, frame };
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {

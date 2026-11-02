@@ -1,6 +1,6 @@
 import type { Device, DevicePin } from "../document/device.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { geomBox, shapeBox, type Shape } from "../document/shapes.ts";
+import { frameMiddle, geomBox, rotateShapeAbout, shapeBox, shapeFrame, type Shape } from "../document/shapes.ts";
 import { devicePinInfo, paperToPin } from "./device-pin.ts";
 import { pinFor, pinKey, setPin } from "./pin-state.ts";
 import { pinFrom, pinPoint, type Pin } from "./handle-kit.ts";
@@ -49,15 +49,24 @@ export function shapeTurns(shape: Shape): boolean {
  * own outline, as Visio's Width*0 sits on the shape's edge.
  */
 export function shapePinPos(shape: Shape): string {
-  const frame = shapeBox(shape);
+  // A turned Shape is read standing upright in its own frame (shapeFrame), where its pin's shares live.
+  const upright = uprightShape(shape);
+  const frame = shapeBox(upright);
   const point = pinPoint(frame, pinFor(pinKey([{ kind: "shape", id: shape.id }]), frame));
-  const own = geomBox(shape.geom);
+  const own = geomBox(upright.geom);
   return pinPosName({ fx: own.widthIn > 1e-9 ? (point.xIn - own.xIn) / own.widthIn : 0.5, fy: own.heightIn > 1e-9 ? (point.yIn - own.yIn) / own.heightIn : 0.5 });
 }
 
+/** The Shape turned back upright about its frame's middle, so its own box is its turned frame's box. */
+function uprightShape(shape: Shape): Shape {
+  const frame = shapeFrame(shape);
+  return frame.deg ? rotateShapeAbout(shape, -frame.deg, frameMiddle(frame)) : shape;
+}
+
 function shapePinAt(shape: Shape, pos: { fx: number; fy: number }): Pin {
-  const own = geomBox(shape.geom);
-  return pinFrom(shapeBox(shape), { xIn: own.xIn + own.widthIn * pos.fx, yIn: own.yIn + own.heightIn * pos.fy });
+  const upright = uprightShape(shape);
+  const own = geomBox(upright.geom);
+  return pinFrom(shapeBox(upright), { xIn: own.xIn + own.widthIn * pos.fx, yIn: own.yIn + own.heightIn * pos.fy });
 }
 
 /** A Device's pin as shares of its box (its saved pin is kept in the symbol's square). */

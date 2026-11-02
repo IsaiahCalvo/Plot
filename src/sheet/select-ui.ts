@@ -1,6 +1,6 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
-import { deviceBox, shownBox, type Box } from "../document/shapes.ts";
+import { deviceBox, shownBox, turnPoint, type Box } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems, turnedMarquee } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
@@ -11,6 +11,7 @@ import { kitSvg } from "./handle-svg.ts";
 import { KIT, kitFactor, pinFrom } from "./handle-kit.ts";
 import { devicePinInfo } from "./device-pin.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
+import { groupTurnFor } from "./group-turn.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -73,7 +74,12 @@ export function renderResizeHandlesHtml(input: {
   const box = deviceFrameBox(glyph, zoom, touch);
   // Visio's pin, saved on the Device or its Block (device-pin.ts), placed on this frame.
   const pinInfo = devicePinInfo(input.document, shown as typeof device);
-  const pin = pinInfo ? pinFrom(box, pinInfo.point) : null;
+  // Survey: the frame turns with the symbol, about the Device's middle, and the
+  // handles ride on it. The pin is read in that upright frame.
+  const middle = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+  const deg = pinInfo?.frame.turnDeg ?? 0;
+  const turn = deg ? { deg, ...middle } : null;
+  const pin = pinInfo ? pinFrom(box, turnPoint(pinInfo.point, -deg, middle)) : null;
   // The shared kit (handle-kit.ts): Survey's round corners resize the glyph
   // (device-drag.ts owns that), and the rotate handle and the pin turn the
   // Device about the pin through the pick's own turn (desk-tools.ts). Survey's tiers
@@ -85,7 +91,7 @@ export function renderResizeHandlesHtml(input: {
     handle.shape === "square"
       ? `data-handle="${handle.id}" data-resize-handle="${DEVICE_RESIZE[handle.id] ?? "se"}" data-device-id="${escapeAttr(device.id)}"`
       : `data-handle="${handle.id}" data-handle-group data-device-id="${escapeAttr(device.id)}"`;
-  return svg(`${selectFrameSvg(box, input.pxPerIn, zoom)}${kitSvg({ handles, box, px: input.pxPerIn, zoom, own })}`);
+  return svg(kitSvg({ handles, box, px: input.pxPerIn, zoom, own, frame: true, turn }));
 }
 
 /** A glyph under this many screen px gets corner ticks, not resize squares. */
@@ -176,7 +182,11 @@ function renderSelectionBoxHtml(input: {
   const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
   const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
   const view = viewportBoxInches(input.sheet);
-  const box = { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
+  const key = pinKey(input.items);
+  // Survey: while the pick turns, its box is the one from the press, turned about the pin.
+  const turning = groupTurnFor(key);
+  const box = turning ? turning.box : { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
+  const turn = turning && turning.deg ? { deg: turning.deg, ...turning.center } : null;
   const frame = selectFrameSvg(box, input.pxPerIn, zoom);
   // Rayon and draw.io: the box around a multi-selection has the same corner
   // handles and turn zones as one Shape, and they act on the whole pick
@@ -188,11 +198,13 @@ function renderSelectionBoxHtml(input: {
   });
   // A multi-pick scales as a whole (uniform, AutoCAD's SCALE), so it keeps
   // the corners, the rotate handle and the pin, and no edge pills.
-  const handles = boxHandles({ box, zoom, pin: pinFor(pinKey(input.items), box) }).filter(
+  const handles = boxHandles({ box, zoom, pin: pinFor(key, box) }).filter(
     (handle) => handle.shape !== "bar-h" && handle.shape !== "bar-v",
   );
-  const marks = locked ? "" : kitSvg({ handles, box, px: input.pxPerIn, zoom, own: (handle) => `data-handle="${handle.id}" data-handle-group` });
-  return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${frame}${marks}</svg>`;
+  const marks = locked
+    ? frame
+    : kitSvg({ handles, box, px: input.pxPerIn, zoom, own: (handle) => `data-handle="${handle.id}" data-handle-group`, frame: true, turn });
+  return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
 
 /**
