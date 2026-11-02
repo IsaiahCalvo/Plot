@@ -10,7 +10,7 @@ import type { DeskTool } from "./draw-ui.ts";
 
 /** The tools this slice adds to the desk. The rest were already there. */
 /** `ttr` and `ttt`: a Circle tangent to two Shapes and a radius, or to three (AutoCAD's CIRCLE TTR and TTT). */
-export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch";
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow";
 
 export type EditTool =
   | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
@@ -18,7 +18,7 @@ export type EditTool =
 
 export const EDIT_TOOLS: readonly EditTool[] = [
   "move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
-  "extend", "join", "explode", "break", "divide", "ttr", "ttt",
+  "extend", "join", "explode", "break", "divide", "ttr", "ttt", "zoomwindow",
 ];
 
 export function isEditTool(tool: DeskTool | string): boolean {
@@ -48,6 +48,8 @@ export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
 /** Which pills show at each step (step 0 is before the first point). */
 export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<string, string>>): ArgKey[] {
   switch (tool) {
+    case "zoomwindow":
+      return [];
     case "move":
     case "copy":
     case "stretch":
@@ -141,6 +143,9 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
       return s === 0 ? "Pick the first Shape the Circle touches" : "Pick the second Shape, or type the radius first";
     case "ttt":
       return s === 0 ? "Pick the first Shape the Circle touches" : s === 1 ? "Pick the second Shape" : "Pick the third Shape";
+    case "zoomwindow":
+      // AutoCAD's ZOOM Window: "Specify first corner", then "Specify opposite corner".
+      return s === 0 ? "Click or drag the first corner of the area to zoom to" : "Click the opposite corner";
   }
 }
 

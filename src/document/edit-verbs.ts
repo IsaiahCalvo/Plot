@@ -33,7 +33,7 @@ export type EditVerb =
   | { readonly verb: "move"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly verb: "copy"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
   /** AutoCAD's STRETCH: points inside `window` move; `whole` (picked one by one) moves whole (edit-stretch.ts). */
-  | { readonly verb: "stretch"; readonly items: readonly PickItem[]; readonly window: readonly Point[] | null; readonly whole: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly verb: "stretch"; readonly items: readonly PickItem[]; readonly window: readonly Point[] | null; readonly whole: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly copy?: boolean }
   /** `turnDevices`: the rotate handle (Visio) turns each Device's symbol too; typed ROTATE (AutoCAD) leaves it. */
   | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly center: Point; readonly copy?: boolean; readonly turnDevices?: boolean }
   | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean }
@@ -115,7 +115,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "copy":
       return outcome(copies([translation(edit.dxIn, edit.dyIn)]));
     case "stretch":
-      return outcome(stretchPicks({ ...base, whole: edit.whole, window: edit.window, dxIn: edit.dxIn, dyIn: edit.dyIn }));
+      return outcome(stretchPicks({ ...base, whole: edit.whole, window: edit.window, dxIn: edit.dxIn, dyIn: edit.dyIn, ...(edit.copy ? { stencil: ctx.stencil } : {}) }));
     case "rotate":
       return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
     case "scale":

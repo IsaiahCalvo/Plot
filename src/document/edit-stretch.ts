@@ -1,7 +1,7 @@
-import type { Device } from "./device.ts";
+import type { Device, Stencil } from "./device.ts";
 import type { Point } from "./geom.ts";
 import type { EditPicks } from "./edit-shared.ts";
-import { transformPicks, translation, type EditResult, type Placement } from "./edit-transform.ts";
+import { copyPicks, transformPicks, translation, type EditResult, type Placement } from "./edit-transform.ts";
 import type { PickItem } from "./select.ts";
 import { stretchShape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -54,8 +54,26 @@ export function splitStretch(picks: EditPicks, whole: readonly PickItem[], windo
   };
 }
 
-export function stretchPicks(input: { sheet: Sheet; devices: readonly Device[]; picks: EditPicks; whole: readonly PickItem[]; window: readonly Point[] | null; dxIn: number; dyIn: number }): EditResult {
+export function stretchPicks(input: { sheet: Sheet; devices: readonly Device[]; picks: EditPicks; whole: readonly PickItem[]; window: readonly Point[] | null; dxIn: number; dyIn: number; stencil?: Stencil }): EditResult {
   const split = splitStretch(input.picks, input.whole, input.window);
+  if (input.stencil) {
+    // A grip Stretch with Copy (Autodesk, "To Create Copies in Any Grip Mode"): the originals stay
+    // and a stretched copy is left, as a Line copied from its end grip runs from the same far end.
+    const whole = copyPicks({ sheet: input.sheet, devices: input.devices, stencil: input.stencil, picks: split.whole, placements: [translation(input.dxIn, input.dyIn)] });
+    const stretched = input.window && input.window.length >= 3
+      ? copyPicks({ sheet: whole.sheet, devices: whole.devices, stencil: input.stencil, picks: split.stretched, placements: [stretching(input.window, input.dxIn, input.dyIn)] })
+      : null;
+    const last = stretched ?? whole;
+    return {
+      sheet: last.sheet,
+      devices: last.devices,
+      picked: {
+        shapes: [...whole.picked.shapes, ...(stretched?.picked.shapes ?? [])],
+        devices: [...whole.picked.devices, ...(stretched?.picked.devices ?? [])],
+        pathways: [...(whole.picked.pathways ?? []), ...(stretched?.picked.pathways ?? [])],
+      },
+    };
+  }
   const moved = transformPicks({ sheet: input.sheet, devices: input.devices, picks: split.whole, placement: translation(input.dxIn, input.dyIn) });
   const done = input.window && input.window.length >= 3
     ? transformPicks({ sheet: moved.sheet, devices: moved.devices, picks: split.stretched, placement: stretching(input.window, input.dxIn, input.dyIn) })

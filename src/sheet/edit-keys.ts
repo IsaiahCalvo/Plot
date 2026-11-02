@@ -51,7 +51,22 @@ function onKey(event: KeyboardEvent): void {
   if (s.grip && (event.key === " " || (event.key === "Enter" && (s.typed ?? []).length === 0)) && !inPill) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!event.repeat) nextGripMode();
+    if (event.repeat) return;
+    // Once copies are made, Enter or Space ends ("Turn off grips by pressing Enter, Spacebar, or Esc").
+    if (s.gripCopy && (s.copies ?? 0) > 0) {
+      endEdit();
+      armTool.peek()?.("select");
+      return;
+    }
+    nextGripMode();
+    return;
+  }
+  // "Enter c (Copy)": the grip mode leaves copies from here on.
+  if (s.grip && !inPill && (event.key === "c" || event.key === "C") && !event.shiftKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    s.gripCopy = !s.gripCopy;
+    repaint();
     return;
   }
   if (event.key === "Enter") {

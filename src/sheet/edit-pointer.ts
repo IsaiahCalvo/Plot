@@ -16,7 +16,9 @@ import { editOverlay, paintEditOverlay } from "./edit-preview.ts";
 import { isEditTool, type EditTool } from "./edit-spec.ts";
 import { paintMinimap } from "./minimap.ts";
 import { paintSelectionBar } from "./selection-bar.ts";
-import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
+import { editSession, endEdit, modeOf, numberArg, rawArg, type EditSession } from "./edit-state.ts";
+import { armTool, cameraApi } from "../shell/contracts.ts";
+import type { PickItem } from "../document/select.ts";
 
 /**
  * The pointer side of an edit command. It listens on the Viewport in the
@@ -61,6 +63,10 @@ export function commitTyped(): boolean {
       say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
       return true;
     }
+    if (s.grip && (s.gripCopy || s.ctrl)) {
+      gripCopy(s, plan, base, items);
+      return true;
+    }
     if (s.tool === "copy") {
       // AutoCAD's COPY repeats (COPYMODE 0, its default): each copy goes from the same base
       // point and the same originals, until Enter or Esc ends it.
@@ -81,6 +87,74 @@ export function commitTyped(): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * A grip copy (Autodesk, "About Making Multiple Copies With Grips"): the originals stay, the copy is
+ * left, and the mode waits for the next one from the same grip, until Enter, Space or Esc. The
+ * first copy's offset or angle is kept for Ctrl's offset and rotation snap.
+ */
+function gripCopy(s: EditSession, plan: NonNullable<ReturnType<typeof planFor>>, base: Point, items: readonly PickItem[]): void {
+  const verb = plan.verb;
+  const step = verb.verb === "copy" || verb.verb === "stretch" ? { dx: verb.dxIn, dy: verb.dyIn } : verb.verb === "rotate" ? { deg: verb.deg } : null;
+  const ok = sendVerb(verb, "Copied", false);
+  const next = editSession();
+  if (!ok || !next) return;
+  next.points = [base];
+  next.cursor = base;
+  next.copies = (next.copies ?? 0) + 1;
+  next.gripCopy = true;
+  if (!next.gripStep && step) next.gripStep = step;
+  setPicks(items);
+  repaint();
+}
+
+/** Ctrl after the first grip copy: the point lands on a whole number of steps from the grip (offset snap, rotation snap). */
+export function gripSnap(s: EditSession, point: Point, ctrl: boolean): Point {
+  const base = s.points[0];
+  const step = s.gripStep;
+  if (!ctrl || !s.grip || !base || !step) return point;
+  if ("deg" in step) {
+    if (Math.abs(step.deg) < 1e-6) return point;
+    // The model turns clockwise; the screen bearing runs the other way.
+    const unit = -step.deg;
+    const r = Math.hypot(point.xIn - base.xIn, point.yIn - base.yIn);
+    const at = (Math.atan2(-(point.yIn - base.yIn), point.xIn - base.xIn) * 180) / Math.PI;
+    const k = Math.round(at / unit) || 1;
+    const rad = (k * unit * Math.PI) / 180;
+    return { xIn: base.xIn + Math.cos(rad) * r, yIn: base.yIn - Math.sin(rad) * r };
+  }
+  const len2 = step.dx * step.dx + step.dy * step.dy;
+  if (len2 < 1e-9) return point;
+  const k = Math.max(1, Math.round(((point.xIn - base.xIn) * step.dx + (point.yIn - base.yIn) * step.dy) / len2));
+  return { xIn: base.xIn + k * step.dx, yIn: base.yIn + k * step.dy };
+}
+
+/** Where the first corner of a Zoom window was pressed, for a drag. */
+let zoomDown: { x: number; y: number } | null = null;
+
+/**
+ * AutoCAD's ZOOM Window: the area between the two corners fills the view. The corners are on the
+ * Sheet, so a wheel turn between them still zooms to what he framed.
+ */
+function zoomWindowTo(d: EditDesk, a: Point, b: Point): void {
+  const s = editSession();
+  const ctm = editOverlay(d.desk, d.sheet)?.getScreenCTM();
+  if (!s || !ctm) return;
+  const client = (p: Point) => new DOMPoint(p.xIn * PX_PER_IN, p.yIn * PX_PER_IN).matrixTransform(ctm);
+  const [p, q] = [client(a), client(b)];
+  const box = { left: Math.min(p.x, q.x), top: Math.min(p.y, q.y), right: Math.max(p.x, q.x), bottom: Math.max(p.y, q.y) };
+  if (box.right - box.left < DRAG_PX || box.bottom - box.top < DRAG_PX) {
+    s.points = [];
+    s.cursor = null;
+    say("Pick two corners apart to frame the area");
+    repaint();
+    return;
+  }
+  endEdit();
+  paintEditOverlay(editOverlay(d.desk, d.sheet), "", "", d.zoom());
+  cameraApi.peek()?.zoomToClientBox(box, { fill: 1, window: true });
+  armTool.peek()?.("select");
 }
 
 /** Fillet and Chamfer take two Lines, or two sides of one Polyline or Rectangle; Fillet takes Arcs and Circles too. */
@@ -209,18 +283,37 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     const raw = input.pointFromEvent(event);
+    if (s.tool === "zoomwindow") {
+      const first = s.points[0];
+      if (first) zoomWindowTo(input, first, raw);
+      else {
+        s.points = [raw];
+        s.cursor = raw;
+        zoomDown = { x: event.clientX, y: event.clientY };
+        repaint();
+      }
+      return;
+    }
     if (s.picking) {
       press = { x: event.clientX, y: event.clientY, at: raw };
       vp.setPointerCapture?.(event.pointerId);
       return;
     }
-    if (TWO_POINT.includes(s.tool)) pointTool(input, snapped(raw, event.shiftKey));
+    s.ctrl = event.ctrlKey || event.metaKey;
+    if (TWO_POINT.includes(s.tool)) pointTool(input, gripSnap(s, snapped(raw, event.shiftKey), s.ctrl));
     else clickTool(input, s.tool, raw);
   }, true);
   vp.addEventListener("pointermove", (event) => {
     const s = editSession();
     if (!s) return;
     const raw = input.pointFromEvent(event);
+    if (s.tool === "zoomwindow") {
+      if (s.points[0]) {
+        s.cursor = raw;
+        paintPreview();
+      }
+      return;
+    }
     if (press) {
       const box = { x: Math.min(press.at.xIn, raw.xIn), y: Math.min(press.at.yIn, raw.yIn), w: Math.abs(raw.xIn - press.at.xIn), h: Math.abs(raw.yIn - press.at.yIn) };
       const z = input.zoom();
@@ -239,20 +332,29 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     }
     // Before the base point too, so resting on a snap point acquires it for tracking.
     if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool))) {
-      s.cursor = snapped(raw, event.shiftKey);
+      s.cursor = gripSnap(s, snapped(raw, event.shiftKey), event.ctrlKey || event.metaKey);
       s.aim = raw;
       paintPreview();
     }
   }, true);
   vp.addEventListener("pointerup", (event) => {
     const s = editSession();
+    if (s?.tool === "zoomwindow") {
+      // A drag is the window too: let go for the opposite corner.
+      const down = zoomDown;
+      zoomDown = null;
+      const first = s.points[0];
+      if (first && down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > DRAG_PX) zoomWindowTo(input, first, input.pointFromEvent(event));
+      return;
+    }
     if (s?.gripHeld && !press) {
       // Still holding the grip's button from the drag: a release away from where Space was pressed places it.
       const held = s.gripHeld;
       s.gripHeld = null;
       if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_PX && TWO_POINT.includes(s.tool)) {
         event.stopImmediatePropagation();
-        pointTool(input, snapped(input.pointFromEvent(event), event.shiftKey));
+        s.ctrl = event.ctrlKey || event.metaKey;
+        pointTool(input, gripSnap(s, snapped(input.pointFromEvent(event), event.shiftKey), s.ctrl));
       }
       return;
     }
