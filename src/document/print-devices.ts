@@ -346,6 +346,14 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
       }
     }
   }
+  // A Text box or Callout he placed (a closet's tag, "IDF (Electric Room 144)"): a
+  // tag keeps off its words as it keeps off a match label (Davion gap 16: the
+  // closet tag covered the bubbles round it).
+  for (const shape of sheet.shapes) {
+    const g = shape.geom;
+    if ((g.kind !== "text" && g.kind !== "callout") || (g.kind === "text" && g.face) || !g.text.trim() || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
+    out.push({ text: g.text, own: true, x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn });
+  }
   for (const shape of sheet.shapes) {
     if (shape.geom.kind !== "matchline" || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
     const text = matchLineText(shape.geom.targetSheetId, () => true);

@@ -142,6 +142,8 @@ function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null 
   return null;
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
+import { notesNeedBacking } from "../document/print-notes.ts";
+import { underlayPrints } from "../document/trace.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { disarmFields } from "./title-block-fields.ts";
@@ -672,6 +674,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
                     words: (text) => noteText(input.document, text, sheet),
+                    backing: notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)),
                   })
                 : "",
             )}</div>

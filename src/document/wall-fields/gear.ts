@@ -1,7 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
-import { GEAR, type Equipment } from "./catalog.ts";
+import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
 import { endsAtTheDoor } from "../door-ends.ts";
 import { systemHead, type HomeHost } from "../closet-homes.ts";
@@ -199,7 +199,25 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
+  const upsWarning = upsOverload(closet.name, net?.items ?? []);
+  if (upsWarning) warnings.push(upsWarning);
   return out;
+}
+
+/**
+ * The rack's load past its UPS's output (Davion gap 18: three 5.5 A switches,
+ * 16.5 A, on an SMT1500RM2U that gives 1440 VA, 12 A at 120 VAC). The load is
+ * the "Total on the UPS" the Rack Power table prints; a UPS Plot has no
+ * rating for (a part he typed) is not judged.
+ */
+export function upsOverload(closetName: string, items: readonly GearItem[]): string | null {
+  const ups = items.find((g) => g.kind === "ups" && !g.byOthers);
+  const rating = ups ? findGear(ups.partNumber)?.outputVa : undefined;
+  if (!ups || !rating) return null;
+  const load = items.filter((g) => g.kind !== "ups").reduce((s, g) => s + (g.amps ?? 0), 0);
+  const most = rating / 120;
+  if (load <= most) return null;
+  return `${closetName}'s rack draws ${load.toFixed(2)} A, more than its ${ups.partNumber} UPS gives (${rating} VA, ${most.toFixed(1)} A at 120 VAC). Pick a larger UPS, or move some gear off it.`;
 }
 
 /**

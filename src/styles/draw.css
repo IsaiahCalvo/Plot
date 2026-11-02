@@ -1470,3 +1470,11 @@ html.is-copy-drag * {
   stroke: var(--select);
   opacity: 0.7;
 }
+
+/* The plan prints under the Notes, so the words sit on white paper, as the PDF prints them (notesNeedBacking, AutoCAD's MText background mask). */
+.notes-backing {
+  position: absolute;
+  z-index: -1;
+  background: #fff;
+  pointer-events: none;
+}

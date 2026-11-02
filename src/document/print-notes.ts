@@ -4,7 +4,6 @@ import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
 import { baselineInLine, noteLines, NOTES_LAYOUT, notesContentHeightIn } from "./notes-layout.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import { regularWidthIn } from "./print-text.ts";
 import type { Sheet } from "./sheet.ts";
 
 export { notesContentHeightIn };
@@ -19,14 +18,17 @@ export { notesContentHeightIn };
 export const PRINT_NOTES = { textPt: NOTES_LAYOUT.textPt, pitch: 1.2, color: NOTES_LAYOUT.color } as const;
 
 /**
- * Does the Notes frame sit over a photo that prints? A floor plan PDF has white
- * paper around its drawing; an aerial or a scanned plan does not, so black
- * notes over it cannot be read (UI audit 2, made by Claude, Isaiah may overrule).
+ * Does the Notes frame sit over a floor plan or photo that prints? Black notes
+ * over plan lines or an aerial cannot be read, so they print on a white
+ * backing, as AutoCAD's MText background mask does: the drawing's own color
+ * (white paper) under the text's full column width, with a small border
+ * (UI audit 2 for photos; Davion gap 9 for a plan run edge to edge under the
+ * General Notes).
  */
 export function notesNeedBacking(sheet: Sheet, view: { x: number; y: number }, printsUnderlay: boolean): boolean {
   const frame = sheet.notes;
   const underlay = sheet.viewport.underlay;
-  if (!frame || !underlay || !printsUnderlay || underlay.source.kind !== "image") return false;
+  if (!frame || !underlay || !printsUnderlay) return false;
   const p = underlay.placement;
   const ux = view.x + p.xIn;
   const uy = view.y + p.yIn;
@@ -37,8 +39,9 @@ export function notesNeedBacking(sheet: Sheet, view: { x: number; y: number }, p
 export const NOTES_BACKING_PAD_IN = 0.08;
 
 /**
- * Prints the notes. With `backing`, a white box just big enough for the words
- * goes under them first (`notesNeedBacking`), so they read on an aerial photo.
+ * Prints the notes. With `backing`, a white box the column's width and the
+ * words' height goes under them first (`notesNeedBacking`), so they read over
+ * plan lines or an aerial photo.
  * `words` reads each note's live references (note-refs.ts).
  */
 export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = false, words: (text: string) => string = (text) => text): void {
@@ -64,34 +67,50 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = fal
       ],
       "W n",
     );
-    const left = x + L.padIn;
-    const right = x + w - L.padIn;
-    // Lay every line out first, so a backing can go under all of them.
-    const runs: { xIn: number; yIn: number; text: string }[] = [];
-    const top = y + L.padIn;
-    runs.push({ xIn: left, yIn: top + baselineInLine(), text: NOTES_HEADING });
-    // A note left blank does not print; the rest count 1, 2, 3 on paper, and every SEE NOTE reads the same numbers.
-    const numbers = printedNoteNumbers(frame);
-    const written = frame.notes.filter((note) => numbers.has(note.id)).sort((a, b) => numbers.get(a.id)! - numbers.get(b.id)!);
-    let baseline = top + baselineInLine() + L.headPitchIn;
-    for (const note of written) {
-      runs.push({ xIn: left + L.numberIndentIn, yIn: baseline, text: `${numbers.get(note.id)}.` });
-      // A live reference ({sheet:riser}) prints the page's number as it is now.
-      const lines = noteLines(words(note.text), w);
-      lines.forEach((line, index) => {
-        if (line) runs.push({ xIn: left + L.textIndentIn, yIn: baseline + index * L.lineIn, text: line });
-      });
-      baseline += Math.max(1, lines.length) * L.lineIn;
-    }
-    if (backing) {
-      const pad = NOTES_BACKING_PAD_IN;
-      const widestRun = Math.max(...runs.map((run) => run.xIn + regularWidthIn(run.text, textPt)));
-      const bottom = baseline - L.lineIn + (0.25 * textPt) / 72;
-      const bx = left - pad;
-      const by = top - pad;
-      page.fillRgb("#ffffff").rectIn(bx, by, Math.min(widestRun, right) + pad - bx, bottom + pad - by, "f");
-    }
+    const { runs, box } = notesLayout(frame, words);
+    if (backing) page.fillRgb("#ffffff").rectIn(box.xIn, box.yIn, box.widthIn, box.heightIn, "f");
     for (const run of runs) page.textIn({ ...run, sizePt: textPt, font: "F1", color: L.color });
     page.restore();
   });
+}
+
+type NoteRun = { xIn: number; yIn: number; text: string };
+
+/**
+ * Where each line of the notes prints, and the white box a backing fills: the
+ * column's full width and the words' height, plus NOTES_BACKING_PAD_IN round
+ * them. The desk draws the same box (notesBackingBox), so paper matches screen.
+ */
+function notesLayout(frame: NotesFrame, words: (text: string) => string): { runs: NoteRun[]; box: { xIn: number; yIn: number; widthIn: number; heightIn: number } } {
+  const L = NOTES_LAYOUT;
+  const { xIn: x, yIn: y, widthIn: w } = frame;
+  const textPt = L.textPt;
+  const left = x + L.padIn;
+  const right = x + w - L.padIn;
+  // Lay every line out first, so a backing can go under all of them.
+  const runs: NoteRun[] = [];
+  const top = y + L.padIn;
+  runs.push({ xIn: left, yIn: top + baselineInLine(), text: NOTES_HEADING });
+  // A note left blank does not print; the rest count 1, 2, 3 on paper, and every SEE NOTE reads the same numbers.
+  const numbers = printedNoteNumbers(frame);
+  const written = frame.notes.filter((note) => numbers.has(note.id)).sort((a, b) => numbers.get(a.id)! - numbers.get(b.id)!);
+  let baseline = top + baselineInLine() + L.headPitchIn;
+  for (const note of written) {
+    runs.push({ xIn: left + L.numberIndentIn, yIn: baseline, text: `${numbers.get(note.id)}.` });
+    // A live reference ({sheet:riser}) prints the page's number as it is now.
+    const lines = noteLines(words(note.text), w);
+    lines.forEach((line, index) => {
+      if (line) runs.push({ xIn: left + L.textIndentIn, yIn: baseline + index * L.lineIn, text: line });
+    });
+    baseline += Math.max(1, lines.length) * L.lineIn;
+  }
+  const pad = NOTES_BACKING_PAD_IN;
+  const bottom = baseline - L.lineIn + (0.25 * textPt) / 72;
+  return { runs, box: { xIn: left - pad, yIn: top - pad, widthIn: right - left + 2 * pad, heightIn: bottom - top + 2 * pad } };
+}
+
+/** The white box under the notes' words, in paper inches, or null when the frame prints no words. */
+export function notesBackingBox(frame: NotesFrame, words: (text: string) => string = (text) => text): { xIn: number; yIn: number; widthIn: number; heightIn: number } | null {
+  if (printedNoteNumbers(frame).size === 0) return null;
+  return notesLayout(frame, words).box;
 }

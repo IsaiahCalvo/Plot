@@ -27,6 +27,8 @@ import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedu
 import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
+import { notesFrameAsPrinted } from "./notes-fit.ts";
+import { notesBackingBox } from "./print-notes.ts";
 import { closetsOf } from "./links/types.ts";
 import { closetPointOn, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
@@ -49,6 +51,8 @@ export type SetWarning =
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
+  /** Devices under the Notes' words: the notes print over them, on white when a plan runs under them (Davion gap 9). */
+  | { readonly kind: "devicesUnderNotes"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
@@ -159,6 +163,8 @@ export function setWarnings(host: Host): SetWarning[] {
   out.push(...offPlan(host.devices, sheets, layers));
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+    const under = devicesUnderNotes(printed, sheet);
+    if (under.length) out.push({ kind: "devicesUnderNotes", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: under.map((device) => device.name), deviceId: under[0]!.id });
   }
   const inSet = new Set(sheets.map((sheet) => sheet.id));
   const everySheet = host.sections.flatMap((section) => section.sheets);
@@ -417,6 +423,8 @@ export function setWarningText(warning: SetWarning): string {
     case "listShort":
       if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Sheet.`;
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
+    case "devicesUnderNotes":
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "noPlan": {
@@ -518,6 +526,24 @@ export function setWarningText(warning: SetWarning): string {
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }
+}
+
+/** Devices whose symbol sits under the Notes' printed words, in tag order. */
+function devicesUnderNotes(devices: readonly Device[], sheet: Sheet): Device[] {
+  const frame = sheet.notes ? notesFrameAsPrinted(sheet, (text) => text) : null;
+  if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) return [];
+  const words = notesBackingBox(frame);
+  if (!words) return [];
+  const view = viewportBoxInches(sheet);
+  const x0 = words.xIn - view.x;
+  const y0 = words.yIn - view.y;
+  return devices
+    .filter((device) => {
+      const p = device.placement;
+      if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) return false;
+      return p.xIn + p.widthIn / 2 > x0 && p.xIn - p.widthIn / 2 < x0 + words.widthIn && p.yIn + p.heightIn / 2 > y0 && p.yIn - p.heightIn / 2 < y0 + words.heightIn;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 /** Whether a match line's leg passes through the Notes frame, in Viewport inches. */
