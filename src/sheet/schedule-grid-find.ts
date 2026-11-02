@@ -9,7 +9,8 @@
  *   characters that you typed"; "?" finds any single character, "*" any number
  *   of characters, "~" before ?, * or ~ finds that character itself. The Mac
  *   Search bar: "select a specific range of cells to search".
- * - Microsoft, "Keyboard shortcuts in Excel": "Shift+F4 Repeat the last Find".
+ * - Microsoft, "Keyboard shortcuts in Excel": "Shift+F4 Repeat the last Find";
+ *   Ctrl+F opens the box on its Find tab, Ctrl+H on its Replace tab.
  * - Excel's own replies: "All done. We made N replacements." and "We couldn't
  *   find what you were looking for."
  * The box is modeless, as Excel's is: the grid stays live under it.
@@ -70,6 +71,8 @@ export function replacedWords(count: number): string {
 export const NOT_FOUND = "We couldn't find what you were looking for.";
 
 export type FindBoxInput = {
+  /** Open on the Replace tab (Ctrl+H) or the Find tab (Ctrl+F). */
+  readonly replace: boolean;
   readonly at: { readonly right: number; readonly top: number };
   readonly what: string;
   readonly how: FindHow;
@@ -93,17 +96,20 @@ export function openFindBox(input: FindBoxInput): HTMLElement {
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Find and Replace");
   box.innerHTML = `
-    <div class="sc-find-head">Find and Replace</div>
+    <div class="sc-find-tabs" role="tablist" aria-label="Find and Replace">
+      <button type="button" role="tab" class="sc-find-tab" data-find-tab="find">Find</button>
+      <button type="button" role="tab" class="sc-find-tab" data-find-tab="replace">Replace</button>
+    </div>
     <label class="sc-find-field"><span>Find what</span><input type="text" class="p-input" data-find-what autocomplete="off" spellcheck="false" value="${escapeHtml(input.what)}" /></label>
-    <label class="sc-find-field"><span>Replace with</span><input type="text" class="p-input" data-find-with autocomplete="off" spellcheck="false" /></label>
+    <label class="sc-find-field" data-find-replace-only><span>Replace with</span><input type="text" class="p-input" data-find-with autocomplete="off" spellcheck="false" /></label>
     <div class="sc-find-options">
       <label><input type="checkbox" data-find-case ${input.how.matchCase ? "checked" : ""} /> Match case</label>
       <label><input type="checkbox" data-find-whole ${input.how.whole ? "checked" : ""} /> Match entire cell contents</label>
     </div>
     <p class="sc-find-note" data-find-note aria-live="polite"></p>
     <div class="sc-find-actions">
-      <button type="button" class="p-btn" data-find-all>Replace All</button>
-      <button type="button" class="p-btn" data-find-replace>Replace</button>
+      <button type="button" class="p-btn" data-find-all data-find-replace-only>Replace All</button>
+      <button type="button" class="p-btn" data-find-replace data-find-replace-only>Replace</button>
       <button type="button" class="p-btn is-primary" data-find-next>Find Next</button>
       <button type="button" class="p-btn" data-find-close>Close</button>
     </div>`;
@@ -119,6 +125,16 @@ export function openFindBox(input: FindBoxInput): HTMLElement {
   const say = (words: string): void => {
     if (note.textContent !== words) note.textContent = words;
   };
+  const showTab = (replace: boolean): void => {
+    box.querySelectorAll<HTMLElement>("[data-find-replace-only]").forEach((node) => (node.hidden = !replace));
+    box.querySelectorAll<HTMLButtonElement>("[data-find-tab]").forEach((tab) => tab.setAttribute("aria-selected", String((tab.dataset.findTab === "replace") === replace)));
+  };
+  showTab(input.replace);
+  box.querySelectorAll<HTMLButtonElement>("[data-find-tab]").forEach((tab) => tab.addEventListener("click", () => {
+    showTab(tab.dataset.findTab === "replace");
+    say("");
+    what.focus({ preventScroll: true });
+  }));
   const w = box.offsetWidth;
   box.style.left = `${Math.round(Math.max(8, Math.min(input.at.right - w, window.innerWidth - w - 8)))}px`;
   box.style.top = `${Math.round(Math.max(8, input.at.top))}px`;

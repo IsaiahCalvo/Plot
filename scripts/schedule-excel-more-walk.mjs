@@ -10,6 +10,7 @@
 //   Ctrl+. moves the active cell clockwise to the next corner and keeps the pick (MrExcel).
 //   Ctrl+Shift+" copies the value above into the cell and leaves it in edit mode (Exceljet).
 //   F8 Extend Selection and Shift+F8 Add to Selection, named on the status bar (Dummies).
+//   Cell Mode on the status bar: Enter while typing, Edit after F2 (Microsoft, "Excel status bar options").
 //   Ctrl+H opens Find and Replace; Find Next, Replace All and Excel's replies (Microsoft, "Find or replace text and numbers on a worksheet").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
@@ -302,6 +303,31 @@ await page.keyboard.press("Escape"); await settle(150);
 await cell(X, 0).click(); await settle(150);
 await page.keyboard.press("Shift+F4"); await settle(200);
 check("Shift+F4 finds the last search again", (await picked()) === `${X},1:${X},1`, await picked());
+
+// Ctrl+F in a schedule is Excel's Find tab, not Find a Device; the Replace tab is one click away.
+await cell(X, 0).click(); await settle(150);
+await page.keyboard.press("Control+f"); await settle(200);
+const findTab = await page.evaluate(() => ({ box: !!document.querySelector("[data-grid-find]"), device: !!document.querySelector("[data-find]"), withShown: !document.querySelector("[data-find-with]")?.closest("[hidden]"), tab: document.querySelector('[data-find-tab][aria-selected="true"]')?.textContent }));
+check("Ctrl+F opens Excel's Find tab, not Find a Device", findTab.box && !findTab.device && !findTab.withShown && findTab.tab === "Find", findTab);
+await page.locator('[data-find-tab="replace"]').click(); await settle(100);
+const replaceTab = await page.evaluate(() => !document.querySelector("[data-find-with]")?.closest("[hidden]") && document.activeElement?.matches("[data-find-what]"));
+check("the Replace tab shows Replace with", replaceTab, replaceTab);
+await page.keyboard.press("Escape"); await settle(200);
+
+await page.mouse.click(700, 250); await settle(300);
+await page.keyboard.press("Control+f"); await settle(300);
+const onPlan = await page.evaluate(() => [!!document.querySelector("[data-find]"), !!document.querySelector("[data-grid-find]")]);
+check("after a click on the plan, Ctrl+F is still Find a Device", onPlan[0] && !onPlan[1], onPlan);
+await page.keyboard.press("Escape"); await settle(200);
+
+// The status line names Excel's Cell Mode while a cell is open.
+await cell(M, 1).click(); await settle(150);
+await page.keyboard.type("x"); await settle(150);
+const modeTyped = await status();
+await page.keyboard.press("F2"); await settle(100);
+const modeF2 = await status();
+await page.keyboard.press("Escape"); await settle(200);
+check("Cell Mode reads Enter, then Edit after F2, then goes", modeTyped.includes("Enter") && modeF2.includes("Edit") && !(await status()).includes("Edit"), [modeTyped, modeF2, await status()]);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

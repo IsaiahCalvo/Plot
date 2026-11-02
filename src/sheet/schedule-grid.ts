@@ -773,7 +773,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state) {
         dropCopied(state);
         // Typing (or Backspace) starts Enter mode; F2 and a double-click start Edit mode (Excel).
-        state.mode = pendingMode ?? "edit";
+        setCellMode(state, pendingMode ?? "edit");
         pendingMode = null;
         placeCaret(state, td, Number(x), Number(y));
       }
@@ -782,7 +782,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       showPickedType(td, Array.isArray(own) ? (own as jspreadsheet.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
     },
     oneditionend: () => {
-      if (state) state.mode = null;
+      if (state) setCellMode(state, null);
       focusSinkSoon();
       const after = pickAfterEdit;
       pickAfterEdit = null;
@@ -1194,6 +1194,17 @@ function refilter(state: Live): void {
   paintSummary(state);
 }
 
+/**
+ * Where the last press landed. The grid keeps the keys after a click on the
+ * plan (the plan's pick walks the rows), so Ctrl+F asks this: after a press
+ * in the schedule it is Excel's Find, after one on the plan Find a Device.
+ */
+let pressInSchedule = true;
+
+function onPagePress(event: PointerEvent): void {
+  pressInSchedule = event.target instanceof Element && !!event.target.closest("[data-schedule], [data-grid-find], [data-grid-filter-menu]");
+}
+
 /** What the last Find looked for, for Shift+F4 and the next time the box opens, as Excel keeps it. */
 let lastFind: { what: string; how: FindHow } = { what: "", how: { matchCase: false, whole: false } };
 
@@ -1251,13 +1262,14 @@ function findNext(state: Live, scope: FindScope, what: string, how: FindHow): st
   return "";
 }
 
-/** Ctrl+H: Excel's Find and Replace box over the grid's top right. */
-function openFindReplace(state: Live): void {
+/** Ctrl+F or Ctrl+H: Excel's Find and Replace box over the grid's top right, on its Find or Replace tab. */
+function openFindReplace(state: Live, replace: boolean): void {
   const card = state.host.getBoundingClientRect();
   // The pick when the box opens sets what it searches, until it closes.
   let scope = findScope(state);
   const fresh = (): FindScope => (selectionOf(state) ? scope : (scope = findScope(state)));
   openFindBox({
+    replace,
     at: { right: card.right - 8, top: card.top + 8 },
     what: lastFind.what,
     how: lastFind.how,
@@ -1464,6 +1476,17 @@ function typedInList(state: Live, editing: HTMLTableCellElement, event: Keyboard
 const ARROWS: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 /**
+ * Excel's Cell Mode on the status bar: "Enter" while typing straight into a
+ * cell, "Edit" after F2 or a double-click (Microsoft, "Excel status bar
+ * options": Cell Mode shows Ready, Enter, Edit or Point). Plot's line says
+ * nothing when the grid is ready, so it reads only while a cell is open.
+ */
+function setCellMode(state: Live, mode: Live["mode"]): void {
+  state.mode = mode;
+  setStatusTag(state.host, "sc-cell-mode", mode === "enter" ? "Enter" : mode === "edit" ? "Edit" : null);
+}
+
+/**
  * Excel's keys the engine gets wrong, from Microsoft's "Keyboard shortcuts in
  * Excel":
  * - Enter and Tab inside a picked range walk the range and keep it (Shift walks back).
@@ -1501,7 +1524,7 @@ function onExcelKey(event: KeyboardEvent): void {
     }
     if (plain && event.key === "F2") {
       stopKey(event);
-      state.mode = state.mode === "enter" ? "edit" : "enter";
+      setCellMode(state, state.mode === "enter" ? "edit" : "enter");
       return;
     }
     const arrow = ARROWS[event.key];
@@ -1532,9 +1555,10 @@ function onExcelKey(event: KeyboardEvent): void {
     setFilterOn(state, !state.filterOn);
     return;
   }
-  if (matchesShortcut(event, "grid-replace")) {
+  if (matchesShortcut(event, "grid-replace") || (matchesShortcut(event, "find") && pressInSchedule)) {
+    // In a schedule Ctrl+F is Excel's Find, not Find a Device (Isaiah, 2026-11-02).
     stopKey(event);
-    openFindReplace(state);
+    openFindReplace(state, matchesShortcut(event, "grid-replace"));
     return;
   }
   if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
@@ -1920,7 +1944,7 @@ function installCellDouble(state: Live): void {
   }, true);
   // A click inside the open editor is Edit mode: the arrows then move the insertion point.
   state.host.addEventListener("mousedown", (event) => {
-    if (event.target instanceof Element && event.target.closest("td.editor")) state.mode = "edit";
+    if (event.target instanceof Element && event.target.closest("td.editor")) setCellMode(state, "edit");
   });
 }
 
@@ -2000,6 +2024,7 @@ function installTabWrap(): void {
     window.addEventListener("mouseup", onFillRelease, true);
     for (const type of ["keydown", "keyup", "mousemove", "mouseup"] as const) window.addEventListener(type, onFillCtrl, true);
     window.addEventListener("paste", onPagePaste, true);
+    window.addEventListener("pointerdown", onPagePress, true);
   }
 }
 
