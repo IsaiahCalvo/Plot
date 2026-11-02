@@ -280,3 +280,47 @@ export function setPicks(items: readonly PickItem[]): void {
 export function promptWord(): string {
   return promptNow(currentItems().length);
 }
+
+/** Grip menu: go straight to a mode, as AutoCAD's right-click on a hot grip lists them all. */
+export function setGripMode(mode: GripMode): void {
+  const s = editSession();
+  if (!s?.grip || !s.points[0] || s.tool === mode) return;
+  startGripModes(s.points[0], currentItems(), mode, null, s.gripCopy === true);
+}
+
+/** Grip menu's Base Point: the next click sets a new base point instead of placing. */
+export function askGripBase(): void {
+  const s = editSession();
+  if (!s?.grip) return;
+  s.gripRebase = true;
+  repaint();
+}
+
+/** Grip menu's Copy: copies on or off. */
+export function toggleGripCopy(): void {
+  const s = editSession();
+  if (!s?.grip) return;
+  s.gripCopy = !s.gripCopy;
+  repaint();
+}
+
+/** Grip menu's Exit: grips off, the pick kept. */
+export function exitGrip(): void {
+  if (!editSession()?.grip) return;
+  endEdit();
+  armTool.peek()?.("select");
+}
+
+/** Grip menu's Undo: takes back the last copy this grip made, and stays on the grip. */
+export function undoGripCopy(): void {
+  const s = editSession();
+  if (!s?.grip || !(s.copies ?? 0)) return;
+  const items = currentItems();
+  document.querySelector<HTMLButtonElement>("[data-history=undo]")?.click();
+  const next = editSession();
+  if (!next) return;
+  next.copies = Math.max(0, (next.copies ?? 1) - 1);
+  if (next.copies === 0) next.gripStep = undefined;
+  setPicks(items);
+  repaint();
+}

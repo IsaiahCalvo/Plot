@@ -2,7 +2,7 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
 import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
 import type { IconName } from "./icons.ts";
-import { MARKER_KEY, TOOL_FACTS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
+import { MARKER_KEY, TOOL_FACTS, ZOOM_EXTENTS_ALIAS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 import { placeCommands, settingCommands } from "./setting-commands.ts";
 import type { FoundCommand } from "./find-commands.ts";
@@ -153,6 +153,8 @@ export function allCommands(): Command[] {
     zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), keyText("zoom-actual")),
     zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
     zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),
+    // AutoCAD's ZOOM Extents (Z, E): "Zooms to display the maximum extents of all objects."
+    zoom("Zoom extents", () => { if (cameraApi.peek()?.extents?.() === false) sheetHost.peek()?.say("Nothing drawn to zoom to"); }, undefined, { alias: ZOOM_EXTENTS_ALIAS, words: "z e all everything drawing whole plan" }),
     // AutoCAD's ZOOM Previous (Z, P): "Zooms to display the previous view. You can restore up to 10 previous views."
     zoom("Zoom previous", () => { if (cameraApi.peek()?.previous?.() === false) sheetHost.peek()?.say("No previous view"); }, undefined, { alias: ZOOM_PREVIOUS_ALIAS, words: "z p back last before undo view" }),
     {

@@ -44,6 +44,8 @@ export type EditSession = {
   ctrl?: boolean;
   /** The first copy's offset (Move, Stretch) or angle (Rotate): Ctrl snaps the next ones to it (offset and rotation snap). */
   gripStep?: { dx: number; dy: number } | { deg: number };
+  /** The grip menu's Base Point: the next click is the new base point, not a placement. */
+  gripRebase?: boolean;
 };
 
 /** AutoCAD's grip mode order: "Press Enter or Spacebar to cycle to the move, rotate, scale, or mirror grip modes". */
@@ -121,6 +123,7 @@ export function promptNow(picked: number): string {
     const at = GRIP_MODES.indexOf(session.tool as GripMode);
     const next = GRIP_MODES[(at + 1) % GRIP_MODES.length]!;
     const name = (mode: string): string => mode[0]!.toUpperCase() + mode.slice(1);
+    if (session.gripRebase) return "Click the new base point";
     if (session.gripCopy) return `${name(session.tool)} copy · click for each copy${session.gripStep ? ", Ctrl keeps the spacing" : ""}, Enter to finish`;
     return `${name(session.tool)} · click to place, Space for ${name(next)}, C or Ctrl to copy`;
   }

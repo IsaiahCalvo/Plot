@@ -1735,6 +1735,26 @@ export function bindDesk(input: {
       }
     },
     reveal,
+    extents() {
+      // AutoCAD's ZOOM Extents: "Zooms to display the maximum extents of all objects." On the paper
+      // the objects are the Sheet and its title block, so it is Fit sheet.
+      if (input.focus !== "viewport" || !viewportEl) {
+        api.apply("fit-sheet");
+        return true;
+      }
+      const marks = viewportEl.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-text-layer] [data-text-shape], [data-device-layer] .device-mark, [data-pathway-id]");
+      let box: { left: number; top: number; right: number; bottom: number } | null = null;
+      for (const mark of marks) {
+        const r = mark.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        box = box
+          ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
+          : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      }
+      if (!box) return false;
+      zoomToClientBox(box, { fill: 1, window: true });
+      return true;
+    },
     previous() {
       settleView();
       const key = viewKey();

@@ -7,7 +7,7 @@ import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomCh
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
-import { TOOL_FACTS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
+import { TOOL_FACTS, ZOOM_EXTENTS_ALIAS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
 
 const ZOOM_WINDOW_ALIAS = TOOL_FACTS.zoomwindow.alias;
 import { minimapOn } from "../sheet/minimap.ts";
@@ -163,6 +163,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>${keyText("zoom-in")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>${keyText("zoom-out")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>${keyText("zoom-selection")}</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-extents><span>Zoom extents</span><kbd>${ZOOM_EXTENTS_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-window><span>Zoom window</span><kbd>${ZOOM_WINDOW_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>${ZOOM_PREVIOUS_ALIAS} ↵</kbd></button>
         ${rows}
