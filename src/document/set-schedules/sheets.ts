@@ -42,6 +42,7 @@ const SECTION_TITLES: { readonly [Kind in SetScheduleKind]: string } = {
   amps: "Intercom and Paging Schedules",
   zones: "Intercom and Paging Schedules",
   lens: "LENS Schedules",
+  intrusion: "Intrusion Alarm",
   demo: "Schedules",
 };
 

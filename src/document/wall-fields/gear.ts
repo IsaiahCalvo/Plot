@@ -16,6 +16,7 @@ import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
+import { intrusionPoints } from "../systems/intrusion-points.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
@@ -183,8 +184,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   // The alarm panels and expanders on the plan (Type I1, I2); the panel takes this closet's RS-485 runs. A job with no
   // panel Device still gets one BP52 for its M6 keypads' D3, as before.
   const alarmBoxes = alarmHeads(host, closet);
-  const busLands = unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: alarmBoxes.length ? `RS-485 ${(n % 4) + 1}` : `Zone ${n + 1}` }));
-  alarmBoxes.forEach((box, n) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, n === 0 ? busLands : [], box.deviceId)));
+  const busLands = unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }));
+  // Each board lists what lands on it, at the zone or port the Intrusion Zone Schedule gives (systems/intrusion-points.ts).
+  const points = alarmBoxes.length ? intrusionPoints(host as never) : [];
+  const landsOn = (tag: string) => points.filter((p) => p.board === tag).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
+  alarmBoxes.forEach((box) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
