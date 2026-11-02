@@ -138,6 +138,7 @@ const SUBTITLE_EXAMPLE: Record<Typical["kind"], string> = {
   network: "Wi-Fi Access Point, Ceiling",
   lens: "Interior strobe",
   clock: "Wireless clock, wall mount",
+  alarm: "Wired motion sensor on an alarm zone",
 };
 
 export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {

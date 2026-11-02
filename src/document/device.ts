@@ -50,6 +50,11 @@ export const FIGURE_IDS = [
   "airSensor",
   // A data outlet (bughunt 12): the telecom triangle, a home run to the closet's patch panel (J typicals).
   "dataOutlet",
+  // Intrusion alarm (Davion, 2026-11-02): the panel or expander box, a siren strobe, the alarm's door contact and motion sensor.
+  "alarmPanel",
+  "siren",
+  "alarmContact",
+  "alarmMotion",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -454,6 +459,9 @@ export function defaultStencil(): Stencil {
       // Clocks (clock-design.md 4a). Sapling wireless is the default; the master and the PoE clocks are IP Devices.
       defaultCategory({ id: "clocks", name: "Clocks", ip: false, seriesIds: ["series-cw", "series-cwg", "series-cw2", "series-dw", "series-cl", "series-rpt", "series-cb"] }),
       defaultCategory({ id: "clocks-ip", name: "Clocks IP", ip: true, seriesIds: ["series-cp", "series-cp2", "series-mc"] }),
+      // Verkada intrusion alarm (family I). The panel and the wireless hub are on the network; the rest ride its RS-485 ports and zones.
+      defaultCategory({ id: "intrusion-ip", name: "Intrusion IP", ip: true, seriesIds: ["series-bp", "series-wh"] }),
+      defaultCategory({ id: "intrusion", name: "Intrusion", ip: false, seriesIds: ["series-be", "series-kp", "series-ms", "series-ss", "series-dpc"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -491,6 +499,13 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-cp", "CP"),
       defaultSeries("series-cp2", "CPD"),
       defaultSeries("series-mc", "MC"),
+      defaultSeries("series-bp", "BP"),
+      defaultSeries("series-wh", "WH"),
+      defaultSeries("series-be", "BE"),
+      defaultSeries("series-kp", "KP"),
+      defaultSeries("series-ms", "MS"),
+      defaultSeries("series-ss", "SS"),
+      defaultSeries("series-dpc", "DPC"),
     ],
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
@@ -539,6 +554,13 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-mc", name: "MC", categoryId: "clocks-ip", seriesId: "series-mc", figure: "clockMaster" }),
       defaultBlock({ id: "block-rpt", name: "RPT", categoryId: "clocks", seriesId: "series-rpt", figure: "repeater" }),
       defaultBlock({ id: "block-cb", name: "CB", categoryId: "clocks", seriesId: "series-cb", figure: "equipment" }),
+      defaultBlock({ id: "block-bp", name: "BP", categoryId: "intrusion-ip", seriesId: "series-bp", figure: "alarmPanel" }),
+      defaultBlock({ id: "block-be", name: "BE", categoryId: "intrusion", seriesId: "series-be", figure: "alarmPanel" }),
+      defaultBlock({ id: "block-kp", name: "KP", categoryId: "intrusion", seriesId: "series-kp", figure: "keypad" }),
+      defaultBlock({ id: "block-ms", name: "MS", categoryId: "intrusion", seriesId: "series-ms", figure: "alarmMotion" }),
+      defaultBlock({ id: "block-ss", name: "SS", categoryId: "intrusion", seriesId: "series-ss", figure: "siren" }),
+      defaultBlock({ id: "block-dpc", name: "DPC", categoryId: "intrusion", seriesId: "series-dpc", figure: "alarmContact" }),
+      defaultBlock({ id: "block-wh", name: "WH", categoryId: "intrusion-ip", seriesId: "series-wh", figure: "hub" }),
     ],
   };
 }
@@ -1176,7 +1198,10 @@ function withParsedFields(value: unknown): { fields?: DeviceFields } {
 }
 
 /** Built-in Blocks added after jobs were made, with the default Typical a new job gives them (block-defaults.ts). */
-const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = { "block-do": "lib-net-j1" };
+const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
+  "block-do": "lib-net-j1",
+  "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
+};
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {
   const builtin = defaultStencil();

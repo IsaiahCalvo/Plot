@@ -61,7 +61,7 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
  * through Excel; the set schedules (set-schedules/) and the Enclosure and
  * Board schedules (G01, H01) are read off the model and only export.
  */
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "demo", "enclosure", "board", "termination", "cableTypes"] as const;
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A table he makes himself (tables/custom.ts): "custom:t1". */
 export type CustomTableKind = `custom:${string}`;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number] | CustomTableKind;
@@ -207,7 +207,7 @@ export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
 }
 
 /** The tables Plot builds from the model alone: only white cells take typing, no Excel import. */
-export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "demo", "enclosure", "board", "termination", "cableTypes"] as const;
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A custom table rides the same path as a table read off the model: its cells are all white. */
 export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number] | CustomTableKind;
 

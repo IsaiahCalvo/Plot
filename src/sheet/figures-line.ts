@@ -51,7 +51,7 @@ function ringed(word: string, body: string): string {
   return `${ring(PEN, 12, 12, 7.6, body)}${letters(PEN, word, 12, 12, 7, 1.3)}`;
 }
 
-export function lineArt(id: PlanSymbolId, exterior: boolean): string | null {
+export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string | null {
   const body = exterior ? LINE_OPEN : LINE_FILL;
   switch (id) {
     case "camera":
@@ -115,6 +115,15 @@ export function lineArt(id: PlanSymbolId, exterior: boolean): string | null {
     case "gateway":
       // An antenna on a mast, as Verkada marks its gateways.
       return line(PEN, "M12 20 V7.5 M12 12.5 L7.5 4.5 M12 12.5 L16.5 4.5", 1.6);
+    // Intrusion alarm: boxed codes and a PIR fan, as security legends mark them.
+    case "alarmPanel":
+      return boxed(/^[A-Z]{2,4}$/.test(model) ? model : "BP", LINE_OPEN);
+    case "siren":
+      return `${ring(PEN, 12, 12, 7.6, body)}${shape({ ink: LINE_INK, w: 0.6 }, "M13.4 6.6 L8.8 12.6 H11.8 L10.4 17.4 L15.2 11.2 H12.2 Z", LINE_INK)}`;
+    case "alarmContact":
+      return boxed("DPC", body);
+    case "alarmMotion":
+      return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6", 1.1)}${letters(PEN, "PIR", 12, 9.4, 3.4, 0.9)}`;
     default:
       return null;
   }

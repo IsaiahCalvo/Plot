@@ -7,6 +7,7 @@ import { cameraDevices, cameraSchedule } from "./camera.ts";
 import { clockSchedule, clockScheduleDevices } from "./clock.ts";
 import { zoneSchedule, zoneScheduleDevices, ampSchedule, ampScheduleDevices, stationSchedule, stationScheduleDevices } from "./paging.ts";
 import { lensSchedule, lensScheduleDevices } from "./lens.ts";
+import { intrusionSchedule, intrusionScheduleDevices } from "./intrusion.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
@@ -26,7 +27,7 @@ export { cameraSchedule, cameraDevices, cameraView, cameraMounting } from "./cam
  * K intercom and paging, plus the cable schedule and the bill of materials
  * in G with Schneider's other tables.
  */
-export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "demo"] as const;
+export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo"] as const;
 export type SetScheduleKind = (typeof SET_SCHEDULE_KINDS)[number];
 
 export type SetScheduleInfo = {
@@ -48,6 +49,8 @@ export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetSchedul
   amps: { title: "Amplifier Schedule", section: "K", unit: "channel" },
   zones: { title: "Paging Zone Schedule", section: "K", unit: "zone" },
   lens: { title: "LENS Device Schedule", section: "K", unit: "Device" },
+  // In S, before the Intrusion Alarm Details its rows point to (Davion, 2026-11-02).
+  intrusion: { title: "Intrusion Zone Schedule", section: "S", unit: "point" },
   demo: { title: "Demolition List", section: "G", unit: "Device to remove" },
 };
 
@@ -145,6 +148,8 @@ function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
       return zoneSchedule(host);
     case "lens":
       return lensSchedule(host);
+    case "intrusion":
+      return intrusionSchedule(host);
     case "demo":
       return demoSchedule(host);
   }
@@ -180,6 +185,8 @@ function devicesOf(host: SetScheduleHost, kind: SetScheduleKind): Device[] {
       return zoneScheduleDevices(host);
     case "lens":
       return lensScheduleDevices(host);
+    case "intrusion":
+      return intrusionScheduleDevices(host);
     case "demo":
       return demoDevices(host);
   }

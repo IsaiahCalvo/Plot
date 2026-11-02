@@ -11,7 +11,7 @@ import { plural, rowKeys, type ColumnSpec, type TableData, type TableSpec } from
  * plan and say why on hover.
  */
 
-export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "demo"] as const;
+export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo"] as const;
 export type ModelSetKind = (typeof MODEL_SET_KINDS)[number];
 
 /** Why a column follows the plan, by its key, the same words on every table. */
@@ -54,6 +54,7 @@ const WHY_BY_TABLE: { readonly [Kind in ModelSetKind]: string } = {
   amps: "Plot reads this from the amplifier and the zones it lists.",
   stations: "Plot reads this from the classroom speakers.",
   clocks: "Plot reads this from the clock and its Typical.",
+  intrusion: "Plot reads this from the alarm Device, its Typical and the zones left on its panel or expander.",
   demo: "Plot lists each Device you mark Remove. Change its status on the plan.",
 };
 
@@ -94,6 +95,7 @@ const EMPTY: { readonly [Kind in ModelSetKind]: string } = {
   av: "No AV, paging or intercom Devices yet. Give a Device a paging or intercom Typical.",
   bom: "No Devices yet. Drag a Block onto the Sheet.",
   clocks: "No clocks yet. Drag a clock Block onto the Sheet.",
+  intrusion: "No alarm Devices yet. Drag a BP, DPC or MS Block onto the Sheet.",
   stations: "No classroom stations yet. Give a speaker Type V14.",
   amps: "No amplifiers yet. Drag an AMP Block onto the Sheet.",
   zones: "No paging zones yet. Type a Zone on a speaker.",
@@ -108,6 +110,7 @@ const SHEET_NAME: { readonly [Kind in ModelSetKind]: string } = {
   av: "AV and Paging Schedule",
   bom: "Device Count and BOM",
   clocks: "Clock Schedule",
+  intrusion: "Intrusion Zone Schedule",
   stations: "Station Schedule",
   amps: "Amplifier Schedule",
   zones: "Paging Zone Schedule",
@@ -125,7 +128,7 @@ function countOf(document: PlotDocument, kind: ModelSetKind): string {
 }
 
 /** The column a row is known by in Excel: the table's own header for it. */
-const MATCH_BY: { readonly [Kind in ModelSetKind]?: string } = { cable: "Cable Tag", bom: "Item", access: "Point Name", zones: "Zone", amps: "Amp Tag", clocks: "Tag" };
+const MATCH_BY: { readonly [Kind in ModelSetKind]?: string } = { cable: "Cable Tag", bom: "Item", access: "Point Name", zones: "Zone", amps: "Amp Tag", clocks: "Tag", intrusion: "Point Name" };
 
 export function setTableSpec(kind: ModelSetKind): TableSpec {
   const info = SET_SCHEDULE_INFO[kind];
