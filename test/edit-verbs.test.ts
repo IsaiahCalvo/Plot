@@ -96,6 +96,24 @@ describe("Join and Explode", () => {
   });
 });
 
+describe("Align by points (AutoCAD's ALIGN)", () => {
+  it("moves and turns by two point pairs, and scales only when asked", () => {
+    const doc = line(blank(), P(1, 1), P(3, 1));
+    const items = [{ kind: "shape" as const, id: last(doc).id }];
+    const from: [ReturnType<typeof P>, ReturnType<typeof P>] = [P(1, 1), P(3, 1)];
+    const to: [ReturnType<typeof P>, ReturnType<typeof P>] = [P(5, 5), P(5, 9)];
+    const kept = last(edit(doc, { verb: "match", items, from, to, scale: false })).geom;
+    if (kept.kind !== "line") throw new Error("a Line");
+    near(kept.a.xIn, 5);
+    near(kept.a.yIn, 5);
+    near(kept.b.xIn, 5);
+    near(kept.b.yIn, 7);
+    const grown = last(edit(doc, { verb: "match", items, from, to, scale: true })).geom;
+    if (grown.kind !== "line") throw new Error("a Line");
+    near(grown.b.yIn, 9);
+  });
+});
+
 describe("Break and Divide", () => {
   it("breaks a Line at a point into two Lines", () => {
     const doc = line(blank(), P(1, 1), P(5, 1));

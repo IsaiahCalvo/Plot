@@ -58,7 +58,7 @@ let session: EditSession | null = null;
 
 /** Typed values and modes he used last, per tool, so Space repeats them. */
 const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
-const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "gap", divide: "count", corners: "corner", lengthen: "delta" };
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "gap", divide: "count", alignscale: "no", corners: "corner", lengthen: "delta" };
 
 export function editSession(): EditSession | null {
   return session;
@@ -71,8 +71,16 @@ export function startEdit(tool: EditTool, sheetId: string, picking: boolean): Ed
   return session;
 }
 
+let endHook: (() => void) | null = null;
+
+/** What else goes when a command ends: edit-command.ts empties its overlay. */
+export function onEditEnd(fn: () => void): void {
+  endHook = fn;
+}
+
 export function endEdit(): void {
   clearTracking();
+  endHook?.();
   if (session) {
     remembered[session.tool] = { ...session.values };
   }

@@ -103,6 +103,8 @@ const ALL = [
   "duplicateTypical",
   // Where a Shape turns about (Visio's pin), saved on it. plot act only.
   "setShapePin",
+  // AutoCAD's SPLINE: fit points or control vertices, kept as a curve. plot act only.
+  "drawSpline",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

@@ -9,12 +9,14 @@ import { renderAnnotateStackHtml } from "./annotate-bar.ts";
 import { isAnnotateTool } from "../sheet/annotate-state.ts";
 import { installWallCommandListeners, wallArgsCardHtml, wallModesHtml } from "../sheet/wall-command.ts";
 import { installPathwayCommandListeners, pathwayArgsCardHtml, pathwayModesHtml } from "../sheet/pathway-command.ts";
+import { installSplineCommandListeners, splineModesHtml } from "../sheet/spline-command.ts";
 import { keyText } from "./keymap.ts";
 import { along } from "../document/snap-tracking.ts";
 import { lastTrack } from "../sheet/tracking-ui.ts";
 
 installWallCommandListeners();
 installPathwayCommandListeners();
+installSplineCommandListeners();
 
 /**
  * Rayon's command flow, measured: while a command waits, the dock is replaced
@@ -117,7 +119,7 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
   if (isEditTool(tool)) {
     return editModesCardHtml();
   }
-  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool);
+  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool) || splineModesHtml(tool);
   const repeat = isDrawTool(tool) || tool === "opening" || tool === "zone" ? repeatSegHtml() : "";
   if (!construction && !repeat) {
     return "";

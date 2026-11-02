@@ -181,6 +181,7 @@ import {
   drawCircleOn,
   drawCloudOn,
   drawFreehandOn,
+  drawSplineOn,
   drawLineOn,
   drawPenOn,
   drawPolygonOn,
@@ -708,6 +709,7 @@ export type PlotAction =
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawSpline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly method: "fit" | "cv"; readonly knots: "chord" | "sqrt" | "uniform"; readonly closed: boolean; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
@@ -2929,6 +2931,10 @@ function applyActionCore(input: {
     case "drawFreehand":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawFreehandOn(sheet, action)),
+      }));
+    case "drawSpline":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawSplineOn(sheet, action)),
       }));
     case "drawCloud":
       // A new cloud marks the Sheet's current revision unless the action names one.

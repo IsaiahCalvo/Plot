@@ -90,6 +90,8 @@ export const MODES: Partial<Record<EditTool, ModeGroup>> = {
   array: { key: "array", label: "Spacing", letter: "D", items: [["increment", "Increment"], ["distribute", "Distribute"]] },
   polar: { key: "polar", label: "Copies", letter: "R", items: [["rotate", "Rotate"], ["upright", "Keep upright"]] },
   break: { key: "break", label: "Break at", letter: "B", items: [["gap", "Two points"], ["point", "Point"], ["crossings", "Crossings"]] },
+  // ALIGN's "Scale objects based on alignment points? [Yes/No]" (Autodesk Help, "ALIGN (Command)").
+  align: { key: "alignscale", label: "Scale", letter: "S", items: [["no", "Don't scale"], ["yes", "Scale to fit"]] },
   divide: { key: "divide", label: "Divide by", letter: "D", items: [["count", "Count"], ["length", "Length"]] },
   // LENGTHEN's options: DElta, Percent, Total (Autodesk Help, "LENGTHEN (Command)").
   lengthen: { key: "lengthen", label: "Change by", letter: "D", items: [["delta", "Delta"], ["percent", "Percent"], ["total", "Total"]] },
@@ -131,7 +133,11 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "polar":
       return s === 0 ? "Pick the center point" : "Type the count and angle, then press Enter";
     case "align":
-      return "Choose how to align";
+      // AutoCAD's ALIGN: source and destination point pairs; or Plot's edge buttons.
+      return s === 0 ? "Pick the first source point, or choose an edge to line up"
+        : s === 1 ? "Pick the first destination point"
+        : s === 2 ? "Pick the second source point, or press Enter to just move"
+        : "Pick the second destination point";
     case "join":
       return "Press Enter to join";
     case "explode":

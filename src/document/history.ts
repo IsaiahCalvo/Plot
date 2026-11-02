@@ -315,6 +315,7 @@ const LABELS: Record<string, string | null> = {
   drawCloud: "Draw Cloud",
   drawPen: "Draw Pen",
   drawFreehand: "Draw Freehand",
+  drawSpline: "Draw Spline",
   drawText: "Add Text box",
   drawCallout: "Add Callout",
   dropTestShape: "Add Shape",

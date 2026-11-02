@@ -5420,6 +5420,9 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     };
     return { type: "drawView", sheetId, a: toPaper(commit.a), b: toPaper(commit.b) };
   }
+  if (commit.type === "drawSpline") {
+    return { type: "drawSpline", sheetId, points: commit.points, method: commit.method, knots: commit.knots, closed: commit.closed, stroke: commit.stroke };
+  }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
@@ -5488,6 +5491,9 @@ function savedShapeStatus(commit: ShapeCommit): string {
   }
   if (commit.type === "drawView") {
     return "Drew a View";
+  }
+  if (commit.type === "drawSpline") {
+    return commit.closed ? "Drew a closed Spline" : "Drew a Spline";
   }
   return commit.construction === "cse" ? "Drew a center/start/end Arc" : "Drew a 3-point Arc";
 }

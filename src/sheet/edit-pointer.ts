@@ -218,6 +218,41 @@ function breakClick(d: EditDesk, shape: Shape | null, point: Point): void {
   sendVerb({ verb: "break", shapeId: picked, point: s.clicks?.[0] ?? point, second: point, mode: "gap" }, "Broke the Shape", false);
 }
 
+/**
+ * AutoCAD's ALIGN (Autodesk Help, "ALIGN (Command)"): "The first source and destination point pair
+ * moves the selected objects"; the second pair "rotates" them, and "The distance between the first
+ * and second destination points can be used to scale the selected objects by reference" when Scale
+ * is on. Enter after the first pair only moves.
+ */
+function alignPoint(point: Point): void {
+  const s = editSession()!;
+  s.points.push(point);
+  s.cursor = point;
+  if (s.points.length < 4) {
+    repaint();
+    return;
+  }
+  commitAlign();
+}
+
+export function commitAlign(): boolean {
+  const s = editSession();
+  if (!s || s.tool !== "align") return false;
+  const [a, b, c, d] = s.points;
+  if (a && b && !c) {
+    return sendVerb({ verb: "move", items: currentItems(), dxIn: b.xIn - a.xIn, dyIn: b.yIn - a.yIn }, "Aligned", true);
+  }
+  if (a && b && c && d) {
+    const ok = sendVerb({ verb: "match", items: currentItems(), from: [a, c], to: [b, d], scale: modeOf("alignscale") === "yes" }, "Aligned", true);
+    if (!ok) {
+      s.points = [];
+      repaint();
+    }
+    return ok;
+  }
+  return false;
+}
+
 /** Break with two points: @ (AutoCAD's "@0,0") breaks at the first point; F takes a new first point. */
 export function breakKey(key: string): boolean {
   const s = editSession();
@@ -411,6 +446,10 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       return;
     }
     s.ctrl = event.ctrlKey || event.metaKey;
+    if (s.tool === "align") {
+      alignPoint(snapped(raw, event.shiftKey));
+      return;
+    }
     if (TWO_POINT.includes(s.tool)) pointTool(input, gripSnap(s, snapped(raw, event.shiftKey), s.ctrl));
     // Break's second point takes object snaps, as AutoCAD's does; the first is the pick itself.
     else clickTool(input, s.tool, s.tool === "break" && s.shapes.length > 0 ? snapped(raw, event.shiftKey) : raw);
@@ -443,7 +482,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       return;
     }
     // Before the base point too, so resting on a snap point acquires it for tracking.
-    if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool) || (s.tool === "break" && s.shapes.length > 0))) {
+    if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool) || s.tool === "align" || (s.tool === "break" && s.shapes.length > 0))) {
       s.cursor = gripSnap(s, snapped(raw, event.shiftKey), event.ctrlKey || event.metaKey);
       s.aim = raw;
       paintPreview();

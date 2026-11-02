@@ -45,7 +45,7 @@ export type EditVerb =
   | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly center: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
   | { readonly verb: "align"; readonly items: readonly PickItem[]; readonly to: AlignTo }
   /** Line up: two points on the pick land on two points on the Sheet (a starter outline onto the photo). */
-  | { readonly verb: "match"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point] }
+  | { readonly verb: "match"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point]; readonly scale?: boolean }
   | { readonly verb: "arrange"; readonly items: readonly PickItem[]; readonly to: ArrangeTo }
   | { readonly verb: "extend"; readonly shapeId: string; readonly point: Point }
   /** AutoCAD's LENGTHEN at the end nearest `point` (edit-lengthen.ts). */
@@ -143,7 +143,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "align":
       return outcome(alignPicks(ctx.sheet, ctx.devices, picks, edit.to));
     case "match":
-      return outcome(transformPicks({ ...base, placement: twoPointMatch(edit.from, edit.to) }));
+      return outcome(transformPicks({ ...base, placement: twoPointMatch(edit.from, edit.to, edit.scale !== false) }));
     case "arrange":
       return { sheet: arrangeShapes(ctx.sheet, picks.shapes.map((s) => s.id), edit.to), devices: ctx.devices, items: pickItemsOf(picks.shapes, picks.devices) };
     case "join": {
