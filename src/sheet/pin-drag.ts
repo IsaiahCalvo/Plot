@@ -3,7 +3,7 @@ import type { Point } from "../document/geom.ts";
 import type { PickItem, PlotDocument, Sheet } from "../document/model.ts";
 import { boxStops, nearestStop, shapeStops, type PinStop } from "../document/pin-snap.ts";
 import type { SnapKind } from "../document/snap.ts";
-import type { Box } from "../document/shapes.ts";
+import { frameToPaper, type Box, type ShapeFrame } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { pillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { deviceStops, devicePinInfo, paperToPin, type PinFrame } from "./device-pin.ts";
@@ -26,7 +26,7 @@ function loneDevice(items: readonly PickItem[]): string | null {
   return items.length === 1 && items[0]!.kind === "device" ? items[0]!.id : null;
 }
 
-export function pinTargetFor(input: { items: readonly PickItem[]; sheet: Sheet; document?: PlotDocument | undefined; box: Box }): PinTarget {
+export function pinTargetFor(input: { items: readonly PickItem[]; sheet: Sheet; document?: PlotDocument | undefined; box: Box; frame?: ShapeFrame | undefined }): PinTarget {
   const key = pinKey(input.items);
   const lone = loneDevice(input.items);
   const doc = input.document;
@@ -47,8 +47,11 @@ export function pinTargetFor(input: { items: readonly PickItem[]; sheet: Sheet; 
     }
   }
   const lonely = input.items.length === 1 && input.items[0]!.kind === "shape";
-  stops.push(...boxStops(input.box, lonely ? "shape" : "group", lonely ? 3 : 2));
-  return { key, center: pinPoint(input.box, pinFor(key, input.box)), stops };
+  // A turned Shape's box stops are its own turned corners and side middles (Survey's turned frame).
+  const frame = input.frame;
+  const lay = (point: Point): Point => (frame ? frameToPaper(frame, point) : point);
+  stops.push(...boxStops(input.box, lonely ? "shape" : "group", lonely ? 3 : 2).map((stop) => ({ ...stop, point: lay(stop.point) })));
+  return { key, center: lay(pinPoint(input.box, pinFor(key, input.box))), stops };
 }
 
 /**

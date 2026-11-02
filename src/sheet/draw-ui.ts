@@ -33,7 +33,7 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { shapeBox, type Box, type HeadStyle } from "../document/shapes.ts";
+import { frameMiddle, shapeBox, shapeFrame, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isEditingText } from "./text-edit.ts";
 import {
@@ -818,7 +818,10 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
     const frame = `<path class="select-frame" d="${pathFromPoints(textCorners(geom), px, true)}" stroke-width="${handleSize(1, zoom)}" />`;
     return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}</g>`;
   }
-  const box = shapeBox(shape);
+  // Survey: the box and its handles turn with the Shape (shapeFrame), drawn upright and turned as one.
+  const shapeTurn = shapeFrame(shape);
+  const box = shapeTurn.box;
+  const turn = shapeTurn.deg ? { deg: shapeTurn.deg, ...frameMiddle(shapeTurn) } : null;
   const pin = pinFor(pinKey([{ kind: "shape", id: shape.id }]), box);
   const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id), pin });
   const picked = pickedVertex();
@@ -828,7 +831,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const kit = handles.filter((handle) => KIT_SHAPES.has(handle.shape));
   const rest = handles.filter((handle) => !KIT_SHAPES.has(handle.shape));
   const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
-  const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" }) : "";
+  const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle", turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
   return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${kitMarks}${marks}</g>`;
 }

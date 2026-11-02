@@ -2,6 +2,7 @@ import type { Box } from "../document/shapes.ts";
 import { KIT, kitFactor, kitFrame, padFactor } from "./handle-kit.ts";
 import { clearBody, tileHits, type HitItem, type HitRect } from "./kit-tile.ts";
 import { handleSize, type Handle } from "./handles.ts";
+import { cursorForHandle } from "./handle-drag.ts";
 
 /**
  * Paints the shared handle kit (handle-kit.ts) into a paper SVG: Survey's
@@ -22,7 +23,15 @@ export type KitPaint = {
   coarse?: boolean;
   /** Survey's dashed frame round the box. */
   frame?: boolean;
+  /**
+   * Survey's turned selection box (SVGSelectionOverlay `rotate(angle, cx, cy)`):
+   * `box` and every handle are given upright, and the whole kit turns `deg`
+   * about this point, in inches, so it lies over the turned Shape or Device.
+   */
+  turn?: KitTurn | null;
 };
+
+export type KitTurn = { readonly deg: number; readonly xIn: number; readonly yIn: number };
 
 export function kitSvg(input: KitPaint): string {
   // Survey's zoom rule (handle-kit.ts `kitFactor`): what you see grows with
@@ -52,6 +61,9 @@ export function kitSvg(input: KitPaint): string {
   const body = { x: input.box.xIn * 96 * z, y: input.box.yIn * 96 * z, w: input.box.widthIn * 96 * z, h: input.box.heightIn * 96 * z };
   const kept = (id: string) => input.handles.some((handle) => handle.id === id && (handle.shape === "pin" || handle.shape === "rotate"));
   const hit = new Map([...clearBody(tiled.rects, items, body, base, kept), ...pinRects].map((rect) => [rect.id, rect]));
+  const deg = input.turn?.deg ?? 0;
+  // Survey: each resize grabber's cursor points the way it pulls on screen, so it turns with the box.
+  const cursor = (handle: Handle): string => (deg && isBoxHandle(handle) ? ` style="cursor:${cursorForHandle(handle.id, deg)}"` : "");
   const padRect = (handle: Handle, cls: string, round: number): string => {
     const r = hit.get(handle.id);
     if (!r) return "";
@@ -60,7 +72,7 @@ export function kitSvg(input: KitPaint): string {
     const h = fixed(r.h);
     const x = p.x + fixed(r.dx ?? 0);
     const y = p.y + fixed(r.dy ?? 0);
-    return `<rect class="handle-grab handle-pad kit-pad${cls}" ${input.own(handle)} x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * round}" />`;
+    return `<rect class="handle-grab handle-pad kit-pad${cls}" ${input.own(handle)} x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * round}"${cursor(handle)} />`;
   };
   const parts: string[] = [];
   if (input.frame) {
@@ -76,7 +88,7 @@ export function kitSvg(input: KitPaint): string {
   }
   // Pads first, so each grabber paints over its own pad and wins a direct hit.
   for (const handle of box) parts.push(padRect(handle, "", 0.25));
-  for (const handle of box) parts.push(grabberSvg(handle, at(handle), u, input.own(handle)));
+  for (const handle of box) parts.push(grabberSvg(handle, at(handle), u, `${input.own(handle)}${cursor(handle)}`));
   if (rotate) {
     const p = at(rotate);
     const icon = u(KIT.rotateIcon);
@@ -91,7 +103,14 @@ export function kitSvg(input: KitPaint): string {
   if (pin && hit.has(pin.id)) {
     parts.push(pinSvg(pin, at(pin), u, input.own(pin), padRect(pin, " kit-pin-pad", 0.5)));
   }
-  return parts.join("");
+  if (!input.turn || !deg) return parts.join("");
+  return `<g class="kit-turn" data-kit-turn="${deg}" transform="rotate(${deg} ${input.turn.xIn * input.px} ${input.turn.yIn * input.px})">${parts.join("")}</g>`;
+}
+
+/** The turn of the kit round this element: 0 when it stands upright. */
+export function kitTurnOf(node: Element | null | undefined): number {
+  const deg = Number(node?.closest("[data-kit-turn]")?.getAttribute("data-kit-turn") ?? 0);
+  return Number.isFinite(deg) ? deg : 0;
 }
 
 function isBoxHandle(handle: Handle): boolean {

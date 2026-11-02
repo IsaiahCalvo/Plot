@@ -263,6 +263,13 @@ export type Shape = {
    * so it follows the item when the page reflows (recipes/anchors.ts). Absent elsewhere.
    */
   readonly anchor?: ShapeAnchor;
+  /**
+   * How far the Shape has turned, in degrees, Survey's `angle`: the points are
+   * stored turned, and this keeps the box round them turned too, so the
+   * selection box and its handles turn with the Shape (shape-frame below).
+   * Absent is upright. Only kinds whose turn is exact keep one (`keepsTurn`).
+   */
+  readonly turnDeg?: number;
 };
 
 /** "detail/typical:<id>" (a detail column) or "riser/closet:<id>" (a closet box), and the offset in inches. */
@@ -975,6 +982,15 @@ function reflectPoint(point: Point, a: Point, b: Point): Point {
 }
 
 export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
+  const mirrored = mirrorGeomOf(shape, a, b);
+  // A box turned t, mirrored in a line at angle f, is a box turned 2f - t.
+  const { turnDeg: _old, ...rest } = mirrored;
+  if (!shape.turnDeg || !keepsTurn(mirrored.geom)) return rest;
+  const lineDeg = (Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn) * 180) / Math.PI;
+  return { ...rest, ...withTurn(2 * lineDeg - shape.turnDeg) };
+}
+
+function mirrorGeomOf(shape: Shape, a: Point, b: Point): Shape {
   requirePoint(a, "Mirror");
   requirePoint(b, "Mirror");
   if (shape.geom.kind === "rectangle") {
@@ -1056,9 +1072,93 @@ export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Sha
     return shape;
   }
   if (shape.geom.kind === "rectangle") {
-    return { ...shape, geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map(turn), closed: true } };
+    return turnedBy({ ...shape, geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map(turn), closed: true } }, shape, deg);
   }
-  return { ...shape, geom: mapGeom(shape.geom, turn, (length) => length) };
+  return turnedBy({ ...shape, geom: mapGeom(shape.geom, turn, (length) => length) }, shape, deg);
+}
+
+/**
+ * Kinds whose turn moves every point exactly, so the box round them can turn
+ * with them. A Symbol carries its own axes (`u`), and an Arc or a Cloud drawn
+ * from two corners does not turn its outline, so they keep no `turnDeg`.
+ */
+export function keepsTurn(geom: ShapeGeom): boolean {
+  return (
+    geom.kind === "rectangle" ||
+    geom.kind === "polyline" ||
+    geom.kind === "pen" ||
+    geom.kind === "curve" ||
+    geom.kind === "circle" ||
+    geom.kind === "zone" ||
+    (geom.kind === "cloud" && Boolean(geom.points && geom.points.length >= 3))
+  );
+}
+
+/** Degrees in (-180, 180], or 0 when it is all but upright. */
+function normalTurn(deg: number): number {
+  let d = ((deg % 360) + 360) % 360;
+  if (d > 180) d -= 360;
+  return Math.abs(d) < 1e-6 ? 0 : Math.round(d * 1e6) / 1e6;
+}
+
+function withTurn(deg: number): { turnDeg?: number } {
+  const d = Number.isFinite(deg) ? normalTurn(deg) : 0;
+  return d ? { turnDeg: d } : {};
+}
+
+function turnedBy(next: Shape, was: Shape, deg: number): Shape {
+  const { turnDeg: _old, ...rest } = next;
+  if (!keepsTurn(was.geom) || !keepsTurn(next.geom)) return rest;
+  return { ...rest, ...withTurn((was.turnDeg ?? 0) + deg) };
+}
+
+/** How far the box round this Shape is turned: its own `turnDeg`, or a Symbol's axes. */
+export function shapeTurnDeg(shape: Shape): number {
+  if (shape.geom.kind === "symbol") {
+    const u = shape.geom.u;
+    return Math.hypot(u.xIn, u.yIn) > 1e-9 ? normalTurn((Math.atan2(u.yIn, u.xIn) * 180) / Math.PI) : 0;
+  }
+  return keepsTurn(shape.geom) ? shape.turnDeg ?? 0 : 0;
+}
+
+/**
+ * The box round a Shape in its own turned frame, Survey's selection box: `box`
+ * is the upright box (padded as `shapeBox`) centered where the Shape's middle
+ * is, and turning it `deg` about that middle lays it over the Shape.
+ */
+export type ShapeFrame = { readonly box: Box; readonly deg: number };
+
+export function shapeFrame(shape: Shape): ShapeFrame {
+  const deg = shapeTurnDeg(shape);
+  if (!deg) return { box: shapeBox(shape), deg: 0 };
+  const origin = { xIn: 0, yIn: 0 };
+  const upright = shapeBox(rotateShapeAbout(shape, -deg, origin));
+  const middle = turnPoint({ xIn: upright.xIn + upright.widthIn / 2, yIn: upright.yIn + upright.heightIn / 2 }, deg, origin);
+  return { box: { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 }, deg };
+}
+
+/** A point turned `deg` about `about` (model degrees: clockwise on the page). */
+export function turnPoint(point: Point, deg: number, about: Point): Point {
+  if (!deg) return point;
+  const rad = (deg * Math.PI) / 180;
+  const dx = point.xIn - about.xIn;
+  const dy = point.yIn - about.yIn;
+  return { xIn: about.xIn + dx * Math.cos(rad) - dy * Math.sin(rad), yIn: about.yIn + dx * Math.sin(rad) + dy * Math.cos(rad) };
+}
+
+/** A frame's middle on the paper. */
+export function frameMiddle(frame: ShapeFrame): Point {
+  return { xIn: frame.box.xIn + frame.box.widthIn / 2, yIn: frame.box.yIn + frame.box.heightIn / 2 };
+}
+
+/** A point in the frame's upright box, laid onto the paper. */
+export function frameToPaper(frame: ShapeFrame, point: Point): Point {
+  return turnPoint(point, frame.deg, frameMiddle(frame));
+}
+
+/** A point on the paper, in the frame's upright box. */
+export function paperToFrame(frame: ShapeFrame, point: Point): Point {
+  return turnPoint(point, -frame.deg, frameMiddle(frame));
 }
 
 /** Drag one end of a Line or an Arrow. Spec 5.5. */
@@ -1102,7 +1202,24 @@ export function moveShapesOn(sheet: Sheet, shapeIds: readonly string[], dxIn: nu
 
 export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
   requireSize(Math.max(box.widthIn, MIN_SHAPE_IN), Math.max(box.heightIn, MIN_SHAPE_IN), "Shape");
-  return replaceShape(sheet, shapeId, (shape) => fitShapeToBox(shape, box));
+  return replaceShape(sheet, shapeId, (shape) => resizeInFrame(shape, box));
+}
+
+/**
+ * Survey's resize of a turned Shape: `box` is the new upright box in the
+ * Shape's own frame (centered on its middle, as `shapeFrame` gives it). The
+ * Shape stands upright, stretches onto it, and turns back about its middle,
+ * so it grows along its own sides, never along the page's.
+ */
+export function resizeInFrame(shape: Shape, box: Box): Shape {
+  const deg = shapeTurnDeg(shape);
+  if (!deg) return fitShapeToBox(shape, box);
+  const middle = frameMiddle(shapeFrame(shape));
+  const upright = rotateShapeAbout(shape, -deg, middle);
+  const fitted = fitShapeToBox(upright, box);
+  const back = rotateShapeAbout(fitted, deg, { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
+  // A Symbol's turn lives on its axes; the rest carry it as `turnDeg`, which the round trip restored.
+  return back;
 }
 
 export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, center?: Point): Sheet {
@@ -1462,6 +1579,7 @@ export function parseShape(value: unknown): Shape {
       ...(parseFillStyle(value.fill) ? { fill: parseFillStyle(value.fill)! } : {}),
       ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 4) } : {}),
       ...parseAnchor(value.anchor),
+      ...withTurn(typeof value.turnDeg === "number" ? value.turnDeg : 0),
     };
   }
   const xIn = value.xIn;
