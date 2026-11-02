@@ -31,7 +31,15 @@ export type EditSession = {
   window?: Point[];
   /** Stretch: what he clicked on its own, which moves whole (AutoCAD: "selected individually"). */
   whole?: PickItem[];
+  /** AutoCAD's grip modes: this command came from a grip, so Space goes on to the next mode. */
+  grip?: boolean;
+  /** The grip's button is still held from the drag: letting go places it, as the drag would have. */
+  gripHeld?: { x: number; y: number } | null;
 };
+
+/** AutoCAD's grip mode order: "Press Enter or Spacebar to cycle to the move, rotate, scale, or mirror grip modes". */
+export const GRIP_MODES = ["stretch", "move", "rotate", "scale", "mirror"] as const;
+export type GripMode = (typeof GRIP_MODES)[number];
 
 let session: EditSession | null = null;
 
@@ -100,5 +108,11 @@ export function promptNow(picked: number): string {
     return session.tool === "fillet" ? "Pick a Polyline to round all its corners" : "Pick a Polyline to cut all its corners";
   }
   if (session.tool === "copy" && (session.copies ?? 0) > 0 && session.points.length > 0) return "Pick the next copy's end point, or press Enter to finish";
+  if (session.grip) {
+    const at = GRIP_MODES.indexOf(session.tool as GripMode);
+    const next = GRIP_MODES[(at + 1) % GRIP_MODES.length]!;
+    const name = (mode: string): string => mode[0]!.toUpperCase() + mode.slice(1);
+    return `${name(session.tool)} · click to place, Space for ${name(next)}`;
+  }
   return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
 }

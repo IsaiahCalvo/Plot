@@ -4,7 +4,7 @@ import { selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { setChromeState } from "../shell/chrome-state.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
-import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomToSelection } from "./edit-clipboard.ts";
+import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
 import { rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
 import { nearestSide, vertexSpec } from "../document/vertex-edit.ts";
@@ -265,13 +265,14 @@ function onClick(event: MouseEvent): void {
       return;
     }
   }
-  const strip = from?.closest("[data-zoom-selection], [data-minimap-toggle]");
+  const strip = from?.closest("[data-zoom-selection], [data-zoom-previous], [data-minimap-toggle]");
   if (strip) {
     event.preventDefault();
     event.stopImmediatePropagation();
     setChromeState({ flyout: null });
     applyChromeState();
     if (strip.matches("[data-zoom-selection]")) zoomToSelection();
+    else if (strip.matches("[data-zoom-previous]")) zoomPrevious();
     else toggleMinimap();
     return;
   }

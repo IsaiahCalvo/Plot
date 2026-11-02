@@ -2,9 +2,10 @@ import type { AlignTo } from "../document/edit-arrange.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
-import { currentItems, paintPreview, repaint, say, sendVerb } from "./edit-command.ts";
+import { currentItems, nextGripMode, paintPreview, repaint, say, sendVerb } from "./edit-command.ts";
 import { commitTyped } from "./edit-pointer.ts";
 import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
+import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
 
 /**
@@ -46,6 +47,13 @@ function onKey(event: KeyboardEvent): void {
   if (!s || event.ctrlKey || event.metaKey || event.altKey) return;
   const inPill = event.target instanceof HTMLInputElement && event.target.dataset.editArg !== undefined;
   if (!inPill && isTextEntryTarget(event.target)) return;
+  // AutoCAD's grip modes: "Press Enter or Spacebar to cycle" (a typed value makes Enter place it).
+  if (s.grip && (event.key === " " || (event.key === "Enter" && (s.typed ?? []).length === 0)) && !inPill) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) nextGripMode();
+    return;
+  }
   if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
@@ -74,6 +82,13 @@ function onKey(event: KeyboardEvent): void {
     event.stopPropagation();
     const keys = currentArgs();
     focusPill(s.active && keys.includes(s.active) ? s.active : (keys[0] ?? null), event.key);
+    return;
+  }
+  // AutoCAD's P at "Select objects": the previous selection set (select-previous.ts).
+  if (s.picking && event.key.toLowerCase() === "p" && !event.shiftKey) {
+    event.preventDefault();
+    event.stopPropagation();
+    selectPrevious();
     return;
   }
   const group = MODES[s.tool];
@@ -144,6 +159,7 @@ export function bindEditKeys(): void {
   const marks = window as unknown as Record<string, boolean>;
   if (marks.__plotEditKeys) return;
   marks.__plotEditKeys = true;
+  installSelectPrevious();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("click", onClick, true);

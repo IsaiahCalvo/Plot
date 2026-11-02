@@ -122,3 +122,6 @@ export function toolKeyHint(tool: DeskTool): string | null {
 
 /** Marker's letter. M belongs to Move, as in AutoCAD. */
 export const MARKER_KEY = "B";
+
+/** AutoCAD's typed alias for ZOOM Previous, shown in the zoom menu and taken by the command line. */
+export const ZOOM_PREVIOUS_ALIAS = "ZP";

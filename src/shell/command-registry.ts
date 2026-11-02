@@ -2,7 +2,7 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
 import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
 import type { IconName } from "./icons.ts";
-import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
+import { MARKER_KEY, TOOL_FACTS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 import { placeCommands, settingCommands } from "./setting-commands.ts";
 import type { FoundCommand } from "./find-commands.ts";
@@ -87,12 +87,13 @@ export function registerCommand(command: Command): void {
 }
 
 export function allCommands(): Command[] {
-  const zoom = (label: string, run: () => void, key?: string): Command => ({
+  const zoom = (label: string, run: () => void, key?: string, more?: { alias: string; words: string }): Command => ({
     id: `zoom:${label}`,
     label,
     icon: "search",
-    key,
-    words: "zoom view",
+    key: key ?? more?.alias,
+    alias: more?.alias ?? null,
+    words: `zoom view ${more?.words ?? ""}`.trim(),
     run,
     enabled: () => cameraApi.peek() !== null,
   });
@@ -152,6 +153,8 @@ export function allCommands(): Command[] {
     zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), keyText("zoom-actual")),
     zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
     zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),
+    // AutoCAD's ZOOM Previous (Z, P): "Zooms to display the previous view. You can restore up to 10 previous views."
+    zoom("Zoom previous", () => { if (cameraApi.peek()?.previous?.() === false) sheetHost.peek()?.say("No previous view"); }, undefined, { alias: ZOOM_PREVIOUS_ALIAS, words: "z p back last before undo view" }),
     {
       id: "snap",
       label: "Snap on or off",

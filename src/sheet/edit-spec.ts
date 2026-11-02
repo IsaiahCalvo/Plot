@@ -100,7 +100,7 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     return input.picked > 0 ? `Drag another crossing or press Enter (${input.picked} picked)` : "Drag a crossing window round the points to stretch, then press Enter";
   }
   if (input.picking) {
-    return input.picked > 0 ? `Pick more objects or press Enter (${input.picked} picked)` : "Select objects, then press Enter";
+    return input.picked > 0 ? `Pick more objects or press Enter (${input.picked} picked)` : "Select objects, then press Enter (P picks the previous set)";
   }
   const s = input.step;
   switch (tool) {
