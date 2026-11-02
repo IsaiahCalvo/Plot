@@ -1,3 +1,4 @@
+import type { Point } from "../document/geom.ts";
 import { setSnapOverride, snapOverride, type SnapHit, type SnapOverride } from "../document/snap.ts";
 import { editSession } from "./edit-state.ts";
 
@@ -19,6 +20,9 @@ export const SNAP_OVERRIDES: readonly { readonly kind: SnapOverride; readonly al
   { kind: "nearest", alias: "NEA", label: "Nearest" },
   { kind: "none", alias: "NON", label: "None" },
 ];
+
+/** AutoCAD's typed names for Mid Between 2 Points. */
+export const MID_BETWEEN = { alias: "M2P", alt: "MTP", label: "Mid Between 2 Points" } as const;
 
 const labelOf = (kind: SnapOverride): string => SNAP_OVERRIDES.find((o) => o.kind === kind)?.label ?? kind;
 
@@ -63,4 +67,51 @@ export function overrideRefuses(hit: SnapHit | null): boolean {
   if (!kind || kind === "none" || hit?.kind === kind) return false;
   tell(`No ${labelOf(kind)} here`);
   return true;
+}
+
+/**
+ * MTP / M2P (Autodesk Help, "MTP (Command Modifier)"): at any prompt for a point, it "locates the
+ * midpoint between two points", asking "First point of mid:" then "Second point of mid:". It works
+ * with running object snaps or a single snap on each of its two points.
+ */
+let mid: { first: Point | null } | null = null;
+
+export function armMidBetween(): void {
+  if (!pointPromptActive()) {
+    tell("Object snaps work only while a command asks for a point");
+    return;
+  }
+  mid = { first: null };
+  tell("First point of mid");
+}
+
+/** The first point of mid, while M2P waits for its second. */
+export function midFirst(): Point | null {
+  return mid?.first ?? null;
+}
+
+export function midActive(): boolean {
+  return mid !== null;
+}
+
+/**
+ * A point clicked at the prompt, through M2P when it is armed: null while M2P takes its first point,
+ * then the midpoint of the two. Without M2P the point passes through.
+ */
+export function throughMid(point: Point): Point | null {
+  if (!mid) return point;
+  if (!mid.first) {
+    mid.first = point;
+    tell("Second point of mid");
+    return null;
+  }
+  const a = mid.first;
+  mid = null;
+  return { xIn: (a.xIn + point.xIn) / 2, yIn: (a.yIn + point.yIn) / 2 };
+}
+
+/** The command ended or Escape: M2P and any single snap are dropped. */
+export function dropPointModifiers(): void {
+  mid = null;
+  setSnapOverride(null);
 }

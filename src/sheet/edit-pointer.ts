@@ -1,5 +1,5 @@
 import { picksOn } from "../document/edit-shared.ts";
-import { overrideRefuses, spendSnapOverride } from "./snap-override.ts";
+import { overrideRefuses, spendSnapOverride, throughMid } from "./snap-override.ts";
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
@@ -455,13 +455,19 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     s.ctrl = event.ctrlKey || event.metaKey;
     // Break's second point takes object snaps, as AutoCAD's does; the first is the pick itself.
     const takesSnap = s.tool === "align" || TWO_POINT.includes(s.tool) || (s.tool === "break" && s.shapes.length > 0);
-    const at = takesSnap ? snapped(raw, event.shiftKey) : raw;
+    const clicked = takesSnap ? snapped(raw, event.shiftKey) : raw;
     // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
     if (takesSnap && overrideRefuses(lastEditSnap())) return;
+    // M2P takes two clicks for one point: their midpoint.
+    const at = takesSnap ? throughMid(clicked) : clicked;
+    if (takesSnap) spendSnapOverride();
+    if (!at) {
+      repaint();
+      return;
+    }
     if (s.tool === "align") alignPoint(at);
     else if (TWO_POINT.includes(s.tool)) pointTool(input, gripSnap(s, at, s.ctrl));
     else clickTool(input, s.tool, at);
-    if (takesSnap) spendSnapOverride();
   }, true);
   vp.addEventListener("pointermove", (event) => {
     const s = editSession();

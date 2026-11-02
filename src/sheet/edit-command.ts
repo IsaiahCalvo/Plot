@@ -1,5 +1,5 @@
 import type { EditVerb } from "../document/edit-verbs.ts";
-import { setOverrideTeller, spendSnapOverride } from "./snap-override.ts";
+import { dropPointModifiers, setOverrideTeller } from "./snap-override.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { type Point } from "../document/geom.ts";
 import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
@@ -102,7 +102,7 @@ export function lastEditSnap(): SnapHit | null {
 setOverrideTeller((text) => say(text));
 
 onEditEnd(() => {
-  spendSnapOverride();
+  dropPointModifiers();
   const own = desk?.desk.querySelector<SVGSVGElement>("[data-edit-overlay]");
   if (own) own.innerHTML = "";
 });
