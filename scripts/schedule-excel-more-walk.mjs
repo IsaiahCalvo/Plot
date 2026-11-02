@@ -434,6 +434,17 @@ const byVal = await Promise.all((await showing()).map((y) => text(2, y)));
 check("Filter by Selected Cell's Value shows that Sheet's rows only", byVal.length > 0 && byVal.every((v) => v === b02) && byVal.length < 11, [b02, byVal]);
 await page.keyboard.press("Control+Shift+L"); await settle(200);
 
+// The cell menu sorts by the cell's column, as Excel's right-click Sort does.
+await fresh();
+await cell(0, 3).click({ button: "right" }); await settle(250);
+await page.locator(".canvas-menu .menu-item", { hasText: "Sort Z to A" }).click(); await settle(500);
+const tagsDown = await Promise.all([0, 1, 2].map((y) => text(0, y)));
+check("right-click Sort Z to A sorts by that column", tagsDown[0].localeCompare(tagsDown[1], undefined, { numeric: true }) > 0 && tagsDown[1].localeCompare(tagsDown[2], undefined, { numeric: true }) > 0, tagsDown);
+await cell(2, 0).click({ button: "right" }); await settle(250);
+const menuWords = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim()));
+await page.keyboard.press("Escape"); await settle(150);
+check("no Clear Filter or Reapply while nothing is filtered", !menuWords.some((w) => w.startsWith("Clear Filter") || w.startsWith("Reapply")), menuWords);
+
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 process.exit(bad ? 1 : 0);

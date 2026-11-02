@@ -683,7 +683,18 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         : [];
       // Excel's right-click Filter, "Filter by Selected Cell's Value".
       const cellValue = String(state.sheet.getValueFromCoords(Number(x), Number(y)) ?? "");
-      const byValue: MenuLike[] = [{ title: "Filter by Selected Cell's Value", onclick: () => filterByValue(live, Number(x), cellValue) }, { type: "line", title: "" }];
+      // Excel's cell menu also carries Sort (by this cell's column) and the column's Clear Filter.
+      const colTitle = column?.title ?? "";
+      const byValue: MenuLike[] = [
+        { title: "Sort A to Z", onclick: () => live.sheet.orderBy(cx, 0) },
+        { title: "Sort Z to A", onclick: () => live.sheet.orderBy(cx, 1) },
+        { title: "Custom Sort...", onclick: () => openSortBox(live, cx) },
+        { type: "line", title: "" },
+        { title: "Filter by Selected Cell's Value", onclick: () => filterByValue(live, cx, cellValue) },
+        ...(live.filters.has(cx) ? [{ title: `Clear Filter From "${colTitle}"`, onclick: () => { live.filters.delete(cx); live.filterFresh = true; refilter(live); } }] : []),
+        ...(live.filters.size > 0 ? [{ title: "Reapply", shortcut: keyText("grid-reapply"), onclick: () => { live.filterFresh = true; refilter(live); } }] : []),
+        { type: "line", title: "" },
+      ];
       return openPlotMenu([...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
