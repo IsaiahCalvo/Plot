@@ -106,7 +106,7 @@ function scheduleHeadHtml(input: {
       <header class="sc-head">
         <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${plural(input.count, input.unit ?? "row")}</span></h2>
         <div class="sc-actions">
-          <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
+          <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find a tag, room or IP">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Fill the canvas" title="Fill the canvas">${WIDE_SVG}</button>
           ${input.tools ?? ""}
           ${input.print}

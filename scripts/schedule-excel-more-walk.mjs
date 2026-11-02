@@ -10,6 +10,9 @@
 //   Ctrl+. moves the active cell clockwise to the next corner and keeps the pick (MrExcel).
 //   Ctrl+Shift+" copies the value above into the cell and leaves it in edit mode (Exceljet).
 //   F8 Extend Selection and Shift+F8 Add to Selection, named on the status bar (Dummies).
+//   Cell Mode on the status bar: Enter while typing, Edit after F2 (Microsoft, "Excel status bar options").
+//   Ctrl+H opens Find and Replace; Find Next, Replace All and Excel's replies (Microsoft, "Find or replace text and numbers on a worksheet").
+//   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
 import { openJob } from "./lib/oss-walk-kit.mjs";
@@ -82,6 +85,9 @@ check("Ctrl at the drop counts 7 on as 8, 9", [await text(X, 2), await text(X, 3
 await cell(X, 1).click(); await settle(150);
 await handleTo(X, 3);
 check("no Ctrl copies 7", [await text(X, 2), await text(X, 3)].join() === "7,7", [await text(X, 2), await text(X, 3)]);
+// The filled block stays picked, and the plan picks its rows' Devices with it, as a drag over them does.
+const barWords = await page.evaluate(() => { const b = document.querySelector("[data-selection-bar]"); return b && !b.hidden ? b.textContent.replace(/\s+/g, " ").trim() : ""; });
+check("after a fill the plan picks the filled rows", /\b3\b/.test(barWords) && (await picked()) === `${X},1:${X},3`, [barWords, await picked()]);
 
 // Tab across, then Enter, goes back to the column the Tabs began in.
 await fresh();
@@ -203,6 +209,125 @@ await page.keyboard.press("Shift+F10"); await settle(250);
 const menu = await page.evaluate(() => document.querySelectorAll(".canvas-menu .menu-item").length);
 check("Shift+F10 opens the cell menu", menu > 0, menu);
 await page.keyboard.press("Escape"); await settle(200);
+
+// The selection bar never covers the cells: with a long sync line it stays in the card's head.
+await fresh();
+await cell(M, 0).click(); await cell(M, 2).click({ modifiers: ["Shift"] }); await settle(500);
+const barOver = await page.evaluate((G) => { const b = document.querySelector("[data-selection-bar]"); if (!b || b.hidden) return "no bar"; const r = b.getBoundingClientRect(); const t = document.querySelector(`${G} tbody`).getBoundingClientRect(); return r.bottom > t.top + 1 ? "over rows" : "clear"; }, G);
+check("the selection bar keeps off the rows", barOver === "clear", barOver);
+
+// AutoFilter (Microsoft, "Filter data in a range or table"; Excel Campus: Ctrl+Shift+L).
+await cell(X, 1).click(); await settle(150);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+check("Ctrl+Shift+L turns Filter on", await page.evaluate((G) => document.querySelector(G).classList.contains("is-filter-on"), G), null);
+const sheetHead = await page.locator(`${G} thead td[data-x="2"]`).boundingBox();
+await page.mouse.click(sheetHead.x + sheetHead.width - 12, sheetHead.y + sheetHead.height / 2); await settle(250);
+const listed = await page.evaluate(() => [...document.querySelectorAll("[data-filter-item]")].map((l) => l.textContent.trim()));
+check("the Sheet filter lists B01 and B02", listed.join() === "B01,B02", listed);
+await page.locator("[data-filter-all] input").click();
+await page.locator(".sc-filter-check", { hasText: "B02" }).locator("input").click();
+await page.locator("[data-filter-ok]").click(); await settle(300);
+const showing = () => page.evaluate((G) => [...document.querySelectorAll(`${G} tbody tr`)].filter((r) => r.style.display !== "none").map((r) => Number(r.querySelector("td[data-y]")?.dataset.y)), G);
+const rowsShown = await showing();
+check("only B02's rows show", rowsShown.join() === "4,5,6,7,8,9,10", rowsShown);
+check("the status line gives the count", (await status()).includes("7 of 11 records found"), await status());
+check("the filtered column shows the funnel", await page.evaluate((G) => document.querySelector(`${G} thead td[data-x="2"]`).classList.contains("is-filtered"), G), null);
+await cell(X, 4).click(); await settle(150);
+check("then Filter Mode", (await status()).includes("Filter Mode"), await status());
+await page.keyboard.press("ArrowUp"); await settle(150);
+check("ArrowUp stays on the first row that shows", (await picked()) === `${X},4:${X},4`, await picked());
+await page.keyboard.press("Control+Home"); await settle(150);
+check("Ctrl+Home goes to the first row that shows", (await picked()) === `0,4:0,4`, await picked());
+// Delete over a range that spans hidden rows clears only the rows that show.
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await page.mouse.click(sheetHead.x + sheetHead.width - 12, sheetHead.y + sheetHead.height / 2); await settle(250);
+await page.locator(".sc-filter-check", { hasText: "B02" }).locator("input").click();
+await page.locator("[data-filter-ok]").click(); await settle(300);
+check("Filter off and on again starts clear; B01 only now", (await showing()).join() === "0,1,2,3", await showing());
+// Model holds words in a B01 row and a hidden B02 row; Delete on the whole column clears only B01's.
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await type(M, 0, "Kept1"); await type(M, 3, "Kept2"); await type(M, 4, "Hidden");
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await page.mouse.click(sheetHead.x + sheetHead.width - 12, sheetHead.y + sheetHead.height / 2); await settle(250);
+await page.locator(".sc-filter-check", { hasText: "B02" }).locator("input").click();
+await page.locator("[data-filter-ok]").click(); await settle(300);
+await cell(M, 0).click(); await page.keyboard.press("Control+Space"); await settle(150);
+await page.keyboard.press("Delete"); await settle(600);
+await page.keyboard.press("Control+Shift+L"); await settle(300);
+const after = await Promise.all([0, 3, 4].map((y) => text(M, y)));
+check("Delete clears only the rows that show; Filter off shows every row", after.join() === ",,Hidden" && (await showing()).length === 11, after);
+await page.keyboard.press("Control+z"); await settle(600);
+check("one Ctrl+Z puts them back", [await text(M, 0), await text(M, 3)].join() === "Kept1,Kept2", [await text(M, 0), await text(M, 3)]);
+
+// Ctrl+0 hides the picked columns and Ctrl+Shift+0 shows them again (Microsoft, "Keyboard shortcuts in Excel").
+const colShown = (x) => page.evaluate(([G, x]) => { const h = document.querySelector(`${G} thead td[data-x="${x}"]`); return !!h && getComputedStyle(h).display !== "none"; }, [G, x]);
+await cell(M, 1).click(); await settle(150);
+await page.keyboard.press("Control+0"); await settle(300);
+check("Ctrl+0 hides the picked column and the pick moves on", !(await colShown(M)) && (await picked()) === `${M + 1},1:${M + 1},1`, [await colShown(M), await picked()]);
+await cell(X, 1).click(); await cell(M + 1, 1).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+Shift+0"); await settle(300);
+check("Ctrl+Shift+0 over its neighbours shows it again", await colShown(M), await colShown(M));
+const tagHead = await page.evaluate((G) => document.querySelector(`${G} thead td[data-x="0"]`)?.textContent?.trim() ?? "", G);
+await cell(0, 1).click(); await settle(150);
+await page.keyboard.press("Control+0"); await settle(300);
+check("Tag never hides", await colShown(0), tagHead);
+
+// Ctrl+H: Find and Replace. Typing in the box stays in the box; Enter finds the next match; Replace All is one undo.
+await fresh();
+await cell(X, 0).click(); await settle(150);
+const lobby = await text(X, 0);
+await page.keyboard.press("Control+h"); await settle(200);
+const boxUp = await page.evaluate(() => !!document.querySelector("[data-grid-find]") && document.activeElement?.matches("[data-find-what]"));
+check("Ctrl+H opens Find and Replace with the cursor in Find what", boxUp, boxUp);
+await page.keyboard.type("office"); await page.keyboard.press("Enter"); await settle(250);
+check("Enter finds the next match by rows", (await picked()) === `${X},2:${X},2` && (await text(X, 0)) === lobby, [await picked(), await text(X, 0)]);
+await settle(300);
+const foundBar = await page.evaluate(() => [document.querySelector("[data-selection-bar]")?.textContent?.replace(/\s+/g, " ").trim() ?? "", document.activeElement?.matches("[data-find-what]")]);
+check("the found row is the plan's pick, and typing stays in the box", foundBar[0].includes(await text(0, 2)) && foundBar[1], foundBar);
+await page.locator("[data-find-with]").fill("Lab");
+await page.locator("[data-find-all]").click(); await settle(600);
+const note = await page.evaluate(() => document.querySelector("[data-find-note]")?.textContent ?? "");
+check("Replace All says what it did and changes the cells", /^All done\. We made \d+ replacements?\.$/.test(note) && (await text(X, 2)).includes("Open Lab"), [note, await text(X, 2)]);
+await page.locator("[data-find-what]").fill("nowhere-at-all"); await page.keyboard.press("Enter"); await settle(200);
+check("a miss says so", (await page.evaluate(() => document.querySelector("[data-find-note]")?.textContent)) === "We couldn't find what you were looking for.");
+await page.keyboard.press("Escape"); await settle(200);
+const back = await page.evaluate(() => !document.querySelector("[data-grid-find]") && document.activeElement?.tagName === "TEXTAREA");
+check("Esc closes the box and the grid takes keys again", back, back);
+await page.keyboard.press("Control+z"); await settle(600);
+check("one Ctrl+Z undoes the Replace All", (await text(X, 2)).includes("Open Office"), await text(X, 2));
+await page.keyboard.press("Shift+F4"); await settle(200);
+await page.keyboard.press("Control+h"); await settle(200);
+await page.locator("[data-find-what]").fill("Corridor"); await page.keyboard.press("Enter"); await settle(200);
+await page.keyboard.press("Escape"); await settle(150);
+await cell(X, 0).click(); await settle(150);
+await page.keyboard.press("Shift+F4"); await settle(200);
+check("Shift+F4 finds the last search again", (await picked()) === `${X},1:${X},1`, await picked());
+
+// Ctrl+F in a schedule is Excel's Find tab, not Find a Device; the Replace tab is one click away.
+await cell(X, 0).click(); await settle(150);
+await page.keyboard.press("Control+f"); await settle(200);
+const findTab = await page.evaluate(() => ({ box: !!document.querySelector("[data-grid-find]"), device: !!document.querySelector("[data-find]"), withShown: !document.querySelector("[data-find-with]")?.closest("[hidden]"), tab: document.querySelector('[data-find-tab][aria-selected="true"]')?.textContent }));
+check("Ctrl+F opens Excel's Find tab, not Find a Device", findTab.box && !findTab.device && !findTab.withShown && findTab.tab === "Find", findTab);
+await page.locator('[data-find-tab="replace"]').click(); await settle(100);
+const replaceTab = await page.evaluate(() => !document.querySelector("[data-find-with]")?.closest("[hidden]") && document.activeElement?.matches("[data-find-what]"));
+check("the Replace tab shows Replace with", replaceTab, replaceTab);
+await page.keyboard.press("Escape"); await settle(200);
+
+await page.mouse.click(700, 250); await settle(300);
+await page.keyboard.press("Control+f"); await settle(300);
+const onPlan = await page.evaluate(() => [!!document.querySelector("[data-find]"), !!document.querySelector("[data-grid-find]")]);
+check("after a click on the plan, Ctrl+F is still Find a Device", onPlan[0] && !onPlan[1], onPlan);
+await page.keyboard.press("Escape"); await settle(200);
+
+// The status line names Excel's Cell Mode while a cell is open.
+await cell(M, 1).click(); await settle(150);
+await page.keyboard.type("x"); await settle(150);
+const modeTyped = await status();
+await page.keyboard.press("F2"); await settle(100);
+const modeF2 = await status();
+await page.keyboard.press("Escape"); await settle(200);
+check("Cell Mode reads Enter, then Edit after F2, then goes", modeTyped.includes("Enter") && modeF2.includes("Edit") && !(await status()).includes("Edit"), [modeTyped, modeF2, await status()]);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();
