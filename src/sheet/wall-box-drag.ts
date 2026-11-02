@@ -4,6 +4,9 @@ import { findSheet, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { R } from "../document/wall-fields/draw-wall.ts";
+import type { AlignTo } from "../document/edit-arrange.ts";
+import { ALIGN_ROW } from "./edit-spec.ts";
+import { primaryShifts } from "./box-align.ts";
 import { boxName, findBox, GearError, hideActions, offsetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { gearKey, type WallOffset } from "../document/wall-fields/gear-overrides.ts";
 import type { ClosetGear } from "../document/wall-fields/gear.ts";
@@ -275,6 +278,107 @@ function hidePicked(): boolean {
   return true;
 }
 
+/** How many boxes are picked on the open G Sheet (the menu offers Align at 2, Distribute at 3, as Visio does). */
+export function wallPickCount(): number {
+  return pickedSpots().length;
+}
+
+/**
+ * Align or Distribute the picked boxes (box-align.ts): Align to the primary
+ * box, the one picked first; Distribute keeps the outer two. One undo step. A
+ * rack's gear sits by rack unit and a box stops at its plywood's edge; one
+ * that cannot reach its place stays where it is, as half a move lines nothing
+ * up, and Plot says which.
+ */
+export function alignPickedWallBoxes(to: AlignTo): void {
+  const svg = deskSvg();
+  const host = sheetHost.peek();
+  const spots = pickedSpots();
+  if (!svg || !host || spots.length < 2) return;
+  const boxes = spots.flatMap((spot) => {
+    const hit = hitFor(svg, keyOf(spot));
+    return hit ? [{ key: keyOf(spot), ...rectOf(hit) }] : [];
+  });
+  const shifts = primaryShifts(boxes, to);
+  const round = (v: number): number => Math.round(v * 16) / 16;
+  const moving: Spot[] = [];
+  const offsets: WallOffset[] = [];
+  const racked: string[] = [];
+  const stuck: string[] = [];
+  for (const spot of spots) {
+    const shift = shifts.get(keyOf(spot));
+    if (!shift) continue;
+    if (!movable(spot)) {
+      racked.push(boxName(spot.row.item));
+      continue;
+    }
+    const k = scaleOf(spot) * R;
+    moving.push(spot);
+    offsets.push({ dxIn: round(offsetOf(spot).dxIn + shift.dx / k), dyIn: round(offsetOf(spot).dyIn + shift.dy / k) });
+  }
+  // Draw the moves once to find any box its plywood's edge holds back.
+  const drawn = moving.length > 0 ? drawnAt(moving, offsets) : null;
+  const actions = moving.flatMap((spot, at) => {
+    const was = boxes.find((box) => box.key === keyOf(spot))!;
+    const shift = shifts.get(keyOf(spot))!;
+    const now = drawn?.hits.get(keyOf(spot));
+    const k = scaleOf(spot) * R;
+    // A sixteenth of an inch is as close as an offset lands.
+    const tol = k / 16 + 1e-6;
+    if (now && (Math.abs(now.x - (was.x + shift.dx)) > tol || Math.abs(now.y - (was.y + shift.dy)) > tol)) {
+      stuck.push(boxName(spot.row.item));
+      return [];
+    }
+    return offsetActions(spot.gear, spot.row, offsets[at]!);
+  });
+  const name = ALIGN_ROW.find(([key]) => key === to)?.[1] ?? "Align";
+  if (actions.length > 0) host.run(actions, name, "");
+  const why = [
+    racked.length > 0 ? `${racked.join(", ")} ${racked.length === 1 ? "stays" : "stay"} put: rack gear sits by rack unit.` : "",
+    stuck.length > 0 ? `${stuck.join(", ")} ${stuck.length === 1 ? "stays" : "stay"} put: the plywood's edge is in the way.` : "",
+  ].filter(Boolean).join(" ");
+  if (why) host.say(why);
+}
+
+/** Screen px a box snaps from onto another box's edge or center (Visio's dynamic grid "gently snaps"). */
+const ALIGN_PX = 6;
+
+type Rect = { x: number; y: number; w: number; h: number };
+const rectOf = (el: SVGRectElement): Rect => ({ x: el.x.baseVal.value, y: el.y.baseVal.value, w: el.width.baseVal.value, h: el.height.baseVal.value });
+
+/** The nearest of `lines` to any of `edges` within `reach`: the shift onto it and the line. */
+function nearestLine(edges: readonly number[], lines: readonly number[], reach: number): { shift: number; line: number } | null {
+  let best: { shift: number; line: number } | null = null;
+  for (const edge of edges) {
+    for (const line of lines) {
+      const shift = line - edge;
+      if (Math.abs(shift) <= reach && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, line };
+    }
+  }
+  return best;
+}
+
+/**
+ * Visio's dynamic grid ("Improve shape placement by using the dynamic grid"): "Alignment guides appear
+ * when the centers or sides of shapes align", and the shape "gently snaps" onto them. The other boxes
+ * on the same closet's wall are the guides; a dashed hairline shows the one it holds to.
+ */
+function drawWallGuides(svg: SVGSVGElement, gx: number | null, gy: number | null): void {
+  svg.querySelectorAll(".wall-guide").forEach((el) => el.remove());
+  const view = svg.viewBox.baseVal;
+  const add = (x1: number, y1: number, x2: number, y2: number): void => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    el.setAttribute("class", "wall-guide");
+    el.setAttribute("x1", String(x1));
+    el.setAttribute("y1", String(y1));
+    el.setAttribute("x2", String(x2));
+    el.setAttribute("y2", String(y2));
+    svg.append(el);
+  };
+  if (gx !== null) add(gx, view.y, gx, view.y + view.height);
+  if (gy !== null) add(view.x, gy, view.x + view.width, gy);
+}
+
 function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot[]): void {
   const home = drawnAt(spots, spots.map(offsetOf));
   const start = toSvg(svg, event.clientX, event.clientY);
@@ -283,6 +387,20 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
   // The pressed box's column sets the grid step under the pointer.
   const scale = scales[0]!;
   const hits = spots.flatMap((spot) => hitFor(svg, keyOf(spot)) ?? []);
+  // The pressed box's own rect where the drag began, and every other box on its closet's wall: the guides.
+  const leadHit = hitFor(svg, keyOf(spots[0]!));
+  const leadRect = leadHit ? rectOf(leadHit) : null;
+  const moving = new Set(spots.map(keyOf));
+  const guides = [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")]
+    .filter((el) => {
+      const key = el.getAttribute("data-wall-box") ?? "";
+      return !moving.has(key) && key.slice(0, key.lastIndexOf("/")) === spots[0]!.closetKey;
+    })
+    .map(rectOf);
+  const reach = (() => {
+    const a = toSvg(svg, 0, 0), b = toSvg(svg, ALIGN_PX, 0);
+    return a && b ? Math.abs(b.x - a.x) : 0;
+  })();
   const sx = event.clientX, sy = event.clientY;
   let dragging = false;
   let want: WallOffset = { dxIn: 0, dyIn: 0 };
@@ -298,6 +416,8 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
     shown = key;
     took = moved.delta;
     paint(svg, moved.drawn);
+    // A box held back at the plywood's edge is not on the guide it was snapping to: take the guide away.
+    if (took.dxIn !== want.dxIn || took.dyIn !== want.dyIn) drawWallGuides(svg, null, null);
   };
   const move = (e: PointerEvent): void => {
     if (!dragging && Math.hypot(e.clientX - sx, e.clientY - sy) < SLOP_PX) return;
@@ -313,7 +433,23 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
     }
     // The pressed box snaps to the grid; the others keep their places beside it.
     const lead = offsetOf(spots[0]!);
-    want = { dxIn: snap(lead.dxIn + dx, GRID) - lead.dxIn, dyIn: snap(lead.dyIn + dy, GRID) - lead.dyIn };
+    // An axis Shift holds still stays still, even when the box sits off the grid (a guide put it there).
+    want = { dxIn: dx === 0 ? 0 : snap(lead.dxIn + dx, GRID) - lead.dxIn, dyIn: dy === 0 ? 0 : snap(lead.dyIn + dy, GRID) - lead.dyIn };
+    // Then onto another box's side or center when one is near (dynamic grid); Alt drags free of both.
+    let gx: number | null = null, gy: number | null = null;
+    if (e.altKey) want = { dxIn: Math.round(dx * 16) / 16, dyIn: Math.round(dy * 16) / 16 };
+    else if (leadRect && guides.length > 0) {
+      const k = scale * R;
+      const fx = (dxIn: number): number[] => { const x = leadRect.x + dxIn * k; return [x, x + leadRect.w / 2, x + leadRect.w]; };
+      const fy = (dyIn: number): number[] => { const y = leadRect.y + dyIn * k; return [y, y + leadRect.h / 2, y + leadRect.h]; };
+      const rawX = dx, rawY = dy;
+      const hx = e.shiftKey && rawX === 0 ? null : nearestLine(fx(rawX), guides.flatMap((g) => [g.x, g.x + g.w / 2, g.x + g.w]), reach);
+      const hy = e.shiftKey && rawY === 0 ? null : nearestLine(fy(rawY), guides.flatMap((g) => [g.y, g.y + g.h / 2, g.y + g.h]), reach);
+      // The nearer snap wins: a guide takes the box only when it is closer than the grid line.
+      if (hx && Math.abs(hx.shift / k) <= Math.abs(want.dxIn - rawX)) { want = { ...want, dxIn: Math.round((rawX + hx.shift / k) * 16) / 16 }; gx = hx.line; }
+      if (hy && Math.abs(hy.shift / k) <= Math.abs(want.dyIn - rawY)) { want = { ...want, dyIn: Math.round((rawY + hy.shift / k) * 16) / 16 }; gy = hy.line; }
+    }
+    drawWallGuides(svg, gx, gy);
     if (!frame) frame = requestAnimationFrame(draw);
   };
   const stop = (): void => {
@@ -324,6 +460,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
     frame = 0;
     cancelDrag = null;
     hits.forEach((hit) => hit.classList.remove("is-dragging"));
+    drawWallGuides(svg, null, null);
   };
   const putBack = (): void => {
     stop();

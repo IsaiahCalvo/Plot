@@ -1,5 +1,8 @@
 import { viewportBoxInches } from "../document/sheet.ts";
-import { boxPart, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
+import { boxPart, boxRects, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
+import type { AlignTo } from "../document/edit-arrange.ts";
+import { ALIGN_ROW } from "./edit-spec.ts";
+import { primaryShifts } from "./box-align.ts";
 import { movedLayout, type HandGearAction } from "../document/hand-gear-actions.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { sheetHost } from "./sheet-manage.ts";
@@ -167,6 +170,57 @@ export function nudgeGroup(key: string, fine: boolean, pixelIn: number): boolean
   });
   if (actions.length > 0) runHand(actions, "Move boxes", `Moved ${ids.length} boxes`);
   return true;
+}
+
+/**
+ * Align or Distribute the boxes picked on a layout he draws (box-align.ts):
+ * Align to the box picked first, Distribute keeps the outer two; one undo
+ * step. Gear in a rack sits by rack unit, and a box held off its place (the
+ * plywood's edge, another box) stays where it is, as half a move lines
+ * nothing up; Plot says which.
+ */
+export function alignHandPicks(to: AlignTo): void {
+  const picks = handPicks();
+  const sheet = handSheetOf(sheetHost.peek()?.document(), picks[0]?.sheetId);
+  if (!sheet || picks.length < 2) return;
+  const rects = boxRects(sheet.handLayout);
+  const boxes = picks.flatMap((p) => {
+    const box = findBox(sheet.handLayout, p.boxId);
+    const rect = rects.get(p.boxId);
+    return box && rect ? [{ box, key: box.id, x: rect.x, y: rect.y, w: rect.w, h: rect.h }] : [];
+  });
+  const shifts = primaryShifts(boxes, to);
+  const view = viewportBoxInches(sheet);
+  const round = (v: number): number => Math.round(v * 16) / 16;
+  let layout = sheet.handLayout;
+  const actions: HandGearAction[] = [];
+  const racked: string[] = [];
+  const stuck: string[] = [];
+  for (const { box, x, y } of boxes) {
+    const shift = shifts.get(box.id);
+    if (!shift) continue;
+    const name = box.tag || "A box";
+    if (box.rack) {
+      racked.push(name);
+      continue;
+    }
+    const want = { x: round(x + shift.dx), y: round(y + shift.dy) };
+    const now = findBox(layout, box.id)!;
+    const moved = movedLayout(layout, view, now, want.x, want.y, undefined, 1 / 16);
+    if (moved.at.rack || Math.abs(moved.at.xIn - want.x) > 1 / 32 || Math.abs(moved.at.yIn - want.y) > 1 / 32) {
+      stuck.push(name);
+      continue;
+    }
+    layout = moved.layout;
+    actions.push({ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: want.x, yIn: want.y, step: 1 / 16 });
+  }
+  const label = ALIGN_ROW.find(([key]) => key === to)?.[1] ?? "Align";
+  if (actions.length > 0) runHand(actions, label, "");
+  const why = [
+    racked.length > 0 ? `${racked.join(", ")} ${racked.length === 1 ? "stays" : "stay"} put: rack gear sits by rack unit.` : "",
+    stuck.length > 0 ? `${stuck.join(", ")} ${stuck.length === 1 ? "stays" : "stay"} put: something is in the way.` : "",
+  ].filter(Boolean).join(" ");
+  if (why) sheetHost.peek()?.say(why);
 }
 
 /** Ctrl+A on a layout he draws: every box on it (Visio: "Select all"). */
