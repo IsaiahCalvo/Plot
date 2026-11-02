@@ -1732,8 +1732,33 @@ span.cat-fold {
 }
 
 :root.is-grid-copying,
-:root.is-grid-copying * {
+:root.is-grid-copying *,
+:root.is-grid-fill-flip,
+:root.is-grid-fill-flip * {
   cursor: copy !important;
+}
+
+/* Excel's Auto Fill Options button, off the filled block's bottom right corner. */
+.sc-fill-options {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink-muted);
+  box-shadow: var(--shadow-popover);
+  cursor: pointer;
+}
+
+.sc-fill-options:hover,
+.sc-fill-options:focus-visible {
+  color: var(--ink);
+  border-color: var(--hairline-strong);
 }
 
 /* Where a range dragged by its border will land: snaps cell to cell, easing. */
@@ -1805,6 +1830,14 @@ span.cat-fold {
   margin-left: var(--sp-2);
   color: var(--ink);
   font-weight: 600;
+}
+
+/* Excel's status bar sums for a pick of two or more cells: plain words, quieter than a mode. */
+.sc-sync > .sc-end-mode.sc-sum-tag {
+  color: var(--ink-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
 }
 
 @media (max-width: 767px) {

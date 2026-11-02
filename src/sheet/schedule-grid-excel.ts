@@ -12,6 +12,9 @@ const NUMBER = /^-?\d+(?:\.\d+)?$/;
 /** The last run of digits in a cell, with the words before and after it ("Item1", "CAM-07", "Room 101A"). */
 const LAST_NUMBER = /^(.*?)(\d+)(\D*)$/;
 
+/** How a fill runs: `back` for a drag up or left, `flip` for Ctrl held, `mode` for an Auto Fill Options pick. */
+export type FillHow = { readonly back?: boolean; readonly flip?: boolean; readonly mode?: "copy" | "series" };
+
 type Part = { readonly head: string; readonly digits: string; readonly tail: string };
 
 function partOf(value: string): Part | null {
@@ -39,17 +42,34 @@ function decimals(value: string): number {
  * - "2, 2, 2, 2 ... type 2 in first cell only": one plain number copies.
  * - "2, 4, 6, 8 ..., type 2 and 4 in the two starting cells": two or more cells that step evenly keep
  *   stepping, numbers or text-and-number alike.
+ * - Two or more numbers that step unevenly carry on along their best-fit line (bestFit).
  * - Anything else repeats the picked cells in turn.
- * `source` runs in the drag's direction, so a drag up or left hands it reversed and the count runs down.
+ * `source` runs in the drag's direction, so a drag up or left hands it reversed and the count runs down;
+ * `back` says so for one cell, where the order alone cannot ("Holding Ctrl and dragging up will decrement
+ * the values by 1", BetterSolutions, "Auto Fill").
+ *
+ * `flip` is Ctrl held while dragging: "Holding the Ctrl key while dragging the fill handle will do the
+ * opposite of whatever the fill handle does" (Excel Campus, "Copy Dates & Fill Series of Numbers with the
+ * Fill Handle"); "If you hold down Ctrl while dragging, Excel will fill 1, 2, 3" (MrExcel, "Excel Fill
+ * Handle 1, 2, 3"). A series copies instead, and one plain number counts by 1.
  */
-export function fillSeries(source: readonly string[], count: number): string[] {
+export function fillSeries(source: readonly string[], count: number, how: FillHow = {}): string[] {
   const out: string[] = [];
   if (source.length === 0 || count <= 0) return out;
   const repeat = (): string[] => Array.from({ length: count }, (_, at) => source[at % source.length]!);
+  // Auto Fill Options: Copy Cells always repeats; Fill Series counts even one plain number on.
+  if (how.mode === "copy") return repeat();
+  if (how.mode === "series") {
+    const numeric = source.every((value) => NUMBER.test(value.trim()));
+    const single = numeric && source.length === 1;
+    return fillSeries(source, count, { back: how.back, flip: single });
+  }
+  const one = how.back ? -1 : 1;
   if (source.every((value) => NUMBER.test(value.trim()))) {
-    if (source.length === 1) return repeat();
+    if (source.length === 1 && !how.flip) return repeat();
     const numbers = source.map((value) => Number(value.trim()));
-    const step = stepOf(numbers);
+    if (source.length > 1 && !how.flip && stepOf(numbers) === null) return bestFit(numbers, count);
+    const step = source.length === 1 ? one : how.flip ? null : stepOf(numbers);
     if (step === null) return repeat();
     const places = Math.max(...source.map((value) => decimals(value.trim())));
     const last = numbers[numbers.length - 1]!;
@@ -59,8 +79,9 @@ export function fillSeries(source: readonly string[], count: number): string[] {
   const parts = source.map(partOf);
   const first = parts[0];
   if (!first || parts.some((part) => !part || part.head !== first.head || part.tail !== first.tail)) return repeat();
+  if (how.flip) return repeat();
   const numbers = parts.map((part) => Number(part!.digits));
-  const step = source.length === 1 ? 1 : stepOf(numbers);
+  const step = source.length === 1 ? one : stepOf(numbers);
   if (step === null) return repeat();
   const width = first.digits.length;
   const last = numbers[numbers.length - 1]!;
@@ -77,7 +98,7 @@ export function fillSeries(source: readonly string[], count: number): string[] {
  * dragged over `target` (the cells past it, one side only). Each column (or
  * row, for a drag sideways) continues its own series.
  */
-export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number) => string): { x: number; y: number; value: string }[] {
+export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number) => string, flip = false, mode?: "copy" | "series"): { x: number; y: number; value: string }[] {
   const out: { x: number; y: number; value: string }[] = [];
   const down = target.y1 > box.y2, up = target.y2 < box.y1, right = target.x1 > box.x2, left = target.x2 < box.x1;
   if (down || up) {
@@ -85,7 +106,7 @@ export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number)
       const column: string[] = [];
       for (let y = box.y1; y <= box.y2; y += 1) column.push(valueAt(x, y));
       const rows = target.y2 - target.y1 + 1;
-      const values = fillSeries(down ? column : [...column].reverse(), rows);
+      const values = fillSeries(down ? column : [...column].reverse(), rows, { back: up, flip, ...(mode ? { mode } : {}) });
       values.forEach((value, at) => out.push({ x, y: down ? target.y1 + at : target.y2 - at, value }));
     }
   } else if (right || left) {
@@ -93,7 +114,7 @@ export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number)
       const row: string[] = [];
       for (let x = box.x1; x <= box.x2; x += 1) row.push(valueAt(x, y));
       const cols = target.x2 - target.x1 + 1;
-      const values = fillSeries(right ? row : [...row].reverse(), cols);
+      const values = fillSeries(right ? row : [...row].reverse(), cols, { back: left, flip, ...(mode ? { mode } : {}) });
       values.forEach((value, at) => out.push({ x: right ? target.x1 + at : target.x2 - at, y, value }));
     }
   }
@@ -192,4 +213,80 @@ export function copyBlock(boxes: readonly Box[], cell: (x: number, y: number) =>
     return parts[0]!.map((_, y) => parts.flatMap((part) => part[y]!));
   }
   return null;
+}
+
+/**
+ * Excel's AutoComplete: "If the first few characters that you type in a cell
+ * match an existing entry in that column, Excel automatically enters the
+ * remaining characters for you" (Microsoft, "Automatically complete or fill
+ * data in worksheet cells"). It looks in "just that column of the current
+ * region" and only once the letters name one entry; "AutoComplete does not
+ * work on numbers" (BetterSolutions, "AutoComplete"). The rest shows picked,
+ * so Enter or Tab takes it, typing on replaces it and Delete or Backspace
+ * drops it. The letters take the earlier entry's capitals (OfficeToolTips).
+ */
+export function completeFrom(typed: string, entries: readonly string[]): string | null {
+  const want = typed.toLowerCase();
+  if (!want.trim()) return null;
+  const found = new Map<string, string>();
+  for (const entry of entries) {
+    const key = entry.toLowerCase();
+    if (!entry.trim() || NUMBER_ONLY.test(entry.trim()) || !key.startsWith(want) || found.has(key)) continue;
+    found.set(key, entry);
+  }
+  // An entry he has typed in full still counts, so "Lobby" offers nothing while "Lobby 2" is there too.
+  return found.size === 1 && !found.has(want) ? [...found.values()][0]! : null;
+}
+
+const NUMBER_ONLY = /^[-+]?[\d.,]+$/;
+
+/**
+ * Numbers that do not step evenly carry on along their straight best-fit
+ * line: "Fill a linear best-fit trend ... Select at least two cells that
+ * contain the starting values for the trend" (Microsoft, "Project values in
+ * a series"; its table: 1, 3, 4 fills 5.67, 7.17, 8.67). The picked cells
+ * keep their own values; the line is the least squares one through them.
+ */
+export function bestFit(numbers: readonly number[], count: number): string[] {
+  const n = numbers.length;
+  const meanX = (n - 1) / 2;
+  const meanY = numbers.reduce((sum, value) => sum + value, 0) / n;
+  let top = 0, bottom = 0;
+  numbers.forEach((value, at) => {
+    top += (at - meanX) * (value - meanY);
+    bottom += (at - meanX) ** 2;
+  });
+  const slope = bottom === 0 ? 0 : top / bottom;
+  return Array.from({ length: count }, (_, at) => generalNumber(meanY + slope * (n + at - meanX)));
+}
+
+/**
+ * Excel's status bar for a pick of two or more cells: "automatically
+ * summarizes that data and shows the average, count, and sum" (Microsoft,
+ * "View summary data on the status bar"). Count is the cells that hold
+ * anything; Average and Sum show only when some hold numbers. Null for one
+ * cell or an empty pick, where Excel shows nothing.
+ */
+export function pickSummary(values: readonly string[]): string | null {
+  if (values.length < 2) return null;
+  const filled = values.map((value) => value.trim()).filter(Boolean);
+  if (filled.length === 0) return null;
+  const numbers = filled.filter((value) => NUMBER.test(value)).map(Number);
+  if (numbers.length === 0) return `Count: ${filled.length}`;
+  const sum = numbers.reduce((total, value) => total + value, 0);
+  return `Average: ${generalNumber(sum / numbers.length)}   Count: ${filled.length}   Sum: ${generalNumber(sum)}`;
+}
+
+/**
+ * A number as Excel's General format shows it: it "rounds the numbers with
+ * decimals" to fit, and "uses scientific (exponential) notation for large
+ * numbers (12 or more digits)" (Microsoft, "Available number formats in
+ * Excel"), so at most 11 digits: 2.666666667, not the sixteen a division
+ * leaves. Trailing zeros dropped.
+ */
+export function generalNumber(value: number): string {
+  if (!Number.isFinite(value)) return String(value);
+  const whole = Math.abs(Math.trunc(value)).toString().length;
+  const places = Math.max(0, 10 - whole);
+  return String(Number(value.toFixed(places)));
 }

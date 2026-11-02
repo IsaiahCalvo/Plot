@@ -1,0 +1,209 @@
+// More of Excel's grid feel in the schedule grid, checked in a browser. Sources:
+//   Fill handle: "To fill in decreasing order, drag up or to the left" (Excel's help, quoted on MrExcel);
+//     "Holding the Ctrl key while dragging the fill handle will do the opposite of whatever the fill
+//     handle does" (Excel Campus); "If you hold down Ctrl while dragging, Excel will fill 1, 2, 3" (MrExcel).
+//   Tab then Enter: "Starting in B5 ... press Tab ... pressing Enter ... Excel will jump back to cell B6!" (MrExcel).
+//   AutoComplete: "If the first few characters that you type in a cell match an existing entry in that
+//     column, Excel automatically enters the remaining characters for you" (Microsoft); only once the
+//     letters name one entry, not on numbers (BetterSolutions).
+//   Shift+Backspace leaves only the active cell picked; Ctrl+Backspace scrolls back to it (GoSkills).
+//   Ctrl+. moves the active cell clockwise to the next corner and keeps the pick (MrExcel).
+//   Ctrl+Shift+" copies the value above into the cell and leaves it in edit mode (Exceljet).
+//   F8 Extend Selection and Shift+F8 Add to Selection, named on the status bar (Dummies).
+//   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
+import { chromium } from "playwright";
+import { openJob } from "./lib/oss-walk-kit.mjs";
+import { openSchedule, resetSchedulesJob } from "./lib/schedules-walk-kit.mjs";
+
+const [base = "http://127.0.0.1:5931"] = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
+const errors = [];
+let page;
+const fresh = async () => {
+  await page?.context().close();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await resetSchedulesJob(base);
+  await openJob(page, base);
+  await openSchedule(page, "camera");
+  await page.waitForTimeout(400);
+};
+await fresh();
+
+const G = "[data-schedule-grid]";
+const picked = () => page.evaluate((G) => {
+  const cells = [...document.querySelectorAll(`${G} tbody td.highlight, ${G} tbody td.highlight-selected`)].map((td) => [Number(td.dataset.x), Number(td.dataset.y)]);
+  if (!cells.length) return "";
+  const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+  return `${Math.min(...xs)},${Math.min(...ys)}:${Math.max(...xs)},${Math.max(...ys)}`;
+}, G);
+const also = () => page.evaluate((G) => document.querySelectorAll(`${G} tbody td.is-also`).length, G);
+const cursor = () => page.evaluate((G) => { const td = document.querySelector(`${G} tbody td.highlight-selected`); return td ? `${td.dataset.x},${td.dataset.y}` : ""; }, G);
+const editor = () => page.evaluate((G) => { const f = document.querySelector(`${G} tbody td input, ${G} tbody td textarea`); return f ? { value: f.value, at: f.selectionStart, end: f.selectionEnd } : null; }, G);
+const status = () => page.evaluate(() => [...document.querySelectorAll("[data-schedule] .sc-end-mode:not(.sc-sum-tag)")].map((t) => t.textContent).join("|"));
+const summary = () => page.evaluate(() => document.querySelector("[data-schedule] .sc-sum-tag")?.textContent ?? "");
+const fillButton = () => page.evaluate(() => { const b = document.querySelector("[data-schedule-grid] .sc-fill-options"); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+const cell = (x, y) => page.locator(`${G} tbody td[data-x="${x}"][data-y="${y}"]`);
+const text = async (x, y) => (await cell(x, y).textContent()) ?? "";
+const X = 3; // Location
+let bad = 0;
+const check = (label, ok, got) => { if (!ok) bad += 1; console.log(`${ok ? "ok " : "NOT"} ${label}${ok ? "" : `  got ${JSON.stringify(got)}`}`); };
+const settle = (ms = 400) => page.waitForTimeout(ms);
+const center = async (x, y) => { const b = await cell(x, y).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+const type = async (x, y, words) => { await cell(x, y).click(); await page.keyboard.type(words); await page.keyboard.press("Enter"); await settle(500); };
+const handleTo = async (x, y, ctrl = false) => {
+  const corner = await page.evaluate((G) => { const c = document.querySelector(`${G} .jss_corner`); const r = c.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, G);
+  const to = await center(x, y);
+  await page.mouse.move(corner.x, corner.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 8 });
+  if (ctrl) await page.keyboard.down("Control");
+  await page.mouse.up();
+  if (ctrl) await page.keyboard.up("Control");
+  await settle(700);
+};
+
+console.log("rows", await page.evaluate((G) => document.querySelectorAll(`${G} tbody tr`).length, G));
+
+// Fill handle: up counts down; Ctrl copies a series and counts a number.
+await type(X, 3, "Item3");
+await cell(X, 3).click(); await settle(150);
+await handleTo(X, 1);
+check("fill handle dragged up counts down", [await text(X, 1), await text(X, 2)].join() === "Item1,Item2", [await text(X, 1), await text(X, 2)]);
+await fresh();
+await type(X, 1, "Item1");
+await cell(X, 1).click(); await settle(150);
+await handleTo(X, 3, true);
+check("Ctrl at the drop copies Item1", [await text(X, 2), await text(X, 3)].join() === "Item1,Item1", [await text(X, 2), await text(X, 3)]);
+await fresh();
+await type(X, 1, "7");
+await cell(X, 1).click(); await settle(150);
+await handleTo(X, 3, true);
+check("Ctrl at the drop counts 7 on as 8, 9", [await text(X, 2), await text(X, 3)].join() === "8,9", [await text(X, 2), await text(X, 3)]);
+await cell(X, 1).click(); await settle(150);
+await handleTo(X, 3);
+check("no Ctrl copies 7", [await text(X, 2), await text(X, 3)].join() === "7,7", [await text(X, 2), await text(X, 3)]);
+
+// Tab across, then Enter, goes back to the column the Tabs began in.
+await fresh();
+await cell(X, 1).click(); await settle(150);
+await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await settle(150);
+await page.keyboard.press("Enter"); await settle(200);
+check("Tab, Tab, Enter lands under the start", (await picked()) === `${X},2:${X},2`, await picked());
+await cell(X, 1).click(); await settle(150);
+await page.keyboard.type("A"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await settle(500);
+check("type, Tab, Enter lands under the start too", (await picked()) === `${X},2:${X},2`, await picked());
+await page.keyboard.press("Control+z"); await settle(400);
+await cell(X, 1).click(); await settle(150);
+await page.keyboard.press("Tab"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await settle(200);
+check("an arrow ends the run", (await picked()) === `${X + 1},3:${X + 1},3`, await picked());
+
+// AutoComplete from the column.
+await fresh();
+const first = await text(X, 0);
+console.log("location 0..4", JSON.stringify([await text(X, 0), await text(X, 1), await text(X, 2), await text(X, 3), await text(X, 4)]));
+await cell(X, 1).click(); await settle(100);
+const head = first.slice(0, 2).toLowerCase();
+await page.keyboard.type(head); await settle(150);
+const shown = await editor();
+console.log("typed", head, "shown", JSON.stringify(shown));
+const unique = (await Promise.all([0, 2, 3].map((y) => text(X, y)))).filter((v) => v.toLowerCase().startsWith(head) && v.toLowerCase() !== head);
+const want = new Set(unique.map((v) => v.toLowerCase())).size === 1 ? unique[0] : null;
+check("typing completes from the column when one entry fits", want ? shown?.value === head + want.slice(head.length) && shown.at === head.length && shown.end === want.length : shown?.value === head, { shown, want });
+await page.keyboard.press("Enter"); await settle(500);
+if (want) check("Enter takes the completed entry", (await text(X, 1)) === want, await text(X, 1));
+await cell(X, 1).click(); await page.keyboard.type(head); await page.keyboard.press("Delete"); await settle(100);
+check("Delete drops the completion", (await editor())?.value === head, await editor());
+await page.keyboard.press("Escape"); await settle(200);
+
+// Shift+Backspace, Ctrl+Backspace, Ctrl+., Ctrl+Shift+".
+await cell(X, 1).click(); await cell(X + 1, 3).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+."); await settle(100);
+check("Ctrl+. goes to the top right corner", (await cursor()) === `${X + 1},1` && (await picked()) === `${X},1:${X + 1},3`, [await cursor(), await picked()]);
+await page.keyboard.press("Control+."); await settle(100);
+check("Ctrl+. again goes to the bottom right", (await cursor()) === `${X + 1},3`, await cursor());
+await page.keyboard.press("Control+."); await page.keyboard.press("Control+."); await settle(100);
+check("round to the top left", (await cursor()) === `${X},1`, await cursor());
+await page.keyboard.press("Control+."); await page.keyboard.press("Control+."); await settle(100);
+await page.keyboard.press("Shift+Backspace"); await settle(150);
+check("Shift+Backspace leaves only the active cell", (await picked()) === `${X + 1},3:${X + 1},3`, await picked());
+await cell(X, 2).click(); await settle(100);
+await page.keyboard.press("Control+Shift+Quote"); await settle(150);
+const copied = await editor();
+check("Ctrl+Shift+\" puts the value above in, still editing", copied?.value === (await text(X, 1)) && copied?.at === copied?.value.length, copied);
+await page.keyboard.press("Escape"); await settle(200);
+const scroller = await page.evaluate((G) => { const g = document.querySelector(G); let el = g; while (el && !(el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement; return Boolean(el); }, G);
+if (scroller) {
+  await cell(X, 0).click(); await settle(100);
+  await page.evaluate((G) => { let el = document.querySelector(G); while (el && !(el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement; el.scrollTop = el.scrollHeight; }, G);
+  await settle(100);
+  await page.keyboard.press("Control+Backspace"); await settle(200);
+  const seen = await page.evaluate((G) => { const td = document.querySelector(`${G} tbody td[data-x="3"][data-y="0"]`).getBoundingClientRect(); let el = document.querySelector(G); while (el && !(el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement; const box = el.getBoundingClientRect(); return td.top >= box.top - 1 && td.bottom <= box.bottom + 1; }, G);
+  check("Ctrl+Backspace scrolls back to the active cell", seen, seen);
+} else console.log("--  Ctrl+Backspace: the grid fits, nothing to scroll");
+
+// F8 and Shift+F8.
+await cell(X, 1).click(); await settle(100);
+await page.keyboard.press("F8"); await settle(100);
+check("F8 says Extend Selection", (await status()).includes("Extend Selection"), await status());
+await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowRight"); await settle(150);
+check("arrows grow the pick in Extend Selection", (await picked()) === `${X},1:${X + 1},2`, await picked());
+await cell(X + 1, 4).click(); await settle(150);
+check("a click grows the pick in Extend Selection", (await picked()) === `${X},1:${X + 1},4`, await picked());
+await page.keyboard.press("F8"); await settle(100);
+check("F8 again ends it", !(await status()).includes("Extend"), await status());
+await cell(X, 1).click(); await settle(100);
+await page.keyboard.press("Shift+F8"); await settle(100);
+check("Shift+F8 says Add to Selection", (await status()).includes("Add to Selection"), await status());
+await cell(X + 1, 3).click(); await settle(150);
+check("a click adds a range in Add to Selection", (await also()) === 1 && (await picked()) === `${X + 1},3:${X + 1},3`, [await also(), await picked()]);
+await page.keyboard.press("ArrowDown"); await settle(150);
+check("an arrow moves on and keeps the pick", (await also()) >= 1 && (await cursor()) === `${X + 1},4`, [await also(), await cursor()]);
+await page.keyboard.press("Shift+F8"); await settle(100);
+check("Shift+F8 again ends it", (await status()) === "", await status());
+
+// Status bar: Count, and Average and Sum over numbers (Microsoft, "View summary data on the status bar").
+await fresh();
+await cell(X, 0).click(); await cell(X, 5).click({ modifiers: ["Shift"] }); await settle(150);
+check("a text pick shows its Count", (await summary()) === "Count: 4", await summary());
+const M = X + 1; // Model: blank in every row, so numbers can go near the top, in view.
+await type(M, 0, "2"); await type(M, 1, "4");
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await settle(150);
+check("numbers show Average, Count and Sum", (await summary()).replace(/\s+/g, " ") === "Average: 3 Count: 2 Sum: 6", await summary());
+await cell(M, 0).click(); await settle(150);
+check("one cell shows nothing", (await summary()) === "", await summary());
+
+// Uneven numbers fill along their best-fit line (Microsoft, "Project values in a series": 1, 3, 4 -> 5.67, 7.17, 8.67).
+await type(M, 0, "1"); await type(M, 1, "3"); await type(M, 2, "4");
+await cell(M, 0).click(); await cell(M, 2).click({ modifiers: ["Shift"] }); await settle(150);
+await handleTo(M, 4);
+const trend = [await text(M, 3), await text(M, 4)].map((v) => Number(v).toFixed(2));
+check("1, 3, 4 fills 5.67, 7.17", trend.join() === "5.67,7.17", trend);
+
+// Auto Fill Options after a fill: Copy Cells and Fill Series.
+await fresh();
+await type(M, 1, "7");
+await cell(M, 1).click(); await settle(150);
+await handleTo(M, 3);
+const fb = await fillButton();
+check("Auto Fill Options shows after a fill", Boolean(fb), fb);
+if (fb) {
+  await page.mouse.click(fb.x, fb.y); await settle(250);
+  const items = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim()));
+  check("it offers Copy Cells and Fill Series", items.join("|") === "Copy Cells|Fill Series", items);
+  await page.locator(".canvas-menu .menu-item", { hasText: "Fill Series" }).click(); await settle(600);
+  check("Fill Series counts 7 on as 8, 9", [await text(M, 2), await text(M, 3)].join() === "8,9", [await text(M, 2), await text(M, 3)]);
+  check("the button stays after a pick", Boolean(await fillButton()), null);
+  await page.keyboard.press("ArrowDown"); await settle(150);
+  check("the next key puts it away", !(await fillButton()), await fillButton());
+}
+
+// Shift+F10 opens the cell's menu at the active cell.
+await cell(X, 2).click(); await settle(150);
+await page.keyboard.press("Shift+F10"); await settle(250);
+const menu = await page.evaluate(() => document.querySelectorAll(".canvas-menu .menu-item").length);
+check("Shift+F10 opens the cell menu", menu > 0, menu);
+await page.keyboard.press("Escape"); await settle(200);
+
+check("no page errors", errors.length === 0, errors);
+await browser.close();
+process.exit(bad ? 1 : 0);

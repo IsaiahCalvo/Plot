@@ -47,6 +47,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
     }
     case "detachPage":
       return `Detach ${drawingNumber(action.sheetId)}`;
+    case "duplicatePage":
+      return `Duplicate ${drawingNumber(action.sheetId)}`;
     case "setSheetInSet":
       return action.inSet ? `Put ${drawingNumber(action.sheetId)} in the set` : `Take ${drawingNumber(action.sheetId)} out of the set`;
     case "editTitleBlockField":
@@ -94,6 +96,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
     }
     case "moveRiserLabel":
       return riserLabelStep(before, action.key);
+    case "moveRiserLabels":
+      return action.moves.length === 1 ? riserLabelStep(before, action.moves[0]!.key) : `Move ${action.moves.length} riser labels`;
     case "setRiserLabelWords": {
       const step = riserLabelStep(before, action.key);
       return step.replace(/^Move (the|a) /, "Retype $1 ");

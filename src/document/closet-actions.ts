@@ -35,6 +35,8 @@ export type ClosetAction =
   | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string }
   /** Move a group's label on the riser, in inches off where Plot puts it; 0, 0 puts it back. */
   | { readonly type: "moveRiserLabel"; readonly key: string; readonly dxIn: number; readonly dyIn: number; readonly by?: "desk" | "cli" }
+  /** Move several labels in one step (Visio moves every picked shape the same distance), each to its own offset. */
+  | { readonly type: "moveRiserLabels"; readonly moves: readonly { readonly key: string; readonly dxIn: number; readonly dyIn: number }[]; readonly by?: "desk" | "cli" }
   /** His own words for a riser label; empty or Plot's own words puts Plot's back. */
   | { readonly type: "setRiserLabelWords"; readonly key: string; readonly words: string; readonly by?: "desk" | "cli" }
   /** Put a closet at this place (0 = left) among the closets on its floor, as Visio reorders a list by drag. */
@@ -42,7 +44,7 @@ export type ClosetAction =
   /** Put every dragged riser label back where Plot puts it. */
   | { readonly type: "resetRiserLabels" };
 
-const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSheetBuilding", "moveRiserLabel", "setRiserLabelWords", "moveRiserCloset", "resetRiserLabels"]);
+const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSheetBuilding", "moveRiserLabel", "moveRiserLabels", "setRiserLabelWords", "moveRiserCloset", "resetRiserLabels"]);
 
 export function isClosetAction(action: { readonly type: string }): action is ClosetAction {
   return TYPES.has(action.type);

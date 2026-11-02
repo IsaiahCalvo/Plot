@@ -36,6 +36,8 @@ export type GridKeyTarget = {
   readonly openList?: () => boolean;
   /** True when the cell holds something. */
   readonly filled?: (x: number, y: number) => boolean;
+  /** Add to Selection: keep the picked ranges through the next move; `keep` also stores the live range with them. */
+  readonly holdRanges?: (keep: boolean) => void;
 };
 
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -78,19 +80,57 @@ function ctrl(event: KeyboardEvent): boolean {
  */
 let endMode = false;
 
-function setEndMode(target: GridKeyTarget, on: boolean): void {
-  endMode = on;
-  // After the card's sync line, where it moves no other words.
-  const card = target.host.closest("[data-schedule]");
-  card?.querySelectorAll(".sc-end-mode").forEach((tag) => tag.remove());
+/** A mode's words on the status line, after the card's sync line, where they move no other words. */
+function setModeTag(target: GridKeyTarget, name: string, words: string | null): void {
+  setStatusTag(target.host, name, words);
+}
+
+/** Words on the card's status line (End Mode, Extend Selection, the pick's Count and Sum), or none. */
+export function setStatusTag(host: HTMLElement, name: string, words: string | null): void {
+  const card = host.closest("[data-schedule]");
   const line = card?.querySelector("[data-schedule-sync]");
-  if (on && line) {
+  const had = line?.querySelector<HTMLElement>(`:scope > .${name}`);
+  // The same tag takes new words in place, so a pick walking the rows never blinks it.
+  if (had && words) {
+    if (had.textContent !== words) had.textContent = words;
+    card?.querySelectorAll(`.${name}`).forEach((tag) => tag !== had && tag.remove());
+    return;
+  }
+  card?.querySelectorAll(`.${name}`).forEach((tag) => tag.remove());
+  if (words && line) {
     const tag = window.document.createElement("span");
-    tag.className = "sc-end-mode";
+    tag.className = `sc-end-mode ${name}`;
     tag.setAttribute("role", "status");
-    tag.textContent = "End Mode";
+    tag.textContent = words;
     line.append(tag);
   }
+}
+
+function setEndMode(target: GridKeyTarget, on: boolean): void {
+  endMode = on;
+  setModeTag(target, "sc-end-tag", on ? "End Mode" : null);
+}
+
+/**
+ * Excel's F8 and Shift+F8 (Dummies, "How to Select Cells with the Keyboard in
+ * Excel"): F8 turns on Extend Selection ("indicated by Extend Selection on the
+ * Status bar"), where arrows and clicks grow the pick as Shift does, until F8
+ * again. Shift+F8 turns on Add to Selection, where the pick stays and the next
+ * cell moved to or clicked starts a range beside it; "Press F8 to turn off Add
+ * to Selection mode and turn Extend Selection mode back on."
+ */
+let selectMode: "extend" | "add" | null = null;
+/** True once Add to Selection has stored the pick it began with. */
+let addKept = false;
+
+export function gridSelectMode(): "extend" | "add" | null {
+  return selectMode;
+}
+
+function setSelectMode(target: GridKeyTarget, mode: "extend" | "add" | null): void {
+  selectMode = mode;
+  addKept = false;
+  setModeTag(target, "sc-select-tag", mode === "extend" ? "Extend Selection" : mode === "add" ? "Add to Selection" : null);
 }
 
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
@@ -111,7 +151,15 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     if (!armed) setEndMode(target, true);
     return;
   }
+  if (event.key === "F8" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.shiftKey) setSelectMode(target, selectMode === "add" ? null : "add");
+    else setSelectMode(target, selectMode === "extend" ? null : "extend");
+    return;
+  }
   if (event.key === "Escape") {
+    if (selectMode) setSelectMode(target, null);
     // Give the keyboard back to the plan (critique 3, finding 10): M then
     // moves the Device, it does not type into the cell.
     event.preventDefault();
@@ -158,13 +206,32 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
   }
   const ends = target.ends?.();
   const step = ARROWS[event.key];
+  const extend = selectMode === "extend";
+  const shift = event.shiftKey || extend;
+  if (step && ends && selectMode && !ctrl(event) && !armed && !event.altKey && rows > 0 && cols > 0) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (extend || event.shiftKey) {
+      // Extend Selection grows from the anchor, as Shift+arrow does.
+      const x = Math.min(cols - 1, Math.max(0, ends.x2 + step[0])), y = Math.min(rows - 1, Math.max(0, ends.y2 + step[1]));
+      if (selectMode === "add") target.holdRanges?.(false);
+      target.pick(ends.x1, ends.y1, x, y);
+    } else {
+      // Add to Selection: the pick stays and the active cell moves on beside it.
+      target.holdRanges?.(!addKept);
+      addKept = true;
+      const x = Math.min(cols - 1, Math.max(0, ends.x1 + step[0])), y = Math.min(rows - 1, Math.max(0, ends.y1 + step[1]));
+      target.pick(x, y, x, y);
+    }
+    return;
+  }
   if (step && ends && target.filled && (ctrl(event) || armed) && rows > 0 && cols > 0) {
     // The engine jumped to the grid's last column or row, past every gap.
     event.preventDefault();
     event.stopImmediatePropagation();
-    const from = event.shiftKey ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
+    const from = shift ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
     const to = dataEdge(from, step, { cols, rows }, target.filled);
-    if (event.shiftKey) target.pick(ends.x1, ends.y1, to.x, to.y);
+    if (shift) target.pick(ends.x1, ends.y1, to.x, to.y);
     else target.pick(to.x, to.y, to.x, to.y);
     return;
   }
@@ -174,7 +241,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     // Ctrl+Home is the first cell, Ctrl+End (or End then Home) the last; Shift extends the pick there.
     const last = event.key === "End" || armed;
     const [x, y] = last ? [cols - 1, rows - 1] : [0, 0];
-    if (event.shiftKey) target.pick(last ? box.x1 : box.x2, last ? box.y1 : box.y2, x, y);
+    if (shift) target.pick(last ? box.x1 : box.x2, last ? box.y1 : box.y2, x, y);
     else target.pick(x, y, x, y);
     return;
   }
@@ -183,7 +250,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     const sign = event.key === "PageDown" ? 1 : -1;
-    const from = event.shiftKey ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
+    const from = shift ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
     const rowPx = target.host.querySelector("tbody tr")?.getBoundingClientRect().height || 1;
     const colPx = target.host.querySelector("tbody td[data-x]")?.getBoundingClientRect().width || 1;
     const seen = target.host.getBoundingClientRect();
@@ -192,7 +259,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     const to = across
       ? { x: Math.min(cols - 1, Math.max(0, from.x + sign * page)), y: from.y }
       : { x: from.x, y: Math.min(rows - 1, Math.max(0, from.y + sign * page)) };
-    if (event.shiftKey) target.pick(ends.x1, ends.y1, to.x, to.y);
+    if (shift) target.pick(ends.x1, ends.y1, to.x, to.y);
     else target.pick(to.x, to.y, to.x, to.y);
     return;
   }
@@ -215,6 +282,10 @@ function bindSink(target: GridKeyTarget): void {
   sink.addEventListener("keydown", (event) => onSinkKey(target, event));
   sink.addEventListener("blur", () => {
     if (endMode) setEndMode(target, false);
+    // A menu or a cell's editor takes the focus for a moment; only a real leave ends the mode.
+    window.setTimeout(() => {
+      if (selectMode && !target.active()) setSelectMode(target, null);
+    }, 0);
   });
   sink.addEventListener("input", () => {
     sink.value = "";

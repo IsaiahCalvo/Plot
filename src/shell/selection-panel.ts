@@ -11,6 +11,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { canvasTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
 import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
+import { pickedRiserGroups } from "../document/riser/riser-sheets.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
@@ -506,9 +507,9 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ${deleteRow()}`;
 }
 
-function alignRowsHtml(movable: number): string {
-  const buttons = alignButtonsHtml("data-align-pick");
-  const cut = buttons.indexOf('data-align-pick="spread-x"');
+function alignRowsHtml(movable: number, attr = "data-align-pick"): string {
+  const buttons = alignButtonsHtml(attr);
+  const cut = buttons.indexOf(`${attr}="spread-x"`);
   const at = buttons.lastIndexOf("<button", cut);
   const spread = movable >= 3 ? row("Distribute", `<div class="seg pp-align">${buttons.slice(at)}</div>`) : "";
   return row("Align", `<div class="seg pp-align">${buttons.slice(0, at)}</div>`) + spread;
@@ -545,7 +546,10 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   };
   const here = items.filter((item) => item.kind === "device" && onSheet(item.id)).length;
   const movable = here + shapeIds.length;
-  const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : "";
+  // On a riser a group's label is the part that moves: Align and Distribute line the labels up,
+  // to the group picked first, as Visio aligns to the primary shape (riser-align.ts).
+  const riserGroups = movable < 2 ? pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)).length : 0;
+  const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : riserGroups >= 2 ? section("modify", "Modify", alignRowsHtml(riserGroups, "data-riser-align")) : "";
   // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
   const sameKind = other === 0 && shapeIds.length === 0 ? oneKindPick(document, items.map((item) => item.id)) : null;
   const links = sameKind ? deviceLinksSection(document, sameKind) : "";

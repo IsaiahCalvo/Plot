@@ -77,6 +77,8 @@ const ALL = [
   "addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale", "setHandCloset",
   // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
   "lockPages", "updatePages", "detachPage",
+  // Duplicate a page Plot draws as a plain copy beside it (Visio's page Duplicate). plot sheet duplicate.
+  "duplicatePage",
   // Live page numbers in notes (slice 15 leftover): the Notes pane and plot sheet notes --make-live.
   "makeNotesLive",
   // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.
@@ -91,6 +93,8 @@ const ALL = [
   "setBlockSymbolStyle",
   // Riser labels retyped in place (Visio: double-click edits a shape's text). plot act only.
   "setRiserLabelWords",
+  // Several picked riser labels moved, nudged, aligned or spread in one step (Visio). plot act only.
+  "moveRiserLabels",
   // Closets reordered on their floor by drag (Visio: drag a list member). plot act only.
   "moveRiserCloset",
   // The main Viewport's view kept in the job (AutoCAD keeps a viewport's view). plot act only.
@@ -116,7 +120,7 @@ export const FIRST_WAVE = {
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",
-  addListSheet: "act", moveRiserLabel: "act", setRiserLabelWords: "act", moveRiserCloset: "act", resetRiserLabels: "act",
+  addListSheet: "act", moveRiserLabel: "act", moveRiserLabels: "act", setRiserLabelWords: "act", moveRiserCloset: "act", resetRiserLabels: "act",
   editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision",
   editSheetRevision: "act", deleteSheetRevision: "act", addSheetRevision: "act",
 } as const satisfies Record<FirstWave, string>;
