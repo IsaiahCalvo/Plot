@@ -833,6 +833,7 @@ export function bindDesk(input: {
   onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
   /** Save a lone Device's pin (Visio's LocPin), or null to put it back to its Block's. */
   onSetDevicePin?: (deviceId: string, pin: DevicePin | null) => void;
+  onSetShapePin?: (shapeId: string, pin: { fx: number; fy: number } | null) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
@@ -2556,6 +2557,7 @@ export function bindDesk(input: {
         onNudge: input.onNudge,
         onTransformPick: input.onTransformPick,
         onSetDevicePin: input.onSetDevicePin,
+        onSetShapePin: input.onSetShapePin,
         onEditStart: input.onEditStart,
         onEditCancel: input.onEditCancel,
         onEditEnd: input.onEditEnd,

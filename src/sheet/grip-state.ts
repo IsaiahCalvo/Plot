@@ -9,21 +9,28 @@
  * instead of the whole Shape (draw.io).
  */
 
-let boxShape: string | null = null;
+/** The one Shape whose grips were set by hand (a double-click) or held (a turn), and which set. */
+let boxShape: { readonly id: string; readonly box: boolean } | null = null;
 let picked: { shapeId: string; index: number } | null = null;
 
 export function boxModeShape(): string | null {
-  return boxShape;
+  return boxShape?.box ? boxShape.id : null;
 }
 
-export function isBoxMode(shapeId: string): boolean {
-  return boxShape === shapeId;
+/**
+ * Whether this Shape shows its box. `byDefault`: a turned Rectangle (kept as
+ * four turned corners) starts on its box, as Survey's turned rectangle does;
+ * a double-click swaps it to its corner grips.
+ */
+export function isBoxMode(shapeId: string, byDefault = false): boolean {
+  return boxShape?.id === shapeId ? boxShape.box : byDefault;
 }
 
-export function toggleBoxMode(shapeId: string): boolean {
-  boxShape = boxShape === shapeId ? null : shapeId;
+export function toggleBoxMode(shapeId: string, byDefault = false): boolean {
+  const box = !isBoxMode(shapeId, byDefault);
+  boxShape = box === byDefault ? null : { id: shapeId, box };
   picked = null;
-  return boxShape === shapeId;
+  return box;
 }
 
 /**
@@ -33,7 +40,7 @@ export function toggleBoxMode(shapeId: string): boolean {
  * box after a turn too.
  */
 export function holdBoxMode(shapeId: string): void {
-  boxShape = shapeId;
+  boxShape = { id: shapeId, box: true };
   picked = null;
 }
 
@@ -48,7 +55,7 @@ export function pickVertex(next: { shapeId: string; index: number } | null): voi
 /** The selection changed: a box or a picked vertex on anything else lapses. */
 export function syncGripState(selectedShapeIds: readonly string[]): void {
   const only = selectedShapeIds.length === 1 ? selectedShapeIds[0]! : null;
-  if (boxShape !== null && boxShape !== only) {
+  if (boxShape !== null && boxShape.id !== only) {
     boxShape = null;
   }
   if (picked !== null && picked.shapeId !== only) {

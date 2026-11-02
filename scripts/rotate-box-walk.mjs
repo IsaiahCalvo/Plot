@@ -181,6 +181,8 @@ try {
   check(near(pinAfter.x, pinAt.x, 3) && near(pinAfter.y, pinAt.y, 3), `a turn about the pin leaves the pin where it was (${Math.round(pinAfter.x)},${Math.round(pinAfter.y)})`);
   const job3 = await waitForJob(file, (j) => Math.abs((rectOf(j).turnDeg ?? 0) - turned) > 5);
   check(near(rectOf(job3).turnDeg ?? 0, turned + 20, 2), `the box turns on to about ${Math.round(turned + 20)}° (${rectOf(job3).turnDeg}°)`);
+  const savedPin = rectOf(job3).pin;
+  check(Boolean(savedPin) && near(savedPin.fx, 0, 0.03) && near(savedPin.fy, 0, 0.03), `the pin is saved on the Rectangle in the job, Visio's LocPin (${JSON.stringify(savedPin)})`);
 
   // 4. Ctrl-drag copies keep the turned box.
   const body = await toScreen(page, 6.5, 4.5);
@@ -189,6 +191,13 @@ try {
   const job4 = await waitForJob(file, (j) => sheetOf(j, "B1").shapes.length > count);
   const copy = sheetOf(job4, "B1").shapes.at(-1);
   check(sheetOf(job4, "B1").shapes.length === count + 1 && near(copy.turnDeg ?? 0, rectOf(job4).turnDeg ?? 0, 0.01), `a Ctrl-drag copy keeps the turn (${copy?.turnDeg}°)`);
+  await wait(300);
+  const copyOwn = `[data-handle-shape="${copy.id}"]`;
+  const copyDots = await page.locator(`.kit-dot${copyOwn}`).count();
+  const copyGrips = await page.locator(`[data-handle^="v"]${copyOwn}:not(.kit-pad)`).count();
+  check(copyDots === 4 && copyGrips === 0, `the copy shows its turned box, not its corner points (${copyDots} corners, ${copyGrips} point grips)`);
+  check(near(copy.pin?.fx ?? 0.5, savedPin?.fx ?? 0.5, 0.01) && near(copy.pin?.fy ?? 0.5, savedPin?.fy ?? 0.5, 0.01), "the copy keeps the pin");
+  await shot("copy-box", area);
   await page.keyboard.press("Control+z");
   await waitForJob(file, (j) => sheetOf(j, "B1").shapes.length === count);
   await page.keyboard.press("Escape");
@@ -235,6 +244,29 @@ try {
   await wait(300);
   await enterPlan();
 
+  // 5b. A turned Rectangle picked afresh starts on its box; a double-click swaps to its corner points.
+  {
+    const ringB = rectOf(readJob(file)).geom.points;
+    // A quarter of the way along the top side, clear of its middle pill.
+    const edgeB = await toScreen(page, ringB[0].xIn * 0.75 + ringB[1].xIn * 0.25, ringB[0].yIn * 0.75 + ringB[1].yIn * 0.25);
+    await page.mouse.click(edgeB.x, edgeB.y);
+    await wait(700);
+    check((await page.locator(`.kit-dot${own}`).count()) === 4, "a turned Rectangle picked again shows its box");
+    const named = await page.locator("[data-sel-bar-what]").first().textContent().catch(() => null);
+    check(named === "Rectangle", `the bar still calls it a Rectangle (${named})`);
+    await page.mouse.dblclick(edgeB.x, edgeB.y);
+    await wait(400);
+    const grips = await page.evaluate((o) => new Set([...document.querySelectorAll(`[data-handle^="v"]${o}`)].map((n) => n.getAttribute("data-handle"))).size, own);
+    check(grips === 4, `a double-click swaps to its 4 corner points (${grips})`);
+    await wait(700);
+    await page.mouse.dblclick(edgeB.x, edgeB.y);
+    await wait(400);
+    check((await page.locator(`.kit-dot${own}`).count()) === 4, "a second double-click goes back to the box");
+    await page.keyboard.press("Escape");
+    await wait(300);
+    await enterPlan();
+  }
+
   // 6. The camera: its frame turns with the symbol, and a corner pulls along the turned symbol.
   const dev = await toScreen(page, 6, 9);
   await page.mouse.click(dev.x, dev.y);
@@ -262,6 +294,26 @@ try {
     const h1 = jobR.devices[0].placement.heightIn;
     check(w1 > w0 + 0.1 && near(w1, h1, 0.15), `pulling the turned camera's corner straight out grows it evenly (${w0.toFixed(2)} to ${w1.toFixed(2)} by ${h1.toFixed(2)})`);
     await shot("camera-resized", { x: dc.x - 120, y: dc.y - 130, width: 240, height: 260 });
+  }
+  // 7. The pin is still on the Rectangle's corner after the job is opened again.
+  await page.reload();
+  await page.waitForSelector(".app.has-project", { timeout: 60000 });
+  await page.evaluate(() => document.querySelector('[data-open-sheet="B1"]')?.click());
+  await page.waitForSelector("[data-shape-layer] [data-shape-id]", { timeout: 60000 });
+  await wait(1200);
+  await enterPlan();
+  {
+    const ringC = rectOf(readJob(file)).geom.points;
+    const edgeC = await toScreen(page, (ringC[0].xIn + ringC[1].xIn) / 2, (ringC[0].yIn + ringC[1].yIn) / 2);
+    await page.mouse.click(edgeC.x, edgeC.y);
+    await wait(400);
+    const showC = center(await handle("mtr", own));
+    await page.mouse.move(showC.x, showC.y);
+    await wait(400);
+    const pinC = center(await handle("pin", own));
+    const tlC = center(await handle("tl", own));
+    check(near(pinC.x, tlC.x, 5) && near(pinC.y, tlC.y, 5), `after opening the job again the pin is still on the corner (${Math.round(pinC.x)},${Math.round(pinC.y)} against ${Math.round(tlC.x)},${Math.round(tlC.y)})`);
+    await shot("pin-after-reopen");
   }
 } catch (error) {
   console.log("FAIL", error?.stack ?? error);

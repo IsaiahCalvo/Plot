@@ -270,7 +270,16 @@ export type Shape = {
    * Absent is upright. Only kinds whose turn is exact keep one (`keepsTurn`).
    */
   readonly turnDeg?: number;
+  /**
+   * Where the Shape turns about, Visio's LocPinX/LocPinY: shares of its box in
+   * its own turned frame (`shapeFrame`), so it rides along as the Shape moves,
+   * grows and turns. Absent is the middle.
+   */
+  readonly pin?: ShapePin;
 };
+
+/** A Shape's pin as shares of its framed box (0.5, 0.5 is the middle). */
+export type ShapePin = { readonly fx: number; readonly fy: number };
 
 /** "detail/typical:<id>" (a detail column) or "riser/closet:<id>" (a closet box), and the offset in inches. */
 export type ShapeAnchor = { readonly key: string; readonly dxIn: number; readonly dyIn: number };
@@ -982,6 +991,10 @@ function reflectPoint(point: Point, a: Point, b: Point): Point {
 }
 
 export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
+  return carryPin(shape, mirrorShapeOnly(shape, a, b), (point) => reflectPoint(point, a, b));
+}
+
+function mirrorShapeOnly(shape: Shape, a: Point, b: Point): Shape {
   const mirrored = mirrorGeomOf(shape, a, b);
   // A box turned t, mirrored in a line at angle f, is a box turned 2f - t.
   const { turnDeg: _old, ...rest } = mirrored;
@@ -1061,6 +1074,11 @@ function geomCenter(geom: ShapeGeom): Point {
 export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Shape {
   requireFinite(deg, "Rotation");
   const about = center ?? geomCenter(shape.geom);
+  // The pin stays on its spot of the Shape: it turns with the points (Visio's LocPin).
+  return carryPin(shape, turnShapeGeom(shape, deg, about), (point) => turnPoint(point, deg, about));
+}
+
+function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
   const rad = (deg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -1132,9 +1150,63 @@ export function shapeFrame(shape: Shape): ShapeFrame {
   const deg = shapeTurnDeg(shape);
   if (!deg) return { box: shapeBox(shape), deg: 0 };
   const origin = { xIn: 0, yIn: 0 };
-  const upright = shapeBox(rotateShapeAbout(shape, -deg, origin));
+  const upright = shapeBox(turnShapeGeom(shape, -deg, origin));
   const middle = turnPoint({ xIn: upright.xIn + upright.widthIn / 2, yIn: upright.yIn + upright.heightIn / 2 }, deg, origin);
   return { box: { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 }, deg };
+}
+
+/**
+ * A turned Rectangle: four corners, closed, square to its own turn. Plot keeps
+ * it as a Polyline of its turned corners with `turnDeg`, and it is still a
+ * Rectangle to him, so it starts on its box (Survey's turned rectangle).
+ */
+export function isTurnedRectangle(shape: Shape): boolean {
+  const geom = shape.geom;
+  if (geom.kind !== "polyline" || !geom.closed || geom.points.length !== 4 || !shape.turnDeg || geom.region) return false;
+  const local = geom.points.map((point) => turnPoint(point, -shape.turnDeg!, geom.points[0]!));
+  const xs = local.map((point) => point.xIn);
+  const ys = local.map((point) => point.yIn);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const tol = Math.max(1e-6, (x1 - x0 + y1 - y0) * 1e-6);
+  const on = (v: number, a: number, b: number): boolean => Math.abs(v - a) < tol || Math.abs(v - b) < tol;
+  return local.every((point) => on(point.xIn, x0, x1) && on(point.yIn, y0, y1)) && new Set(local.map((p) => `${Math.abs(p.xIn - x0) < tol}${Math.abs(p.yIn - y0) < tol}`)).size === 4;
+}
+
+/** Where a Shape's pin sits on the paper (its middle when it has none). */
+export function shapePinPoint(shape: Shape): Point {
+  const frame = shapeFrame(shape);
+  const pin = shape.pin ?? { fx: 0.5, fy: 0.5 };
+  return frameToPaper(frame, { xIn: frame.box.xIn + frame.box.widthIn * pin.fx, yIn: frame.box.yIn + frame.box.heightIn * pin.fy });
+}
+
+/** The Shape with its pin on this spot of the paper; the middle drops the field. */
+export function withShapePinAt(shape: Shape, point: Point): Shape {
+  const frame = shapeFrame(shape);
+  const local = paperToFrame(frame, point);
+  const share = (v: number, from: number, size: number): number => (size > 1e-9 ? Math.round(((v - from) / size) * 1e6) / 1e6 : 0.5);
+  return withShapePin(shape, { fx: share(local.xIn, frame.box.xIn, frame.box.widthIn), fy: share(local.yIn, frame.box.yIn, frame.box.heightIn) });
+}
+
+/** The Shape with this pin (shares of its framed box); null or the middle drops the field. */
+export function withShapePin(shape: Shape, pin: ShapePin | null): Shape {
+  const { pin: _old, ...rest } = shape;
+  if (!pin || (Math.abs(pin.fx - 0.5) < 1e-6 && Math.abs(pin.fy - 0.5) < 1e-6)) return rest;
+  return { ...rest, pin: { fx: pin.fx, fy: pin.fy } };
+}
+
+/** After a turn or a mirror, the pin goes where its spot on the paper went. */
+function carryPin(was: Shape, next: Shape, move: (point: Point) => Point): Shape {
+  if (!was.pin || next === was) return next;
+  return withShapePinAt(next, move(shapePinPoint(was)));
+}
+
+export function parseShapePin(value: unknown): { pin?: ShapePin } {
+  if (!value || typeof value !== "object") return {};
+  const { fx, fy } = value as { fx?: unknown; fy?: unknown };
+  if (typeof fx !== "number" || typeof fy !== "number" || !Number.isFinite(fx) || !Number.isFinite(fy)) return {};
+  const hold = (v: number): number => Math.round(Math.min(2.5, Math.max(-1.5, v)) * 1e6) / 1e6;
+  const pin = { fx: hold(fx), fy: hold(fy) };
+  return Math.abs(pin.fx - 0.5) < 1e-6 && Math.abs(pin.fy - 0.5) < 1e-6 ? {} : { pin };
 }
 
 /** A point turned `deg` about `about` (model degrees: clockwise on the page). */
@@ -1580,6 +1652,7 @@ export function parseShape(value: unknown): Shape {
       ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 4) } : {}),
       ...parseAnchor(value.anchor),
       ...withTurn(typeof value.turnDeg === "number" ? value.turnDeg : 0),
+      ...parseShapePin(value.pin),
     };
   }
   const xIn = value.xIn;

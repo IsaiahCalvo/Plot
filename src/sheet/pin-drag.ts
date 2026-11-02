@@ -8,7 +8,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { pillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { deviceStops, devicePinInfo, paperToPin, type PinFrame } from "./device-pin.ts";
 import { KIT, pinPoint, pxToIn } from "./handle-kit.ts";
-import { pinFor, pinKey } from "./pin-state.ts";
+import { pinFor, pinKey, shapePin } from "./pin-state.ts";
 
 /**
  * What a pin drag works on: the spot it starts from, every point it can snap
@@ -51,7 +51,8 @@ export function pinTargetFor(input: { items: readonly PickItem[]; sheet: Sheet; 
   const frame = input.frame;
   const lay = (point: Point): Point => (frame ? frameToPaper(frame, point) : point);
   stops.push(...boxStops(input.box, lonely ? "shape" : "group", lonely ? 3 : 2).map((stop) => ({ ...stop, point: lay(stop.point) })));
-  return { key, center: lay(pinPoint(input.box, pinFor(key, input.box))), stops };
+  const loneShape = lonely ? input.sheet.shapes.find((entry) => entry.id === input.items[0]!.id) : undefined;
+  return { key, center: lay(pinPoint(input.box, loneShape ? shapePin(loneShape) : pinFor(key, input.box))), stops };
 }
 
 /**

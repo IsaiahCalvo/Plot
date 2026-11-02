@@ -325,6 +325,7 @@ const LABELS: Record<string, string | null> = {
   moveShapes: "Move Shape",
   resizeShape: "Resize Shape",
   rotateShape: "Rotate Shape",
+  setShapePin: "Move pin",
   setShapeEnd: "Drag Shape end",
   editShapeVertex: "Edit a point",
   eraseAt: "Erase",

@@ -97,6 +97,8 @@ const ALL = [
   "setViewportViews",
   // Duplicate a job Typical to change it for one job (Revit's Duplicate type). plot act only.
   "duplicateTypical",
+  // Where a Shape turns about (Visio's pin), saved on it. plot act only.
+  "setShapePin",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

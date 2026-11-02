@@ -2343,6 +2343,9 @@ function bind(): void {
       onSetDevicePin: (deviceId, pin) => {
         setDevicePin(deviceId, pin);
       },
+      onSetShapePin: (shapeId, pin) => {
+        setShapePin(shapeId, pin);
+      },
       onTransformPick: (edit, policy) => {
         transformPick(edit, policy);
       },
@@ -4981,6 +4984,18 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
     syncSelectedDevice();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
+  }
+  render();
+  saveSoon("Saved");
+}
+
+/** Save where a Shape turns about (Visio's pin), in one undo step. Null puts it back in the middle. */
+function setShapePin(shapeId: string, pin: { fx: number; fy: number } | null): void {
+  if (!state.document || !state.selectedSheetId) return;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setShapePin", sheetId: state.selectedSheetId, shapeId, pin } });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that pin", "error");
   }
   render();
   saveSoon("Saved");

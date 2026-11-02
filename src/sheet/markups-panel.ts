@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import type { Shape } from "../document/shapes.ts";
+import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
 import { selectionItems } from "../document/select.ts";
 import { historyFacts, selectItems } from "../shell/contracts.ts";
 import { icon, type IconName } from "../shell/icons.ts";
@@ -53,6 +53,8 @@ function esc(value: string): string {
 function kindOf(shape: Shape): Kind {
   const geom = shape.geom as { kind: string; closed?: boolean; region?: string };
   if (geom.kind === "polyline" && geom.region === "hatch") return { word: "Hatch", glyph: "hatch", group: "shapes" };
+  // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
+  if (isTurnedRectangle(shape) && KINDS.rectangle) return KINDS.rectangle;
   if (geom.kind === "polyline" && geom.closed) return { word: "Polygon", glyph: "polygon", group: "shapes" };
   return KINDS[geom.kind] ?? { word: geom.kind, glyph: "square", group: "shapes" };
 }

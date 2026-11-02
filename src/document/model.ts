@@ -166,6 +166,8 @@ import {
   parseShapes,
   resizeShapeOn,
   rotateShapeOn,
+  parseShapePin,
+  withShapePin,
   scaleShapeOn,
   setShapeEndOn,
   type Shape,
@@ -697,6 +699,7 @@ export type PlotAction =
   | { readonly type: "mirrorShape"; readonly sheetId: string; readonly shapeId: string; readonly a: DrawPoint; readonly b: DrawPoint }
   | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
   | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly center?: DrawPoint }
+  | { readonly type: "setShapePin"; readonly sheetId: string; readonly shapeId: string; readonly pin: { readonly fx: number; readonly fy: number } | null }
   /** `firstAt` and `secondAt`: where he clicked each Line, so each keeps that part (AutoCAD). Radius or distance 0 is a sharp corner. */
   | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number; readonly firstAt?: DrawPoint; readonly secondAt?: DrawPoint }
   | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number; readonly firstAt?: DrawPoint; readonly secondAt?: DrawPoint }
@@ -2887,6 +2890,18 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.center)),
       }));
+    case "setShapePin": {
+      const pin = action.pin === null ? null : parseShapePin(action.pin).pin ?? null;
+      if (action.pin !== null && !pin && !(Math.abs(action.pin.fx - 0.5) < 1e-6 && Math.abs(action.pin.fy - 0.5) < 1e-6)) {
+        throw new PlotDocumentError("Give the pin as two numbers, like 0.5 and 0.73");
+      }
+      const shape = requireSheet(document, action.sheetId).shapes.find((item) => item.id === action.shapeId);
+      if (!shape) throw new PlotDocumentError("Plot can't find that Shape");
+      if (JSON.stringify(shape.pin ?? null) === JSON.stringify(pin)) return document;
+      return withSheetSelection(document, action.sheetId, input.now, (current) => ({
+        sheet: { ...current, shapes: current.shapes.map((item) => (item.id === action.shapeId ? withShapePin(item, pin) : item)) },
+      }));
+    }
     case "editShapeVertex":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => stretchJoinedWalls(sheet, editShapeVertexOn(sheet, action.shapeId, action.op), [action.shapeId])),

@@ -33,7 +33,7 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { frameMiddle, shapeBox, shapeFrame, type Box, type HeadStyle } from "../document/shapes.ts";
+import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isEditingText } from "./text-edit.ts";
 import {
@@ -50,7 +50,7 @@ import {
 import { kitSvg } from "./handle-svg.ts";
 import { openingPrompt } from "./wall-focus.ts";
 import { kitFrame } from "./handle-kit.ts";
-import { pinFor, pinKey } from "./pin-state.ts";
+import { shapePin } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { pageScaleOf } from "../document/scale.ts";
@@ -822,8 +822,8 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const shapeTurn = shapeFrame(shape);
   const box = shapeTurn.box;
   const turn = shapeTurn.deg ? { deg: shapeTurn.deg, ...frameMiddle(shapeTurn) } : null;
-  const pin = pinFor(pinKey([{ kind: "shape", id: shape.id }]), box);
-  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id), pin });
+  const pin = shapePin(shape);
+  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id, isTurnedRectangle(shape)), pin });
   const picked = pickedVertex();
   const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
   const padPx = gripPadPx(handles, zoom);
@@ -831,7 +831,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const kit = handles.filter((handle) => KIT_SHAPES.has(handle.shape));
   const rest = handles.filter((handle) => !KIT_SHAPES.has(handle.shape));
   const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
-  const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle", turn }) : "";
+  const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
   return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${kitMarks}${marks}</g>`;
 }

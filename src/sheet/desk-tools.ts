@@ -17,7 +17,7 @@ import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
-import { deviceBox, frameMiddle, frameToPaper, isClosedGeom, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
+import { deviceBox, frameMiddle, frameToPaper, isClosedGeom, isTurnedRectangle, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
 import { beginGroupTurn, endGroupTurn, setGroupTurn } from "./group-turn.ts";
 import { kitTurnOf } from "./handle-svg.ts";
 
@@ -37,7 +37,7 @@ import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
 import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, type Pin } from "./handle-kit.ts";
-import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin } from "./pin-state.ts";
+import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin, shapePin } from "./pin-state.ts";
 import { bindPinShow, holdPin } from "./pin-show.ts";
 import { PIN_MOVED_EVENT } from "./pin-pos.ts";
 import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from "./pin-drag.ts";
@@ -1207,7 +1207,7 @@ type EditDrag =
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame }
   | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
-  | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame }
+  | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame; shapeId?: string }
   | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
   | {
       /** A vertex grip, or a ghost grip that has just added one (draw.io). */
@@ -1260,6 +1260,7 @@ export function bindShapeEditing(input: {
   onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
   /** Save a lone Device's pin (Visio's LocPin), or null to put it back to its Block's. */
   onSetDevicePin?: (deviceId: string, pin: DevicePin | null) => void;
+  onSetShapePin?: (shapeId: string, pin: Pin | null) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   /** An arrow key with a pick: move every picked Shape and Device by this much. */
   onNudge?: (dxIn: number, dyIn: number) => void;
@@ -1781,8 +1782,9 @@ export function bindShapeEditing(input: {
       input.viewport.querySelectorAll(".kit-pin.is-dragging").forEach((node) => node.classList.remove("is-dragging"));
       paintGuides([]);
       if (state.moved) {
-        // A Device keeps its pin in the job, in one undo step; a pick keeps it on the desk.
+        // A Device or a lone Shape keeps its pin in the job, in one undo step; a pick keeps it on the desk.
         if (state.target.device) input.onSetDevicePin?.(state.target.device.id, devicePinAt(state.target, state.point));
+        else if (state.shapeId) input.onSetShapePin?.(state.shapeId, state.pin);
         else setPin(state.key, state.pin);
         // Repaint the handles round the same pick, with the pin in its new spot.
         input.onSelectItems?.(selected());
@@ -1994,9 +1996,9 @@ export function bindShapeEditing(input: {
         // The pin lives in the Shape's own turned frame, as Visio's LocPin does.
         const frame = shapeFrame(shape);
         const box = frame.box;
-        const pin = pinFor(key, box);
+        const pin = shapePin(shape);
         const target = pinTargetFor({ items: [{ kind: "shape", id: shape.id }], sheet: input.sheet, document: input.document, box, frame });
-        drag = { kind: "pin", key, box, press: point, moved: false, from: target.center, pin, target, point: target.center, frame };
+        drag = { kind: "pin", key, box, press: point, moved: false, from: target.center, pin, target, point: target.center, frame, shapeId: shape.id };
         pointerId = event.pointerId;
         attach();
         event.preventDefault();
@@ -2046,8 +2048,9 @@ export function bindShapeEditing(input: {
       // and a second double-click swaps back. One set at a time, so they never
       // fight for a press.
       const kind = shape?.geom.kind;
-      if (pressCount(event) >= 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "divider" && kind !== "matchline" && kind !== "dimension") {
-        toggleBoxMode(bodyId);
+      // Exactly the second press, as the browser's dblclick fires: a third press must not swap back.
+      if (pressCount(event) === 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "divider" && kind !== "matchline" && kind !== "dimension") {
+        toggleBoxMode(bodyId, isTurnedRectangle(shape));
         input.onSelectItems?.(selected());
         event.preventDefault();
         event.stopPropagation();
@@ -2129,7 +2132,7 @@ export function bindShapeEditing(input: {
     const frame = shapeFrame(shape);
     const box = frame.box;
     const key = pinKey([{ kind: "shape", id }]);
-    const pin = pinFor(key, box);
+    const pin = shapePin(shape);
     if (which === "mtr") {
       // Visio: the turn goes about the pin, which is the middle until he moves it.
       // It is measured from where the press landed, so the grab never jumps.

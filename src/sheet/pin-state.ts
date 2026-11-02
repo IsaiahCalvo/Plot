@@ -1,4 +1,4 @@
-import type { Box } from "../document/shapes.ts";
+import type { Box, Shape } from "../document/shapes.ts";
 import { CENTER_PIN, isCenterPin, pinFrom, type Pin } from "./handle-kit.ts";
 
 /**
@@ -94,6 +94,11 @@ export function resetPin(key: string): void {
 /** True once he has moved this pick's pin off the center. */
 export function hasMovedPin(key: string): boolean {
   return pins.has(key);
+}
+
+/** A lone Shape's pin is saved on it (Shape.pin, shares of its framed box), as a Device's is. */
+export function shapePin(shape: Shape): Pin {
+  return shape.pin ?? CENTER_PIN;
 }
 
 /** Test hook: forget every pin. */

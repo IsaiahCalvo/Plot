@@ -2,7 +2,7 @@ import type { Device, DevicePin } from "../document/device.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { frameMiddle, geomBox, rotateShapeAbout, shapeBox, shapeFrame, type Shape } from "../document/shapes.ts";
 import { devicePinInfo, paperToPin } from "./device-pin.ts";
-import { pinFor, pinKey, setPin } from "./pin-state.ts";
+import { shapePin } from "./pin-state.ts";
 import { pinFrom, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
@@ -52,7 +52,7 @@ export function shapePinPos(shape: Shape): string {
   // A turned Shape is read standing upright in its own frame (shapeFrame), where its pin's shares live.
   const upright = uprightShape(shape);
   const frame = shapeBox(upright);
-  const point = pinPoint(frame, pinFor(pinKey([{ kind: "shape", id: shape.id }]), frame));
+  const point = pinPoint(frame, shapePin(shape));
   const own = geomBox(upright.geom);
   return pinPosName({ fx: own.widthIn > 1e-9 ? (point.xIn - own.xIn) / own.widthIn : 0.5, fy: own.heightIn > 1e-9 ? (point.yIn - own.yIn) / own.heightIn : 0.5 });
 }
@@ -112,7 +112,7 @@ export const PIN_MOVED_EVENT = "plot:pin-moved";
  * (one undo step, as a drag of the pin is). A Shape's pin lives on the desk
  * (pin-state.ts), so it is set here and the desk repaints its handles.
  */
-export function pinPosEdit(input: { document: PlotDocument; sheetShapes: readonly Shape[]; field: { value: string; deviceId?: string | undefined; shapeId?: string | undefined } }): PlotAction | null {
+export function pinPosEdit(input: { document: PlotDocument; sheetId?: string | undefined; sheetShapes: readonly Shape[]; field: { value: string; deviceId?: string | undefined; shapeId?: string | undefined } }): PlotAction | null {
   const { field } = input;
   if (field.deviceId) {
     const device = input.document.devices.find((item) => item.id === field.deviceId);
@@ -121,9 +121,7 @@ export function pinPosEdit(input: { document: PlotDocument; sheetShapes: readonl
   }
   const shape = input.sheetShapes.find((item) => item.id === field.shapeId);
   const pos = PIN_POS.find((item) => item.name === field.value);
-  if (shape && pos) {
-    setPin(pinKey([{ kind: "shape", id: shape.id }]), shapePinAt(shape, pos));
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(PIN_MOVED_EVENT));
-  }
+  // A lone Shape's pin is saved on it (Shape.pin), one undo step, as a Device's is.
+  if (shape && pos && input.sheetId) return { type: "setShapePin", sheetId: input.sheetId, shapeId: shape.id, pin: shapePinAt(shape, pos) };
   return null;
 }

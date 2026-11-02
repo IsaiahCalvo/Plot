@@ -13,7 +13,7 @@ import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
-import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
@@ -408,6 +408,9 @@ const SHAPE_WORD: Record<string, string> = {
 function shapeWord(shape: Shape): string {
   if (shape.geom.kind === "polyline" && shape.geom.region === "hatch") {
     return "Hatch";
+  }
+  if (isTurnedRectangle(shape)) {
+    return "Rectangle";
   }
   if (shape.geom.kind === "polyline" && shape.geom.closed) {
     return "Polygon";
@@ -950,6 +953,7 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.ppPin !== undefined && panelPinHost) {
     const action = pinPosEdit({
       document: panelPinHost.document,
+      sheetId: panelPinHost.sheet?.id,
       sheetShapes: panelPinHost.sheet?.shapes ?? [],
       field: { value: field.value, deviceId: field.dataset.deviceId, shapeId: field.dataset.shapeIdEdit },
     });
