@@ -15,6 +15,7 @@
 //   Ctrl+Alt+V Paste Special: Column widths, Skip blanks, Transpose (Microsoft, "Paste options").
 //   Ctrl+G Go To Special: Blanks, Constants, Visible cells only; "No cells were found." (Microsoft,
 //     "Find and select cells that meet specific conditions").
+//   Custom Sort: Sort by, Then by, Add Level (Microsoft, "Sort data in a range or table").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
@@ -382,6 +383,24 @@ await cell(M, 1).click(); await settle(150);
 await page.mouse.click(700, 250); await settle(400);
 await page.keyboard.press("Control+0"); await settle(300);
 check("after a plan click Ctrl+0 leaves the columns be", await colShown(M), await colShown(M));
+
+// Custom Sort from the header menu: Sheet Z to A, then Tag Z to A.
+await fresh();
+await cell(X, 0).click(); await settle(150);
+await page.locator(`${G} thead td[data-x="2"]`).click({ button: "right" }); await settle(250);
+await page.locator(".canvas-menu .menu-item", { hasText: "Custom Sort" }).click(); await settle(250);
+check("Custom Sort opens the Sort box on the column it came from", (await page.locator('[data-sort-level="0"] [data-sort-col]').inputValue()) === "2");
+await page.locator('[data-sort-level="0"] [data-sort-dir]').selectOption("1");
+await page.locator("[data-sort-add]").click();
+await page.locator('[data-sort-level="1"] [data-sort-col]').selectOption("0");
+await page.locator('[data-sort-level="1"] [data-sort-dir]').selectOption("1");
+await page.locator("[data-sort-ok]").click(); await settle(500);
+const sorted = await Promise.all([0, 1, 2].map(async (y) => [await text(2, y), await text(0, y)]));
+const desc = sorted[0][0] === "B02" && sorted[0][1].localeCompare(sorted[1][1], undefined, { numeric: true }) > 0 && sorted[1][1].localeCompare(sorted[2][1], undefined, { numeric: true }) > 0;
+const arrow = await page.evaluate((G) => document.querySelector(`${G} thead td[data-x="2"]`).className, G);
+check("Sheet Z to A, then Tag Z to A; the arrow marks Sheet", desc && /arrow-/.test(arrow), [sorted, arrow]);
+const keysBack = await page.evaluate(() => document.activeElement?.tagName);
+check("the grid takes keys again after the Sort box", keysBack === "TEXTAREA", keysBack);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();
