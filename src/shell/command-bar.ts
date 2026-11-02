@@ -1,4 +1,5 @@
 import { commandPrompt, currentDrawSession, isDrawTool, type DeskTool } from "../sheet/draw-ui.ts";
+import { fromBase } from "../sheet/snap-override.ts";
 import { chromeState } from "./chrome-state.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { icon } from "./icons.ts";
@@ -164,7 +165,8 @@ export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: nu
   if (fields) {
     const number = root.querySelector("[data-command-number]");
     // On a tracking guide a length can be typed before the first point (direct distance entry).
-    fields.hidden = number ? pending < 2 : pending < 1 && along(lastTrack()) === null;
+    // After FROM's base point, the offset is typed here even before the first point.
+    fields.hidden = number ? pending < 2 : pending < 1 && along(lastTrack()) === null && fromBase() === null;
   }
   const label = root.querySelector("[data-command-number-label]");
   if (label) {

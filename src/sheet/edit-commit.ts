@@ -1,4 +1,5 @@
 import type { EditVerb } from "../document/edit-verbs.ts";
+import { fromBase } from "./snap-override.ts";
 import type { EditPicks } from "../document/edit-shared.ts";
 import {
   arrayPlacements,
@@ -13,7 +14,7 @@ import { deviceBox, geomBox } from "../document/shapes.ts";
 import { splitStretch, stretching } from "../document/edit-stretch.ts";
 import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/select.ts";
-import { parseTypedLength } from "./canvas-feedback.ts";
+import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import type { EditTool } from "./edit-spec.ts";
 import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
 import { typedOnGuide } from "./tracking-ui.ts";
@@ -61,6 +62,13 @@ function squareUp(deg: number): number {
 
 /** Where the second point lands: a typed distance and angle, else the cursor. */
 export function targetPoint(base: Point, cursor: Point | null, scale: number | null, aim: Point | null = cursor): Point | null {
+  // A typed point (x,y  @x,y  distance<angle) runs from the base point, as AutoCAD's Dynamic Input reads a second point.
+  if (/[,<@#]/.test(rawArg("distance"))) {
+    const typed = parseTypedPoint(rawArg("distance"), scale);
+    // After FROM, the offset runs from its base point instead.
+    const origin = fromBase() ?? base;
+    return typed?.kind === "relative" ? { xIn: origin.xIn + typed.dx, yIn: origin.yIn - typed.dy } : null;
+  }
   const typedDistance = parseTypedLength(rawArg("distance"), scale);
   const typedAngle = rawArg("angle") === "" ? null : Number(rawArg("angle"));
   // On a tracking guide, the distance runs along it (AutoCAD's direct distance entry).

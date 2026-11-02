@@ -106,6 +106,43 @@ await typeIn("#3,4");
 check("#3,4 places nothing and says to type from the last point", (await fresh(before)).length === 0 && /from the last one/.test(await hint()), await hint());
 await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(300);
 
+// 6. Move: base on the first Line's start, then @0,5: up half its length, exactly.
+const L1now = (await shapes()).find((x) => x.id === L1.id);
+const aScreen = { x: A.x, y: A.y };
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("m");
+await page.mouse.click(A.x + 30, A.y); await wait(250);
+await page.keyboard.press("Enter"); await wait(300);
+await page.mouse.move(aScreen.x + 2, aScreen.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(aScreen.x + 2, aScreen.y + 2); await wait(250);
+await typeIn("@0,5");
+await wait(300);
+const L1moved = (await shapes()).find((x) => x.id === L1.id);
+check("Move with @0,5 moves the Line straight up by half its length", L1moved && eq(L1moved.geom.a.xIn, L1now.geom.a.xIn) && eq(L1now.geom.a.yIn - L1moved.geom.a.yIn, len / 2), JSON.stringify(L1moved?.geom.a));
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(300);
+
+// 7. FROM at a Line's first point: base on the second Line's top end, offset @5,0.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.evaluate(() => { window.__toasts = []; });
+await typeCmd("from");
+const top = L2.geom.b;
+await page.mouse.move(A.x + 60, A.y + 200, { steps: 4 });
+const L2px = await page.evaluate(([id]) => { const el = document.querySelector(`[data-shape-id="${id}"]`); const r = el?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y } : null; }, [L2.id]);
+if (!L2px) { check("found the second Line on screen", false); }
+const at = L2px ?? { x: A.x + 60, y: A.y + 200 };
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+const fromSaid = await hint();
+await typeIn("@5,0");
+await page.mouse.click(A.x + 700, A.y + 380); await wait(300);
+await page.keyboard.press("Escape"); await wait(400);
+const [L6] = await fresh(before);
+check("FROM asks for a base point, then the offset", /Base point/.test(fromSaid) && /Offset/.test(fromSaid), fromSaid);
+check("the Line starts exactly 5 ft right of the base point", L6?.geom.kind === "line" && eq(L6.geom.a.xIn - top.xIn, len / 2) && eq(L6.geom.a.yIn, top.yIn), JSON.stringify(L6?.geom.a));
+await page.keyboard.press("Escape"); await wait(300);
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 console.log(failures === 0 ? "all passed" : `${failures} failed`);
 await browser.close();

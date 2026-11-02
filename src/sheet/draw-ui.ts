@@ -520,12 +520,23 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
  * with y up, from the last point: a two-point tool finishes there; a run (Polyline, Polygon, Wall,
  * Arc...) takes it as its next point and keeps going. "placed" when the run took it.
  */
-export function placeTypedPoint(dx: number, dy: number): DrawCommit | "placed" | null {
+export function placeTypedPoint(dx: number, dy: number, from: Point | null = null): DrawCommit | "placed" | null {
   const live = session;
   const last = live?.points[live.points.length - 1];
-  if (!live || !last) return null;
-  const next = { xIn: last.xIn + dx, yIn: last.yIn - dy };
-  if (samePoint(next, last, 1e-9)) return null;
+  const origin = from ?? last;
+  if (!live || !origin) return null;
+  const next = { xIn: origin.xIn + dx, yIn: origin.yIn - dy };
+  if (last && samePoint(next, last, 1e-9)) return null;
+  if (!last) {
+    // FROM placed the first point: a press tool waits for its second, as after a click.
+    if (isDragOutTool(live.tool) && neededPoints(live) === 2) {
+      live.points = [next];
+      live.cursor = next;
+      return "placed";
+    }
+    const first = addDrawPoint(next);
+    return first && first !== "pending" && first !== "close-polygon" ? first : "placed";
+  }
   if (neededPoints(live) === 2) {
     live.points = [live.points[0]!, next];
     live.cursor = next;

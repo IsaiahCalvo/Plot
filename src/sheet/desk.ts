@@ -46,6 +46,7 @@ import {
 import { pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
+import { takeFromBase } from "./snap-override.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
@@ -2788,13 +2789,15 @@ export function bindDesk(input: {
           editHost.peek()?.say(text, "error");
           if (hint) hint.textContent = text;
         };
+        // After FROM, the offset runs from its base point (snap-override.ts).
+        const fromAt = typed?.kind === "relative" ? takeFromBase() : null;
         if (typed?.kind === "absolute") {
           // Plot keeps no fixed origin to measure #x,y from.
           tell("Type a point from the last one: x,y or distance<angle");
           distance.select();
           return;
         }
-        const placed = typed ? placeTypedPoint(typed.dx, typed.dy) : null;
+        const placed = typed?.kind === "relative" ? placeTypedPoint(typed.dx, typed.dy, fromAt) : null;
         if (!placed) {
           tell(typed ? "That point is where the last one is" : "Type x,y or distance<angle, from the last point");
           distance.select();

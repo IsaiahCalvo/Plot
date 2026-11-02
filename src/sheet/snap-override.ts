@@ -21,6 +21,9 @@ export const SNAP_OVERRIDES: readonly { readonly kind: SnapOverride; readonly al
   { kind: "none", alias: "NON", label: "None" },
 ];
 
+/** AutoCAD's typed name for From. */
+export const FROM_POINT = { alias: "FROM", label: "From" } as const;
+
 /** AutoCAD's typed names for Mid Between 2 Points. */
 export const MID_BETWEEN = { alias: "M2P", alt: "MTP", label: "Mid Between 2 Points" } as const;
 
@@ -110,8 +113,60 @@ export function throughMid(point: Point): Point | null {
   return { xIn: (a.xIn + point.xIn) / 2, yIn: (a.yIn + point.yIn) / 2 };
 }
 
-/** The command ended or Escape: M2P and any single snap are dropped. */
+/**
+ * FROM (Autodesk Help, "FROM (Command Modifier)"): at a prompt for a point it "locates a point at an
+ * offset from a temporary reference point": "Base point:", then "<Offset>:", a relative coordinate or
+ * direct distance. "Entering an absolute coordinate, by keyboard or pointing device, cancels FROM."
+ */
+let from: { base: Point | null } | null = null;
+
+export function armFrom(): void {
+  if (!pointPromptActive()) {
+    tell("Object snaps work only while a command asks for a point");
+    return;
+  }
+  const edit = editSession();
+  // An edit command takes typed values only for its second point.
+  if (edit && edit.points.length === 0) {
+    tell("In this command, FROM works for the second point");
+    return;
+  }
+  from = { base: null };
+  tell("Base point");
+}
+
+/** FROM is armed and its base point not yet clicked. */
+export function fromWaiting(): boolean {
+  return from !== null && from.base === null;
+}
+
+/** FROM's base point, once clicked, while it waits for the offset. */
+export function fromBase(): Point | null {
+  return from?.base ?? null;
+}
+
+/** FROM's base, spent by the typed offset it measured from. */
+export function takeFromBase(): Point | null {
+  const base = from?.base ?? null;
+  if (base) from = null;
+  return base;
+}
+
+/** A clicked point: FROM's base while it waits for one (null, taken), else the click cancels FROM. */
+export function throughFrom(point: Point): Point | null {
+  if (!from) return point;
+  if (!from.base) {
+    from.base = point;
+    tell("Offset: type @x,y or distance<angle");
+    return null;
+  }
+  from = null;
+  return point;
+}
+
+/** The command ended or Escape: FROM, M2P and any single snap are dropped. */
 export function dropPointModifiers(): void {
+  from = null;
   mid = null;
   setSnapOverride(null);
 }

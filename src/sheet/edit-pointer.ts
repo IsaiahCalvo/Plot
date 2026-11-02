@@ -1,5 +1,5 @@
 import { picksOn } from "../document/edit-shared.ts";
-import { overrideRefuses, spendSnapOverride, throughMid } from "./snap-override.ts";
+import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughMid } from "./snap-override.ts";
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
@@ -7,7 +7,7 @@ import { canOffset } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { turnedMarquee } from "../document/select.ts";
-import { formatLength, parseTypedLength, px } from "./canvas-feedback.ts";
+import { formatLength, parseTypedLength, parseTypedPoint, px } from "./canvas-feedback.ts";
 import { lengthOf } from "../document/edit-lengthen.ts";
 import {
   currentItems, editDesk, finishPicking, paintPreview, repaint, say, scaleOf, send, sendVerb, setPicks, snapped, syncEditCommand, type EditDesk,
@@ -51,8 +51,14 @@ export function commitTyped(): boolean {
   if (base && TWO_POINT.includes(s.tool)) {
     // A pill he typed in but Plot cannot read keeps the command open and says so, never moves by 0.
     const distance = rawArg("distance");
-    const typedLength = distance === "" ? null : parseTypedLength(distance, scaleOf(d.sheet));
-    if (distance !== "" && (typedLength === null || !(typedLength > 0))) {
+    // A typed point (x,y  @x,y  distance<angle) from the base point; # asks for an absolute one, and Plot keeps no origin.
+    const point = /[,<@#]/.test(distance) ? parseTypedPoint(distance, scaleOf(d.sheet)) : null;
+    if (/[,<@#]/.test(distance) && point?.kind !== "relative") {
+      say(point ? "Type a point from the base point: x,y or distance<angle" : "Type x,y or distance<angle, from the base point", "error");
+      return true;
+    }
+    const typedLength = distance === "" || point ? null : parseTypedLength(distance, scaleOf(d.sheet));
+    if (distance !== "" && !point && (typedLength === null || !(typedLength > 0))) {
       say("Type a distance above 0, like 2 or 1/2", "error");
       return true;
     }
@@ -67,6 +73,8 @@ export function commitTyped(): boolean {
       say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
       return true;
     }
+    // FROM's offset was read into the plan: its base is spent.
+    takeFromBase();
     if (s.grip && (s.gripCopy || s.ctrl)) {
       gripCopy(s, plan, base, items);
       return true;
@@ -458,8 +466,9 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     const clicked = takesSnap ? snapped(raw, event.shiftKey) : raw;
     // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
     if (takesSnap && overrideRefuses(lastEditSnap())) return;
-    // M2P takes two clicks for one point: their midpoint.
-    const at = takesSnap ? throughMid(clicked) : clicked;
+    // FROM's base and M2P's first point are clicks that place nothing yet.
+    const via = takesSnap ? throughFrom(clicked) : clicked;
+    const at = via && takesSnap ? throughMid(via) : via;
     if (takesSnap) spendSnapOverride();
     if (!at) {
       repaint();
