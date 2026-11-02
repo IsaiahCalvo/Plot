@@ -162,6 +162,16 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       // A horn: filled yellow outside, plain inside.
       // The flare curves out from a wide neck, so it never reads as a camera's pointed cone.
       return `${shape(BLACK, "M10 16.5 C9.6 11.5 6.8 7.4 4 4.5 H20 C17.2 7.4 14.4 11.5 14 16.5 Z", exterior ? "#ffff00" : "#ffffff", 1.2)}${ring(pen("#000000", 1.2), 12, 18.4, 2.4, "#ffffff")}`;
+    // Intrusion alarm (Davion, 2026-11-02): alarm red, so it reads apart from access control's blue and green.
+    case "alarmPanel":
+      return labelBox(/^[A-Z]{2,4}$/.test(model) ? model : "BP", "#ff8080");
+    case "siren":
+      // The BZ32 is round: a red disc with a white flash.
+      return `${ring(pen("#7f0000", 1), 12, 12, 8, exterior ? "#ff0000" : "#ff6666")}${shape(pen("#ffffff", 0.5), "M13.4 6.6 L8.8 12.6 H11.8 L10.4 17.4 L15.2 11.2 H12.2 Z", "#ffffff")}`;
+    case "alarmContact":
+      return `${box(pen("#d62828", 1.1), 4.5, 8, 15, 8, "#ffffff")}${hatchRect(4.5, 8, 15, 8, 1.3, "#d62828", 0.35)}${letters(pen("#7f0000", 0.9), "A", 12, 12, 4.6, 0.9)}`;
+    case "alarmMotion":
+      return `${box(pen("#7f0000", 1.2), 4.5, 6, 15, 12.5, exterior ? "#ffffff" : "#ffd6d6")}${line(pen("#d62828", 1.2), "M4.5 6 L12 18.5 L19.5 6 M4.5 13 L12 18.5 L19.5 13")}`;
     default:
       // No EDC symbol: figures.ts uses the shared drawing, else the Line one.
       return null;

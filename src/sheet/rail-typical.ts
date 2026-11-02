@@ -30,6 +30,8 @@ const CATEGORY_KINDS: Readonly<Record<string, readonly TypicalKind[]>> = {
   "lens-ip": ["lens"],
   clocks: ["clock"],
   "clocks-ip": ["clock"],
+  intrusion: ["alarm"],
+  "intrusion-ip": ["alarm"],
   buttons: ["misc"],
   motions: ["misc"],
 };

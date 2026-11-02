@@ -47,6 +47,10 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   gateway: "gateway cellular lock gateway antenna",
   airSensor: "air quality vape sensor environmental",
   dataOutlet: "data outlet drop jack telecom network cat6 faceplate",
+  alarmPanel: "alarm panel intrusion burglar expander zone verkada bp52 be32 bp be",
+  siren: "siren strobe alarm sounder bell bz32 ss",
+  alarmContact: "alarm door contact position dpc intrusion magnetic reed gri",
+  alarmMotion: "alarm motion sensor pir intrusion burglar br11 ms",
 };
 
 export type SearchHit =

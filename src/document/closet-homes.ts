@@ -228,12 +228,13 @@ export function isHeadEnd(host: Pick<HomeHost, "stencil">, device: Device): bool
 }
 
 /** School-system gear that sits in the closet: the LENS head end and its expansions, the paging amplifier and adapter, the master clock. */
-export type SystemHead = "lens" | "amp" | "pa" | "mc";
+/** bp and be: the Verkada alarm panel and its expanders (Davion, 2026-11-02). */
+export type SystemHead = "lens" | "amp" | "pa" | "mc" | "bp" | "be";
 
 const HEAD_BLOCKS: Readonly<Record<string, SystemHead>> = {
-  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc",
+  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc", "block-bp": "bp", "block-be": "be",
 };
-const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc" };
+const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc", BP: "bp", BE: "be" };
 
 /** Which school-system head end a Device is, by its Block, else its tag prefix; null for field Devices. */
 export function systemHead(host: Pick<HomeHost, "stencil">, device: Device): SystemHead | null {

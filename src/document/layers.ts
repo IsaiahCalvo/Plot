@@ -30,6 +30,7 @@ export const LAYER_FURNITURE = "layer-furniture";
 export const LAYER_PAGING = "layer-paging";
 export const LAYER_LENS = "layer-lens";
 export const LAYER_CLOCKS = "layer-clocks";
+export const LAYER_INTRUSION = "layer-intrusion";
 export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
@@ -75,6 +76,8 @@ const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   "lens-ip": LAYER_LENS,
   clocks: LAYER_CLOCKS,
   "clocks-ip": LAYER_CLOCKS,
+  intrusion: LAYER_INTRUSION,
+  "intrusion-ip": LAYER_INTRUSION,
 };
 
 export function defaultLayers(): Layer[] {
@@ -90,6 +93,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_PAGING, name: "Paging" },
     { id: LAYER_LENS, name: "LENS" },
     { id: LAYER_CLOCKS, name: "Clocks" },
+    { id: LAYER_INTRUSION, name: "Intrusion" },
     { id: LAYER_FURNITURE, name: "Furniture" },
     { id: LAYER_NOTES, name: "Notes" },
     { id: LAYER_MARKERS, name: "Markers" },
@@ -122,6 +126,7 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_PAGING]: "#7c3aed",
   [LAYER_LENS]: "#dc2626",
   [LAYER_CLOCKS]: "#15803d",
+  [LAYER_INTRUSION]: "#b91c1c",
   [LAYER_NOTES]: "#4b5563",
   [LAYER_MARKERS]: "#dc2626",
   [LAYER_UNDERLAY]: "#7b8290",
