@@ -43,3 +43,28 @@ describe("Ctrl+Arrow over a filtered list (dataEdge)", () => {
     expect(shownRow(1, 1, 6, hidden)).toBe(1);
   });
 });
+
+import { meets, rulePasses } from "../src/sheet/schedule-grid-filter.ts";
+
+describe("Text Filters", () => {
+  it("checks each operator, ignoring case, with ? and * as wildcards", () => {
+    expect(meets("Lobby (1-01)", { op: "contains", text: "lob" })).toBe(true);
+    expect(meets("Lobby (1-01)", { op: "notContains", text: "lob" })).toBe(false);
+    expect(meets("Lobby (1-01)", { op: "begins", text: "Lob" })).toBe(true);
+    expect(meets("Lobby (1-01)", { op: "ends", text: "01)" })).toBe(true);
+    expect(meets("Lobby (1-01)", { op: "notEnds", text: "01)" })).toBe(false);
+    expect(meets("B02", { op: "equals", text: "b02" })).toBe(true);
+    expect(meets("B02", { op: "equals", text: "B0?" })).toBe(true);
+    expect(meets("B02", { op: "notEquals", text: "B01" })).toBe(true);
+    expect(meets("", { op: "notBegins", text: "B" })).toBe(true);
+  });
+
+  it("joins two conditions with And or Or", () => {
+    const first = { op: "begins" as const, text: "C" };
+    const second = { op: "contains" as const, text: "Room" };
+    expect(rulePasses({ first, join: "and", second }, "Copy Room")).toBe(true);
+    expect(rulePasses({ first, join: "and", second }, "Corridor")).toBe(false);
+    expect(rulePasses({ first, join: "or", second }, "Corridor")).toBe(true);
+    expect(rulePasses({ first, join: "and", second: null }, "Lobby")).toBe(false);
+  });
+});

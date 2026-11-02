@@ -21,7 +21,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
 import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
-import { filterEntries, filterWords, openFilterMenu, rowPasses } from "./schedule-grid-filter.ts";
+import { askCustomFilter, filterEntries, filterWords, isRule, openFilterMenu, rowPasses, rulePasses, type ColumnFilter } from "./schedule-grid-filter.ts";
 import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
 import { askSort } from "./schedule-grid-sort.ts";
 import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
@@ -87,7 +87,7 @@ type Live = {
   /** Excel's Filter is on: each header's arrow is a filter button (Ctrl+Shift+L). */
   filterOn: boolean;
   /** Each filtered column's values left checked (schedule-grid-filter.ts). */
-  filters: Map<number, Set<string>>;
+  filters: Map<number, ColumnFilter>;
   /** Rows a filter hides, by drawn row. */
   hidden: Set<number>;
   /** True right after a filter changes, while the status line gives the count (then Filter Mode). */
@@ -679,7 +679,10 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const reset: MenuLike[] = rowId && column && state.view.overridden?.has(`${rowId}:${column.key}`)
         ? [{ title: "Use Plot's port", onclick: () => live.handlers.onEdits(live.kind, [{ deviceId: rowId, key: column.key, value: "" }]) }, { type: "line", title: "" }]
         : [];
-      return openPlotMenu([...reset, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
+      // Excel's right-click Filter, "Filter by Selected Cell's Value".
+      const cellValue = String(state.sheet.getValueFromCoords(Number(x), Number(y)) ?? "");
+      const byValue: MenuLike[] = [{ title: "Filter by Selected Cell's Value", onclick: () => filterByValue(live, Number(x), cellValue) }, { type: "line", title: "" }];
+      return openPlotMenu([...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
       {
@@ -1475,6 +1478,33 @@ function visibleRuns(state: Live, boxes: readonly Box[]): Box[] {
   });
 }
 
+/** The list's ticks for a column's filter: a rule ticks the values it lets through. */
+function shownOf(filter: ColumnFilter | undefined, entries: readonly string[], blanks: boolean): ReadonlySet<string> | null {
+  if (!filter) return null;
+  if (!isRule(filter)) return filter;
+  return new Set([...entries, ...(blanks ? [""] : [])].filter((value) => rulePasses(filter, value)));
+}
+
+/** After a box over the grid: the engine takes this grid back, with its pick and the keys. */
+function backToGrid(state: Live, kept: Box | null): void {
+  if (!state.host.isConnected) return;
+  jspreadsheet.current = state.sheet;
+  if (!selectionOf(state) && kept) place(state, kept, null);
+  window.setTimeout(() => {
+    if (state.host.isConnected && selectionOf(state)) state.sink.focus({ preventScroll: true });
+  }, 0);
+}
+
+/** Right-click, Filter by Selected Cell's Value: Filter on, the column showing that value only. */
+function filterByValue(state: Live, x: number, value: string): void {
+  const kept = selectionOf(state);
+  if (!state.filterOn) setFilterOn(state, true);
+  state.filters.set(x, new Set([value.trim()]));
+  state.filterFresh = true;
+  refilter(state);
+  backToGrid(state, kept);
+}
+
 /** A header's filter button: Excel's list under it. */
 function openColumnFilter(state: Live, x: number, cell: HTMLElement): void {
   const column = state.view.columns[x];
@@ -1493,9 +1523,25 @@ function openColumnFilter(state: Live, x: number, cell: HTMLElement): void {
     title: column.title,
     entries,
     blanks,
-    shown: state.filters.get(x) ?? null,
+    shown: shownOf(state.filters.get(x), entries, blanks),
     at: { left: r.left, top: r.bottom + 2 },
     onSort: (dir) => state.sheet.orderBy(x, dir),
+    onTextFilter: (op) => {
+      const now = state.filters.get(x);
+      const rule = now && isRule(now) ? now : { first: { op: op ?? "equals", text: "" }, join: "and" as const, second: null };
+      askCustomFilter({
+        title: column.title,
+        rule: op && now && isRule(now) ? { ...rule, first: { ...rule.first, op } } : rule,
+        onOk: (next) => {
+          if (next) state.filters.set(x, next);
+          else state.filters.delete(x);
+          state.filterFresh = true;
+          refilter(state);
+          backToGrid(state, kept);
+        },
+        onCancel: () => backToGrid(state, kept),
+      });
+    },
     onApply: (shown) => {
       if (shown) state.filters.set(x, shown);
       else state.filters.delete(x);
