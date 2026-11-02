@@ -75,11 +75,14 @@ const SNAP_LEGEND: readonly (readonly [SnapKind, string])[] = [
   ["endpoint", "Endpoint"],
   ["midpoint", "Midpoint"],
   ["center", "Center"],
+  ["gcenter", "Geometric center"],
   ["intersection", "Intersection"],
   ["quadrant", "Quadrant"],
   ["perpendicular", "Perpendicular"],
   ["tangent", "Tangent"],
   ["nearest", "Nearest"],
+  ["extension", "Extension"],
+  ["parallel", "Parallel"],
 ];
 
 function legendGlyph(kind: SnapKind): string {
@@ -141,6 +144,7 @@ function snapHtml(): string {
         <div class="menu-rule"></div>
         <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Ortho holds lines and moves square; hold Shift to flip it.</p>
         <p class="menu-note">Rest on a snap point to track from it. On a guide, type a length.</p>
+        <p class="menu-note">Extension: rest on a line&#39;s end. Parallel: rest on a line after the first point.</p>
       </div>
     </span>`;
 }

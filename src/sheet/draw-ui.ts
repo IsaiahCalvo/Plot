@@ -1408,7 +1408,8 @@ export function resolveDrawPoint(input: {
       })
     : null;
   // Object snap tracking (F11) and polar tracking (F10), after the snaps: tracking-ui.ts.
-  noteSnap(snap, snapping && !matchPick);
+  const trackBase = segmentTool && !freeFirstEdge && !sliding ? from : null;
+  noteSnap(snap, snapping && !matchPick, { cursor: input.cursor, sheet: input.sheet, devices: input.devices, zoom: input.zoom, base: trackBase, deviceSnap });
   const guided =
     snap || matchPick || (ortho && axis)
       ? null
@@ -1418,7 +1419,7 @@ export function resolveDrawPoint(input: {
           devices: input.devices,
           zoom: input.zoom,
           // Polar guides run from the last point of a segment tool only, the way Shift's steps do.
-          base: segmentTool && !freeFirstEdge && !sliding ? from : null,
+          base: trackBase,
           axis,
           deviceSnap,
           snapOn: snapping,

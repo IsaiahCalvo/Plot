@@ -1,8 +1,9 @@
 import type { Device } from "../document/device.ts";
-import { distance, type Point } from "../document/geom.ts";
+import { distance, projectOnSegment, type Point } from "../document/geom.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isTextEntryTarget } from "../document/history.ts";
-import { apertureInches, cycleSnap, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
+import { apertureInches, cycleSnap, geometryForSnap, lineUnder, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
+import { isSnapKindOn } from "../document/snap-curves.ts";
 import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
 import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
 import { crossSvg, formatAngle, formatLength, px } from "./canvas-feedback.ts";
@@ -129,15 +130,25 @@ function watchPointer(): void {
  * The snap under the pointer this move (or none). Resting on one for the
  * dwell acquires it; a snap wins over tracking, so the last track is dropped.
  */
-export function noteSnap(hit: SnapHit | null, snapOn: boolean): void {
+/** Where the pointer is and what it places from, so resting on a line can take its angle (Parallel). */
+export type LineContext = { cursor: Point; sheet: Sheet; devices: readonly Device[]; zoom: number; base: Point | null; deviceSnap: DeviceSnap };
+
+export function noteSnap(hit: SnapHit | null, snapOn: boolean, ctx?: LineContext): void {
   shownSnap = snapOn ? hit : null;
   if (typeof window !== "undefined") {
     watchPointer();
     // tab-start.ts leaves Tab alone while it would step through snaps here.
     (window as unknown as Record<string, boolean>).__plotSnapTab = shownSnap !== null && snapChoices() > 1;
   }
-  const cand = objectTrack && snapOn && hit && hit.kind !== "nearest" ? { at: hit.point, kind: hit.kind } : null;
-  const pending = tracker.hover(cand, typeof performance !== "undefined" ? performance.now() : Date.now());
+  // F11 acquires any snap point; with F11 off, Extension still acquires the end of a line (AutoCAD's Extension snap).
+  const ext = isSnapKindOn("extension") && hit?.ext?.length ? hit.ext : undefined;
+  const cand = snapOn && hit && hit.kind !== "nearest" && (objectTrack || ext) ? { at: hit.point, kind: hit.kind, ...(ext ? { ext } : {}) } : null;
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  let pending = tracker.hover(cand, now);
+  // Parallel: rest on a line (not on a snap point) after the first point to take its angle.
+  const fixed = hit && hit.kind !== "nearest";
+  const line = ctx && snapOn && ctx.base && !fixed && isSnapKindOn("parallel") ? lineUnder(geometryForSnap({ sheet: ctx.sheet, devices: ctx.deviceSnap === "none" ? [] : ctx.devices }).segments, ctx.cursor, apertureInches(ctx.zoom)) : null;
+  pending = tracker.hoverLine(line ? { a: line.a, b: line.b, at: projectOnSegment(ctx!.cursor, line.a, line.b).point } : null, ctx?.base ?? null, now) || pending;
   if (hit) tracker.last = null;
   if (timer !== null) clearTimeout(timer);
   timer = null;
@@ -167,11 +178,13 @@ export function trackPoint(input: {
   /** The building axis polar angles start from, if the Sheet has one. */
   baseDeg?: number | null;
 }): Track | null {
-  if (!objectTrack && !polarTrack) {
+  const extension = input.snapOn && isSnapKindOn("extension");
+  const parallel = input.snapOn && isSnapKindOn("parallel");
+  if (!objectTrack && !polarTrack && !extension && !parallel) {
     tracker.last = null;
     return null;
   }
-  const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0 });
+  const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0, extension, parallel });
   // Built only when a guide is near enough to cross something.
   const objects = input.snapOn ? () => trackObjects(input) : undefined;
   const query = { cursor: input.cursor, aperture: apertureInches(input.zoom), tol: apertureInches(input.zoom, TRACK_TOL_PX), cfg, base: input.base, objects };
@@ -206,9 +219,12 @@ const NAMES: Readonly<Record<string, string>> = {
   perpendicular: "Perpendicular",
   quadrant: "Quadrant",
   tangent: "Tangent",
+  gcenter: "Geometric center",
 };
 
 function pathName(path: TrackPath): string {
+  if (path.kind === "extension") return "Extension";
+  if (path.kind === "parallel") return "Parallel";
   return path.kind === "polar" ? "Polar" : (NAMES[path.snap ?? ""] ?? "Point");
 }
 
@@ -238,6 +254,16 @@ export function trackingSvg(zoom: number, scale: number | null): string {
     const x = a.at.xIn * PX_PER_IN;
     const y = a.at.yIn * PX_PER_IN;
     parts.push(`<path class="track-acquired" stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
+  }
+  // The line Parallel took its angle from keeps a small "//" where the pointer rested, as AutoCAD marks it.
+  const par = tracker.parallel;
+  if (par) {
+    const x = par.at.xIn * PX_PER_IN;
+    const y = par.at.yIn * PX_PER_IN;
+    const along = { x: par.dir.xIn * px(5, zoom), y: par.dir.yIn * px(5, zoom) };
+    const side = { x: -par.dir.yIn * px(3, zoom), y: par.dir.xIn * px(3, zoom) };
+    const tick = (k: number): string => `M${n(x + side.x * k - along.x)} ${n(y + side.y * k - along.y)} L${n(x + side.x * k + along.x)} ${n(y + side.y * k + along.y)}`;
+    parts.push(`<path class="track-acquired" data-track-parallel stroke-width="${w}" d="${tick(-1)} ${tick(1)}" />`);
   }
   const track = tracker.last;
   if (track && track !== quiet) {

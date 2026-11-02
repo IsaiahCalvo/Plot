@@ -18,7 +18,11 @@ import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { curveSnapCandidates, deferredTangentAt, isSnapKindOn } from "./snap-curves.ts";
 
-export const SNAP_KINDS = ["endpoint", "midpoint", "center", "intersection", "quadrant", "perpendicular", "tangent", "nearest"] as const;
+/**
+ * AutoCAD's object snaps (Autodesk Help, "Object Snap Tab (Drafting Settings Dialog Box)"). Extension and
+ * Parallel are guides, not marks: snap-tracking.ts draws them from what the pointer rested on.
+ */
+export const SNAP_KINDS = ["endpoint", "midpoint", "center", "gcenter", "intersection", "quadrant", "perpendicular", "tangent", "nearest", "extension", "parallel"] as const;
 export type SnapKind = (typeof SNAP_KINDS)[number];
 
 export type SnapHit = {
@@ -27,7 +31,12 @@ export type SnapHit = {
   readonly distance: number;
   /** A deferred tangent (snap-curves.ts): the Circle the point slides on until the Line's other end is known. */
   readonly tangentTo?: { readonly cx: number; readonly cy: number; readonly r: number };
+  /** An Endpoint that ends a line: the ways its line runs on past it, for Extension. */
+  readonly ext?: readonly Point[];
 };
+
+/** The end of a line or open polyline, and the unit way the line would run on past it. */
+export type SnapEnd = { readonly at: Point; readonly dir: Point };
 
 export type SnapSegment = {
   readonly a: Point;
@@ -46,11 +55,14 @@ const PRIORITY: { readonly [Kind in SnapKind]: number } = {
   endpoint: 0,
   midpoint: 1,
   center: 2,
-  intersection: 3,
-  quadrant: 4,
-  perpendicular: 5,
-  tangent: 6,
-  nearest: 7,
+  gcenter: 3,
+  intersection: 4,
+  quadrant: 5,
+  perpendicular: 6,
+  tangent: 7,
+  nearest: 8,
+  extension: 9,
+  parallel: 10,
 };
 
 export function apertureInches(zoom: number, pixels = SNAP_APERTURE_PX): number {
@@ -74,12 +86,16 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
   endpoints: Point[];
   midpoints: Point[];
   centers: Point[];
+  gcenters: Point[];
+  ends: SnapEnd[];
   segments: SnapSegment[];
   circles: SnapCircle[];
 } {
   const endpoints: Point[] = [];
   const midpoints: Point[] = [];
   const centers: Point[] = [];
+  const gcenters: Point[] = [];
+  const ends: SnapEnd[] = [];
   const segments: SnapSegment[] = [];
   const circles: SnapCircle[] = [];
 
@@ -88,6 +104,9 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
       continue;
     }
     collectShape(shape, endpoints, midpoints, centers, segments, circles);
+    const gc = geometricCenter(shape);
+    if (gc) gcenters.push(gc);
+    ends.push(...lineEnds(shape));
   }
   for (const device of input.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
@@ -108,6 +127,8 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     endpoints: uniquePoints(endpoints),
     midpoints: uniquePoints(midpoints),
     centers: uniquePoints(centers),
+    gcenters: uniquePoints(gcenters),
+    ends,
     segments,
     circles,
   };
@@ -158,6 +179,73 @@ function collectShape(
       yIn: (geom.a.yIn + geom.b.yIn) / 2,
     });
   }
+}
+
+/** The centroid of a closed region's area (shoelace); null when it has none. */
+export function ringCentroid(ring: readonly Point[]): Point | null {
+  let area = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    const cross = a.xIn * b.yIn - b.xIn * a.yIn;
+    area += cross;
+    cx += (a.xIn + b.xIn) * cross;
+    cy += (a.yIn + b.yIn) * cross;
+  }
+  if (Math.abs(area) < 1e-12) return null;
+  return { xIn: cx / (3 * area), yIn: cy / (3 * area) };
+}
+
+/**
+ * Geometric Center: "Snaps to the centroid of any closed polylines and splines" (Autodesk Help).
+ * Plot's closed outlines are closed Polylines, closed Splines (curves that end where they start)
+ * and Revision clouds (AutoCAD's are polylines). A Rectangle keeps its own Center mark.
+ */
+export function geometricCenter(shape: Shape): Point | null {
+  const geom = shape.geom;
+  if (geom.kind === "polyline" && geom.closed && geom.region !== "hatch" && geom.points.length >= 3) return ringCentroid(geom.points);
+  if (geom.kind === "curve" && geom.cubics.length > 0 && distance(geom.cubics[0]!.p0, geom.cubics.at(-1)!.p1) < 1e-6) {
+    return ringCentroid(geomSegments(geom).map(([a]) => a));
+  }
+  if (geom.kind === "cloud") return ringCentroid(geomSegments(geom).map(([a]) => a));
+  return null;
+}
+
+/**
+ * Extension: "a temporary extension line ... when you pass the cursor over the endpoint of objects"
+ * (Autodesk Help). Plot runs it from the ends of Lines, Walls and open Polylines; an Arc's
+ * extension arc is left out, as Plot's guides are straight.
+ */
+export function lineEnds(shape: Shape): SnapEnd[] {
+  const geom = shape.geom;
+  let first: [Point, Point] | null = null;
+  let last: [Point, Point] | null = null;
+  if (geom.kind === "line" || geom.kind === "arrow" || geom.kind === "wall" || geom.kind === "divider" || geom.kind === "matchline" || (geom.kind === "polyline" && !geom.closed && geom.region !== "hatch")) {
+    const segs = geomSegments(geom);
+    first = segs[0] ?? null;
+    last = segs.at(-1) ?? null;
+  }
+  const out: SnapEnd[] = [];
+  const away = (from: Point, to: Point): void => {
+    const len = distance(from, to);
+    if (len > 1e-9) out.push({ at: to, dir: { xIn: (to.xIn - from.xIn) / len, yIn: (to.yIn - from.yIn) / len } });
+  };
+  if (first) away(first[1], first[0]);
+  if (last) away(last[0], last[1]);
+  return out;
+}
+
+/** The drawn line under the pointer, for Parallel to take its angle from. */
+export function lineUnder(segments: readonly SnapSegment[], cursor: Point, aperture: number): SnapSegment | null {
+  let best: { seg: SnapSegment; d: number } | null = null;
+  for (const seg of segments) {
+    if (distance(seg.a, seg.b) < 1e-9) continue;
+    const d = distance(cursor, projectOnSegment(cursor, seg.a, seg.b).point);
+    if (d <= aperture && (!best || d < best.d)) best = { seg, d };
+  }
+  return best?.seg ?? null;
 }
 
 /**
@@ -277,6 +365,9 @@ function snapHits(
   for (const point of geom.centers) {
     consider("center", point);
   }
+  for (const point of geom.gcenters) {
+    consider("gcenter", point);
+  }
 
   for (let i = 0; i < geom.segments.length; i += 1) {
     const left = geom.segments[i];
@@ -331,6 +422,13 @@ function snapHits(
   }
 
   hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
+  // An Endpoint that ends a line carries the ways it runs on, so resting there starts an Extension.
+  for (let i = 0; i < hits.length; i += 1) {
+    const hit = hits[i]!;
+    if (hit.kind !== "endpoint") continue;
+    const ext = geom.ends.filter((end) => distance(end.at, hit.point) < 1e-6).map((end) => end.dir);
+    if (ext.length > 0) hits[i] = { ...hit, ext };
+  }
   // A deferred tangent outranks only Nearest, as AutoCAD's does.
   if (deferred) {
     const at = hits.findIndex((hit) => hit.kind === "nearest");
