@@ -74,6 +74,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // MS130 face, so the bar draws the MS120-48FP and MS120-24P faces: the same 1U 48 (or 24) RJ45 plus 4 SFP layout.
   SW48M: rackItem("SW48M", "networkSwitch", "PoE Switch, 48P", "Cisco Meraki", "MS130 48-Port PoE+ 4SFP 740W Cloud Managed Switch", "MS130-48P", 1, { amps: 6.7, art: "vendor:meraki/MS120-48FP:front" }),
   SW24M: rackItem("SW24M", "networkSwitch", "PoE Switch, 24P", "Cisco Meraki", "MS130 24-Port PoE+ 4SFP 370W Cloud Managed Switch", "MS130-24P", 1, { amps: 3.4, art: "vendor:meraki/MS120-24P:front" }),
+  // Ubiquiti UniFi, a common pick on Verkada jobs (Davion's IDF: three of them). USW-Pro-48-PoE data sheet:
+  // 442.4 x 399.6 x 43.7 mm (17.4 x 15.7 x 1.7 in), 60 W plus 600 W PoE, 660 W max, 5.5 A at 120 VAC.
+  SW48U: rackItem("SW48U", "networkSwitch", "PoE Switch, 48P", "Ubiquiti", "UniFi Pro 48 PoE Layer 3 Switch, 600W PoE, 4SFP+", "USW-Pro-48-PoE", 1, { amps: 5.5 }),
   HCM: rackItem("HCM", "cableManager", "Cable Manager", "Panduit", "2RU Horizontal Cable Manager", "NM2", 2, { art: "vendor:panduit/NM2:front" }),
   FE: rackItem("FE", "fiberEnclosure", "Fiber Enclosure", "Leviton", "Opt-X UHDX 1RU Fiber Enclosure", "5R1UD-S12", 1, { art: "vendor:leviton/5R1UD-S12:front" }),
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),

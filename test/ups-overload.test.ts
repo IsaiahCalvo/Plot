@@ -17,3 +17,13 @@ describe("a UPS carrying more than it gives", () => {
     expect(upsOverload("IDF", [item("networkSwitch", "x", 50)])).toBeNull();
   });
 });
+
+describe("the Ubiquiti 48-port PoE switch is in the catalog", () => {
+  it("adds by id or part number, swaps for a switch, and draws 5.5 A", async () => {
+    const { findGear, swapsFor, addableGear } = await import("../src/document/wall-fields/catalog.ts");
+    expect(findGear("usw-pro-48-poe")?.id).toBe("SW48U");
+    expect(findGear("SW48U")?.amps).toBe(5.5);
+    expect(swapsFor("networkSwitch").map((eq) => eq.id)).toContain("SW48U");
+    expect(addableGear().map((eq) => eq.id)).toContain("SW48U");
+  });
+});
