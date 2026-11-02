@@ -15,7 +15,7 @@ import { planFor, targetPoint } from "./edit-commit.ts";
 import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay } from "./edit-preview.ts";
 import { anyLocked, editableItems } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
-import { editSession, endEdit, promptNow, startEdit } from "./edit-state.ts";
+import { editSession, endEdit, GRIP_MODES, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
 
 /**
  * The edit command flow, Rayon's way (live study section 7): select then
@@ -187,7 +187,12 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
   if (!current || current.tool !== tool || current.sheetId !== next.sheet.id) {
     const needsPick = (PICK_TOOLS as readonly string[]).includes(tool);
     const preselected = currentItems().length > 0;
-    startEdit(tool as EditTool, next.sheet.id, needsPick && !preselected);
+    const s0 = startEdit(tool as EditTool, next.sheet.id, needsPick && !preselected);
+    if (gripStart) {
+      takeGrip(s0);
+      repaint();
+      return;
+    }
     if (preselected && anyLocked(next.document, next.sheet, currentItems())) {
       queueMicrotask(() => say("Part of the pick is on a locked Layer. Unlock it first.", "error"));
     }
@@ -203,6 +208,59 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
     }
   }
   repaint();
+}
+
+/** A grip handed to the edit command (startGripModes), picked up by the next session start. */
+let gripStart: { base: Point; items: readonly PickItem[]; held: { x: number; y: number } | null } | null = null;
+/** Half the side of the window round a grip in Stretch: catches the grip's own point and any on it. */
+const GRIP_REACH_IN = 0.02;
+
+/**
+ * AutoCAD's grip modes (Autodesk, "To Edit Objects Using Grips"): from a
+ * grip, Space cycles Stretch, Move, Rotate, Scale and Mirror, each about the
+ * grip. Each mode is the matching edit command with the grip as its base
+ * point; Stretch is Stretch with a small window round the grip, so the grip
+ * and any point on it move, as AutoCAD moves every grip under the hot one.
+ */
+export function startGripModes(base: Point, items: readonly PickItem[], mode: GripMode = "move", held: { x: number; y: number } | null = pointerNow): void {
+  gripStart = { base, items, held };
+  setPicks(items);
+  armTool.peek()?.(mode);
+  const s = editSession();
+  // The tool was already armed (no paint): take the grip here.
+  if (gripStart && s && s.tool === mode) takeGrip(s);
+}
+
+function takeGrip(s: EditSession): void {
+  const start = gripStart;
+  if (!start) return;
+  gripStart = null;
+  s.picking = false;
+  s.points = [start.base];
+  s.cursor = start.base;
+  s.grip = true;
+  s.gripHeld = start.held;
+  s.active = s.tool === "rotate" ? "angle" : s.tool === "scale" ? "factor" : s.tool === "mirror" ? null : "distance";
+  if (s.tool === "stretch") {
+    const r = GRIP_REACH_IN, { xIn: x, yIn: y } = start.base;
+    s.window = [{ xIn: x - r, yIn: y - r }, { xIn: x + r, yIn: y - r }, { xIn: x + r, yIn: y + r }, { xIn: x - r, yIn: y + r }];
+    s.whole = [];
+  }
+}
+
+/** Space on a grip's command: the next mode, from the same grip and pick. */
+export function nextGripMode(): boolean {
+  const s = editSession();
+  if (!s?.grip || !s.points[0]) return false;
+  const at = GRIP_MODES.indexOf(s.tool as GripMode);
+  const next = GRIP_MODES[(at + 1) % GRIP_MODES.length]!;
+  startGripModes(s.points[0], currentItems(), next, s.gripHeld ?? null);
+  return true;
+}
+
+let pointerNow: { x: number; y: number } | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("pointermove", (event) => { pointerNow = event.buttons ? { x: event.clientX, y: event.clientY } : null; }, { capture: true, passive: true });
 }
 
 export function setPicks(items: readonly PickItem[]): void {

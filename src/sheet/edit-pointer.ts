@@ -246,6 +246,16 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
   }, true);
   vp.addEventListener("pointerup", (event) => {
     const s = editSession();
+    if (s?.gripHeld && !press) {
+      // Still holding the grip's button from the drag: a release away from where Space was pressed places it.
+      const held = s.gripHeld;
+      s.gripHeld = null;
+      if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_PX && TWO_POINT.includes(s.tool)) {
+        event.stopImmediatePropagation();
+        pointTool(input, snapped(input.pointFromEvent(event), event.shiftKey));
+      }
+      return;
+    }
     if (!s || !press) return;
     event.stopImmediatePropagation();
     const start = press;

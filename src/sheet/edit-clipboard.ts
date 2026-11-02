@@ -143,3 +143,10 @@ export function zoomToSelection(): void {
   });
   say("Zoomed to the selection");
 }
+
+/** AutoCAD's ZOOM Previous: the view before the last one (desk.ts keeps ten per Sheet and per Viewport). */
+export function zoomPrevious(): void {
+  const api = cameraApi.peek();
+  if (!api?.previous) return;
+  if (!api.previous()) say("No previous view");
+}

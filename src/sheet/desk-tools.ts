@@ -47,6 +47,7 @@ import { gripIndex, type HandleId } from "./handles.ts";
 import { pressCount } from "./press-count.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
+import { startGripModes } from "./edit-command.ts";
 import { holdBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
 import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
@@ -1871,6 +1872,19 @@ export function bindShapeEditing(input: {
     copying = null;
   };
 
+  /** The grip a Stretch-type drag holds, where it was: a corner, an end or a vertex. Null for the rest. */
+  const gripBase = (state: NonNullable<typeof drag>): ScalePoint | null => {
+    if (state.kind === "vertex") return state.inserted || state.pending ? null : { xIn: state.press.xIn + state.grab.xIn, yIn: state.press.yIn + state.grab.yIn };
+    if (state.kind === "endpoint") return { xIn: state.press.xIn + state.grab.xIn, yIn: state.press.yIn + state.grab.yIn };
+    if (state.kind === "resize" && !state.frame.deg && ["tl", "tr", "br", "bl"].includes(state.handle)) {
+      // The handles sit on the padded box; the corner itself is the pad in from there.
+      const corner = { xIn: state.press.xIn + state.grab.xIn, yIn: state.press.yIn + state.grab.yIn };
+      const sx = state.handle === "tl" || state.handle === "bl" ? 1 : -1, sy = state.handle === "tl" || state.handle === "tr" ? 1 : -1;
+      return { xIn: corner.xIn + sx * state.pad.x, yIn: corner.yIn + sy * state.pad.y };
+    }
+    return null;
+  };
+
   const abandon = (): void => {
     endCopyWatch();
     if (drag?.kind === "marquee") {
@@ -2163,6 +2177,19 @@ export function bindShapeEditing(input: {
     if (event.key === "Escape" && drag) {
       event.preventDefault();
       abandon();
+      return;
+    }
+    // AutoCAD's grip modes: Space on a grip in Stretch goes on to Move, then Rotate, Scale and
+    // Mirror, about that grip (Autodesk, "To Edit Objects Using Grips"). The stretch so far is
+    // put back and the edit command carries on from the grip (edit-command.ts startGripModes).
+    const grip = event.key === " " && !event.repeat && drag ? gripBase(drag) : null;
+    if (grip && drag && "id" in drag) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const id = drag.id;
+      const items = selected().some((item) => item.kind === "shape" && item.id === id) ? selected() : [{ kind: "shape" as const, id }];
+      abandon();
+      startGripModes(grip, items);
       return;
     }
     // Rayon, draw.io, Visio: with a pick, the arrows nudge it (Shift for a

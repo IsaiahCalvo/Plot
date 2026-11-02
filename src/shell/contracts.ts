@@ -100,6 +100,8 @@ export type CameraApi = {
   ready?(): boolean;
   /** Put the paper's top left at a client point at a zoom (a split pane handing its view to the desk). */
   placePaper?(at: { zoom: number; left: number; top: number }): void;
+  /** AutoCAD's ZOOM Previous: back to the view before the last one, up to 10. False when there is none. */
+  previous?(): boolean;
 };
 
 export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");

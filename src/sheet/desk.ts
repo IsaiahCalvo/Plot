@@ -181,6 +181,46 @@ const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
 /** The main view's camera, kept while an added view is live. */
 const mainCams = new Map<string, ViewportCam>();
+
+/**
+ * AutoCAD's ZOOM Previous ("Zooms to display the previous view. You can
+ * restore up to 10 previous views", Autodesk ZOOM help): the views he settled
+ * on, per Sheet, kept apart for the paper and for work inside the Viewport,
+ * as each AutoCAD viewport keeps its own. A view counts once it has rested
+ * for a moment, so one wheel spin is one view, not forty.
+ */
+type ViewMark = { readonly vp?: ViewportCam; readonly sheet?: { zoom: number; scrollLeft: number; scrollTop: number } };
+const VIEW_KEEP = 10;
+const VIEW_REST_MS = 450;
+const viewBack = new Map<string, ViewMark[]>();
+const viewNow = new Map<string, ViewMark>();
+let viewRest: { key: string; mark: ViewMark; timer: number } | null = null;
+let viewRestoring = false;
+const sameView = (a: ViewMark, b: ViewMark): boolean =>
+  a.vp && b.vp ? a.vp.zoom === b.vp.zoom && a.vp.xIn === b.vp.xIn && a.vp.yIn === b.vp.yIn && (a.vp.rotationDeg ?? 0) === (b.vp.rotationDeg ?? 0)
+    : a.sheet && b.sheet ? Math.abs(a.sheet.zoom - b.sheet.zoom) < 1e-9 && Math.abs(a.sheet.scrollLeft - b.sheet.scrollLeft) < 1 && Math.abs(a.sheet.scrollTop - b.sheet.scrollTop) < 1
+      : false;
+function settleView(): void {
+  if (!viewRest) return;
+  const { key, mark, timer } = viewRest;
+  window.clearTimeout(timer);
+  viewRest = null;
+  const was = viewNow.get(key);
+  viewNow.set(key, mark);
+  if (!was || sameView(was, mark) || viewRestoring) return;
+  const back = [...(viewBack.get(key) ?? []), was].slice(-VIEW_KEEP);
+  viewBack.set(key, back);
+}
+function noteView(key: string, mark: ViewMark): void {
+  if (viewRest && viewRest.key !== key) settleView();
+  if (!viewNow.has(key) && !viewRest) {
+    // The first view of this Sheet is where Previous ends.
+    viewNow.set(key, mark);
+    return;
+  }
+  if (viewRest) window.clearTimeout(viewRest.timer);
+  viewRest = { key, mark, timer: window.setTimeout(settleView, VIEW_REST_MS) };
+}
 /** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
 const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
 /**
@@ -1148,8 +1188,12 @@ export function bindDesk(input: {
     const box = desk.getBoundingClientRect();
     return { left: box.left, right: box.right, height: desk.clientHeight, windowHeight: window.innerHeight };
   };
+  const viewKey = (): string => `${sheet.id}|${input.focus === "viewport" ? "viewport" : "paper"}`;
   const publish = (): void => {
     noteCenter();
+    if (started && desk.isConnected && input.focus !== "titleBlock") {
+      noteView(viewKey(), input.focus === "viewport" ? { vp: vpCam } : { sheet: { zoom: camera.zoom, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop } });
+    }
     cameraStore.set({
       // An added view reads 100% at its printed framing, not its k (docs/ui/viewports/DESIGN.md, Polish).
       zoom: input.focus === "viewport" ? vpCam.zoom / viewportZoomBase() : camera.zoom,
@@ -1689,6 +1733,30 @@ export function bindDesk(input: {
       }
     },
     reveal,
+    previous() {
+      settleView();
+      const key = viewKey();
+      const back = viewBack.get(key) ?? [];
+      const mark = back.at(-1);
+      if (!mark) return false;
+      viewBack.set(key, back.slice(0, -1));
+      viewRestoring = true;
+      try {
+        if (mark.vp && input.focus === "viewport") {
+          vpCam = mark.vp;
+          applyViewportWorld();
+          publish();
+        } else if (mark.sheet && input.focus !== "viewport") {
+          sizePaper(mark.sheet.zoom);
+          camera = { zoom: mark.sheet.zoom, scrollLeft: mark.sheet.scrollLeft, scrollTop: mark.sheet.scrollTop, fitted: false };
+          applyCamera();
+        }
+        settleView();
+      } finally {
+        viewRestoring = false;
+      }
+      return true;
+    },
   };
   cameraApi.provide(api);
   showScrollbars.provide(flash);

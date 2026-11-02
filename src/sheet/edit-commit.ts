@@ -117,7 +117,8 @@ export function planFor(input: {
   const dy = to.yIn - base.yIn;
   if (tool === "mirror") {
     if (Math.hypot(dx, dy) < 1e-3) return null;
-    const copy = modeOf("mirror") !== "move";
+    // Mirror from a grip leaves no original behind, as AutoCAD's grip Mirror does unless Ctrl copies.
+    const copy = editSession()?.grip ? false : modeOf("mirror") !== "move";
     return { placements: [reflection(base, to)], verb: { verb: "mirror", items, a: base, b: to, copy } };
   }
   if (tool === "array") {
