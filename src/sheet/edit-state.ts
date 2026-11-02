@@ -31,6 +31,10 @@ export type EditSession = {
   window?: Point[];
   /** Stretch: what he clicked on its own, which moves whole (AutoCAD: "selected individually"). */
   whole?: PickItem[];
+  /** "Select objects": letters typed toward an option (F, WP, CP, ALL), until Enter (select-options.ts). */
+  opt?: string;
+  /** "Select objects": a Fence, WPolygon or CPolygon being clicked (select-options.ts). */
+  lasso?: { kind: "fence" | "wp" | "cp"; points: Point[] };
   /** Break with two points: F was pressed, so the next click is a new first point (AutoCAD's First point option). */
   refirst?: boolean;
   /** AutoCAD's grip modes: this command came from a grip, so Space goes on to the next mode. */
@@ -123,8 +127,23 @@ export function setArg(key: ArgKey, value: string): void {
   }
 }
 
+/** "Select objects" while a Fence or polygon is clicked, or an option is being typed (select-options.ts). */
+function selectOptionPrompt(s: EditSession): string | null {
+  if (s.lasso) {
+    const n = s.lasso.points.length;
+    if (s.lasso.kind === "fence") return n < 1 ? "Fence · click the first point" : "Fence · click the next point, Enter picks what it crosses";
+    const name = s.lasso.kind === "wp" ? "Window polygon" : "Crossing polygon";
+    const what = s.lasso.kind === "wp" ? "fully inside" : "inside or crossing";
+    return n < 1 ? `${name} · click the first corner` : `${name} · click the next corner, Enter picks what is ${what}`;
+  }
+  if (s.opt) return `Select objects: ${s.opt.toUpperCase()} · Enter to use it`;
+  return null;
+}
+
 export function promptNow(picked: number): string {
   if (!session) return "";
+  const option = session.picking ? selectOptionPrompt(session) : null;
+  if (option) return option;
   if ((session.tool === "fillet" || session.tool === "chamfer") && modes.corners === "polyline") {
     return session.tool === "fillet" ? "Pick a Polyline to round all its corners" : "Pick a Polyline to cut all its corners";
   }

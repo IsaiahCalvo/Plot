@@ -18,6 +18,7 @@ import { isEditTool, type EditTool } from "./edit-spec.ts";
 import { paintMinimap } from "./minimap.ts";
 import { paintSelectionBar } from "./selection-bar.ts";
 import { editSession, endEdit, modeOf, numberArg, rawArg, type EditSession } from "./edit-state.ts";
+import { lassoClick } from "./select-options.ts";
 import { armTool, cameraApi } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
 
@@ -440,6 +441,10 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       }
       return;
     }
+    if (s.picking && s.lasso) {
+      lassoClick(raw);
+      return;
+    }
     if (s.picking) {
       press = { x: event.clientX, y: event.clientY, at: raw };
       vp.setPointerCapture?.(event.pointerId);
@@ -463,6 +468,11 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
         s.cursor = raw;
         paintPreview();
       }
+      return;
+    }
+    if (s.picking && s.lasso) {
+      s.cursor = raw;
+      paintPreview();
       return;
     }
     if (press) {
