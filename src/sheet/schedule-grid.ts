@@ -88,6 +88,8 @@ type Live = {
   filterOn: boolean;
   /** Each filtered column's values left checked (schedule-grid-filter.ts). */
   filters: Map<number, ColumnFilter>;
+  /** The rows the last filter run left out, by row id: an edit since does not hide or show a row until Reapply. */
+  filteredOut: Set<string>;
   /** Rows a filter hides, by drawn row. */
   hidden: Set<number>;
   /** True right after a filter changes, while the status line gives the count (then Filter Mode). */
@@ -640,7 +642,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state && role === "header") {
         const target = state;
         const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
-        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: keyText("grid-filter"), onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { title: "Custom Sort...", onclick: () => openSortBox(target, Number(x)) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
+        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: keyText("grid-filter"), onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { title: "Reapply", shortcut: keyText("grid-reapply"), disabled: target.filters.size === 0, onclick: () => { target.filterFresh = true; refilter(target); } } as MenuLike, { title: "Custom Sort...", onclick: () => openSortBox(target, Number(x)) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
           kind: target.kind,
           column: target.view.columns[Number(x)],
           onHide: (key) => {
@@ -816,7 +818,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -1165,20 +1167,31 @@ function onFillCtrl(event: KeyboardEvent | MouseEvent): void {
 
 /**
  * Hides the rows a filter leaves out and marks the headers, the row numbers
- * and the status line (schedule-grid-filter.ts). Run on every row mark, so a
- * repaint or an edit that changes a value keeps the list filtered.
+ * and the status line (schedule-grid-filter.ts). `run` tests every row (a
+ * filter applied, or Reapply); a repaint keeps the rows the last run left out,
+ * so a row he edits stays in view until Reapply, as in Excel (Microsoft,
+ * "Reapply a filter and sort, or clear a filter": Ctrl+Alt+L, Reapply).
  */
-function applyFilter(state: Live, rows: readonly HTMLElement[]): void {
+function applyFilter(state: Live, rows: readonly HTMLElement[], run = false): void {
   state.host.classList.toggle("is-filter-on", state.filterOn);
   state.host.classList.toggle("is-filtered-list", state.filters.size > 0);
   state.host.querySelectorAll<HTMLElement>("thead td[data-x]").forEach((cell) => {
     cell.classList.toggle("is-filtered", state.filters.has(Number(cell.dataset.x)));
   });
+  if (run) {
+    state.filteredOut = new Set();
+    if (state.filters.size > 0) {
+      for (let y = 0; y < state.ids.length; y += 1) {
+        const id = state.ids[y];
+        if (id !== undefined && !rowPasses(state.filters, (x) => String(state.sheet.getValueFromCoords(x, y) ?? ""))) state.filteredOut.add(id);
+      }
+    }
+  }
   const hidden = new Set<number>();
   if (state.filters.size > 0) {
-    for (let y = 0; y < state.ids.length; y += 1) {
-      if (!rowPasses(state.filters, (x) => String(state.sheet.getValueFromCoords(x, y) ?? ""))) hidden.add(y);
-    }
+    state.ids.forEach((id, y) => {
+      if (state.filteredOut.has(id)) hidden.add(y);
+    });
   }
   rows.forEach((row, y) => {
     const want = hidden.has(y) ? "none" : "";
@@ -1197,7 +1210,7 @@ function applyFilter(state: Live, rows: readonly HTMLElement[]): void {
 
 function refilter(state: Live): void {
   const body = state.host.querySelector("tbody");
-  if (body) applyFilter(state, [...body.children] as HTMLElement[]);
+  if (body) applyFilter(state, [...body.children] as HTMLElement[], true);
   paintSummary(state);
 }
 
@@ -1658,6 +1671,12 @@ function onExcelKey(event: KeyboardEvent): void {
   if (state && state.host.isConnected && matchesShortcut(event, "grid-paste-special") && !editorOf(state) && window.document.activeElement === state.sink) {
     stopKey(event);
     pasteSpecial(state);
+    return;
+  }
+  if (state && state.host.isConnected && matchesShortcut(event, "grid-reapply") && state.filters.size > 0 && !editorOf(state)) {
+    stopKey(event);
+    state.filterFresh = true;
+    refilter(state);
     return;
   }
   if (state && state.host.isConnected && matchesShortcut(event, "grid-visible-cells") && !editorOf(state) && window.document.activeElement === state.sink) {

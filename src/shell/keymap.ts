@@ -91,6 +91,8 @@ export const KEYMAP = {
   // Excel's Go To (Special) and Alt+; Select visible cells only, in a schedule.
   "grid-go-to": { label: "Go To Special", keys: ["Control+g"], also: ["F5"] },
   "grid-visible-cells": { label: "Select visible cells only", keys: ["Alt+Semicolon"] },
+  // Excel's Reapply: the filter tests every row again.
+  "grid-reapply": { label: "Reapply the filter", keys: ["Control+Alt+KeyL"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },

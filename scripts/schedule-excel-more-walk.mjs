@@ -17,6 +17,7 @@
 //     "Find and select cells that meet specific conditions").
 //   Custom Sort: Sort by, Then by, Add Level (Microsoft, "Sort data in a range or table").
 //   Text Filters, Custom AutoFilter, Filter by Selected Cell's Value (Microsoft, "Filter data in a range or table").
+//   An edit in a filtered list keeps its row in view until Reapply, Ctrl+Alt+L (Microsoft, "Reapply a filter and sort").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
@@ -415,6 +416,13 @@ const opShown = await page.locator('[data-custom-op="1"]').inputValue();
 await page.keyboard.type("Co"); await page.keyboard.press("Enter"); await settle(400);
 const coRows = await Promise.all((await showing()).map((y) => text(X, y)));
 check("Text Filters, Begins With Co, shows Corridor and Copy Room only", opShown === "begins" && coRows.length === 2 && coRows.every((v) => v.startsWith("Co")), [opShown, coRows]);
+// Excel keeps an edited row in view until Reapply: no row vanishes under the cursor.
+const coY = (await showing())[0];
+await type(X, coY, "Hall"); await settle(300);
+check("an edit that fails the filter keeps its row in view", (await showing()).includes(coY) && (await text(X, coY)) === "Hall", [await showing(), await text(X, coY)]);
+await page.keyboard.press("Control+Alt+l"); await settle(400);
+check("Ctrl+Alt+L reapplies the filter and hides it", !(await showing()).includes(coY) && (await showing()).length === 1, await showing());
+await page.keyboard.press("Control+z"); await settle(600);
 const back2 = await page.evaluate(() => document.activeElement?.tagName);
 check("the grid takes keys again after Custom AutoFilter", back2 === "TEXTAREA", back2);
 await page.keyboard.press("Control+Shift+L"); await settle(200);
