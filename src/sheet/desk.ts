@@ -46,7 +46,18 @@ import {
 import { pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
-import { takeFromBase, typedPointFilter } from "./snap-override.ts";
+import { endTracking, takeFromBase, trackingActive, trackingDistance, typedPointFilter } from "./snap-override.ts";
+import { replayPointer } from "./tracking-ui.ts";
+
+/** The bound desk's Enter at a TRACKING prompt: a typed distance adds a point, nothing typed ends tracking. */
+let trackingEnterHook: (() => void) | null = null;
+
+/** Enter at a TRACKING prompt from anywhere (the window's Enter): true when tracking took it. */
+export function enterTracking(): boolean {
+  if (!trackingActive() || !trackingEnterHook) return false;
+  trackingEnterHook();
+  return true;
+}
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
@@ -2450,6 +2461,13 @@ export function bindDesk(input: {
       }
       return;
     }
+    if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && trackingActive()) {
+      // Enter ends TRACKING (the Distance field's Enter does the work), never the draw.
+      event.preventDefault();
+      event.stopPropagation();
+      trackingEnterHook?.();
+      return;
+    }
     if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && currentDrawSession()) {
       event.preventDefault();
       // This Enter finishes the draw. Once is back on Select by now, and the
@@ -2774,6 +2792,31 @@ export function bindDesk(input: {
       resetDrawSession();
       input.onTool?.("select");
     });
+    // TRACKING: a distance adds a point square from the last; Enter with nothing typed ends it there.
+    const trackingEnter = (field: HTMLInputElement | null): void => {
+      const repaintTracking = (): void => {
+        const overlay = root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+        if (overlay && input.sheet) paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+        paintCommandPrompt(input.root, input.tool ?? "polyline", currentDrawSession()?.points.length ?? 0);
+        replayPointer();
+      };
+      const underlayTk = input.sheet?.viewport.underlay ?? null;
+      if (field && field.value.trim() !== "") {
+        const len = parseTypedLength(field.value, underlayTk ? (pageScaleOf(underlayTk)?.paperInPerWorldIn ?? null) : null);
+        if (len !== null && trackingDistance(len, currentDrawSession()?.cursor ?? null)) field.value = "";
+        else field.select();
+        repaintTracking();
+        return;
+      }
+      const at = endTracking() ? takeFromBase() : null;
+      const done = at ? placeTypedPoint(0, 0, at) : null;
+      if (done && done !== "placed") {
+        input.onDraw?.(done);
+        return;
+      }
+      repaintTracking();
+    };
+    trackingEnterHook = () => trackingEnter(root.querySelector<HTMLInputElement>("[data-command-distance]"));
     const distance = root.querySelector<HTMLInputElement>("[data-command-distance]");
     distance?.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") {
@@ -2783,6 +2826,10 @@ export function bindDesk(input: {
       // .x or .y: AutoCAD's point filters (snap-override.ts).
       if (typedPointFilter(distance.value)) {
         distance.value = "";
+        return;
+      }
+      if (trackingActive()) {
+        trackingEnter(distance);
         return;
       }
       const underlay = input.sheet?.viewport.underlay ?? null;

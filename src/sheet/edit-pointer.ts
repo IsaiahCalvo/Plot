@@ -1,5 +1,5 @@
 import { picksOn } from "../document/edit-shared.ts";
-import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughMid, typedPointFilter } from "./snap-override.ts";
+import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughMid, trackingActive, trackingDistance, endTracking, typedPointFilter } from "./snap-override.ts";
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
@@ -53,6 +53,31 @@ export function commitTyped(): boolean {
     s.typed = (s.typed ?? []).filter((k) => k !== "distance");
     repaint();
     return true;
+  }
+  if (TWO_POINT.includes(s.tool) && trackingActive()) {
+    // TRACKING: a distance adds a point square from the last; Enter with nothing typed ends it there,
+    // and the command takes that point as typed (a zero offset from it).
+    const typed = rawArg("distance");
+    if (typed !== "") {
+      const len = parseTypedLength(typed, scaleOf(d.sheet));
+      if (len !== null && trackingDistance(len, s.cursor)) {
+        setArg("distance", "");
+        s.typed = (s.typed ?? []).filter((k) => k !== "distance");
+      }
+      repaint();
+      return true;
+    }
+    if (!endTracking()) {
+      repaint();
+      return true;
+    }
+    if (s.points.length === 0) {
+      // The base point: placed as a click there.
+      const at = takeFromBase();
+      if (at) pointTool(d, at);
+      return true;
+    }
+    setArg("distance", "@0,0");
   }
   const base = s.points[0];
   if (base && TWO_POINT.includes(s.tool)) {

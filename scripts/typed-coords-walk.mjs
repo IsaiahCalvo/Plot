@@ -241,6 +241,45 @@ const L10moved = (await shapes()).find((x) => x.id === L10?.id);
 check(".X in Move takes X from one click and Y from the next", L10moved && T && eq(L10moved.geom.a.xIn, top.xIn) && Math.abs(L10moved.geom.a.yIn - T.yIn) < 1e-3, JSON.stringify({ a: L10moved?.geom.a, top, T }));
 await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(300);
 
+// 14. TK at a Line's first point: from L2's top, 5 ft right, 5 ft down, Enter.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.evaluate(() => { window.__toasts = []; });
+await typeCmd("tk");
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+await page.mouse.move(at.x + 150, at.y + 4, { steps: 6 }); await wait(150);
+await typeIn("5");
+await page.mouse.move(at.x + 60, at.y + 150, { steps: 6 }); await wait(150);
+await typeIn("5");
+const tkMarks = await page.locator("[data-tracking-point]").count();
+await page.keyboard.press("Enter"); await wait(300);
+const tkSaid = await hint();
+await page.mouse.click(Q.x - 300, Q.y - 120); await wait(300);
+const [L11] = await fresh(before);
+check("TK asks for the first tracking point, then the next ones", /First tracking point/.test(tkSaid) && /Next point/.test(tkSaid) && tkMarks === 3, `${tkSaid} | marks ${tkMarks}`);
+check("Enter ends tracking: the Line starts 5 ft right and 5 ft down from L2's top", L11?.geom.kind === "line" && eq(L11.geom.a.xIn - top.xIn, len / 2) && eq(L11.geom.a.yIn - top.yIn, len / 2), JSON.stringify({ a: L11?.geom.a, top }));
+await page.keyboard.press("Escape"); await wait(400);
+
+// 15. TK in Move's second point: L11's end goes to 5 ft right of L2's top.
+const b11 = { x: Q.x - 300, y: Q.y - 120 };
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("m");
+await page.mouse.click(b11.x, b11.y); await wait(200);
+await page.keyboard.press("Enter"); await wait(300);
+await page.mouse.move(b11.x, b11.y, { steps: 4 }); await wait(150);
+await page.mouse.click(b11.x, b11.y); await wait(250);
+await typeCmd("tk");
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+await page.mouse.move(at.x + 150, at.y + 4, { steps: 6 }); await wait(150);
+await typeIn("5");
+await page.keyboard.press("Enter"); await wait(400);
+const L11moved = (await shapes()).find((x) => x.id === L11?.id);
+check("TK in Move puts the base point 5 ft right of L2's top", L11moved && eq(L11moved.geom.b.xIn - top.xIn, len / 2) && eq(L11moved.geom.b.yIn, top.yIn), JSON.stringify({ b: L11moved?.geom.b, top }));
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(300);
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 console.log(failures === 0 ? "all passed" : `${failures} failed`);
 await browser.close();

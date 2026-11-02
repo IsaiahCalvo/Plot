@@ -25,6 +25,9 @@ export const SNAP_OVERRIDES: readonly { readonly kind: SnapOverride; readonly al
 /** AutoCAD's typed name for Temporary track point. */
 export const TEMP_TRACK = { alias: "TT", label: "Temporary track point" } as const;
 
+/** AutoCAD's typed names for Tracking. */
+export const TRACKING = { alias: "TK", alt: ["TRACK", "TRACKING"], label: "Tracking" } as const;
+
 /** AutoCAD's typed name for From. */
 export const FROM_POINT = { alias: "FROM", label: "From" } as const;
 
@@ -210,9 +213,78 @@ export function fromWaiting(): boolean {
   return from !== null && from.base === null;
 }
 
-/** A click now places nothing: it is TT's point or FROM's base. */
+/**
+ * TRACKING (Autodesk Help, "TRACKING (Command Modifier)"): at a point prompt, TK "locates a point
+ * from a series of temporary points". It "turns on Ortho mode": each point is square from the one
+ * before. Prompts "First tracking point:", then "Next point (Press ENTER to end tracking):"; a point
+ * is a click or a direct distance. Enter ends tracking at the last point, which the command takes.
+ */
+let tracking: Point[] | null = null;
+
+export function armTracking(): void {
+  if (!pointPromptActive()) {
+    tell("Tracking works only while a command asks for a point");
+    return;
+  }
+  from = null;
+  tracking = [];
+  tell("First tracking point");
+}
+
+export function trackingActive(): boolean {
+  return tracking !== null;
+}
+
+/** The tracking points so far, for the overlay. */
+export function trackingPoints(): readonly Point[] {
+  return tracking ?? [];
+}
+
+/** Square from the last tracking point (Ortho), the way the pointer leans. */
+function squareFrom(last: Point, p: Point): Point {
+  return Math.abs(p.xIn - last.xIn) >= Math.abs(p.yIn - last.yIn) ? { xIn: p.xIn, yIn: last.yIn } : { xIn: last.xIn, yIn: p.yIn };
+}
+
+function addTrackingPoint(p: Point): void {
+  if (!tracking) return;
+  const last = tracking.at(-1);
+  tracking.push(last ? squareFrom(last, p) : p);
+  tell("Next point (Enter to end tracking)");
+}
+
+/** A typed distance at a tracking prompt: that far from the last tracking point, square toward the pointer. */
+export function trackingDistance(distanceIn: number, cursor: Point | null): boolean {
+  const last = tracking?.at(-1);
+  if (!tracking || !last || !(distanceIn > 0)) {
+    if (tracking && !last) tell("Click the first tracking point");
+    return false;
+  }
+  const toward = cursor ? squareFrom(last, cursor) : { xIn: last.xIn + 1, yIn: last.yIn };
+  const dx = toward.xIn - last.xIn;
+  const dy = toward.yIn - last.yIn;
+  const len = Math.hypot(dx, dy);
+  const dir = len > 1e-9 ? { xIn: dx / len, yIn: dy / len } : { xIn: 1, yIn: 0 };
+  tracking.push({ xIn: last.xIn + dir.xIn * distanceIn, yIn: last.yIn + dir.yIn * distanceIn });
+  tell("Next point (Enter to end tracking)");
+  return true;
+}
+
+/**
+ * Enter at a tracking prompt: tracking ends at its last point, handed on as FROM's base with a zero
+ * offset so the command reads it the way it reads a typed point. False (and tracking dropped) with
+ * no point yet.
+ */
+export function endTracking(): boolean {
+  const last = tracking?.at(-1) ?? null;
+  tracking = null;
+  if (!last) return false;
+  from = { base: last };
+  return true;
+}
+
+/** A click now places nothing: it is a tracking point, TT's point or FROM's base. */
 export function clickTaken(): boolean {
-  return tempTrack || fromWaiting();
+  return tracking !== null || tempTrack || fromWaiting();
 }
 
 /** FROM's base point, once clicked, while it waits for the offset. */
@@ -232,6 +304,10 @@ export function takeFromBase(): Point | null {
  * click cancels FROM.
  */
 export function throughFrom(point: Point): Point | null {
+  if (tracking) {
+    addTrackingPoint(point);
+    return null;
+  }
   if (tempTrack) {
     tempTrack = false;
     addTempTrackPoint(point);
@@ -251,6 +327,7 @@ export function throughFrom(point: Point): Point | null {
 /** The command ended or Escape: TT, FROM, M2P and any single snap are dropped. */
 export function dropPointModifiers(): void {
   tempTrack = false;
+  tracking = null;
   filter = null;
   from = null;
   mid = null;

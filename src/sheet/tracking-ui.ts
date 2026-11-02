@@ -2,7 +2,7 @@ import type { Device } from "../document/device.ts";
 import { distance, projectOnSegment, type Point } from "../document/geom.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isTextEntryTarget } from "../document/history.ts";
-import { dropPointModifiers, midFirst } from "./snap-override.ts";
+import { dropPointModifiers, midFirst, trackingPoints } from "./snap-override.ts";
 import { apertureInches, cycleSnap, geometryForSnap, lineUnder, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
 import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
@@ -68,6 +68,12 @@ export function clearTracking(): void {
   dropPointModifiers();
   if (timer !== null) clearTimeout(timer);
   timer = null;
+}
+
+/** Move the pointer again where it last was, so the draw overlay repaints with new tracking state. */
+export function replayPointer(): void {
+  const move = lastMove;
+  if (move && typeof window !== "undefined" && (move.target as Node).isConnected !== false) move.target.dispatchEvent(new PointerEvent("pointermove", move.init));
 }
 
 /** AutoCAD's TT: a clicked point that sends tracking guides for the points that follow. */
@@ -272,6 +278,13 @@ export function trackingSvg(zoom: number, scale: number | null): string {
   // M2P's first point, while it waits for the second.
   const midA = midFirst();
   if (midA) parts.push(crossSvg(midA, zoom, 9));
+  // TRACKING's temporary points, joined in order.
+  const tk = trackingPoints();
+  if (tk.length) {
+    const d = tk.map((p, i) => `${i ? "L" : "M"}${n(p.xIn * PX_PER_IN)} ${n(p.yIn * PX_PER_IN)}`).join(" ");
+    parts.push(`<path class="track-guide" data-tracking-path stroke-width="${n(px(1, zoom))}" stroke-dasharray="${n(px(2, zoom))} ${n(px(3, zoom))}" fill="none" d="${d}" />`);
+    for (const p of tk) parts.push(`<g data-tracking-point>${crossSvg(p, zoom, 7)}</g>`);
+  }
   // The line Parallel took its angle from keeps a small "//" where the pointer rested, as AutoCAD marks it.
   const par = tracker.parallel;
   if (par) {
