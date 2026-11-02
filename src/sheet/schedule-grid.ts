@@ -19,9 +19,11 @@ import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from 
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
-import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { filterEntries, filterWords, openFilterMenu, rowPasses } from "./schedule-grid-filter.ts";
+import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
+import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 
@@ -1196,13 +1198,89 @@ function refilter(state: Live): void {
 
 /**
  * Where the last press landed. The grid keeps the keys after a click on the
- * plan (the plan's pick walks the rows), so Ctrl+F asks this: after a press
- * in the schedule it is Excel's Find, after one on the plan Find a Device.
+ * plan (the plan's pick walks the rows), so the keys the plan also uses ask
+ * this: after a press in the schedule Ctrl+F is Excel's Find, Ctrl+0 hides
+ * columns and Ctrl+G is Go To; after one on the plan they are Find a Device,
+ * Fit sheet and Group.
  */
 let pressInSchedule = true;
 
 function onPagePress(event: PointerEvent): void {
   pressInSchedule = event.target instanceof Element && !!event.target.closest("[data-schedule], [data-grid-find], [data-grid-filter-menu]");
+}
+
+/**
+ * Ctrl+Alt+V, Excel's Paste Special (schedule-grid-paste-special.ts). Cells
+ * copied in this grid paste from the grid itself, and only they can give their
+ * column widths; anything else comes from the clipboard.
+ */
+function pasteSpecial(state: Live): void {
+  const box = selectionOf(state);
+  if (!box) return;
+  const copied = state.copied;
+  const cell = (x: number, y: number): string => cellText(state, x, y);
+  const fromGrid = copied ? copyBlock(copied, cell) : null;
+  // A press on the box lands outside the grid, and the engine drops its pick there: put it back first.
+  const restore = (): void => {
+    // The press on the box also let go of the engine's current grid: it takes this one back, and the keys.
+    if (state.host.isConnected) jspreadsheet.current = state.sheet;
+    if (!selectionOf(state)) place(state, box, null);
+    window.setTimeout(() => {
+      if (state.host.isConnected && selectionOf(state)) state.sink.focus({ preventScroll: true });
+    }, 0);
+  };
+  const run = (text: string): void => {
+    askPasteSpecial(!!copied, (how) => {
+      restore();
+      if (how.what === "widths" && copied) {
+        const xs = [...new Set(copied.flatMap((b) => Array.from({ length: b.x2 - b.x1 + 1 }, (_, at) => b.x1 + at)))].sort((a, b) => a - b);
+        // A picked range wider than the copy takes the widths in turn, as a paste tiles.
+        const width = Math.max(box.x2 - box.x1 + 1, xs.length);
+        for (let at = 0; at < width && box.x1 + at < state.view.columns.length; at += 1) {
+          const from = Number(state.sheet.getWidth(xs[at % xs.length]));
+          if (from > 0) state.sheet.setWidth(box.x1 + at, from);
+        }
+      } else {
+        const block = pasteSpecialBlock(splitClipboardBlock(text), how, (r, c) => (box.y1 + r < state.ids.length && box.x1 + c < state.view.columns.length ? cell(box.x1 + c, box.y1 + r) : null));
+        keyTarget(state).paste(toTsv(block, "\r\n"));
+      }
+    }, restore);
+  };
+  if (fromGrid) {
+    run(toTsv(fromGrid, "\r\n"));
+    return;
+  }
+  if (copied) {
+    state.handlers.onError(MULTIPLE);
+    return;
+  }
+  void navigator.clipboard?.readText?.().then(run, () => state.handlers.onError("Plot can't read the clipboard here. Ctrl+V still pastes."));
+}
+
+/**
+ * Go To Special's pick (schedule-grid-goto.ts): the matching cells of the
+ * picked range, or of the whole list when one cell is picked, as Ctrl ranges.
+ * Typing then Ctrl+Enter fills them all, Excel's way to fill every blank.
+ */
+function goToSpecial(state: Live, kind: GoToKind, from: Box | null): void {
+  const whole = { x1: 0, y1: 0, x2: state.view.columns.length - 1, y2: state.ids.length - 1 };
+  const area = from && (from.x1 !== from.x2 || from.y1 !== from.y2) ? from : whole;
+  const hiddenKeys = new Set(hiddenColumns(state.kind));
+  const shown = (x: number): boolean => !hiddenKeys.has(state.view.columns[x]?.key ?? "");
+  const filled = (x: number, y: number): boolean => cellText(state, x, y).trim() !== "";
+  const match = kind === "blanks" ? (x: number, y: number) => shown(x) && !filled(x, y) : kind === "constants" ? (x: number, y: number) => shown(x) && filled(x, y) : shown;
+  const boxes = matchingRuns(area, match, (y) => state.hidden.has(y));
+  const last = boxes.pop();
+  if (!last) {
+    if (from) place(state, from, null);
+    state.handlers.onError(NO_CELLS);
+    return;
+  }
+  state.others = boxes;
+  place(state, last, null);
+  paintOthers(state);
+  paintSummary(state);
+  pickRows(state, [...boxes, last].map((box) => [box.y1, box.y2] as const));
 }
 
 /** What the last Find looked for, for Shift+F4 and the next time the box opens, as Excel keeps it. */
@@ -1499,6 +1577,16 @@ function onExcelKey(event: KeyboardEvent): void {
   const state = activeGrid();
   // The Mac's Cmd+Delete is Excel's Ctrl+Backspace there; Cmd is left alone otherwise.
   const macBack = event.metaKey && !event.ctrlKey && event.key === "Backspace";
+  if (state && state.host.isConnected && matchesShortcut(event, "grid-paste-special") && !editorOf(state) && window.document.activeElement === state.sink) {
+    stopKey(event);
+    pasteSpecial(state);
+    return;
+  }
+  if (state && state.host.isConnected && matchesShortcut(event, "grid-visible-cells") && !editorOf(state) && window.document.activeElement === state.sink) {
+    stopKey(event);
+    goToSpecial(state, "visible", selectionOf(state));
+    return;
+  }
   if (!state || !state.host.isConnected || event.altKey || (event.metaKey && !macBack)) return;
   const editing = editorOf(state);
   const box = selectionOf(state);
@@ -1561,12 +1649,27 @@ function onExcelKey(event: KeyboardEvent): void {
     openFindReplace(state, matchesShortcut(event, "grid-replace"));
     return;
   }
+  if (matchesShortcut(event, "grid-go-to") && (pressInSchedule || event.key === "F5")) {
+    stopKey(event);
+    const from = selectionOf(state);
+    askGoToSpecial((kind) => {
+      jspreadsheet.current = state.sheet;
+      goToSpecial(state, kind, from);
+      window.setTimeout(() => state.sink.focus({ preventScroll: true }), 0);
+    }, () => {
+      jspreadsheet.current = state.sheet;
+      if (from && !selectionOf(state)) place(state, from, null);
+      window.setTimeout(() => state.sink.focus({ preventScroll: true }), 0);
+    });
+    return;
+  }
   if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
     stopKey(event);
     findNext(state, findScope(state), lastFind.what, lastFind.how);
     return;
   }
-  if (box && (matchesShortcut(event, "grid-hide-columns") || matchesShortcut(event, "grid-show-columns"))) {
+  // Ctrl+0 is also the plan's Fit sheet: after a press on the plan it stays the plan's.
+  if (box && pressInSchedule && (matchesShortcut(event, "grid-hide-columns") || matchesShortcut(event, "grid-show-columns"))) {
     stopKey(event);
     showOrHideColumns(state, box, matchesShortcut(event, "grid-hide-columns"));
     return;

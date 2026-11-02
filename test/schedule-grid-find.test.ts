@@ -47,3 +47,20 @@ describe("Find Next", () => {
     expect(nextMatch(cells, at, "zz", plain, null)).toBeNull();
   });
 });
+
+import { pasteSpecialBlock, transposeBlock } from "../src/sheet/schedule-grid-paste-special.ts";
+
+describe("Paste Special", () => {
+  const all = { what: "all" as const, skipBlanks: false, transpose: false };
+  it("Transpose turns columns into rows", () => {
+    expect(transposeBlock([["a", "b", "c"]])).toEqual([["a"], ["b"], ["c"]]);
+    expect(pasteSpecialBlock([["a", "b"], ["c", "d"]], { ...all, transpose: true }, () => "")).toEqual([["a", "c"], ["b", "d"]]);
+  });
+
+  it("Skip blanks leaves the cells under blank copied cells as they were", () => {
+    const under = (r: number, c: number): string | null => (r < 2 ? `old${r}${c}` : null);
+    expect(pasteSpecialBlock([["new", ""], ["", "x"]], { ...all, skipBlanks: true }, under)).toEqual([["new", "old01"], ["old10", "x"]]);
+    expect(pasteSpecialBlock([["new", ""]], all, under)).toEqual([["new", ""]]);
+    expect(pasteSpecialBlock([[""], [""], [""]], { ...all, skipBlanks: true }, under)).toEqual([["old00"], ["old10"], [""]]);
+  });
+});
