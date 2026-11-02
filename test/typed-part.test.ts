@@ -30,7 +30,9 @@ describe("a typed part number", () => {
   it("draws as a plain box with his maker, words and rack units, and prints on G02 and its tables", () => {
     const doc = run(school, modelActions(mdf(school), findBox(mdf(school), "UPS-1"), EATON));
     const box = ups(doc);
-    expect([box.maker, box.partNumber, box.description, box.units, box.size.h, box.art, box.amps]).toEqual(["Eaton", "5PX1500RT2U", "5PX UPS 1500VA 2U", 3, 5.25, undefined, ups(school).amps]);
+    expect([box.maker, box.partNumber, box.description, box.units, box.size.h, box.art, box.amps]).toEqual(["Eaton", "5PX1500RT2U", "5PX UPS 1500VA 2U", 3, 5.25, undefined, undefined]);
+    // His words name the box; its current waits for the maker's number (Davion gap 12).
+    expect([box.label, box.power]).toEqual(["5PX UPS 1500VA 2U", "Per maker"]);
     expect(box.hand).toEqual(["model"]);
     expect(texts(doc).some((s) => s.includes("Eaton 5PX1500RT2U") || s.includes("5PX1500RT2U"))).toBe(true);
     expect(texts(doc).some((s) => s.includes("SMX2000LVUS"))).toBe(false);

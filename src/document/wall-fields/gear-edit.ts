@@ -34,10 +34,14 @@ export function swapped(item: GearItem, pick: ModelPick): GearItem | null {
     return eq && eq.kind === item.kind ? withEquipment(item, eq) : null;
   }
   const part = pick.partNumber.trim();
-  const { art: _art, ...rest } = item;
+  // Another maker's part draws its own current, not the box it replaced (Davion gap 12: a UXG-Lite typed
+  // over a 24-port switch printed the switch's 3.40 A). Unset, the row reads "Per maker" until he gives --amps.
+  const { art: _art, amps: _amps, power: _power, ...rest } = item;
   const units = item.units !== undefined ? pick.units ?? item.units : undefined;
   const size = units !== undefined ? { ...item.size, h: units * 1.75 } : { ...item.size, w: pick.widthIn ?? item.size.w, h: pick.heightIn ?? item.size.h };
-  return { ...rest, id: `typed:${part}`, maker: pick.maker?.trim() ?? "", description: pick.description?.trim() || item.label, partNumber: part, size, ...(units !== undefined ? { units } : {}), ...(pick.amps !== undefined ? { amps: pick.amps } : {}) };
+  const said = pick.description?.trim();
+  // His words name the box in its key and bar too, not the kind it replaced ("PoE Switch, 24P").
+  return { ...rest, id: `typed:${part}`, ...(said ? { label: said } : {}), maker: pick.maker?.trim() ?? "", description: said || item.label, partNumber: part, size, ...(units !== undefined ? { units } : {}), ...(pick.amps !== undefined ? { amps: pick.amps } : item.amps !== undefined || item.power ? { power: "Per maker" } : {}) };
 }
 
 /** One of Plot's boxes with its changes; null when he hid it. */

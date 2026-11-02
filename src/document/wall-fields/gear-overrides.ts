@@ -20,8 +20,8 @@ export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "hidden", "
 /**
  * A catalog box, or a part number he typed that Plot does not know: its
  * maker and a short description, and its size (inches wide and high on the
- * wall, or rack units in the rack). Unset, the size and the amps are Plot's
- * pick's. It draws as a plain labeled box.
+ * wall, or rack units in the rack). Unset, the size is Plot's pick's and the
+ * current reads "Per maker" (another part draws its own current). It draws as a plain labeled box.
  */
 export type TypedModel = {
   readonly partNumber: string;
