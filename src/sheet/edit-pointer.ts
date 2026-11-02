@@ -190,6 +190,52 @@ function lengthenClick(d: EditDesk, shape: Shape, point: Point): void {
   sendVerb({ verb: "lengthen", shapeId: shape.id, point, mode, value }, "Lengthened", false);
 }
 
+/**
+ * AutoCAD's BREAK (Autodesk Help, "To Break an Object"): "the point at which you select the object is
+ * the first break point"; the next click is the second, anywhere (its nearest point on the Shape
+ * counts). F takes a new first point; @ breaks at the first point with no gap.
+ */
+function breakClick(d: EditDesk, shape: Shape | null, point: Point): void {
+  const s = editSession()!;
+  const picked = s.shapes[0] && d.sheet.shapes.some((one) => one.id === s.shapes[0]) ? s.shapes[0] : null;
+  if (!picked) {
+    if (!shape) {
+      say("Click a Line, Polyline, Rectangle, Circle or Arc");
+      return;
+    }
+    s.shapes = [shape.id];
+    s.clicks = [point];
+    s.cursor = point;
+    repaint();
+    return;
+  }
+  if (s.refirst) {
+    s.refirst = false;
+    s.clicks = [point];
+    repaint();
+    return;
+  }
+  sendVerb({ verb: "break", shapeId: picked, point: s.clicks?.[0] ?? point, second: point, mode: "gap" }, "Broke the Shape", false);
+}
+
+/** Break with two points: @ (AutoCAD's "@0,0") breaks at the first point; F takes a new first point. */
+export function breakKey(key: string): boolean {
+  const s = editSession();
+  const d = editDesk();
+  if (!s || !d || s.tool !== "break" || modeOf("break") !== "gap" || !s.shapes[0]) return false;
+  if (key === "@") {
+    const first = s.clicks?.[0];
+    if (first) sendVerb({ verb: "break", shapeId: s.shapes[0], point: first, second: first, mode: "gap" }, "Split the Shape", false);
+    return true;
+  }
+  if (key === "f" || key === "F") {
+    s.refirst = true;
+    repaint();
+    return true;
+  }
+  return false;
+}
+
 /** Fillet and Chamfer take two Lines, or two sides of one Polyline or Rectangle; Fillet takes Arcs and Circles too. */
 const CORNER_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle"]);
 const FILLET_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle", "arc", "circle"]);
@@ -236,6 +282,10 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
   }
   if (tool === "ttr" || tool === "ttt") {
     tangentClick(d, tool, shape, point);
+    return;
+  }
+  if (tool === "break" && modeOf("break") === "gap") {
+    breakClick(d, shape, point);
     return;
   }
   const whole = (tool === "fillet" || tool === "chamfer") && modeOf("corners") === "polyline";
@@ -362,7 +412,8 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     }
     s.ctrl = event.ctrlKey || event.metaKey;
     if (TWO_POINT.includes(s.tool)) pointTool(input, gripSnap(s, snapped(raw, event.shiftKey), s.ctrl));
-    else clickTool(input, s.tool, raw);
+    // Break's second point takes object snaps, as AutoCAD's does; the first is the pick itself.
+    else clickTool(input, s.tool, s.tool === "break" && s.shapes.length > 0 ? snapped(raw, event.shiftKey) : raw);
   }, true);
   vp.addEventListener("pointermove", (event) => {
     const s = editSession();
@@ -392,7 +443,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       return;
     }
     // Before the base point too, so resting on a snap point acquires it for tracking.
-    if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool))) {
+    if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool) || (s.tool === "break" && s.shapes.length > 0))) {
       s.cursor = gripSnap(s, snapped(raw, event.shiftKey), event.ctrlKey || event.metaKey);
       s.aim = raw;
       paintPreview();

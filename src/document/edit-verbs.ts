@@ -8,6 +8,7 @@ import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
 import { extendShapeOn } from "./edit-extend.ts";
 import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
 import { matchPropsOn } from "./edit-matchprop.ts";
+import { overkillOn, type OverkillOptions } from "./edit-overkill.ts";
 import { stretchPicks } from "./edit-stretch.ts";
 import { explodeShapesOn, joinShapesOn } from "./edit-path.ts";
 import { picksOn, pickItemsOf, refuseLockedPicks, requirePicks, requireShape, type EditPicks } from "./edit-shared.ts";
@@ -53,7 +54,8 @@ export type EditVerb =
   | { readonly verb: "matchProps"; readonly shapeId: string; readonly sourceId: string }
   | { readonly verb: "join"; readonly items: readonly PickItem[] }
   | { readonly verb: "explode"; readonly items: readonly PickItem[] }
-  | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode }
+  | { readonly verb: "overkill"; readonly items: readonly PickItem[]; readonly options: OverkillOptions }
+  | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode; readonly second?: Point }
   | { readonly verb: "divide"; readonly shapeId: string; readonly count?: number; readonly distanceIn?: number }
   | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number; readonly duplicate?: true };
 
@@ -65,7 +67,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
+  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -151,6 +153,11 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "explode": {
       const done = explodeShapesOn(ctx.sheet, picks.shapes.map((s) => s.id));
       return sheetOnly(ctx, done.sheet, done.made);
+    }
+    case "overkill": {
+      const done = overkillOn(ctx.sheet, picks.shapes.map((s) => s.id), edit.options);
+      if (done.deleted === 0 && done.combined === 0) throw new Error("No duplicates or overlaps found");
+      return { sheet: done.sheet, devices: ctx.devices, items: [...done.kept.map((id) => ({ kind: "shape" as const, id })), ...picks.devices.map((d) => ({ kind: "device" as const, id: d.id }))] };
     }
   }
 }

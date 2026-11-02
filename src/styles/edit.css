@@ -43,6 +43,13 @@
   fill: none;
 }
 
+/* Two-point Break: the piece that will go. */
+.edit-cut {
+  fill: none;
+  stroke: var(--error);
+  opacity: 0.85;
+}
+
 .edit-marquee {
   fill: color-mix(in srgb, var(--accent) 4%, transparent);
   stroke: color-mix(in srgb, var(--accent) 45%, white);

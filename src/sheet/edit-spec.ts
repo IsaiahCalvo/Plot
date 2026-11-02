@@ -89,7 +89,7 @@ export const MODES: Partial<Record<EditTool, ModeGroup>> = {
   mirror: { key: "mirror", label: "Mirror keeps", letter: "C", items: [["copy", "Copy"], ["move", "Move"]] },
   array: { key: "array", label: "Spacing", letter: "D", items: [["increment", "Increment"], ["distribute", "Distribute"]] },
   polar: { key: "polar", label: "Copies", letter: "R", items: [["rotate", "Rotate"], ["upright", "Keep upright"]] },
-  break: { key: "break", label: "Break at", letter: "B", items: [["point", "Point"], ["crossings", "Crossings"]] },
+  break: { key: "break", label: "Break at", letter: "B", items: [["gap", "Two points"], ["point", "Point"], ["crossings", "Crossings"]] },
   divide: { key: "divide", label: "Divide by", letter: "D", items: [["count", "Count"], ["length", "Length"]] },
   // LENGTHEN's options: DElta, Percent, Total (Autodesk Help, "LENGTHEN (Command)").
   lengthen: { key: "lengthen", label: "Change by", letter: "D", items: [["delta", "Delta"], ["percent", "Percent"], ["total", "Total"]] },
@@ -105,7 +105,7 @@ export const ALIGN_ROW: readonly (readonly [string, string])[] = [
 ];
 
 /** The one-line prompt. Nouns Rayon sets in bold are wrapped by the command bar. */
-export function editPromptText(tool: EditTool, input: { picking: boolean; step: number; picked: number }): string {
+export function editPromptText(tool: EditTool, input: { picking: boolean; step: number; picked: number; mode?: string }): string {
   if (input.picking && tool === "stretch") {
     // AutoCAD: "Select objects to stretch by crossing-window or crossing-polygon".
     return input.picked > 0 ? `Drag another crossing or press Enter (${input.picked} picked)` : "Drag a crossing window round the points to stretch, then press Enter";
@@ -139,7 +139,10 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "extend":
       return "Click near the end to extend";
     case "break":
-      return "Click the shape where it breaks";
+      // AutoCAD's BREAK: the click that picks the object is the first break point.
+      if (input.mode === "point") return "Click the shape where it breaks";
+      if (input.mode === "crossings") return "Click the shape to break where others cross it";
+      return s === 0 ? "Click the shape at the first break point" : "Click the second break point · F for a new first point, @ for no gap";
     case "divide":
       return "Click the shape to divide";
     case "offset":
