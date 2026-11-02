@@ -192,6 +192,55 @@ const backMarks = await page.locator("[data-track-temp]").count();
 check("moving back over the + removes the temporary point", placedMarks === 1 && awayMarks === 1 && backMarks === 0, `${placedMarks}, ${awayMarks}, then ${backMarks}`);
 await page.keyboard.press("Escape"); await wait(300);
 
+// 11. .X at the first point (typed on the command line): X from L2's top end, Y from the TT spot.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.evaluate(() => { window.__toasts = []; });
+await typeCmd(".x");
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+await page.mouse.move(Q.x, Q.y, { steps: 6 }); await wait(150);
+await page.mouse.click(Q.x, Q.y); await wait(250);
+const filterSaid = await hint();
+await page.mouse.click(Q.x - 300, Q.y - 200); await wait(300);
+const [L9] = await fresh(before);
+check(".X asks for the X point, then the Y point", /\.X of/.test(filterSaid) && /need Y/.test(filterSaid), filterSaid);
+check("the Line starts at L2's X and the second click's Y", L9?.geom.kind === "line" && T && eq(L9.geom.a.xIn, top.xIn) && Math.abs(L9.geom.a.yIn - T.yIn) < 1e-3, JSON.stringify({ a: L9?.geom.a, top, T }));
+await page.keyboard.press("Escape"); await wait(400);
+
+// 12. .Y typed in the Distance field for the second point: Y from L2's top, X from the TT spot.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.mouse.click(Q.x - 300, Q.y - 60); await wait(250);
+await page.mouse.move(Q.x - 250, Q.y - 80, { steps: 4 }); await wait(150);
+await typeIn(".y");
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+await page.mouse.move(Q.x, Q.y, { steps: 6 }); await wait(150);
+await page.mouse.click(Q.x, Q.y); await wait(300);
+const [L10] = await fresh(before);
+check(".Y in the Distance field ends the Line at the TT spot's X and L2's Y", L10?.geom.kind === "line" && T && eq(L10.geom.b.yIn, top.yIn) && Math.abs(L10.geom.b.xIn - T.xIn) < 1e-3, JSON.stringify({ b: L10?.geom.b, top, T }));
+await page.keyboard.press("Escape"); await wait(400);
+
+// 13. .X in Move's second point: L10's start goes to L2's X and the TT spot's Y.
+const a10 = { x: Q.x - 300, y: Q.y - 60 };
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("m");
+await page.mouse.click((a10.x + Q.x) / 2, (a10.y + at.y + 2) / 2); await wait(200);
+await page.keyboard.press("Enter"); await wait(300);
+await page.mouse.move(a10.x, a10.y, { steps: 4 }); await wait(150);
+await page.mouse.click(a10.x, a10.y); await wait(250);
+await typeIn(".x");
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+await page.mouse.move(Q.x, Q.y, { steps: 6 }); await wait(150);
+await page.mouse.click(Q.x, Q.y); await wait(400);
+const L10moved = (await shapes()).find((x) => x.id === L10?.id);
+check(".X in Move takes X from one click and Y from the next", L10moved && T && eq(L10moved.geom.a.xIn, top.xIn) && Math.abs(L10moved.geom.a.yIn - T.yIn) < 1e-3, JSON.stringify({ a: L10moved?.geom.a, top, T }));
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(300);
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 console.log(failures === 0 ? "all passed" : `${failures} failed`);
 await browser.close();

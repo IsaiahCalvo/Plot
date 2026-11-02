@@ -1,3 +1,4 @@
+import { pointPromptActive } from "./sheet/snap-override.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
@@ -5767,6 +5768,12 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     event.preventDefault();
     pill.focus();
     pill.value += event.key;
+    return true;
+  }
+  // A point filter (.x, .y) at a point prompt with no value field showing: the command line takes it.
+  if (event.key === "." && pointPromptActive()) {
+    event.preventDefault();
+    openCommandLine(event.key);
     return true;
   }
   const key = event.key.toLowerCase();

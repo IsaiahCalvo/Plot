@@ -1,5 +1,5 @@
 import { picksOn } from "../document/edit-shared.ts";
-import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughMid } from "./snap-override.ts";
+import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughMid, typedPointFilter } from "./snap-override.ts";
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
@@ -19,7 +19,7 @@ import { editOverlay, paintEditOverlay } from "./edit-preview.ts";
 import { isEditTool, type EditTool } from "./edit-spec.ts";
 import { paintMinimap } from "./minimap.ts";
 import { paintSelectionBar } from "./selection-bar.ts";
-import { editSession, endEdit, modeOf, numberArg, rawArg, type EditSession } from "./edit-state.ts";
+import { editSession, endEdit, modeOf, numberArg, rawArg, setArg, type EditSession } from "./edit-state.ts";
 import { lassoClick } from "./select-options.ts";
 import { armTool, cameraApi } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
@@ -45,6 +45,13 @@ export function commitTyped(): boolean {
   if (s.picking) {
     if (currentItems().length === 0) return false;
     finishPicking();
+    return true;
+  }
+  // .x or .y typed at a point prompt: AutoCAD's point filters, for the next click.
+  if (TWO_POINT.includes(s.tool) && typedPointFilter(rawArg("distance"))) {
+    setArg("distance", "");
+    s.typed = (s.typed ?? []).filter((k) => k !== "distance");
+    repaint();
     return true;
   }
   const base = s.points[0];

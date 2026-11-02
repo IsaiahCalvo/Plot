@@ -1,5 +1,5 @@
 import { holdCardForMenu } from "./device-card.ts";
-import { armFrom, armMidBetween, armSnapOverride, armTempTrack, FROM_POINT, MID_BETWEEN, pointPromptActive, SNAP_OVERRIDES, TEMP_TRACK } from "./snap-override.ts";
+import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, FROM_POINT, POINT_FILTERS, MID_BETWEEN, pointPromptActive, SNAP_OVERRIDES, TEMP_TRACK } from "./snap-override.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool, selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
@@ -104,10 +104,11 @@ function show(event: MouseEvent): void {
   if (event.shiftKey && pointPromptActive()) {
     const rows: Row[] = SNAP_OVERRIDES.map((o) => ({ kind: "item", id: `osnap-${o.kind}`, label: o.label, key: o.alias, run: () => armSnapOverride(o.kind) }));
     // Temporary track point, From and Mid Between 2 Points sit above the snaps, as at the top of AutoCAD's menu; None goes last.
+    const filters: Row[] = POINT_FILTERS.map((f) => ({ kind: "item", id: `osnap-filter-${f.axis}`, label: f.label, key: f.alias, run: () => armPointFilter(f.axis) }));
     const tt: Row = { kind: "item", id: "osnap-tt", label: TEMP_TRACK.label, key: TEMP_TRACK.alias, run: armTempTrack };
     const m2p: Row = { kind: "item", id: "osnap-m2p", label: MID_BETWEEN.label, key: MID_BETWEEN.alias, run: armMidBetween };
     const fromRow: Row = { kind: "item", id: "osnap-from", label: FROM_POINT.label, key: FROM_POINT.alias, run: armFrom };
-    openMenuAt(event.clientX + 2, event.clientY, [tt, fromRow, m2p, { kind: "rule" }, ...rows.slice(0, -1), { kind: "rule" }, rows.at(-1)!], event.button === 2);
+    openMenuAt(event.clientX + 2, event.clientY, [tt, fromRow, m2p, ...filters, { kind: "rule" }, ...rows.slice(0, -1), { kind: "rule" }, rows.at(-1)!], event.button === 2);
     return;
   }
   const grip = editSession();

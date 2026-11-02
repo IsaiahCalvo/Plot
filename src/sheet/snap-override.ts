@@ -88,17 +88,51 @@ export function armMidBetween(): void {
     tell("Object snaps work only while a command asks for a point");
     return;
   }
+  filter = null;
   mid = { first: null };
   tell("First point of mid");
 }
 
-/** The first point of mid, while M2P waits for its second. */
-export function midFirst(): Point | null {
-  return mid?.first ?? null;
+/**
+ * Coordinate filters (Autodesk Help, "About Combining Coordinate Values (Coordinate Filters)"): at a
+ * point prompt, ".x" asks "of" for the point whose X is taken, then "(need YZ)" for the rest; ".y"
+ * the other way. "Coordinate filters work only when the program prompts you for a point." Plot draws
+ * in 2D, so only .X and .Y: the second prompt reads "need Y" (or X).
+ */
+export const POINT_FILTERS = [
+  { axis: "x", alias: ".X", label: "Point filter .X" },
+  { axis: "y", alias: ".Y", label: "Point filter .Y" },
+] as const;
+
+type Axis = (typeof POINT_FILTERS)[number]["axis"];
+let filter: { axis: Axis; first: Point | null } | null = null;
+
+export function armPointFilter(axis: Axis): void {
+  if (!pointPromptActive()) {
+    tell("Point filters work only while a command asks for a point");
+    return;
+  }
+  mid = null;
+  filter = { axis, first: null };
+  tell(`.${axis.toUpperCase()} of: click the point to take ${axis.toUpperCase()} from`);
 }
 
+/** A point filter typed in a value field (".x" or ".y"): armed, and true; else false. */
+export function typedPointFilter(text: string): boolean {
+  const m = /^\s*\.([xy])\s*$/i.exec(text);
+  if (!m) return false;
+  armPointFilter(m[1]!.toLowerCase() as Axis);
+  return true;
+}
+
+/** The first point of mid, or of a point filter, while it waits for its second. */
+export function midFirst(): Point | null {
+  return mid?.first ?? filter?.first ?? null;
+}
+
+/** M2P or a point filter takes this click and places nothing until its second. */
 export function midActive(): boolean {
-  return mid !== null;
+  return mid !== null || filter !== null;
 }
 
 /**
@@ -106,6 +140,17 @@ export function midActive(): boolean {
  * then the midpoint of the two. Without M2P the point passes through.
  */
 export function throughMid(point: Point): Point | null {
+  if (filter) {
+    if (!filter.first) {
+      filter.first = point;
+      tell(`(need ${filter.axis === "x" ? "Y" : "X"}): click the point to take it from`);
+      return null;
+    }
+    const a = filter.first;
+    const axis = filter.axis;
+    filter = null;
+    return axis === "x" ? { xIn: a.xIn, yIn: point.yIn } : { xIn: point.xIn, yIn: a.yIn };
+  }
   if (!mid) return point;
   if (!mid.first) {
     mid.first = point;
@@ -206,6 +251,7 @@ export function throughFrom(point: Point): Point | null {
 /** The command ended or Escape: TT, FROM, M2P and any single snap are dropped. */
 export function dropPointModifiers(): void {
   tempTrack = false;
+  filter = null;
   from = null;
   mid = null;
   setSnapOverride(null);

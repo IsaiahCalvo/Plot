@@ -46,7 +46,7 @@ import {
 import { pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
-import { takeFromBase } from "./snap-override.ts";
+import { takeFromBase, typedPointFilter } from "./snap-override.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
@@ -2780,6 +2780,11 @@ export function bindDesk(input: {
         return;
       }
       event.preventDefault();
+      // .x or .y: AutoCAD's point filters (snap-override.ts).
+      if (typedPointFilter(distance.value)) {
+        distance.value = "";
+        return;
+      }
       const underlay = input.sheet?.viewport.underlay ?? null;
       const paperPerWorld = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
       // A typed point (x,y  @x,y  distance<angle), as AutoCAD's Dynamic Input reads a next point.
