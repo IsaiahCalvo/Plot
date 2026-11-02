@@ -1,3 +1,4 @@
+import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
@@ -3146,6 +3147,8 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
 
 function openDuplicatePrompt(): void {
   const sheet = selectedSheet();
+  // A page Plot draws copies at once, with no floor to ask for (sheet-menu.ts).
+  if (sheet?.generated && duplicateGeneratedPage(sheet.id)) return;
   if (!state.document || !sheet) {
     setStatus("Open a Sheet before you duplicate it", "error");
     render();

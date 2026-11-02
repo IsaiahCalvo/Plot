@@ -47,6 +47,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
     }
     case "detachPage":
       return `Detach ${drawingNumber(action.sheetId)}`;
+    case "duplicatePage":
+      return `Duplicate ${drawingNumber(action.sheetId)}`;
     case "setSheetInSet":
       return action.inSet ? `Put ${drawingNumber(action.sheetId)} in the set` : `Take ${drawingNumber(action.sheetId)} out of the set`;
     case "editTitleBlockField":

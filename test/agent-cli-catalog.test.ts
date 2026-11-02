@@ -77,6 +77,8 @@ const ALL = [
   "addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale", "setHandCloset",
   // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
   "lockPages", "updatePages", "detachPage",
+  // Duplicate a page Plot draws as a plain copy beside it (Visio's page Duplicate). plot sheet duplicate.
+  "duplicatePage",
   // Live page numbers in notes (slice 15 leftover): the Notes pane and plot sheet notes --make-live.
   "makeNotesLive",
   // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.

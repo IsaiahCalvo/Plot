@@ -6,6 +6,7 @@ import { LAYER_SHAPES } from "../layers.ts";
 import { boldWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../print-text.ts";
 import { plainPage, type GeneratedMark } from "./generated.ts";
 import { PageStateError } from "./page-state.ts";
+import { nextFreeSheetId } from "../sheet-actions.ts";
 import { hasMarks, pageMarks, type PageMark } from "./page-marks.ts";
 import type { Cubic } from "../ink.ts";
 
@@ -21,10 +22,16 @@ import type { Cubic } from "../ink.ts";
  * that page again beside it.
  */
 
-export type DetachAction = { readonly type: "detachPage"; readonly sheetId: string };
+export type DetachAction =
+  | { readonly type: "detachPage"; readonly sheetId: string }
+  /**
+   * Duplicate a page Plot draws: a plain copy of it, in Shapes, right after it, while the page itself
+   * stays live. Visio's page tab "Duplicate" ("Copy pages and shapes in a Visio drawing").
+   */
+  | { readonly type: "duplicatePage"; readonly sheetId: string };
 
 export function isDetachAction(action: { readonly type: string }): action is DetachAction {
-  return action.type === "detachPage";
+  return action.type === "detachPage" || action.type === "duplicatePage";
 }
 
 /** Pages Detach can turn into Shapes: every page Plot draws with a mark form. The cover, Legend and Drawing List carry no recipe. */
@@ -106,8 +113,41 @@ export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => st
   return { sheet: { ...plain, shapes: [...drawn, ...sheet.shapes.map(({ anchor: _anchor, ...shape }) => shape)], detachedFrom: from }, groups };
 }
 
+/**
+ * The copy: the page's drawing as grouped Shapes on a new plain Sheet after it in its Section, with
+ * his own Shapes on it copied too. The page stays where it is and stays live: the copy carries no
+ * mark of where it came from, so the recipe goes on drawing the page (reconcile.ts reads that mark).
+ */
+export function applyDuplicatePage(document: PlotDocument, sheetId: string, newSheetId: (letter: string) => string, newId: () => string = () => crypto.randomUUID()): PlotDocument {
+  const section = document.sections.find((one) => one.sheets.some((sheet) => sheet.id === sheetId));
+  const sheet = section?.sheets.find((one) => one.id === sheetId);
+  if (!section || !sheet) throw new PageStateError(`There is no Sheet ${sheetId}.`);
+  if (!sheet.generated) throw new PageStateError(`${sheet.id} is your own Sheet: duplicate it from its tab's Duplicate….`);
+  if (!canDetach(sheet)) throw new PageStateError("Plot can't copy this page yet. Lock it to keep it as it is.");
+  const id = newSheetId(section.letter);
+  const { sheet: drawn, groups } = detachPage(document, sheet, newId);
+  // His Shapes kept their ids in Detach (the page stays one page); on a second page they need new ones.
+  const own = new Map<string, string>();
+  const shapes = drawn.shapes.map((shape) => {
+    if (!sheet.shapes.some((one) => one.id === shape.id)) return shape;
+    const fresh = newId();
+    own.set(shape.id, fresh);
+    return { ...shape, id: fresh };
+  });
+  const handGroups = document.groups
+    .filter((group) => group.sheetId === sheet.id && group.members.every((member) => member.kind === "shape" && own.has(member.id)))
+    .map((group) => ({ ...group, id: newId(), members: group.members.map((member) => ({ ...member, id: own.get(member.id)! })) }));
+  const { detachedFrom: _from, ...plain } = drawn;
+  const title = `${sheet.titleBlock.drawingTitle || sheet.name} (copy)`;
+  const copy: typeof sheet = { ...plain, id, shapes, name: title, titleBlock: { ...plain.titleBlock, drawingTitle: title } };
+  const at = section.sheets.indexOf(sheet) + 1;
+  const sections = document.sections.map((one) => (one === section ? { ...one, sheets: [...one.sheets.slice(0, at), copy, ...one.sheets.slice(at)] } : one));
+  return { ...document, sections, groups: [...document.groups, ...[...groups, ...handGroups].map((group) => ({ ...group, sheetId: id }))] };
+}
+
 /** The step: the page in its place, now plain, its items grouped; the copy it was locked to goes once nothing else uses it. */
 export function applyDetach(document: PlotDocument, action: DetachAction): PlotDocument {
+  if (action.type === "duplicatePage") return applyDuplicatePage(document, action.sheetId, (letter) => nextFreeSheetId(document.sections, letter));
   const sheet = document.sections.flatMap((section) => section.sheets).find((one) => one.id === action.sheetId);
   if (!sheet) throw new PageStateError(`There is no Sheet ${action.sheetId}.`);
   const { sheet: plain, groups } = detachPage(document, sheet);
