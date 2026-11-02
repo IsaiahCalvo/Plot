@@ -23,6 +23,8 @@ import { markDiff, pageChanges } from "../document/recipes/compare.ts";
 import { hasMarks } from "../document/recipes/page-marks.ts";
 import { canDetach } from "../document/recipes/detach.ts";
 import { pdfPageToPng } from "./render.ts";
+import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
+import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { pageItems } from "./page-items.ts";
 import { typedTitle } from "../document/recipes/generated.ts";
 
@@ -212,7 +214,9 @@ export async function pageRender(ctx: Ctx, args: Args) {
   if (dpi < DPI.min || dpi > DPI.max) throw new ArgsError(`--dpi takes ${DPI.min} to ${DPI.max}, not ${dpi}.`);
   const pdfFile = outPath(args, "pdf", number, "pdf");
   const pngFile = outPath(args, "png", number, "png") ?? (pdfFile ? undefined : path.resolve(`${number}.png`));
-  const pdf = await renderIssuePdf(document, { kind: "range", from: index + 1, to: index + 1 });
+  // The page as Issue prints it: notes he never moved in their blank corner, blank Locations named from the plan.
+  const printed = await withPlanRoomsCli(await settleNotesForIssue(document));
+  const pdf = await renderIssuePdf(printed, { kind: "range", from: index + 1, to: index + 1 });
   const paper = inspectIssuePdf(pdf).mediaBoxes[0] ?? { widthIn: 0, heightIn: 0 };
   const crop = cropOf(args, paper);
   if (pdfFile) writeFileSync(pdfFile, pdf);
