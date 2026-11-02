@@ -16,6 +16,7 @@ import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
 import { draftPdfName, renderDraftPdf, setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
+import { canDetach } from "../document/recipes/detach.ts";
 import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep } from "./session.ts";
 import { journalTimeline } from "./journal.ts";
 import { issueWarnings } from "./issue-warnings.ts";
@@ -130,11 +131,13 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "sheet duplicate",
     usage: "plot sheet duplicate <job> <sheet> --floor 3 [--no-devices] [--title T]",
-    summary: "Copy a Sheet to another building floor; its Devices come too unless --no-devices.",
+    summary: "Copy a Sheet to another building floor; its Devices come too unless --no-devices. A page Plot draws (a riser, wall layout, schedule page) copies as a plain Sheet of Shapes right after it, and the page itself stays live.",
     run: (ctx, args) =>
-      write(ctx, args, (doc) => [
-        { type: "duplicateSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, buildingFloor: floorFlag(args) ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title") },
-      ]),
+      write(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+        if (sheet.generated && canDetach(sheet)) return [{ type: "duplicatePage", sheetId: sheet.id }];
+        return [{ type: "duplicateSheet", sheetId: sheet.id, buildingFloor: floorFlag(args) ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title") }];
+      }),
   },
   {
     name: "sheet number-by-floor",

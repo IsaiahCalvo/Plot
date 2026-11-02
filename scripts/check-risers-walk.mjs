@@ -112,13 +112,15 @@ await page.keyboard.press("Escape");
 await wait();
 report("Esc closes the menu", (await menu()) === "");
 
-// 4. Box select, then Align stays hidden and Tab goes on from the last group.
+// 4. Box select, then Align lines up the labels (Visio's Align, riser-multi-walk.mjs), never the
+// plan's Align that said "Pick something to align", and Tab goes on from the last group.
 await page.keyboard.press("Escape");
 await page.keyboard.press("Control+a");
 await wait();
 const all = await bar();
-const rail = await page.evaluate(() => document.querySelector(".region-right-rail")?.innerText ?? "");
-report("Align is hidden for a riser pick", !/\bAlign\b/.test(rail));
+const plainAlign = await page.$$eval(".region-right-rail [data-align-pick]", (els) => els.length);
+const labelAlign = await page.$$eval(".region-right-rail [data-riser-align]", (els) => els.length);
+report("a riser pick's Align lines up labels, not the plan's", plainAlign === 0 && labelAlign === 8, `plan ${plainAlign}, labels ${labelAlign}`);
 await page.keyboard.press("Tab");
 await wait();
 report("Tab after Ctrl+A picks one group", (await bar()) !== all && (await bar()) !== "", `${all} -> ${await bar()}`);
