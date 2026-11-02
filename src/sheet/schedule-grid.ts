@@ -7,7 +7,8 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
-import { claimGridKeys, gridSelectMode, installGridKeys, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
@@ -19,7 +20,7 @@ import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from 
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
-import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickStats, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { askCustomFilter, filterEntries, filterWords, isRule, openFilterMenu, rowPasses, rulePasses, type ColumnFilter } from "./schedule-grid-filter.ts";
 import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
@@ -852,6 +853,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   installAutoComplete(state);
   installWhyHover(state);
   installGridKeys(keyTarget(state));
+  installStatusBar();
   installTabWrap();
   madeTypes.set(state, typesOf(input.document, input.kind));
   return state;
@@ -1059,7 +1061,7 @@ function onFillRelease(event: MouseEvent): void {
   state.fillTo({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) }, event.ctrlKey || event.metaKey);
 }
 
-/** The pick's Count, and Average and Sum when it holds numbers, on the status line (pickSummary). */
+/** The pick's Count, Average, Sum and the other figures the viewer chose, on the status line (pickStats). */
 function paintSummary(state: Live): void {
   if (!state.host.isConnected) return;
   const values: string[] = [];
@@ -1071,7 +1073,7 @@ function paintSummary(state: Live): void {
       values.push(String(state.sheet.getValueFromCoords(x, y) ?? ""));
     }
   }
-  setStatusTag(state.host, "sc-sum-tag", pickSummary(values));
+  setStatusFigures(state.host, "sc-sum-tag", pickStats(values));
 }
 
 /** The Auto Fill Options button now showing, and how to take it away. */
@@ -2372,7 +2374,7 @@ function keyTarget(state: Live): GridKeyTarget {
     active: () => jspreadsheet.current === state.sheet,
     release: () => {
       dropOthers(state);
-      setStatusTag(state.host, "sc-sum-tag", null);
+      setStatusFigures(state.host, "sc-sum-tag", null);
       dropFillOptions();
       if (jspreadsheet.current === state.sheet) {
         state.sheet.resetSelection();

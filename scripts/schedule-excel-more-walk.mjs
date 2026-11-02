@@ -30,7 +30,7 @@ const errors = [];
 let page;
 const fresh = async () => {
   await page?.context().close();
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
   page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   await resetSchedulesJob(base);
@@ -51,7 +51,7 @@ const also = () => page.evaluate((G) => document.querySelectorAll(`${G} tbody td
 const cursor = () => page.evaluate((G) => { const td = document.querySelector(`${G} tbody td.highlight-selected`); return td ? `${td.dataset.x},${td.dataset.y}` : ""; }, G);
 const editor = () => page.evaluate((G) => { const f = document.querySelector(`${G} tbody td input, ${G} tbody td textarea`); return f ? { value: f.value, at: f.selectionStart, end: f.selectionEnd } : null; }, G);
 const status = () => page.evaluate(() => [...document.querySelectorAll("[data-schedule] .sc-end-mode:not(.sc-sum-tag)")].map((t) => t.textContent).join("|"));
-const summary = () => page.evaluate(() => document.querySelector("[data-schedule] .sc-sum-tag")?.textContent ?? "");
+const summary = () => page.evaluate(() => [...document.querySelectorAll("[data-schedule] .sc-sum-tag > .sc-stat")].filter((s) => s.getClientRects().length > 0).map((s) => s.textContent).join("   "));
 const fillButton = () => page.evaluate(() => { const b = document.querySelector("[data-schedule-grid] .sc-fill-options"); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
 const cell = (x, y) => page.locator(`${G} tbody td[data-x="${x}"][data-y="${y}"]`);
 const text = async (x, y) => (await cell(x, y).textContent()) ?? "";
@@ -181,6 +181,32 @@ const M = X + 1; // Model: blank in every row, so numbers can go near the top, i
 await type(M, 0, "2"); await type(M, 1, "4");
 await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await settle(150);
 check("numbers show Average, Count and Sum", (await summary()).replace(/\s+/g, " ") === "Average: 3 Count: 2 Sum: 6", await summary());
+// Customize Status Bar (Microsoft, "Excel status bar options"): right-click the line; Minimum is off until picked.
+const line = await page.locator("[data-schedule] [data-schedule-sync]").boundingBox();
+await page.mouse.click(line.x + 20, line.y + line.height / 2, { button: "right" }); await settle(200);
+const rowsOf = () => page.evaluate(() => [...document.querySelectorAll("[data-grid-status-menu] [data-status-option]")].map((b) => `${b.querySelector("span:not(.menu-tick-space)").textContent}${b.getAttribute("aria-checked") === "true" ? "+" : "-"}${b.querySelector("kbd")?.textContent ?? ""}`));
+const before = await rowsOf();
+check("right-click the status line opens Customize Status Bar", before.join("|") === "Cell Mode+|End Mode+|Selection Mode+|Average+3|Count+2|Numerical Count-2|Minimum-2|Maximum-4|Sum+6", before);
+await page.locator('[data-status-option="min"]').click(); await settle(100);
+check("picking Minimum adds Min to the line, menu still open", (await summary()) === "Average: 3   Count: 2   Min: 2   Sum: 6" && (await rowsOf()).length === 9, [await summary(), (await rowsOf()).length]);
+await page.locator('[data-status-option="sum"]').click(); await settle(100);
+check("turning Sum off takes it off the line", !(await summary()).includes("Sum"), await summary());
+await page.keyboard.press("Escape"); await settle(100);
+check("Esc closes the menu, the pick stays", (await rowsOf()).length === 0 && (await picked()) === `${M},0:${M},1`, [await rowsOf(), await picked()]);
+const kept = await page.evaluate(() => document.documentElement.dataset.statusOff);
+check("the choices are kept for next time", kept.split(" ").sort().join() === "max,numCount,sum", kept);
+await page.mouse.click(line.x + 20, line.y + line.height / 2, { button: "right" }); await settle(200);
+await page.locator('[data-status-option="min"]').click(); await page.locator('[data-status-option="sum"]').click();
+await page.mouse.click(5, 5); await settle(150);
+check("a press outside closes it", (await rowsOf()).length === 0, await rowsOf());
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await settle(150);
+await page.locator('[data-schedule] .sc-stat[data-stat="sum"]').click(); await settle(150);
+const clip = await page.evaluate(() => navigator.clipboard.readText());
+check("clicking Sum copies 6", clip === "6" && (await picked()) === `${M},0:${M},1`, [clip, await picked()]);
+await page.keyboard.press("Control+Shift+Space"); await settle(150);
+const all = await page.evaluate((G) => { const rows = document.querySelectorAll(`${G} tbody tr`).length; const cols = document.querySelectorAll(`${G} thead td[data-x]`).length; return { rows, cols }; }, G);
+check("Ctrl+Shift+Space picks the whole sheet", (await picked()) === `0,0:${all.cols - 1},${all.rows - 1}`, [await picked(), all]);
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await settle(150);
 await cell(M, 0).click(); await settle(150);
 check("one cell shows nothing", (await summary()) === "", await summary());
 

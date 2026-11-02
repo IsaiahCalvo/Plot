@@ -1834,10 +1834,51 @@ span.cat-fold {
 
 /* Excel's status bar sums for a pick of two or more cells: plain words, quieter than a mode. */
 .sc-sync > .sc-end-mode.sc-sum-tag {
+  display: inline-flex;
+  gap: var(--sp-3);
   color: var(--ink-muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-  white-space: pre;
+  white-space: nowrap;
+}
+
+/* A figure's click copies its number (Excel for Windows, status bar values). */
+.sc-sum-tag > .sc-stat {
+  cursor: pointer;
+}
+
+.sc-sum-tag > .sc-stat:hover {
+  color: var(--ink);
+}
+
+/* Excel's Customize Status Bar: what the viewer turned off stays off the line. */
+html[data-status-off~="cellMode"] .sc-cell-mode,
+html[data-status-off~="endMode"] .sc-end-tag,
+html[data-status-off~="selectMode"] .sc-select-tag,
+html[data-status-off~="average"] .sc-stat[data-stat="average"],
+html[data-status-off~="count"] .sc-stat[data-stat="count"],
+html[data-status-off~="numCount"] .sc-stat[data-stat="numCount"],
+html[data-status-off~="min"] .sc-stat[data-stat="min"],
+html[data-status-off~="max"] .sc-stat[data-stat="max"],
+html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
+  display: none;
+}
+
+.sc-status-menu .sc-status-menu-head {
+  margin: 0;
+  padding: 4px 8px 2px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-status-menu .menu-item[aria-checked="false"] .menu-tick-space .ic {
+  visibility: hidden;
+}
+
+.sc-status-menu .sc-status-value {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 767px) {

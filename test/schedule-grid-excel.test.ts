@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFit, caretAtX, pickSummary, cellsReplaced, completeFrom, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
+import { bestFit, caretAtX, pickStats, pickSummary, cellsReplaced, completeFrom, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
 
 describe("Excel's fill handle", () => {
   it("counts on text that ends in a number, as Item1 fills Item2, Item3", () => {
@@ -142,6 +142,9 @@ describe("best-fit fill and the status bar summary", () => {
     expect(pickSummary(["2", "4", "Hall", ""])).toBe("Average: 3   Count: 3   Sum: 6");
     expect(pickSummary(["0.1", "0.2"])).toBe("Average: 0.15   Count: 2   Sum: 0.3");
     expect(pickSummary(["1", "3", "4"])).toBe("Average: 2.666666667   Count: 3   Sum: 8");
+    // Numerical Count, Min and Max, for the viewer who turns them on (Microsoft, "Excel status bar options").
+    expect(pickStats(["2", "9", "Hall", "4"])?.map((stat) => `${stat.label}: ${stat.value}`)).toEqual(["Average: 5", "Count: 4", "Numerical Count: 3", "Min: 2", "Max: 9", "Sum: 15"]);
+    expect(pickStats(["Lobby", "Hall"])?.map((stat) => stat.id)).toEqual(["count"]);
   });
 });
 

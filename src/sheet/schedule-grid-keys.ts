@@ -115,6 +115,45 @@ export function setStatusTag(host: HTMLElement, name: string, words: string | nu
   }
 }
 
+/**
+ * The pick's figures on the status line, each its own word so a click copies
+ * one and the viewer's choices hide the rest (schedule-grid-status.ts). The
+ * same figures take new numbers in place, so walking a pick never blinks them.
+ */
+export function setStatusFigures(host: HTMLElement, name: string, figures: readonly { readonly id: string; readonly label: string; readonly value: string }[] | null): void {
+  const card = host.closest("[data-schedule]");
+  const line = card?.querySelector("[data-schedule-sync]");
+  const had = line?.querySelector<HTMLElement>(`:scope > .${name}`);
+  const ids = figures?.map((figure) => figure.id).join(" ") ?? "";
+  if (had && figures && had.dataset.figures === ids) {
+    figures.forEach((figure, at) => {
+      const node = had.children[at] as HTMLElement;
+      const words = `${figure.label}: ${figure.value}`;
+      if (node.textContent !== words) node.textContent = words;
+      if (node.dataset.statValue !== figure.value) node.dataset.statValue = figure.value;
+    });
+    card?.querySelectorAll(`.${name}`).forEach((tag) => tag !== had && tag.remove());
+    return;
+  }
+  card?.querySelectorAll(`.${name}`).forEach((tag) => tag.remove());
+  if (figures && line) {
+    const tag = window.document.createElement("span");
+    tag.className = `sc-end-mode ${name}`;
+    tag.setAttribute("role", "status");
+    tag.dataset.figures = ids;
+    for (const figure of figures) {
+      const node = window.document.createElement("span");
+      node.className = "sc-stat";
+      node.dataset.stat = figure.id;
+      node.dataset.statValue = figure.value;
+      node.title = "Click to copy";
+      node.textContent = `${figure.label}: ${figure.value}`;
+      tag.append(node);
+    }
+    line.append(tag);
+  }
+}
+
 function setEndMode(target: GridKeyTarget, on: boolean): void {
   endMode = on;
   setModeTag(target, "sc-end-tag", on ? "End Mode" : null);
@@ -197,13 +236,15 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     return;
   }
   // Excel's own keys the engine lacks or gets wrong (Microsoft, "Keyboard shortcuts in Excel"):
-  // Shift+Space picks the whole row, Ctrl+Space the whole column, Ctrl+Home and Ctrl+End the first and last cell.
+  // Shift+Space picks the whole row, Ctrl+Space the whole column, Ctrl+Shift+Space the whole sheet, Ctrl+Home and Ctrl+End the first and last cell.
   const box = target.box();
   const { cols, rows } = target.size();
-  if (box && event.key === " " && (event.shiftKey || event.ctrlKey) && !(event.shiftKey && event.ctrlKey) && !event.altKey && !event.metaKey) {
+  if (box && event.key === " " && (event.shiftKey || event.ctrlKey) && !event.altKey && !event.metaKey) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (event.shiftKey) target.pick(0, box.y1, cols - 1, box.y2);
+    // Ctrl+Shift+Space picks the whole sheet, as Ctrl+A does.
+    if (event.shiftKey && event.ctrlKey) target.pick(0, 0, cols - 1, rows - 1);
+    else if (event.shiftKey) target.pick(0, box.y1, cols - 1, box.y2);
     else target.pick(box.x1, 0, box.x2, rows - 1);
     return;
   }

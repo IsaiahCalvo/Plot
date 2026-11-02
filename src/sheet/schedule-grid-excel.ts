@@ -268,13 +268,36 @@ export function bestFit(numbers: readonly number[], count: number): string[] {
  * cell or an empty pick, where Excel shows nothing.
  */
 export function pickSummary(values: readonly string[]): string | null {
+  const stats = pickStats(values);
+  if (!stats) return null;
+  return stats.filter((stat) => stat.id === "average" || stat.id === "count" || stat.id === "sum").map((stat) => `${stat.label}: ${stat.value}`).join("   ");
+}
+
+export type PickStat = { readonly id: "average" | "count" | "numCount" | "min" | "max" | "sum"; readonly label: string; readonly value: string };
+
+/**
+ * Every figure Excel's status bar can show for the pick, in its order
+ * (Microsoft, "Excel status bar options"): Average, Count, Numerical Count,
+ * Minimum, Maximum, Sum. The figures from numbers show only when some cells
+ * hold numbers. Which of them the line shows is the viewer's choice
+ * (schedule-grid-status.ts).
+ */
+export function pickStats(values: readonly string[]): PickStat[] | null {
   if (values.length < 2) return null;
   const filled = values.map((value) => value.trim()).filter(Boolean);
   if (filled.length === 0) return null;
   const numbers = filled.filter((value) => NUMBER.test(value)).map(Number);
-  if (numbers.length === 0) return `Count: ${filled.length}`;
+  const count: PickStat = { id: "count", label: "Count", value: String(filled.length) };
+  if (numbers.length === 0) return [count];
   const sum = numbers.reduce((total, value) => total + value, 0);
-  return `Average: ${generalNumber(sum / numbers.length)}   Count: ${filled.length}   Sum: ${generalNumber(sum)}`;
+  return [
+    { id: "average", label: "Average", value: generalNumber(sum / numbers.length) },
+    count,
+    { id: "numCount", label: "Numerical Count", value: String(numbers.length) },
+    { id: "min", label: "Min", value: generalNumber(Math.min(...numbers)) },
+    { id: "max", label: "Max", value: generalNumber(Math.max(...numbers)) },
+    { id: "sum", label: "Sum", value: generalNumber(sum) },
+  ];
 }
 
 /**
