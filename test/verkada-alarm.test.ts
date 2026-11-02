@@ -82,6 +82,12 @@ describe("intrusion jobs", () => {
     expect([p.board, p.input, p.zone, p.auto]).toEqual(["BP-1-01", "Z1", 1, false]);
   });
 
+  it("buys one BE32 per expander on the plan, none extra for the panel's head end", () => {
+    const bom = setScheduleOf(job([["block-bp", 1], ["block-be", 2]]) as never, "bom");
+    const be = bom.groups.find((g) => g.heading === "Parts")!.rows.filter((r) => r.cells[3] === "BE32-HW");
+    expect(be.map((r) => r.cells[4])).toEqual(["2"]);
+  });
+
   it("has no schedule rows on a job with no alarm Devices", () => {
     expect(setScheduleOf(job([["block-cw", 1]]) as never, "intrusion").groups).toEqual([]);
   });

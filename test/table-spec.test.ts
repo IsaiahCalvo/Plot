@@ -23,10 +23,10 @@ beforeAll(async () => {
 }, 120000);
 
 describe("the table specs", () => {
-  it("has one spec for every table the pane opens, 17 in all", () => {
+  it("has one spec for every table the pane opens, 18 in all", () => {
     expect(TABLE_SPECS.map((spec) => spec.id)).toEqual([...OPEN_SCHEDULE_KINDS]);
     expect(TABLE_SPECS).toHaveLength(18);
-    expect(new Set(TABLE_SPECS.map((spec) => spec.title)).size).toBe(17);
+    expect(new Set(TABLE_SPECS.map((spec) => spec.title)).size).toBe(18);
     for (const spec of TABLE_SPECS) expect(spec.sheetName.length).toBeLessThanOrEqual(31);
   });
 

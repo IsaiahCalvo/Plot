@@ -16,4 +16,15 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I6: "Door Position Contact on an Alarm Zone (GRI 4460A)",
 };
 
-export const BUILTIN_INTRUSION: readonly Typical[] = VERKADA_ALARM_TYPICALS.map((spec) => systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", ["Verkada", "GRI"]));
+/**
+ * The head end (I1) draws the first expander beside the panel, but each BE32
+ * is a Device of its own (Type I2) and counts there: I1 does not list it, so
+ * the bill of materials buys one per BE on the plan, not one more per panel.
+ */
+const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"] };
+
+export const BUILTIN_INTRUSION: readonly Typical[] = VERKADA_ALARM_TYPICALS.map((spec) => {
+  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", ["Verkada", "GRI"]);
+  const skip = OWN_DEVICE[spec.code] ?? [];
+  return skip.length ? { ...typical, parts: typical.parts.filter((part) => !skip.includes(part.partNumber)) } : typical;
+});

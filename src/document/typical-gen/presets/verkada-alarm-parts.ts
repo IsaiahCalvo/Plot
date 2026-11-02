@@ -41,6 +41,8 @@ const pick = (part: PartSpec, names: readonly string[]): PartSpec => ({ ...part,
 export const BP52: PartSpec = {
   id: "BP", kind: "other", label: "Alarm Panel", nameLines: ["Alarm Panel, 32 Zones", "(Verkada BP52-HW-NA)"],
   keyText: "Verkada, 32-Zone Alarm Panel with Enclosure, BP52-HW-NA", productId: "Verkada BP52",
+  // Its own enclosure, hung on its wall mount plate (guide p. 9): the back box spec fact.
+  mountRole: "box",
   size: { w: 12.72, h: 21.93, d: 4.58 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
   terminals: [
     { name: "WAN", text: "WAN (RJ45)", jack: "rj45", role: "data" },
@@ -69,6 +71,8 @@ export const LTE_2: PartSpec = {
 export const BE32: PartSpec = {
   id: "BE", kind: "other", label: "Alarm Expander", nameLines: ["Alarm Expander, 8 Zones", "(Verkada BE32-HW)"],
   keyText: "Verkada, 8-Zone Alarm Expander, BE32-HW", productId: "Verkada BE32", drawMa: 1250,
+  // Its mount plate goes on the wall, a 4 in square box, or a single or double gang box (guide p. 5).
+  mountRole: "box",
   size: { w: 6.04, h: 6.04, d: 1.98 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
   terminals: [...rs485("IN", "RS-485 IN", false, true), ...rs485("OUT", "RS-485 OUT", true), ...zoneTerminals(1), ...zoneTerminals(2)],
 };
@@ -79,6 +83,8 @@ export const be32With = (names: readonly string[], remote = false): PartSpec =>
 export const BK22: PartSpec = {
   id: "KP", kind: "other", label: "Keypad", nameLines: ["Touchscreen Keypad", "(Verkada BK22-HW)"],
   keyText: "Verkada, 7 in Touchscreen Alarm Keypad, BK22-HW", productId: "Verkada BK22", drawMa: 330,
+  // Wall, 4 in square box, or single or double gang box (guide p. 5).
+  mountRole: "box",
   size: { w: 7.2, h: 5.3, d: 1.1 }, mount: { heightIn: 44, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
   terminals: rs485("RS485", "RS485", false, true),
 };
@@ -86,7 +92,7 @@ export const BK22: PartSpec = {
 /** BR11 wired PIR: 3.70 x 1.97 x 1.65 in (94 x 50 x 42 mm), 8-16 VDC, 15 mA at 12 V; alarm relay opens on alarm (pp. 1-2). */
 export const BR11: PartSpec = {
   id: "MS", kind: "rex", label: "Motion Sensor", nameLines: ["Motion Sensor", "(Verkada BR11)"],
-  keyText: "Verkada, Wired PIR Motion Sensor, BR11", productId: "Verkada BR11", drawMa: 15,
+  keyText: "Verkada, Wired PIR Motion Sensor, Surface Mount, BR11", productId: "Verkada BR11", drawMa: 15,
   size: { w: 1.97, h: 3.7, d: 1.65 }, mount: { heightIn: 90.5, ref: "floor" }, slot: "wall", face: "both", dimension: true,
   terminals: [
     { name: "ALARM 1", text: "ALARM", role: "relayC", contact: "Alarm" },
@@ -100,7 +106,7 @@ export const BR11: PartSpec = {
 /** BZ32 siren strobe: 7.7 in round, 1.9 in deep; 10-36 VDC, 12 W max, 0.58 A at 36 V (guide p. 5); smart wired on RS-485 (p. 12). */
 export const BZ32: PartSpec = {
   id: "SS", kind: "siren", label: "Siren Strobe", nameLines: ["Siren Strobe", "(Verkada BZ32)"],
-  keyText: "Verkada, Siren Strobe, 105 dB, BZ32", productId: "Verkada BZ32", drawMa: 580,
+  keyText: "Verkada, Siren Strobe, 105 dB, Surface Mount, BZ32", productId: "Verkada BZ32", drawMa: 580,
   size: { w: 7.7, h: 7.7, d: 1.9 }, mount: { heightIn: 96, ref: "floor" }, slot: "wall", face: "both", dimension: true,
   terminals: rs485("RS485", "RS485", false, true),
 };
@@ -108,7 +114,7 @@ export const BZ32: PartSpec = {
 /** GRI 4460A: surface aluminum switch set, closed loop (closed while the magnet is beside it), 1.5 x 5/8 in, 18 in leads. */
 export const GRI_4460A: PartSpec = {
   id: "DPC", kind: "doorContact", label: "Door Contact", nameLines: ["Door Position Contact", "(GRI 4460A)"],
-  keyText: "GRI, Surface Door Position Contact, Aluminum, Closed Loop, 4460A", productId: "GRI 4460A",
+  keyText: "GRI, Door Position Contact, Surface Mount, Aluminum, Closed Loop, 4460A", productId: "GRI 4460A",
   size: { w: 1.5, h: 0.625, d: 0.43 }, mount: { heightIn: 84.5, ref: "floor" }, slot: "wall", face: "both",
   boxNote: "Door closed",
   terminals: [
