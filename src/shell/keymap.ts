@@ -80,6 +80,9 @@ export const KEYMAP = {
   "row-delete": { label: "Delete the row", keys: ["$mod+Delete"], also: ["$mod+Backspace"] },
   // Excel's AutoFilter on or off in a schedule (schedule-grid.ts).
   "grid-filter": { label: "Filter", keys: ["Control+Shift+l"] },
+  // Excel's Ctrl+0 and Ctrl+Shift+0 in a schedule: hide the picked columns, show the hidden ones in the pick.
+  "grid-hide-columns": { label: "Hide the columns", keys: ["Control+Digit0"] },
+  "grid-show-columns": { label: "Show hidden columns", keys: ["Control+Shift+Digit0"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },
