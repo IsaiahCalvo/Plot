@@ -1576,7 +1576,9 @@ export function bindDesk(input: {
    * put its middle in the middle. In Viewport mode only the plan moves, inside
    * the frame; the sheet camera stays frozen.
    */
-  const zoomToClientBox = (box: { left: number; top: number; right: number; bottom: number }): void => {
+  const zoomToClientBox = (box: { left: number; top: number; right: number; bottom: number }, how?: { fill?: number; window?: boolean }): void => {
+    // Zoom to selection leaves a margin (0.6); AutoCAD's ZOOM Window fills the view with the window.
+    const fill = how?.fill ?? 0.6;
     const w = Math.max(box.right - box.left, 8);
     const h = Math.max(box.bottom - box.top, 8);
     const cx = (box.left + box.right) / 2;
@@ -1587,7 +1589,7 @@ export function bindDesk(input: {
         return;
       }
       const world = clientToViewportWorldInches({ frame, sheetZoom: camera.zoom, cam: vpCam, clientX: cx, clientY: cy });
-      const fit = Math.min((frame.width * 0.6) / w, (frame.height * 0.6) / h);
+      const fit = Math.min((frame.width * fill) / w, (frame.height * fill) / h);
       const zoom = clampViewportZoom(vpCam.zoom * fit);
       const midXIn = frame.width / 2 / camera.zoom / PX_PER_IN;
       const midYIn = frame.height / 2 / camera.zoom / PX_PER_IN;
@@ -1600,7 +1602,7 @@ export function bindDesk(input: {
     const before = origin();
     const contentX = (cx - rect.left + desk.scrollLeft - before.x) / camera.zoom;
     const contentY = (cy - rect.top + desk.scrollTop - before.y) / camera.zoom;
-    const fit = Math.min((desk.clientWidth * 0.6) / w, (desk.clientHeight * 0.6) / h);
+    const fit = Math.min((desk.clientWidth * fill) / w, (desk.clientHeight * fill) / h);
     // One Device filled the desk at 511% (feel audit 19). A small pick stops at
     // four times Fit sheet, the way draw.io caps Zoom to selection.
     const sheetFit = fitZoom({
@@ -1609,7 +1611,7 @@ export function bindDesk(input: {
       viewWidth: desk.clientWidth - deskInset.left - deskInset.right,
       viewHeight: desk.clientHeight - deskInset.bottom,
     });
-    const zoom = clampZoom(Math.min(camera.zoom * fit, sheetFit * 4));
+    const zoom = clampZoom(how?.window ? camera.zoom * fit : Math.min(camera.zoom * fit, sheetFit * 4));
     sizePaper(zoom);
     const placed = origin();
     camera = {

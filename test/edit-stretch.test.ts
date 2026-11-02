@@ -14,6 +14,17 @@ const item = (s: Shape) => ({ kind: "shape" as const, id: s.id });
 const RIGHT = [P(8, -1), P(12, -1), P(12, 11), P(8, 11)];
 
 describe("Stretch", () => {
+  it("with copy (a grip Stretch with C or Ctrl) leaves the Line and adds one from the same far end", () => {
+    let d = run(blank(), { type: "drawLine", sheetId: "B1", a: P(2, 5), b: P(9, 5) });
+    const line = shapes(d)[0]!;
+    d = run(d, { type: "editVerb", sheetId: "B1", edit: { verb: "stretch", items: [item(line)], window: RIGHT, whole: [], dxIn: 1, dyIn: 2, copy: true } });
+    const [kept, made] = shapes(d);
+    expect(kept!.geom).toEqual(line.geom);
+    expect(made!.id).not.toBe(line.id);
+    if (made!.geom.kind === "line") expect([made!.geom.a, made!.geom.b]).toEqual([P(2, 5), P(10, 7)]);
+    else throw new Error("expected a Line");
+  });
+
   it("pulls a Rectangle's right side and leaves the left where it was", () => {
     let d = run(blank(), { type: "drawRectangle", sheetId: "B1", a: P(0, 0), b: P(10, 10) });
     const rect = shapes(d)[0]!;

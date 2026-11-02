@@ -35,6 +35,15 @@ export type EditSession = {
   grip?: boolean;
   /** The grip's button is still held from the drag: letting go places it, as the drag would have. */
   gripHeld?: { x: number; y: number } | null;
+  /**
+   * AutoCAD's grip copies ("Enter c (Copy) or press and hold the Ctrl key"): each click leaves a
+   * copy and the originals stay, until Enter, Space or Esc.
+   */
+  gripCopy?: boolean;
+  /** Ctrl was down on the click being placed. */
+  ctrl?: boolean;
+  /** The first copy's offset (Move, Stretch) or angle (Rotate): Ctrl snaps the next ones to it (offset and rotation snap). */
+  gripStep?: { dx: number; dy: number } | { deg: number };
 };
 
 /** AutoCAD's grip mode order: "Press Enter or Spacebar to cycle to the move, rotate, scale, or mirror grip modes". */
@@ -112,7 +121,8 @@ export function promptNow(picked: number): string {
     const at = GRIP_MODES.indexOf(session.tool as GripMode);
     const next = GRIP_MODES[(at + 1) % GRIP_MODES.length]!;
     const name = (mode: string): string => mode[0]!.toUpperCase() + mode.slice(1);
-    return `${name(session.tool)} · click to place, Space for ${name(next)}`;
+    if (session.gripCopy) return `${name(session.tool)} copy · click for each copy${session.gripStep ? ", Ctrl keeps the spacing" : ""}, Enter to finish`;
+    return `${name(session.tool)} · click to place, Space for ${name(next)}, C or Ctrl to copy`;
   }
   return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
 }

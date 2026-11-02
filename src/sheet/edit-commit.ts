@@ -73,6 +73,12 @@ export function targetPoint(base: Point, cursor: Point | null, scale: number | n
   return { xIn: base.xIn + Math.cos(rad) * along, yIn: base.yIn - Math.sin(rad) * along };
 }
 
+/** A grip mode leaving copies: C turned it on, or Ctrl is down on this click. */
+function gripCopying(): boolean {
+  const s = editSession();
+  return s?.grip === true && (s.gripCopy === true || s.ctrl === true);
+}
+
 type Plan = { placements: Placement[]; verb: EditVerb; ghosts?: { picks: EditPicks; placement: Placement }[] } | null;
 
 /** The plan for a pick tool once its base point is down. Null while it cannot be read. */
@@ -101,14 +107,14 @@ export function planFor(input: {
     const typed = rawArg("angle");
     const deg = typed !== "" ? Number(typed) : input.cursor ? bearing(base, input.cursor) : NaN;
     if (!Number.isFinite(deg)) return null;
-    return { placements: [rotation(-deg, base)], verb: { verb: "rotate", items, deg: -deg, center: base } };
+    return { placements: [rotation(-deg, base)], verb: { verb: "rotate", items, deg: -deg, center: base, ...(gripCopying() ? { copy: true } : {}) } };
   }
   if (tool === "scale") {
     const typed = rawArg("factor");
     const reference = Math.hypot(middleOf(input.picks).xIn - base.xIn, middleOf(input.picks).yIn - base.yIn);
     const ratio = typed !== "" ? Number(typed) : input.cursor && reference > 1e-3 ? Math.hypot(input.cursor.xIn - base.xIn, input.cursor.yIn - base.yIn) / reference : NaN;
     if (!(ratio > 0) || !Number.isFinite(ratio)) return null;
-    return { placements: [scaling(ratio, base)], verb: { verb: "scale", items, ratio, origin: base } };
+    return { placements: [scaling(ratio, base)], verb: { verb: "scale", items, ratio, origin: base, ...(gripCopying() ? { copy: true } : {}) } };
   }
   // A typed distance runs the way the pointer really points, not toward a point it snapped to.
   const to = tool === "mirror" ? input.cursor : targetPoint(base, input.cursor, input.scale, editSession()?.aim ?? input.cursor);
@@ -118,7 +124,7 @@ export function planFor(input: {
   if (tool === "mirror") {
     if (Math.hypot(dx, dy) < 1e-3) return null;
     // Mirror from a grip leaves no original behind, as AutoCAD's grip Mirror does unless Ctrl copies.
-    const copy = editSession()?.grip ? false : modeOf("mirror") !== "move";
+    const copy = editSession()?.grip ? gripCopying() : modeOf("mirror") !== "move";
     return { placements: [reflection(base, to)], verb: { verb: "mirror", items, a: base, b: to, copy } };
   }
   if (tool === "array") {
@@ -137,11 +143,11 @@ export function planFor(input: {
     return {
       placements: [translation(dx, dy)],
       ghosts: [{ picks: split.whole, placement: translation(dx, dy) }, ...(window ? [{ picks: split.stretched, placement: stretching(window, dx, dy) }] : [])],
-      verb: { verb: "stretch", items, window, whole, dxIn: dx, dyIn: dy },
+      verb: { verb: "stretch", items, window, whole, dxIn: dx, dyIn: dy, ...(gripCopying() ? { copy: true } : {}) },
     };
   }
   if (tool === "move" || tool === "copy") {
-    return { placements: [translation(dx, dy)], verb: { verb: tool, items, dxIn: dx, dyIn: dy } };
+    return { placements: [translation(dx, dy)], verb: { verb: tool === "move" && gripCopying() ? "copy" : tool, items, dxIn: dx, dyIn: dy } };
   }
   return null;
 }

@@ -143,7 +143,8 @@ describe("the dock", () => {
   it("reaches every tool from a face or a group menu, with no More and no Draw menu", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    for (const tool of Object.keys(TOOL_FACTS)) {
+    // Zoom window is a view tool: it lives in the zoom menu with Zoom previous, as AutoCAD's ZOOM does.
+    for (const tool of Object.keys(TOOL_FACTS).filter((t) => t !== "zoomwindow")) {
       expect(html, tool).toContain(`data-desk-tool="${tool}"`);
     }
     expect(html).not.toContain(">More<");
@@ -253,6 +254,9 @@ describe("the bottom-right strip", () => {
     expect(html).toContain("Fit sheet");
     expect(html).toContain("Fit width");
     expect(html).toMatch(/data-zoom-step="1"/);
+    // AutoCAD's ZOOM Window and Previous, by their typed names ZW and ZP.
+    expect(html).toMatch(/data-zoom-window><span>Zoom window<\/span><kbd>ZW ↵<\/kbd>/);
+    expect(html).toMatch(/data-zoom-previous><span>Zoom previous<\/span><kbd>ZP ↵<\/kbd>/);
     expect(html).toContain('data-forward="[data-calibrate-start]"');
   });
 });

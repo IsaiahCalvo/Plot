@@ -1,6 +1,6 @@
 import { holdCardForMenu } from "./device-card.ts";
 import { isTextEntryTarget } from "../document/history.ts";
-import { selectItems } from "../shell/contracts.ts";
+import { armTool, selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { setChromeState } from "../shell/chrome-state.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
@@ -265,7 +265,7 @@ function onClick(event: MouseEvent): void {
       return;
     }
   }
-  const strip = from?.closest("[data-zoom-selection], [data-zoom-previous], [data-minimap-toggle]");
+  const strip = from?.closest("[data-zoom-selection], [data-zoom-previous], [data-zoom-window], [data-minimap-toggle]");
   if (strip) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -273,6 +273,7 @@ function onClick(event: MouseEvent): void {
     applyChromeState();
     if (strip.matches("[data-zoom-selection]")) zoomToSelection();
     else if (strip.matches("[data-zoom-previous]")) zoomPrevious();
+    else if (strip.matches("[data-zoom-window]")) armTool.peek()?.("zoomwindow");
     else toggleMinimap();
     return;
   }

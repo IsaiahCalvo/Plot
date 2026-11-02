@@ -5,7 +5,8 @@ import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { snapPoint, type SnapHit } from "../document/snap.ts";
-import { crossSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { crossSvg, px, snapGlyphSvg } from "./canvas-feedback.ts";
+import { PX_PER_IN } from "./camera.ts";
 import { noteSnap, orthoNow, trackingSvg, trackPoint } from "./tracking-ui.ts";
 import { onAxis, segmentAxis } from "./draw-ui.ts";
 import { promptHtml } from "../shell/command-bar.ts";
@@ -97,6 +98,14 @@ export function paintPreview(): void {
   const tracking = s.picking ? "" : glyph + trackingSvg(zoom, scaleOf(desk.sheet));
   if (s.picking || !base) {
     paintEditOverlay(overlay, "", tracking, zoom);
+    return;
+  }
+  if (s.tool === "zoomwindow") {
+    // The window being drawn, as the pick box draws its own.
+    const c = s.cursor ?? base;
+    const x = Math.min(base.xIn, c.xIn) * PX_PER_IN, y = Math.min(base.yIn, c.yIn) * PX_PER_IN;
+    const w = Math.abs(c.xIn - base.xIn) * PX_PER_IN, h = Math.abs(c.yIn - base.yIn) * PX_PER_IN;
+    paintEditOverlay(overlay, "", `<rect class="edit-marquee" stroke-width="${px(1, zoom)}" x="${x}" y="${y}" width="${w}" height="${h}" />`, zoom);
     return;
   }
   const items = currentItems();
@@ -211,7 +220,7 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
 }
 
 /** A grip handed to the edit command (startGripModes), picked up by the next session start. */
-let gripStart: { base: Point; items: readonly PickItem[]; held: { x: number; y: number } | null } | null = null;
+let gripStart: { base: Point; items: readonly PickItem[]; held: { x: number; y: number } | null; copy?: boolean } | null = null;
 /** Half the side of the window round a grip in Stretch: catches the grip's own point and any on it. */
 const GRIP_REACH_IN = 0.02;
 
@@ -222,8 +231,8 @@ const GRIP_REACH_IN = 0.02;
  * point; Stretch is Stretch with a small window round the grip, so the grip
  * and any point on it move, as AutoCAD moves every grip under the hot one.
  */
-export function startGripModes(base: Point, items: readonly PickItem[], mode: GripMode = "move", held: { x: number; y: number } | null = pointerNow): void {
-  gripStart = { base, items, held };
+export function startGripModes(base: Point, items: readonly PickItem[], mode: GripMode = "move", held: { x: number; y: number } | null = pointerNow, copy = false): void {
+  gripStart = { base, items, held, copy };
   setPicks(items);
   armTool.peek()?.(mode);
   const s = editSession();
@@ -240,6 +249,7 @@ function takeGrip(s: EditSession): void {
   s.cursor = start.base;
   s.grip = true;
   s.gripHeld = start.held;
+  s.gripCopy = start.copy === true;
   s.active = s.tool === "rotate" ? "angle" : s.tool === "scale" ? "factor" : s.tool === "mirror" ? null : "distance";
   if (s.tool === "stretch") {
     const r = GRIP_REACH_IN, { xIn: x, yIn: y } = start.base;
@@ -254,7 +264,7 @@ export function nextGripMode(): boolean {
   if (!s?.grip || !s.points[0]) return false;
   const at = GRIP_MODES.indexOf(s.tool as GripMode);
   const next = GRIP_MODES[(at + 1) % GRIP_MODES.length]!;
-  startGripModes(s.points[0], currentItems(), next, s.gripHeld ?? null);
+  startGripModes(s.points[0], currentItems(), next, s.gripHeld ?? null, s.gripCopy === true);
   return true;
 }
 

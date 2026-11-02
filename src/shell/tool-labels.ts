@@ -43,6 +43,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   copy: { label: "Copy", icon: "copy", key: null, alias: "CO" },
   scale: { label: "Scale", icon: "scale", key: null, alias: "SC" },
   stretch: { label: "Stretch", icon: "stretch", key: null, alias: "S" },
+  // AutoCAD's ZOOM Window (Z, W): "Zooms to display an area specified by a rectangular window."
+  zoomwindow: { label: "Zoom window", icon: "search", key: null, alias: "ZW" },
   mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
   array: { label: "Array", icon: "array", key: null, alias: "AR" },
   polar: { label: "Polar array", icon: "polar", key: null },
