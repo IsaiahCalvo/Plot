@@ -12,6 +12,9 @@
 //   F8 Extend Selection and Shift+F8 Add to Selection, named on the status bar (Dummies).
 //   Cell Mode on the status bar: Enter while typing, Edit after F2 (Microsoft, "Excel status bar options").
 //   Ctrl+H opens Find and Replace; Find Next, Replace All and Excel's replies (Microsoft, "Find or replace text and numbers on a worksheet").
+//   Ctrl+Alt+V Paste Special: Column widths, Skip blanks, Transpose (Microsoft, "Paste options").
+//   Ctrl+G Go To Special: Blanks, Constants, Visible cells only; "No cells were found." (Microsoft,
+//     "Find and select cells that meet specific conditions").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
@@ -328,6 +331,57 @@ await page.keyboard.press("F2"); await settle(100);
 const modeF2 = await status();
 await page.keyboard.press("Escape"); await settle(200);
 check("Cell Mode reads Enter, then Edit after F2, then goes", modeTyped.includes("Enter") && modeF2.includes("Edit") && !(await status()).includes("Edit"), [modeTyped, modeF2, await status()]);
+
+// Paste Special (Ctrl+Alt+V): Skip blanks keeps the cell under a blank; Transpose turns a column into a row; Column widths.
+await fresh();
+const D = 6; // Description
+await type(M, 0, "P1"); await type(D, 1, "D1");
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await page.keyboard.press("Control+c"); await settle(150);
+await cell(D, 0).click(); await settle(150);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+check("Ctrl+Alt+V opens Paste Special", await page.locator("[data-grid-paste-special]").count() === 1);
+await page.locator("[data-paste-skip]").check(); await page.locator("[data-paste-ok]").click(); await settle(600);
+check("Skip blanks pastes P1 and keeps D1 under the blank", [await text(D, 0), await text(D, 1)].join() === "P1,D1", [await text(D, 0), await text(D, 1)]);
+await type(M, 1, "P2");
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await page.keyboard.press("Control+c"); await settle(150);
+await cell(X, 5).click(); await settle(150);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+await page.locator("[data-paste-transpose]").check(); await page.keyboard.press("Enter"); await settle(600);
+check("Transpose lays the copied column along the row", [await text(X, 5), await text(M, 5), await text(X, 6)].join() === "P1,P2,", [await text(X, 5), await text(M, 5), await text(X, 6)]);
+await page.keyboard.press("Control+z"); await settle(600);
+check("one Ctrl+Z undoes it", (await text(X, 5)) !== "P1", await text(X, 5));
+const widthOf = (x) => page.evaluate(([G, x]) => Math.round(document.querySelector(`${G} thead td[data-x="${x}"]`).getBoundingClientRect().width), [G, x]);
+await cell(X, 0).click(); await page.keyboard.press("Control+c"); await settle(150);
+await cell(D, 0).click(); await settle(150);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+await page.locator('input[name="paste-what"][value="widths"]').check(); await page.locator("[data-paste-ok]").click(); await settle(400);
+check("Column widths gives Description Location's width and keeps its words", (await widthOf(D)) === (await widthOf(X)) && (await text(D, 0)) === "P1", [await widthOf(D), await widthOf(X), await text(D, 0)]);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+await page.keyboard.press("Escape"); await settle(200);
+const escState = [await page.locator("[data-grid-paste-special]").count(), await page.evaluate(() => document.activeElement?.tagName)];
+check("Esc closes Paste Special and the grid takes keys again", escState[0] === 0 && escState[1] === "TEXTAREA", escState);
+
+// Go To Special: Blanks in a picked range, then type and Ctrl+Enter fills only those (Excel's fill-the-blanks way).
+await fresh();
+await type(M, 1, "x");
+await cell(M, 0).click(); await cell(M, 3).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+g"); await settle(250);
+check("Ctrl+G opens Go To Special", (await page.locator("[data-grid-goto]").count()) === 1);
+await page.locator("[data-goto-ok]").click(); await settle(300);
+const blanksPick = [await picked(), await also()];
+await page.keyboard.type("B"); await page.keyboard.press("Control+Enter"); await settle(600);
+check("Blanks picks the empty cells; Ctrl+Enter fills only them", [0, 1, 2, 3].map((y) => "").length === 4 && (await Promise.all([0, 1, 2, 3].map((y) => text(M, y)))).join() === "B,x,B,B", [blanksPick, await Promise.all([0, 1, 2, 3].map((y) => text(M, y)))]);
+await page.keyboard.press("Control+z"); await settle(600);
+await cell(D, 0).click(); await cell(D, 2).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+g"); await settle(250);
+await page.locator('input[name="goto-kind"][value="constants"]').check(); await page.keyboard.press("Enter"); await settle(400);
+const said = await page.evaluate(() => document.body.innerText.includes("No cells were found."));
+check("Constants in an empty range says No cells were found.", said, said);
+// After a press on the plan, Ctrl+0 is the plan's Fit sheet again, not Hide.
+await cell(M, 1).click(); await settle(150);
+await page.mouse.click(700, 250); await settle(400);
+await page.keyboard.press("Control+0"); await settle(300);
+check("after a plan click Ctrl+0 leaves the columns be", await colShown(M), await colShown(M));
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

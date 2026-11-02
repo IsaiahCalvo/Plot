@@ -886,3 +886,43 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Excel's Paste Special box (schedule-grid-paste-special.ts). */
+.sc-paste-special .sc-paste-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  font: 400 13px/18px var(--font-ui);
+  color: var(--ink);
+}
+
+.sc-paste-special legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group label:has(input:disabled) {
+  color: var(--ink-faint);
+}

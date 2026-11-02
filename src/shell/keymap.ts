@@ -86,6 +86,11 @@ export const KEYMAP = {
   // Excel's Find and Replace in a schedule (Control+H on Windows and Mac), and Shift+F4 to find again.
   "grid-replace": { label: "Find and Replace", keys: ["Control+h"] },
   "grid-find-next": { label: "Find the next match", keys: ["Shift+F4"] },
+  // Excel's Paste Special in a schedule.
+  "grid-paste-special": { label: "Paste Special", keys: ["Control+Alt+KeyV"] },
+  // Excel's Go To (Special) and Alt+; Select visible cells only, in a schedule.
+  "grid-go-to": { label: "Go To Special", keys: ["Control+g"], also: ["F5"] },
+  "grid-visible-cells": { label: "Select visible cells only", keys: ["Alt+Semicolon"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },

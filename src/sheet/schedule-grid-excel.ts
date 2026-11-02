@@ -290,3 +290,35 @@ export function generalNumber(value: number): string {
   const places = Math.max(0, 10 - whole);
   return String(Number(value.toFixed(places)));
 }
+
+/**
+ * Go To Special's pick as ranges: in each column of `box`, each run of rows
+ * whose cells match. Columns side by side with the same runs join into one
+ * range. `skip(y)` drops rows a filter hides.
+ */
+export function matchingRuns(box: Box, match: (x: number, y: number) => boolean, skip: (y: number) => boolean = () => false): Box[] {
+  const byColumn: Box[][] = [];
+  for (let x = box.x1; x <= box.x2; x += 1) {
+    const runs: Box[] = [];
+    let start = -1;
+    for (let y = box.y1; y <= box.y2 + 1; y += 1) {
+      // A hidden row ends a run: the ranges hold only cells that show.
+      const hit = y <= box.y2 && !skip(y) && match(x, y);
+      if (hit && start < 0) start = y;
+      if (!hit && start >= 0) {
+        runs.push({ x1: x, y1: start, x2: x, y2: y - 1 });
+        start = -1;
+      }
+    }
+    byColumn.push(runs);
+  }
+  const out: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  for (const runs of byColumn) {
+    for (const run of runs) {
+      const left = out.find((box) => box.x2 === run.x1 - 1 && box.y1 === run.y1 && box.y2 === run.y2);
+      if (left) left.x2 = run.x2;
+      else out.push({ ...run });
+    }
+  }
+  return out;
+}

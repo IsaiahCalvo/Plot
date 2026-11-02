@@ -155,3 +155,15 @@ describe("Auto Fill Options", () => {
     expect(fillSeries(["North"], 2, { mode: "series" })).toEqual(["North", "North"]);
   });
 });
+
+import { matchingRuns } from "../src/sheet/schedule-grid-excel.ts";
+
+describe("Go To Special's pick", () => {
+  it("makes a range of each run of matching rows, joining columns that match alike", () => {
+    const blank = new Set(["0,0", "1,0", "0,2", "0,3"]);
+    const runs = matchingRuns({ x1: 0, y1: 0, x2: 1, y2: 3 }, (x, y) => blank.has(`${x},${y}`));
+    expect(runs).toEqual([{ x1: 0, y1: 0, x2: 1, y2: 0 }, { x1: 0, y1: 2, x2: 0, y2: 3 }]);
+    expect(matchingRuns({ x1: 0, y1: 0, x2: 0, y2: 3 }, () => true, (y) => y === 1)).toEqual([{ x1: 0, y1: 0, x2: 0, y2: 0 }, { x1: 0, y1: 2, x2: 0, y2: 3 }]);
+    expect(matchingRuns({ x1: 0, y1: 0, x2: 0, y2: 1 }, () => false)).toEqual([]);
+  });
+});
