@@ -1,0 +1,88 @@
+import type { TypicalSpec } from "../types.ts";
+import { RC_P3 } from "./camera-rock-center.ts";
+import { swapDevices } from "./camera-swap.ts";
+import { KEY_STEP, onP3Wall, P3_CORNER, P3_ITEMS, p3OneMount } from "./camera-p3-wall.ts";
+
+/**
+ * The mounts EDC buys for its outdoor Verkada cameras on a wall (Davion plant
+ * BOM, 2026-11-02), each on Rock Center P3's exterior wall with only the
+ * devices swapped, at one scale (0.08 paper in per inch, N5's and S2's).
+ * Every part is named as Verkada names it (accessories catalog, docs.verkada.com,
+ * read 2026-11-02); sizes and how each part joins the next come from Verkada's
+ * catalog pages and install guides, cited on each Typical. Verkada publishes no
+ * mounting height for these mounts, so none is printed.
+ */
+
+const K = 0.08;
+/** The first part's box: its right edge on P3's wall face (x 1.8125 in), `w` x `h` real inches, centered at `cy`. */
+const onWallFace = (w: number, h: number, cy: number): [number, number, number, number] => [1.8125 - w * K, cy - (h * K) / 2, w * K, h * K];
+const note = (base: TypicalSpec, words: string): TypicalSpec["notes"] => ({ heading: base.notes!.heading, paragraphs: [...base.notes!.paragraphs, `3. ${words}`] });
+const withArt = (spec: TypicalSpec, id: string, art: string): TypicalSpec => ({ ...spec, parts: spec.parts.map((p) => (p.id === id ? { ...p, art } : p)) });
+
+/**
+ * N16: CD43-E on ACC-MNT-LBRAC-1, the L-bracket's 128 mm plate on the wall and
+ * the dome under its 190.5 mm arm (catalog p.20; Verkada's A&E drawing). The
+ * camera goes on without its mount plate, so it is 4.11 in tall, not 4.39
+ * (LBRAC-1 install guide p.5; CD43-E datasheet p.3). One mount: P3's pendant
+ * row goes and the key reads 1 camera, 2 bracket, 3 junction box.
+ */
+const N16_BASE = withArt(swapDevices(RC_P3, "N16", "Verkada CD43-E Outdoor Dome – L-Bracket", { CAM: "CD43-E", MK2: "ACC-MNT-LBRAC-1" }), "CAM", "vkCD43Ebare");
+const N16_ONE = p3OneMount(N16_BASE, [0.06, -0.3]);
+export const EDC_N16 = onP3Wall({ ...N16_BASE, parts: N16_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.26, -0.53] }, N16_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
+  sceneDrop: [54, 55, 59, ...N16_ONE.sceneDrop],
+  sceneCopy: N16_ONE.sceneCopy,
+  notes: note(RC_P3, "Mount the camera on the L-bracket without its mount plate."),
+});
+
+/**
+ * R7: CY53-E on ACC-MNT-YJBOX-1, Verkada's own wall junction box for it: the
+ * box on the wall with its long side level, the camera's base on the box's
+ * face 1.8 in off the wall, its lenses facing out (catalog p.22; YJBOX-1
+ * install guide p.4-8). Drawn end on, as P3's section sees it: the box's end
+ * view lifted from catalog p.22, the camera's from Verkada's A&E drawing.
+ */
+// Verkada's name, "Two-Camera Multisensor Junction Box Mount", runs past the key's width; R2 shortens its cap the same way.
+const YJBOX_KEY = "Verkada, Junction Box Mount, ACC-MNT-YJBOX-1";
+const R7_BASE = withArt(swapDevices(RC_P3, "R7", "Verkada Dual-Sensor – Exterior Junction Box", { CAM: "CY53-E", MK2: "ACC-MNT-YJBOX-1" }, { MK2: YJBOX_KEY }), "CAM", "vkCY53Ewall");
+const R7_ONE = p3OneMount(R7_BASE, [0.3, -0.25]);
+export const EDC_R7 = onP3Wall({ ...R7_BASE, parts: R7_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.4, -0.67] }, R7_ONE.notesUp], onWallFace(2.562, 5.6, 1.27), {
+  sceneDrop: [54, 55, 59, ...R7_ONE.sceneDrop],
+  sceneCopy: R7_ONE.sceneCopy,
+  notes: note(RC_P3, "Set the junction box with its long side level, using its built-in level."),
+});
+
+/**
+ * R8: CY53-E on an outside corner, as N5 is for the dome: ACC-MNT-CORNER-1,
+ * ACC-MNT-ARM-1 on its face plate and ACC-MNT-YPEND-1 on the arm's 1.5 in NPT
+ * (CORNER-1 lists ARM-1, catalog p.14; ARM-1 lists CORNER-1, p.6; YPEND-1
+ * lists ARM-1, p.23; the CY53-E datasheet p.6 lists all three).
+ */
+export const EDC_R8 = onP3Wall(
+  swapDevices(P3_CORNER, "R8", "Verkada CY53-E Dual-Sensor – Exterior Corner", { CAM: "CY53-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-ARM-1", MK3: "ACC-MNT-CORNER-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" }),
+  ["MK3", "MK2", "MK1", "CAM"],
+  [
+    { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+    { items: [57, 58], by: [-0.4845, -0.36] },
+    { items: [81, 82], by: [-0.4845, -0.15] },
+    { items: [83, 84], by: [-0.606, -0.05] },
+  ],
+  [1.1785, 0.972, 0.634, 0.6015],
+  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0, 0], text: { 84: "5" } }] },
+);
+
+/**
+ * R9: CH53-E on ACC-MNT-XLARM-1 with ACC-MNT-HPEND-1, as S2 hangs the PTZ:
+ * the cap's male 1.5 in NPT screws onto the large arm and the camera, on its
+ * own mount plate, onto the cap (HPEND-1 install guide p.6 and p.8; catalog
+ * p.13 and p.24). The CH53-E takes 802.3bt Type 3 power, 35 W with IR and 51 W
+ * in extended temperature (CH53-E datasheet p.2).
+ */
+const R9_BASE = swapDevices(RC_P3, "R9", "Verkada CH53-E Multisensor – Exterior Large Arm", { CAM: "CH53-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-HPEND-1" });
+export const EDC_R9 = onP3Wall(R9_BASE, ["MK2", "MK1", "CAM"], [
+  { items: [83, 84], by: [0.044, -0.162] },
+  { items: [81, 82], by: [0.1575, -0.2] },
+  { items: [57, 58], by: [0.1575, -0.33] },
+], [0.85, 0.9807, 0.9625, 0.5837], { notes: note(R9_BASE, "The camera needs an 802.3bt (PoE++) switch port: 51 W in extended temperature.") });
+
+/** The mount Typicals, in library order. */
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_R7, EDC_R8, EDC_R9];

@@ -1,5 +1,6 @@
 import { EDC_N1, EDC_N7, EDC_N14, EDC_N15, EDC_P1, EDC_Q1, EDC_Q4, EDC_R1, EDC_R2, EDC_R5, EDC_R6 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_MOUNT_CAMERAS } from "./typical-gen/presets/camera-mounts.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
@@ -51,4 +52,12 @@ function cameraTypical(spec: TypicalSpec): Typical {
  */
 const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
 
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...VERKADA_CAMERA_BLOCKS.map((item) => item.spec), ...POLE_CAMERAS].map(cameraTypical);
+/**
+ * The wall, corner and junction box mounts EDC buys for its outdoor Verkada
+ * cameras (Davion plant, 2026-11-02): N16 CD43-E on the L-bracket, R7 CY53-E on
+ * its junction box, R8 CY53-E on a corner, R9 CH53-E on the large arm. No
+ * Block takes them by default; a Device takes one by `--typical`.
+ */
+const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
+
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...VERKADA_CAMERA_BLOCKS.map((item) => item.spec), ...POLE_CAMERAS, ...MOUNT_CAMERAS].map(cameraTypical);

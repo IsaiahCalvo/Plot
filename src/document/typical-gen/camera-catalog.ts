@@ -51,6 +51,9 @@ export const CAMERAS: Record<string, Product> = {
   "FA1105": cam("Axis", "FA1105", "Fixed Modular Sensor Network Camera", "axisFA1105", 0.79, 1.15, "modular", "from the main unit"),
   // Verkada (EDC). Power: Verkada camera power requirements page.
   CD43: cam("Verkada", "CD43", "Fixed Dome Camera", "vkCD43", 6.1, 4.29, "dome", "802.3af (802.3at with IR)"),
+  // CD43-E: the CD43's outdoor sibling, Ø 6.10 in, H 4.39 in with mount plate, 4.11 in without; 802.3at with IR
+  // and below 16 °F; IK10, IP66/IP67 (CD43-E datasheet p.2-3, docs.verkada.com, read 2026-11-02).
+  "CD43-E": cam("Verkada", "CD43-E", "Outdoor Dome Camera", "vkCD43E", 6.1, 4.39, "dome", "802.3at (802.3af without IR)", true),
   "CD63-E": cam("Verkada", "CD63-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.39, "dome", "802.3at", true),
   CM42: cam("Verkada", "CM42", "Mini Dome Camera", "vkCM42", 4.9, 2.8, "miniDome", "802.3af"),
   "CM42-S": cam("Verkada", "CM42-S", "Split Camera Sensor", "vkCM42Ssensor", 1.43, 1.87, "modular", "802.3af at the main unit"),
@@ -121,7 +124,10 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-YPEND-1": mnt("Verkada", "ACC-MNT-YPEND-1", "Two-Camera Multisensor Pendant Cap Mount", "vkYPend", "pendant", 10.0, 2.6),
   "ACC-MNT-POLE-1": mnt("Verkada", "ACC-MNT-POLE-1", "Pole Mount", "vkPole", "bracket", 3.1, 7.7),
   "ACC-MNT-HREC-1": mnt("Verkada", "ACC-MNT-HREC-1", "Four-Camera Multisensor Recessed Ceiling Mount", "vkHRec", "recessed", 12.8, 4.4),
-  "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 3.6),
+  // HPEND-1: Ø 262 x 53 mm (accessories catalog p.24).
+  "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 2.08),
+  // CY53-E on a wall: its own junction box, 254 x 142 x 66 mm, camera face 1.8 in off the wall (accessories catalog p.22).
+  "ACC-MNT-YJBOX-1": mnt("Verkada", "ACC-MNT-YJBOX-1", "Two-Camera Multisensor Junction Box Mount", "vkYJBox", "box", 10.0, 2.6),
   // CP63-E: the pendant cap ships with the camera (datasheet p.3); the large arm and pole mount are its listed accessories (p.6).
   "CP63-CAP": mnt("Verkada", "", "Pendant Cap (included with Camera)", "vkCP63Cap", "pendant", 6.0, 2.75),
   "ACC-MNT-XLARM-1": mnt("Verkada", "ACC-MNT-XLARM-1", "Large Arm Mount", "vkXLArm", "arm", 8.5, 7.2),
