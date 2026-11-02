@@ -1,3 +1,4 @@
+import { clipUv } from "../document/underlay-clip.ts";
 import type { Sheet } from "../document/model.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { MIN_VIEW_IN, underlayOriginInView } from "../document/sheet-view.ts";
@@ -53,6 +54,9 @@ export async function paintSheetViewCrops(root: ParentNode, sheet: Sheet): Promi
     graphic.style.height = `${underlay.placement.heightIn * PX_PER_IN}px`;
     graphic.style.transform = `scale(${view.zoom})`;
     graphic.style.transformOrigin = "0 0";
+    // Crop plan (underlay-clip.ts): the boundary as shares of the page, cut on the picture itself.
+    const c = clipUv(underlay);
+    if (underlay.clip) graphic.style.clipPath = `inset(${c.v0 * 100}% ${(1 - c.u1) * 100}% ${(1 - c.v1) * 100}% ${c.u0 * 100}%)`;
     crop.append(graphic);
     if (graphic instanceof HTMLImageElement) {
       graphic.alt = underlay.source.fileName;

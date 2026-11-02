@@ -1,3 +1,4 @@
+import { cropPlanBlocked, removeCrop, startCropPlan } from "./crop-plan.ts";
 import type { ArrangeTo } from "../document/edit-arrange.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { icon, type IconName } from "../shell/icons.ts";
@@ -232,6 +233,9 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
             item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null }),
             // The owner's "freeze that layer": the Underlay's own lock, as the Layers panel shows it.
             item("plan-lock", isPlanLocked() ? "Unlock plan" : "Lock plan", togglePlanLock),
+            // AutoCAD's XCLIP: crop the plan to a window; Delete brings the whole page back.
+            item("crop-plan", "Crop plan", startCropPlan, { off: cropPlanBlocked() !== null }),
+            ...(d.sheet.viewport.underlay.clip ? [item("remove-crop", "Remove crop", removeCrop, { off: cropPlanBlocked() !== null })] : []),
           ]
         : []),
     );

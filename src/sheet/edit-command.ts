@@ -131,7 +131,7 @@ export function paintPreview(): void {
     paintEditOverlay(overlay, "", tracking, zoom);
     return;
   }
-  if (s.tool === "zoomwindow") {
+  if (s.tool === "zoomwindow" || s.tool === "cropplan") {
     // The window being drawn, as the pick box draws its own.
     const c = s.cursor ?? base;
     const x = Math.min(base.xIn, c.xIn) * PX_PER_IN, y = Math.min(base.yIn, c.yIn) * PX_PER_IN;

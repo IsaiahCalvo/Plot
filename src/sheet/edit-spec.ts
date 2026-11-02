@@ -10,7 +10,7 @@ import type { DeskTool } from "./draw-ui.ts";
 
 /** The tools this slice adds to the desk. The rest were already there. */
 /** `ttr` and `ttt`: a Circle tangent to two Shapes and a radius, or to three (AutoCAD's CIRCLE TTR and TTT). */
-export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow" | "lengthen" | "matchprop";
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow" | "cropplan" | "lengthen" | "matchprop";
 
 export type EditTool =
   | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
@@ -18,7 +18,7 @@ export type EditTool =
 
 export const EDIT_TOOLS: readonly EditTool[] = [
   "move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
-  "extend", "join", "explode", "break", "divide", "ttr", "ttt", "zoomwindow", "lengthen", "matchprop",
+  "extend", "join", "explode", "break", "divide", "ttr", "ttt", "zoomwindow", "cropplan", "lengthen", "matchprop",
 ];
 
 export function isEditTool(tool: DeskTool | string): boolean {
@@ -53,6 +53,7 @@ export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
 export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<string, string>>): ArgKey[] {
   switch (tool) {
     case "zoomwindow":
+    case "cropplan":
     case "matchprop":
       return [];
     case "lengthen":
@@ -169,6 +170,9 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "zoomwindow":
       // AutoCAD's ZOOM Window: "Specify first corner", then "Specify opposite corner".
       return s === 0 ? "Click or drag the first corner of the area to zoom to" : "Click the opposite corner";
+    case "cropplan":
+      // AutoCAD's XCLIP Rectangular: "Specify first corner", then "Specify opposite corner".
+      return s === 0 ? "Click or drag the first corner of the plan to keep" : "Click the opposite corner";
   }
 }
 

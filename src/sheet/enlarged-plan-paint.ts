@@ -6,6 +6,20 @@ import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions, imageUnderlaySrc } from "./underlay-raster.ts";
+import { shownPlacement } from "../document/underlay-clip.ts";
+
+/** Crop plan (underlay-clip.ts): a view shows the plan cut to its boundary, as the main view and the PDF do. */
+function clipCrop(crop: HTMLElement, underlay: Underlay | null, vp: PlotViewport): void {
+  if (!underlay?.clip) {
+    crop.style.clipPath = "";
+    return;
+  }
+  const box = viewportCrop(vp);
+  const s = shownPlacement(underlay);
+  const at = (v: number, o: number): string => `${Math.round((v - o) * vp.k * PX_PER_IN * 100) / 100}px`;
+  const [x0, y0, x1, y1] = [at(s.xIn, box.xIn), at(s.yIn, box.yIn), at(s.xIn + s.widthIn, box.xIn), at(s.yIn + s.heightIn, box.yIn)];
+  crop.style.clipPath = `polygon(${x0} ${y0}, ${x1} ${y0}, ${x1} ${y1}, ${x0} ${y1})`;
+}
 
 /** The view's crop and its pixel box: the unturned crop at the view's zoom (enlarged-plan-ui.ts viewBoxHtml). */
 function boxOf(vp: PlotViewport): { crop: { xIn: number; yIn: number; widthIn: number; heightIn: number }; widthIn: number; heightIn: number } {
@@ -98,6 +112,7 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     const plan = findViewport(sheet, id) ?? extra.find((vp) => vp.id === id);
     if (!crop || !plan) continue;
     const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) && !plan.hiddenLayerIds.includes(underlay.layerId) ? underlay : null;
+    clipCrop(crop, shown, plan);
     if (!shown) {
       crop.replaceChildren();
       continue;

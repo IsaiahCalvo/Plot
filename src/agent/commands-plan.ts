@@ -3,6 +3,8 @@ import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
 import { formatDrawingScale, formatPhysicalScale, physicalScaleOfLabel, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
+import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
+import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
@@ -96,7 +98,18 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] | --crop x0,y0,x1,y1 | --uncrop | --remove';
+
+/** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
+function cropArg(args: Args): UnderlayClip | undefined {
+  const words = flag(args, "crop");
+  if (words === undefined) return undefined;
+  const n = words.split(",").map((part) => Number(part.trim()));
+  if (n.length !== 4 || n.some((value) => !Number.isFinite(value))) {
+    throw new ArgsError(`--crop takes x0,y0,x1,y1: two corners in points from the page's top left, like 60,170,1380,1060. "${words}" is not that.`);
+  }
+  return { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! };
+}
 const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]';
 
 export const PLAN_COMMANDS: Command[] = [
@@ -104,9 +117,11 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. The reply gives where it sits and the Drawing Scale. --remove takes it off.",
+      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
+      const crop = cropArg(args);
+      if (bool(args, "uncrop") || (crop && flag(args, "file") === undefined)) return cropOnly(ctx, args, crop);
       const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
@@ -116,16 +131,24 @@ export const PLAN_COMMANDS: Command[] = [
       const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (sheet.kind !== "plan") throw new ArgsError(`${arg(args, 1, "")} is not a plan Sheet. A floor plan goes on a Section B Sheet.`);
-        let input = native !== null ? { ...seen.input, printed: native } : seen.input;
+        let input: PlaceUnderlayInput = native !== null ? { ...seen.input, printed: native } : seen.input;
+        // The part he keeps drives the size: the largest standard scale that fits is the cropped plan's.
+        // Placed again with no --crop, a page of the same size keeps the old crop (as the model does), and it sizes the plan too.
+        const old = sheet.viewport.underlay;
+        const carried = !crop && old?.clip && sameUnderlaySize(old.source, { width: input.sourceWidth, height: input.sourceHeight }) ? old.clip : null;
+        const kept = crop ? checkedCrop(crop, input) : carried;
+        if (kept) input = { ...input, clip: kept };
+        const keptW = kept ? kept.x1 - kept.x0 : input.sourceWidth;
+        const keptH = kept ? kept.y1 - kept.y0 : input.sourceHeight;
         if (!bool(args, "fit") && input.mimeType === "application/pdf") {
           if (wanted !== undefined && native === null) throw new ArgsError("Plot can't find a printed scale on that page. Give --printed (the scale the architect drew it at) with --scale.");
           if (native !== null) {
             const view = viewportBoxInches(sheet);
             const target = wanted !== undefined
               ? { label: formatDrawingScale(wanted), paperInPerWorldIn: wanted }
-              : largestFittingScale({ pageWidthIn: input.sourceWidth / 72, pageHeightIn: input.sourceHeight / 72, native, view });
-            // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13).
-            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label }, ...(wanted !== undefined ? { keepScale: false } : {}) };
+              : largestFittingScale({ pageWidthIn: keptW / 72, pageHeightIn: keptH / 72, native, view });
+            // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13); so does a new crop.
+            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label }, ...(wanted !== undefined || kept ? { keepScale: false } : {}) };
           }
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
@@ -252,6 +275,34 @@ PLAN_COMMANDS.push({
     "The words on a PDF page (an old set, the architect's plan) and where each sits, in points from the page's top left: find device tags, room names and schedule rows. --find keeps the lines that match, --box only those inside x,y,w,h inches. --strokes adds the stroked lines (color, width, dash, corners; --color keeps one color: trace a home run or conduit), the solid shapes drawn over any placed plan (an arrowhead's tip is a home run's end) and each picture's box (where an aerial sits). --job and --sheet add each spot on that Sheet (Viewport inches), lined up by the room names the page and the Sheet's floor plan share.",
   run: (ctx, args) => planText(ctx, args),
 });
+
+/** The crop on this page, or a plain refusal when it misses the page. */
+function checkedCrop(crop: UnderlayClip, input: { sourceWidth: number; sourceHeight: number }): UnderlayClip | null {
+  try {
+    return normalizeClip(crop, { width: input.sourceWidth, height: input.sourceHeight });
+  } catch {
+    const w = Math.round(input.sourceWidth), h = Math.round(input.sourceHeight);
+    throw new ArgsError(`--crop must frame part of the page, which is ${w} by ${h} points (0,0 is its top left as it shows).`);
+  }
+}
+
+/** --crop with no --file crops the plan already there; --uncrop shows it all again. */
+function cropOnly(ctx: Ctx, args: Args, crop: UnderlayClip | undefined) {
+  const steps = (doc: PlotDocument): PlotAction[] => {
+    const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+    const underlay = sheet.viewport.underlay;
+    if (!underlay) throw new ArgsError(`${arg(args, 1, "").toUpperCase()} has no floor plan. Place one first: plot sheet plan --file.`);
+    if (!crop) {
+      if (!underlay.clip) throw new ArgsError(`${arg(args, 1, "").toUpperCase()}'s floor plan has no crop.`);
+      return [{ type: "clearUnderlayClip", sheetId: sheet.id }];
+    }
+    const kept = checkedCrop(crop, { sourceWidth: underlay.source.width, sourceHeight: underlay.source.height });
+    if (!kept) throw new ArgsError("That --crop holds the whole page. Use --uncrop to show it all.");
+    return [{ type: "setUnderlayClip", sheetId: sheet.id, clip: kept }];
+  };
+  const result = write(ctx, args, steps, crop ? "Crop floor plan" : "Remove floor plan crop");
+  return { ...result, plan: planAfter(ctx, args, steps) };
+}
 
 /** "B01" as typed, upper case, for the reply's words. */
 function drawingNumberOf(ref: string): string {
