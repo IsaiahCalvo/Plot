@@ -82,6 +82,9 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       } catch (error) {
         throw new FrontActionError(error instanceof Error ? error.message : "That change could not be made");
       }
+      if (action.edit.field === "customStatus" && action.edit.value.trim().length > STAMP_MAX) {
+        throw new FrontActionError(`The status stamp has room for ${STAMP_MAX} letters. "${action.edit.value.trim()}" has ${action.edit.value.trim().length}: shorten it.`);
+      }
       if (action.edit.field !== "status" && !(action.edit.field === "customStatus" && next.status === "Custom")) return { front: next };
       // The status is the set's: every Sheet's strip prints its word in red, or nothing for None.
       const word = statusWord(next).slice(0, STAMP_MAX);

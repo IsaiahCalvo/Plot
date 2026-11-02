@@ -78,7 +78,7 @@ describe("a typed part number", () => {
     expect(() => checkTyped(wall, { partNumber: "X", units: 2 })).toThrow("AP-1 hangs on the plywood, so give its width and height in inches, not rack units.");
   });
 
-  it("plot gear set takes --maker, --description and --units with a typed --model", async () => {
+  it("plot gear set takes --maker, --description, --units and --amps with a typed --model, and changes a typed box without it", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "plot-typed-"));
     try {
       mkdirSync(path.join(root, "School"));
@@ -92,7 +92,13 @@ describe("a typed part number", () => {
       const doc = parsePlot(readFileSync(path.join(root, "School", "School.plt"), "utf8"));
       expect(ups(doc)).toMatchObject({ maker: "Eaton", partNumber: "5PX1500RT2U", units: 3 });
       await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--model", "X", "--units", "0")).rejects.toThrow(/1 to 12 rack units/);
-      await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--maker", "Eaton")).rejects.toThrow(/Give --model/);
+      // A box already typed takes --amps or --description alone; a catalog box needs --model.
+      await plot("gear", "set", "School", "MDF", "UPS-1", "--amps", "12.5");
+      const amped = parsePlot(readFileSync(path.join(root, "School", "School.plt"), "utf8"));
+      expect(ups(amped)).toMatchObject({ maker: "Eaton", partNumber: "5PX1500RT2U", units: 3, amps: 12.5 });
+      await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--amps", "12.5")).rejects.toThrow(/already reads that way/);
+      await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--amps", "200")).rejects.toThrow(/0 to 80/);
+      await expect(plot("gear", "set", "School", "MDF", "PDU-1", "--maker", "Eaton")).rejects.toThrow(/give --model/);
       await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--model", "X", "--size", "big")).rejects.toThrow(/width x height/);
     } finally {
       rmSync(root, { recursive: true, force: true });

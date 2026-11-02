@@ -7,7 +7,7 @@ import { addBoxActions } from "../document/wall-fields/gear-add.ts";
 import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
-import type { TypedModel } from "../document/wall-fields/gear-overrides.ts";
+import { TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -93,16 +93,23 @@ function byFlag(args: Args): boolean | null | undefined {
 }
 
 /** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
-function typedFlags(args: Args, model: string | undefined): TypedModel | null {
+function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel): TypedModel | null {
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
   const units = num(args, "units");
-  if (maker === undefined && description === undefined && size === undefined && units === undefined) return null;
-  if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("Give --model with the part number you typed; --maker, --description, --size and --units describe it.");
+  const amps = num(args, "amps");
+  if (maker === undefined && description === undefined && size === undefined && units === undefined && amps === undefined) return null;
+  // A box already typed keeps its part number: --description or --amps alone changes only that.
+  if (model === undefined && typedNow) {
+    const change = typedFlags(args, typedNow.partNumber);
+    return change && { ...typedNow, ...change };
+  }
+  if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("--maker, --description, --size, --units and --amps describe a part you type. This box is a catalog part, so give --model with the part number too (its own, to keep it).");
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
-  return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}) };
+  if (amps !== undefined && (!(amps >= 0) || amps > TYPED_LIMITS.maxAmps)) throw new ArgsError(`--amps is the box's draw at 120 VAC, 0 to ${TYPED_LIMITS.maxAmps}, not "${amps}"`);
+  return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}) };
 }
 
 export const GEAR_COMMANDS: Command[] = [
@@ -120,18 +127,19 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--by others|edc|plot] [--offset 6,-2|plot]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units; unset, the size of Plot's pick), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
     run: (ctx, args) =>
       write(ctx, args, (document) => {
         const { gear, row } = boxArgs(document, args);
         const model = flag(args, "model");
         const by = byFlag(args);
         const offset = flag(args, "offset");
-        const typed = typedFlags(args, model);
-        if (model === undefined && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by or --offset");
+        const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
+        const typed = typedFlags(args, model, typedNow);
+        if (model === undefined && typed === null && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, or a typed part's --maker, --description, --size, --units or --amps");
         const actions = guard(() => [
-          ...(model !== undefined ? modelActions(gear, row, typed ?? (/^plot$/i.test(model) ? null : model), "cli") : []),
+          ...(typed !== null ? modelActions(gear, row, typed, "cli") : model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),
           ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
           ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
         ]);

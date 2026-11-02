@@ -12,6 +12,7 @@ import { listOverflow } from "../document/front-layout.ts";
 import { styleKey, symbolStyleOf } from "../document/plan-symbols.ts";
 import { figureSvg } from "../sheet/figures.ts";
 import { ppKit } from "./selection-panel.ts";
+import { STAMP_MAX } from "../document/front-actions.ts";
 import { holdRowMoves } from "./paint-slots.ts";
 import { rfiClickAction, rfiFieldAction, rfiPanelHtml } from "./front-rfi-panel.ts";
 import { attachClickAction, attachFieldAction, attachPanelHtml } from "./front-attach-panel.ts";
@@ -47,7 +48,7 @@ function coverRows(document: PlotDocument): string {
     row("Submittal", input({ edit: "front-submittalNumber", value: front.submittalNumber, label: "Submittal number, like SE-011. Blank does not print", placeholder: "None" })),
     row("Reflects", input({ edit: "front-basisLine", value: front.basisLine, label: "What the set reflects, like Up to Bulletin 8", placeholder: "Up to Bulletin 8" })),
     row("Status", status),
-    front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: "Status word", placeholder: "For Review" })) : "",
+    front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: `Status word, up to ${STAMP_MAX} letters so it fits the strip`, placeholder: "For Review", data: `maxlength="${STAMP_MAX}"` })) : "",
     `<p class="pp-note">The project name, site, address and Systems come from the title block. Type them once and every Sheet gets them. The date and revision come from the newest issue.</p>`,
     `<p class="pp-note">The status prints in red on every Sheet's title block.</p>`,
   ].join("");
