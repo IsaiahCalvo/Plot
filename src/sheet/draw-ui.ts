@@ -489,7 +489,8 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
   if (session.tool === "wall") {
     return typedWallCorner(session, distanceIn, angleDeg);
   }
-  const origin = session.points[0];
+  // From the last point: a Polyline or Arc already has more than one (it took the first before).
+  const origin = session.points[session.points.length - 1];
   if (!origin) {
     return null;
   }
@@ -504,9 +505,34 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
     xIn: origin.xIn + Math.cos(rad) * distanceIn,
     yIn: origin.yIn - Math.sin(rad) * distanceIn,
   };
+  if (neededPoints(session) !== 2) {
+    // A run (Polyline, Polygon, Arc...) takes the typed point as its next one and keeps going.
+    const done = addDrawPoint(next);
+    return done && done !== "pending" && done !== "close-polygon" ? done : null;
+  }
   session.points = [origin, next];
   session.cursor = next;
   return finishDraw();
+}
+
+/**
+ * Place a point typed as a coordinate (canvas-feedback.ts, parseTypedPoint), `dx`, `dy` paper inches
+ * with y up, from the last point: a two-point tool finishes there; a run (Polyline, Polygon, Wall,
+ * Arc...) takes it as its next point and keeps going. "placed" when the run took it.
+ */
+export function placeTypedPoint(dx: number, dy: number): DrawCommit | "placed" | null {
+  const live = session;
+  const last = live?.points[live.points.length - 1];
+  if (!live || !last) return null;
+  const next = { xIn: last.xIn + dx, yIn: last.yIn - dy };
+  if (samePoint(next, last, 1e-9)) return null;
+  if (neededPoints(live) === 2) {
+    live.points = [live.points[0]!, next];
+    live.cursor = next;
+    return finishDraw();
+  }
+  const done = addDrawPoint(next);
+  return done && done !== "pending" && done !== "close-polygon" ? done : "placed";
 }
 
 /**
