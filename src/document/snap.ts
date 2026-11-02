@@ -255,6 +255,27 @@ export function lineUnder(segments: readonly SnapSegment[], cursor: Point, apert
  */
 export type DeviceSnap = "all" | "last" | "none";
 
+/**
+ * A single object snap (Autodesk Help, "Object Snaps (Command Modifier)"): typed or picked at a point
+ * prompt, it "applies only to the next point you specify". Only its kind counts then, running snaps or
+ * not; None turns snaps off for that point.
+ */
+export type SnapOverride = SnapKind | "none";
+let override: SnapOverride | null = null;
+
+export function snapOverride(): SnapOverride | null {
+  return override;
+}
+
+export function setSnapOverride(next: SnapOverride | null): void {
+  override = next;
+}
+
+/** Whether the kind counts for this point: the override alone while one is set, else his running snaps. */
+function kindCounts(kind: SnapKind): boolean {
+  return override ? override === kind : isSnapKindOn(kind);
+}
+
 /** A locked direction: the new segment runs from `from` along `angleRad`. */
 export type SnapAxis = { readonly from: Point; readonly angleRad: number };
 
@@ -276,6 +297,7 @@ export function snapPoint(input: {
   if (input.includeUnderlay) {
     throw new Error("Snap does not land on Underlay pixels");
   }
+  if (override === "none") return cycled([]);
   const mode = input.deviceSnap ?? "all";
   let hits = mode === "all" ? snapHits(input, geometryForSnap(input)) : snapHits(input, geometryForSnap({ sheet: input.sheet, devices: [] }));
   if (hits.length === 0 && mode === "last") hits = snapHits(input, geometryForSnap({ sheet: { ...input.sheet, shapes: [] }, devices: input.devices }));
@@ -343,7 +365,7 @@ function snapHits(
   // With an axis locked, only snaps on that axis count, so a square room stays square.
   const consider = (kind: SnapKind, point: Point): void => {
     const dist = distance(input.cursor, point);
-    if (dist <= aperture && isSnapKindOn(kind) && (!axis || offAxis(axis, point) <= AXIS_SNAP_TOLERANCE_IN)) {
+    if (dist <= aperture && kindCounts(kind) && (!axis || offAxis(axis, point) <= AXIS_SNAP_TOLERANCE_IN)) {
       hits.push({ kind, point, distance: dist });
     }
   };
@@ -408,7 +430,7 @@ function snapHits(
 
   // Quadrant and Tangent live in snap-curves.ts.
   curveSnapCandidates(geom.circles, input.from ?? null, consider);
-  const deferred = input.deferTangent && !input.from && isSnapKindOn("tangent") ? deferredTangentAt(geom.circles, input.cursor, aperture) : null;
+  const deferred = input.deferTangent && !input.from && kindCounts("tangent") ? deferredTangentAt(geom.circles, input.cursor, aperture) : null;
 
   for (const seg of geom.segments) {
     consider("nearest", projectOnSegment(input.cursor, seg.a, seg.b).point);

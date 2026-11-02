@@ -8,7 +8,7 @@ import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
-import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
+import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
@@ -1394,7 +1394,8 @@ export function resolveDrawPoint(input: {
   }
   // Drafting prefers drawn geometry; a Wall never bends toward a Device.
   const deviceSnap = live?.tool === "wall" || live?.tool === "divider" ? "none" : "last";
-  const snap = snapping
+  // A single snap typed or picked for this point counts even with running snaps off (snap-override.ts).
+  const snap = snapping || snapOverride()
     ? snapPoint({
         cursor: input.cursor,
         sheet: input.sheet,

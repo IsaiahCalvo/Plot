@@ -2,7 +2,7 @@ import type { Device } from "../document/device.ts";
 import { distance, projectOnSegment, type Point } from "../document/geom.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isTextEntryTarget } from "../document/history.ts";
-import { apertureInches, cycleSnap, geometryForSnap, lineUnder, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
+import { apertureInches, cycleSnap, geometryForSnap, lineUnder, setSnapOverride, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
 import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
 import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
@@ -64,6 +64,7 @@ export function orthoBaseDeg(axisDeg: number | null = null): number {
 /** The tool ended or changed: acquired points go, as AutoCAD drops them. */
 export function clearTracking(): void {
   tracker.clear();
+  setSnapOverride(null);
   if (timer !== null) clearTimeout(timer);
   timer = null;
 }

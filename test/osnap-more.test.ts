@@ -93,3 +93,22 @@ describe("Geometric center, Extension and Parallel (AutoCAD's object snaps)", ()
     setSnapKindsOff(DEFAULT_SNAP_KINDS_OFF);
   });
 });
+
+describe("single object snaps (AutoCAD's END, MID ... at a point prompt)", () => {
+  it("only the named kind counts for the point, even if it is turned off in the running snaps; None takes none", async () => {
+    const { setSnapOverride } = await import("../src/document/snap.ts");
+    const { setSnapKindOn } = await import("../src/document/snap-curves.ts");
+    const sheet = sheetWith([{ type: "drawLine", sheetId: "B1", a: P(1, 1), b: P(3, 1) }]);
+    // Near the end and the middle at once (a tiny line on a far zoom): the running snaps take the end.
+    const cursor = P(2.6, 1.02);
+    expect(snapPoint({ cursor, sheet, devices: [], zoom: 0.05 })?.kind).toBe("endpoint");
+    setSnapKindOn("midpoint", false);
+    setSnapOverride("midpoint");
+    expect(snapPoint({ cursor, sheet, devices: [], zoom: 0.05 })?.kind).toBe("midpoint");
+    setSnapOverride("none");
+    expect(snapPoint({ cursor, sheet, devices: [], zoom: 0.05 })).toBeNull();
+    setSnapOverride(null);
+    setSnapKindOn("midpoint", true);
+    expect(snapPoint({ cursor, sheet, devices: [], zoom: 0.05 })?.kind).toBe("endpoint");
+  });
+});

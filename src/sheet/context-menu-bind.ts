@@ -1,4 +1,5 @@
 import { holdCardForMenu } from "./device-card.ts";
+import { armSnapOverride, pointPromptActive, SNAP_OVERRIDES } from "./snap-override.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool, selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
@@ -99,6 +100,12 @@ function show(event: MouseEvent): void {
   if (!d) return;
   // A hot grip's own menu: "right-click the selected grip to view a shortcut menu with all available
   // grip modes and other options" (Autodesk, "To Edit Objects Using Grips"): Base Point, Copy, Undo, Exit.
+  // Shift+right-click at a point prompt: AutoCAD's Object Snap menu, one snap for the next point.
+  if (event.shiftKey && pointPromptActive()) {
+    const rows: Row[] = SNAP_OVERRIDES.map((o) => ({ kind: "item", id: `osnap-${o.kind}`, label: o.label, key: o.alias, run: () => armSnapOverride(o.kind) }));
+    openMenuAt(event.clientX + 2, event.clientY, [...rows.slice(0, -1), { kind: "rule" }, rows.at(-1)!], event.button === 2);
+    return;
+  }
   const grip = editSession();
   if (grip?.grip) {
     openMenuAt(event.clientX + 2, event.clientY, gripRows(grip), event.button === 2);

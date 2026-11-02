@@ -1,6 +1,6 @@
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
-import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
+import { chromeState, openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
 import type { IconName } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS, ZOOM_EXTENTS_ALIAS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
@@ -9,6 +9,7 @@ import type { FoundCommand } from "./find-commands.ts";
 import { toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
+import { armSnapOverride, SNAP_OVERRIDES } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 
 /**
@@ -99,6 +100,15 @@ export function allCommands(): Command[] {
   });
   return [
     ...toolCommands(),
+    // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
+    ...SNAP_OVERRIDES.map((o): Command => ({
+      id: `snap-override:${o.kind}`,
+      label: o.kind === "none" ? "No snap, next point" : `${o.label} snap, next point`,
+      icon: "magnet",
+      alias: o.alias,
+      words: "osnap object snap override",
+      run: () => armSnapOverride(o.kind),
+    })),
     ...placeCommands(),
     ...settingCommands(),
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
@@ -224,12 +234,17 @@ export function commandById(id: string): Command | undefined {
   return allCommands().find((command) => command.id === id) ?? found.find((command) => command.id === id);
 }
 
+/** A single snap is not a command: Space still repeats the one before it. */
+function lastCommandId(): string | null {
+  return chromeState().lastCommand ?? null;
+}
+
 /** Runs a command and remembers it for Space. Returns false when it cannot run now. */
 export function runCommand(command: Command): boolean {
   if (command.enabled && !command.enabled()) {
     return false;
   }
-  setChromeState({ commandLine: { open: false, query: "", active: 0 }, lastCommand: command.id.startsWith("panel:") || command.id.startsWith("find:") ? null : command.id });
+  setChromeState({ commandLine: { open: false, query: "", active: 0 }, lastCommand: command.id.startsWith("snap-override:") ? lastCommandId() : command.id.startsWith("panel:") || command.id.startsWith("find:") ? null : command.id });
   command.run();
   return true;
 }
