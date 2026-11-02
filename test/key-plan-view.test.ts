@@ -56,6 +56,15 @@ describe("the key plan as a view of the floor", () => {
     expect(after.areas[1]!.rect.xIn).not.toBeCloseTo(before.areas[1]!.rect.xIn, 3);
   });
 
+  it("follows a crop: B1's plan cropped to its left half shows only that part on the key", () => {
+    const doc = splitFloor();
+    const before = planFurniture(doc, findSheet(doc, "B1")!)!.keyView!;
+    const cropped = apply(doc, { type: "setUnderlayClip", sheetId: "B1", clip: { x0: 0, y0: 0, x1: 24, y1: 32 } });
+    const after = planFurniture(cropped, findSheet(cropped, "B1")!)!.keyView!;
+    const width = (view: typeof after) => view.areas.find((a) => a.number === "B01")!.rect.widthIn;
+    expect(width(after) / width(before)).toBeCloseTo(0.5, 6);
+  });
+
   it("keeps the schematic key plan when the floor's Sheets are cut from different drawings", () => {
     const doc = splitFloor(png(30));
     const furniture = planFurniture(doc, findSheet(doc, "B1")!)!;
