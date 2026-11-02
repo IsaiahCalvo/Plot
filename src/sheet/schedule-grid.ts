@@ -9,6 +9,7 @@ import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/cus
 import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, gridSelectMode, installGridKeys, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { icon } from "../shell/icons.ts";
+import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
@@ -20,6 +21,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
 import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
+import { filterEntries, filterWords, openFilterMenu, rowPasses } from "./schedule-grid-filter.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 
 /**
@@ -77,6 +79,14 @@ type Live = {
   picked: string | null;
   /** The active cell inside a picked range, once Enter or Tab walks it (Excel). Null: the range's first corner. */
   cursor: Cell | null;
+  /** Excel's Filter is on: each header's arrow is a filter button (Ctrl+Shift+L). */
+  filterOn: boolean;
+  /** Each filtered column's values left checked (schedule-grid-filter.ts). */
+  filters: Map<number, Set<string>>;
+  /** Rows a filter hides, by drawn row. */
+  hidden: Set<number>;
+  /** True right after a filter changes, while the status line gives the count (then Filter Mode). */
+  filterFresh: boolean;
   /** Where a run of Tabs along a row began: Enter then goes to this column of the next row (Excel). */
   tabFrom: Cell | null;
   /** True while Plot itself moves the engine's pick, so the active cell is kept. */
@@ -271,6 +281,7 @@ function markRows(state: Live): void {
   const body = state.host.querySelector("tbody");
   if (!body) return;
   const rows = [...body.children] as HTMLElement[];
+  applyFilter(state, rows);
   // The selection bar sits by the linked rows: after an edit moves a row (a door
   // to another port reorders the Termination Schedule) it follows the row.
   queueMicrotask(() => state.host.dispatchEvent(new CustomEvent("plot:grid-rows", { bubbles: true })));
@@ -465,6 +476,7 @@ const MOVE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "E
 function devicesOfRows(state: Live, y1: number, y2: number): string[] {
   const out: string[] = [];
   for (let y = y1; y <= y2; y += 1) {
+    if (state.hidden.has(y)) continue;
     const rowId = state.ids[y];
     const id = (rowId && state.view.picks?.get(rowId)) || deviceOfGridRow(rowId);
     if (id && !out.includes(id)) out.push(id);
@@ -623,7 +635,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state && role === "header") {
         const target = state;
         const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
-        return openPlotMenu(headerMenuItems({
+        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: keyText("grid-filter"), onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
           kind: target.kind,
           column: target.view.columns[Number(x)],
           onHide: (key) => {
@@ -635,7 +647,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
             showAllColumns(target.kind);
             if (all.length > 0) target.sheet.showColumn(all);
           },
-        }));
+        })]);
       }
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
       // A right-click outside the pick picks that cell first, as Excel does, so Copy and Clear act on it
@@ -717,6 +729,10 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         state.cursor = null;
         if (!state.adding) dropOthers(state);
       }
+      if (state && state.filterFresh && !state.syncing && !state.placing) {
+        state.filterFresh = false;
+        setStatusTag(state.host, "sc-filter-tag", state.filters.size > 0 ? filterWords(0, 0, false) : null);
+      }
       if (state) paintSummary(state);
       focusSink();
       if (!state || state.syncing || (!origin && !movingByKey)) return;
@@ -792,7 +808,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -949,7 +965,8 @@ function onTabStart(event: KeyboardEvent): void {
     stopKey(event);
     if (editing) state.sheet.closeEditor(editing, true);
     state.tabFrom = null;
-    const y = Math.min(state.ids.length - 1, box.y1 + 1);
+    let y = Math.min(state.ids.length - 1, box.y1 + 1);
+    while (state.hidden.has(y) && y < state.ids.length - 1) y += 1;
     place(state, { x1: back.x, y1: y, x2: back.x, y2: y }, null);
     cellAt(state, back.x, y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     focusSinkSoon();
@@ -1028,7 +1045,7 @@ function paintSummary(state: Live): void {
   const seen = new Set<string>();
   for (const box of boxesOf(state)) {
     for (let y = box.y1; y <= box.y2; y += 1) for (let x = box.x1; x <= box.x2; x += 1) {
-      if (seen.has(`${x},${y}`)) continue;
+      if (seen.has(`${x},${y}`) || state.hidden.has(y)) continue;
       seen.add(`${x},${y}`);
       values.push(String(state.sheet.getValueFromCoords(x, y) ?? ""));
     }
@@ -1136,6 +1153,107 @@ function onFillCtrl(event: KeyboardEvent | MouseEvent): void {
   const engine = state?.sheet as unknown as { selectedCorner?: boolean } | undefined;
   const on = Boolean(engine?.selectedCorner) && (event.ctrlKey || event.metaKey) && event.type !== "mouseup";
   window.document.documentElement.classList.toggle("is-grid-fill-flip", on);
+}
+
+/**
+ * Hides the rows a filter leaves out and marks the headers, the row numbers
+ * and the status line (schedule-grid-filter.ts). Run on every row mark, so a
+ * repaint or an edit that changes a value keeps the list filtered.
+ */
+function applyFilter(state: Live, rows: readonly HTMLElement[]): void {
+  state.host.classList.toggle("is-filter-on", state.filterOn);
+  state.host.classList.toggle("is-filtered-list", state.filters.size > 0);
+  state.host.querySelectorAll<HTMLElement>("thead td[data-x]").forEach((cell) => {
+    cell.classList.toggle("is-filtered", state.filters.has(Number(cell.dataset.x)));
+  });
+  const hidden = new Set<number>();
+  if (state.filters.size > 0) {
+    for (let y = 0; y < state.ids.length; y += 1) {
+      if (!rowPasses(state.filters, (x) => String(state.sheet.getValueFromCoords(x, y) ?? ""))) hidden.add(y);
+    }
+  }
+  rows.forEach((row, y) => {
+    const want = hidden.has(y) ? "none" : "";
+    if (row.style.display !== want) row.style.display = want;
+  });
+  state.hidden = hidden;
+  const total = state.ids.length;
+  setStatusTag(state.host, "sc-filter-tag", state.filters.size > 0 ? filterWords(total - hidden.size, total, state.filterFresh) : null);
+  // The active cell never sits on a hidden row: it moves to the first row that shows.
+  const box = selectionOf(state);
+  if (box && hidden.has(box.y1) && box.y1 === box.y2) {
+    const y = [...Array(total).keys()].find((row) => !hidden.has(row));
+    if (y !== undefined) place(state, { x1: box.x1, y1: y, x2: box.x2, y2: y }, null);
+  }
+}
+
+function refilter(state: Live): void {
+  const body = state.host.querySelector("tbody");
+  if (body) applyFilter(state, [...body.children] as HTMLElement[]);
+  paintSummary(state);
+}
+
+/** Ctrl+Shift+L or the header menu: Filter on shows the buttons; off takes every filter away. */
+function setFilterOn(state: Live, on: boolean): void {
+  state.filterOn = on;
+  if (!on) state.filters.clear();
+  state.filterFresh = false;
+  refilter(state);
+}
+
+/** Each picked range split into runs of rows that show, for a copy that skips a filter's hidden rows. */
+function visibleRuns(state: Live, boxes: readonly Box[]): Box[] {
+  if (state.hidden.size === 0) return [...boxes];
+  return boxes.flatMap((box) => {
+    const runs: Box[] = [];
+    let start = -1;
+    for (let y = box.y1; y <= box.y2 + 1; y += 1) {
+      const shows = y <= box.y2 && !state.hidden.has(y);
+      if (shows && start < 0) start = y;
+      if (!shows && start >= 0) {
+        runs.push({ x1: box.x1, y1: start, x2: box.x2, y2: y - 1 });
+        start = -1;
+      }
+    }
+    return runs;
+  });
+}
+
+/** A header's filter button: Excel's list under it. */
+function openColumnFilter(state: Live, x: number, cell: HTMLElement): void {
+  const column = state.view.columns[x];
+  if (!column) return;
+  // The list offers what the other columns' filters leave, as Excel's does.
+  const others = new Map(state.filters);
+  others.delete(x);
+  const values: string[] = [];
+  for (let y = 0; y < state.ids.length; y += 1) {
+    if (rowPasses(others, (cx) => String(state.sheet.getValueFromCoords(cx, y) ?? ""))) values.push(String(state.sheet.getValueFromCoords(x, y) ?? ""));
+  }
+  const { entries, blanks } = filterEntries(values);
+  const r = cell.getBoundingClientRect();
+  const kept = selectionOf(state);
+  openFilterMenu({
+    title: column.title,
+    entries,
+    blanks,
+    shown: state.filters.get(x) ?? null,
+    at: { left: r.left, top: r.bottom + 2 },
+    onSort: (dir) => state.sheet.orderBy(x, dir),
+    onApply: (shown) => {
+      if (shown) state.filters.set(x, shown);
+      else state.filters.delete(x);
+      state.filterFresh = true;
+      refilter(state);
+    },
+    onClose: () => {
+      if (!state.host.isConnected) return;
+      // The pick comes back with the keys, as Excel's cell keeps it under the list.
+      if (!selectionOf(state) && kept) place(state, kept, null);
+      jspreadsheet.current = state.sheet;
+      if (selectionOf(state)) state.sink.focus({ preventScroll: true });
+    },
+  });
 }
 
 /** The engine's resize grip: the last pixels of a header (its `s.width - e.offsetX < 6`). */
@@ -1275,8 +1393,14 @@ function onExcelKey(event: KeyboardEvent): void {
     walk(state, box, activeCell(state) ?? { x: box.x1, y: box.y1 }, event.key, event.shiftKey);
     return;
   }
-  // Delete clears every picked cell, in every Ctrl range (the engine clears only the last range).
-  if (plain && event.key === "Delete" && state.others.length > 0) {
+  if (matchesShortcut(event, "grid-filter")) {
+    stopKey(event);
+    setFilterOn(state, !state.filterOn);
+    return;
+  }
+  // Delete clears every picked cell, in every Ctrl range (the engine clears only the last range),
+  // and in a filtered list only the rows that show.
+  if (plain && event.key === "Delete" && (state.others.length > 0 || state.hidden.size > 0)) {
     stopKey(event);
     state.handlers.onEdits(state.kind, editsOver(state, () => ""));
     return;
@@ -1386,7 +1510,9 @@ function selectionKey(state: Live, event: KeyboardEvent, at: Cell, box: Box | nu
  * round again, as Excel walks a nonadjacent pick.
  */
 function walk(state: Live, box: Box, at: Cell, by: "Enter" | "Tab", back: boolean): void {
-  const next = stepInBox(box, at, by, back);
+  let next = stepInBox(box, at, by, back);
+  // A filter's hidden rows are passed over, as Excel's Enter walks only the cells that show.
+  for (let guard = (box.x2 - box.x1 + 1) * (box.y2 - box.y1 + 1); guard > 0 && state.hidden.has(next.y); guard -= 1) next = stepInBox(box, next, by, back);
   // Enter's order and Tab's both start at the top-left cell and end at the bottom-right.
   const wrapped = back ? at.x === box.x1 && at.y === box.y1 : at.x === box.x2 && at.y === box.y2;
   if (!wrapped || state.others.length === 0) {
@@ -1739,6 +1865,8 @@ function editsOver(state: Live, value: (x: number, y: number, box: Box) => strin
   const edits: GridEdit[] = [];
   const seen = new Set<string>();
   for (const box of boxesOf(state)) for (let y = box.y1; y <= box.y2; y += 1) {
+    // A filtered list's hidden rows keep their words, as Excel acts on visible cells only.
+    if (state.hidden.has(y)) continue;
     for (let x = box.x1; x <= box.x2; x += 1) {
       const deviceId = state.ids[y];
       const column = state.view.columns[x];
@@ -1870,7 +1998,7 @@ function keyTarget(state: Live): GridKeyTarget {
       if (boxes.length === 0) {
         return null;
       }
-      const rows = copyBlock(boxes, cell);
+      const rows = copyBlock(visibleRuns(state, boxes), cell);
       if (!rows) {
         state.handlers.onError(MULTIPLE);
         return null;
@@ -1903,6 +2031,7 @@ function keyTarget(state: Live): GridKeyTarget {
       return true;
     },
     box: () => selectionOf(state),
+    hiddenRow: (y) => state.hidden.has(y),
     holdRanges: (keep) => {
       const box = selectionOf(state);
       if (keep && box) {
@@ -1966,6 +2095,12 @@ function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstan
     event.preventDefault();
     event.stopPropagation();
     const col = Number(cell.dataset.x);
+    const owner = live && live.sheet === sheet ? live : [...paneGrids].find((grid) => grid.sheet === sheet);
+    // With Filter on the arrow is Excel's filter button: its list sorts too.
+    if (owner?.filterOn) {
+      openColumnFilter(owner, col, cell);
+      return;
+    }
     const current = live?.sort;
     sheet.orderBy(col, current && current.col === col && current.dir === 0 ? 1 : 0);
   }, true);

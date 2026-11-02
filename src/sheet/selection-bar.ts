@@ -86,7 +86,10 @@ function boxOf(node: Element): Box {
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
-type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; slots?: Box[] };
+type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; slots?: Box[]; squeeze?: Squeeze | null };
+
+/** The band under a schedule's buttons with the sync line's words let shrink: the last place before the rows. */
+type Squeeze = { readonly band: Box; readonly sync: HTMLElement };
 
 /**
  * Where a docked schedule has room for the bar off its rows (UI audit 33):
@@ -116,6 +119,19 @@ function headSlots(grid: HTMLElement): Box[] {
     { left: boxOf(title).right + GAP, top: h.top, right: a.left - GAP, bottom: h.bottom },
     { left, top: a.bottom, right: a.right, bottom: boxOf(wrap).top },
   ];
+}
+
+/** A docked schedule's band under its buttons, whatever the sync line's words take (placeBySync). */
+function squeezeOf(grid: HTMLElement): Squeeze | null {
+  if (grid.closest("[data-split-pane]")) return null;
+  const card = grid.closest(".schedule-card");
+  const head = card?.querySelector(":scope > .sc-head");
+  const actions = head?.querySelector(".sc-actions");
+  const wrap = card?.querySelector(":scope > .sc-wrap");
+  const sync = card?.querySelector<HTMLElement>(":scope > .sc-sync-slot > .sc-sync");
+  if (!head || !actions || !wrap || !sync) return null;
+  const a = boxOf(actions);
+  return { band: { left: boxOf(head).left, top: a.bottom, right: a.right, bottom: boxOf(wrap).top }, sync };
 }
 
 /**
@@ -150,7 +166,7 @@ function whereOf(want: Want): Where | null {
   if (want.mode === "grid" && want.grid) {
     const host = document.querySelector<HTMLElement>("#app") ?? document.body;
     const view = boxOf(want.grid);
-    return { host, floating: true, view, box: anchorBox(gridRows(want.grid), view), slots: headSlots(want.grid) };
+    return { host, floating: true, view, box: anchorBox(gridRows(want.grid), view), slots: headSlots(want.grid), squeeze: squeezeOf(want.grid) };
   }
   const host = hostOf();
   if (!host) return null;
@@ -164,6 +180,16 @@ function whereOf(want: Want): Where | null {
 
 function remove(): void {
   document.querySelectorAll("[data-selection-bar]").forEach((node) => node.remove());
+  letSyncGrow();
+}
+
+/** The sync line takes its whole width back once the bar no longer sits beside it. */
+function letSyncGrow(keep?: HTMLElement): void {
+  document.querySelectorAll<HTMLElement>(".sc-sync[data-sel-bar-squeezed]").forEach((sync) => {
+    if (sync === keep) return;
+    sync.style.removeProperty("max-width");
+    delete sync.dataset.selBarSqueezed;
+  });
 }
 
 const asDevices = (ids: readonly string[]): PickItem[] => ids.map((id) => ({ kind: "device" as const, id }));
@@ -211,7 +237,12 @@ export function paintSelectionBar(): void {
 function placeBar(bar: HTMLElement, where: Where): void {
   const { box, view } = where;
   const room = where.floating ? { left: 0, top: 0 } : where.host.getBoundingClientRect();
-  if (where.slots && placeInSlots(bar, where.slots)) return;
+  if (where.slots && placeInSlots(bar, where.slots)) {
+    if (!where.squeeze) letSyncGrow();
+    return;
+  }
+  if (where.squeeze && placeBySync(bar, where.squeeze)) return;
+  letSyncGrow();
   delete bar.dataset.selBarSpot;
   bar.hidden = pressing || !box;
   if (bar.hidden || !box) return;
@@ -225,6 +256,28 @@ function placeBar(bar: HTMLElement, where: Where): void {
   const spot = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks: chromeBlocks() }) : { left: x, top: first };
   bar.style.left = `${Math.round(spot.left - room.left)}px`;
   bar.style.top = `${Math.round(spot.top - room.top)}px`;
+}
+
+/**
+ * The sync line's words run long (an out of step warning, the pick's Count
+ * and Sum) and leave the bar no room beside them, so it fell onto the rows
+ * and covered the cells being worked on. The words shrink to an ellipsis
+ * instead (the line's tooltip keeps them whole), as Excel's status bar
+ * clips, and the bar sits right-aligned in the band under the buttons.
+ */
+function placeBySync(bar: HTMLElement, squeeze: Squeeze): boolean {
+  const { band, sync } = squeeze;
+  bar.hidden = false;
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  if (band.right - band.left < w || band.bottom - band.top < h) return false;
+  letSyncGrow(sync);
+  const room = Math.max(0, Math.floor(band.right - w - GAP - sync.getBoundingClientRect().left));
+  if (sync.style.maxWidth !== `${room}px`) sync.style.maxWidth = `${room}px`;
+  sync.dataset.selBarSqueezed = "";
+  bar.dataset.selBarSpot = "head";
+  bar.style.left = `${Math.round(band.right - w)}px`;
+  bar.style.top = `${Math.round(band.top + (band.bottom - band.top - h) / 2)}px`;
+  return true;
 }
 
 /** In a schedule's head when it fits there; it stays while the picked row scrolls away, as the pick stays. */

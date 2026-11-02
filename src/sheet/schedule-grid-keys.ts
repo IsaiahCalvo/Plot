@@ -36,6 +36,8 @@ export type GridKeyTarget = {
   readonly openList?: () => boolean;
   /** True when the cell holds something. */
   readonly filled?: (x: number, y: number) => boolean;
+  /** True for a row a filter hides: the keys pass over it, as Excel's do in a filtered list. */
+  readonly hiddenRow?: (y: number) => boolean;
   /** Add to Selection: keep the picked ranges through the next move; `keep` also stores the live range with them. */
   readonly holdRanges?: (keep: boolean) => void;
 };
@@ -48,22 +50,29 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft:
  * cells it stops at the run's last cell; from or before a blank it goes on to
  * the next filled cell, or to the grid's edge when there is none.
  */
-export function dataEdge(at: { x: number; y: number }, step: readonly [number, number], size: { cols: number; rows: number }, filled: (x: number, y: number) => boolean): { x: number; y: number } {
-  const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < size.cols && y < size.rows;
-  let { x, y } = at;
-  if (!inside(x + step[0], y + step[1])) return { x, y };
-  if (filled(x, y) && filled(x + step[0], y + step[1])) {
-    while (inside(x + step[0], y + step[1]) && filled(x + step[0], y + step[1])) {
-      x += step[0];
-      y += step[1];
-    }
-    return { x, y };
+export function dataEdge(at: { x: number; y: number }, step: readonly [number, number], size: { cols: number; rows: number }, filled: (x: number, y: number) => boolean, hiddenRow: (y: number) => boolean = () => false): { x: number; y: number } {
+  // The cells along the way that show: a filter's hidden rows are not there to land on or stop at.
+  const line: { x: number; y: number }[] = [{ x: at.x, y: at.y }];
+  for (let x = at.x + step[0], y = at.y + step[1]; x >= 0 && y >= 0 && x < size.cols && y < size.rows; x += step[0], y += step[1]) {
+    if (!hiddenRow(y)) line.push({ x, y });
   }
-  do {
-    x += step[0];
-    y += step[1];
-  } while (inside(x + step[0], y + step[1]) && !filled(x, y));
-  return { x, y };
+  const full = (i: number): boolean => filled(line[i]!.x, line[i]!.y);
+  let i = 0;
+  if (line.length < 2) return line[0]!;
+  if (full(0) && full(1)) {
+    while (i + 1 < line.length && full(i + 1)) i += 1;
+    return line[i]!;
+  }
+  do i += 1;
+  while (i + 1 < line.length && !full(i));
+  return line[i]!;
+}
+
+/** The nearest row that shows, looking on in the move's direction first, then back. */
+export function shownRow(y: number, sign: number, rows: number, hiddenRow: (y: number) => boolean): number {
+  for (let at = y; at >= 0 && at < rows; at += sign) if (!hiddenRow(at)) return at;
+  for (let at = y; at >= 0 && at < rows; at -= sign) if (!hiddenRow(at)) return at;
+  return y;
 }
 
 let current: GridKeyTarget | null = null;
@@ -230,7 +239,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     const from = shift ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
-    const to = dataEdge(from, step, { cols, rows }, target.filled);
+    const to = dataEdge(from, step, { cols, rows }, target.filled, target.hiddenRow);
     if (shift) target.pick(ends.x1, ends.y1, to.x, to.y);
     else target.pick(to.x, to.y, to.x, to.y);
     return;
@@ -240,7 +249,8 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     event.stopImmediatePropagation();
     // Ctrl+Home is the first cell, Ctrl+End (or End then Home) the last; Shift extends the pick there.
     const last = event.key === "End" || armed;
-    const [x, y] = last ? [cols - 1, rows - 1] : [0, 0];
+    const hide = target.hiddenRow ?? (() => false);
+    const [x, y] = last ? [cols - 1, shownRow(rows - 1, -1, rows, hide)] : [0, shownRow(0, 1, rows, hide)];
     if (shift) target.pick(last ? box.x1 : box.x2, last ? box.y1 : box.y2, x, y);
     else target.pick(x, y, x, y);
     return;
@@ -258,7 +268,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     const page = Math.max(1, Math.floor((across ? seen.width / colPx : seen.height / rowPx)) - 1);
     const to = across
       ? { x: Math.min(cols - 1, Math.max(0, from.x + sign * page)), y: from.y }
-      : { x: from.x, y: Math.min(rows - 1, Math.max(0, from.y + sign * page)) };
+      : { x: from.x, y: shownRow(Math.min(rows - 1, Math.max(0, from.y + sign * page)), sign, rows, target.hiddenRow ?? (() => false)) };
     if (shift) target.pick(ends.x1, ends.y1, to.x, to.y);
     else target.pick(to.x, to.y, to.x, to.y);
     return;
@@ -324,6 +334,8 @@ function bindSink(target: GridKeyTarget): void {
  * which the desk's pointer handlers suppress.
  */
 function onOutsidePointer(event: PointerEvent): void {
+  // The grid's own filter list sits outside it and keeps its pick (schedule-grid-filter.ts).
+  if (event.target instanceof Element && event.target.closest("[data-grid-filter-menu]")) return;
   if (current && event.target instanceof Node && !current.host.contains(event.target) && current.active()) {
     current.release();
   }
