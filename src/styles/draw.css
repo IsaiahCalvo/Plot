@@ -1475,6 +1475,6 @@ html.is-copy-drag * {
 .notes-backing {
   position: absolute;
   z-index: -1;
-  background: #fff;
+  background: var(--paper);
   pointer-events: none;
 }
