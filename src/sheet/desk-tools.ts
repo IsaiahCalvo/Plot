@@ -1,4 +1,5 @@
 import { isDiagramPage } from "../document/diagram-page.ts";
+import { overrideRefuses, spendSnapOverride } from "./snap-override.ts";
 import {
   MARQUEE_DRAG_PX,
   movedFarEnough,
@@ -650,9 +651,12 @@ export function bindUnderlay(input: {
         zoom: input.zoom(),
         shift: shiftHeld || event.shiftKey,
       });
-      commitDraw(addDrawPoint(resolved.point));
       event.preventDefault();
       event.stopPropagation();
+      // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
+      if (overrideRefuses(resolved.snap)) return;
+      commitDraw(addDrawPoint(resolved.point));
+      spendSnapOverride();
       return;
     }
     if (
@@ -1033,10 +1037,9 @@ export function bindDrawGestures(input: {
     viewportInchesFromClient(input.viewport, input.zoom(), event.clientX, event.clientY);
 
   /** Snap first, then the locked 15 degree Shift constraint. Both are Plot's. */
-  const resolve = (event: PointerEvent): ScalePoint => {
-    const raw = pointFrom(event);
-    return resolveDrawPoint({ cursor: raw, sheet: input.sheet, devices: input.document?.devices ?? [], zoom: input.zoom(), shift: event.shiftKey }).point;
-  };
+  const resolveHit = (event: PointerEvent) =>
+    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: input.document?.devices ?? [], zoom: input.zoom(), shift: event.shiftKey });
+  const resolve = (event: PointerEvent): ScalePoint => resolveHit(event).point;
 
   const onMove = (event: PointerEvent): void => {
     if (active === null || event.pointerId !== active) {
@@ -1058,6 +1061,8 @@ export function bindDrawGestures(input: {
     active = null;
     detach();
     const commit = commitDragOut({ pointerId, point: resolve(event), zoom: input.zoom() });
+    // A single snap (END, MID...) armed for the second click was used by this release.
+    spendSnapOverride();
     if (commit && commit.type === "drawText" && !commit.text) {
       // A Text box drawn by drag still has to be told what it says.
       askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
@@ -1129,9 +1134,19 @@ export function bindDrawGestures(input: {
       return;
     }
     arm();
-    if (!beginDragOut({ pointerId: event.pointerId, point: resolve(event) })) {
+    const hit = resolveHit(event);
+    // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
+    if (overrideRefuses(hit.snap)) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
+    const waiting = hasWaitingPoint();
+    if (!beginDragOut({ pointerId: event.pointerId, point: hit.point })) {
+      return;
+    }
+    // This press set the first point; with a point already waiting, the release sets the second.
+    if (!waiting) spendSnapOverride();
     active = event.pointerId;
     attach();
     event.preventDefault();

@@ -1,10 +1,11 @@
 import type { EditVerb } from "../document/edit-verbs.ts";
+import { setOverrideTeller, spendSnapOverride } from "./snap-override.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { type Point } from "../document/geom.ts";
 import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { snapPoint, type SnapHit } from "../document/snap.ts";
+import { snapOverride, snapPoint, type SnapHit } from "../document/snap.ts";
 import { crossSvg, px, snapGlyphSvg } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { noteSnap, orthoNow, trackingSvg, trackPoint } from "./tracking-ui.ts";
@@ -79,7 +80,7 @@ export function snapped(raw: Point, shift: boolean): Point {
   const from = s.points[s.points.length - 1] ?? null;
   const snapOn = statusFacts.get().snapOn;
   const devices = desk.document.devices;
-  const hit = snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
+  const hit = snapOn || snapOverride() ? snapPoint({ cursor: raw, sheet: desk.sheet, devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
   noteSnap(hit, snapOn, { cursor: raw, sheet: desk.sheet, devices, zoom: desk.zoom(), base: from, deviceSnap: "last" });
   editSnap = hit;
   if (hit) return hit.point;
@@ -93,7 +94,15 @@ export function snapped(raw: Point, shift: boolean): Point {
 
 // A finished command's bands, ghosts and pills went on showing over the plan until the next edit
 // painted the overlay (Move and Align both left theirs): empty it as the command ends.
+/** The snap the last snapped point took, if any: a single snap (snap-override.ts) checks it. */
+export function lastEditSnap(): SnapHit | null {
+  return editSnap;
+}
+
+setOverrideTeller((text) => say(text));
+
 onEditEnd(() => {
+  spendSnapOverride();
   const own = desk?.desk.querySelector<SVGSVGElement>("[data-edit-overlay]");
   if (own) own.innerHTML = "";
 });
