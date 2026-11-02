@@ -12,6 +12,12 @@
 //   F8 Extend Selection and Shift+F8 Add to Selection, named on the status bar (Dummies).
 //   Cell Mode on the status bar: Enter while typing, Edit after F2 (Microsoft, "Excel status bar options").
 //   Ctrl+H opens Find and Replace; Find Next, Replace All and Excel's replies (Microsoft, "Find or replace text and numbers on a worksheet").
+//   Ctrl+Alt+V Paste Special: Column widths, Skip blanks, Transpose (Microsoft, "Paste options").
+//   Ctrl+G Go To Special: Blanks, Constants, Visible cells only; "No cells were found." (Microsoft,
+//     "Find and select cells that meet specific conditions").
+//   Custom Sort: Sort by, Then by, Add Level (Microsoft, "Sort data in a range or table").
+//   Text Filters, Custom AutoFilter, Filter by Selected Cell's Value (Microsoft, "Filter data in a range or table").
+//   An edit in a filtered list keeps its row in view until Reapply, Ctrl+Alt+L (Microsoft, "Reapply a filter and sort").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
@@ -328,6 +334,105 @@ await page.keyboard.press("F2"); await settle(100);
 const modeF2 = await status();
 await page.keyboard.press("Escape"); await settle(200);
 check("Cell Mode reads Enter, then Edit after F2, then goes", modeTyped.includes("Enter") && modeF2.includes("Edit") && !(await status()).includes("Edit"), [modeTyped, modeF2, await status()]);
+
+// Paste Special (Ctrl+Alt+V): Skip blanks keeps the cell under a blank; Transpose turns a column into a row; Column widths.
+await fresh();
+const D = 6; // Description
+await type(M, 0, "P1"); await type(D, 1, "D1");
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await page.keyboard.press("Control+c"); await settle(150);
+await cell(D, 0).click(); await settle(150);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+check("Ctrl+Alt+V opens Paste Special", await page.locator("[data-grid-paste-special]").count() === 1);
+await page.locator("[data-paste-skip]").check(); await page.locator("[data-paste-ok]").click(); await settle(600);
+check("Skip blanks pastes P1 and keeps D1 under the blank", [await text(D, 0), await text(D, 1)].join() === "P1,D1", [await text(D, 0), await text(D, 1)]);
+await type(M, 1, "P2");
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await page.keyboard.press("Control+c"); await settle(150);
+await cell(X, 5).click(); await settle(150);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+await page.locator("[data-paste-transpose]").check(); await page.keyboard.press("Enter"); await settle(600);
+check("Transpose lays the copied column along the row", [await text(X, 5), await text(M, 5), await text(X, 6)].join() === "P1,P2,", [await text(X, 5), await text(M, 5), await text(X, 6)]);
+await page.keyboard.press("Control+z"); await settle(600);
+check("one Ctrl+Z undoes it", (await text(X, 5)) !== "P1", await text(X, 5));
+const widthOf = (x) => page.evaluate(([G, x]) => Math.round(document.querySelector(`${G} thead td[data-x="${x}"]`).getBoundingClientRect().width), [G, x]);
+await cell(X, 0).click(); await page.keyboard.press("Control+c"); await settle(150);
+await cell(D, 0).click(); await settle(150);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+await page.locator('input[name="paste-what"][value="widths"]').check(); await page.locator("[data-paste-ok]").click(); await settle(400);
+check("Column widths gives Description Location's width and keeps its words", (await widthOf(D)) === (await widthOf(X)) && (await text(D, 0)) === "P1", [await widthOf(D), await widthOf(X), await text(D, 0)]);
+await page.keyboard.press("Control+Alt+v"); await settle(250);
+await page.keyboard.press("Escape"); await settle(200);
+const escState = [await page.locator("[data-grid-paste-special]").count(), await page.evaluate(() => document.activeElement?.tagName)];
+check("Esc closes Paste Special and the grid takes keys again", escState[0] === 0 && escState[1] === "TEXTAREA", escState);
+
+// Go To Special: Blanks in a picked range, then type and Ctrl+Enter fills only those (Excel's fill-the-blanks way).
+await fresh();
+await type(M, 1, "x");
+await cell(M, 0).click(); await cell(M, 3).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+g"); await settle(250);
+check("Ctrl+G opens Go To Special", (await page.locator("[data-grid-goto]").count()) === 1);
+await page.locator("[data-goto-ok]").click(); await settle(300);
+const blanksPick = [await picked(), await also()];
+await page.keyboard.type("B"); await page.keyboard.press("Control+Enter"); await settle(600);
+check("Blanks picks the empty cells; Ctrl+Enter fills only them", [0, 1, 2, 3].map((y) => "").length === 4 && (await Promise.all([0, 1, 2, 3].map((y) => text(M, y)))).join() === "B,x,B,B", [blanksPick, await Promise.all([0, 1, 2, 3].map((y) => text(M, y)))]);
+await page.keyboard.press("Control+z"); await settle(600);
+await cell(D, 0).click(); await cell(D, 2).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+g"); await settle(250);
+await page.locator('input[name="goto-kind"][value="constants"]').check(); await page.keyboard.press("Enter"); await settle(400);
+const said = await page.evaluate(() => document.body.innerText.includes("No cells were found."));
+check("Constants in an empty range says No cells were found.", said, said);
+// After a press on the plan, Ctrl+0 is the plan's Fit sheet again, not Hide.
+await cell(M, 1).click(); await settle(150);
+await page.mouse.click(700, 250); await settle(400);
+await page.keyboard.press("Control+0"); await settle(300);
+check("after a plan click Ctrl+0 leaves the columns be", await colShown(M), await colShown(M));
+
+// Custom Sort from the header menu: Sheet Z to A, then Tag Z to A.
+await fresh();
+await cell(X, 0).click(); await settle(150);
+await page.locator(`${G} thead td[data-x="2"]`).click({ button: "right" }); await settle(250);
+await page.locator(".canvas-menu .menu-item", { hasText: "Custom Sort" }).click(); await settle(250);
+check("Custom Sort opens the Sort box on the column it came from", (await page.locator('[data-sort-level="0"] [data-sort-col]').inputValue()) === "2");
+await page.locator('[data-sort-level="0"] [data-sort-dir]').selectOption("1");
+await page.locator("[data-sort-add]").click();
+await page.locator('[data-sort-level="1"] [data-sort-col]').selectOption("0");
+await page.locator('[data-sort-level="1"] [data-sort-dir]').selectOption("1");
+await page.locator("[data-sort-ok]").click(); await settle(500);
+const sorted = await Promise.all([0, 1, 2].map(async (y) => [await text(2, y), await text(0, y)]));
+const desc = sorted[0][0] === "B02" && sorted[0][1].localeCompare(sorted[1][1], undefined, { numeric: true }) > 0 && sorted[1][1].localeCompare(sorted[2][1], undefined, { numeric: true }) > 0;
+const arrow = await page.evaluate((G) => document.querySelector(`${G} thead td[data-x="2"]`).className, G);
+check("Sheet Z to A, then Tag Z to A; the arrow marks Sheet", desc && /arrow-/.test(arrow), [sorted, arrow]);
+const keysBack = await page.evaluate(() => document.activeElement?.tagName);
+check("the grid takes keys again after the Sort box", keysBack === "TEXTAREA", keysBack);
+
+// Text Filters: Location begins with "Co" shows Corridor and Copy Room only.
+await fresh();
+await cell(X, 0).click(); await settle(150);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+const locHead = await page.locator(`${G} thead td[data-x="${X}"]`).boundingBox();
+await page.mouse.click(locHead.x + locHead.width - 12, locHead.y + locHead.height / 2); await settle(250);
+await page.locator("[data-filter-text]").click(); await settle(100);
+await page.locator('[data-filter-op="begins"]').click(); await settle(250);
+const opShown = await page.locator('[data-custom-op="1"]').inputValue();
+await page.keyboard.type("Co"); await page.keyboard.press("Enter"); await settle(400);
+const coRows = await Promise.all((await showing()).map((y) => text(X, y)));
+check("Text Filters, Begins With Co, shows Corridor and Copy Room only", opShown === "begins" && coRows.length === 2 && coRows.every((v) => v.startsWith("Co")), [opShown, coRows]);
+// Excel keeps an edited row in view until Reapply: no row vanishes under the cursor.
+const coY = (await showing())[0];
+await type(X, coY, "Hall"); await settle(300);
+check("an edit that fails the filter keeps its row in view", (await showing()).includes(coY) && (await text(X, coY)) === "Hall", [await showing(), await text(X, coY)]);
+await page.keyboard.press("Control+Alt+l"); await settle(400);
+check("Ctrl+Alt+L reapplies the filter and hides it", !(await showing()).includes(coY) && (await showing()).length === 1, await showing());
+await page.keyboard.press("Control+z"); await settle(600);
+const back2 = await page.evaluate(() => document.activeElement?.tagName);
+check("the grid takes keys again after Custom AutoFilter", back2 === "TEXTAREA", back2);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+// Right-click a cell: Filter by Selected Cell's Value.
+await cell(2, 4).click({ button: "right" }); await settle(250);
+const b02 = await text(2, 4);
+await page.locator(".canvas-menu .menu-item", { hasText: "Filter by Selected Cell's Value" }).click(); await settle(400);
+const byVal = await Promise.all((await showing()).map((y) => text(2, y)));
+check("Filter by Selected Cell's Value shows that Sheet's rows only", byVal.length > 0 && byVal.every((v) => v === b02) && byVal.length < 11, [b02, byVal]);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

@@ -886,3 +886,158 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Excel's Paste Special box (schedule-grid-paste-special.ts). */
+.sc-paste-special .sc-paste-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  font: 400 13px/18px var(--font-ui);
+  color: var(--ink);
+}
+
+.sc-paste-special legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.dialog-backdrop .dialog.sc-paste-special .sc-paste-group label:has(input:disabled) {
+  color: var(--ink-faint);
+}
+
+/* Excel's Sort box (schedule-grid-sort.ts). */
+.dialog.sc-sort-box {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.sc-sort-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.sc-sort-head,
+.sc-sort-level {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-sort-head {
+  padding: 0 6px 4px;
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.sc-sort-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  margin-bottom: 12px;
+  overflow-y: auto;
+}
+
+.sc-sort-level {
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.sc-sort-level.is-current {
+  background: var(--hairline-mid);
+}
+
+.sc-sort-word {
+  color: var(--ink);
+  font: 400 13px/18px var(--font-ui);
+}
+
+.sc-sort-level select {
+  min-width: 0;
+}
+
+/* AutoFilter's Text Filters list and the Custom AutoFilter box (schedule-grid-filter.ts). */
+.sc-filter-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 12px;
+}
+
+.sc-filter-sub[hidden] {
+  display: none;
+}
+
+.dialog.sc-custom-filter {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.sc-custom-lead,
+.sc-custom-note {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.sc-custom-note {
+  margin-top: 10px;
+}
+
+.sc-custom-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sc-custom-row select,
+.sc-custom-row input {
+  min-width: 0;
+}
+
+.dialog-backdrop .dialog.sc-custom-filter .sc-custom-join {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.dialog-backdrop .dialog.sc-custom-filter .sc-custom-join label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.dialog-backdrop .dialog.sc-custom-filter .sc-custom-join input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+}

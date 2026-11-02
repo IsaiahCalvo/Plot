@@ -255,6 +255,11 @@
   pointer-events: auto;
 }
 
+/* A dialog's backdrop (z popover) covers the page; the bar went over it, onto the dialog's buttons. */
+body:has(> .dialog-backdrop) .selection-bar {
+  z-index: var(--z-drawer);
+}
+
 .selection-bar[hidden] {
   display: none;
 }
