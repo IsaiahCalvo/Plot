@@ -10,7 +10,7 @@ import type { DeskTool } from "./draw-ui.ts";
 
 /** The tools this slice adds to the desk. The rest were already there. */
 /** `ttr` and `ttt`: a Circle tangent to two Shapes and a radius, or to three (AutoCAD's CIRCLE TTR and TTT). */
-export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow";
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow" | "lengthen" | "matchprop";
 
 export type EditTool =
   | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
@@ -18,7 +18,7 @@ export type EditTool =
 
 export const EDIT_TOOLS: readonly EditTool[] = [
   "move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
-  "extend", "join", "explode", "break", "divide", "ttr", "ttt", "zoomwindow",
+  "extend", "join", "explode", "break", "divide", "ttr", "ttt", "zoomwindow", "lengthen", "matchprop",
 ];
 
 export function isEditTool(tool: DeskTool | string): boolean {
@@ -29,11 +29,11 @@ export function isEditTool(tool: DeskTool | string): boolean {
 export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "join", "explode"];
 
 /** Tools that act on one clicked Shape and stay armed for the next, like Trim. */
-export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer", "ttr", "ttt"];
+export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer", "ttr", "ttt", "lengthen", "matchprop"];
 
-export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length";
+export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length" | "change" | "percent" | "total";
 
-export type ArgFacts = { label: string; unit: "length" | "°" | "×" | ""; fallback: string };
+export type ArgFacts = { label: string; unit: "length" | "°" | "×" | "%" | ""; fallback: string };
 
 export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
   distance: { label: "Distance", unit: "length", fallback: "" },
@@ -43,13 +43,20 @@ export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
   fill: { label: "Angle", unit: "°", fallback: "360" },
   radius: { label: "Radius", unit: "length", fallback: "0.25" },
   length: { label: "Length", unit: "length", fallback: "1" },
+  // LENGTHEN's Delta, Percent and Total. Blank, a click reports the length, as AutoCAD's first pick does.
+  change: { label: "Change", unit: "length", fallback: "" },
+  percent: { label: "Percent", unit: "%", fallback: "" },
+  total: { label: "Total", unit: "length", fallback: "" },
 };
 
 /** Which pills show at each step (step 0 is before the first point). */
 export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<string, string>>): ArgKey[] {
   switch (tool) {
     case "zoomwindow":
+    case "matchprop":
       return [];
+    case "lengthen":
+      return modes.lengthen === "percent" ? ["percent"] : modes.lengthen === "total" ? ["total"] : ["change"];
     case "move":
     case "copy":
     case "stretch":
@@ -84,6 +91,8 @@ export const MODES: Partial<Record<EditTool, ModeGroup>> = {
   polar: { key: "polar", label: "Copies", letter: "R", items: [["rotate", "Rotate"], ["upright", "Keep upright"]] },
   break: { key: "break", label: "Break at", letter: "B", items: [["point", "Point"], ["crossings", "Crossings"]] },
   divide: { key: "divide", label: "Divide by", letter: "D", items: [["count", "Count"], ["length", "Length"]] },
+  // LENGTHEN's options: DElta, Percent, Total (Autodesk Help, "LENGTHEN (Command)").
+  lengthen: { key: "lengthen", label: "Change by", letter: "D", items: [["delta", "Delta"], ["percent", "Percent"], ["total", "Total"]] },
   // AutoCAD's Polyline option: one click rounds or cuts every corner (curve fillet slice).
   fillet: { key: "corners", label: "Corners", letter: "P", items: [["corner", "One corner"], ["polyline", "Whole Polyline"]] },
   chamfer: { key: "corners", label: "Corners", letter: "P", items: [["corner", "One corner"], ["polyline", "Whole Polyline"]] },
@@ -143,6 +152,11 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
       return s === 0 ? "Pick the first Shape the Circle touches" : "Pick the second Shape, or type the radius first";
     case "ttt":
       return s === 0 ? "Pick the first Shape the Circle touches" : s === 1 ? "Pick the second Shape" : "Pick the third Shape";
+    case "lengthen":
+      return "Click near the end to change, or type a value first";
+    case "matchprop":
+      // AutoCAD's MATCHPROP: "Select source object", then "Select destination object(s)".
+      return s === 0 ? "Click the source Shape" : "Click each Shape to take its properties, Enter to finish";
     case "zoomwindow":
       // AutoCAD's ZOOM Window: "Specify first corner", then "Specify opposite corner".
       return s === 0 ? "Click or drag the first corner of the area to zoom to" : "Click the opposite corner";

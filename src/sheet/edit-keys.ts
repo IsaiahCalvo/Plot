@@ -6,6 +6,7 @@ import { currentItems, nextGripMode, paintPreview, repaint, say, sendVerb } from
 import { commitTyped } from "./edit-pointer.ts";
 import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
+import { installQuickSelect } from "./quick-select.ts";
 import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
 
 /**
@@ -67,6 +68,14 @@ function onKey(event: KeyboardEvent): void {
     event.stopImmediatePropagation();
     s.gripCopy = !s.gripCopy;
     repaint();
+    return;
+  }
+  // Match properties repeats until "Esc or Enter" (Autodesk, "Matching Properties"); Lengthen the same.
+  if (event.key === "Enter" && !inPill && (s.tool === "matchprop" || s.tool === "lengthen")) {
+    event.preventDefault();
+    event.stopPropagation();
+    endEdit();
+    armTool.peek()?.("select");
     return;
   }
   if (event.key === "Enter") {
@@ -175,6 +184,7 @@ export function bindEditKeys(): void {
   if (marks.__plotEditKeys) return;
   marks.__plotEditKeys = true;
   installSelectPrevious();
+  installQuickSelect();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("click", onClick, true);

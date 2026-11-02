@@ -56,7 +56,7 @@ let session: EditSession | null = null;
 
 /** Typed values and modes he used last, per tool, so Space repeats them. */
 const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
-const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count", corners: "corner" };
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count", corners: "corner", lengthen: "delta" };
 
 export function editSession(): EditSession | null {
   return session;

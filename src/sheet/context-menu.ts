@@ -23,6 +23,7 @@ import { pickVertex } from "./grip-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { isolatePick, startMatchLayer } from "./layer-match.ts";
 import { layerViewName, layerViewOf, setViewLayers, unisolateLayers } from "./layer-view.ts";
+import { openQuickSelect } from "./quick-select.ts";
 import { liveExtraViewport } from "./live-viewport.ts";
 
 /**
@@ -245,7 +246,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   const inGroup = (d?.document.groups ?? []).some((group) => group.members.some((member) => pick.some((p) => p.kind === member.kind && p.id === member.id)));
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
   rows.push(
-    { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer"))] },
+    { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer")), item("quick-select", "Quick select…", openQuickSelect)] },
     { kind: "sub", id: "transform", label: "Transform", rows: [
       item("move", "Move", arm("move"), { icon: "move" }), item("copy-tool", "Copy", arm("copy"), { icon: "copy" }), item("rotate", "Rotate", arm("rotate"), { icon: "rotate" }),
       item("scale", "Scale", arm("scale"), { icon: "scale" }), item("mirror", "Mirror", arm("mirror"), { icon: "mirror" }), item("array", "Array", arm("array"), { icon: "array" }),
