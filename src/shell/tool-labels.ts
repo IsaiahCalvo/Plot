@@ -50,6 +50,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   matchprop: { label: "Match properties", icon: "pipette", key: null, alias: "MA" },
   // AutoCAD's ZOOM Window (Z, W): "Zooms to display an area specified by a rectangular window."
   zoomwindow: { label: "Zoom window", icon: "search", key: null, alias: "ZW" },
+  // AutoCAD's XCLIP (XC) and PDFCLIP: a rectangular boundary hides the plan outside it (underlay-clip.ts).
+  cropplan: { label: "Crop plan", icon: "crop", key: null, alias: "XC" },
   mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
   array: { label: "Array", icon: "array", key: null, alias: "AR" },
   polar: { label: "Polar array", icon: "polar", key: null },

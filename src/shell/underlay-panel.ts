@@ -1,3 +1,4 @@
+import { removeCrop, startCropPlan } from "../sheet/crop-plan.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
@@ -84,8 +85,17 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${planScaleNote(sheet)}
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
     ${ppKit.row("Lock", planLockButton(sheet, off))}
+    ${ppKit.row("Crop", cropButtons(sheet, off))}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
+}
+
+/** Crop plan (AutoCAD's XCLIP): pick two corners; Remove crop shows the whole page again. */
+function cropButtons(sheet: Sheet, off: string): string {
+  const cropped = Boolean(sheet.viewport.underlay?.clip);
+  const crop = `<button type="button" class="pp-btn pp-btn-inline" data-crop-plan title="Pick two corners. The plan outside them hides, on screen and in print." ${off}>${cropped ? "Crop again" : "Crop plan"}</button>`;
+  const remove = cropped ? `<button type="button" class="pp-btn pp-btn-inline" data-remove-crop title="Show the whole page again" ${off}>Remove crop</button>` : "";
+  return `<div class="pp-inline-actions">${crop}${remove}</div>`;
 }
 
 /**
@@ -151,6 +161,14 @@ function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (from?.closest("[data-underlay-remove]:not(:disabled)")) {
     send({ type: "removeUnderlay", sheetId: sheetId() }, "Floor plan removed. Your Devices and Shapes stay.");
+    return;
+  }
+  if (from?.closest("[data-crop-plan]:not(:disabled)")) {
+    startCropPlan();
+    return;
+  }
+  if (from?.closest("[data-remove-crop]:not(:disabled)")) {
+    removeCrop();
     return;
   }
   if (from?.closest("[data-underlay-replace]:not(:disabled)")) {
