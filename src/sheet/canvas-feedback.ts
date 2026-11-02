@@ -73,6 +73,20 @@ function glyphSvg(hit: SnapHit, zoom: number, own: string): string {
     const dots = hit.tangentTo ? [1.6, 2.1, 2.6].map((step) => `M${n(x + r * step)} ${n(y + k)} h${n(px(0.01, zoom))}`).join(" ") : "";
     return `<g ${own}><circle cx="${n(x)}" cy="${n(y + r - k)}" r="${n(k)}" /><path d="M${n(x - r)} ${n(y + r - 2 * k)} H${n(x + r)} ${dots}" stroke-linecap="round" /></g>`;
   }
+  // Geometric center: a circle round a plus, set apart from Center's circled X.
+  if (hit.kind === "gcenter") {
+    const k = r * 0.55;
+    return `<g ${own}><circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" /><path d="M${n(x - k)} ${n(y)} H${n(x + k)} M${n(x)} ${n(y - k)} V${n(y + k)}" /></g>`;
+  }
+  // Extension and Parallel are guides; their marks (a plus with a dotted run, a pair of slants) explain the menu rows.
+  if (hit.kind === "extension") {
+    const k = r * 0.45;
+    return `<g ${own}><path d="M${n(x - r)} ${n(y)} h${n(k * 2)} M${n(x - r + k)} ${n(y - k)} v${n(k * 2)}" /><path d="M${n(x - r + k * 2.6)} ${n(y)} H${n(x + r)}" stroke-dasharray="${n(px(1.5, zoom))} ${n(px(1.5, zoom))}" /></g>`;
+  }
+  if (hit.kind === "parallel") {
+    const k = r * 0.45;
+    return `<path ${own} d="M${n(x - k - r * 0.5)} ${n(y + r)} L${n(x - k + r * 0.5)} ${n(y - r)} M${n(x + k - r * 0.5)} ${n(y + r)} L${n(x + k + r * 0.5)} ${n(y - r)}" />`;
+  }
   if (hit.kind === "perpendicular") {
     return `<path ${own} d="M${n(x - r)} ${n(y - r)} V${n(y + r)} H${n(x + r)} M${n(x - r)} ${n(y)} H${n(x)} V${n(y + r)}" />`;
   }

@@ -1,3 +1,4 @@
+import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import {
@@ -204,7 +205,7 @@ function onChromeClick(event: MouseEvent): void {
   if (snapKind) {
     const kind = snapKind.dataset.snapKind ?? "";
     const settings = toolSettings();
-    const off = new Set(settings.snapKindsOff ?? []);
+    const off = new Set(settings.snapKindsOff ?? DEFAULT_SNAP_KINDS_OFF);
     if (off.has(kind)) off.delete(kind);
     else off.add(kind);
     setToolSettings({ ...settings, snapKindsOff: [...off] });

@@ -18,7 +18,10 @@ import { commonTangents, tangentPoints, type CircleIn } from "./curve-geom.ts";
 /** A circle or arc as snap.ts collects it: an Arc carries its sweep. */
 export type CurveForSnap = CircleIn & { readonly startRad?: number; readonly endRad?: number };
 
-const off = new Set<string>();
+/** Off until he turns them on: AutoCAD starts with OSMODE 4133 (Endpoint, Center, Intersection, Extension), Parallel left out. */
+export const DEFAULT_SNAP_KINDS_OFF: readonly string[] = ["parallel"];
+
+const off = new Set<string>(DEFAULT_SNAP_KINDS_OFF);
 
 export function isSnapKindOn(kind: string): boolean {
   return !off.has(kind);

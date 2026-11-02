@@ -80,7 +80,7 @@ export function snapped(raw: Point, shift: boolean): Point {
   const snapOn = statusFacts.get().snapOn;
   const devices = desk.document.devices;
   const hit = snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
-  noteSnap(hit, snapOn);
+  noteSnap(hit, snapOn, { cursor: raw, sheet: desk.sheet, devices, zoom: desk.zoom(), base: from, deviceSnap: "last" });
   editSnap = hit;
   if (hit) return hit.point;
   // Ortho (F8, Shift flips it): square from the base point, as AutoCAD's MOVE and COPY under ORTHOMODE.
