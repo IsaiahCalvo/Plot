@@ -143,6 +143,44 @@ export function parseTypedLength(text: string, paperInPerWorldIn: number | null)
   return scaled ? worldIn * paperInPerWorldIn! : worldIn;
 }
 
+/** A typed length that may be zero or carry a leading minus, for one part of a coordinate. */
+function parseSignedLength(text: string, paperInPerWorldIn: number | null): number | null {
+  const raw = text.trim();
+  const negative = raw.startsWith("-");
+  const body = negative ? raw.slice(1).trim() : raw;
+  if (/^0*(?:\.0*)?$/.test(body) && body !== "") return 0;
+  const value = parseTypedLength(body, paperInPerWorldIn);
+  return value === null ? null : negative ? -value : value;
+}
+
+export type TypedPoint = { readonly kind: "relative"; readonly dx: number; readonly dy: number } | { readonly kind: "absolute" };
+
+/**
+ * A point typed as AutoCAD reads it with Dynamic Input on (Autodesk Help, "Coordinate Entry with
+ * Dynamic Input"; "About Entering 2D Polar Coordinates"): for a next point, `x,y` and `@x,y` are
+ * relative to the last point, `distance<angle` and `@distance<angle` are polar from it (degrees,
+ * counterclockwise from the X axis, a minus sign clockwise), and `#` asks for an absolute point.
+ * `dx`, `dy` are paper inches with y up, as a drafter reads them. Null when it is not a point.
+ */
+export function parseTypedPoint(text: string, paperInPerWorldIn: number | null): TypedPoint | null {
+  const raw = straightQuotes(text.trim());
+  if (raw.startsWith("#")) return /[,<]/.test(raw) ? { kind: "absolute" } : null;
+  const body = raw.startsWith("@") ? raw.slice(1) : raw;
+  const polar = /^([^<,]+)<\s*(-?\d+(?:\.\d+)?)\s*°?$/.exec(body);
+  if (polar) {
+    const dist = parseSignedLength(polar[1]!, paperInPerWorldIn);
+    const deg = Number(polar[2]);
+    if (dist === null || !Number.isFinite(deg)) return null;
+    const rad = (deg * Math.PI) / 180;
+    return { kind: "relative", dx: dist * Math.cos(rad), dy: dist * Math.sin(rad) };
+  }
+  const parts = body.split(",");
+  if (parts.length !== 2) return null;
+  const dx = parseSignedLength(parts[0]!, paperInPerWorldIn);
+  const dy = parseSignedLength(parts[1]!, paperInPerWorldIn);
+  return dx === null || dy === null ? null : { kind: "relative", dx, dy };
+}
+
 /**
  * One blue pill, centered on `center`, turned to `turnDeg` (screen degrees, y
  * down) but never upside down. White 10.5 px text, 16 px tall.
