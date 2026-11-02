@@ -335,7 +335,7 @@ function bindSink(target: GridKeyTarget): void {
  */
 function onOutsidePointer(event: PointerEvent): void {
   // The grid's own filter list sits outside it and keeps its pick (schedule-grid-filter.ts).
-  if (event.target instanceof Element && event.target.closest("[data-grid-filter-menu]")) return;
+  if (event.target instanceof Element && event.target.closest("[data-grid-filter-menu], [data-grid-find]")) return;
   if (current && event.target instanceof Node && !current.host.contains(event.target) && current.active()) {
     current.release();
   }
