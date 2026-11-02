@@ -83,6 +83,9 @@ export const KEYMAP = {
   // Excel's Ctrl+0 and Ctrl+Shift+0 in a schedule: hide the picked columns, show the hidden ones in the pick.
   "grid-hide-columns": { label: "Hide the columns", keys: ["Control+Digit0"] },
   "grid-show-columns": { label: "Show hidden columns", keys: ["Control+Shift+Digit0"] },
+  // Excel's Find and Replace in a schedule (Control+H on Windows and Mac), and Shift+F4 to find again.
+  "grid-replace": { label: "Find and Replace", keys: ["Control+h"] },
+  "grid-find-next": { label: "Find the next match", keys: ["Shift+F4"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },

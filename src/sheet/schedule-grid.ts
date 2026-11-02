@@ -22,6 +22,7 @@ import { notePickFromGrid } from "./selection-bar-pick.ts";
 import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { filterEntries, filterWords, openFilterMenu, rowPasses } from "./schedule-grid-filter.ts";
+import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 
 /**
@@ -1193,6 +1194,102 @@ function refilter(state: Live): void {
   paintSummary(state);
 }
 
+/** What the last Find looked for, for Shift+F4 and the next time the box opens, as Excel keeps it. */
+let lastFind: { what: string; how: FindHow } = { what: "", how: { matchCase: false, whole: false } };
+
+type FindScope = { readonly cells: readonly FindCell[]; readonly range: Box | null };
+
+/**
+ * The cells Find searches, by rows: the picked cells when more than one is
+ * picked (Excel's "select a specific range of cells to search"), else the
+ * whole list. Rows a filter hides and hidden columns are left out, as Plot's
+ * Delete leaves them (Excel's Replace All would reach filtered rows too).
+ */
+function findScope(state: Live): FindScope {
+  const box = selectionOf(state);
+  const hiddenKeys = new Set(hiddenColumns(state.kind));
+  const picked = !!box && (state.others.length > 0 || box.x1 !== box.x2 || box.y1 !== box.y2);
+  const boxes = picked ? boxesOf(state) : [{ x1: 0, y1: 0, x2: state.view.columns.length - 1, y2: state.ids.length - 1 }];
+  const seen = new Set<string>();
+  const cells: FindCell[] = [];
+  for (const b of boxes) for (let y = b.y1; y <= b.y2; y += 1) {
+    if (state.hidden.has(y)) continue;
+    for (let x = b.x1; x <= b.x2; x += 1) {
+      const column = state.view.columns[x];
+      if (!column || hiddenKeys.has(column.key) || seen.has(`${x},${y}`)) continue;
+      seen.add(`${x},${y}`);
+      cells.push({ x, y });
+    }
+  }
+  cells.sort((a, b) => a.y - b.y || a.x - b.x);
+  return { cells, range: picked ? box : null };
+}
+
+function cellText(state: Live, x: number, y: number): string {
+  return String(state.sheet.getValueFromCoords(x, y) ?? "");
+}
+
+function canEdit(state: Live, x: number, y: number): boolean {
+  const rowId = state.ids[y];
+  const column = state.view.columns[x];
+  return !!rowId && !!column && !column.readOnly && !state.view.locked?.has(`${rowId}:${column.key}`);
+}
+
+/** Find Next: the active cell moves to the next match; inside a searched range the range stays picked. */
+function findNext(state: Live, scope: FindScope, what: string, how: FindHow): string {
+  lastFind = { what, how };
+  const hit = nextMatch(scope.cells, (x, y) => cellText(state, x, y), what, how, activeCell(state));
+  if (!hit) return NOT_FOUND;
+  const range = scope.range;
+  if (range && hit.x >= range.x1 && hit.x <= range.x2 && hit.y >= range.y1 && hit.y <= range.y2) place(state, range, hit);
+  else {
+    place(state, { x1: hit.x, y1: hit.y, x2: hit.x, y2: hit.y }, null);
+    // The found cell's row is the pick on the plan, as a click on it makes.
+    pickRows(state, [[hit.y, hit.y]]);
+  }
+  cellAt(state, hit.x, hit.y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  return "";
+}
+
+/** Ctrl+H: Excel's Find and Replace box over the grid's top right. */
+function openFindReplace(state: Live): void {
+  const card = state.host.getBoundingClientRect();
+  // The pick when the box opens sets what it searches, until it closes.
+  let scope = findScope(state);
+  const fresh = (): FindScope => (selectionOf(state) ? scope : (scope = findScope(state)));
+  openFindBox({
+    at: { right: card.right - 8, top: card.top + 8 },
+    what: lastFind.what,
+    how: lastFind.how,
+    onFindNext: (what, how) => findNext(state, fresh(), what, how),
+    onReplace: (what, withText, how) => {
+      // Replace changes the active cell when it matches, then goes on to the next match.
+      const at = activeCell(state);
+      const next = at && scope.cells.some((cell) => cell.x === at.x && cell.y === at.y) && canEdit(state, at.x, at.y) ? replaceIn(cellText(state, at.x, at.y), what, withText, how) : null;
+      const rowId = at ? state.ids[at.y] : undefined;
+      const column = at ? state.view.columns[at.x] : undefined;
+      if (at && next !== null && rowId && column && next !== cellText(state, at.x, at.y)) state.handlers.onEdits(state.kind, [{ deviceId: rowId, key: column.key, value: next }]);
+      return findNext(state, fresh(), what, how);
+    },
+    onReplaceAll: (what, withText, how) => {
+      lastFind = { what, how };
+      const edits: GridEdit[] = [];
+      for (const { x, y } of fresh().cells) {
+        if (!canEdit(state, x, y)) continue;
+        const now = cellText(state, x, y);
+        const next = replaceIn(now, what, withText, how);
+        if (next !== null && next !== now) edits.push({ deviceId: state.ids[y]!, key: state.view.columns[x]!.key, value: next });
+      }
+      // One undo step, as every grid edit is.
+      if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+      return replacedWords(edits.length);
+    },
+    onClose: () => {
+      if (selectionOf(state)) state.sink.focus({ preventScroll: true });
+    },
+  });
+}
+
 /**
  * Excel's Ctrl+0 hides the picked cells' columns, and Ctrl+Shift+0 shows the
  * hidden columns inside the pick (Microsoft, "Keyboard shortcuts in Excel":
@@ -1433,6 +1530,16 @@ function onExcelKey(event: KeyboardEvent): void {
   if (matchesShortcut(event, "grid-filter")) {
     stopKey(event);
     setFilterOn(state, !state.filterOn);
+    return;
+  }
+  if (matchesShortcut(event, "grid-replace")) {
+    stopKey(event);
+    openFindReplace(state);
+    return;
+  }
+  if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
+    stopKey(event);
+    findNext(state, findScope(state), lastFind.what, lastFind.how);
     return;
   }
   if (box && (matchesShortcut(event, "grid-hide-columns") || matchesShortcut(event, "grid-show-columns"))) {
@@ -2187,6 +2294,10 @@ function focusSink(): void {
     return;
   }
   if (window.matchMedia?.("(pointer: coarse)").matches) {
+    return;
+  }
+  // The grid's own boxes (Find and Replace, a filter list) keep the keys while they are open.
+  if (window.document.activeElement?.closest("[data-grid-find], [data-grid-filter-menu]")) {
     return;
   }
   const editing = (state.sheet as unknown as { edition?: unknown }).edition;
