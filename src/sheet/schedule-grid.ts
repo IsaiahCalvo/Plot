@@ -7,7 +7,8 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
-import { claimGridKeys, gridSelectMode, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { claimGridKeys, gridSelectMode, installGridKeys, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { icon } from "../shell/icons.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
@@ -17,7 +18,7 @@ import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from 
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
-import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, moveEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 
@@ -241,6 +242,7 @@ function sync(state: Live, view: GridView): void {
     state.syncing = false;
   }
   markRows(state);
+  paintSummary(state);
 }
 
 /** The Device a drawn row finds on the plan: its own id, or the panel an enclosure or board row names. */
@@ -715,6 +717,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         state.cursor = null;
         if (!state.adding) dropOthers(state);
       }
+      if (state) paintSummary(state);
       focusSink();
       if (!state || state.syncing || (!origin && !movingByKey)) return;
       const target = state;
@@ -1018,6 +1021,123 @@ function onFillRelease(event: MouseEvent): void {
   state.fillTo({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) }, event.ctrlKey || event.metaKey);
 }
 
+/** The pick's Count, and Average and Sum when it holds numbers, on the status line (pickSummary). */
+function paintSummary(state: Live): void {
+  if (!state.host.isConnected) return;
+  const values: string[] = [];
+  const seen = new Set<string>();
+  for (const box of boxesOf(state)) {
+    for (let y = box.y1; y <= box.y2; y += 1) for (let x = box.x1; x <= box.x2; x += 1) {
+      if (seen.has(`${x},${y}`)) continue;
+      seen.add(`${x},${y}`);
+      values.push(String(state.sheet.getValueFromCoords(x, y) ?? ""));
+    }
+  }
+  setStatusTag(state.host, "sc-sum-tag", pickSummary(values));
+}
+
+/** The Auto Fill Options button now showing, and how to take it away. */
+let fillOptions: { readonly button: HTMLElement; readonly drop: () => void } | null = null;
+
+function dropFillOptions(): void {
+  fillOptions?.drop();
+  fillOptions = null;
+}
+
+/**
+ * Excel's Auto Fill Options button: "This smart tag will appear automatically
+ * after you release the Fill Handle", offering Copy Cells and Fill Series
+ * (BetterSolutions, "Auto Fill Smart Tag"; Plot's cells carry no formatting,
+ * so the formatting choices have nothing to do). It sits off the filled
+ * block's bottom right corner; picking the other choice rewrites the filled
+ * cells, one undo step. The next key or a press elsewhere puts it away.
+ */
+function showFillOptions(state: Live, box: Box, target: Box, flip: boolean): void {
+  dropFillOptions();
+  const value = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
+  const copyEdits = fillEdits(box, target, value, false, "copy");
+  const seriesEdits = fillEdits(box, target, value, false, "series");
+  if (copyEdits.length === 0) return;
+  const written = fillEdits(box, target, value, flip);
+  const same = (a: typeof written, b: typeof written): boolean => a.every((one, at) => one.value === b[at]?.value);
+  let chosen: "copy" | "series" = same(written, copyEdits) ? "copy" : "series";
+  const all = { x1: Math.min(box.x1, target.x1), y1: Math.min(box.y1, target.y1), x2: Math.max(box.x2, target.x2), y2: Math.max(box.y2, target.y2) };
+  const corner = cellAt(state, all.x2, all.y2);
+  if (!corner) return;
+  const button = window.document.createElement("button");
+  button.type = "button";
+  button.className = "sc-fill-options";
+  button.title = "Auto Fill Options";
+  button.setAttribute("aria-label", "Auto Fill Options");
+  button.setAttribute("aria-haspopup", "menu");
+  button.innerHTML = icon("copy", 14) + icon("chev", 10);
+  const hostBox = state.host.getBoundingClientRect(), cellBox = corner.getBoundingClientRect();
+  button.style.left = `${cellBox.right - hostBox.left + 4}px`;
+  button.style.top = `${cellBox.bottom - hostBox.top + 4}px`;
+  const apply = (mode: "copy" | "series"): void => {
+    chosen = mode;
+    const edits = (mode === "copy" ? copyEdits : seriesEdits).flatMap(({ x, y, value: next }): GridEdit[] => {
+      const deviceId = state.ids[y];
+      const column = state.view.columns[x];
+      return deviceId && column && !column.readOnly && !state.view.locked?.has(`${deviceId}:${column.key}`) && next !== value(x, y) ? [{ deviceId, key: column.key, value: next }] : [];
+    });
+    place(state, all, null);
+    jspreadsheet.current = state.sheet;
+    if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+    focusSinkSoon();
+  };
+  const open = (): void => {
+    const r = button.getBoundingClientRect();
+    const rows: Row[] = [
+      { kind: "item", id: "fill-copy", label: "Copy Cells", ...(chosen === "copy" ? { icon: "check" as const } : {}), run: () => apply("copy") },
+      { kind: "item", id: "fill-series", label: "Fill Series", ...(chosen === "series" ? { icon: "check" as const } : {}), run: () => apply("series") },
+    ];
+    openMenuAt(r.left, r.bottom + 2, rows, false);
+    keysBackOnClose(state);
+  };
+  button.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    open();
+  });
+  const onKey = (event: KeyboardEvent): void => {
+    if (["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
+    if (window.document.querySelector(".canvas-menu")) return;
+    dropFillOptions();
+  };
+  const onPress = (event: Event): void => {
+    const target = event.target;
+    if (target instanceof Node && (button.contains(target) || window.document.querySelector(".canvas-menu")?.contains(target))) return;
+    dropFillOptions();
+  };
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("pointerdown", onPress, true);
+  state.host.append(button);
+  fillOptions = {
+    button,
+    drop: () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPress, true);
+      button.remove();
+    },
+  };
+}
+
+/**
+ * Ctrl held during a fill handle drag shows the copy pointer, Excel's cue
+ * that "Excel will fill instead of copy" (MrExcel, "Excel Fill Handle 1, 2, 3").
+ */
+function onFillCtrl(event: KeyboardEvent | MouseEvent): void {
+  const state = activeGrid();
+  const engine = state?.sheet as unknown as { selectedCorner?: boolean } | undefined;
+  const on = Boolean(engine?.selectedCorner) && (event.ctrlKey || event.metaKey) && event.type !== "mouseup";
+  window.document.documentElement.classList.toggle("is-grid-fill-flip", on);
+}
+
 /** The engine's resize grip: the last pixels of a header (its `s.width - e.offsetX < 6`). */
 const RESIZE_EDGE = 6;
 
@@ -1168,6 +1288,17 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   const at = activeCell(state);
   if (!at) return;
+  if (((event.key === "F10" && event.shiftKey && plain) || (event.key === "ContextMenu" && !event.shiftKey)) && box) {
+    // Shift+F10 or the menu key: "Open the context menu for a selected item" (Microsoft,
+    // "Keyboard shortcuts in Excel"), at the active cell.
+    stopKey(event);
+    const cell = cellAt(state, at.x, at.y);
+    if (!cell) return;
+    cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const r = cell.getBoundingClientRect();
+    cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + Math.min(r.width / 2, 40), clientY: r.top + r.height / 2, button: 2 }));
+    return;
+  }
   if (selectionKey(state, event, at, box)) return;
   if (plain && !event.shiftKey && event.key === "Backspace") {
     stopKey(event);
@@ -1565,6 +1696,7 @@ function installFillHandle(state: Live): void {
     });
     place(state, { x1: Math.min(box.x1, target.x1), y1: Math.min(box.y1, target.y1), x2: Math.max(box.x2, target.x2), y2: Math.max(box.y2, target.y2) }, null);
     if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+    showFillOptions(state, box, target, flip);
     focusSinkSoon();
   };
   state.fillTo = fill;
@@ -1588,6 +1720,7 @@ function installTabWrap(): void {
     window.addEventListener("keydown", onFillEnter, true);
     window.addEventListener("keydown", onExcelKey, true);
     window.addEventListener("mouseup", onFillRelease, true);
+    for (const type of ["keydown", "keyup", "mousemove", "mouseup"] as const) window.addEventListener(type, onFillCtrl, true);
     window.addEventListener("paste", onPagePaste, true);
   }
 }
@@ -1723,6 +1856,8 @@ function keyTarget(state: Live): GridKeyTarget {
     active: () => jspreadsheet.current === state.sheet,
     release: () => {
       dropOthers(state);
+      setStatusTag(state.host, "sc-sum-tag", null);
+      dropFillOptions();
       if (jspreadsheet.current === state.sheet) {
         state.sheet.resetSelection();
         jspreadsheet.current = null;
