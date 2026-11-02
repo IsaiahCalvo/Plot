@@ -1,4 +1,5 @@
 import type { Point } from "../document/geom.ts";
+import type { PickItem } from "../document/model.ts";
 import { ARGS, argsFor, editPromptText, MODES, type ArgKey, type EditTool } from "./edit-spec.ts";
 import { clearTracking } from "./tracking-ui.ts";
 
@@ -26,6 +27,10 @@ export type EditSession = {
   typed?: ArgKey[];
   /** Copy repeats from one base point, as AutoCAD's COPY does: how many copies this run made. */
   copies?: number;
+  /** Stretch: the last crossing he dragged, on the plan (four corners, turned with the view). */
+  window?: Point[];
+  /** Stretch: what he clicked on its own, which moves whole (AutoCAD: "selected individually"). */
+  whole?: PickItem[];
 };
 
 let session: EditSession | null = null;

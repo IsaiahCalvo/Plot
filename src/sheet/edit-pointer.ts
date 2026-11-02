@@ -26,9 +26,9 @@ import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
 
 const DRAG_PX = 5;
 const OFFSET_ASK = "Click a Line, Polyline, Rectangle, Circle or Arc";
-const TWO_POINT: readonly EditTool[] = ["move", "copy", "rotate", "scale", "mirror", "array", "polar"];
+const TWO_POINT: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar"];
 const WORD: Partial<Record<EditTool, string>> = {
-  move: "Moved", copy: "Copied", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
+  move: "Moved", copy: "Copied", stretch: "Stretched", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
 };
 
 /** Enter or Done. True when it did something; false means there was nothing to commit. */
@@ -253,10 +253,20 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     const raw = input.pointFromEvent(event);
     const current = currentItems();
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_PX) {
+      // Stretch keeps the last window: the points inside it are the ones that move (AutoCAD STRETCH).
+      if (s.tool === "stretch") {
+        const turn = liveViewportTurn();
+        s.window = turn ? turnedMarquee(turn, start.at, raw).quad : [start.at, { xIn: raw.xIn, yIn: start.at.yIn }, raw, { xIn: start.at.xIn, yIn: raw.yIn }];
+      }
       setPicks(dragPick(input.document, input.sheet, current, start.at, raw));
       return;
     }
     const item = itemAt(input.document, input.sheet, raw, input.zoom());
+    if (item && s.tool === "stretch") {
+      // Picked on its own: it moves whole ("selected individually ... are moved rather than stretched").
+      const had = (s.whole ?? []).some((one) => one.kind === item.kind && one.id === item.id);
+      s.whole = had ? (s.whole ?? []).filter((one) => !(one.kind === item.kind && one.id === item.id)) : [...(s.whole ?? []), item];
+    }
     if (item) setPicks(clickPick(input.document, input.sheet, current, item));
     else paintPreview();
   }, true);

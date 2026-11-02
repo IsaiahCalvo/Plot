@@ -10,6 +10,7 @@ import {
   type Placement,
 } from "../document/edit-transform.ts";
 import { deviceBox, geomBox } from "../document/shapes.ts";
+import { splitStretch, stretching } from "../document/edit-stretch.ts";
 import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/select.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
@@ -72,7 +73,7 @@ export function targetPoint(base: Point, cursor: Point | null, scale: number | n
   return { xIn: base.xIn + Math.cos(rad) * along, yIn: base.yIn - Math.sin(rad) * along };
 }
 
-type Plan = { placements: Placement[]; verb: EditVerb } | null;
+type Plan = { placements: Placement[]; verb: EditVerb; ghosts?: { picks: EditPicks; placement: Placement }[] } | null;
 
 /** The plan for a pick tool once its base point is down. Null while it cannot be read. */
 export function planFor(input: {
@@ -125,6 +126,18 @@ export function planFor(input: {
     const split = modeOf("array") === "distribute" ? count - 1 : 1;
     const step = { dx: dx / split, dy: dy / split };
     return { placements: arrayPlacements(step.dx, step.dy, count), verb: { verb: "array", items, dxIn: step.dx, dyIn: step.dy, count } };
+  }
+  if (tool === "stretch") {
+    const s = editSession();
+    const window = s?.window ?? null;
+    const whole = (s?.whole ?? []).filter((one) => items.some((item) => item.kind === one.kind && item.id === one.id));
+    const split = splitStretch(input.picks, whole, window);
+    // Two ghosts: the pieces that move whole, and the ones whose inside points stretch.
+    return {
+      placements: [translation(dx, dy)],
+      ghosts: [{ picks: split.whole, placement: translation(dx, dy) }, ...(window ? [{ picks: split.stretched, placement: stretching(window, dx, dy) }] : [])],
+      verb: { verb: "stretch", items, window, whole, dxIn: dx, dyIn: dy },
+    };
   }
   if (tool === "move" || tool === "copy") {
     return { placements: [translation(dx, dy)], verb: { verb: tool, items, dxIn: dx, dyIn: dy } };
