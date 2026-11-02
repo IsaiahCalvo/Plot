@@ -5,6 +5,7 @@ import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
+import { splineCubics, splinePoints, type SplineKnots, type SplineMethod } from "./spline.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import {
   constrainSegmentTo15,
@@ -313,6 +314,20 @@ export function drawFreehandOn(sheet: Sheet, input: { points: readonly Point[]; 
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
     geom: { kind: "curve", cubics: fitCubics(points) },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+/** AutoCAD's SPLINE (spline.ts): fit points or control vertices, open or closed, kept as a curve. */
+export function drawSplineOn(sheet: Sheet, input: { points: readonly Point[]; method: SplineMethod; knots: SplineKnots; closed: boolean; stroke?: DrawStrokeInput }): Sheet {
+  refuseLocked(sheet, "draw");
+  const points = requirePointsInViewport(sheet, splinePoints(input.points, input.closed), "Spline");
+  if (points.length < (input.closed ? 3 : 2)) throw new Error(input.closed ? "A closed spline needs three points" : "A spline needs two points");
+  const shape: Shape = {
+    id: crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    stroke: strokeOf(input.stroke),
+    geom: { kind: "curve", cubics: splineCubics(points, input) },
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

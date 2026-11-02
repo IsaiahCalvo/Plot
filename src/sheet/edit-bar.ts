@@ -46,7 +46,11 @@ export function editModesCardHtml(): string {
   const s = editSession();
   if (!s) return "";
   if (s.tool === "align" && !s.picking) {
-    return `<div class="command-card command-modes" data-edit-modes><div class="seg" role="group" aria-label="Align">${alignButtonsHtml()}</div></div>`;
+    const scale = MODES.align!;
+    const on = modeOf(scale.key);
+    const pills = scale.items.map(([value, label]) => `<button type="button" class="seg-item" data-edit-mode="${scale.key}" data-mode-value="${value}" aria-pressed="${on === value}" data-tip="${escapeHtml(label)}" data-tip-key="${scale.letter}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join("");
+    // The scale choice matters once the points start; before that the edge buttons are the quick way.
+    return `<div class="command-card command-modes" data-edit-modes>${s.points.length === 0 ? `<div class="seg" role="group" aria-label="Align">${alignButtonsHtml()}</div>` : `<div class="seg" role="group" aria-label="${escapeHtml(scale.label)}">${pills}</div>`}</div>`;
   }
   const group = MODES[s.tool];
   if (!group) return "";

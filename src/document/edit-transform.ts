@@ -51,7 +51,7 @@ export function scaling(ratio: number, origin: Point): Placement {
  * `to[0]` and `from[1]` on `to[1]`, so the pick moves, turns and grows as one.
  * It lines a starter outline up with the photo under it.
  */
-export function twoPointMatch(from: readonly [Point, Point], to: readonly [Point, Point]): Placement {
+export function twoPointMatch(from: readonly [Point, Point], to: readonly [Point, Point], scale = true): Placement {
   const [a, b] = from;
   const [c, d] = to;
   const was = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
@@ -60,7 +60,8 @@ export function twoPointMatch(from: readonly [Point, Point], to: readonly [Point
     throw new Error("Pick two points farther apart");
   }
   const deg = ((Math.atan2(d.yIn - c.yIn, d.xIn - c.xIn) - Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn)) * 180) / Math.PI;
-  const steps = [scaling(now / was, a), rotation(deg, a), translation(c.xIn - a.xIn, c.yIn - a.yIn)];
+  // AutoCAD's ALIGN asks "Scale objects based on alignment points?"; No only moves and turns.
+  const steps = [...(scale ? [scaling(now / was, a)] : []), rotation(deg, a), translation(c.xIn - a.xIn, c.yIn - a.yIn)];
   return {
     shape: (shape) => steps.reduce((s, step) => step.shape(s), shape),
     point: (p) => steps.reduce((q, step) => step.point(q), p),

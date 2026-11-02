@@ -3,7 +3,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, nextGripMode, paintPreview, repaint, say, sendVerb } from "./edit-command.ts";
-import { breakKey, commitTyped } from "./edit-pointer.ts";
+import { breakKey, commitAlign, commitTyped } from "./edit-pointer.ts";
 import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
@@ -82,6 +82,11 @@ function onKey(event: KeyboardEvent): void {
   if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
+    // ALIGN: Enter after the first pair of points only moves.
+    if (s.tool === "align" && s.points.length === 2) {
+      commitAlign();
+      return;
+    }
     // Enter with nothing new typed ends a repeating Copy (AutoCAD: <Exit> is COPY's default).
     if (s.tool === "copy" && (s.copies ?? 0) > 0 && (s.typed ?? []).length === 0) {
       endEdit();

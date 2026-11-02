@@ -15,9 +15,10 @@ import { repaintEditBar } from "./edit-bar.ts";
 import { planFor, targetPoint } from "./edit-commit.ts";
 import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay, shapePath } from "./edit-preview.ts";
 import { gapCut } from "../document/edit-divide.ts";
+import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
 import { anyLocked, editableItems } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
-import { editSession, endEdit, GRIP_MODES, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
+import { editSession, endEdit, GRIP_MODES, modeOf, onEditEnd, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
 
 /**
  * The edit command flow, Rayon's way (live study section 7): select then
@@ -89,6 +90,13 @@ export function snapped(raw: Point, shift: boolean): Point {
   return guided?.point ?? held ?? raw;
 }
 
+// A finished command's bands, ghosts and pills went on showing over the plan until the next edit
+// painted the overlay (Move and Align both left theirs): empty it as the command ends.
+onEditEnd(() => {
+  const own = desk?.desk.querySelector<SVGSVGElement>("[data-edit-overlay]");
+  if (own) own.innerHTML = "";
+});
+
 export function paintPreview(): void {
   const s = editSession();
   if (!desk || !s) return;
@@ -115,6 +123,21 @@ export function paintPreview(): void {
     const x = Math.min(base.xIn, c.xIn) * PX_PER_IN, y = Math.min(base.yIn, c.yIn) * PX_PER_IN;
     const w = Math.abs(c.xIn - base.xIn) * PX_PER_IN, h = Math.abs(c.yIn - base.yIn) * PX_PER_IN;
     paintEditOverlay(overlay, "", `<rect class="edit-marquee" stroke-width="${px(1, zoom)}" x="${x}" y="${y}" width="${w}" height="${h}" />`, zoom);
+    return;
+  }
+  if (s.tool === "align") {
+    // ALIGN: a band for each pair, and the pick where it would land.
+    const pts = [...s.points, ...(s.cursor ? [s.cursor] : [])];
+    const picks = picksOn(desk.sheet, desk.document.devices, currentItems());
+    let placement: Placement | null = null;
+    try {
+      if (pts.length >= 4) placement = twoPointMatch([pts[0]!, pts[2]!], [pts[1]!, pts[3]!], modeOf("alignscale") === "yes");
+      else if (pts.length >= 2) placement = translation(pts[1]!.xIn - pts[0]!.xIn, pts[1]!.yIn - pts[0]!.yIn);
+    } catch {
+      placement = null;
+    }
+    const bands = [pts[1] ? guideSvg(pts[0]!, pts[1], zoom) : "", pts[3] ? guideSvg(pts[2]!, pts[3], zoom) : ""].join("") + pts.map((p) => crossSvg(p, zoom)).join("");
+    paintEditOverlay(overlay, placement ? ghostSvg(picks, [placement]) : "", bands + tracking, zoom);
     return;
   }
   const items = currentItems();

@@ -71,6 +71,8 @@ import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 import { matchLineShapeParts } from "./match-line-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { splineCubics, type SplineKnots, type SplineMethod } from "../document/spline.ts";
+import { splineDraft } from "./spline-command.ts";
 
 export type DrawTool =
   | "line"
@@ -85,6 +87,7 @@ export type DrawTool =
   | "arc"
   | "pen"
   | "freehand"
+  | "spline"
   | "cloud"
   | "text"
   | "callout"
@@ -105,6 +108,7 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "arc",
   "pen",
   "freehand",
+  "spline",
   "cloud",
   "text",
   "callout",
@@ -124,6 +128,7 @@ export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "rectangle",
   "circle",
   "arc",
+  "spline",
   "cloud",
   "text",
   "callout",
@@ -145,6 +150,7 @@ export type DrawCommit =
   | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPen"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawFreehand"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawSpline"; readonly points: readonly Point[]; readonly method: SplineMethod; readonly knots: SplineKnots; readonly closed: boolean; readonly stroke: StrokeStyle }
   | { readonly type: "drawCloud"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
   | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
@@ -251,6 +257,7 @@ const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   arc: "Arc",
   pen: "Pen",
   freehand: "Freehand",
+  spline: "Spline",
   cloud: "Cloud",
   text: "Text",
   callout: "Callout",
@@ -421,6 +428,11 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "matchline") {
     return pending ? "Set the other end" : "Set the first point, where this plan stops";
   }
+  if (tool === "spline") {
+    // AutoCAD's SPLINE: "Enter next point" until Enter; Close joins the last point to the first.
+    const word = splineDraft.method === "cv" ? "control vertex" : "fit point";
+    return pending === 0 ? `Set the first ${word}` : pending < 3 ? `Set the next ${word}, Enter to finish` : `Set the next ${word}, Enter to finish, or the first point to close`;
+  }
   if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
     return tool === "polyline" ? "Set another point or type a distance, double-click to finish" : "Set another point or type a distance";
   }
@@ -564,6 +576,11 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending
       ? "Polyline · Click the next point · Enter or double-click finishes · Esc cancels"
       : "Polyline · Click points · Enter finishes · Esc cancels";
+  }
+  if (tool === "spline") {
+    return pending
+      ? "Spline · Click the next point · Enter finishes · The first point closes · Esc cancels"
+      : "Spline · Click fit points or control vertices · Enter finishes";
   }
   if (tool === "polygon" && traceMode) {
     return traceHint(pending);
@@ -1002,7 +1019,7 @@ export function renderDrawOverlayHtml(): string {
 }
 
 function neededPoints(session: DrawSession): number {
-  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
+  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "spline" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
@@ -1080,6 +1097,8 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                 heightIn: Math.abs((pts[2] ?? { xIn: pts[1]!.xIn, yIn: pts[1]!.yIn + 0.85 }).yIn - pts[1]!.yIn) || 0.85,
                 text: "",
               }
+          : live.tool === "spline"
+            ? splinePreview(pts)
           : live.tool === "pen"
             ? { kind: "pen", points: pts }
             : live.tool === "freehand"
@@ -1095,6 +1114,10 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                   : { kind: "polyline", points: pts, closed: false },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
+    // CV: the control frame the spline is pulled toward, thin and dashed, as AutoCAD shows it.
+    if (live.tool === "spline" && splineDraft.method === "cv" && pts.length >= 2) {
+      overlay.insertAdjacentHTML("beforeend", `<path class="spline-frame" d="${pathFromPoints(pts, PX_PER_IN, false)}" fill="none" stroke-width="${screenFloor(zoom, 1)}" stroke-dasharray="${screenFloor(zoom, 4)} ${screenFloor(zoom, 3)}" />`);
+    }
   }
   overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom));
 }
@@ -1136,6 +1159,14 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
 function previewSegmentSvg(points: readonly Point[], stroke: StrokeStyle, px: number, zoom: number): string {
   const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
   return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
+}
+
+function splinePreview(pts: Point[]): Shape["geom"] {
+  try {
+    return { kind: "curve", cubics: splineCubics(pts, { method: splineDraft.method, knots: splineDraft.knots, closed: false }) };
+  } catch {
+    return { kind: "polyline", points: pts, closed: false };
+  }
 }
 
 function circlePreview(live: DrawSession, pts: Point[]): Shape["geom"] {
@@ -1491,6 +1522,10 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     session.points = [...session.points, point];
     return finishDraw() ?? "pending";
   }
+  if (session.tool === "spline" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
+    // Back on the first point: AutoCAD's Close, a spline smooth all the way round.
+    return finishDraw(true) ?? "pending";
+  }
   if (session.tool === "polygon" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
     const commit = finishDraw();
     return commit ?? "pending";
@@ -1522,7 +1557,7 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   return "pending";
 }
 
-export function finishDraw(): DrawCommit | null {
+export function finishDraw(closeSpline = false): DrawCommit | null {
   if (!session) {
     return null;
   }
@@ -1570,6 +1605,11 @@ export function finishDraw(): DrawCommit | null {
   }
   if (tool === "polyline" && pts.length >= 2) {
     const commit = { type: "drawPolyline" as const, points: pts, stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "spline" && pts.length >= 2) {
+    const commit = { type: "drawSpline" as const, points: pts, method: splineDraft.method, knots: splineDraft.knots, closed: closeSpline && pts.length >= 3, stroke };
     resetDrawSession();
     return commit;
   }
