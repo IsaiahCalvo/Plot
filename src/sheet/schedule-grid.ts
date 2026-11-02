@@ -9,6 +9,7 @@ import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/cus
 import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, gridSelectMode, installGridKeys, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { icon } from "../shell/icons.ts";
+import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
@@ -634,7 +635,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state && role === "header") {
         const target = state;
         const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
-        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: "Ctrl+Shift+L", onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
+        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: keyText("grid-filter"), onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
           kind: target.kind,
           column: target.view.columns[Number(x)],
           onHide: (key) => {
@@ -1392,7 +1393,7 @@ function onExcelKey(event: KeyboardEvent): void {
     walk(state, box, activeCell(state) ?? { x: box.x1, y: box.y1 }, event.key, event.shiftKey);
     return;
   }
-  if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "l") {
+  if (matchesShortcut(event, "grid-filter")) {
     stopKey(event);
     setFilterOn(state, !state.filterOn);
     return;

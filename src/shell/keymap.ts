@@ -78,6 +78,8 @@ export const KEYMAP = {
   "pick-list": { label: "Pick from list", keys: ["Alt+ArrowDown"] },
   "row-add": { label: "Add a row below", keys: ["$mod+Enter"] },
   "row-delete": { label: "Delete the row", keys: ["$mod+Delete"], also: ["$mod+Backspace"] },
+  // Excel's AutoFilter on or off in a schedule (schedule-grid.ts).
+  "grid-filter": { label: "Filter", keys: ["Control+Shift+l"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },
