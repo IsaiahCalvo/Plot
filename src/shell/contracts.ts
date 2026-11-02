@@ -102,6 +102,8 @@ export type CameraApi = {
   placePaper?(at: { zoom: number; left: number; top: number }): void;
   /** AutoCAD's ZOOM Previous: back to the view before the last one, up to 10. False when there is none. */
   previous?(): boolean;
+  /** AutoCAD's ZOOM Extents: everything drawn fills the view. False when there is nothing. */
+  extents?(): boolean;
 };
 
 export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");

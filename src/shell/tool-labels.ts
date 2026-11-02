@@ -127,3 +127,6 @@ export const MARKER_KEY = "B";
 
 /** AutoCAD's typed alias for ZOOM Previous, shown in the zoom menu and taken by the command line. */
 export const ZOOM_PREVIOUS_ALIAS = "ZP";
+
+/** AutoCAD's typed alias for ZOOM Extents (Z, E). */
+export const ZOOM_EXTENTS_ALIAS = "ZE";

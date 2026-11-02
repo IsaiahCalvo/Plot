@@ -145,6 +145,11 @@ export function zoomToSelection(): void {
 }
 
 /** AutoCAD's ZOOM Previous: the view before the last one (desk.ts keeps ten per Sheet and per Viewport). */
+export function zoomExtents(): void {
+  const api = cameraApi.peek();
+  if (api?.extents?.() === false) say("Nothing drawn to zoom to");
+}
+
 export function zoomPrevious(): void {
   const api = cameraApi.peek();
   if (!api?.previous) return;

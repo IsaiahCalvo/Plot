@@ -258,6 +258,15 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
 function pointTool(d: EditDesk, point: Point): void {
   const s = editSession()!;
   if (!TWO_POINT.includes(s.tool)) return;
+  if (s.grip && s.gripRebase) {
+    // The new base point: the grip's points still move, from here (AutoCAD's Base point option).
+    s.gripRebase = false;
+    s.points = [point];
+    s.cursor = point;
+    s.gripStep = undefined;
+    repaint();
+    return;
+  }
   s.points.push(point);
   s.cursor = point;
   if (s.points.length === 1) {

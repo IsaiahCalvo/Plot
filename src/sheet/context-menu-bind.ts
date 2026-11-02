@@ -3,8 +3,9 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { armTool, selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { setChromeState } from "../shell/chrome-state.ts";
-import { currentItems, editDesk } from "./edit-command.ts";
-import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
+import { askGripBase, currentItems, editDesk, exitGrip, setGripMode, toggleGripCopy, undoGripCopy } from "./edit-command.ts";
+import { editSession } from "./edit-state.ts";
+import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomExtents, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
 import { rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
 import { nearestSide, vertexSpec } from "../document/vertex-edit.ts";
@@ -14,7 +15,7 @@ import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
-import { matchesShortcut } from "../shell/keymap.ts";
+import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { modalShown } from "../shell/modal-trap.ts";
 import { generatedShapeRows, pickedShapeMenu } from "./generated-shape-menu.ts";
 import { handClipKey } from "./hand-gear-pick.ts";
@@ -78,10 +79,31 @@ function openSub(button: HTMLElement): void {
   floatBeside(sub, button, { placement: "right-start", gap: 6, slide: -4, margin: 4, fitHeight: true });
 }
 
+function gripRows(s: NonNullable<ReturnType<typeof editSession>>): Row[] {
+  const name = (mode: string): string => mode[0]!.toUpperCase() + mode.slice(1);
+  const modes: Row[] = (["move", "rotate", "scale", "mirror", "stretch"] as const).map((mode) => ({ kind: "item", id: `grip-${mode}`, label: name(mode), ...(s.tool === mode ? { icon: "check" as const } : {}), run: () => setGripMode(mode) }));
+  return [
+    ...modes,
+    { kind: "rule" },
+    { kind: "item", id: "grip-base", label: "Base point", run: askGripBase },
+    { kind: "item", id: "grip-copy", label: "Copy", ...(s.gripCopy ? { icon: "check" as const } : {}), run: toggleGripCopy },
+    { kind: "item", id: "grip-undo", label: "Undo", off: !(s.copies ?? 0), run: undoGripCopy },
+    { kind: "rule" },
+    { kind: "item", id: "grip-exit", label: "Exit", key: keyText("stop"), run: exitGrip },
+  ];
+}
+
 function show(event: MouseEvent): void {
   close();
   const d = editDesk();
   if (!d) return;
+  // A hot grip's own menu: "right-click the selected grip to view a shortcut menu with all available
+  // grip modes and other options" (Autodesk, "To Edit Objects Using Grips"): Base Point, Copy, Undo, Exit.
+  const grip = editSession();
+  if (grip?.grip) {
+    openMenuAt(event.clientX + 2, event.clientY, gripRows(grip), event.button === 2);
+    return;
+  }
   // A box on a wall layout or a riser's group, closet or backbone has its own menu.
   const drawn = generatedShapeRows(event.target instanceof Element ? event.target : null, { x: event.clientX, y: event.clientY });
   if (drawn) {
@@ -265,7 +287,7 @@ function onClick(event: MouseEvent): void {
       return;
     }
   }
-  const strip = from?.closest("[data-zoom-selection], [data-zoom-previous], [data-zoom-window], [data-minimap-toggle]");
+  const strip = from?.closest("[data-zoom-selection], [data-zoom-previous], [data-zoom-window], [data-zoom-extents], [data-minimap-toggle]");
   if (strip) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -274,6 +296,7 @@ function onClick(event: MouseEvent): void {
     if (strip.matches("[data-zoom-selection]")) zoomToSelection();
     else if (strip.matches("[data-zoom-previous]")) zoomPrevious();
     else if (strip.matches("[data-zoom-window]")) armTool.peek()?.("zoomwindow");
+    else if (strip.matches("[data-zoom-extents]")) zoomExtents();
     else toggleMinimap();
     return;
   }
