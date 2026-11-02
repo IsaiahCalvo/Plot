@@ -1,0 +1,112 @@
+// Typed points at a draw prompt, as AutoCAD's Dynamic Input reads a next point (Autodesk Help,
+// "Coordinate Entry with Dynamic Input"): x,y and @x,y relative, distance<angle polar, # absolute.
+//   npm run site:build && (cd dist-site && python3 -m http.server 8822) &
+//   node scripts/typed-coords-walk.mjs [base url] [shots dir]
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright";
+import { jobs, openSheetTab, SCHOOL } from "./lib/site-walk-kit.mjs";
+
+const [base = "http://localhost:8822", out = "typed-coords-shots"] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium", args: ["--disable-partial-raster"] });
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const wait = (ms) => page.waitForTimeout(ms);
+let failures = 0;
+const check = (name, ok, detail = "") => { if (!ok) failures += 1; console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`); };
+const shapes = async () => {
+  for (let i = 0; i < 24; i++) {
+    const s = (await jobs(page))[SCHOOL]?.sections.flatMap((x) => x.sheets).find((x) => x.id === "B1")?.shapes;
+    if (s) return s;
+    await wait(250);
+  }
+  return [];
+};
+const typeCmd = async (word) => { await page.keyboard.type(word); await page.keyboard.press("Space"); await wait(450); };
+const typeIn = async (text) => { await page.keyboard.type(text, { delay: 20 }); await page.keyboard.press("Enter"); await wait(400); };
+const hint = () => page.evaluate(() => (window.__toasts ?? []).join(" | "));
+await page.addInitScript(() => {
+  window.__toasts = [];
+  new MutationObserver(() => document.querySelectorAll(".toast, .desk-hint").forEach((t) => { const x = t.textContent.trim(); if (x && window.__toasts.at(-1) !== x) window.__toasts.push(x); })).observe(document, { subtree: true, childList: true, characterData: true });
+});
+
+await page.goto(`${base.replace(/\/$/, "")}/index.html?reset`, { waitUntil: "commit" });
+await page.waitForSelector("html[data-booted]", { state: "attached", timeout: 60000 });
+await wait(1500);
+await openSheetTab(page, "B1");
+const vp = await page.locator("[data-viewport]").boundingBox();
+await page.mouse.dblclick(vp.x + vp.width * 0.08, vp.y + vp.height * 0.9);
+await wait(800);
+const ids = async () => new Set((await shapes()).map((s) => s.id));
+const fresh = async (before) => { for (let i = 0; i < 12; i++) { const f = (await shapes()).filter((s) => !before.has(s.id)); if (f.length) return f; await wait(250); } return []; };
+const eq = (a, b) => Math.abs(a - b) < 1e-6;
+const A = { x: vp.x + vp.width * 0.18, y: vp.y + vp.height * 0.2 };
+
+// 1. Line, then @10,0: ten feet straight to the right.
+let before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.mouse.click(A.x, A.y); await wait(200);
+await page.mouse.move(A.x + 40, A.y + 60); await wait(150);
+await typeIn("@10,0");
+const [L1] = await fresh(before);
+const len = L1 ? L1.geom.b.xIn - L1.geom.a.xIn : 0;
+check("@10,0 ends the Line level, to the right", L1?.geom.kind === "line" && len > 0 && eq(L1.geom.b.yIn, L1.geom.a.yIn), JSON.stringify(L1?.geom));
+await page.keyboard.press("Escape"); await wait(300);
+
+// 2. Line, then 10<90 (no @: a next point is relative): the same length straight up the page.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.mouse.click(A.x + 60, A.y + 200); await wait(200);
+await typeIn("10<90");
+const [L2] = await fresh(before);
+check("10<90 runs the same length straight up", L2 && eq(L2.geom.b.xIn, L2.geom.a.xIn) && eq(L2.geom.a.yIn - L2.geom.b.yIn, len), JSON.stringify(L2?.geom));
+await page.keyboard.press("Escape"); await wait(300);
+
+// 3. Polyline: @5,0 then @0,5 then Enter: an L with a square corner, the run kept going between.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("pl");
+await page.mouse.click(A.x + 200, A.y + 200); await wait(200);
+await typeIn("@5,0");
+await typeIn("@0,5");
+await page.screenshot({ path: path.join(out, "1-polyline.png") });
+await page.keyboard.press("Enter"); await wait(500);
+const [P1] = await fresh(before);
+const pts = P1?.geom.points ?? [];
+check("a Polyline takes each typed point and keeps going", P1?.geom.kind === "polyline" && pts.length === 3, String(pts.length));
+check("its legs are half the Line and square: right, then up", pts.length === 3 && eq(pts[1].xIn - pts[0].xIn, len / 2) && eq(pts[1].yIn, pts[0].yIn) && eq(pts[2].xIn, pts[1].xIn) && eq(pts[1].yIn - pts[2].yIn, len / 2));
+await page.keyboard.press("Escape"); await wait(300);
+
+// 4. A typed length in a Polyline now runs from the last point and keeps the run.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("pl");
+await page.mouse.click(A.x + 400, A.y + 200); await wait(200);
+await page.mouse.move(A.x + 500, A.y + 201); await wait(150);
+await typeIn("5");
+await page.mouse.move(A.x + 470, A.y + 60, { steps: 6 }); await wait(150);
+await typeIn("5");
+await page.keyboard.press("Enter"); await wait(500);
+const [P2] = await fresh(before);
+check("typed lengths in a Polyline add corners from the last point", P2?.geom.kind === "polyline" && P2.geom.points.length === 3, String(P2?.geom.points?.length));
+await page.keyboard.press("Escape"); await wait(300);
+
+// 5. # asks for an absolute point: Plot has no fixed origin, so it says how to type one.
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.mouse.click(A.x + 600, A.y + 200); await wait(200);
+before = await ids();
+await page.evaluate(() => { window.__toasts = []; });
+await page.evaluate(() => { window.__toasts = []; });
+await typeIn("#3,4");
+check("#3,4 places nothing and says to type from the last point", (await fresh(before)).length === 0 && /from the last one/.test(await hint()), await hint());
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(300);
+
+check("no page errors", errors.length === 0, errors.join(" | "));
+console.log(failures === 0 ? "all passed" : `${failures} failed`);
+await browser.close();
+process.exit(failures === 0 ? 0 : 1);

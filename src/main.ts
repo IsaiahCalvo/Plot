@@ -5763,7 +5763,7 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     return false;
   }
   const pill = document.querySelector<HTMLInputElement>("[data-command-fields]:not([hidden]) input");
-  if (pill && /^[0-9.\-]$/.test(event.key)) {
+  if (pill && /^[0-9.\-@#]$/.test(event.key)) {
     event.preventDefault();
     pill.focus();
     pill.value += event.key;

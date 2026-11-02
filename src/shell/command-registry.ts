@@ -9,7 +9,7 @@ import type { FoundCommand } from "./find-commands.ts";
 import { toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
-import { armSnapOverride, SNAP_OVERRIDES } from "../sheet/snap-override.ts";
+import { armMidBetween, armSnapOverride, MID_BETWEEN, SNAP_OVERRIDES } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 
 /**
@@ -108,6 +108,14 @@ export function allCommands(): Command[] {
       alias: o.alias,
       words: "osnap object snap override",
       run: () => armSnapOverride(o.kind),
+    })),
+    ...[MID_BETWEEN.alias, MID_BETWEEN.alt].map((alias): Command => ({
+      id: `snap-override:${alias.toLowerCase()}`,
+      label: alias === MID_BETWEEN.alias ? MID_BETWEEN.label : `${MID_BETWEEN.label} (${alias})`,
+      icon: "magnet",
+      alias,
+      words: "osnap object snap midpoint between two",
+      run: armMidBetween,
     })),
     ...placeCommands(),
     ...settingCommands(),

@@ -1,5 +1,5 @@
 import { isDiagramPage } from "../document/diagram-page.ts";
-import { overrideRefuses, spendSnapOverride } from "./snap-override.ts";
+import { midActive, overrideRefuses, spendSnapOverride, throughMid } from "./snap-override.ts";
 import {
   MARQUEE_DRAG_PX,
   movedFarEnough,
@@ -655,8 +655,11 @@ export function bindUnderlay(input: {
       event.stopPropagation();
       // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
       if (overrideRefuses(resolved.snap)) return;
-      commitDraw(addDrawPoint(resolved.point));
+      // M2P takes two clicks for one point: their midpoint.
+      const at = throughMid(resolved.point);
       spendSnapOverride();
+      if (!at) return;
+      commitDraw(addDrawPoint(at));
       return;
     }
     if (
@@ -1139,6 +1142,19 @@ export function bindDrawGestures(input: {
     if (overrideRefuses(hit.snap)) {
       event.preventDefault();
       event.stopPropagation();
+      return;
+    }
+    if (midActive()) {
+      // M2P (Mid Between 2 Points): two clicks make this one point, placed as a click, never a drag.
+      event.preventDefault();
+      event.stopPropagation();
+      const at = throughMid(hit.point);
+      spendSnapOverride();
+      if (at && beginDragOut({ pointerId: event.pointerId, point: at })) {
+        const commit = commitDragOut({ pointerId: event.pointerId, point: at, zoom: input.zoom() });
+        if (commit) input.onDraw?.(commit);
+      }
+      repaint();
       return;
     }
     const waiting = hasWaitingPoint();

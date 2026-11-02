@@ -154,6 +154,45 @@ const ghost = await page.evaluate(() => document.querySelectorAll("[data-edit-ov
 check("a click by the end is taken as the base point (the move follows the pointer)", ghost > 0, String(ghost));
 await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(400);
 
+// 8. M2P in Line (a press tool): two clicks on the first Line's ends make the start its midpoint.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 250);
+await typeCmd("l");
+await said();
+await typeCmd("m2p");
+check("M2P asks for the first point of mid", /First point of mid/.test(await said()));
+await glide({ x: A.x + 2, y: A.y + 3 });
+await page.mouse.click(A.x + 2, A.y + 3); await wait(200);
+check("then for the second", /Second point of mid/.test(await said()));
+await glide({ x: B.x - 2, y: B.y + 3 });
+await page.mouse.click(B.x - 2, B.y + 3); await wait(200);
+await page.mouse.click(A.x + 50, A.y + 260); await wait(250);
+await page.keyboard.press("Escape"); await wait(500);
+const [L5] = await fresh(before);
+check("the Line starts exactly midway between the two ends", L5?.geom.kind === "line" && same(L5.geom.a, mid), JSON.stringify(L5?.geom.a));
+
+// 9. M2P in Polyline (a click-per-point tool), for its second corner, picked from Shift+right-click.
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 250);
+await typeCmd("pl");
+await page.mouse.click(A.x - 80, A.y + 200); await wait(200);
+await page.keyboard.down("Shift");
+await page.mouse.click(A.x - 40, A.y + 230, { button: "right" });
+await page.keyboard.up("Shift");
+await wait(300);
+const first = await page.evaluate(() => document.querySelector(".canvas-menu button")?.textContent.trim() ?? "");
+check("the Object Snap menu leads with Mid Between 2 Points", first.startsWith("Mid Between 2 Points"), first);
+await page.locator(".canvas-menu button", { hasText: "Mid Between 2 Points" }).first().click(); await wait(300);
+await glide({ x: A.x + 2, y: A.y + 3 });
+await page.mouse.click(A.x + 2, A.y + 3); await wait(200);
+await glide({ x: B.x - 2, y: B.y + 3 });
+await page.mouse.click(B.x - 2, B.y + 3); await wait(200);
+await page.mouse.click(B.x + 40, B.y + 220); await wait(200);
+await page.keyboard.press("Enter"); await wait(500);
+const [P1] = await fresh(before);
+check("the Polyline's second corner sits exactly midway", P1?.geom.kind === "polyline" && P1.geom.points.length === 3 && same(P1.geom.points[1], mid), JSON.stringify(P1?.geom.points?.length));
+await page.keyboard.press("Escape"); await wait(300);
+
 check("no page errors", errors.length === 0, errors.join(" | "));
 console.log(failures === 0 ? "all passed" : `${failures} failed`);
 await browser.close();

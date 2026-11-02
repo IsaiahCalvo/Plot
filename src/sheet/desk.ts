@@ -44,7 +44,8 @@ import {
   type ZoomChoice,
 } from "../shell/contracts.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { parseTypedLength } from "./canvas-feedback.ts";
+import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
+import { editHost } from "./edit-spec.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
@@ -72,6 +73,7 @@ import { bindLayersPanel } from "./layers-panel.ts";
 import {
   cancelDraw,
   commitTypedSpan,
+  placeTypedPoint,
   currentDrawSession,
   drawHint,
   finishDraw,
@@ -2777,7 +2779,38 @@ export function bindDesk(input: {
       }
       event.preventDefault();
       const underlay = input.sheet?.viewport.underlay ?? null;
-      const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
+      const paperPerWorld = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+      // A typed point (x,y  @x,y  distance<angle), as AutoCAD's Dynamic Input reads a next point.
+      if (/[,<@#]/.test(distance.value)) {
+        const typed = parseTypedPoint(distance.value, paperPerWorld);
+        const hint = input.root.querySelector(".desk-hint");
+        const tell = (text: string): void => {
+          editHost.peek()?.say(text, "error");
+          if (hint) hint.textContent = text;
+        };
+        if (typed?.kind === "absolute") {
+          // Plot keeps no fixed origin to measure #x,y from.
+          tell("Type a point from the last one: x,y or distance<angle");
+          distance.select();
+          return;
+        }
+        const placed = typed ? placeTypedPoint(typed.dx, typed.dy) : null;
+        if (!placed) {
+          tell(typed ? "That point is where the last one is" : "Type x,y or distance<angle, from the last point");
+          distance.select();
+          return;
+        }
+        if (placed !== "placed") {
+          input.onDraw?.(placed);
+          return;
+        }
+        const overlay = root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+        if (overlay && input.sheet) paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+        paintCommandPrompt(input.root, input.tool ?? "polyline", currentDrawSession()?.points.length ?? 0);
+        distance.value = "";
+        return;
+      }
+      const span = parseTypedLength(distance.value, paperPerWorld);
       if (span === null) {
         if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline" || input.tool === "pathway")) {
           // Rayon: Enter with nothing typed validates the run so far.

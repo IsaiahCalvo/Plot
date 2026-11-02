@@ -96,6 +96,8 @@ export type SetWarning =
   /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
   /** Two doors with one typed door number in one building (bughunt 29): I01 lists the number twice. `deviceId` is the later door's lead. */
   | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
+  /** Hardware far apart on one Sheet that names one door, as two readers both typed "Room 104": they merge into one door point (Davion gap 8). */
+  | { readonly kind: "doorSpread"; readonly door: string; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly feetApart: number | null; readonly deviceId: string }
   /** A home run that ends away from its closet's tag on the same plan, as when the tag moved (bughunt 30): its cables measure to the run's end. */
   | { readonly kind: "runEndAway"; readonly sheetId: string; readonly number: string; readonly closet: string; readonly feet: number }
   /** A home run whose To names no closet in the job, as from a typo: its cables measure only to its end (bughunt 35). Blank `to`: it names none. */
@@ -205,6 +207,7 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
     out.push(...sameDoors(host as unknown as SetScheduleHost));
+    out.push(...spreadDoors(host as unknown as SetScheduleHost));
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
@@ -344,6 +347,55 @@ function sameDoors(host: SetScheduleHost): SetWarning[] {
     .map((doors) => ({ kind: "sameDoor" as const, door: doors[0]!.door, tags: doors.map((door) => door.lead.name), deviceId: doors[doors.length - 1]!.lead.id }));
 }
 
+/**
+ * Paper inches: hardware this far apart on one Sheet is two doors, though it
+ * names one. One door's readers, contact and REX sit within DOOR_REACH_IN of
+ * its frame, so four times that leaves room for a double door's two leaves.
+ */
+export const DOOR_SPREAD_IN = 4;
+
+/** Hardware that names one door but sits in two places on its Sheet: the points merge, and nothing says so. */
+function spreadDoors(host: SetScheduleHost): SetWarning[] {
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  const out: SetWarning[] = [];
+  for (const door of accessDoors(host)) {
+    if (!door.members.some((device) => deviceField(device, "door").trim())) continue;
+    const bySheet = new Map<string, { device: Device; x: number; y: number }[]>();
+    for (const device of door.members) {
+      if (device.placement.kind !== "placed") continue;
+      const list = bySheet.get(device.placement.sheetId) ?? [];
+      list.push({ device, x: device.placement.xIn, y: device.placement.yIn });
+      bySheet.set(device.placement.sheetId, list);
+    }
+    for (const [sheetId, placed] of bySheet) {
+      let far: [typeof placed[number], typeof placed[number]] | null = null;
+      let most = DOOR_SPREAD_IN;
+      for (let i = 0; i < placed.length; i += 1) {
+        for (let j = i + 1; j < placed.length; j += 1) {
+          const d = Math.hypot(placed[i]!.x - placed[j]!.x, placed[i]!.y - placed[j]!.y);
+          if (d > most) {
+            most = d;
+            far = [placed[i]!, placed[j]!];
+          }
+        }
+      }
+      if (!far) continue;
+      const sheet = sheets.find((item) => item.id === sheetId);
+      const scale = sheet ? planScaleOf(sheet) : null;
+      out.push({
+        kind: "doorSpread",
+        door: door.door.trim(),
+        sheetId,
+        number: drawingNumber(sheetId),
+        tags: [far[0].device.name, far[1].device.name],
+        feetApart: scale ? Math.round(most / scale / 12) : null,
+        deviceId: far[1].device.id,
+      });
+    }
+  }
+  return out;
+}
+
 function listed(items: readonly string[]): string {
   const shown = items.slice(0, LISTED).join(", ");
   return items.length > LISTED ? `${shown} and ${items.length - LISTED} more` : shown;
@@ -446,6 +498,10 @@ export function setWarningText(warning: SetWarning): string {
       const why = warning.noPrint ? `The ${warning.layer} Layer is set to Don't print` : `${warning.number} hides the ${warning.layer} Layer`;
       const fix = warning.noPrint ? `Turn printing back on for ${warning.layer}` : `Show ${warning.layer} on ${warning.number}`;
       return `${why}, so ${tags} ${one ? "prints" : "print"} on no plan, yet the schedules and the Bill of Materials list ${one ? "it" : "them"}. ${fix} to print ${one ? "it" : "them"}.`;
+    }
+    case "doorSpread": {
+      const apart = warning.feetApart !== null ? `${warning.feetApart} ft apart` : "far apart";
+      return `${warning.tags.join(" and ")} on ${warning.number} both name door ${warning.door} but sit ${apart}, so Plot counts them as one door. If they are two doors, give each its own number.`;
     }
     case "sameDoor": {
       const two = warning.tags.length === 2;
