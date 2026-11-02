@@ -204,6 +204,56 @@ const menu = await page.evaluate(() => document.querySelectorAll(".canvas-menu .
 check("Shift+F10 opens the cell menu", menu > 0, menu);
 await page.keyboard.press("Escape"); await settle(200);
 
+// The selection bar never covers the cells: with a long sync line it stays in the card's head.
+await fresh();
+await cell(M, 0).click(); await cell(M, 2).click({ modifiers: ["Shift"] }); await settle(500);
+const barOver = await page.evaluate((G) => { const b = document.querySelector("[data-selection-bar]"); if (!b || b.hidden) return "no bar"; const r = b.getBoundingClientRect(); const t = document.querySelector(`${G} tbody`).getBoundingClientRect(); return r.bottom > t.top + 1 ? "over rows" : "clear"; }, G);
+check("the selection bar keeps off the rows", barOver === "clear", barOver);
+
+// AutoFilter (Microsoft, "Filter data in a range or table"; Excel Campus: Ctrl+Shift+L).
+await cell(X, 1).click(); await settle(150);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+check("Ctrl+Shift+L turns Filter on", await page.evaluate((G) => document.querySelector(G).classList.contains("is-filter-on"), G), null);
+const sheetHead = await page.locator(`${G} thead td[data-x="2"]`).boundingBox();
+await page.mouse.click(sheetHead.x + sheetHead.width - 12, sheetHead.y + sheetHead.height / 2); await settle(250);
+const listed = await page.evaluate(() => [...document.querySelectorAll("[data-filter-item]")].map((l) => l.textContent.trim()));
+check("the Sheet filter lists B01 and B02", listed.join() === "B01,B02", listed);
+await page.locator("[data-filter-all] input").click();
+await page.locator(".sc-filter-check", { hasText: "B02" }).locator("input").click();
+await page.locator("[data-filter-ok]").click(); await settle(300);
+const showing = () => page.evaluate((G) => [...document.querySelectorAll(`${G} tbody tr`)].filter((r) => r.style.display !== "none").map((r) => Number(r.querySelector("td[data-y]")?.dataset.y)), G);
+const rowsShown = await showing();
+check("only B02's rows show", rowsShown.join() === "4,5,6,7,8,9,10", rowsShown);
+check("the status line gives the count", (await status()).includes("7 of 11 records found"), await status());
+check("the filtered column shows the funnel", await page.evaluate((G) => document.querySelector(`${G} thead td[data-x="2"]`).classList.contains("is-filtered"), G), null);
+await cell(X, 4).click(); await settle(150);
+check("then Filter Mode", (await status()).includes("Filter Mode"), await status());
+await page.keyboard.press("ArrowUp"); await settle(150);
+check("ArrowUp stays on the first row that shows", (await picked()) === `${X},4:${X},4`, await picked());
+await page.keyboard.press("Control+Home"); await settle(150);
+check("Ctrl+Home goes to the first row that shows", (await picked()) === `0,4:0,4`, await picked());
+// Delete over a range that spans hidden rows clears only the rows that show.
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await page.mouse.click(sheetHead.x + sheetHead.width - 12, sheetHead.y + sheetHead.height / 2); await settle(250);
+await page.locator(".sc-filter-check", { hasText: "B02" }).locator("input").click();
+await page.locator("[data-filter-ok]").click(); await settle(300);
+check("Filter off and on again starts clear; B01 only now", (await showing()).join() === "0,1,2,3", await showing());
+// Model holds words in a B01 row and a hidden B02 row; Delete on the whole column clears only B01's.
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await type(M, 0, "Kept1"); await type(M, 3, "Kept2"); await type(M, 4, "Hidden");
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+await page.mouse.click(sheetHead.x + sheetHead.width - 12, sheetHead.y + sheetHead.height / 2); await settle(250);
+await page.locator(".sc-filter-check", { hasText: "B02" }).locator("input").click();
+await page.locator("[data-filter-ok]").click(); await settle(300);
+await cell(M, 0).click(); await page.keyboard.press("Control+Space"); await settle(150);
+await page.keyboard.press("Delete"); await settle(600);
+await page.keyboard.press("Control+Shift+L"); await settle(300);
+const after = await Promise.all([0, 3, 4].map((y) => text(M, y)));
+check("Delete clears only the rows that show; Filter off shows every row", after.join() === ",,Hidden" && (await showing()).length === 11, after);
+await page.keyboard.press("Control+z"); await settle(600);
+check("one Ctrl+Z puts them back", [await text(M, 0), await text(M, 3)].join() === "Kept1,Kept2", [await text(M, 0), await text(M, 3)]);
+
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 process.exit(bad ? 1 : 0);
