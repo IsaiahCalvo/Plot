@@ -471,6 +471,20 @@ const menuWords = await page.evaluate(() => [...document.querySelectorAll(".canv
 await page.keyboard.press("Escape"); await settle(150);
 check("no Clear Filter or Reapply while nothing is filtered", !menuWords.some((w) => w.startsWith("Clear Filter") || w.startsWith("Reapply")), menuWords);
 
+// Typing on a gray cell says why instead of doing nothing, as Excel's locked-cell alert does.
+await fresh();
+const alerts = () => page.evaluate(() => [...document.querySelectorAll("[role=alert], [role=status]")].map((n) => n.textContent.trim()).filter((t) => t.startsWith("Plot")).join("|"));
+const grayX = await page.evaluate((G) => Number([...document.querySelectorAll(`${G} tbody tr:first-child td.readonly[data-x]`)].map((t) => t.dataset.x).find((x) => x !== "0" && x !== "2")), G);
+await cell(grayX, 1).click(); await page.keyboard.type("z"); await settle(250);
+check("typing on a gray cell says why, no Enter mode", (await alerts()).includes("Plot") && !(await status()).includes("Enter") && !(await editor()), [await alerts(), await status()]);
+await page.locator("[data-toast-close]").first().click(); await settle(200);
+const gone = await alerts();
+await cell(grayX, 1).click(); await page.keyboard.press("Delete"); await settle(250);
+check("Delete on a gray cell says why too", gone === "" && (await alerts()).includes("Plot"), [gone, await alerts()]);
+await cell(X, 1).click(); await page.keyboard.type("q"); await settle(150);
+check("typing on a cell that takes words still opens it", (await editor())?.value === "q" && (await status()).includes("Enter"), [await editor(), await status()]);
+await page.keyboard.press("Escape"); await settle(150);
+
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 process.exit(bad ? 1 : 0);

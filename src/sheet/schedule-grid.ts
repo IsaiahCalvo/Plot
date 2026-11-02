@@ -794,7 +794,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state) {
         dropCopied(state);
         // Typing (or Backspace) starts Enter mode; F2 and a double-click start Edit mode (Excel).
-        setCellMode(state, pendingMode ?? "edit");
+        // The engine starts an edit on a gray cell too, then shuts it: no Cell Mode for that.
+        if (!td.classList.contains("readonly")) setCellMode(state, pendingMode ?? "edit");
         pendingMode = null;
         placeCaret(state, td, Number(x), Number(y));
       }
@@ -1379,6 +1380,12 @@ function cellText(state: Live, x: number, y: number): string {
   return String(state.sheet.getValueFromCoords(x, y) ?? "");
 }
 
+/** Why a cell takes no typing: its column's own words, or the plan's for a row Plot fills. */
+function lockedWords(state: Live, x: number): string {
+  const column = state.view.columns[x];
+  return column?.readOnly && column.why ? column.why : "Plot fills this from the plan.";
+}
+
 function canEdit(state: Live, x: number, y: number): boolean {
   const rowId = state.ids[y];
   const column = state.view.columns[x];
@@ -1786,6 +1793,12 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   // Delete clears every picked cell, in every Ctrl range (the engine clears only the last range),
   // and in a filtered list only the rows that show.
+  // Delete on one cell that takes no typing says why, as typing on it does.
+  if (plain && event.key === "Delete" && box && state.others.length === 0 && box.x1 === box.x2 && box.y1 === box.y2 && !canEdit(state, box.x1, box.y1)) {
+    stopKey(event);
+    state.handlers.onError(lockedWords(state, box.x1));
+    return;
+  }
   if (plain && event.key === "Delete" && (state.others.length > 0 || state.hidden.size > 0)) {
     stopKey(event);
     state.handlers.onEdits(state.kind, editsOver(state, () => ""));
@@ -1810,13 +1823,20 @@ function onExcelKey(event: KeyboardEvent): void {
     return;
   }
   if (selectionKey(state, event, at, box)) return;
+  const typed = plain && (event.key.length === 1 || event.key === "Process");
+  if ((typed || (plain && (event.key === "F2" || (event.key === "Backspace" && !event.shiftKey)))) && !canEdit(state, at.x, at.y)) {
+    // Excel answers typing on a locked cell instead of doing nothing ("The cell or chart you're
+    // trying to change is on a protected sheet"); Plot says why the cell takes no typing.
+    stopKey(event);
+    state.handlers.onError(lockedWords(state, at.x));
+    return;
+  }
   if (plain && !event.shiftKey && event.key === "Backspace") {
     stopKey(event);
     pendingMode = "enter";
     openAt(state, at, true);
     return;
   }
-  const typed = plain && (event.key.length === 1 || event.key === "Process");
   if (typed || (plain && event.key === "F2")) {
     pendingMode = typed ? "enter" : "edit";
     // Inside a walked range the engine would open its first corner: open the walked cell instead.

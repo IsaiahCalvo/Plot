@@ -133,7 +133,7 @@ import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
-import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
@@ -781,6 +781,8 @@ function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string
       state.status = "";
       state.statusGoSheet = null;
       document.querySelector(".toast")?.remove();
+      // The same words later paint a fresh toast, not the gone one's unchanged slot.
+      markSlotDirty("toast");
     }, goSheet || action ? 8000 : 2800);
   }
 }
@@ -5824,6 +5826,17 @@ function flipDrawRepeat(to?: DrawRepeat): void {
 
 /** A toast's one step, "Go to PS1": open that Sheet only because he asked. */
 function bindToastGoSheet(): void {
+  // The toast's x takes the toast off the page (bind-chrome.ts); the words go too, so the same
+  // words said again (a second press on a gray schedule cell) paint a fresh toast, not nothing.
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-toast-close]")) {
+      state.status = "";
+      state.statusGoSheet = null;
+      toastAction = null;
+      // The last paint still holds the toast; the next one swaps the slot whatever its words.
+      markSlotDirty("toast");
+    }
+  });
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
       const run = toastAction.run;
