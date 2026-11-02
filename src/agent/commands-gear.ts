@@ -92,17 +92,22 @@ function byFlag(args: Args): boolean | null | undefined {
   throw new ArgsError(`--by is others, edc or plot, not "${by}"`);
 }
 
-/** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
-function typedFlags(args: Args, model: string | undefined): TypedModel | null {
+/**
+ * --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know.
+ * On a box that already has a typed part, they change its words without --model again (Davion gap 13).
+ */
+function typedFlags(args: Args, model: string | undefined, was?: TypedModel): TypedModel | null {
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
   const units = num(args, "units");
   if (maker === undefined && description === undefined && size === undefined && units === undefined) return null;
-  if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("Give --model with the part number you typed; --maker, --description, --size and --units describe it.");
+  const keep = model === undefined && was ? was : null;
+  if (!keep && (model === undefined || /^plot$/i.test(model))) throw new ArgsError("Give --model with the part number you typed; --maker, --description, --size and --units describe it.");
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
-  return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}) };
+  if (keep) return { ...keep, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}) };
+  return { partNumber: model!, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}) };
 }
 
 export const GEAR_COMMANDS: Command[] = [
@@ -128,10 +133,12 @@ export const GEAR_COMMANDS: Command[] = [
         const model = flag(args, "model");
         const by = byFlag(args);
         const offset = flag(args, "offset");
-        const typed = typedFlags(args, model);
-        if (model === undefined && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by or --offset");
+        const typed = typedFlags(args, model, row.item.typed);
+        if (model === undefined && typed === null && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by or --offset");
         const actions = guard(() => [
           ...(model !== undefined ? modelActions(gear, row, typed ?? (/^plot$/i.test(model) ? null : model), "cli") : []),
+          // New words for the part he typed before: the same part number, renamed.
+          ...(model === undefined && typed !== null ? modelActions(gear, row, typed, "cli") : []),
           ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
           ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
         ]);
