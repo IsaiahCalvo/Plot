@@ -410,6 +410,15 @@
   pointer-events: none;
 }
 
+/* While a wall box is dragged: the side or center it snaps to (Visio's dynamic grid). */
+.wall-field-sheet .wall-guide {
+  stroke: var(--accent);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .is-riser-dragging,
 .is-riser-dragging * {
   cursor: move !important;

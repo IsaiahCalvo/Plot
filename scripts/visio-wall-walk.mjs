@@ -58,6 +58,8 @@ try {
   await wait(150);
   const artMid = await artUnder(KEY);
   const hitMid = await hitBox(KEY);
+  // Visio's dynamic grid: a box near another box's side or center snaps to it and shows a guide, else the 2 in grid.
+  const guided = await page.$$eval("svg.wall-field-sheet .wall-guide", (els) => els.map((el) => (el.getAttribute("x1") === el.getAttribute("x2") ? "x" : "y")));
   check(artMid && art0 && artMid.x - art0.x > 25, `the box's drawing moves with the pointer (${art0?.x.toFixed(0)} to ${artMid?.x.toFixed(0)})`);
   await shot("dragging");
   await page.mouse.up();
@@ -67,7 +69,7 @@ try {
   check(artEnd && Math.abs(artEnd.x - artMid.x) < 0.6 && Math.abs(artEnd.y - artMid.y) < 0.6, `the drop leaves it where it was drawn (${artEnd && artMid ? `${(artEnd.x - artMid.x).toFixed(2)}, ${(artEnd.y - artMid.y).toFixed(2)}` : "?"} px)`);
   check(Math.abs(hitEnd.x - hitMid.x) < 0.6 && Math.abs(hitEnd.y - hitMid.y) < 0.6, "and its hit did not jump");
   const off1 = await offset();
-  check(off1 && off1.dxIn % 2 === 0 && off1.dyIn % 2 === 0 && off1.dxIn > 0, `the move is saved on the 2 in grid (${JSON.stringify(off1)})`);
+  check(off1 && (off1.dxIn % 2 === 0 || guided.includes("x")) && (off1.dyIn % 2 === 0 || guided.includes("y")) && off1.dxIn > 0, `the move is saved on the 2 in grid, or on the guide it showed (${JSON.stringify(off1)}, guides ${guided.join("") || "none"})`);
   check(!(await framePicked()), "the drag picked no frame");
   await shot("dropped");
 

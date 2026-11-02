@@ -8,7 +8,10 @@ import type { Row } from "./context-menu.ts";
 import { setRiserShapePick } from "./riser-shape-pick.ts";
 import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { pickedWallBox, pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
+import { alignPickedWallBoxes, pickedWallBox, pickWallBox, wallBoxSpot, wallPickCount } from "./wall-box-drag.ts";
+import { ALIGN_ROW } from "./edit-spec.ts";
+import type { AlignTo } from "../document/edit-arrange.ts";
+import { alignHandPicks } from "./hand-gear-group.ts";
 import { copyPicked, deletePicked, duplicatePicked, handPick, handPicks, handSheetOf, isHandPicked, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
@@ -64,6 +67,13 @@ function wallBoxRows(hit: SVGElement, at: { x: number; y: number }): Row[] | nul
   if (moved) {
     rows.push(item("box-home", "Move back to Plot's place", () =>
       runGear(() => offsetActions(gear, row, null), "Move a box", "")));
+  }
+  // Visio's Align and Distribute ("Align and position shapes in a diagram"): to the box picked first; Distribute at three or more.
+  const count = wallPickCount();
+  if (count >= 2) {
+    const align = ALIGN_ROW.filter(([key]) => count >= 3 || !key.startsWith("spread"))
+      .map(([key, label]) => item(`box-align-${key}`, label, () => alignPickedWallBoxes(key as AlignTo)));
+    rows.push({ kind: "sub", id: "box-align", label: count >= 3 ? "Align and distribute" : "Align", rows: align });
   }
   if (rows.length > 0) rows.push(rule);
   rows.push(item("box-settings", "Closet settings…", () => openClosetCard(spot.closetKey, at)));
@@ -141,7 +151,12 @@ function handBoxRows(hit: SVGElement): Row[] | null {
   if (!group) setHandPick(pick, false);
   const keep = (): void => { if (!group) setHandPick(pick, false); };
   const name = box.tag || "It";
+  // Visio's Align and Distribute, as on the layouts Plot draws: to the box picked first; Distribute at three or more.
+  const count = group ? handPicks().length : 1;
+  const align: Row[] = count >= 2 ? [{ kind: "sub", id: "hand-align", label: count >= 3 ? "Align and distribute" : "Align",
+    rows: ALIGN_ROW.filter(([key]) => count >= 3 || !key.startsWith("spread")).map(([key, label]) => item(`hand-align-${key}`, label, () => alignHandPicks(key as AlignTo))) }, rule] : [];
   return [
+    ...align,
     item("hand-tag", "Edit the tag", () => editTagInPlace(pick), { key: keyText("edit-text") }),
     item("hand-by", box.byOthers ? "Mark by EDC" : "Mark by others", () =>
       runHand([{ type: "editHandBox", sheetId, box: boxId, byOthers: !box.byOthers }], "Change who furnishes a box", box.byOthers ? `${name} is furnished by EDC` : `${name} is furnished by others`)),

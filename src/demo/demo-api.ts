@@ -172,17 +172,28 @@ export function writeStore(): void {
     // Storage full or blocked: keep working from memory for this visit.
   }
   // The revisions go down once the jobs are written, so another tab that sees them reads the jobs that go with them.
+  // Two writes can be in flight (a quick second nudge): only the newest puts its revisions down, and this
+  // tab trusts its memory until every one has landed. An older write that finished first used to put the
+  // older revision down and clear the flag, so the next save read it back as another tab's and said
+  // "changed in another window" (2026-11-02, two arrow nudges on a wall box, then Add a Sheet).
   const revs = seenRevs;
+  const gen = (revsGen += 1);
+  revsInFlight += 1;
   revsPending = true;
   void big.settled().then(() => {
-    try {
-      localStorage.setItem(REVS_KEY, revs);
-    } catch {
-      // Kept in memory.
+    revsInFlight -= 1;
+    if (gen === revsGen) {
+      try {
+        localStorage.setItem(REVS_KEY, revs);
+      } catch {
+        // Kept in memory.
+      }
     }
-    if (!unwritten) revsPending = false;
+    if (!unwritten && revsInFlight === 0) revsPending = false;
   });
 }
+let revsGen = 0;
+let revsInFlight = 0;
 
 function nextRev(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
