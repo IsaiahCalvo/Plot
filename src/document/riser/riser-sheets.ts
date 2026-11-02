@@ -117,3 +117,12 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   cache.set(sheet, { key, items });
   return items;
 }
+
+/** The groups drawn on this riser page whose Devices are in the pick, in page order (Align and Distribute need two and three). */
+export function pickedRiserGroups(host: RiserHost & { readonly cableTypes: readonly CableType[] }, sheet: Sheet, deviceIds: readonly string[]): string[] {
+  if (deviceIds.length === 0 || !isRiserSheet(sheet)) return [];
+  const ids = new Set(deviceIds);
+  const drawn = [...new Set(riserItemsForSheet(host, sheet).flatMap((item) => (item.kind === "text" && item.label ? [item.label] : [])))];
+  const groups = new Map(buildRiserModel(host).groups.map((group) => [group.key, group]));
+  return drawn.filter((key) => groups.get(key)?.deviceIds.some((id) => ids.has(id)));
+}

@@ -135,6 +135,9 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
     case "moveRiserLabel":
       // A dragged label is a hand change to the riser page: the overrides store keeps it (overrides.ts).
       return withOverride(host, riserLabelKey(labelKey(action)), movedLabel(action), action.by ?? "desk", now);
+    case "moveRiserLabels":
+      if (action.moves.length === 0) throw new ClosetError("Pick the labels on the riser to move");
+      return action.moves.reduce((next, move) => applyClosetAction(next, { type: "moveRiserLabel", ...move, ...(action.by ? { by: action.by } : {}) }, now), host);
     case "setRiserLabelWords":
       return withOverride(host, riserWordsKey(labelKey(action)), labelWords(host, action), action.by ?? "desk", now);
     case "moveRiserCloset":
