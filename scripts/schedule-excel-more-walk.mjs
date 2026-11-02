@@ -16,6 +16,7 @@
 //   Ctrl+G Go To Special: Blanks, Constants, Visible cells only; "No cells were found." (Microsoft,
 //     "Find and select cells that meet specific conditions").
 //   Custom Sort: Sort by, Then by, Add Level (Microsoft, "Sort data in a range or table").
+//   Text Filters, Custom AutoFilter, Filter by Selected Cell's Value (Microsoft, "Filter data in a range or table").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
@@ -401,6 +402,29 @@ const arrow = await page.evaluate((G) => document.querySelector(`${G} thead td[d
 check("Sheet Z to A, then Tag Z to A; the arrow marks Sheet", desc && /arrow-/.test(arrow), [sorted, arrow]);
 const keysBack = await page.evaluate(() => document.activeElement?.tagName);
 check("the grid takes keys again after the Sort box", keysBack === "TEXTAREA", keysBack);
+
+// Text Filters: Location begins with "Co" shows Corridor and Copy Room only.
+await fresh();
+await cell(X, 0).click(); await settle(150);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+const locHead = await page.locator(`${G} thead td[data-x="${X}"]`).boundingBox();
+await page.mouse.click(locHead.x + locHead.width - 12, locHead.y + locHead.height / 2); await settle(250);
+await page.locator("[data-filter-text]").click(); await settle(100);
+await page.locator('[data-filter-op="begins"]').click(); await settle(250);
+const opShown = await page.locator('[data-custom-op="1"]').inputValue();
+await page.keyboard.type("Co"); await page.keyboard.press("Enter"); await settle(400);
+const coRows = await Promise.all((await showing()).map((y) => text(X, y)));
+check("Text Filters, Begins With Co, shows Corridor and Copy Room only", opShown === "begins" && coRows.length === 2 && coRows.every((v) => v.startsWith("Co")), [opShown, coRows]);
+const back2 = await page.evaluate(() => document.activeElement?.tagName);
+check("the grid takes keys again after Custom AutoFilter", back2 === "TEXTAREA", back2);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
+// Right-click a cell: Filter by Selected Cell's Value.
+await cell(2, 4).click({ button: "right" }); await settle(250);
+const b02 = await text(2, 4);
+await page.locator(".canvas-menu .menu-item", { hasText: "Filter by Selected Cell's Value" }).click(); await settle(400);
+const byVal = await Promise.all((await showing()).map((y) => text(2, y)));
+check("Filter by Selected Cell's Value shows that Sheet's rows only", byVal.length > 0 && byVal.every((v) => v === b02) && byVal.length < 11, [b02, byVal]);
+await page.keyboard.press("Control+Shift+L"); await settle(200);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();
