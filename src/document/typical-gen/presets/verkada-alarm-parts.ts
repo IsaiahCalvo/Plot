@@ -45,8 +45,9 @@ export const BP52: PartSpec = {
   terminals: [
     { name: "WAN", text: "WAN (RJ45)", jack: "rj45", role: "data" },
     { name: "AC", text: "AC Power Input", jack: "cord", role: "mains" },
-    ...rs485("RS485-1", "RS-485 1", true), ...rs485("RS485-2", "RS-485 2", true), ...rs485("RS485-3", "RS-485 3", true), ...rs485("RS485-4", "RS-485 4", true),
+    // Zones before the RS-485 ports, so the fire alarm's E2 (Type I1) leaves left of the expander bus and does not cross it.
     ...zoneTerminals(1), ...zoneTerminals(2),
+    ...rs485("RS485-1", "RS-485 1", true), ...rs485("RS485-2", "RS-485 2", true), ...rs485("RS485-3", "RS-485 3", true), ...rs485("RS485-4", "RS-485 4", true),
   ],
 };
 export const bp52With = (names: readonly string[], remote = false): PartSpec =>
@@ -78,7 +79,7 @@ export const be32With = (names: readonly string[], remote = false): PartSpec =>
 export const BK22: PartSpec = {
   id: "KP", kind: "other", label: "Keypad", nameLines: ["Touchscreen Keypad", "(Verkada BK22-HW)"],
   keyText: "Verkada, 7 in Touchscreen Alarm Keypad, BK22-HW", productId: "Verkada BK22", drawMa: 330,
-  size: { w: 7.2, h: 5.3, d: 1.1 }, mount: { heightIn: 44, ref: "floor" }, slot: "wallLatch", face: "both", operable: true, dimension: true,
+  size: { w: 7.2, h: 5.3, d: 1.1 }, mount: { heightIn: 44, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
   terminals: rs485("RS485", "RS485", false, true),
 };
 
@@ -108,7 +109,7 @@ export const BZ32: PartSpec = {
 export const GRI_4460A: PartSpec = {
   id: "DPC", kind: "doorContact", label: "Door Contact", nameLines: ["Door Position Contact", "(GRI 4460A)"],
   keyText: "GRI, Surface Door Position Contact, Aluminum, Closed Loop, 4460A", productId: "GRI 4460A",
-  size: { w: 1.5, h: 0.625, d: 0.43 }, mount: { heightIn: 84.5, ref: "floor" }, slot: "frameHead", face: "both",
+  size: { w: 1.5, h: 0.625, d: 0.43 }, mount: { heightIn: 84.5, ref: "floor" }, slot: "wall", face: "both",
   boxNote: "Door closed",
   terminals: [
     { name: "A", text: "Lead", kind: "plain", role: "relayC", contact: "Door" },
