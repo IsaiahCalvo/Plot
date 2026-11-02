@@ -92,6 +92,12 @@ describe("a typed part number", () => {
       const doc = parsePlot(readFileSync(path.join(root, "School", "School.plt"), "utf8"));
       expect(ups(doc)).toMatchObject({ maker: "Eaton", partNumber: "5PX1500RT2U", units: 3 });
       await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--model", "X", "--units", "0")).rejects.toThrow(/1 to 12 rack units/);
+      // A typed part takes new words and a new furnisher without --model again (Davion gap 13).
+      await plot("gear", "set", "School", "MDF", "UPS-1", "--description", "UPS 1500VA online", "--by", "others");
+      const renamed = parsePlot(readFileSync(path.join(root, "School", "School.plt"), "utf8"));
+      expect(ups(renamed)).toMatchObject({ maker: "Eaton", partNumber: "5PX1500RT2U", description: "UPS 1500VA online", units: 3 });
+      // Back on Plot's pick, words alone have no part number to describe.
+      await plot("gear", "set", "School", "MDF", "UPS-1", "--model", "plot");
       await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--maker", "Eaton")).rejects.toThrow(/Give --model/);
       await expect(plot("gear", "set", "School", "MDF", "UPS-1", "--model", "X", "--size", "big")).rejects.toThrow(/width x height/);
     } finally {
