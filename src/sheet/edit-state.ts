@@ -31,6 +31,8 @@ export type EditSession = {
   window?: Point[];
   /** Stretch: what he clicked on its own, which moves whole (AutoCAD: "selected individually"). */
   whole?: PickItem[];
+  /** Break with two points: F was pressed, so the next click is a new first point (AutoCAD's First point option). */
+  refirst?: boolean;
   /** AutoCAD's grip modes: this command came from a grip, so Space goes on to the next mode. */
   grip?: boolean;
   /** The grip's button is still held from the drag: letting go places it, as the drag would have. */
@@ -56,7 +58,7 @@ let session: EditSession | null = null;
 
 /** Typed values and modes he used last, per tool, so Space repeats them. */
 const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
-const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count", corners: "corner", lengthen: "delta" };
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "gap", divide: "count", corners: "corner", lengthen: "delta" };
 
 export function editSession(): EditSession | null {
   return session;
@@ -127,5 +129,6 @@ export function promptNow(picked: number): string {
     if (session.gripCopy) return `${name(session.tool)} copy · click for each copy${session.gripStep ? ", Ctrl keeps the spacing" : ""}, Enter to finish`;
     return `${name(session.tool)} · click to place, Space for ${name(next)}, C or Ctrl to copy`;
   }
-  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
+  if (session.tool === "break" && session.refirst) return "Click the first break point";
+  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked, mode: modes.break });
 }

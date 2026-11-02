@@ -131,8 +131,58 @@ describe("Break and Divide", () => {
     expect(shapes(out).map((s) => s.geom.kind)).toEqual(["arc", "arc", "arc", "arc"]);
   });
 
+  it("takes off the part between two points, as AutoCAD's BREAK does", () => {
+    const doc = line(blank(), P(1, 1), P(9, 1));
+    const out = shapes(edit(doc, { verb: "break", shapeId: last(doc).id, point: P(3, 1), second: P(6, 1.2), mode: "gap" }));
+    expect(out).toHaveLength(2);
+    if (out[0]!.geom.kind !== "line" || out[1]!.geom.kind !== "line") throw new Error("two Lines");
+    near(out[0]!.geom.a.xIn, 1);
+    near(out[0]!.geom.b.xIn, 3);
+    near(out[1]!.geom.a.xIn, 6);
+    near(out[1]!.geom.b.xIn, 9);
+  });
+
+  it("takes an end off when the second point is past it, and splits with no gap on the same point", () => {
+    const doc = line(blank(), P(1, 1), P(9, 1));
+    const end = shapes(edit(doc, { verb: "break", shapeId: last(doc).id, point: P(4, 1), second: P(12, 3), mode: "gap" }));
+    expect(end).toHaveLength(1);
+    if (end[0]!.geom.kind !== "line") throw new Error("a Line");
+    near(end[0]!.geom.b.xIn, 4);
+    const split = shapes(edit(doc, { verb: "break", shapeId: last(doc).id, point: P(4, 1), second: P(4, 1), mode: "gap" }));
+    expect(split).toHaveLength(2);
+  });
+
+  it("turns a Circle into the Arc left after the counterclockwise piece goes", () => {
+    const doc = run(blank(), { type: "drawCircle", sheetId: "B1", construction: "radius", points: [P(5, 5), P(6, 5)] });
+    // First point right of center, second above it (y runs down): counterclockwise as seen is the short quarter.
+    const out = shapes(edit(doc, { verb: "break", shapeId: last(doc).id, point: P(6, 5), second: P(5, 4), mode: "gap" }));
+    expect(out).toHaveLength(1);
+    const arc = out[0]!.geom;
+    if (arc.kind !== "arc") throw new Error("an Arc");
+    near(arc.startRad, 0);
+    near(arc.endRad, Math.PI * 1.5);
+  });
+
+  it("opens a Rectangle by the counterclockwise piece between the points", () => {
+    const doc = run(blank(), { type: "drawRectangle", sheetId: "B1", a: P(0, 0), b: P(4, 2) });
+    const out = shapes(edit(doc, { verb: "break", shapeId: last(doc).id, point: P(4, 1), second: P(2, 0), mode: "gap" }));
+    expect(out).toHaveLength(1);
+    const g = out[0]!.geom;
+    if (g.kind !== "polyline") throw new Error("a Polyline");
+    expect(g.closed).toBe(false);
+    // The gone piece runs up the right side and left along the top: length 1 + 2, so 12 - 3 = 9 stays.
+    let total = 0;
+    for (let i = 1; i < g.points.length; i += 1) total += Math.hypot(g.points[i]!.xIn - g.points[i - 1]!.xIn, g.points[i]!.yIn - g.points[i - 1]!.yIn);
+    near(total, 9);
+  });
+
+  it("refuses to break a closed Polyline at one point, as Break at Point does", () => {
+    const doc = run(blank(), { type: "drawRectangle", sheetId: "B1", a: P(0, 0), b: P(4, 2) });
+    expect(() => edit(doc, { verb: "break", shapeId: last(doc).id, point: P(4, 1), mode: "point" })).toThrow(/can.t break at one point/);
+  });
+
   it("refuses to break a Circle at one point", () => {
     const doc = run(blank(), { type: "drawCircle", sheetId: "B1", construction: "radius", points: [P(5, 5), P(6, 5)] });
-    expect(() => edit(doc, { verb: "break", shapeId: last(doc).id, point: P(6, 5), mode: "point" })).toThrow(/two cuts/);
+    expect(() => edit(doc, { verb: "break", shapeId: last(doc).id, point: P(6, 5), mode: "point" })).toThrow(/can.t break at one point/);
   });
 });

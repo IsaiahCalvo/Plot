@@ -17,7 +17,7 @@ function n(value: number): string {
   return Number.isFinite(value) ? String(Math.round(value * 100) / 100) : "0";
 }
 
-function shapePath(shape: Shape): string {
+export function shapePath(shape: Shape): string {
   const g = shape.geom;
   if (g.kind === "circle") {
     return `<circle cx="${n(g.cx * PX_PER_IN)}" cy="${n(g.cy * PX_PER_IN)}" r="${n(g.r * PX_PER_IN)}" />`;

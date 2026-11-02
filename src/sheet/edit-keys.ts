@@ -3,10 +3,11 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, nextGripMode, paintPreview, repaint, say, sendVerb } from "./edit-command.ts";
-import { commitTyped } from "./edit-pointer.ts";
+import { breakKey, commitTyped } from "./edit-pointer.ts";
 import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
+import { installOverkill } from "./overkill-dialog.ts";
 import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
 
 /**
@@ -108,6 +109,13 @@ function onKey(event: KeyboardEvent): void {
     focusPill(s.active && keys.includes(s.active) ? s.active : (keys[0] ?? null), event.key);
     return;
   }
+  if (!event.shiftKey || event.key === "@") {
+    if (breakKey(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+  }
   // AutoCAD's P at "Select objects": the previous selection set (select-previous.ts).
   if (s.picking && event.key.toLowerCase() === "p" && !event.shiftKey) {
     event.preventDefault();
@@ -185,6 +193,7 @@ export function bindEditKeys(): void {
   marks.__plotEditKeys = true;
   installSelectPrevious();
   installQuickSelect();
+  installOverkill();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("click", onClick, true);

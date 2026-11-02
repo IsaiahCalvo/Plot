@@ -13,7 +13,8 @@ import { promptHtml } from "../shell/command-bar.ts";
 import { armTool, selectItems, statusFacts } from "../shell/contracts.ts";
 import { repaintEditBar } from "./edit-bar.ts";
 import { planFor, targetPoint } from "./edit-commit.ts";
-import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay } from "./edit-preview.ts";
+import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay, shapePath } from "./edit-preview.ts";
+import { gapCut } from "../document/edit-divide.ts";
 import { anyLocked, editableItems } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
 import { editSession, endEdit, GRIP_MODES, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
@@ -96,6 +97,14 @@ export function paintPreview(): void {
   const base = s.points[0];
   const glyph = editSnap && !s.picking ? crossSvg(editSnap.point, zoom, 15) + snapGlyphSvg(editSnap, zoom) : "";
   const tracking = s.picking ? "" : glyph + trackingSvg(zoom, scaleOf(desk.sheet));
+  if (s.tool === "break" && s.shapes[0] && s.clicks?.[0]) {
+    // Two-point Break: the first point, and the piece that would go, as AutoCAD shows nothing but Plot can.
+    const shape = desk.sheet.shapes.find((one) => one.id === s.shapes[0]);
+    const cut = shape && s.cursor && !s.refirst ? gapCut(shape, s.clicks[0], s.cursor) : null;
+    const gone = cut ? `<g class="edit-cut" stroke-width="${px(3, zoom)}" stroke-dasharray="${px(4, zoom)} ${px(3, zoom)}">${shapePath(cut)}</g>` : "";
+    paintEditOverlay(overlay, "", gone + (s.refirst ? "" : crossSvg(s.clicks[0], zoom)) + tracking, zoom);
+    return;
+  }
   if (s.picking || !base) {
     paintEditOverlay(overlay, "", tracking, zoom);
     return;
