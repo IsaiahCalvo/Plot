@@ -7,7 +7,7 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
-import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { claimGridKeys, gridSelectMode, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
@@ -17,7 +17,7 @@ import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from 
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
-import { caretAtX, cellsReplaced, copyBlock, fillEdits, moveEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, moveEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 
@@ -76,6 +76,8 @@ type Live = {
   picked: string | null;
   /** The active cell inside a picked range, once Enter or Tab walks it (Excel). Null: the range's first corner. */
   cursor: Cell | null;
+  /** Where a run of Tabs along a row began: Enter then goes to this column of the next row (Excel). */
+  tabFrom: Cell | null;
   /** True while Plot itself moves the engine's pick, so the active cell is kept. */
   placing: boolean;
   /** The cells last copied, which wear Excel's moving border until Esc or typing: one block per range. */
@@ -88,8 +90,8 @@ type Live = {
   mode: "enter" | "edit" | null;
   /** A column's width fitted to its header and cells, as made. */
   fit: (x: number) => number;
-  /** Fill the cells the fill handle was dragged over (installFillHandle). */
-  fillTo: (target: Box) => void;
+  /** Fill the cells the fill handle was dragged over (installFillHandle); `flip` is Ctrl held at the drop. */
+  fillTo: (target: Box, flip?: boolean) => void;
 };
 
 let live: Live | null = null;
@@ -446,6 +448,8 @@ function link(state: Live, picked: string | null | readonly string[]): void {
 }
 
 let pickTimer: number | undefined;
+/** A row's plan pick held while its cell is being typed in. */
+let pickAfterEdit: (() => void) | null = null;
 /**
  * True while a key that moves the active cell is being handled. The engine
  * passes no origin for a keyboard move, so the plan pick stayed on the old row
@@ -733,10 +737,16 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (!deviceId || (deviceId === target.linked && target.linkedAll.size <= 1)) return;
       window.clearTimeout(pickTimer);
       // Arrowing down the rows walks the plan with them, after the key settles.
-      pickTimer = window.setTimeout(() => {
+      const send = (): void => {
         target.picked = deviceId;
         notePickFromGrid(target.host);
         target.handlers.onRowPick?.(target.kind, deviceId);
+      };
+      pickTimer = window.setTimeout(() => {
+        // Typing began before the plan caught up: the plan's repaint shut the cell after one
+        // letter, so "Corridor" typed fast after a click saved "C". The plan follows once the cell is done.
+        if (editorOf(target)) pickAfterEdit = send;
+        else send();
       }, 90);
     },
     oneditionstart: (_sheet, td, x, y) => {
@@ -754,6 +764,9 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     oneditionend: () => {
       if (state) state.mode = null;
       focusSinkSoon();
+      const after = pickAfterEdit;
+      pickAfterEdit = null;
+      if (after) window.setTimeout(after, 0);
     },
   });
   const sheet = worksheets[0];
@@ -776,7 +789,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -796,11 +809,57 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   installFillHandle(state);
   installMoveDrag(state);
   installAddPick(state);
+  installAutoComplete(state);
   installWhyHover(state);
   installGridKeys(keyTarget(state));
   installTabWrap();
   madeTypes.set(state, typesOf(input.document, input.kind));
   return state;
+}
+
+/** The column's other cells in the run of filled cells round row y (Excel's current region). */
+function regionEntries(state: Live, x: number, y: number): string[] {
+  const value = (row: number): string => String(state.sheet.getValueFromCoords(x, row) ?? "");
+  const out: string[] = [];
+  for (let row = y - 1; row >= 0 && value(row).trim(); row -= 1) out.push(value(row));
+  for (let row = y + 1; row < state.ids.length && value(row).trim(); row += 1) out.push(value(row));
+  return out;
+}
+
+function installAutoComplete(state: Live): void {
+  state.host.addEventListener("input", (event) => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !(event instanceof InputEvent)) return;
+    if (event.isComposing || (event.inputType !== "insertText" && event.inputType !== "insertCompositionText")) return;
+    const cell = field.closest<HTMLTableCellElement>("tbody td[data-x]");
+    if (!cell || textField(cell) !== field) return;
+    const x = Number(cell.dataset.x), y = Number(cell.dataset.y);
+    const column = state.view.columns[x];
+    if (!column || column.readOnly || pickOf(state.view, x, state.types)) return;
+    const typed = field.value;
+    if (field.selectionStart !== typed.length) return;
+    const match = completeFrom(typed, regionEntries(state, x, y));
+    if (!match) return;
+    // His letters stay as typed while he types; the entry's capitals come in when he takes it.
+    field.value = typed + match.slice(typed.length);
+    field.setSelectionRange(typed.length, match.length);
+    completion = { field, match };
+  });
+}
+
+/** The entry AutoComplete last offered, and the field it showed in. */
+let completion: { field: HTMLInputElement | HTMLTextAreaElement; match: string } | null = null;
+
+/** Enter, Tab or an arrow that keeps the words takes the offered entry with its own capitals. */
+function onCompleteAccept(event: KeyboardEvent): void {
+  const offer = completion;
+  if (!offer || !["Enter", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  if (!offer.field.isConnected) {
+    completion = null;
+    return;
+  }
+  if (offer.field.value.toLowerCase() === offer.match.toLowerCase()) offer.field.value = offer.match;
+  completion = null;
 }
 
 /**
@@ -853,6 +912,49 @@ function onTabKey(event: KeyboardEvent): void {
   focusSinkSoon();
 }
 
+/** The column Enter goes back to after a run of Tabs along this row, or null. */
+function tabReturn(state: Live, at: Cell): Cell | null {
+  const from = state.tabFrom;
+  return from && from.y === at.y && from.x !== at.x ? from : null;
+}
+
+/** Keys that leave a run of Tabs going: typing in the cells between them. */
+const TAB_KEEPS = new Set(["Tab", "Backspace", "Delete", "F2", "Process", "Shift", "Control", "Alt", "Meta", "CapsLock"]);
+
+/**
+ * Excel's Tab then Enter: "Starting in B5, you enter a value and press Tab ...
+ * After typing Q4 in E5, pressing Enter ... Excel will jump back to cell B6!"
+ * (MrExcel, "Return to the First Column After Typing the Last Column"). A
+ * click, an arrow or any other move ends the run.
+ */
+function onTabStart(event: KeyboardEvent): void {
+  const state = activeGrid();
+  if (!state || !state.host.isConnected) return;
+  const box = selectionOf(state);
+  const single = box !== null && box.x1 === box.x2 && box.y1 === box.y2 && state.others.length === 0;
+  const bare = !event.ctrlKey && !event.altKey && !event.metaKey;
+  if (event.key === "Tab" && bare) {
+    if (!single || !box) state.tabFrom = null;
+    else if (!state.tabFrom || state.tabFrom.y !== box.y1) state.tabFrom = { x: box.x1, y: box.y1 };
+    return;
+  }
+  if (event.key === "Enter" && bare && !event.shiftKey && single && box) {
+    const back = tabReturn(state, { x: box.x1, y: box.y1 });
+    const editing = editorOf(state);
+    // A list cell's words are checked first (typedInList), which reads the run itself.
+    if (!back || (editing && !textField(editing))) return;
+    stopKey(event);
+    if (editing) state.sheet.closeEditor(editing, true);
+    state.tabFrom = null;
+    const y = Math.min(state.ids.length - 1, box.y1 + 1);
+    place(state, { x1: back.x, y1: y, x2: back.x, y2: y }, null);
+    cellAt(state, back.x, y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    focusSinkSoon();
+    return;
+  }
+  if (!(TAB_KEEPS.has(event.key) || (bare && event.key.length === 1))) state.tabFrom = null;
+}
+
 /**
  * Jspreadsheet CE listens for paste on the whole document and, while a cell
  * is picked, takes every paste on the page: it cancels a paste into the phone
@@ -903,7 +1005,7 @@ function onFillEnter(event: KeyboardEvent): void {
 }
 
 /** A fill handle let go: Plot fills, not the engine (installFillHandle). */
-function onFillRelease(): void {
+function onFillRelease(event: MouseEvent): void {
   const state = activeGrid();
   const engine = state?.sheet as unknown as { selectedCorner?: boolean; selection?: HTMLElement[] } | undefined;
   if (!state || !engine?.selectedCorner || !state.host.isConnected) return;
@@ -913,7 +1015,7 @@ function onFillRelease(): void {
   state.host.querySelectorAll("tbody td.selection").forEach((cell) => cell.classList.remove("selection", "selection-top", "selection-bottom", "selection-left", "selection-right"));
   if (cells.length === 0) return;
   const xs = cells.map((cell) => Number(cell.dataset.x)), ys = cells.map((cell) => Number(cell.dataset.y));
-  state.fillTo({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
+  state.fillTo({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) }, event.ctrlKey || event.metaKey);
 }
 
 /** The engine's resize grip: the last pixels of a header (its `s.width - e.offsetX < 6`). */
@@ -979,7 +1081,9 @@ function typedInList(state: Live, editing: HTMLTableCellElement, event: Keyboard
     state.handlers.onEdits(state.kind, [{ deviceId: rowId, key: column.key, value }]);
   }
   const step = event.key === "Tab" ? [event.shiftKey ? -1 : 1, 0] : [0, event.shiftKey ? -1 : 1];
-  const nx = Math.min(state.view.columns.length - 1, Math.max(0, x + step[0]!)), ny = Math.min(state.ids.length - 1, Math.max(0, y + step[1]!));
+  const back = event.key === "Enter" && !event.shiftKey ? tabReturn(state, { x, y }) : null;
+  const nx = back?.x ?? Math.min(state.view.columns.length - 1, Math.max(0, x + step[0]!)), ny = Math.min(state.ids.length - 1, Math.max(0, y + step[1]!));
+  if (event.key === "Enter") state.tabFrom = null;
   place(state, { x1: nx, y1: ny, x2: nx, y2: ny }, null);
   focusSinkSoon();
   return true;
@@ -998,7 +1102,9 @@ const ARROWS: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], Ar
  */
 function onExcelKey(event: KeyboardEvent): void {
   const state = activeGrid();
-  if (!state || !state.host.isConnected || event.altKey || event.metaKey) return;
+  // The Mac's Cmd+Delete is Excel's Ctrl+Backspace there; Cmd is left alone otherwise.
+  const macBack = event.metaKey && !event.ctrlKey && event.key === "Backspace";
+  if (!state || !state.host.isConnected || event.altKey || (event.metaKey && !macBack)) return;
   const editing = editorOf(state);
   const box = selectionOf(state);
   const plain = !event.ctrlKey;
@@ -1062,6 +1168,7 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   const at = activeCell(state);
   if (!at) return;
+  if (selectionKey(state, event, at, box)) return;
   if (plain && !event.shiftKey && event.key === "Backspace") {
     stopKey(event);
     pendingMode = "enter";
@@ -1079,6 +1186,67 @@ function onExcelKey(event: KeyboardEvent): void {
       openAt(state, at, typed);
     }
   }
+}
+
+/**
+ * Excel's keys for the active cell inside a pick (GoSkills, "Navigating and
+ * Selecting Cells", and MrExcel):
+ * - Shift+Backspace "deselects other cells, leaving only the active cell selected".
+ * - Ctrl+Backspace (Cmd+Delete on a Mac) "scrolls the view back to the active cell".
+ * - Ctrl+. "will keep your selection, but move the active cell to the next corner", clockwise.
+ * - Ctrl+Shift+" "copies the value in the cell above to the selected cell and leaves the cell in
+ *   edit mode" (Exceljet); Ctrl+' copies the cell above's formula, and a schedule has only values.
+ */
+function selectionKey(state: Live, event: KeyboardEvent, at: Cell, box: Box | null): boolean {
+  if (event.key === "Backspace" && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    stopKey(event);
+    dropOthers(state);
+    place(state, { x1: at.x, y1: at.y, x2: at.x, y2: at.y }, null);
+    return true;
+  }
+  if (event.key === "Backspace" && !event.shiftKey && (event.ctrlKey || event.metaKey)) {
+    stopKey(event);
+    cellAt(state, at.x, at.y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
+  }
+  if (event.key === "." && event.ctrlKey && !event.shiftKey && box) {
+    stopKey(event);
+    if (box.x1 === box.x2 && box.y1 === box.y2) return true;
+    const corners: Cell[] = [];
+    for (const one of [{ x: box.x1, y: box.y1 }, { x: box.x2, y: box.y1 }, { x: box.x2, y: box.y2 }, { x: box.x1, y: box.y2 }]) {
+      if (!corners.some((seen) => seen.x === one.x && seen.y === one.y)) corners.push(one);
+    }
+    const now = corners.findIndex((one) => one.x === at.x && one.y === at.y);
+    const next = corners[(now + 1) % corners.length]!;
+    place(state, box, next);
+    cellAt(state, next.x, next.y)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
+  }
+  if (event.code === "Quote" && event.ctrlKey && !event.metaKey) {
+    stopKey(event);
+    const column = state.view.columns[at.x];
+    const id = state.ids[at.y];
+    if (at.y === 0 || !column || !id || column.readOnly || state.view.locked?.has(`${id}:${column.key}`)) return true;
+    const above = String(state.sheet.getValueFromCoords(at.x, at.y - 1) ?? "");
+    const cell = cellAt(state, at.x, at.y);
+    if (!cell || cell.classList.contains("readonly")) return true;
+    if (pickOf(state.view, at.x, state.types)) {
+      // A list cell has no words to edit: the entry goes straight in, as a pick from its list would.
+      if (above !== String(state.sheet.getValueFromCoords(at.x, at.y) ?? "")) state.handlers.onEdits(state.kind, [{ deviceId: id, key: column.key, value: above }]);
+      return true;
+    }
+    dropOthers(state);
+    place(state, { x1: at.x, y1: at.y, x2: at.x, y2: at.y }, null);
+    pendingMode = "edit";
+    state.sheet.openEditor(cell, true);
+    const field = textField(cell);
+    if (field) {
+      field.value = above;
+      field.setSelectionRange(above.length, above.length);
+    }
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -1110,10 +1278,24 @@ function walk(state: Live, box: Box, at: Cell, by: "Enter" | "Tab", back: boolea
  */
 function installAddPick(state: Live): void {
   state.host.addEventListener("mousedown", (event) => {
+    state.tabFrom = null;
     if (event.button !== 0 || !(event.target instanceof Element) || editorOf(state)) return;
     const cell = event.target.closest<HTMLElement>("tbody td, thead td[data-x]");
     if (!cell || event.target.classList.contains("jss_corner")) return;
-    const ctrl = event.ctrlKey || event.metaKey;
+    const mode = gridSelectMode();
+    const box = selectionOf(state);
+    if (mode === "extend" && !event.ctrlKey && !event.metaKey && box && cell.matches("tbody td[data-x]")) {
+      // Extend Selection: a click grows the pick from its anchor, as Shift+click does (F8, Excel).
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const raw = state.sheet.getSelection() as unknown as number[];
+      state.adding = true;
+      state.sheet.updateSelectionFromCoords(raw[0]!, raw[1]!, Number(cell.dataset.x), Number(cell.dataset.y));
+      window.setTimeout(() => (state.adding = false), 0);
+      focusSinkSoon();
+      return;
+    }
+    const ctrl = event.ctrlKey || event.metaKey || mode === "add";
     if (!ctrl && !event.shiftKey) return;
     state.adding = true;
     const release = (): void => {
@@ -1122,7 +1304,6 @@ function installAddPick(state: Live): void {
     };
     window.addEventListener("mouseup", release, true);
     if (!ctrl) return;
-    const box = selectionOf(state);
     if (box) {
       state.others = [...state.others, box];
       paintOthers(state);
@@ -1365,10 +1546,11 @@ function installHeaderDouble(state: Live): void {
  * The fill handle, Excel's way: the picked cells' series carries on over the
  * cells dragged across (Item1 fills Item2, Item3; see fillSeries), as one undo
  * step, and the whole filled block stays picked. A double-click on the handle
- * fills down to the last row. The engine only copied, and through its own cells.
+ * fills down to the last row. Ctrl held at the drop does the opposite: a
+ * series copies and one number counts on. The engine only copied, and through its own cells.
  */
 function installFillHandle(state: Live): void {
-  const fill = (target: Box): void => {
+  const fill = (target: Box, flip = false): void => {
     const box = selectionOf(state);
     if (!box) return;
     if (state.others.length > 0) {
@@ -1376,7 +1558,7 @@ function installFillHandle(state: Live): void {
       return;
     }
     const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
-    const edits = fillEdits(box, target, cell).flatMap(({ x, y, value }): GridEdit[] => {
+    const edits = fillEdits(box, target, cell, flip).flatMap(({ x, y, value }): GridEdit[] => {
       const deviceId = state.ids[y];
       const column = state.view.columns[x];
       return deviceId && column && !column.readOnly && !state.view.locked?.has(`${deviceId}:${column.key}`) && value !== cell(x, y) ? [{ deviceId, key: column.key, value }] : [];
@@ -1400,6 +1582,8 @@ function installTabWrap(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (!marks.__plotGridTab) {
     marks.__plotGridTab = true;
+    window.addEventListener("keydown", onCompleteAccept, true);
+    window.addEventListener("keydown", onTabStart, true);
     window.addEventListener("keydown", onTabKey, true);
     window.addEventListener("keydown", onFillEnter, true);
     window.addEventListener("keydown", onExcelKey, true);
@@ -1584,6 +1768,15 @@ function keyTarget(state: Live): GridKeyTarget {
       return true;
     },
     box: () => selectionOf(state),
+    holdRanges: (keep) => {
+      const box = selectionOf(state);
+      if (keep && box) {
+        state.others = [...state.others, box];
+        paintOthers(state);
+      }
+      state.adding = true;
+      window.setTimeout(() => (state.adding = false), 0);
+    },
     size: () => ({ cols: state.view.columns.length, rows: state.ids.length }),
     pick: (x1, y1, x2, y2) => state.sheet.updateSelectionFromCoords(x1, y1, x2, y2),
     ends: () => {

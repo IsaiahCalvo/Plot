@@ -40,16 +40,24 @@ function decimals(value: string): number {
  * - "2, 4, 6, 8 ..., type 2 and 4 in the two starting cells": two or more cells that step evenly keep
  *   stepping, numbers or text-and-number alike.
  * - Anything else repeats the picked cells in turn.
- * `source` runs in the drag's direction, so a drag up or left hands it reversed and the count runs down.
+ * `source` runs in the drag's direction, so a drag up or left hands it reversed and the count runs down;
+ * `back` says so for one cell, where the order alone cannot ("Holding Ctrl and dragging up will decrement
+ * the values by 1", BetterSolutions, "Auto Fill").
+ *
+ * `flip` is Ctrl held while dragging: "Holding the Ctrl key while dragging the fill handle will do the
+ * opposite of whatever the fill handle does" (Excel Campus, "Copy Dates & Fill Series of Numbers with the
+ * Fill Handle"); "If you hold down Ctrl while dragging, Excel will fill 1, 2, 3" (MrExcel, "Excel Fill
+ * Handle 1, 2, 3"). A series copies instead, and one plain number counts by 1.
  */
-export function fillSeries(source: readonly string[], count: number): string[] {
+export function fillSeries(source: readonly string[], count: number, how: { readonly back?: boolean; readonly flip?: boolean } = {}): string[] {
   const out: string[] = [];
   if (source.length === 0 || count <= 0) return out;
   const repeat = (): string[] => Array.from({ length: count }, (_, at) => source[at % source.length]!);
+  const one = how.back ? -1 : 1;
   if (source.every((value) => NUMBER.test(value.trim()))) {
-    if (source.length === 1) return repeat();
+    if (source.length === 1 && !how.flip) return repeat();
     const numbers = source.map((value) => Number(value.trim()));
-    const step = stepOf(numbers);
+    const step = source.length === 1 ? one : how.flip ? null : stepOf(numbers);
     if (step === null) return repeat();
     const places = Math.max(...source.map((value) => decimals(value.trim())));
     const last = numbers[numbers.length - 1]!;
@@ -59,8 +67,9 @@ export function fillSeries(source: readonly string[], count: number): string[] {
   const parts = source.map(partOf);
   const first = parts[0];
   if (!first || parts.some((part) => !part || part.head !== first.head || part.tail !== first.tail)) return repeat();
+  if (how.flip) return repeat();
   const numbers = parts.map((part) => Number(part!.digits));
-  const step = source.length === 1 ? 1 : stepOf(numbers);
+  const step = source.length === 1 ? one : stepOf(numbers);
   if (step === null) return repeat();
   const width = first.digits.length;
   const last = numbers[numbers.length - 1]!;
@@ -77,7 +86,7 @@ export function fillSeries(source: readonly string[], count: number): string[] {
  * dragged over `target` (the cells past it, one side only). Each column (or
  * row, for a drag sideways) continues its own series.
  */
-export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number) => string): { x: number; y: number; value: string }[] {
+export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number) => string, flip = false): { x: number; y: number; value: string }[] {
   const out: { x: number; y: number; value: string }[] = [];
   const down = target.y1 > box.y2, up = target.y2 < box.y1, right = target.x1 > box.x2, left = target.x2 < box.x1;
   if (down || up) {
@@ -85,7 +94,7 @@ export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number)
       const column: string[] = [];
       for (let y = box.y1; y <= box.y2; y += 1) column.push(valueAt(x, y));
       const rows = target.y2 - target.y1 + 1;
-      const values = fillSeries(down ? column : [...column].reverse(), rows);
+      const values = fillSeries(down ? column : [...column].reverse(), rows, { back: up, flip });
       values.forEach((value, at) => out.push({ x, y: down ? target.y1 + at : target.y2 - at, value }));
     }
   } else if (right || left) {
@@ -93,7 +102,7 @@ export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number)
       const row: string[] = [];
       for (let x = box.x1; x <= box.x2; x += 1) row.push(valueAt(x, y));
       const cols = target.x2 - target.x1 + 1;
-      const values = fillSeries(right ? row : [...row].reverse(), cols);
+      const values = fillSeries(right ? row : [...row].reverse(), cols, { back: left, flip });
       values.forEach((value, at) => out.push({ x: right ? target.x1 + at : target.x2 - at, y, value }));
     }
   }
@@ -193,3 +202,28 @@ export function copyBlock(boxes: readonly Box[], cell: (x: number, y: number) =>
   }
   return null;
 }
+
+/**
+ * Excel's AutoComplete: "If the first few characters that you type in a cell
+ * match an existing entry in that column, Excel automatically enters the
+ * remaining characters for you" (Microsoft, "Automatically complete or fill
+ * data in worksheet cells"). It looks in "just that column of the current
+ * region" and only once the letters name one entry; "AutoComplete does not
+ * work on numbers" (BetterSolutions, "AutoComplete"). The rest shows picked,
+ * so Enter or Tab takes it, typing on replaces it and Delete or Backspace
+ * drops it. The letters take the earlier entry's capitals (OfficeToolTips).
+ */
+export function completeFrom(typed: string, entries: readonly string[]): string | null {
+  const want = typed.toLowerCase();
+  if (!want.trim()) return null;
+  const found = new Map<string, string>();
+  for (const entry of entries) {
+    const key = entry.toLowerCase();
+    if (!entry.trim() || NUMBER_ONLY.test(entry.trim()) || !key.startsWith(want) || found.has(key)) continue;
+    found.set(key, entry);
+  }
+  // An entry he has typed in full still counts, so "Lobby" offers nothing while "Lobby 2" is there too.
+  return found.size === 1 && !found.has(want) ? [...found.values()][0]! : null;
+}
+
+const NUMBER_ONLY = /^[-+]?[\d.,]+$/;

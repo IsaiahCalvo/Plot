@@ -503,9 +503,10 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   color: var(--ink-muted);
 }
 
-/* A Cable or Typical set by hand instead of the default: the "on" tint. */
+/* A Cable or Typical set by hand instead of the default: the "on" tint. Only the color: the
+   shorthand reset the list arrow's repeat, so a hovered row tiled the arrow across the cell. */
 .sc-grid .jss_worksheet > tbody > tr > td.is-override {
-  background: var(--accent-wash);
+  background-color: var(--accent-wash);
   color: var(--accent);
 }
 

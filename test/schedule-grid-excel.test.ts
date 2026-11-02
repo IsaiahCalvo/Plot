@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caretAtX, cellsReplaced, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
 
 describe("Excel's fill handle", () => {
   it("counts on text that ends in a number, as Item1 fills Item2, Item3", () => {
@@ -21,11 +21,26 @@ describe("Excel's fill handle", () => {
     expect(fillSeries(["Item1", "Box2"], 2)).toEqual(["Item1", "Box2"]);
   });
 
-  it("counts down when dragged up, never below zero", () => {
+  it("counts down when dragged up or left, never below zero", () => {
+    // Excel's help: "To fill in decreasing order, drag up or to the left."
     expect(fillSeries(["Item1"], 2)).toEqual(["Item2", "Item3"]);
+    expect(fillSeries(["Item1"], 3, { back: true })).toEqual(["Item0", "Item1", "Item2"]);
     expect(fillEdits({ x1: 0, y1: 5, x2: 0, y2: 5 }, { x1: 0, y1: 3, x2: 0, y2: 4 }, () => "T2")).toEqual([
-      { x: 0, y: 4, value: "T3" },
-      { x: 0, y: 3, value: "T4" },
+      { x: 0, y: 4, value: "T1" },
+      { x: 0, y: 3, value: "T0" },
+    ]);
+    expect(fillEdits({ x1: 2, y1: 0, x2: 2, y2: 0 }, { x1: 1, y1: 0, x2: 1, y2: 0 }, () => "CAM-07")).toEqual([{ x: 1, y: 0, value: "CAM-06" }]);
+  });
+
+  it("does the opposite with Ctrl held: a series copies, one number counts", () => {
+    expect(fillSeries(["2"], 3, { flip: true })).toEqual(["3", "4", "5"]);
+    expect(fillSeries(["2"], 2, { flip: true, back: true })).toEqual(["1", "0"]);
+    expect(fillSeries(["2", "4"], 3, { flip: true })).toEqual(["2", "4", "2"]);
+    expect(fillSeries(["CAM-09"], 2, { flip: true })).toEqual(["CAM-09", "CAM-09"]);
+    expect(fillSeries(["North"], 2, { flip: true })).toEqual(["North", "North"]);
+    expect(fillEdits({ x1: 0, y1: 0, x2: 0, y2: 0 }, { x1: 0, y1: 1, x2: 0, y2: 2 }, () => "7", true)).toEqual([
+      { x: 0, y: 1, value: "8" },
+      { x: 0, y: 2, value: "9" },
     ]);
   });
 
@@ -97,5 +112,18 @@ describe("Excel's nonadjacent pick and moving cells by their border", () => {
     expect(cellsReplaced({ x1: 0, y1: 0, x2: 0, y2: 1 }, { x: 0, y: 1 }, at)).toBe(0);
     expect(cellsReplaced({ x1: 0, y1: 0, x2: 0, y2: 1 }, { x: 0, y: 3 }, at)).toBe(1);
     expect(cellsReplaced({ x1: 0, y1: 0, x2: 0, y2: 0 }, { x: 2, y: 2 }, at)).toBe(1);
+  });
+});
+
+describe("AutoComplete (completeFrom)", () => {
+  it("completes only when the letters name one text entry", () => {
+    expect(completeFrom("lo", ["Lobby (1-01)", "Corridor"])).toBe("Lobby (1-01)");
+    expect(completeFrom("co", ["Corridor", "Copy Room"])).toBeNull();
+    expect(completeFrom("cor", ["Corridor", "Copy Room"])).toBe("Corridor");
+    expect(completeFrom("co", ["Corridor", "corridor"])).toBe("Corridor");
+    expect(completeFrom("1", ["101", "102"])).toBeNull();
+    expect(completeFrom("Lobby", ["Lobby"])).toBeNull();
+    expect(completeFrom("lobby", ["Lobby", "Lobby 2"])).toBeNull();
+    expect(completeFrom("", ["Lobby"])).toBeNull();
   });
 });
