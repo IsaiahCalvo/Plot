@@ -43,6 +43,9 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   copy: { label: "Copy", icon: "copy", key: null, alias: "CO" },
   scale: { label: "Scale", icon: "scale", key: null, alias: "SC" },
   stretch: { label: "Stretch", icon: "stretch", key: null, alias: "S" },
+  // AutoCAD's LENGTHEN (LEN) and MATCHPROP (MA).
+  lengthen: { label: "Lengthen", icon: "extend", key: null, alias: "LEN" },
+  matchprop: { label: "Match properties", icon: "pipette", key: null, alias: "MA" },
   // AutoCAD's ZOOM Window (Z, W): "Zooms to display an area specified by a rectangular window."
   zoomwindow: { label: "Zoom window", icon: "search", key: null, alias: "ZW" },
   mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },

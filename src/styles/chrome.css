@@ -2464,6 +2464,59 @@ label.dock-btn {
   gap: var(--sp-2);
 }
 
+/* Quick Select (AutoCAD's QSELECT): five fields in two columns, then How to apply. */
+.qselect-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.qselect-grid [data-qs-value] {
+  display: flex;
+}
+
+.qselect-grid [data-qs-value] > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.qselect-how {
+  display: flex;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.qselect-how legend {
+  margin-bottom: var(--sp-1);
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.dialog-backdrop .dialog .qselect-how label,
+.dialog-backdrop .dialog label.qselect-append {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink);
+}
+
+.dialog-backdrop .dialog .qselect-how input,
+.dialog-backdrop .dialog .qselect-append input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.dialog-backdrop .dialog .qselect-how label,
+.dialog-backdrop .dialog label.qselect-append {
+  white-space: nowrap;
+}
+
 .plots {
   display: flex;
   flex-direction: column;

@@ -6,7 +6,8 @@ import { canOffset } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { turnedMarquee } from "../document/select.ts";
-import { parseTypedLength, px } from "./canvas-feedback.ts";
+import { formatLength, parseTypedLength, px } from "./canvas-feedback.ts";
+import { lengthOf } from "../document/edit-lengthen.ts";
 import {
   currentItems, editDesk, finishPicking, paintPreview, repaint, say, scaleOf, send, sendVerb, setPicks, snapped, syncEditCommand, type EditDesk,
 } from "./edit-command.ts";
@@ -157,6 +158,38 @@ function zoomWindowTo(d: EditDesk, a: Point, b: Point): void {
   armTool.peek()?.("select");
 }
 
+/**
+ * LENGTHEN: with nothing typed a click reports the length, as AutoCAD's first pick does; with a
+ * Change (Delta, below 0 shortens), a Percent or a Total, the end nearest the click moves.
+ */
+function lengthenClick(d: EditDesk, shape: Shape, point: Point): void {
+  const scale = scaleOf(d.sheet);
+  const length = lengthOf(shape.geom);
+  if (length === null) {
+    say(shape.geom.kind === "polyline" || shape.geom.kind === "rectangle" || shape.geom.kind === "circle" ? "Lengthen leaves closed Shapes alone" : "Click a Line, an open Polyline or an Arc", "error");
+    return;
+  }
+  const mode = modeOf("lengthen") === "percent" ? "percent" : modeOf("lengthen") === "total" ? "total" : "delta";
+  const raw = rawArg(mode === "delta" ? "change" : mode).trim();
+  const words = (paperIn: number): string => formatLength(paperIn, scale);
+  if (raw === "") {
+    say(`Length ${words(length)}`);
+    return;
+  }
+  let value: number | null;
+  if (mode === "percent") value = Number(raw.replace(/%$/, ""));
+  else {
+    const minus = raw.startsWith("-");
+    const size = parseTypedLength(minus ? raw.slice(1) : raw, scale);
+    value = size === null ? null : minus ? -size : size;
+  }
+  if (value === null || !Number.isFinite(value) || (mode !== "delta" && !(value > 0))) {
+    say(mode === "percent" ? "Type a percent above 0, like 150" : "Type a length, like 2' or -6\"", "error");
+    return;
+  }
+  sendVerb({ verb: "lengthen", shapeId: shape.id, point, mode, value }, "Lengthened", false);
+}
+
 /** Fillet and Chamfer take two Lines, or two sides of one Polyline or Rectangle; Fillet takes Arcs and Circles too. */
 const CORNER_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle"]);
 const FILLET_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle", "arc", "circle"]);
@@ -229,6 +262,25 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     }
     s.shapes = [shape.id];
     repaint();
+    return;
+  }
+  if (tool === "matchprop") {
+    // The first click is the source; every click after it takes the source's properties.
+    const source = s.shapes[0];
+    if (!source || !d.sheet.shapes.some((one) => one.id === source)) {
+      s.shapes = [shape.id];
+      repaint();
+      return;
+    }
+    if (shape.id === source) return;
+    sendVerb({ verb: "matchProps", shapeId: shape.id, sourceId: source }, "Matched properties", false);
+    const next = editSession();
+    if (next) next.shapes = [source];
+    repaint();
+    return;
+  }
+  if (tool === "lengthen") {
+    lengthenClick(d, shape, point);
     return;
   }
   if (tool === "extend") sendVerb({ verb: "extend", shapeId: shape.id, point }, "Extended", false);

@@ -6,6 +6,8 @@ import type { Sheet } from "./sheet.ts";
 import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
 import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
 import { extendShapeOn } from "./edit-extend.ts";
+import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
+import { matchPropsOn } from "./edit-matchprop.ts";
 import { stretchPicks } from "./edit-stretch.ts";
 import { explodeShapesOn, joinShapesOn } from "./edit-path.ts";
 import { picksOn, pickItemsOf, refuseLockedPicks, requirePicks, requireShape, type EditPicks } from "./edit-shared.ts";
@@ -45,6 +47,10 @@ export type EditVerb =
   | { readonly verb: "match"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point] }
   | { readonly verb: "arrange"; readonly items: readonly PickItem[]; readonly to: ArrangeTo }
   | { readonly verb: "extend"; readonly shapeId: string; readonly point: Point }
+  /** AutoCAD's LENGTHEN at the end nearest `point` (edit-lengthen.ts). */
+  | { readonly verb: "lengthen"; readonly shapeId: string; readonly point: Point; readonly mode: LengthenMode; readonly value: number }
+  /** AutoCAD's MATCHPROP: `shapeId` takes the Layer, outline and Fill of `sourceId` (edit-matchprop.ts). */
+  | { readonly verb: "matchProps"; readonly shapeId: string; readonly sourceId: string }
   | { readonly verb: "join"; readonly items: readonly PickItem[] }
   | { readonly verb: "explode"; readonly items: readonly PickItem[] }
   | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode }
@@ -59,7 +65,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", extend: "extend", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
+  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -96,6 +102,12 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [shape], devices: [] }, verb);
     if (edit.verb === "extend") {
       return sheetOnly(ctx, extendShapeOn(ctx.sheet, edit), [shape]);
+    }
+    if (edit.verb === "lengthen") {
+      return sheetOnly(ctx, lengthenShapeOn(ctx.sheet, edit), [shape]);
+    }
+    if (edit.verb === "matchProps") {
+      return sheetOnly(ctx, matchPropsOn(ctx.sheet, edit), [shape]);
     }
     const done = edit.verb === "break" ? breakShapeOn(ctx.sheet, edit) : divideShapeOn(ctx.sheet, edit);
     return sheetOnly(ctx, done.sheet, done.made);
