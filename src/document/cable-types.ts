@@ -49,7 +49,7 @@ const EDC_CABLES: readonly Seed[] = [
   ["C1", "18AWG – 6C", "Low Voltage Power, Discrete Wiring", "Remee", "725228S"],
   ["D1", "18AWG – 4C", "Low Voltage Power, Discrete Wiring", "Remee", "725184"],
   ["D2", "22AWG – 8C", "Low Voltage Power, Discrete Wiring", "Belden", "6506UE"],
-  ["D3", "18AWG – 4C, Shielded", "Alarm Bus (Keypad, Expander)", "", ""],
+  ["D3", "18AWG – 4C, Shielded", "Alarm Bus (Keypad, Expander, Siren Strobe)", "", ""],
   // Intrusion detectors (motion, glass break): 12 V power pair and the zone loop pair in one jacket.
   ["D4", "22AWG – 4C", "Alarm Detector (Power and Zone)", "", ""],
   ["E1", "22AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6500FE"],

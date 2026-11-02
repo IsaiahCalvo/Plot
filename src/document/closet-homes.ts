@@ -186,6 +186,7 @@ const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {
   network: "network",
   lens: "lens",
   clock: "clock",
+  alarm: "intrusion",
 };
 
 /** What a Device's Category reads as. Null for things no cable runs to (furniture). */
@@ -196,6 +197,7 @@ function systemFromWords(words: string): RiserSystem | null {
   if (/intercom|call station|aor/.test(text)) return "intercom";
   if (/\blens\b|lockdown|strobe|\bldb\b|\bats\b/.test(text)) return "lens";
   if (/clock/.test(text)) return "clock";
+  if (/intrusion|burglar|alarm panel|alarm expander|siren/.test(text)) return "intrusion";
   if (/speaker|paging|page|horn|siren|amplifier|bogen/.test(text)) return "paging";
   if (/door|reader|contact|motion|button|rex|lock|acp|access|panel|keypad|alarm/.test(text)) return "access";
   if (/switch|wap|wi-?fi|access point|data|network|outlet|rack/.test(text)) return "network";
@@ -226,12 +228,13 @@ export function isHeadEnd(host: Pick<HomeHost, "stencil">, device: Device): bool
 }
 
 /** School-system gear that sits in the closet: the LENS head end and its expansions, the paging amplifier and adapter, the master clock. */
-export type SystemHead = "lens" | "amp" | "pa" | "mc";
+/** bp and be: the Verkada alarm panel and its expanders (Davion, 2026-11-02). */
+export type SystemHead = "lens" | "amp" | "pa" | "mc" | "bp" | "be";
 
 const HEAD_BLOCKS: Readonly<Record<string, SystemHead>> = {
-  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc",
+  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc", "block-bp": "bp", "block-be": "be",
 };
-const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc" };
+const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc", BP: "bp", BE: "be" };
 
 /** Which school-system head end a Device is, by its Block, else its tag prefix; null for field Devices. */
 export function systemHead(host: Pick<HomeHost, "stencil">, device: Device): SystemHead | null {

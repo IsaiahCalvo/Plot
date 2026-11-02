@@ -73,8 +73,12 @@ export function placeArt(artId: string, a: SceneArt, same: boolean, tag = "camer
   }));
 }
 
-/** Where a part joins the one it hangs from: a pole mount's arm face, an arm's thread, a cap's camera seat. */
-const JOINS = ["arm", "thread", "camera"] as const;
+/**
+ * Where a part joins the one it hangs from: a cap's or bracket's camera seat,
+ * a pole mount's arm face, an arm's thread. The camera seat comes first: an
+ * L-bracket (ACC-MNT-LBRAC-1) has both, and its dome hangs under the plate.
+ */
+const JOINS = ["camera", "arm", "thread"] as const;
 
 /**
  * Swapped parts as one mounting stack at their real sizes (TypicalSpec.sceneStack):

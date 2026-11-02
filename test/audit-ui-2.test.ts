@@ -34,10 +34,11 @@ describe("plan notes over an aerial photo", () => {
       viewport: { underlay: { source: { kind }, placement: { xIn: 0, yIn: 1, widthIn: 30, heightIn: 20 } } },
     }) as unknown as Sheet;
 
-  it("print on a white backing when the frame sits over a photo, and stay clear on a plan PDF or clear paper", () => {
+  it("print on a white backing when the frame sits over a photo or a plan, and stay clear on clear paper", () => {
     const view = { x: 0.5, y: 0.4 };
     expect(notesNeedBacking(sheetWith("image", 0.66), view, true)).toBe(true);
-    expect(notesNeedBacking(sheetWith("pdf", 0.66), view, true)).toBe(false);
+    // Davion gap 9: a plan run edge to edge under the notes masks too.
+    expect(notesNeedBacking(sheetWith("pdf", 0.66), view, true)).toBe(true);
     expect(notesNeedBacking(sheetWith("image", 0.66), view, false)).toBe(false);
     expect(notesNeedBacking(sheetWith("image", 30), view, true)).toBe(false);
   });

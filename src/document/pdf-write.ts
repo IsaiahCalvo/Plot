@@ -221,7 +221,7 @@ export class PdfPageBuilder {
     return this;
   }
 
-  rectIn(xIn: number, yIn: number, wIn: number, hIn: number, mode: "s" | "f" | "b"): this {
+  rectIn(xIn: number, yIn: number, wIn: number, hIn: number, mode: "s" | "f" | "b" | "W n"): this {
     const a = pageToPdf(xIn, yIn + hIn);
     this.chunks.push(`${n(a.x)} ${n(a.y)} ${n(wIn * PT_PER_IN)} ${n(hIn * PT_PER_IN)} re ${mode}`);
     return this;

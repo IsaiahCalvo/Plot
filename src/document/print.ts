@@ -5,6 +5,7 @@ import { BAND_FILL } from "./set-schedules/layout.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
+import { shownPlacement } from "./underlay-clip.ts";
 import {
   drawingNumber,
   titleBlockScaleLabel,
@@ -235,6 +236,13 @@ function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: numb
   page.save().fillAlpha(alpha).fillRgb("#ffffff").rectIn(box.x, box.y, box.w, box.h, "f").restore();
 }
 
+/** The overlap of two boxes; a zero-size box when they miss each other. */
+function intersectRect(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  return { x, y, w: Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x), h: Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y) };
+}
+
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
   // An empty Viewport prints blank paper: the word "Viewport" is a screen hint only.
@@ -248,9 +256,13 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
   const yIn = view.y + place.yIn;
   const display = underlayDisplayOf(underlay);
   const box = { x: xIn, y: yIn, w: place.widthIn, h: place.heightIn };
+  // Crop plan (underlay-clip.ts): only the part inside the boundary prints, as the desk shows it.
+  const shown = shownPlacement(underlay);
+  const cut = { x: view.x + shown.xIn, y: view.y + shown.yIn, w: shown.widthIn, h: shown.heightIn };
+  const seen = underlay.clip ? intersectRect(view, cut) : view;
   if (underlay.source.kind === "pdf" && pdfSource) {
-    const use = drawPdfUnderlay(page, pdfSource, view, box, display);
-    washUnderlay(page, box, display);
+    const use = drawPdfUnderlay(page, pdfSource, seen, box, display);
+    washUnderlay(page, underlay.clip ? cut : box, display);
     return use;
   }
   if (underlay.source.kind === "image") {
@@ -258,6 +270,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
       const raw = decodeUnderlayBytes(underlay.source.bytesBase64);
       const image = imageFromBytes({ mimeType: underlay.source.mimeType, bytes: raw });
       if (image) {
+        if (underlay.clip) page.save().rectIn(cut.x, cut.y, cut.w, cut.h, "W n");
         page.imageIn({
           xIn,
           yIn,
@@ -269,7 +282,8 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           filter: image.filter,
           ...(display.tone === "faded" ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });
-        washUnderlay(page, box, display);
+        if (underlay.clip) page.restore();
+        washUnderlay(page, underlay.clip ? cut : box, display);
         return null;
       }
     } catch {

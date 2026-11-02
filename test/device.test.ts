@@ -99,6 +99,14 @@ describe("default Stencil", () => {
       "MC",
       "RPT",
       "CB",
+      // The Verkada intrusion alarm (Davion, 2026-11-02).
+      "BP",
+      "BE",
+      "KP",
+      "MS",
+      "SS",
+      "DPC",
+      "WH",
     ]);
   });
 
@@ -106,8 +114,8 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Galaxy" });
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
-    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP"]);
-    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Data outlets", "Furniture", "Paging", "LENS", "Clocks"]);
+    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP"]);
+    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Data outlets", "Furniture", "Paging", "LENS", "Clocks", "Intrusion"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);
     }

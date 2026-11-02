@@ -142,6 +142,8 @@ function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null 
   return null;
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
+import { notesNeedBacking } from "../document/print-notes.ts";
+import { underlayPrints } from "../document/trace.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { disarmFields } from "./title-block-fields.ts";
@@ -157,7 +159,7 @@ import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
-import { bindUnderlayFiles, syncUnderlayDisplay } from "./desk-underlay.ts";
+import { bindUnderlayFiles, syncUnderlayDisplay, underlayHostClip } from "./desk-underlay.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export type DeskCamera = {
@@ -602,7 +604,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
-              <div class="underlay-host" data-underlay-host="true"></div>
+              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -672,6 +674,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
                     words: (text) => noteText(input.document, text, sheet),
+                    backing: notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)),
                   })
                 : "",
             )}</div>

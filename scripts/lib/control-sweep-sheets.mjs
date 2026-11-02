@@ -64,7 +64,7 @@ export const SHEET_SURFACES = [
   }),
 ];
 
-const SCHEDULES = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "termination", "cableTypes"];
+const SCHEDULES = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "enclosure", "board", "termination", "cableTypes"];
 
 export const openSchedule = async (page, kind) => {
   await page.click('[data-left-panel="schedules"]');

@@ -12,6 +12,7 @@ import {
   type Sheet,
 } from "../document/model.ts";
 import { NOTES_LAYOUT } from "../document/notes-layout.ts";
+import { notesBackingBox } from "../document/print-notes.ts";
 import { bindNotesDrag, notesHandlesHtml } from "./notes-handles.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import type { NoteRefHost } from "../document/note-refs.ts";
@@ -159,6 +160,8 @@ export function renderNotesFrameHtml(input: {
   hidden?: boolean;
   /** A note's words as they print: its live references read now (note-refs.ts). */
   words?: (text: string) => string;
+  /** The plan prints under the frame, so the words sit on white, as on paper (notesNeedBacking). */
+  backing?: boolean;
 }): string {
   if (input.hidden) {
     return "";
@@ -184,9 +187,14 @@ export function renderNotesFrameHtml(input: {
   // One layout for screen and paper (notes-layout.ts): draw.css reads these sizes, in paper inches.
   const vars = `--nt-size:${L.textIn}in;--nt-line:${L.lineIn}in;--nt-head:${L.headPitchIn - L.lineIn}in;--nt-num:${L.numberIndentIn}in;--nt-text:${L.textIndentIn - L.numberIndentIn}in;--nt-pad:${L.padIn}in`;
   const picked = selectedId !== null && input.frame.notes.some((note) => note.id === selectedId);
+  const box = input.backing ? notesBackingBox(input.frame, input.words) : null;
+  const px = input.pxPerIn;
+  const backing = box
+    ? `<div class="notes-backing" data-notes-backing aria-hidden="true" style="left:${(box.xIn - input.frame.xIn) * px}px;top:${(box.yIn - input.frame.yIn) * px}px;width:${box.widthIn * px}px;height:${box.heightIn * px}px"></div>`
+    : "";
   return `
     <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""} ${picked ? "is-picked" : ""}" data-notes-frame data-kit-box data-notes-move style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px;${vars}">
-      <p class="notes-heading">${NOTES_HEADING}</p>
+      ${backing}<p class="notes-heading">${NOTES_HEADING}</p>
       <ol class="notes-list">${items}</ol>
       ${notesHandlesHtml()}
     </div>`;

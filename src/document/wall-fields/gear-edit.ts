@@ -37,7 +37,7 @@ export function swapped(item: GearItem, pick: ModelPick): GearItem | null {
   const { art: _art, ...rest } = item;
   const units = item.units !== undefined ? pick.units ?? item.units : undefined;
   const size = units !== undefined ? { ...item.size, h: units * 1.75 } : { ...item.size, w: pick.widthIn ?? item.size.w, h: pick.heightIn ?? item.size.h };
-  return { ...rest, id: `typed:${part}`, maker: pick.maker?.trim() ?? "", description: pick.description?.trim() || item.label, partNumber: part, size, ...(units !== undefined ? { units } : {}) };
+  return { ...rest, id: `typed:${part}`, maker: pick.maker?.trim() ?? "", description: pick.description?.trim() || item.label, partNumber: part, size, ...(units !== undefined ? { units } : {}), ...(pick.amps !== undefined ? { amps: pick.amps } : {}) };
 }
 
 /** One of Plot's boxes with its changes; null when he hid it. */

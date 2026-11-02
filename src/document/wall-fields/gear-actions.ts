@@ -64,7 +64,8 @@ export function checkTyped(item: GearItem, typed: TypedModel): TypedModel {
   if (maker.length > TYPED_LIMITS.maker) throw new GearError(`Keep the maker to ${TYPED_LIMITS.maker} characters or fewer.`);
   const description = typed.description?.trim() ?? "";
   if (description.length > TYPED_LIMITS.description) throw new GearError(`Keep the description to ${TYPED_LIMITS.description} characters or fewer.`);
-  const out: { -readonly [K in keyof TypedModel]: TypedModel[K] } = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}) };
+  if (typed.amps !== undefined && (!Number.isFinite(typed.amps) || typed.amps < 0 || typed.amps > TYPED_LIMITS.maxAmps)) throw new GearError(`Give its draw from 0 to ${TYPED_LIMITS.maxAmps} A.`);
+  const out: { -readonly [K in keyof TypedModel]: TypedModel[K] } = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}), ...(typed.amps !== undefined ? { amps: typed.amps } : {}) };
   if (inRackUnits(item)) {
     if (typed.widthIn !== undefined || typed.heightIn !== undefined) throw new GearError(`${boxName(item)} sits in the rack, so give its size in rack units, not inches.`);
     if (typed.units !== undefined) {
@@ -95,7 +96,7 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
     const base = { ...item, size: item.plot?.size ?? item.size, ...(item.plot?.units !== undefined ? { units: item.plot.units } : {}) };
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
-    if (known && known.kind === item.kind && !pick.maker && !pick.description && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
+    if (known && known.kind === item.kind && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
     const now = item.hand?.includes("model") ? item.typed : undefined;
     if (now && JSON.stringify(now) === JSON.stringify(pick)) return [];
     return [set(gear.closet.key, item.key, "model", pick, by)];

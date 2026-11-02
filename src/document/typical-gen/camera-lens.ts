@@ -58,6 +58,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // Axis F1035-E: fisheye sensor unit; the image circle's size is not published. Left blank.
   // Verkada: verkada.com camera pages, lens angle before LDC.
   "Verkada CD43": fixed(101, 2688),
+  // CD43-E datasheet p.2: the CD43's lens and sensor, 101° across, 2688 x 1944.
+  "Verkada CD43-E": fixed(101, 2688),
   "Verkada CD63-E": zoom(109, 49, 3840),
   "Verkada CM42": fixed(95, 2592),
   "Verkada CM42-S": fixed(99, 2592),

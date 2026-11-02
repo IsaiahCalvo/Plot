@@ -1,0 +1,141 @@
+import type { PartSpec, Terminal } from "../types.ts";
+
+/**
+ * Verkada wired intrusion alarm parts (Davion rebuild, 2026-11-02). Terminal
+ * words, sizes, ratings and pages: docs/reference/products/verkada-alarms.md.
+ * - BP52 install guide V1.4 pp. 5-7, 15-16, 18, 20-22; BP52 datasheet p. 3.
+ * - BE32 install guide pp. 4, 6-9, 13; BE32 datasheet p. 3.
+ * - BK22 install guide pp. 6, 8-9; BK22 datasheet p. 3.
+ * - BR11 instructions pp. 1-2. BZ32 install guide pp. 5, 7, 12.
+ * Every zone is Zn, COM, + and − (12 VDC aux); every RS-485 port +, −, A, B
+ * (36 VDC on the panel's and the expander's outputs).
+ */
+
+/** Verkada ships 1 kΩ end-of-line resistors with the BP52 (32) and the BE32 (8); guide p. 15: 1 kΩ to 4.7 kΩ single EOL. */
+export const EOL_OHMS = 1000;
+
+/** One zone's four screws, as the board prints them: "Z5", "COM", "+", "−". */
+export function zoneTerminals(n: number, first = false): Terminal[] {
+  const loop = `Zone ${n}`;
+  return [
+    { name: `Z${n}`, text: `Z${n}`, role: "signal", zone: { loop, end: "hi", eolOhms: EOL_OHMS }, ...(first ? {} : { blockStart: true }) },
+    { name: `Z${n} COM`, text: "COM", role: "signal", zone: { loop, end: "lo", eolOhms: EOL_OHMS } },
+    { name: `Z${n} +`, text: "+", role: "source+" },
+    { name: `Z${n} -`, text: "−", role: "source-" },
+  ];
+}
+
+/** An RS-485 port's four screws: + and − carry 36 VDC out (or in, on a device), A and B the bus. */
+export function rs485(prefix: string, strip: string, out: boolean, first = false): Terminal[] {
+  return [
+    { name: `${prefix} +`, text: "+", strip, role: out ? "source+" : "power+", ...(first ? {} : { blockStart: true }) },
+    { name: `${prefix} -`, text: "−", role: out ? "source-" : "power-" },
+    { name: `${prefix} A`, text: "A", role: "signal" },
+    { name: `${prefix} B`, text: "B", role: "signal" },
+  ];
+}
+
+const pick = (part: PartSpec, names: readonly string[]): PartSpec => ({ ...part, terminals: part.terminals.filter((t) => names.includes(t.name)) });
+
+/** BP52 32-zone alarm panel: 21.93 x 12.72 x 4.58 in, 100-240 VAC, 175 W (guide p. 6). */
+export const BP52: PartSpec = {
+  id: "BP", kind: "other", label: "Alarm Panel", nameLines: ["Alarm Panel, 32 Zones", "(Verkada BP52-HW-NA)"],
+  keyText: "Verkada, 32-Zone Alarm Panel with Enclosure, BP52-HW-NA", productId: "Verkada BP52",
+  // Its own enclosure, hung on its wall mount plate (guide p. 9): the back box spec fact.
+  mountRole: "box",
+  size: { w: 12.72, h: 21.93, d: 4.58 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
+  terminals: [
+    { name: "WAN", text: "WAN (RJ45)", jack: "rj45", role: "data" },
+    { name: "AC", text: "AC Power Input", jack: "cord", role: "mains" },
+    // Zones before the RS-485 ports, so the fire alarm's E2 (Type I1) leaves left of the expander bus and does not cross it.
+    ...zoneTerminals(1), ...zoneTerminals(2),
+    ...rs485("RS485-1", "RS-485 1", true), ...rs485("RS485-2", "RS-485 2", true), ...rs485("RS485-3", "RS-485 3", true), ...rs485("RS485-4", "RS-485 4", true),
+  ],
+};
+export const bp52With = (names: readonly string[], remote = false): PartSpec =>
+  remote ? { ...pick(BP52, names), role: "remote", keyed: false, label: "Alarm Panel", nameLines: ["Alarm Panel", "(Verkada BP52, in the closet)"] } : pick(BP52, names);
+
+/** No `within`: the AV views draw nothing inside a part (a nested part put NaN in the drawing). ACC-VBX-200WH: slides into the BP52's battery slot and clicks home; no wires (guide p. 21). Size not published. */
+export const VBX_BATTERY: PartSpec = {
+  id: "BAT", kind: "mountKit", label: "Backup Battery", nameLines: ["Backup Battery", "(Slides into the BP52)"], keyText: "Verkada, 200 Wh Backup Battery (in the panel), ACC-VBX-200WH", productId: "Verkada ACC-VBX-200WH",
+  size: { w: 4, h: 3, d: 2 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
+};
+
+/** ACC-CEL-LTE-2: mounts in the BP52's door on magnets and a security screw, on Verkada's USB cable (guide p. 20). Size not published. */
+export const LTE_2: PartSpec = {
+  id: "LTE", kind: "mountKit", label: "Cellular Communicator", nameLines: ["Cellular Communicator", "(In the BP52 Door, USB)"], keyText: "Verkada, Cellular Backup Communicator (in the panel door), ACC-CEL-LTE-2", productId: "Verkada ACC-CEL-LTE-2",
+  size: { w: 4, h: 3, d: 1 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
+};
+
+/** BE32 8-zone expander: 6.04 x 6.04 x 1.98 in, 10-36 VDC from the RS-485 input, 45 W max (guide p. 6): 1250 mA at 36 V. */
+export const BE32: PartSpec = {
+  id: "BE", kind: "other", label: "Alarm Expander", nameLines: ["Alarm Expander, 8 Zones", "(Verkada BE32-HW)"],
+  keyText: "Verkada, 8-Zone Alarm Expander, BE32-HW", productId: "Verkada BE32", drawMa: 1250,
+  // Its mount plate goes on the wall, a 4 in square box, or a single or double gang box (guide p. 5).
+  mountRole: "box",
+  size: { w: 6.04, h: 6.04, d: 1.98 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both", dimension: true,
+  terminals: [...rs485("IN", "RS-485 IN", false, true), ...rs485("OUT", "RS-485 OUT", true), ...zoneTerminals(1), ...zoneTerminals(2)],
+};
+export const be32With = (names: readonly string[], remote = false): PartSpec =>
+  remote ? { ...pick(BE32, names), role: "remote", keyed: false, nameLines: ["Alarm Expander (or Panel)", "(Verkada BE32 or BP52 Zone)"] } : pick(BE32, names);
+
+/** BK22 touchscreen keypad: 7.2 x 5.3 x 1.1 in, landscape only; 11.8 W on RS-485, 0.33 A at 36 V (guide pp. 6, 9). */
+export const BK22: PartSpec = {
+  id: "KP", kind: "other", label: "Keypad", nameLines: ["Touchscreen Keypad", "(Verkada BK22-HW)"],
+  keyText: "Verkada, 7 in Touchscreen Alarm Keypad, BK22-HW", productId: "Verkada BK22", drawMa: 330,
+  // Wall, 4 in square box, or single or double gang box (guide p. 5).
+  mountRole: "box",
+  size: { w: 7.2, h: 5.3, d: 1.1 }, mount: { heightIn: 44, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
+  terminals: rs485("RS485", "RS485", false, true),
+};
+
+/** BR11 wired PIR: 3.70 x 1.97 x 1.65 in (94 x 50 x 42 mm), 8-16 VDC, 15 mA at 12 V; alarm relay opens on alarm (pp. 1-2). */
+export const BR11: PartSpec = {
+  id: "MS", kind: "rex", label: "Motion Sensor", nameLines: ["Motion Sensor", "(Verkada BR11)"],
+  keyText: "Verkada, Wired PIR Motion Sensor, Surface Mount, BR11", productId: "Verkada BR11", drawMa: 15,
+  size: { w: 1.97, h: 3.7, d: 1.65 }, mount: { heightIn: 90.5, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  terminals: [
+    { name: "ALARM 1", text: "ALARM", role: "relayC", contact: "Alarm" },
+    { name: "ALARM 2", text: "ALARM", role: "relayNC", contact: "Alarm" },
+    { name: "-", text: "POWER (−)", role: "power-", blockStart: true },
+    { name: "+", text: "POWER (+)", role: "power+" },
+  ],
+  internals: [{ kind: "contactNC", terminals: ["ALARM 1", "ALARM 2"], caption: "Alarm" }],
+};
+
+/** BZ32 siren strobe: 7.7 in round, 1.9 in deep; 10-36 VDC, 12 W max, 0.58 A at 36 V (guide p. 5); smart wired on RS-485 (p. 12). */
+export const BZ32: PartSpec = {
+  id: "SS", kind: "siren", label: "Siren Strobe", nameLines: ["Siren Strobe", "(Verkada BZ32)"],
+  keyText: "Verkada, Siren Strobe, 105 dB, Surface Mount, BZ32", productId: "Verkada BZ32", drawMa: 580,
+  size: { w: 7.7, h: 7.7, d: 1.9 }, mount: { heightIn: 96, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  terminals: rs485("RS485", "RS485", false, true),
+};
+
+/** GRI 4460A: surface aluminum switch set, closed loop (closed while the magnet is beside it), 1.5 x 5/8 in, 18 in leads. */
+export const GRI_4460A: PartSpec = {
+  id: "DPC", kind: "doorContact", label: "Door Contact", nameLines: ["Door Position Contact", "(GRI 4460A)"],
+  keyText: "GRI, Door Position Contact, Surface Mount, Aluminum, Closed Loop, 4460A", productId: "GRI 4460A",
+  size: { w: 1.5, h: 0.625, d: 0.43 }, mount: { heightIn: 84.5, ref: "floor" }, slot: "wall", face: "both",
+  boxNote: "Door closed",
+  terminals: [
+    { name: "A", text: "Lead", kind: "plain", role: "relayC", contact: "Door" },
+    { name: "B", text: "Lead", kind: "plain", role: "relayNC", contact: "Door" },
+  ],
+  internals: [{ kind: "contactNC", terminals: ["A", "B"] }],
+};
+
+/** The fire alarm panel's common alarm relay, a dry contact by the fire alarm contractor (EDC's EDC-FPI line). */
+export const FACP: PartSpec = {
+  id: "FACP", kind: "other", label: "Fire Alarm Control Panel", nameLines: ["Fire Alarm Control Panel", "Common Alarm Relay"],
+  productId: "Fire alarm control panel", byOthers: true, role: "remote", keyed: false,
+  size: { w: 14, h: 18, d: 4 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
+  terminals: [
+    { name: "C", text: "ALARM C", role: "relayC", contact: "Alarm" },
+    { name: "NO", text: "ALARM NO", role: "relayNO", contact: "Alarm", blockStart: true },
+  ],
+};
+
+export const RECEPTACLE: PartSpec = {
+  id: "REC", kind: "other", label: "Duplex Receptacle", keyText: "Duplex Receptacle, 120 VAC, Unswitched, Dedicated Circuit", productId: "Duplex receptacle", byOthers: true,
+  size: { w: 2.75, h: 4.5, d: 0.5 }, mount: { heightIn: 18, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
+};

@@ -1,3 +1,4 @@
+import { installCropPlan } from "./crop-plan.ts";
 import type { AlignTo } from "../document/edit-arrange.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool } from "../shell/contracts.ts";
@@ -212,6 +213,7 @@ export function bindEditKeys(): void {
   installSelectPrevious();
   installQuickSelect();
   installOverkill();
+  installCropPlan();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("click", onClick, true);

@@ -35,6 +35,7 @@ export function arcPath(cx: number, cy: number, r: number, from: number, to: num
 /** Stroke letters in a box 0.6 wide and 1 tall, y down. */
 const GLYPHS: Readonly<Record<string, string>> = {
   A: "M0 1 L0.3 0 L0.6 1 M0.1 0.66 H0.5",
+  B: "M0 0 V1 M0 0 H0.32 A0.22 0.25 0 0 1 0.32 0.5 H0 M0.32 0.5 A0.26 0.25 0 0 1 0.32 1 H0",
   C: "M0.53 0.12 A0.32 0.5 0 1 0 0.53 0.88",
   D: "M0 0 H0.2 A0.4 0.5 0 0 1 0.2 1 H0 Z",
   E: "M0.58 0 H0 V1 H0.58 M0 0.5 H0.45",

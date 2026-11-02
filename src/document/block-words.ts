@@ -42,6 +42,10 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   gateway: "Gateway",
   airSensor: "Air sensor",
   dataOutlet: "Data outlet",
+  alarmPanel: "Alarm panel",
+  siren: "Siren strobe",
+  alarmContact: "Alarm door contact",
+  alarmMotion: "Alarm motion sensor",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
@@ -59,6 +63,11 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   "CP-2": "Two-sided IP clock",
   CPD: "Two-sided IP clock",
   CB: "Clock converter box",
+  // Intrusion: the panel and its expander share one figure.
+  BP: "Alarm panel",
+  BE: "Alarm expander",
+  KP: "Alarm keypad",
+  WH: "Wireless alarm hub",
 };
 
 /**

@@ -6,6 +6,8 @@ import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, ty
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
+import { parseUnderlayClip, withUnderlayClip, type UnderlayClip } from "./underlay-clip.ts";
+import { sameUnderlaySize } from "./underlay-carry.ts";
 import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
 import type { PolylineFill } from "./shapes.ts";
 import type { FillStyle } from "./fill-style.ts";
@@ -591,6 +593,10 @@ export type PlotAction =
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
   /** Trace (trace.ts): the building's axis, and whether the photo prints. */
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
+  /** Crop plan (underlay-clip.ts): show only this part of the page, in the page's units from its top left. */
+  | { readonly type: "setUnderlayClip"; readonly sheetId: string; readonly clip: UnderlayClip }
+  /** Remove crop: the whole page shows again. */
+  | { readonly type: "clearUnderlayClip"; readonly sheetId: string }
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   /** Canvas points (6.29 pt on 11x17 is 13.72): text-size.ts. */
   | { readonly type: "setTextSize"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly sizePt: number }
@@ -1039,10 +1045,14 @@ function placeUnderlayOn(input: {
   now?: Date;
 }): PlotDocument {
   const current = requireSheet(input.document, input.sheetId);
+  // Placing the plan again keeps its crop when the page is the same size (a revised sheet of the set).
+  const old = current.viewport.underlay;
+  const keepClip = !input.source.clip && old?.clip && sameUnderlaySize(old.source, { width: input.source.sourceWidth, height: input.source.sourceHeight }) ? { clip: old.clip } : {};
   let underlay: Underlay;
   try {
     underlay = buildUnderlay({
       ...input.source,
+      ...keepClip,
       viewport: viewportBoxInches(current),
     });
   } catch (error) {
@@ -2425,6 +2435,21 @@ function applyActionCore(input: {
       const underlay = withUnderlayTrace(current.viewport.underlay, action.trace);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "setUnderlayClip":
+    case "clearUnderlayClip": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was) throw new PlotDocumentError("Place a floor plan first");
+      if (isLayerLocked(current.layerStates, was.layerId)) throw new PlotDocumentError("The floor plan is locked. Unlock it to crop it.");
+      if (action.type === "clearUnderlayClip" && !was.clip) throw new PlotDocumentError("The floor plan has no crop");
+      let underlay: Underlay;
+      try {
+        underlay = withUnderlayClip(was, action.type === "setUnderlayClip" ? action.clip : null);
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't crop the floor plan");
+      }
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
     case "setTextSize": {
       const current = requireSheet(document, action.sheetId);
       return updateSheet(document, action.sheetId, wrapDrawError(() => withTextSize(current, action.shapeIds, action.sizePt)), input.now);
@@ -3414,13 +3439,16 @@ function parseUnderlay(value: unknown): Underlay | null {
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
   const display = parseUnderlayDisplay(value.display);
   const trace = parseUnderlayTrace(value.trace);
+  const source = parseUnderlaySource(value.source);
+  const clip = parseUnderlayClip(value.clip, source);
   return {
-    source: parseUnderlaySource(value.source),
+    source,
     placement: parseUnderlayPlacement(value.placement),
     pageScales,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_UNDERLAY,
     ...(display ? { display } : {}),
     ...(trace ? { trace } : {}),
+    ...(clip ? { clip } : {}),
   };
 }
 

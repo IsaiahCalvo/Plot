@@ -54,6 +54,7 @@ function typedFormHtml(row: BoxRow): string {
       ${field("partNumber", "Part number", t?.partNumber ?? "", `maxlength="${TYPED_LIMITS.part}" placeholder="5PX1500RT2U" required`)}
       ${field("description", "What it is", t?.description ?? "", `maxlength="${TYPED_LIMITS.description}" placeholder="${esc(g.label)}"`)}
       ${sizeFields}
+      <label class="ce-tf ce-tf-n"><span>Amps at 120 VAC</span><input type="number" data-ce-tf="amps" value="${t?.amps ?? ""}" min="0" max="${TYPED_LIMITS.maxAmps}" step="0.1" placeholder="${g.amps ?? ""}"></label>
     </div>
     <p class="ce-tf-say" role="alert" data-ce-tf-say></p>
     <div class="ce-tf-actions"><button type="button" class="pp-btn" data-ce-tf-cancel>Cancel</button><button type="button" class="p-btn is-primary" data-ce-tf-save>Use this part</button></div>
@@ -145,7 +146,7 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
     const value = (name: string): string => form.querySelector<HTMLInputElement>(`[data-ce-tf="${name}"]`)?.value ?? "";
     const n = (name: string): number | undefined => (form.querySelector(`[data-ce-tf="${name}"]`) ? Number(value(name).trim() === "" ? NaN : value(name)) : undefined);
     const save = (): void => {
-      const typed: TypedModel = { partNumber: value("partNumber"), maker: value("maker"), description: value("description"), ...(n("units") !== undefined ? { units: n("units") } : {}), ...(n("widthIn") !== undefined ? { widthIn: n("widthIn"), heightIn: n("heightIn") } : {}) };
+      const typed: TypedModel = { partNumber: value("partNumber"), maker: value("maker"), description: value("description"), ...(n("units") !== undefined ? { units: n("units") } : {}), ...(n("widthIn") !== undefined ? { widthIn: n("widthIn"), heightIn: n("heightIn") } : {}), ...(value("amps").trim() !== "" ? { amps: Number(value("amps")) } : {}) };
       const name = select.getAttribute("aria-label")?.replace(/^Model of /, "") ?? "the box";
       const gear = gearOf();
       if (!gear) return;

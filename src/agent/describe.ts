@@ -1,3 +1,5 @@
+import { shownPlacement } from "../document/underlay-clip.ts";
+import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -60,6 +62,11 @@ export function sheetList(document: PlotDocument) {
  * A spot on the plan's page (PDF points or image pixels from its top left) is
  * at x + px * pointIn, y + py * pointIn on the Sheet.
  */
+function shownBox(underlay: Underlay) {
+  const s = shownPlacement(underlay);
+  return { x: round(s.xIn), y: round(s.yIn), w: round(s.widthIn), h: round(s.heightIn) };
+}
+
 export function planView(sheet: Sheet) {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return null;
@@ -73,6 +80,8 @@ export function planView(sheet: Sheet) {
     pointIn: Math.round((placement.widthIn / source.width) * 1e6) / 1e6,
     drawingScale: drawingScaleForSheet(sheet),
     ...(scale ? { feetPerInch: round(1 / scale.paperInPerWorldIn / 12) } : {}),
+    // Crop plan: the part of the page that shows (page points from its top left) and where it sits on the Sheet.
+    ...(underlay.clip ? { crop: { ...underlay.clip }, shown: shownBox(underlay) } : {}),
   };
 }
 

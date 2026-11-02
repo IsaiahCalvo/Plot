@@ -22,6 +22,7 @@ import { paintSelectionBar } from "./selection-bar.ts";
 import { editSession, endEdit, modeOf, numberArg, rawArg, type EditSession } from "./edit-state.ts";
 import { lassoClick } from "./select-options.ts";
 import { armTool, cameraApi } from "../shell/contracts.ts";
+import { cropPlanTo } from "./crop-plan.ts";
 import type { PickItem } from "../document/select.ts";
 
 /**
@@ -141,6 +142,16 @@ let zoomDown: { x: number; y: number } | null = null;
  * AutoCAD's ZOOM Window: the area between the two corners fills the view. The corners are on the
  * Sheet, so a wheel turn between them still zooms to what he framed.
  */
+/** Zoom window and Crop plan both take a window: two clicks, or one drag. */
+function isWindowTool(tool: string): boolean {
+  return tool === "zoomwindow" || tool === "cropplan";
+}
+
+function windowTo(d: EditDesk, a: Point, b: Point): void {
+  if (editSession()?.tool === "cropplan") cropPlanTo(a, b);
+  else zoomWindowTo(d, a, b);
+}
+
 function zoomWindowTo(d: EditDesk, a: Point, b: Point): void {
   const s = editSession();
   const ctm = editOverlay(d.desk, d.sheet)?.getScreenCTM();
@@ -432,9 +443,9 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     const raw = input.pointFromEvent(event);
-    if (s.tool === "zoomwindow") {
+    if (isWindowTool(s.tool)) {
       const first = s.points[0];
-      if (first) zoomWindowTo(input, first, raw);
+      if (first) windowTo(input, first, raw);
       else {
         s.points = [raw];
         s.cursor = raw;
@@ -473,7 +484,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     const s = editSession();
     if (!s) return;
     const raw = input.pointFromEvent(event);
-    if (s.tool === "zoomwindow") {
+    if (isWindowTool(s.tool)) {
       if (s.points[0]) {
         s.cursor = raw;
         paintPreview();
@@ -510,12 +521,12 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
   }, true);
   vp.addEventListener("pointerup", (event) => {
     const s = editSession();
-    if (s?.tool === "zoomwindow") {
+    if (s && isWindowTool(s.tool)) {
       // A drag is the window too: let go for the opposite corner.
       const down = zoomDown;
       zoomDown = null;
       const first = s.points[0];
-      if (first && down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > DRAG_PX) zoomWindowTo(input, first, input.pointFromEvent(event));
+      if (first && down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > DRAG_PX) windowTo(input, first, input.pointFromEvent(event));
       return;
     }
     if (s?.gripHeld && !press) {

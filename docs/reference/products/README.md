@@ -22,6 +22,7 @@ From easterndatacomm.com (home page partner list and the solutions pages):
 | VoIP phones | **Mitel** (Gold Partner), **Zoom** (Up Silver Partner) | `mitel-zoom.md` |
 | Wireless and networks | **Cisco / Meraki**, **HPE Aruba**, HPE | `cisco-meraki.md`, `hpe-aruba.md` |
 | Environmental sensors | **HALO**, Verkada sensors | `halo.md`, `verkada-video.md` |
+| Intrusion alarm | **Verkada** BP52 panel, BE32, BK22, BR11, BZ32; GRI contacts | `verkada-alarms.md` |
 | Cellular boosters | **Wilson Connectivity** | `wilson.md` |
 | Cabling | Siemon, Panduit | not researched (jacks and panels, no mounting data needed yet) |
 | Firewalls, security | Sophos, Fortinet | not researched (rack gear, not on floor plans) |
@@ -38,6 +39,7 @@ Cross-cutting: `ada-and-heights.md` (ADA 307/308/309 limits, NFPA 72 strobes, de
 |---|---|
 | verkada-access.md | 5 (3 controllers, AD34 reader, AF64), 6 intercoms |
 | verkada-video.md | 13 cameras, 4 sensors, horn, panic button |
+| verkada-alarms.md | BP52, BE32, BK22, BR11, BZ32, GRI 4460A (Types I1 to I6) |
 | i-pro.md | 7 cameras |
 | hanwha-vision.md | 1 camera |
 | brivo.md | 8 (panels, boards, readers, door station) |

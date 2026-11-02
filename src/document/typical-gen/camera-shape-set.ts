@@ -1,10 +1,11 @@
-import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
+import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, onWall, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
 import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
 import { VERKADA_AE_MOUNT_ART as AE_MNT } from "./symbols/verkada-ae-mount-art.ts";
 import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
 import { VERKADA_CB63TE_SIDE } from "./symbols/verkada-cb63-art.ts";
-import type { SymbolAsset, SymbolPrim } from "./symbols/types.ts";
+import type { PathSeg, SymbolAsset, SymbolPrim } from "./symbols/types.ts";
 import CH53 from "./symbols/products/verkada/multi-ch53.ts";
+import CY53 from "./symbols/products/verkada/dual-cy53.ts";
 import CF83 from "./symbols/products/verkada/fisheye-cf83.ts";
 import CP63 from "./symbols/products/verkada/ptz-cp63.ts";
 
@@ -12,6 +13,26 @@ import CP63 from "./symbols/products/verkada/ptz-cp63.ts";
 function ae(view: { size: [number, number]; prims: SymbolPrim[] } | undefined, h: number, d?: number): [SymbolPrim[], number, number] {
   if (!view) throw new Error("Verkada A&E stencil view missing");
   return [view.prims, d ?? (view.size[0] * h) / view.size[1], h];
+}
+
+/**
+ * A stencil view less the two full-height rules its sheet draws at the view's
+ * outer edges (the CY53-E A&E end view carries them from the drawing's frame,
+ * past the housing's bottom): each is a lone move and line, and both go.
+ */
+function dropSideRules(view: { size: [number, number]; prims: SymbolPrim[] }): { size: [number, number]; prims: SymbolPrim[] } {
+  const [w, h] = view.size;
+  const edge = (x: number) => Math.abs(x) < 0.01 || Math.abs(x - w) < 0.01;
+  const prims = view.prims.map((p) => {
+    const segs: PathSeg[] = [];
+    for (const s of p.segs) {
+      const prev = segs[segs.length - 1];
+      if (s[0] === "L" && prev?.[0] === "M" && edge(prev[1]) && Math.abs(s[1] - prev[1]) < 0.01 && Math.abs(s[2] - prev[2]) > h / 2) segs.pop();
+      else segs.push(s);
+    }
+    return { ...p, segs };
+  });
+  return { size: view.size, prims };
 }
 
 /**
@@ -29,6 +50,11 @@ const HW = "Hanwha Vision";
 export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   // Verkada (EDC Diamond Partner).
   vkCD43: dome(`${VK}: CD43 dome, Ø 6.10 in, H 4.29 in with mount plate`, 6.1, 4.29),
+  vkCD43E: dome(`${VK}: CD43-E outdoor dome, Ø 6.10 in, H 4.39 in with mount plate (CD43-E datasheet p.3)`, 6.1, 4.39),
+  // On ACC-MNT-LBRAC-1 the camera goes on without its mount plate (LBRAC-1 install guide p.5): H 4.11 in (CD43-E datasheet p.3).
+  vkCD43Ebare: dome(`${VK}: CD43-E outdoor dome without its mount plate, Ø 6.10 in, H 4.11 in (CD43-E datasheet p.3)`, 6.1, 4.11),
+  // CY53-E end on, turned onto a wall box: 5.63 in across, 4.53 in out with the box's mounting ring in place of the plate.
+  vkCY53Ewall: onWall(sideArt(`${VK}: CY53-E two-camera multisensor end view, W 5.63 in, H 4.53 in (CY53-E datasheet p.3); Verkada's A&E end view (vector, 1:2), turned onto the wall`, ...ae(dropSideRules(CY53.views.end!), 4.53, 5.63))),
   vkCD63E: dome(`${VK}: CD63-E dome, Ø 6.10 in, H 4.39 in with mount plate`, 6.1, 4.39),
   vkCM42: dome(`${VK}: CM42 mini dome, Ø 4.90 in, H 2.80 in (CM42 datasheet drawing)`, 4.9, 2.8),
   vkCF83E: sideArt(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate; Verkada's A&E side view (vector, 1:4)`, ...ae(CF83.views.side, 3.0, 6.1)),
@@ -52,7 +78,8 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkPole: poleMount("Verkada ACC-MNT-POLE-1 side view, traced from Verkada's dimension drawing (accessories catalog p.15): 195 x 79.9 mm"),
   vkRec: mountArt("Verkada ACC-MNT-REC-2 recessed mount, A&E drawing (1:2): Ø 211.9 mm trim, 93.7 mm deep", AE_MNT.rec),
   vkHRec: recessedCan(`${VK_MNT} (ACC-MNT-HREC-1)`, 10.6, 4.4, 12.8),
-  vkHPend: pendantCap(`${VK_MNT} (ACC-MNT-HPEND-1)`, 10.3, 3.6),
+  vkHPend: mountArt("Verkada ACC-MNT-HPEND-1 side view (accessories catalog p.24): Ø 262 x 53 mm, male 1.5 in NPT on top for the arm (HPEND-1 install guide p.8)", VERKADA_MOUNT_ART.hpend),
+  vkYJBox: mountArt("Verkada ACC-MNT-YJBOX-1 end view (accessories catalog p.22): 142 mm tall, 2.6 in off the wall with its stand-up, the camera face 1.8 in off the wall", VERKADA_MOUNT_ART.yjbox),
   vkSJBox: mountArt("Verkada ACC-MNT-SJBOX-1 square junction box, A&E drawing (1:1): 128 mm square, 40 mm deep, four 3/4 in NPT entries", AE_MNT.sjbox),
   vkMRec: mountArt("Verkada ACC-MNT-MREC-1 mini recessed mount, A&E drawing (1:2): Ø 149.3 mm trim, 150.3 mm with the CM42 dome, which Plot draws on its own", AE_MNT.mrec),
   vkMPend: mountArt("Verkada ACC-MNT-MPEND-1 mini pendant cap, section from Verkada's 2023 drawing: Ø 125 mm, 30 mm tall, male 1.5 in NPT neck, female 3/4 in NPT", AE_MNT.mpend),

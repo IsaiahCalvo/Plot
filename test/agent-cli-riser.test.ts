@@ -51,7 +51,7 @@ describe("plot riser", () => {
     expect((await fails("riser", "main", JOB, "IDF 7")).error).toBe('There is no closet "IDF 7". This job has: MDF, IDF 1.');
     expect((await fails("riser", "backbone", "add", JOB, "--from", "MDF", "--to", "MDF")).error).toBe("A backbone runs between two different closets");
     expect((await fails("riser", "backbone", "add", JOB, "--from", "IDF 1", "--to", "MDF", "--cables", "Z9")).error).toMatch(/Cable Z9 is not in this Project's Cable Types/);
-    expect((await fails("riser", "systems", JOB, "--hide", "fire")).error).toBe('"fire" is not a riser system. Use: access, video, intercom, paging, network, lens, clock');
+    expect((await fails("riser", "systems", JOB, "--hide", "fire")).error).toBe('"fire" is not a riser system. Use: access, video, intercom, paging, network, lens, clock, intrusion');
     expect(revision()).toBe(before);
   });
 });

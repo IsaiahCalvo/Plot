@@ -90,9 +90,15 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     if (!item.direct || !at) return;
     const cy = at.y + at.h / 2;
     out.push(roundedPath([[u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(at.x), u.x(cy)]], u.x(U.bend / 2), lw, trace));
-    const tx = forkX + (at.x - forkX) * 0.55;
+    // Two or more codes (the alarm's "(1) L3, (2) D3, (1) D4") stack one per line above the hook, the tick by the
+    // gear, so the words clear the fork line (Davion, 2026-11-02).
+    const codes = item.direct.code.split(", ");
+    const tx = codes.length > 1 ? at.x - 4 : forkX + (at.x - forkX) * 0.55;
     out.push(tick(u, tx, cy, false, trace));
-    out.push(...codeLabel(u, tx, cy, item.direct.code, "left", trace));
+    const label = codeLabel(u, tx, cy, codes[codes.length - 1]!, "left", trace);
+    out.push(...label);
+    const last = label[1];
+    if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
   });
   const hx = x + headOffset(box.stack, f);
   let right = { x: x + box.w, y: ppY };

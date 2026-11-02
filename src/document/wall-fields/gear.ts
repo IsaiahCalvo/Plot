@@ -1,7 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
-import { GEAR, type Equipment } from "./catalog.ts";
+import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
 import { endsAtTheDoor } from "../door-ends.ts";
 import { systemHead, type HomeHost } from "../closet-homes.ts";
@@ -15,6 +15,8 @@ import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
+import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
+import { intrusionPoints } from "../systems/intrusion-points.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
@@ -123,7 +125,14 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const doors: Device[] = [], cat6: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
   let fiber = false, nvr = false;
   for (const device of closet.field) {
+    // The intrusion alarm's own runs (Type I): its contacts' L3 is no access door, its D3 lands on the alarm panel.
+    const intrusion = typicalOf(host, device)?.kind === "alarm";
     for (const run of homeRunsOf(host, device)) {
+      if (intrusion && !CAT6.test(run.code)) {
+        runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
+        if (run.code === "D3") alarm.push(device);
+        continue;
+      }
       // A9's contact and REX end on the intercom at the door, never in the closet (bughunt 17).
       if (endsAtTheDoor(host, device, run.code)) continue;
       // The paging head end's own 70 V lines are its speakers' lines, which the speakers already count (bughunt 19).
@@ -172,7 +181,15 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
   const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
-  if (alarm.length > 0) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }))));
+  // The alarm panels and expanders on the plan (Type I1, I2); the panel takes this closet's RS-485 runs. A job with no
+  // panel Device still gets one BP52 for its M6 keypads' D3, as before.
+  const alarmBoxes = alarmHeads(host, closet);
+  const busLands = unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }));
+  // Each board lists what lands on it, at the zone or port the Intrusion Zone Schedule gives (systems/intrusion-points.ts).
+  const points = alarmBoxes.length ? intrusionPoints(host as never) : [];
+  const landsOn = (tag: string) => points.filter((p) => p.board === tag).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
+  alarmBoxes.forEach((box) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
+  if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
   const hidden: GearItem[] = [];
@@ -199,7 +216,25 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
+  const upsWarning = upsOverload(closet.name, net?.items ?? []);
+  if (upsWarning) warnings.push(upsWarning);
   return out;
+}
+
+/**
+ * The rack's load past its UPS's output (Davion gap 18: three 5.5 A switches,
+ * 16.5 A, on an SMT1500RM2U that gives 1440 VA, 12 A at 120 VAC). The load is
+ * the "Total on the UPS" the Rack Power table prints; a UPS Plot has no
+ * rating for (a part he typed) is not judged.
+ */
+export function upsOverload(closetName: string, items: readonly GearItem[]): string | null {
+  const ups = items.find((g) => g.kind === "ups" && !g.byOthers);
+  const rating = ups ? findGear(ups.partNumber)?.outputVa : undefined;
+  if (!ups || !rating) return null;
+  const load = items.filter((g) => g.kind !== "ups").reduce((s, g) => s + (g.amps ?? 0), 0);
+  const most = rating / 120;
+  if (load <= most) return null;
+  return `${closetName}'s rack draws ${load.toFixed(2)} A, more than its ${ups.partNumber} UPS gives (${rating} VA, ${most.toFixed(1)} A at 120 VAC). Pick a larger UPS, or move some gear off it.`;
 }
 
 /**

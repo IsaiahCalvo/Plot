@@ -39,6 +39,8 @@ export type Equipment = {
   readonly art?: string;
   /** Network drops it needs itself. */
   readonly drops?: number;
+  /** A UPS's output rating, VA, from the maker's sheet. Its load at 120 VAC stays under VA / 120 amps. */
+  readonly outputVa?: number;
 };
 
 const U = 1.75;
@@ -75,13 +77,14 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   HCM: rackItem("HCM", "cableManager", "Cable Manager", "Panduit", "2RU Horizontal Cable Manager", "NM2", 2, { art: "vendor:panduit/NM2:front" }),
   FE: rackItem("FE", "fiberEnclosure", "Fiber Enclosure", "Leviton", "Opt-X UHDX 1RU Fiber Enclosure", "5R1UD-S12", 1, { art: "vendor:leviton/5R1UD-S12:front" }),
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),
-  UPS: rackItem("UPS", "ups", "UPS", "APC", "Smart-UPS X 2000VA Rack/Tower LCD 120V", "SMX2000LVUS", 2, { amps: 16 }),
+  UPS: rackItem("UPS", "ups", "UPS", "APC", "Smart-UPS X 2000VA Rack/Tower LCD 120V", "SMX2000LVUS", 2, { amps: 16, outputVa: 1920 }),
   NVR: rackItem("NVR", "nvr", "NVR", "", "Network Video Recorder for the non-Verkada cameras (model per the camera schedule)", "", 2, { drops: 1, power: "Per model" }),
   // Swaps he can pick on a box (gear overrides, BUILD-PLAN slice 10). Plot never picks these itself. Sizes are
   // the makers' rack units; amps are left out where the rack's load, not the nameplate, is what prints (the UPS
   // row of the current table) or where the maker states none at 120 VAC.
-  UPS1500: rackItem("UPS1500", "ups", "UPS", "APC", "Smart-UPS 1500VA LCD RM 2U 120V", "SMT1500RM2U", 2),
-  UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2),
+  // Output ratings, APC data sheets: SMT1500RM2U 1440 VA / 1000 W, SMT3000RM2U 2880 VA / 2700 W, SMX2000LVUS 1920 VA / 1800 W.
+  UPS1500: rackItem("UPS1500", "ups", "UPS", "APC", "Smart-UPS 1500VA LCD RM 2U 120V", "SMT1500RM2U", 2, { outputVa: 1440 }),
+  UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2, { outputVa: 2880 }),
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };

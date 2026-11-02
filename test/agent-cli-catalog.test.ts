@@ -105,6 +105,8 @@ const ALL = [
   "setShapePin",
   // AutoCAD's SPLINE: fit points or control vertices, kept as a curve. plot act only.
   "drawSpline",
+  // Crop plan (AutoCAD XCLIP): plot sheet plan --crop and --uncrop.
+  "setUnderlayClip", "clearUnderlayClip",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
