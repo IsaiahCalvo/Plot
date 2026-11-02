@@ -270,7 +270,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const bridgeHome = stationBridgeHome(host, headHome, plan.closets);
     // A head end that feeds zones itself (V17 with a Zone field) is the speakers' amplifier box, as an AMP is (bughunt 19).
     const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
-    const direct = directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome);
+    const direct = [...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes)];
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);
@@ -402,6 +402,32 @@ function directRuns(
     } else if (family === "Y") out.push({ code, lines: ["Clock", "Converter"], here: true });
   }
   return out;
+}
+
+/**
+ * The intrusion alarm's zone and RS-485 runs (Types I3 to I6, codes D3, D4,
+ * L3) land on the alarm panel and expanders, never the patch panel (Davion,
+ * 2026-11-02). Like the LENS cabinet, the boards print in that one box, so
+ * they are not drawn again off the patch panel. A closet with no board of its
+ * own sends its runs on to the panel's closet.
+ */
+function intrusionRuns(
+  mine: readonly { readonly system: string; readonly cables: readonly CableItem[] }[],
+  heads: readonly HeadEnd[],
+  headEnd: ReadonlyMap<string, readonly HeadEnd[]>,
+  all: readonly Closet[],
+  cableTypes: RiserHost["cableTypes"],
+): DirectRun[] {
+  const boards = heads.filter((head) => head.system === "bp" || head.system === "be");
+  const cables = mine.filter((group) => group.system === "intrusion").reduce<CableItem[]>((sum, group) => addCables(sum, group.cables), []);
+  const runs = cables.map((item) => ({ code: findCableType(cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
+  if (runs.length === 0) return [];
+  const code = runs.map((run) => `(${run.count}) ${run.code}`).join(", ");
+  if (boards.length > 0) return [{ code, lines: boards.map((head) => head.name), here: true, heads: boards.map((head) => head.id) }];
+  const panelHome = [...headEnd].find(([, list]) => list.some((head) => head.system === "bp"));
+  const panel = panelHome?.[1].find((head) => head.system === "bp");
+  const away = all.find((c) => c.id === panelHome?.[0]);
+  return panel && away ? [{ code, lines: [`To ${panel.name}`, `(${away.name})`], here: false }] : [];
 }
 
 /** The closet of the paging head end (V17), where the NQ-E7030 station bridges sit; undefined with no head end. */

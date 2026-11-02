@@ -159,7 +159,7 @@ import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
-import { bindUnderlayFiles, syncUnderlayDisplay } from "./desk-underlay.ts";
+import { bindUnderlayFiles, syncUnderlayDisplay, underlayHostClip } from "./desk-underlay.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export type DeskCamera = {
@@ -604,7 +604,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
-              <div class="underlay-host" data-underlay-host="true"></div>
+              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,
                 sheet: seen,

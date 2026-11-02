@@ -116,7 +116,10 @@ function cableParts(cable: TypicalSpec["cables"][number]): string[] {
  */
 function landsOnHeadEnd(spec: TypicalSpec): boolean {
   const own = new Set(deviceParts(spec).map((part) => part.kind));
-  const head = new Set(spec.parts.filter((part) => part.role === "remote" && !own.has(part.kind)).map((part) => part.id));
+  // A remote part of the device's own kind is still a head end when it is another product: an alarm keypad
+  // or expander (I2, I3) lands on the BP52, all three "other" parts (Davion, 2026-11-02).
+  const ownProducts = new Set(deviceParts(spec).map((part) => part.productId).filter(Boolean));
+  const head = new Set(spec.parts.filter((part) => part.role === "remote" && (!own.has(part.kind) || (!!part.productId && !ownProducts.has(part.productId)))).map((part) => part.id));
   const strips = new Set(spec.parts.filter((part) => part.role === "passThrough").map((part) => part.id));
   const reached = new Set(head);
   for (const cable of spec.cables) {

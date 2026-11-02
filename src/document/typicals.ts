@@ -11,7 +11,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
  * built separately), or a pointer at another firm's drawing.
  */
 
-export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av", "network", "lens", "clock"] as const;
+export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av", "network", "lens", "clock", "alarm"] as const;
 export type TypicalKind = (typeof TYPICAL_KINDS)[number];
 
 export type TypicalKindInfo = {
@@ -39,6 +39,8 @@ export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInf
   // EDC's school systems (2026-10-02): no Schneider set uses X or Z, so the codes read as LENS and clocks only.
   lens: { label: "LENS", section: "X", sheetTitle: "LENS Lockdown Details", columns: 2, families: ["X"], titleWord: "Detail" },
   clock: { label: "Clock", section: "Z", sheetTitle: "Clock System Details", columns: 2, families: ["Z"], titleWord: "Detail" },
+  // Intrusion alarms (Davion rebuild, 2026-11-02): I reads as intrusion, and no Schneider set or cable code uses it; S is a free Section.
+  alarm: { label: "Intrusion", section: "S", sheetTitle: "Intrusion Alarm Details", columns: 2, families: ["I"], titleWord: "Detail" },
 };
 
 export type TypicalImage = {

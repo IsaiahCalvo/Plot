@@ -1,4 +1,5 @@
 import type { Underlay } from "./underlay.ts";
+import { clipUv } from "./underlay-clip.ts";
 import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { planToPaper, type PlanPoint, type PlotViewport } from "./viewports.ts";
 
@@ -41,8 +42,14 @@ function partOf(sheet: Sheet): UvRect | null {
   if (!u || !(u.placement.widthIn > 0 && u.placement.heightIn > 0)) return null;
   const box = viewportBoxInches(sheet);
   const p = u.placement;
-  const clamp = (n: number) => Math.min(1, Math.max(0, n));
-  const r = { u0: clamp(-p.xIn / p.widthIn), v0: clamp(-p.yIn / p.heightIn), u1: clamp((box.w - p.xIn) / p.widthIn), v1: clamp((box.h - p.yIn) / p.heightIn) };
+  // A cropped plan (underlay-clip.ts) shows only its boundary: the rest of the page is not part of the floor.
+  const c = clipUv(u);
+  const r = {
+    u0: Math.min(c.u1, Math.max(c.u0, -p.xIn / p.widthIn)),
+    v0: Math.min(c.v1, Math.max(c.v0, -p.yIn / p.heightIn)),
+    u1: Math.min(c.u1, Math.max(c.u0, (box.w - p.xIn) / p.widthIn)),
+    v1: Math.min(c.v1, Math.max(c.v0, (box.h - p.yIn) / p.heightIn)),
+  };
   return r.u1 - r.u0 > 1e-3 && r.v1 - r.v0 > 1e-3 ? r : null;
 }
 

@@ -3,7 +3,9 @@ import { CAMERA_N1 } from "./camera-n1.ts";
 import { RC_N2, RC_N3, RC_O1, RC_P1, RC_P3, RC_P4, RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
 import { swapDevices } from "./camera-swap.ts";
-import { EDC_POLE_PTZ_LPR, EDC_S2 } from "./camera-pole-ptz-lpr.ts";
+import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
+import { KEY_STEP, onP3Wall, P3_CORNER } from "./camera-p3-wall.ts";
+import { EDC_MOUNT_CAMERAS } from "./camera-mounts.ts";
 
 /**
  * EDC's camera typical library: the lines EDC sells (Verkada, i-PRO, Hanwha)
@@ -15,7 +17,8 @@ import { EDC_POLE_PTZ_LPR, EDC_S2 } from "./camera-pole-ptz-lpr.ts";
  * the wiring column stay Schneider's. Family letters follow Schneider's camera
  * families: N domes, O elevator and split, P fisheye and panoramic, Q bullets,
  * R multi-sensor and dual-lens; S pan-tilt-zoom. Pole runs and license-plate
- * cameras: presets/camera-pole-ptz-lpr.ts.
+ * cameras: presets/camera-pole-ptz-lpr.ts. Wall, corner and junction box
+ * mounts EDC buys for its outdoor Verkada cameras: presets/camera-mounts.ts.
  */
 
 export { swapDevices };
@@ -35,18 +38,6 @@ function onO2Pole(spec: TypicalSpec, parts: string[], move: NonNullable<TypicalS
   return { ...spec, sceneStack: { parts, box: [1.82, 1.4722, 0.2644, 0.5278] }, sceneDrop: O2_DROP, sceneMove: move, ...more };
 }
 
-/**
- * Rock Center P3 with its devices swapped, drawn as one joined stack (as S2):
- * the arm's plate on the stone wall's outer face (x 1.8125 in), the cap on
- * the arm's 1.5 in NPT end and the camera on the cap, at Verkada's sizes and
- * S2's scale. P3's white masks (54, 55, 59) would hide the new art; the patch
- * cord (99) enters the plate's back through the wall, as on S2. `box`: the
- * first part's box, its right edge on the wall face.
- */
-function onP3Wall(spec: TypicalSpec, parts: string[], move: NonNullable<TypicalSpec["sceneMove"]>, box: [number, number, number, number] = [1.0707, 1.071, 0.7418, 0.3352], more: Partial<TypicalSpec> = {}): TypicalSpec {
-  return { ...spec, sceneStack: { parts, rot: 0, box }, sceneDrop: [54, 55, 59], scenePaths: { 99: EDC_S2.scenePaths![99]! }, sceneMove: move, ...more };
-}
-
 // N: domes.
 export const EDC_N1 = swapDevices(CAMERA_N1, "N1", "Verkada Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD43", MK: "ACC-MNT-REC-2" });
 export const EDC_N2 = swapDevices(RC_N3, "N2", "Verkada Fixed Dome – Pendant", { CAM: "CD43" });
@@ -63,8 +54,6 @@ export const EDC_N4 = onP3Wall(swapDevices(RC_P3, "N4", "Verkada Outdoor Dome �
  * p.14; PEND-1 p.16). P3 keys two, so the corner mount takes a fifth key line
  * and bubble, copied from P3's own, and the notes move down one line.
  */
-const P3_CORNER: TypicalSpec = { ...RC_P3, parts: [...RC_P3.parts, { ...RC_P3.parts.find((p) => p.id === "MK2")!, id: "MK3" }] };
-const KEY_STEP = 0.1327;
 export const EDC_N5 = onP3Wall(
   swapDevices(P3_CORNER, "N5", "Verkada Outdoor Dome – Corner", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1", MK3: "ACC-MNT-CORNER-1" }),
   ["MK3", "MK2", "MK1", "CAM"],
@@ -128,4 +117,4 @@ export const EDC_R6 = onP3Wall(swapDevices(RC_P3, "R6", "Verkada CY63-E Dual-Sen
 ]);
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS];

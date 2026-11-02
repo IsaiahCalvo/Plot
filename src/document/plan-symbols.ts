@@ -35,7 +35,7 @@ export function symbolStyleOf(document: { readonly lineSymbols?: true; readonly 
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
-const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
 
 export function hasExterior(id: PlanSymbolId): boolean {
   return TWO_FILL.has(id);
@@ -69,6 +69,7 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   buttonBox: "Button box", lensPanel: "LENS cabinet", sign: "Signboard", clockIp: "IP clock", clockWired: "Wired clock", clockTwo: "Two-sided clock",
   clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
   gateway: "Gateway", airSensor: "Air quality sensor", dataOutlet: "Data outlet",
+  alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor",
 };
 
 export function symbolWords(key: SymbolKey): string {
@@ -165,7 +166,7 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   const typical = deviceTypical(document, device);
   const id = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
-  const code = (id === "equipment" || id === "switch") && /^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "";
+  const code = (id === "equipment" || id === "switch" || id === "alarmPanel") && /^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "";
   return symbolKey(id, typicalIsOutdoor(typical), code || modelOf(typical, id));
 }
 

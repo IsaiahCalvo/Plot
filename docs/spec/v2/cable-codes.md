@@ -18,8 +18,8 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
 | D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4, G5, T1 alarm), general | Schneider (SE-011) |
 | D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
-| D3 | Alarm bus (keypad, expander), shielded | 18AWG, 4 conductors, shielded | Intrusion alarm (M6 keypad) | New |
-| D4 | Alarm detector (power and zone) | 22AWG, 4 conductors | Intrusion alarm (M6 motion, glass break) | New (2026-10-02) |
+| D3 | Alarm bus (keypad, expander), shielded | 18AWG, 4 conductors, shielded | Intrusion alarm (M6 keypad; Verkada BK22 keypad, BE32 expander, BZ32 siren strobe on RS-485, Types I1 to I3, I5) | New |
+| D4 | Alarm detector (power and zone) | 22AWG, 4 conductors | Intrusion alarm (M6 motion, glass break; Verkada BR11 motion, Type I4) | New (2026-10-02) |
 | E1 | Low voltage power, discrete wiring | 22AWG, 2 conductors | Door relays, dry outputs (T1 valid), general | Schneider (SE-011) |
 | E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General, fire alarm interface (T1 FACP) | Schneider (SE-011) |
 | F1 | Low voltage power (intercom, devices) | 16AWG, 2 conductors | Intercom power, device power | Schneider (550 Madison F1) |
@@ -31,7 +31,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | LW | Composite door cable ("banana"): L5, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 14 conductors | Card reader door, Wiegand reader | New |
 | L1 | Card reader (OSDP, RS-485). Remee 725936 | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
 | L2 | Request to exit | 22AWG, 4 conductors | Access control | Schneider (SE-011) |
-| L3 | Door contact | 22AWG, 2 conductors | Access control | Schneider (SE-011) |
+| L3 | Door contact | 22AWG, 2 conductors | Access control; intrusion door contacts (GRI 4460A, Type I6) | Schneider (SE-011) |
 | L4 | Door lock | 18AWG, 2 conductors | Access control | Schneider (SE-011 had 4 conductors; Galaxy draws 2) |
 | L5 | Card reader (Wiegand) | 22AWG, 3 pair (6) | Access control | New code; cable is Schneider's L1 on 550 Madison and Columbia |
 | L6 | Wireless lock PIM. One composite cable per hub run, no part number: prints "18/2 + 22/2 twisted pair, shielded". The pair goes to the hub's RS-485, the 18/2 to its power | 18AWG 2 conductors + 22AWG 1 pair, shielded (4) | Wireless lock PIM (C2) | New (2026-10-02; L1 stays the card reader's cable) |

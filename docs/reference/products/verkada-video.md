@@ -32,6 +32,28 @@ Mounting height: **not published** by Verkada for most cameras. The CP52-E insta
 
 Sources: [Camera power requirements](https://help.verkada.com/verkada-cameras/installation/camera-power-requirements.md), [CD43](https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf), [CD53](https://docs.verkada.com/docs/video-security-cd53-datasheet.pdf), [CD63-E](https://docs.verkada.com/docs/video-security-cd63-e-datasheet.pdf), [CM42-S](https://docs.verkada.com/docs/video-security-cm42-s-datasheet.pdf), [CB53-E](https://docs.verkada.com/docs/video-security-cb53-e-datasheet.pdf), [CF83-E](https://docs.verkada.com/docs/video-security-cf83-e-datasheet.pdf), [CY53-E](https://docs.verkada.com/docs/video-security-cy53-e-datasheet.pdf), [CH53-E](https://docs.verkada.com/docs/video-security-ch53-e-datasheet.pdf), [Fisheye overview](https://docs.verkada.com/docs/video-security-fisheye-series-overview.pdf), [Multisensor overview](https://docs.verkada.com/docs/video-security-multisensor-series-overview.pdf), [PTZ overview](https://docs.verkada.com/docs/video-security-ptz-series-overview.pdf), [Mount matrix](https://help.verkada.com/verkada-cameras/installation/camera-deployment/camera-mount-matrix.md).
 
+## Wall, corner and junction box mounts (Typicals N16, R7, R8, R9)
+
+Read 2026-11-02 for the Davion plant job. Page numbers are the PDF's own.
+
+| Part | What Verkada calls it | Size | How it joins | Source |
+|---|---|---|---|---|
+| ACC-MNT-LBRAC-1 | L-Bracket Mount | 128 × 128 × 190.5 mm (5.0 × 5.0 × 7.5 in) | Plate on the wall (or on SJBOX-1, POLE-1, CORNER-1 by its adapter plate); a dome hangs under the arm by its thumbscrews, **without** the camera's mount plate | Accessories catalog p.20; LBRAC-1 install guide p.5-9 |
+| ACC-MNT-YJBOX-1 | Two-Camera Multisensor Junction Box Mount | 254 × 142 × 66 mm (10.0 × 5.6 × 2.6 in); camera face 1.8 in off the wall, the 2.6 in takes in the stand-up | On the wall with its long side level (built-in level); the CY53-E slides onto its thumbscrews; five 3/4 in NPT plugs. Mounts: CORNER-1, POLE-1 | Catalog p.22; YJBOX-1 install guide p.4-8 |
+| ACC-MNT-YPEND-1 | Two-Camera Multisensor Pendant Cap Mount | 254 × 140 × 66 mm | Male 1.5 in NPT onto ARM-1 or XLARM-1 | Catalog p.23 |
+| ACC-MNT-HPEND-1 | Four-Camera Multisensor Pendant Cap Mount | Ø 262 × 53 mm (Ø 10.3 × 2.1 in) | Male 1.5 in NPT onto ARM-1 or XLARM-1; the CH53-E keeps its own mount plate | Catalog p.24; HPEND-1 install guide p.6, p.8 |
+| ACC-MNT-XLARM-1 | Large Arm Mount | 215.8 × 183.4 × 134 mm | Wall plate; 1.5 in NPT hub for a cap | Catalog p.13 |
+| ACC-MNT-ARM-1 | Arm Mount | 128 × 128 × 235 mm | Wall or CORNER-1; 1.5 in NPT for a cap | Catalog p.6 |
+| ACC-MNT-CORNER-1 | Corner Mount | 272 × 201 × 190 mm | Outside corner; takes ARM-1, XLARM-1, SJBOX-1 | Catalog p.14 |
+
+- **CD43-E**: Ø 6.10 in; H 4.39 in with mount plate, 4.11 in without (datasheet p.3). 802.3af without IR, 802.3at with IR and in extended temperature, 20.2 W (p.2). IK10, IP66/IP67 (p.3). The CD43 (indoor) is H 4.29 in, IK08, no IP rating (CD43 datasheet p.3). Mounts listed: ARM-1, CJBOX-1, CLIP-1, CORNER-1, LBRAC-1, PEND-1, POLE-1, UPEND-1 (CD43-E datasheet p.6).
+- **CY53-E**: L 9.96 × W 5.63 in; H 4.53 in with mount plate, 4.33 in without (datasheet p.3). Accessories: ARM-1, CORNER-1, POLE-1, XLARM-1, YJBOX-1, YPEND-1 (p.6).
+- **CH53-E**: Ø 10.32 in; H 4.61 in with mount plate (datasheet p.3). 802.3bt Type 3: 35 W with IR, 51 W extended temperature (p.2).
+- Mounting height for these mounts: **not published**.
+- Art: YJBOX-1's end view is lifted from catalog p.22 (`scripts/typical-gen/extract-verkada-mounts.py`); HPEND-1 from catalog p.24; LBRAC-1 and CORNER-1 from Verkada's A&E drawings; the CY53-E's end view from its A&E drawing, turned onto the wall.
+
+Sources: [Accessories catalog](https://docs.verkada.com/docs/accessories-overview.pdf), [LBRAC-1 install guide](https://docs.verkada.com/docs/Verkada-ACC-MNT-LBRAC-1-Install-Guide.pdf), [YJBOX-1 install guide](https://docs.verkada.com/docs/Verkada-ACC-MNT-YJBOX-1-Install-Guide.pdf), [HPEND-1 install guide](https://docs.verkada.com/docs/Verkada-ACC-MNT-HPEND-1-Install-Guide.pdf), [CD43-E datasheet](https://docs.verkada.com/docs/video-security-cd43-e-datasheet.pdf), [CY53-E datasheet](https://docs.verkada.com/docs/video-security-cy53-e-datasheet.pdf), [CH53-E datasheet](https://docs.verkada.com/docs/video-security-ch53-e-datasheet.pdf).
+
 ## Environmental sensors (vape, air quality)
 
 EDC's environmental sensors page names Verkada sensors and the HALO Smart Sensor.

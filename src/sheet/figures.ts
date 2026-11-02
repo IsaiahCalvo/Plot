@@ -24,8 +24,8 @@ export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc"): string {
   // The Line set keeps to black ink: the shared drawings lose their blue.
   const drawn =
     style === "edc"
-      ? (edcArt(id, exterior, model) ?? shared ?? lineArt(id, exterior) ?? HEAD_END.equipment)
-      : (lineArt(id, exterior) ?? (shared ?? HEAD_END.equipment).replaceAll("#1f4e79", LINE_INK).replaceAll("#f4f7fb", LINE_OPEN).replaceAll("#dbe6f0", "#d9d9d9"));
+      ? (edcArt(id, exterior, model) ?? shared ?? lineArt(id, exterior, model) ?? HEAD_END.equipment)
+      : (lineArt(id, exterior, model) ?? (shared ?? HEAD_END.equipment).replaceAll("#1f4e79", LINE_INK).replaceAll("#f4f7fb", LINE_OPEN).replaceAll("#dbe6f0", "#d9d9d9"));
   cache.set(`${style}|${key}`, drawn);
   return drawn;
 }

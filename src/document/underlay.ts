@@ -2,6 +2,7 @@ import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 import { suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
 import type { UnderlayTrace } from "./trace.ts";
+import { normalizeClip, type UnderlayClip } from "./underlay-clip.ts";
 
 /** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
 export const UNDERLAY_PDF_ANNOTATION_MODE = 0;
@@ -70,6 +71,8 @@ export type Underlay = {
   readonly display?: UnderlayDisplay;
   /** The traced building's axis and whether the photo prints (trace.ts). Missing means neither. */
   readonly trace?: UnderlayTrace;
+  /** Crop plan (AutoCAD's XCLIP): the part of the page that shows, in the page's units. Missing shows it all. */
+  readonly clip?: UnderlayClip;
 };
 
 
@@ -92,6 +95,8 @@ export type PlaceUnderlayInput = {
   readonly placeAt?: { readonly native: number; readonly target: number; readonly label: string };
   /** The scale printed on the page, physical inches per real inch, even when he fits the page instead. */
   readonly printed?: number;
+  /** Crop plan: show only this part of the page (page units, top left). Fit and placeAt then size this part. */
+  readonly clip?: UnderlayClip;
 };
 
 export function emptyUnderlay(): null {
@@ -228,6 +233,18 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
   if (page > pageCount) {
     throw new Error("Underlay page is past the end of that PDF");
   }
+  const sourceWidth = requireFiniteInches(input.sourceWidth, "Underlay source width");
+  const sourceHeight = requireFiniteInches(input.sourceHeight, "Underlay source height");
+  const clip = input.clip ? normalizeClip(input.clip, { width: sourceWidth, height: sourceHeight }) : null;
+  // A cropped page is sized and centered by the part that shows, then the whole page goes round it.
+  const shown = clip ? { w: clip.x1 - clip.x0, h: clip.y1 - clip.y0 } : { w: sourceWidth, h: sourceHeight };
+  const fitted = input.placeAt && kind === "pdf"
+    ? placeAtScale({ viewport: input.viewport, sourceWidth: shown.w, sourceHeight: shown.h, ...input.placeAt })
+    : fitUnderlayInViewport({ viewport: input.viewport, sourceWidth: shown.w, sourceHeight: shown.h });
+  const k = fitted.widthIn / shown.w;
+  const placement = clip
+    ? { xIn: fitted.xIn - clip.x0 * k, yIn: fitted.yIn - clip.y0 * k, widthIn: sourceWidth * k, heightIn: sourceHeight * k }
+    : fitted;
   return {
     source: {
       kind,
@@ -236,21 +253,16 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       bytesBase64: encodeUnderlayBytes(bytes),
       page,
       pageCount,
-      width: requireFiniteInches(input.sourceWidth, "Underlay source width"),
-      height: requireFiniteInches(input.sourceHeight, "Underlay source height"),
+      width: sourceWidth,
+      height: sourceHeight,
       unit: sourceUnitFor(kind),
       ...printedOf(kind, input.printed ?? input.placeAt?.native),
     },
-    placement: input.placeAt && kind === "pdf"
-      ? placeAtScale({ viewport: input.viewport, sourceWidth: input.sourceWidth, sourceHeight: input.sourceHeight, ...input.placeAt })
-      : fitUnderlayInViewport({
-          viewport: input.viewport,
-          sourceWidth: input.sourceWidth,
-          sourceHeight: input.sourceHeight,
-        }),
-    pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, input.sourceWidth, input.placeAt)] : [],
+    placement,
+    pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
     display: { tone: input.tone === "faded" || input.tone === "color" ? input.tone : suggestUnderlayTone(kind), opacity: 1 },
+    ...(clip ? { clip } : {}),
   };
 }
 

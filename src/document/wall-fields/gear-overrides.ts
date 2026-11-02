@@ -20,8 +20,8 @@ export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "hidden", "
 /**
  * A catalog box, or a part number he typed that Plot does not know: its
  * maker and a short description, and its size (inches wide and high on the
- * wall, or rack units in the rack). Unset, the size is Plot's pick's; the
- * amps always are. It draws as a plain labeled box.
+ * wall, or rack units in the rack). Unset, the size and the amps are Plot's
+ * pick's. It draws as a plain labeled box.
  */
 export type TypedModel = {
   readonly partNumber: string;
@@ -30,11 +30,13 @@ export type TypedModel = {
   readonly widthIn?: number;
   readonly heightIn?: number;
   readonly units?: number;
+  /** Its draw at 120 VAC from the maker's sheet, for the closet's power tables. */
+  readonly amps?: number;
 };
 export type ModelPick = { readonly id: string } | TypedModel;
 
 /** Limits on a typed model, so a slip never draws a box off the sheet. */
-export const TYPED_LIMITS = { part: 80, maker: 40, description: 60, minIn: 1, maxIn: 96, maxUnits: 12 } as const;
+export const TYPED_LIMITS = { part: 80, maker: 40, description: 60, minIn: 1, maxIn: 96, maxUnits: 12, maxAmps: 80 } as const;
 /** A box he added: its catalog id, and the tag he gave it (else Plot numbers it). */
 export type AddedBox = { readonly id: string; readonly tag?: string };
 export type WallOffset = { readonly dxIn: number; readonly dyIn: number };
@@ -63,7 +65,8 @@ export function isModelPick(value: unknown): value is ModelPick {
   const words = (one: unknown, most: number) => one === undefined || (typeof one === "string" && one.length <= most);
   const inches = (one: unknown) => one === undefined || (typeof one === "number" && Number.isFinite(one) && one >= TYPED_LIMITS.minIn && one <= TYPED_LIMITS.maxIn);
   const units = v.units === undefined || (typeof v.units === "number" && Number.isInteger(v.units) && v.units >= 1 && v.units <= TYPED_LIMITS.maxUnits);
-  return words(v.maker, TYPED_LIMITS.maker) && words(v.description, TYPED_LIMITS.description) && inches(v.widthIn) && inches(v.heightIn) && units;
+  const amps = v.amps === undefined || (typeof v.amps === "number" && Number.isFinite(v.amps) && v.amps >= 0 && v.amps <= TYPED_LIMITS.maxAmps);
+  return words(v.maker, TYPED_LIMITS.maker) && words(v.description, TYPED_LIMITS.description) && inches(v.widthIn) && inches(v.heightIn) && units && amps;
 }
 
 export function isWallOffset(value: unknown): value is WallOffset {

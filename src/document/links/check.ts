@@ -27,8 +27,12 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   speaker: ["av"],
   strobe: ["av", "misc", "lens"],
   clock: ["av", "misc", "clock"],
-  keypad: ["door", "intercom", "misc"],
+  keypad: ["door", "intercom", "misc", "alarm"],
   rex: ["door"],
+  alarmPanel: ["alarm"],
+  siren: ["alarm", "av"],
+  alarmContact: ["alarm", "door"],
+  alarmMotion: ["alarm", "misc"],
 };
 
 const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
@@ -36,6 +40,7 @@ const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
   button: "a push button", acp: "an access control panel", intercom: "an intercom", switch: "a switch", wap: "a wireless access point",
   speaker: "a speaker", dataOutlet: "a data outlet", keypad: "a keypad", rex: "a request-to-exit sensor",
   hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor", strobe: "a strobe", clock: "a clock",
+  alarmPanel: "an alarm panel", siren: "a siren strobe", alarmContact: "an alarm door contact", alarmMotion: "an alarm motion sensor",
 };
 
 /**
@@ -46,7 +51,7 @@ const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
  * (ruling 2026-10-03, "A field cable that lands on the head end the detail
  * draws"). Data cables (A codes) still need a switch port.
  */
-const SYSTEM_KINDS: readonly TypicalKind[] = ["lens", "av", "clock"];
+const SYSTEM_KINDS: readonly TypicalKind[] = ["lens", "av", "clock", "alarm"];
 
 function systemLanded(host: CheckHost, run: CableRun, device: Device | undefined): boolean {
   if (!device || !run.cableTypeId) return false;
