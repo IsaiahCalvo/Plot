@@ -8,6 +8,7 @@ import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
 import { installOverkill } from "./overkill-dialog.ts";
+import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
 import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
 
 /**
@@ -49,6 +50,18 @@ function onKey(event: KeyboardEvent): void {
   if (!s || event.ctrlKey || event.metaKey || event.altKey) return;
   const inPill = event.target instanceof HTMLInputElement && event.target.dataset.editArg !== undefined;
   if (!inPill && isTextEntryTarget(event.target)) return;
+  // "Select objects": F, WP, CP, ALL typed, then Enter or Space; Esc leaves a fence or the letters.
+  if (s.picking && !inPill) {
+    const handled =
+      event.key === "Escape" ? selectOptionEscape()
+      : event.key === "Enter" || event.key === " " ? selectOptionEnter()
+      : !event.shiftKey && selectOptionKey(event.key);
+    if (handled) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+  }
   // AutoCAD's grip modes: "Press Enter or Spacebar to cycle" (a typed value makes Enter place it).
   if (s.grip && (event.key === " " || (event.key === "Enter" && (s.typed ?? []).length === 0)) && !inPill) {
     event.preventDefault();

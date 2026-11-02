@@ -15,6 +15,7 @@ import { repaintEditBar } from "./edit-bar.ts";
 import { planFor, targetPoint } from "./edit-commit.ts";
 import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay, shapePath } from "./edit-preview.ts";
 import { gapCut } from "../document/edit-divide.ts";
+import { lassoSvg } from "./select-options.ts";
 import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
 import { anyLocked, editableItems } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
@@ -111,6 +112,10 @@ export function paintPreview(): void {
     const cut = shape && s.cursor && !s.refirst ? gapCut(shape, s.clicks[0], s.cursor) : null;
     const gone = cut ? `<g class="edit-cut" stroke-width="${px(3, zoom)}" stroke-dasharray="${px(4, zoom)} ${px(3, zoom)}">${shapePath(cut)}</g>` : "";
     paintEditOverlay(overlay, "", gone + (s.refirst ? "" : crossSvg(s.clicks[0], zoom)) + tracking, zoom);
+    return;
+  }
+  if (s.picking && s.lasso) {
+    paintEditOverlay(overlay, "", lassoSvg(s, zoom), zoom);
     return;
   }
   if (s.picking || !base) {
