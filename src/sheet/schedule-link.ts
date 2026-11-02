@@ -176,17 +176,24 @@ export function revealShown(selector: string, behavior: ScrollBehavior = "auto")
 }
 
 /** The rows in the order a header sort asks for; the Device ids follow their cells. */
-export function orderedRows(view: Pick<GridView, "ids" | "cells">, sort: { readonly col: number; readonly dir: 0 | 1 } | null): { ids: string[]; cells: string[][] } {
+export function orderedRows(
+  view: Pick<GridView, "ids" | "cells">,
+  sort: { readonly col: number; readonly dir: 0 | 1 } | readonly { readonly col: number; readonly dir: 0 | 1 }[] | null,
+): { ids: string[]; cells: string[][] } {
   const rows = view.ids.map((id, index) => ({ id, cells: [...(view.cells[index] ?? [])] }));
-  if (sort) {
+  // Excel's Sort box sorts by its first level, then by the next where the first ties ("Then by").
+  const levels = sort === null ? [] : "col" in sort ? [sort] : sort;
+  if (levels.length > 0) {
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
     rows.sort((a, b) => {
-      const left = (a.cells[sort.col] ?? "").trim();
-      const right = (b.cells[sort.col] ?? "").trim();
-      // Blanks go last either way, as Excel's sort puts them (round 7 review).
-      if (!left || !right) return left ? -1 : right ? 1 : 0;
-      const order = collator.compare(left, right);
-      return sort.dir === 0 ? order : -order;
+      for (const level of levels) {
+        const left = (a.cells[level.col] ?? "").trim();
+        const right = (b.cells[level.col] ?? "").trim();
+        // Blanks go last either way, as Excel's sort puts them (round 7 review).
+        const order = !left || !right ? (left ? -1 : right ? 1 : 0) : level.dir === 0 ? collator.compare(left, right) : -collator.compare(left, right);
+        if (order !== 0) return order;
+      }
+      return 0;
     });
   }
   return { ids: rows.map((row) => row.id), cells: rows.map((row) => row.cells) };

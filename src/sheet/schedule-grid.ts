@@ -23,6 +23,7 @@ import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRu
 import { askReplace } from "./schedule-grid-replace.ts";
 import { filterEntries, filterWords, openFilterMenu, rowPasses } from "./schedule-grid-filter.ts";
 import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
+import { askSort } from "./schedule-grid-sort.ts";
 import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
@@ -70,7 +71,8 @@ type Live = {
   view: GridView;
   /** Device id for each drawn row, after sort. */
   ids: string[];
-  sort: Sort | null;
+  /** One header sort, or the Sort box's levels ("Sort by", then "Then by"). */
+  sort: Sort | readonly Sort[] | null;
   syncing: boolean;
   focused: boolean;
   handlers: GridHandlers;
@@ -638,7 +640,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state && role === "header") {
         const target = state;
         const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
-        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: keyText("grid-filter"), onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
+        return openPlotMenu([{ title: target.filterOn ? "Turn off Filter" : "Filter", shortcut: keyText("grid-filter"), onclick: () => setFilterOn(target, !target.filterOn) } as MenuLike, { title: "Custom Sort...", onclick: () => openSortBox(target, Number(x)) } as MenuLike, { type: "line", title: "" } as MenuLike, ...headerMenuItems({
           kind: target.kind,
           column: target.view.columns[Number(x)],
           onHide: (key) => {
@@ -1281,6 +1283,36 @@ function goToSpecial(state: Live, kind: GoToKind, from: Box | null): void {
   paintOthers(state);
   paintSummary(state);
   pickRows(state, [...boxes, last].map((box) => [box.y1, box.y2] as const));
+}
+
+/**
+ * Excel's Sort box (schedule-grid-sort.ts): a sort by several columns at once.
+ * It opens on the sort in force, or on the column it was asked from. The
+ * header arrow marks the first level.
+ */
+function openSortBox(state: Live, from: number): void {
+  const now = state.sort === null ? [] : "col" in state.sort ? [state.sort] : [...state.sort];
+  const box = selectionOf(state);
+  const back = (): void => {
+    if (state.host.isConnected) jspreadsheet.current = state.sheet;
+    if (box && !selectionOf(state)) place(state, box, null);
+    window.setTimeout(() => {
+      if (state.host.isConnected && selectionOf(state)) state.sink.focus({ preventScroll: true });
+    }, 0);
+  };
+  askSort({
+    columns: state.view.columns.map((column) => column.title),
+    levels: now.length > 0 ? now : [{ col: Number.isInteger(from) && from >= 0 ? from : 0, dir: 0 }],
+    onOk: (levels) => {
+      state.sort = levels.length === 0 ? null : levels.length === 1 ? levels[0]! : levels;
+      state.host.querySelectorAll("thead td.arrow-up, thead td.arrow-down").forEach((td) => td.classList.remove("arrow-up", "arrow-down"));
+      const first = levels[0];
+      if (first) state.host.querySelector(`thead td[data-x="${first.col}"]`)?.classList.add(first.dir === 0 ? "arrow-down" : "arrow-up");
+      sync(state, state.view);
+      back();
+    },
+    onCancel: back,
+  });
 }
 
 /** What the last Find looked for, for Shift+F4 and the next time the box opens, as Excel keeps it. */
@@ -2381,7 +2413,8 @@ function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstan
       openColumnFilter(owner, col, cell);
       return;
     }
-    const current = live?.sort;
+    const held = live?.sort ?? null;
+    const current = held === null ? null : "col" in held ? held : (held[0] ?? null);
     sheet.orderBy(col, current && current.col === col && current.dir === 0 ? 1 : 0);
   }, true);
 }

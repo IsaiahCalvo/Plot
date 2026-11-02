@@ -926,3 +926,56 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 .dialog-backdrop .dialog.sc-paste-special .sc-paste-group label:has(input:disabled) {
   color: var(--ink-faint);
 }
+
+/* Excel's Sort box (schedule-grid-sort.ts). */
+.dialog.sc-sort-box {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.sc-sort-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.sc-sort-head,
+.sc-sort-level {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-sort-head {
+  padding: 0 6px 4px;
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.sc-sort-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  margin-bottom: 12px;
+  overflow-y: auto;
+}
+
+.sc-sort-level {
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.sc-sort-level.is-current {
+  background: var(--hairline-mid);
+}
+
+.sc-sort-word {
+  color: var(--ink);
+  font: 400 13px/18px var(--font-ui);
+}
+
+.sc-sort-level select {
+  min-width: 0;
+}

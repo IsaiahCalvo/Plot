@@ -167,3 +167,19 @@ describe("Go To Special's pick", () => {
     expect(matchingRuns({ x1: 0, y1: 0, x2: 0, y2: 1 }, () => false)).toEqual([]);
   });
 });
+
+import { orderedRows } from "../src/sheet/schedule-link.ts";
+import { cleanLevels } from "../src/sheet/schedule-grid-sort.ts";
+
+describe("Excel's Sort box", () => {
+  const view = { ids: ["a", "b", "c", "d"], cells: [["B02", "C-2"], ["B01", "C-9"], ["B02", "C-1"], ["", "C-0"]] };
+  it("sorts by the first level, then by the next where it ties, blanks last", () => {
+    expect(orderedRows(view, [{ col: 0, dir: 0 }, { col: 1, dir: 0 }]).ids).toEqual(["b", "c", "a", "d"]);
+    expect(orderedRows(view, [{ col: 0, dir: 1 }, { col: 1, dir: 1 }]).ids).toEqual(["a", "c", "b", "d"]);
+    expect(orderedRows(view, { col: 1, dir: 0 }).ids).toEqual(["d", "c", "a", "b"]);
+  });
+
+  it("keeps each column once", () => {
+    expect(cleanLevels([{ col: 0, dir: 0 }, { col: 0, dir: 1 }, { col: 2, dir: 1 }])).toEqual([{ col: 0, dir: 0 }, { col: 2, dir: 1 }]);
+  });
+});
