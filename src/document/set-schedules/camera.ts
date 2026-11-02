@@ -106,6 +106,8 @@ export function switchPortText(device: Device): string {
 /** SE-011's Camera Type words: Fixed, Multisensor, PTZ, Fisheye, read off the Typical's own words. */
 export function cameraTypeWord(words: string): string {
   if (/fish ?eye|360/i.test(words)) return "Fisheye";
+  // Verkada's CY53-E: two lenses on one housing. One word as the others, never the Typical's whole title (Davion, 2026-11-02).
+  if (/dual[- ]?(sensor|lens)/i.test(words)) return "Dual-sensor";
   if (/multi|180|panoram/i.test(words)) return "Multisensor";
   if (/\bptz\b|pan[- ]tilt/i.test(words)) return "PTZ";
   if (/fixed|dome|bullet|turret|box/i.test(words)) return "Fixed";
@@ -130,9 +132,24 @@ function installationWord(words: string): string {
   return "";
 }
 
+/** Mounts a Typical's views draw on a wall: a box in or on the wall, or a wall arm. */
+const WALL_VIEWS: ReadonlySet<string> = new Set(["recessedWall", "surfaceWall", "wallArm"]);
+
+/** True when every view of the Typical draws the camera on a wall (Rock Center P3's wall arm and the mounts built on it). */
+function onWallViews(typical: Typical | null): boolean {
+  const context = typical?.wiring?.context;
+  const views = context?.kind === "ceiling" ? (context.views ?? []) : [];
+  return views.length > 0 && views.every((view) => WALL_VIEWS.has(view.mount));
+}
+
 /** The words after a detail title's dash: "Pendant" in "Verkada Multisensor – Pendant". */
 function mountWords(subtitle: string): string {
   return /[–-]\s*([^–-]+)$/.exec(subtitle)?.[1] ?? "";
+}
+
+/** The words before a detail title's en dash, the camera's own: "Verkada Dual-Sensor" in "Verkada Dual-Sensor – Wall Junction Box", so a mount's "Box" never reads as a box camera. */
+function cameraHalf(subtitle: string): string {
+  return subtitle.split(" – ")[0] ?? subtitle;
 }
 
 function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form: string; installation: string; maker: string; part: string; part1: string; part2: string; inOut: string; home: string } {
@@ -145,14 +162,16 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
   const run = homeRuns(typical)[0];
   const garageSurface = surfaceInGarage(host, device, typical);
   return {
-    type: cameraTypeWord(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || typical?.subtitle || "",
+    type: cameraTypeWord(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`),
     // A camera with no dome or bullet in its words (Verkada's CH53-E) takes the catalog's own name, "Multisensor Camera" (UI audit 13).
-    form: formWords(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || (/camera$/i.test(first?.description ?? "") ? first!.description : ""),
+    form: formWords(`${cameraHalf(typical?.subtitle ?? "")} ${first?.description ?? ""}`) || (/camera$/i.test(first?.description ?? "") ? first!.description : ""),
     // A detail with no mount kit says its mount in its title ("Verkada Multisensor – Pendant").
     // A pole detail hangs its dome from a pendant on an arm; the camera is still on a pole (bughunt 14).
     installation:
       (garageSurface ? "Surface" : "") ||
       (/\bpole\b/i.test(mountWords(typical?.subtitle ?? "")) ? "Pole" : "") ||
+      // A pendant cap on a wall arm, or a camera on a wall box, is on the wall: its views say so (Davion, 2026-11-02).
+      (onWallViews(typical) ? "Wall" : "") ||
       installationWord(`${mount?.label ?? ""} ${second?.description ?? ""}`) ||
       installationWord(mountWords(typical?.subtitle ?? "")) ||
       mount?.label ||
@@ -190,6 +209,20 @@ export function ceilingTypeWord(words: string): string {
     /gypsum|hard ?lid|drywall|sheetrock/i.test(words) && "Gypsum",
   ].filter((word): word is string => Boolean(word));
   // A Typical that names two ceilings (tile and hard lid views) does not pick one for him.
+  return found.length === 1 ? found[0]! : "";
+}
+
+/**
+ * The Wall Type words (Concrete, Masonry, Gypsum), when the Typical itself
+ * names its wall in its titles, mounts or notes. As with the ceiling, a
+ * Typical that names none, or two, leaves the cell for him to type.
+ */
+export function wallTypeWord(words: string): string {
+  const found = [
+    /concrete (surface )?wall|cast-in-place/i.test(words) && "Concrete",
+    /\bcmu\b|masonry|brick|concrete block|block wall|stone wall/i.test(words) && "Masonry",
+    /gypsum|drywall|sheetrock|stud wall/i.test(words) && "Gypsum",
+  ].filter((word): word is string => Boolean(word));
   return found.length === 1 ? found[0]! : "";
 }
 
@@ -261,7 +294,7 @@ export function cameraMounting(host: SetScheduleHost, device: Device): [string, 
   // A pole is neither ceiling nor wall: both types are N/A (bughunt 14, ruled 2026-10-07).
   const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /^pole$/i.test(installation) ? "Pole" : /wall/i.test(installation) ? "Wall" : "");
   const ceiling = typed("ceilingType") || (/^(wall|pole)$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? (ceilingTypeWord(typicalMountWords(host, device)) || garageCeiling(host, device)) : "");
-  const wall = typed("wallType") || (/^(ceiling|pole)$/i.test(surface) ? "N/A" : "");
+  const wall = typed("wallType") || (/^(ceiling|pole)$/i.test(surface) ? "N/A" : /^wall$/i.test(surface) ? wallTypeWord(typicalMountWords(host, device)) : "");
   return [surface, ceiling, wall];
 }
 

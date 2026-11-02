@@ -28,7 +28,7 @@ const withArt = (spec: TypicalSpec, id: string, art: string): TypicalSpec => ({ 
  */
 const N16_BASE = withArt(swapDevices(RC_P3, "N16", "Verkada CD43-E Outdoor Dome – L-Bracket", { CAM: "CD43-E", MK2: "ACC-MNT-LBRAC-1" }), "CAM", "vkCD43Ebare");
 const N16_ONE = p3OneMount(N16_BASE, [0.06, -0.3]);
-export const EDC_N16 = onP3Wall({ ...N16_BASE, parts: N16_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.26, -0.53] }, N16_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
+export const EDC_N16 = onP3Wall({ ...N16_BASE, parts: N16_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.31, -0.6] }, N16_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
   sceneDrop: [54, 55, 59, ...N16_ONE.sceneDrop],
   sceneCopy: N16_ONE.sceneCopy,
   notes: note(RC_P3, "Mount the camera on the L-bracket without its mount plate."),
@@ -45,7 +45,7 @@ export const EDC_N16 = onP3Wall({ ...N16_BASE, parts: N16_ONE.parts }, ["MK2", "
 const YJBOX_KEY = "Verkada, Junction Box Mount, ACC-MNT-YJBOX-1";
 const R7_BASE = withArt(swapDevices(RC_P3, "R7", "Verkada Dual-Sensor – Exterior Junction Box", { CAM: "CY53-E", MK2: "ACC-MNT-YJBOX-1" }, { MK2: YJBOX_KEY }), "CAM", "vkCY53Ewall");
 const R7_ONE = p3OneMount(R7_BASE, [0.3, -0.25]);
-export const EDC_R7 = onP3Wall({ ...R7_BASE, parts: R7_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.4, -0.67] }, R7_ONE.notesUp], onWallFace(2.562, 5.6, 1.27), {
+export const EDC_R7 = onP3Wall({ ...R7_BASE, parts: R7_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.33, -0.6] }, R7_ONE.notesUp], onWallFace(2.562, 5.6, 1.27), {
   sceneDrop: [54, 55, 59, ...R7_ONE.sceneDrop],
   sceneCopy: R7_ONE.sceneCopy,
   notes: note(RC_P3, "Set the junction box with its long side level, using its built-in level."),
