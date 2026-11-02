@@ -1,6 +1,7 @@
 import type { Point } from "../document/geom.ts";
 import { setSnapOverride, snapOverride, type SnapHit, type SnapOverride } from "../document/snap.ts";
 import { editSession } from "./edit-state.ts";
+import { addTempTrackPoint } from "./tracking-ui.ts";
 
 /**
  * AutoCAD's single object snaps (Autodesk Help, "Object Snaps (Command Modifier)" and "About Using
@@ -20,6 +21,9 @@ export const SNAP_OVERRIDES: readonly { readonly kind: SnapOverride; readonly al
   { kind: "nearest", alias: "NEA", label: "Nearest" },
   { kind: "none", alias: "NON", label: "None" },
 ];
+
+/** AutoCAD's typed name for Temporary track point. */
+export const TEMP_TRACK = { alias: "TT", label: "Temporary track point" } as const;
 
 /** AutoCAD's typed name for From. */
 export const FROM_POINT = { alias: "FROM", label: "From" } as const;
@@ -135,9 +139,35 @@ export function armFrom(): void {
   tell("Base point");
 }
 
+/**
+ * TT (Autodesk Help, "About Tracking Points Automatically Using Object Snaps"): at a point prompt,
+ * "enter tt, and then specify a temporary point. A small + appears at the point", and tracking
+ * guides run from it as the cursor moves. "To remove the point, move the cursor back over the +."
+ */
+let tempTrack = false;
+
+export function armTempTrack(): void {
+  if (!pointPromptActive()) {
+    tell("Object snaps work only while a command asks for a point");
+    return;
+  }
+  tempTrack = true;
+  tell("Temporary track point");
+}
+
+/** TT is armed and waits for its point. */
+export function tempTrackWaiting(): boolean {
+  return tempTrack;
+}
+
 /** FROM is armed and its base point not yet clicked. */
 export function fromWaiting(): boolean {
   return from !== null && from.base === null;
+}
+
+/** A click now places nothing: it is TT's point or FROM's base. */
+export function clickTaken(): boolean {
+  return tempTrack || fromWaiting();
 }
 
 /** FROM's base point, once clicked, while it waits for the offset. */
@@ -152,8 +182,17 @@ export function takeFromBase(): Point | null {
   return base;
 }
 
-/** A clicked point: FROM's base while it waits for one (null, taken), else the click cancels FROM. */
+/**
+ * A clicked point: TT's point or FROM's base while either waits for one (null, taken), else the
+ * click cancels FROM.
+ */
 export function throughFrom(point: Point): Point | null {
+  if (tempTrack) {
+    tempTrack = false;
+    addTempTrackPoint(point);
+    tell("Tracking from the temporary point");
+    return null;
+  }
   if (!from) return point;
   if (!from.base) {
     from.base = point;
@@ -164,8 +203,9 @@ export function throughFrom(point: Point): Point | null {
   return point;
 }
 
-/** The command ended or Escape: FROM, M2P and any single snap are dropped. */
+/** The command ended or Escape: TT, FROM, M2P and any single snap are dropped. */
 export function dropPointModifiers(): void {
+  tempTrack = false;
   from = null;
   mid = null;
   setSnapOverride(null);

@@ -40,6 +40,8 @@ export type TrackPath = {
   readonly deg: number;
   /** What the acquired point is; null for a polar guide. */
   readonly snap: SnapKind | null;
+  /** From a temporary track point (TT). */
+  readonly temp?: boolean;
 };
 
 /** A point acquired for tracking. */
@@ -227,10 +229,44 @@ export class Tracker {
   parallel: ParallelAngle | null = null;
   private pendingLine: { line: ParallelAngle; t0: number } | null = null;
   private toggledLine: ParallelAngle | null = null;
+  /**
+   * Temporary track points (AutoCAD's TT): each sends guides like an acquired point until the
+   * pointer comes back over its +. `left` is set once the pointer has moved off it.
+   */
+  temps: { at: Point; left: boolean }[] = [];
+
+  /** Add a temporary track point where it was clicked. */
+  addTemp(at: Point): void {
+    if (!finite(at)) return;
+    this.temps.push({ at, left: false });
+    if (this.temps.length > MAX_ACQUIRED) this.temps.shift();
+  }
+
+  /**
+   * The pointer at `cursor`: "To remove the point, move the cursor back over the +" (Autodesk Help).
+   * True when one was removed.
+   */
+  touchTemps(cursor: Point, aperture: number): boolean {
+    let removed = false;
+    this.temps = this.temps.filter((t) => {
+      const d = distance(t.at, cursor);
+      if (!t.left) {
+        if (d > aperture) t.left = true;
+        return true;
+      }
+      if (d <= aperture / 2) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+    return removed;
+  }
 
   /** Forget every acquired point (the tool ends or changes). */
   clear(): void {
     this.acquired = [];
+    this.temps = [];
     this.last = null;
     this.pending = null;
     this.toggled = null;
@@ -320,6 +356,10 @@ export class Tracker {
         if (!finite(a.at)) continue;
         for (const deg of cfg.trackDegs) out.push({ kind: "alignment", from: a.at, dir: dirOf(deg), deg, snap: a.kind });
       }
+    }
+    // A temporary track point sends its guides even with F11 off: it was asked for by name.
+    for (const t of this.temps) {
+      for (const deg of cfg.trackDegs) out.push({ kind: "alignment", from: t.at, dir: dirOf(deg), deg, snap: null, temp: true });
     }
     if (cfg.extension) {
       for (const a of this.acquired) {

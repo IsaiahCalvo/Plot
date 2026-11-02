@@ -1,5 +1,5 @@
 import { isDiagramPage } from "../document/diagram-page.ts";
-import { fromWaiting, midActive, overrideRefuses, spendSnapOverride, throughFrom, throughMid } from "./snap-override.ts";
+import { clickTaken, midActive, overrideRefuses, spendSnapOverride, throughFrom, throughMid } from "./snap-override.ts";
 import {
   MARQUEE_DRAG_PX,
   movedFarEnough,
@@ -655,7 +655,7 @@ export function bindUnderlay(input: {
       event.stopPropagation();
       // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
       if (overrideRefuses(resolved.snap)) return;
-      // FROM's base and M2P's first point are clicks that place nothing yet.
+      // TT's point, FROM's base and M2P's first point are clicks that place nothing yet.
       const via = throughFrom(resolved.point);
       const at = via ? throughMid(via) : null;
       spendSnapOverride();
@@ -1148,8 +1148,8 @@ export function bindDrawGestures(input: {
       event.stopPropagation();
       return;
     }
-    if (fromWaiting()) {
-      // FROM's base point: taken, then the offset is typed in the Distance field.
+    if (clickTaken()) {
+      // TT's point, or FROM's base point (then the offset is typed in the Distance field).
       event.preventDefault();
       event.stopPropagation();
       throughFrom(hit.point);

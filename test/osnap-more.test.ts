@@ -112,3 +112,19 @@ describe("single object snaps (AutoCAD's END, MID ... at a point prompt)", () =>
     expect(snapPoint({ cursor, sheet, devices: [], zoom: 0.05 })?.kind).toBe("endpoint");
   });
 });
+
+describe("temporary track points (AutoCAD's TT)", () => {
+  it("guide level and plumb from the + even with F11 off, and go once the pointer comes back over it", () => {
+    const t = new Tracker();
+    t.addTemp(P(2, 2));
+    const cfg = trackConfig({ otrack: false, polar: false, polarDeg: 90 });
+    const track = t.track({ cursor: P(5, 2.03), aperture: 0.5, tol: 0.1, cfg, base: null });
+    expect(track?.paths[0]?.temp).toBe(true);
+    expect(track?.point.yIn).toBeCloseTo(2, 9);
+    // Still on the + where it was clicked: it stays until the pointer has left it.
+    expect(t.touchTemps(P(2, 2), 0.5)).toBe(false);
+    expect(t.touchTemps(P(4, 4), 0.5)).toBe(false);
+    expect(t.touchTemps(P(2.1, 2), 0.5)).toBe(true);
+    expect(t.temps).toEqual([]);
+  });
+});

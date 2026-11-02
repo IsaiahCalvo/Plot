@@ -182,7 +182,7 @@ await page.keyboard.up("Shift");
 await wait(300);
 const first = await page.evaluate(() => document.querySelector(".canvas-menu button")?.textContent.trim() ?? "");
 const rowsNow = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu button")].map((b) => b.textContent.trim()));
-check("the Object Snap menu leads with From, then Mid Between 2 Points", first.startsWith("From") && (rowsNow[1] ?? "").startsWith("Mid Between 2 Points"), rowsNow.slice(0, 2).join(", "));
+check("the Object Snap menu leads with Temporary track point, From, then Mid Between 2 Points", first.startsWith("Temporary track point") && (rowsNow[1] ?? "").startsWith("From") && (rowsNow[2] ?? "").startsWith("Mid Between 2 Points"), rowsNow.slice(0, 3).join(", "));
 await page.locator(".canvas-menu button", { hasText: "Mid Between 2 Points" }).first().click(); await wait(300);
 await glide({ x: A.x + 2, y: A.y + 3 });
 await page.mouse.click(A.x + 2, A.y + 3); await wait(200);

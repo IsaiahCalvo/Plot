@@ -547,6 +547,22 @@ export function placeTypedPoint(dx: number, dy: number, from: Point | null = nul
 }
 
 /**
+ * FROM's offset typed as a bare distance: `distanceIn` from its base point `from`, toward the pointer
+ * (or at `angleDeg`, up the page from the right), placed as a typed point would be.
+ */
+export function placeFromDistance(from: Point, distanceIn: number, angleDeg: number | null): DrawCommit | "placed" | null {
+  const cursor = session?.cursor ?? null;
+  if (!(distanceIn > 0)) return null;
+  const rad =
+    angleDeg != null && !Number.isNaN(angleDeg)
+      ? (angleDeg * Math.PI) / 180
+      : cursor && !samePoint(cursor, from)
+        ? Math.atan2(-(cursor.yIn - from.yIn), cursor.xIn - from.xIn)
+        : 0;
+  return placeTypedPoint(Math.cos(rad) * distanceIn, Math.sin(rad) * distanceIn, from);
+}
+
+/**
  * A Wall run keeps going: a typed length adds the next corner from the last
  * one, the way Rayon's Wall does, and the run stays open for the next length.
  * With no typed angle the direction is the pointer's: square when it is within

@@ -466,7 +466,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     const clicked = takesSnap ? snapped(raw, event.shiftKey) : raw;
     // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
     if (takesSnap && overrideRefuses(lastEditSnap())) return;
-    // FROM's base and M2P's first point are clicks that place nothing yet.
+    // TT's point, FROM's base and M2P's first point are clicks that place nothing yet.
     const via = takesSnap ? throughFrom(clicked) : clicked;
     const at = via && takesSnap ? throughMid(via) : via;
     if (takesSnap) spendSnapOverride();

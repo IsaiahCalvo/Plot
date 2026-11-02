@@ -9,7 +9,7 @@ import type { FoundCommand } from "./find-commands.ts";
 import { toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
-import { armFrom, armMidBetween, armSnapOverride, FROM_POINT, MID_BETWEEN, SNAP_OVERRIDES } from "../sheet/snap-override.ts";
+import { armFrom, armMidBetween, armSnapOverride, armTempTrack, FROM_POINT, MID_BETWEEN, SNAP_OVERRIDES, TEMP_TRACK } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 
 /**
@@ -109,6 +109,14 @@ export function allCommands(): Command[] {
       words: "osnap object snap override",
       run: () => armSnapOverride(o.kind),
     })),
+    {
+      id: "snap-override:tt",
+      label: TEMP_TRACK.label,
+      icon: "magnet",
+      alias: TEMP_TRACK.alias,
+      words: "osnap tracking temporary otrack",
+      run: armTempTrack,
+    },
     {
       id: "snap-override:from",
       label: FROM_POINT.label,

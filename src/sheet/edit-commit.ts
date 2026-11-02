@@ -71,14 +71,18 @@ export function targetPoint(base: Point, cursor: Point | null, scale: number | n
   }
   const typedDistance = parseTypedLength(rawArg("distance"), scale);
   const typedAngle = rawArg("angle") === "" ? null : Number(rawArg("angle"));
+  // After FROM, a bare distance runs from its base point toward the pointer (Autodesk: the offset is
+  // "a relative coordinate or direct distance").
+  const from = typedDistance !== null ? fromBase() : null;
+  const origin = from ?? base;
   // On a tracking guide, the distance runs along it (AutoCAD's direct distance entry).
-  const onGuide = typedDistance !== null && typedAngle === null ? typedOnGuide(typedDistance) : null;
+  const onGuide = !from && typedDistance !== null && typedAngle === null ? typedOnGuide(typedDistance) : null;
   if (onGuide) return onGuide;
-  const angle = typedAngle !== null && Number.isFinite(typedAngle) ? typedAngle : aim ? squareUp(bearing(base, aim)) : 0;
+  const angle = typedAngle !== null && Number.isFinite(typedAngle) ? typedAngle : aim ? squareUp(bearing(origin, aim)) : 0;
   const rad = (angle * Math.PI) / 180;
-  const along = typedDistance ?? (typedAngle !== null && cursor ? Math.hypot(cursor.xIn - base.xIn, cursor.yIn - base.yIn) : null);
+  const along = typedDistance ?? (typedAngle !== null && cursor ? Math.hypot(cursor.xIn - origin.xIn, cursor.yIn - origin.yIn) : null);
   if (along === null) return cursor;
-  return { xIn: base.xIn + Math.cos(rad) * along, yIn: base.yIn - Math.sin(rad) * along };
+  return { xIn: origin.xIn + Math.cos(rad) * along, yIn: origin.yIn - Math.sin(rad) * along };
 }
 
 /** A grip mode leaving copies: C turned it on, or Ctrl is down on this click. */

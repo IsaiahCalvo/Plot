@@ -74,6 +74,7 @@ import { bindLayersPanel } from "./layers-panel.ts";
 import {
   cancelDraw,
   commitTypedSpan,
+  placeFromDistance,
   placeTypedPoint,
   currentDrawSession,
   drawHint,
@@ -2828,6 +2829,20 @@ export function bindDesk(input: {
       }
       const angleField = root.querySelector<HTMLInputElement>("[data-command-angle]");
       const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
+      // After FROM, a bare distance is its offset, from the base point toward the pointer.
+      const fromAt = takeFromBase();
+      if (fromAt) {
+        const done = placeFromDistance(fromAt, span, typed);
+        if (done && done !== "placed") {
+          input.onDraw?.(done);
+          return;
+        }
+        const overlay = root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+        if (overlay && input.sheet) paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+        paintCommandPrompt(input.root, input.tool ?? "polyline", currentDrawSession()?.points.length ?? 0);
+        distance.value = "";
+        return;
+      }
       const placed = currentDrawSession()?.points.length ?? 0;
       const commit = commitTypedSpan(span, typed);
       if (commit) {

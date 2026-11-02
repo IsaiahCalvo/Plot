@@ -141,6 +141,55 @@ await page.keyboard.press("Escape"); await wait(400);
 const [L6] = await fresh(before);
 check("FROM asks for a base point, then the offset", /Base point/.test(fromSaid) && /Offset/.test(fromSaid), fromSaid);
 check("the Line starts exactly 5 ft right of the base point", L6?.geom.kind === "line" && eq(L6.geom.a.xIn - top.xIn, len / 2) && eq(L6.geom.a.yIn, top.yIn), JSON.stringify(L6?.geom.a));
+
+// 8. FROM with a bare distance: from L2's top end, 5 ft toward the pointer (straight up).
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await typeCmd("from");
+await page.mouse.move(at.x + 1, at.y + 2, { steps: 6 }); await wait(150);
+await page.mouse.click(at.x + 1, at.y + 2); await wait(250);
+await page.mouse.move(at.x + 1, at.y - 150, { steps: 6 }); await wait(200);
+await typeIn("5");
+await page.mouse.click(at.x + 200, at.y - 180); await wait(300);
+await page.keyboard.press("Escape"); await wait(400);
+const [L7] = await fresh(before);
+check("FROM with a bare 5 starts the Line exactly 5 ft from the base, toward the pointer (up)", L7?.geom.kind === "line" && eq(Math.hypot(L7.geom.a.xIn - top.xIn, L7.geom.a.yIn - top.yIn), len / 2) && top.yIn - L7.geom.a.yIn > len / 2 - 0.01, JSON.stringify({ L7: L7?.geom, top, len, n: (await fresh(before)).length }));
+
+// 9. TT: a temporary track point in empty paper; the Line's first point lines up level with it.
+const Q = { x: vp.x + vp.width * 0.62, y: vp.y + vp.height * 0.9 };
+const tempAt = () => page.evaluate(() => { const d = document.querySelector("[data-track-temp]")?.getAttribute("d"); const m = d && /M\S+ (\S+) H\S+ M(\S+) /.exec(d); return m ? { xIn: Number(m[2]) / 96, yIn: Number(m[1]) / 96 } : null; });
+before = await ids();
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await page.evaluate(() => { window.__toasts = []; });
+await typeCmd("tt");
+await page.mouse.move(Q.x, Q.y, { steps: 4 });
+await page.mouse.click(Q.x, Q.y); await wait(250);
+const ttSaid = await hint();
+const T = await tempAt();
+await page.mouse.move(Q.x - 120, Q.y - 3, { steps: 8 }); await wait(250);
+const ttTip = await page.evaluate(() => document.querySelector("[data-track-tip]")?.textContent ?? "");
+await page.screenshot({ path: path.join(out, "9a.png") });
+await page.mouse.click(Q.x - 160, Q.y - 3); await wait(250);
+await page.mouse.click(Q.x - 260, Q.y - 140); await wait(300);
+const [L8] = await fresh(before);
+check("TT asks for its point and marks it with a +", /Temporary track point/.test(ttSaid) && T !== null, `${ttSaid} | ${JSON.stringify(T)}`);
+check("the guide from the temporary point is named so", /Temporary point/.test(ttTip), ttTip);
+check("the Line's first point sits level with the temporary point", L8?.geom.kind === "line" && T && Math.abs(L8.geom.a.yIn - T.yIn) < 1e-3 && L8.geom.a.xIn < T.xIn, JSON.stringify({ a: L8?.geom.a, T }));
+await page.keyboard.press("Escape"); await wait(400);
+
+// 10. Moving back over the + removes the temporary point.
+await page.mouse.move(A.x + 300, A.y + 300);
+await typeCmd("l");
+await typeCmd("tt");
+await page.mouse.click(Q.x, Q.y); await wait(250);
+const placedMarks = await page.locator("[data-track-temp]").count();
+await page.mouse.move(Q.x - 80, Q.y - 60, { steps: 6 }); await wait(150);
+const awayMarks = await page.locator("[data-track-temp]").count();
+await page.mouse.move(Q.x, Q.y, { steps: 6 }); await wait(200);
+const backMarks = await page.locator("[data-track-temp]").count();
+check("moving back over the + removes the temporary point", placedMarks === 1 && awayMarks === 1 && backMarks === 0, `${placedMarks}, ${awayMarks}, then ${backMarks}`);
 await page.keyboard.press("Escape"); await wait(300);
 
 check("no page errors", errors.length === 0, errors.join(" | "));

@@ -70,6 +70,11 @@ export function clearTracking(): void {
   timer = null;
 }
 
+/** AutoCAD's TT: a clicked point that sends tracking guides for the points that follow. */
+export function addTempTrackPoint(at: Point): void {
+  tracker.addTemp(at);
+}
+
 export function acquiredPoints(): readonly Point[] {
   return tracker.acquired.map((a) => a.at);
 }
@@ -145,6 +150,7 @@ export function noteSnap(hit: SnapHit | null, snapOn: boolean, ctx?: LineContext
   // F11 acquires any snap point; with F11 off, Extension still acquires the end of a line (AutoCAD's Extension snap).
   const ext = isSnapKindOn("extension") && hit?.ext?.length ? hit.ext : undefined;
   const cand = snapOn && hit && hit.kind !== "nearest" && (objectTrack || ext) ? { at: hit.point, kind: hit.kind, ...(ext ? { ext } : {}) } : null;
+  if (ctx) tracker.touchTemps(ctx.cursor, apertureInches(ctx.zoom));
   const now = typeof performance !== "undefined" ? performance.now() : Date.now();
   let pending = tracker.hover(cand, now);
   // Parallel: rest on a line (not on a snap point) after the first point to take its angle.
@@ -182,7 +188,7 @@ export function trackPoint(input: {
 }): Track | null {
   const extension = input.snapOn && isSnapKindOn("extension");
   const parallel = input.snapOn && isSnapKindOn("parallel");
-  if (!objectTrack && !polarTrack && !extension && !parallel) {
+  if (!objectTrack && !polarTrack && !extension && !parallel && tracker.temps.length === 0) {
     tracker.last = null;
     return null;
   }
@@ -225,6 +231,7 @@ const NAMES: Readonly<Record<string, string>> = {
 };
 
 function pathName(path: TrackPath): string {
+  if (path.temp) return "Temporary point";
   if (path.kind === "extension") return "Extension";
   if (path.kind === "parallel") return "Parallel";
   return path.kind === "polar" ? "Polar" : (NAMES[path.snap ?? ""] ?? "Point");
@@ -256,6 +263,11 @@ export function trackingSvg(zoom: number, scale: number | null): string {
     const x = a.at.xIn * PX_PER_IN;
     const y = a.at.yIn * PX_PER_IN;
     parts.push(`<path class="track-acquired" stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
+  }
+  for (const t of tracker.temps) {
+    const x = t.at.xIn * PX_PER_IN;
+    const y = t.at.yIn * PX_PER_IN;
+    parts.push(`<path class="track-acquired" data-track-temp stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
   }
   // M2P's first point, while it waits for the second.
   const midA = midFirst();
