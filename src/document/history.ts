@@ -405,7 +405,7 @@ const LABELS: Record<string, string | null> = {
 
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
-  move: "Move", copy: "Copy", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
+  move: "Move", copy: "Copy", stretch: "Stretch", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
   align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste",
 };
 

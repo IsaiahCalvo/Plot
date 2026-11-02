@@ -6,6 +6,7 @@ import type { Sheet } from "./sheet.ts";
 import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
 import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
 import { extendShapeOn } from "./edit-extend.ts";
+import { stretchPicks } from "./edit-stretch.ts";
 import { explodeShapesOn, joinShapesOn } from "./edit-path.ts";
 import { picksOn, pickItemsOf, refuseLockedPicks, requirePicks, requireShape, type EditPicks } from "./edit-shared.ts";
 import {
@@ -31,6 +32,8 @@ import {
 export type EditVerb =
   | { readonly verb: "move"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly verb: "copy"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
+  /** AutoCAD's STRETCH: points inside `window` move; `whole` (picked one by one) moves whole (edit-stretch.ts). */
+  | { readonly verb: "stretch"; readonly items: readonly PickItem[]; readonly window: readonly Point[] | null; readonly whole: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
   /** `turnDevices`: the rotate handle (Visio) turns each Device's symbol too; typed ROTATE (AutoCAD) leaves it. */
   | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly center: Point; readonly copy?: boolean; readonly turnDevices?: boolean }
   | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean }
@@ -55,7 +58,7 @@ export type EditOutcome = { readonly sheet: Sheet; readonly devices: readonly De
 type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; layers: readonly Layer[] };
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
-  move: "move", copy: "copy", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
+  move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
   align: "align", match: "line up", arrange: "arrange", extend: "extend", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
 };
 
@@ -111,6 +114,8 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
       return outcome(transformPicks({ ...base, placement: translation(edit.dxIn, edit.dyIn) }));
     case "copy":
       return outcome(copies([translation(edit.dxIn, edit.dyIn)]));
+    case "stretch":
+      return outcome(stretchPicks({ ...base, whole: edit.whole, window: edit.window, dxIn: edit.dxIn, dyIn: edit.dyIn }));
     case "rotate":
       return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
     case "scale":

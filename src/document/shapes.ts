@@ -1706,3 +1706,53 @@ export function cloudFromRing(points: readonly Point[]): CloudGeom {
     points: [...points],
   };
 }
+
+/**
+ * AutoCAD's STRETCH on one Shape ("STRETCH (Command)", Autodesk Help): only
+ * the vertices and endpoints `inside` the crossing move, the rest stay put.
+ * Shapes that cannot be stretched (Autodesk: "circles, ellipses, and
+ * blocks") move whole when their center or insertion point is inside: here
+ * Circles, Arcs, Text boxes, Symbols and Images. A Callout's tip and knee
+ * stretch; its box moves with its corner. A Rectangle whose moved corners
+ * leave it out of square becomes a closed Polyline, as AutoCAD's rectangle
+ * is a polyline.
+ */
+export function stretchShape(shape: Shape, inside: (point: Point) => boolean, dxIn: number, dyIn: number): Shape {
+  requireFinite(dxIn, "Stretch distance");
+  requireFinite(dyIn, "Stretch distance");
+  const move = (point: Point): Point => (inside(point) ? { xIn: point.xIn + dxIn, yIn: point.yIn + dyIn } : point);
+  const geom = shape.geom;
+  const whole = (at: Point): Shape => (inside(at) ? translateShape(shape, dxIn, dyIn) : shape);
+  switch (geom.kind) {
+    case "circle":
+    case "arc":
+      return whole({ xIn: geom.cx, yIn: geom.cy });
+    case "text":
+      return whole(geom.origin);
+    case "symbol":
+      return whole(geom.at);
+    case "image":
+      return whole(geom.a);
+    case "callout": {
+      const boxed = inside(geom.origin) ? translateShape(shape, dxIn, dyIn) : shape;
+      const g = boxed.geom as CalloutGeom;
+      return { ...boxed, geom: { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}) } };
+    }
+    case "rectangle":
+    case "cloud": {
+      if (geom.kind === "cloud" && geom.points && geom.points.length >= 3) return { ...shape, geom: cloudFromRing(geom.points.map(move)) };
+      const ring = rectCorners(geom.a, geom.b).map(move);
+      const xs = new Set(ring.map((p) => Math.round(p.xIn * 1e6)));
+      const ys = new Set(ring.map((p) => Math.round(p.yIn * 1e6)));
+      const square = xs.size <= 2 && ys.size <= 2;
+      if (square) {
+        const a = { xIn: Math.min(...ring.map((p) => p.xIn)), yIn: Math.min(...ring.map((p) => p.yIn)) };
+        const b = { xIn: Math.max(...ring.map((p) => p.xIn)), yIn: Math.max(...ring.map((p) => p.yIn)) };
+        return { ...shape, geom: { ...geom, a, b } };
+      }
+      return { ...shape, geom: geom.kind === "cloud" ? cloudFromRing(ring) : { kind: "polyline", points: ring, closed: true } };
+    }
+    default:
+      return { ...shape, geom: mapGeom(geom, move, (length) => length) };
+  }
+}

@@ -105,10 +105,11 @@ export function paintPreview(): void {
   let marks = "";
   if (s.cursor && s.tool === "mirror") marks = guideSvg(base, s.cursor, zoom);
   else if (s.cursor && s.tool !== "polar") {
-    const typed = s.tool === "move" || s.tool === "copy" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet), s.aim ?? s.cursor) : null;
+    const typed = s.tool === "move" || s.tool === "copy" || s.tool === "stretch" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet), s.aim ?? s.cursor) : null;
     marks = bandSvg(base, typed ?? s.cursor, zoom, scaleOf(desk.sheet));
   }
-  paintEditOverlay(overlay, plan ? ghostSvg(picks, plan.placements) : "", marks + tracking, zoom);
+  const ghosts = plan?.ghosts ? plan.ghosts.map((g) => ghostSvg(g.picks, [g.placement])).join("") : plan ? ghostSvg(picks, plan.placements) : "";
+  paintEditOverlay(overlay, ghosts, marks + tracking, zoom);
 }
 
 /** Sends one action; a once command then hands the desk back to Select with the result picked. */
@@ -189,6 +190,11 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
     startEdit(tool as EditTool, next.sheet.id, needsPick && !preselected);
     if (preselected && anyLocked(next.document, next.sheet, currentItems())) {
       queueMicrotask(() => say("Part of the pick is on a locked Layer. Unlock it first.", "error"));
+    }
+    if (tool === "stretch" && preselected) {
+      // Stretch needs the crossing round the points to move: it always asks for one, from a clean pick.
+      editSession()!.picking = true;
+      queueMicrotask(() => setPicks([]));
     }
     if (needsPick && preselected && (tool === "join" || tool === "explode")) {
       const s = editSession()!;

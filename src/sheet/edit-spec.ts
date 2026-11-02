@@ -10,14 +10,14 @@ import type { DeskTool } from "./draw-ui.ts";
 
 /** The tools this slice adds to the desk. The rest were already there. */
 /** `ttr` and `ttt`: a Circle tangent to two Shapes and a radius, or to three (AutoCAD's CIRCLE TTR and TTT). */
-export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt";
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch";
 
 export type EditTool =
   | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
   | NewEditTool;
 
 export const EDIT_TOOLS: readonly EditTool[] = [
-  "move", "copy", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
+  "move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
   "extend", "join", "explode", "break", "divide", "ttr", "ttt",
 ];
 
@@ -26,7 +26,7 @@ export function isEditTool(tool: DeskTool | string): boolean {
 }
 
 /** Tools that work on a pick of Shapes and Devices: select first, or pick after arming. */
-export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "rotate", "scale", "mirror", "array", "polar", "align", "join", "explode"];
+export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "join", "explode"];
 
 /** Tools that act on one clicked Shape and stay armed for the next, like Trim. */
 export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer", "ttr", "ttt"];
@@ -50,6 +50,7 @@ export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<str
   switch (tool) {
     case "move":
     case "copy":
+    case "stretch":
       return step >= 1 ? ["distance", "angle"] : [];
     case "rotate":
       return step >= 1 ? ["angle"] : [];
@@ -94,6 +95,10 @@ export const ALIGN_ROW: readonly (readonly [string, string])[] = [
 
 /** The one-line prompt. Nouns Rayon sets in bold are wrapped by the command bar. */
 export function editPromptText(tool: EditTool, input: { picking: boolean; step: number; picked: number }): string {
+  if (input.picking && tool === "stretch") {
+    // AutoCAD: "Select objects to stretch by crossing-window or crossing-polygon".
+    return input.picked > 0 ? `Drag another crossing or press Enter (${input.picked} picked)` : "Drag a crossing window round the points to stretch, then press Enter";
+  }
   if (input.picking) {
     return input.picked > 0 ? `Pick more objects or press Enter (${input.picked} picked)` : "Select objects, then press Enter";
   }
@@ -102,6 +107,8 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "move":
     case "copy":
       return s === 0 ? "Pick the start point" : "Pick the end point or type a distance";
+    case "stretch":
+      return s === 0 ? "Pick the base point" : "Pick the second point or type a distance";
     case "rotate":
       return s === 0 ? "Pick the center point" : "Pick the angle or type it";
     case "scale":
