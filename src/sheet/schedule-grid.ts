@@ -1193,6 +1193,43 @@ function refilter(state: Live): void {
   paintSummary(state);
 }
 
+/**
+ * Excel's Ctrl+0 hides the picked cells' columns, and Ctrl+Shift+0 shows the
+ * hidden columns inside the pick (Microsoft, "Keyboard shortcuts in Excel":
+ * "Ctrl+0 Hide the selected columns"; "Hide or show rows or columns": select
+ * the columns either side of the hidden ones to unhide them). Tag stays shown,
+ * as the header menu keeps it. The pick moves to the nearest column that shows.
+ */
+function showOrHideColumns(state: Live, box: Box, hide: boolean): void {
+  const hidden = new Set(hiddenColumns(state.kind));
+  const xs: number[] = [];
+  for (let x = box.x1; x <= box.x2; x += 1) {
+    const column = state.view.columns[x];
+    if (!column || column.key === "tag" || hidden.has(column.key) === hide) continue;
+    setColumnHidden(state.kind, column.key, hide);
+    xs.push(x);
+  }
+  if (xs.length === 0) return;
+  if (!hide) {
+    state.sheet.showColumn(xs);
+    return;
+  }
+  state.sheet.hideColumn(xs);
+  const shows = (x: number): boolean => {
+    const column = state.view.columns[x];
+    return !!column && (column.key === "tag" || !hiddenColumns(state.kind).includes(column.key));
+  };
+  const width = state.view.columns.length;
+  let x = box.x2 + 1;
+  while (x < width && !shows(x)) x += 1;
+  if (x >= width) {
+    x = box.x1 - 1;
+    while (x >= 0 && !shows(x)) x -= 1;
+  }
+  if (x >= 0 && x < width) place(state, { x1: x, y1: box.y1, x2: x, y2: box.y2 }, null);
+  focusSinkSoon();
+}
+
 /** Ctrl+Shift+L or the header menu: Filter on shows the buttons; off takes every filter away. */
 function setFilterOn(state: Live, on: boolean): void {
   state.filterOn = on;
@@ -1396,6 +1433,11 @@ function onExcelKey(event: KeyboardEvent): void {
   if (matchesShortcut(event, "grid-filter")) {
     stopKey(event);
     setFilterOn(state, !state.filterOn);
+    return;
+  }
+  if (box && (matchesShortcut(event, "grid-hide-columns") || matchesShortcut(event, "grid-show-columns"))) {
+    stopKey(event);
+    showOrHideColumns(state, box, matchesShortcut(event, "grid-hide-columns"));
     return;
   }
   // Delete clears every picked cell, in every Ctrl range (the engine clears only the last range),
@@ -1820,8 +1862,11 @@ function installFillHandle(state: Live): void {
       const column = state.view.columns[x];
       return deviceId && column && !column.readOnly && !state.view.locked?.has(`${deviceId}:${column.key}`) && value !== cell(x, y) ? [{ deviceId, key: column.key, value }] : [];
     });
-    place(state, { x1: Math.min(box.x1, target.x1), y1: Math.min(box.y1, target.y1), x2: Math.max(box.x2, target.x2), y2: Math.max(box.y2, target.y2) }, null);
+    const grown = { x1: Math.min(box.x1, target.x1), y1: Math.min(box.y1, target.y1), x2: Math.max(box.x2, target.x2), y2: Math.max(box.y2, target.y2) };
+    place(state, grown, null);
     if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+    // The filled block stays picked, so its rows' Devices are the pick on the plan too, as a drag over them makes.
+    if (grown.y1 !== grown.y2) pickRows(state, [[grown.y1, grown.y2]]);
     showFillOptions(state, box, target, flip);
     focusSinkSoon();
   };

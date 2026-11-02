@@ -10,6 +10,7 @@
 //   Ctrl+. moves the active cell clockwise to the next corner and keeps the pick (MrExcel).
 //   Ctrl+Shift+" copies the value above into the cell and leaves it in edit mode (Exceljet).
 //   F8 Extend Selection and Shift+F8 Add to Selection, named on the status bar (Dummies).
+//   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
 import { openJob } from "./lib/oss-walk-kit.mjs";
@@ -82,6 +83,9 @@ check("Ctrl at the drop counts 7 on as 8, 9", [await text(X, 2), await text(X, 3
 await cell(X, 1).click(); await settle(150);
 await handleTo(X, 3);
 check("no Ctrl copies 7", [await text(X, 2), await text(X, 3)].join() === "7,7", [await text(X, 2), await text(X, 3)]);
+// The filled block stays picked, and the plan picks its rows' Devices with it, as a drag over them does.
+const barWords = await page.evaluate(() => { const b = document.querySelector("[data-selection-bar]"); return b && !b.hidden ? b.textContent.replace(/\s+/g, " ").trim() : ""; });
+check("after a fill the plan picks the filled rows", /\b3\b/.test(barWords) && (await picked()) === `${X},1:${X},3`, [barWords, await picked()]);
 
 // Tab across, then Enter, goes back to the column the Tabs began in.
 await fresh();
@@ -253,6 +257,19 @@ const after = await Promise.all([0, 3, 4].map((y) => text(M, y)));
 check("Delete clears only the rows that show; Filter off shows every row", after.join() === ",,Hidden" && (await showing()).length === 11, after);
 await page.keyboard.press("Control+z"); await settle(600);
 check("one Ctrl+Z puts them back", [await text(M, 0), await text(M, 3)].join() === "Kept1,Kept2", [await text(M, 0), await text(M, 3)]);
+
+// Ctrl+0 hides the picked columns and Ctrl+Shift+0 shows them again (Microsoft, "Keyboard shortcuts in Excel").
+const colShown = (x) => page.evaluate(([G, x]) => { const h = document.querySelector(`${G} thead td[data-x="${x}"]`); return !!h && getComputedStyle(h).display !== "none"; }, [G, x]);
+await cell(M, 1).click(); await settle(150);
+await page.keyboard.press("Control+0"); await settle(300);
+check("Ctrl+0 hides the picked column and the pick moves on", !(await colShown(M)) && (await picked()) === `${M + 1},1:${M + 1},1`, [await colShown(M), await picked()]);
+await cell(X, 1).click(); await cell(M + 1, 1).click({ modifiers: ["Shift"] }); await settle(150);
+await page.keyboard.press("Control+Shift+0"); await settle(300);
+check("Ctrl+Shift+0 over its neighbours shows it again", await colShown(M), await colShown(M));
+const tagHead = await page.evaluate((G) => document.querySelector(`${G} thead td[data-x="0"]`)?.textContent?.trim() ?? "", G);
+await cell(0, 1).click(); await settle(150);
+await page.keyboard.press("Control+0"); await settle(300);
+check("Tag never hides", await colShown(0), tagHead);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();
