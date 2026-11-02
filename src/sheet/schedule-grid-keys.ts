@@ -82,9 +82,21 @@ let endMode = false;
 
 /** A mode's words on the status line, after the card's sync line, where they move no other words. */
 function setModeTag(target: GridKeyTarget, name: string, words: string | null): void {
-  const card = target.host.closest("[data-schedule]");
-  card?.querySelectorAll(`.${name}`).forEach((tag) => tag.remove());
+  setStatusTag(target.host, name, words);
+}
+
+/** Words on the card's status line (End Mode, Extend Selection, the pick's Count and Sum), or none. */
+export function setStatusTag(host: HTMLElement, name: string, words: string | null): void {
+  const card = host.closest("[data-schedule]");
   const line = card?.querySelector("[data-schedule-sync]");
+  const had = line?.querySelector<HTMLElement>(`:scope > .${name}`);
+  // The same tag takes new words in place, so a pick walking the rows never blinks it.
+  if (had && words) {
+    if (had.textContent !== words) had.textContent = words;
+    card?.querySelectorAll(`.${name}`).forEach((tag) => tag !== had && tag.remove());
+    return;
+  }
+  card?.querySelectorAll(`.${name}`).forEach((tag) => tag.remove());
   if (words && line) {
     const tag = window.document.createElement("span");
     tag.className = `sc-end-mode ${name}`;

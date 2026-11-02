@@ -41,7 +41,9 @@ const picked = () => page.evaluate((G) => {
 const also = () => page.evaluate((G) => document.querySelectorAll(`${G} tbody td.is-also`).length, G);
 const cursor = () => page.evaluate((G) => { const td = document.querySelector(`${G} tbody td.highlight-selected`); return td ? `${td.dataset.x},${td.dataset.y}` : ""; }, G);
 const editor = () => page.evaluate((G) => { const f = document.querySelector(`${G} tbody td input, ${G} tbody td textarea`); return f ? { value: f.value, at: f.selectionStart, end: f.selectionEnd } : null; }, G);
-const status = () => page.evaluate(() => [...document.querySelectorAll("[data-schedule] .sc-end-mode")].map((t) => t.textContent).join("|"));
+const status = () => page.evaluate(() => [...document.querySelectorAll("[data-schedule] .sc-end-mode:not(.sc-sum-tag)")].map((t) => t.textContent).join("|"));
+const summary = () => page.evaluate(() => document.querySelector("[data-schedule] .sc-sum-tag")?.textContent ?? "");
+const fillButton = () => page.evaluate(() => { const b = document.querySelector("[data-schedule-grid] .sc-fill-options"); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
 const cell = (x, y) => page.locator(`${G} tbody td[data-x="${x}"][data-y="${y}"]`);
 const text = async (x, y) => (await cell(x, y).textContent()) ?? "";
 const X = 3; // Location
@@ -158,6 +160,49 @@ await page.keyboard.press("ArrowDown"); await settle(150);
 check("an arrow moves on and keeps the pick", (await also()) >= 1 && (await cursor()) === `${X + 1},4`, [await also(), await cursor()]);
 await page.keyboard.press("Shift+F8"); await settle(100);
 check("Shift+F8 again ends it", (await status()) === "", await status());
+
+// Status bar: Count, and Average and Sum over numbers (Microsoft, "View summary data on the status bar").
+await fresh();
+await cell(X, 0).click(); await cell(X, 5).click({ modifiers: ["Shift"] }); await settle(150);
+check("a text pick shows its Count", (await summary()) === "Count: 4", await summary());
+const M = X + 1; // Model: blank in every row, so numbers can go near the top, in view.
+await type(M, 0, "2"); await type(M, 1, "4");
+await cell(M, 0).click(); await cell(M, 1).click({ modifiers: ["Shift"] }); await settle(150);
+check("numbers show Average, Count and Sum", (await summary()).replace(/\s+/g, " ") === "Average: 3 Count: 2 Sum: 6", await summary());
+await cell(M, 0).click(); await settle(150);
+check("one cell shows nothing", (await summary()) === "", await summary());
+
+// Uneven numbers fill along their best-fit line (Microsoft, "Project values in a series": 1, 3, 4 -> 5.67, 7.17, 8.67).
+await type(M, 0, "1"); await type(M, 1, "3"); await type(M, 2, "4");
+await cell(M, 0).click(); await cell(M, 2).click({ modifiers: ["Shift"] }); await settle(150);
+await handleTo(M, 4);
+const trend = [await text(M, 3), await text(M, 4)].map((v) => Number(v).toFixed(2));
+check("1, 3, 4 fills 5.67, 7.17", trend.join() === "5.67,7.17", trend);
+
+// Auto Fill Options after a fill: Copy Cells and Fill Series.
+await fresh();
+await type(M, 1, "7");
+await cell(M, 1).click(); await settle(150);
+await handleTo(M, 3);
+const fb = await fillButton();
+check("Auto Fill Options shows after a fill", Boolean(fb), fb);
+if (fb) {
+  await page.mouse.click(fb.x, fb.y); await settle(250);
+  const items = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim()));
+  check("it offers Copy Cells and Fill Series", items.join("|") === "Copy Cells|Fill Series", items);
+  await page.locator(".canvas-menu .menu-item", { hasText: "Fill Series" }).click(); await settle(600);
+  check("Fill Series counts 7 on as 8, 9", [await text(M, 2), await text(M, 3)].join() === "8,9", [await text(M, 2), await text(M, 3)]);
+  check("the button stays after a pick", Boolean(await fillButton()), null);
+  await page.keyboard.press("ArrowDown"); await settle(150);
+  check("the next key puts it away", !(await fillButton()), await fillButton());
+}
+
+// Shift+F10 opens the cell's menu at the active cell.
+await cell(X, 2).click(); await settle(150);
+await page.keyboard.press("Shift+F10"); await settle(250);
+const menu = await page.evaluate(() => document.querySelectorAll(".canvas-menu .menu-item").length);
+check("Shift+F10 opens the cell menu", menu > 0, menu);
+await page.keyboard.press("Escape"); await settle(200);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

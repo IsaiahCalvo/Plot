@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
+import { bestFit, caretAtX, pickSummary, cellsReplaced, completeFrom, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
 
 describe("Excel's fill handle", () => {
   it("counts on text that ends in a number, as Item1 fills Item2, Item3", () => {
@@ -17,7 +17,8 @@ describe("Excel's fill handle", () => {
   it("keeps a text-and-number step, and repeats what has no pattern", () => {
     expect(fillSeries(["Item1", "Item3"], 2)).toEqual(["Item5", "Item7"]);
     expect(fillSeries(["North", "South"], 3)).toEqual(["North", "South", "North"]);
-    expect(fillSeries(["1", "2", "4"], 2)).toEqual(["1", "2"]);
+    // Uneven numbers are a pattern too: their best-fit line (Microsoft, "Project values in a series").
+    expect(fillSeries(["1", "2", "4"], 2)).toEqual(["5.333333333", "6.833333333"]);
     expect(fillSeries(["Item1", "Box2"], 2)).toEqual(["Item1", "Box2"]);
   });
 
@@ -125,5 +126,32 @@ describe("AutoComplete (completeFrom)", () => {
     expect(completeFrom("Lobby", ["Lobby"])).toBeNull();
     expect(completeFrom("lobby", ["Lobby", "Lobby 2"])).toBeNull();
     expect(completeFrom("", ["Lobby"])).toBeNull();
+  });
+});
+
+describe("best-fit fill and the status bar summary", () => {
+  it("carries uneven numbers along their best-fit line (Microsoft's 1, 3, 4)", () => {
+    expect(bestFit([1, 3, 4], 3).map((v) => Number(v).toFixed(2))).toEqual(["5.67", "7.17", "8.67"]);
+    expect(fillSeries(["1", "3", "4"], 1, { flip: true })).toEqual(["1"]);
+  });
+
+  it("counts filled cells and sums numbers, as Excel's status bar does", () => {
+    expect(pickSummary(["5"])).toBeNull();
+    expect(pickSummary(["", ""])).toBeNull();
+    expect(pickSummary(["Lobby", "", "Hall"])).toBe("Count: 2");
+    expect(pickSummary(["2", "4", "Hall", ""])).toBe("Average: 3   Count: 3   Sum: 6");
+    expect(pickSummary(["0.1", "0.2"])).toBe("Average: 0.15   Count: 2   Sum: 0.3");
+    expect(pickSummary(["1", "3", "4"])).toBe("Average: 2.666666667   Count: 3   Sum: 8");
+  });
+});
+
+describe("Auto Fill Options", () => {
+  it("Copy Cells repeats and Fill Series counts, whatever the default was", () => {
+    expect(fillSeries(["Item1"], 2, { mode: "copy" })).toEqual(["Item1", "Item1"]);
+    expect(fillSeries(["7"], 2, { mode: "series" })).toEqual(["8", "9"]);
+    expect(fillSeries(["7"], 2, { mode: "series", back: true })).toEqual(["6", "5"]);
+    expect(fillSeries(["Item1"], 2, { mode: "series" })).toEqual(["Item2", "Item3"]);
+    expect(fillSeries(["2", "4"], 2, { mode: "series" })).toEqual(["6", "8"]);
+    expect(fillSeries(["North"], 2, { mode: "series" })).toEqual(["North", "North"]);
   });
 });
