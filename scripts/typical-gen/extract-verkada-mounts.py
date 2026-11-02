@@ -13,6 +13,11 @@ thinner), so no dimension, arrow, label or thread texture comes along.
 - ypend: ACC-MNT-YPEND-1 long side (page 23), 10" across, the CY53-E's cap.
   Thumbscrews below the cap are left out (they sit inside the camera).
 - hpend: ACC-MNT-HPEND-1 side (page 24), 262 mm across, the CH53-E's cap.
+- yjbox: ACC-MNT-YJBOX-1 end view (page 22), 5.6" across, the CY53-E's wall
+  junction box. Turned so the wall is at x = 0 on the right and the box reaches
+  left; `camera` is the middle of its camera face, 1.8" off the wall (the
+  page's dimension). The thumbscrews and stand-up past that face sit inside
+  the camera's mounting slots.
 Caps: origin top center (the thread's top), `camera` at the bottom center.
 Isaiah approved using manufacturer drawings in EDC's internal shop drawings.
 """
@@ -31,7 +36,9 @@ VIEWS = {
     "arm": (6, (405, 440, 590, 540), {0.355}, None, 235 / 25.4),
     "ypend": (23, (420, 495, 560, 545), {0.342}, 523.3, 10.0),
     "hpend": (24, (380, 440, 600, 500), {0.325}, None, 262 / 25.4),
+    "yjbox": (22, (425, 440, 545, 500), {0.512}, None, 5.6),
 }
+YJBOX_FACE = 1.8  # in, wall to camera face (accessories catalog p.22)
 
 
 def items(page, clip, widths, ymax):
@@ -57,6 +64,9 @@ def lift(doc, name):
     if name == "arm":
         # Flip: Verkada draws the plate on the left; Plot's wall is on the right of the arm.
         tf = lambda p: (round(-(p.x - x0) * k, 4), round((p.y - (y0 + y1) / 2) * k, 4))
+    elif name == "yjbox":
+        # Verkada draws the wall face at the bottom; Plot's wall is on the right of the box.
+        tf = lambda p: (round((p.y - y1) * k, 4), round((p.x - (x0 + x1) / 2) * k, 4))
     else:
         tf = lambda p: (round((p.x - (x0 + x1) / 2) * k, 4), round((p.y - y0) * k, 4))
     segs, last = [], None
@@ -75,6 +85,9 @@ def lift(doc, name):
         bot = max(hub, key=lambda pts: (round(pts[0].y, 1), abs(pts[1].x - pts[0].x)))
         left = min(p.x for pts in hub if abs(pts[0].y - bot[0].y) < 0.2 for p in pts)
         anchors["thread"] = list(tf(pymupdf.Point((x1 + left) / 2, bot[0].y)))
+    elif name == "yjbox":
+        anchors["camera"] = [-YJBOX_FACE, 0.0]
+        return {"prims": [{"t": "path", "segs": segs, "w": W}], "anchors": anchors, "size": [round((y1 - y0) * k, 3), round((x1 - x0) * k, 3)]}
     else:
         anchors["camera"] = [0.0, round((y1 - y0) * k, 4)]
     return {"prims": [{"t": "path", "segs": segs, "w": W}], "anchors": anchors, "size": [round((x1 - x0) * k, 3), round((y1 - y0) * k, 3)]}
@@ -87,7 +100,7 @@ def main():
     head += 'import type { SymbolPrim } from "./types.ts";\n\n'
     head += "export interface MountArt { prims: SymbolPrim[]; anchors: Record<string, [number, number]>; size: [number, number] }\n\n"
     body = json.dumps(art, separators=(",", ":"))
-    OUT.write_text(head + f'export const VERKADA_MOUNT_ART: Record<"arm" | "ypend" | "hpend", MountArt> = {body};\n')
+    OUT.write_text(head + f'export const VERKADA_MOUNT_ART: Record<"arm" | "ypend" | "hpend" | "yjbox", MountArt> = {body};\n')
     for n, a in art.items():
         print(n, a["size"], a["anchors"], len(a["prims"][0]["segs"]), "segs")
 

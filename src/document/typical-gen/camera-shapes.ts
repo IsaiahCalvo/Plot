@@ -226,3 +226,19 @@ export function mountArt(source: string, art: { prims: SymbolPrim[]; anchors: Re
   for (const [n, [x, y]] of Object.entries(art.anchors)) anchors[n] = [r(x), r(y)];
   return { source, anchors, prims };
 }
+
+/**
+ * A camera drawn base up (as hung from a ceiling) turned onto a wall: its base
+ * on the wall at x = 0 to the right, the body reaching left (-x). A camera that
+ * fixes straight to a wall box (Verkada's CY53-E on ACC-MNT-YJBOX-1) hangs from
+ * the box's camera face this way.
+ */
+export function onWall(art: SymbolAsset): SymbolAsset {
+  const turn = (x: number, y: number): [number, number] => [-y, x];
+  const seg = (s: PathSeg): PathSeg => (s[0] === "Z" ? s : s[0] === "C" ? ["C", ...turn(s[1], s[2]), ...turn(s[3], s[4]), ...turn(s[5], s[6])] : [s[0], ...turn(s[1], s[2])]);
+  const prims = art.prims.map((p) => ({ ...p, segs: p.segs.map(seg) }));
+  const anchors = Object.fromEntries(Object.entries(art.anchors).map(([n, [x, y]]) => [n, turn(x, y)]));
+  const [x0, y0] = art.anchors.min ?? [0, 0];
+  const [x1, y1] = art.anchors.max ?? [0, 0];
+  return { source: art.source, anchors: { ...anchors, min: [-y1, x0], max: [-y0, x1] }, prims };
+}
