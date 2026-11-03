@@ -18,7 +18,8 @@ import { riserLayout } from "./riser/riser-sheets.ts";
  * - `{sheet:riser}`, `{sheet:legend}`, `{sheet:cover}`, `{sheet:list}`: that page.
  * - `{sheet:typical:A1}`: the detail Sheet that draws Typical A1.
  * - `{sheet:wall:MDF}`: the wall layout of the closet named MDF.
- * - `{sheet:<page key>}`: any page Plot draws, by what it shows (`riser:2`, `schedule:cable:1`).
+ * - `{sheet:<page key>}`: any page Plot draws, by what it shows (`riser:2`, `schedule:cable:1`); without
+ *   its page number (`schedule:intrusion`) it means that drawing's first page.
  * - `{sheets:L}`: every Sheet of Section L, "L01 through L05".
  *
  * A reference to nothing prints plain words ("the riser") and is listed by
@@ -119,7 +120,11 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
       (inBuilding ? host.closets?.find((item) => item.name.trim().toLowerCase() === inBuilding.name && (item.building ?? "").trim().toLowerCase() === inBuilding.building) : undefined);
     if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
   }
-  return bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
+  const exact = bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
+  if (exact || /:\d+$/.test(key)) return exact;
+  // A page key without its page number ({sheet:schedule:intrusion}) means the first page of it (Davion gap 23).
+  const first = `${key}:1`;
+  return bySetOrder(host, (sheet) => sheet.generated?.key === first) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === first);
 }
 
 /** The words a reference to nothing prints: "the riser", "the A1 detail". */

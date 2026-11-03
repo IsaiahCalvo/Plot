@@ -3,7 +3,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
+import { badRefWords, draftRefWords, hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
 import { libraryNoteText } from "./commands-notes-library.ts";
 import { liveAskWords, liveMadeWords, makeLivePlan, type LiveFind } from "../document/note-refs-live.ts";
 
@@ -83,8 +83,15 @@ export const NOTES_COMMANDS: Command[] = [
     run: (ctx, args) => {
       if (bool(args, "make-live")) return makeLive(ctx, args);
       if (bool(args, "list")) return read(ctx, args, (doc) => listNotes(doc, args));
-      return write(ctx, args, (doc) => {
+      // A reference in the new words that finds no page is said now, not only at Issue (Davion gap 23).
+      let warnings: string[] = [];
+      const result = write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+        const typed = flag(args, "from-library") !== undefined ? undefined : flag(args, "add") ?? flag(args, "text");
+        if (typed !== undefined && hasNoteRefs(typed)) {
+          const refs = resolveNoteText(doc, typed, sheet);
+          warnings = [...refs.bad.map((token) => badRefWords(doc, token)), ...refs.drafts.map((item) => draftRefWords(item.token, item.sheet))];
+        }
         const fromLibrary = flag(args, "from-library");
         const add = fromLibrary !== undefined ? libraryNoteText(ctx, fromLibrary) : flag(args, "add");
         const edit = flag(args, "edit");
@@ -111,6 +118,7 @@ export const NOTES_COMMANDS: Command[] = [
         if (sheet.notes) throw new ArgsError(`${arg(args, 1, "")} already has Notes. Read them with --list, or use --add, --edit, --delete or --marker.`);
         return [{ type: "addGeneralNotes", sheetId: sheet.id }];
       });
+      return warnings.length > 0 ? { ...result, warnings } : result;
     },
   },
 ];
