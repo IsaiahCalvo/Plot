@@ -35,6 +35,7 @@ import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
+import { loopLinks, type LoopLink } from "./paging-loop.ts";
 import { typicalCodeOf } from "../systems/host.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
@@ -76,6 +77,11 @@ export type CableRun = {
   readonly feet: number | null;
   /** The drawn Pathways it rides: "Home run to MDF, Conduit 3/4"". */
   readonly pathway: string;
+  /**
+   * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
+   * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
+   */
+  readonly feed?: { readonly to: string; readonly closet: string };
 };
 
 /** What a row adds once its run and closet are known. */
@@ -384,7 +390,25 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
  * schedule each read them in one layout pass. Only EDC's work pulls cable: an
  * existing or demolished Device has none on the schedule (device-status.ts).
  */
-const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device)));
+const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
+  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
+  const links = loopLinks(host);
+  return links.size ? runs.map((run) => looped(host, run, links.get(run.deviceId))) : runs;
+});
+
+/**
+ * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
+ * amplifier (Specialty Steel gap 3): "To" names that Device, its length is the leg between them. A run he landed
+ * or measured himself stays his.
+ */
+function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | undefined): CableRun {
+  if (!link || !/^U1/.test(run.code) || run.part) return run;
+  const linked = run.runId ? linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId) : undefined;
+  if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
+  const where = deviceField(link.prev, "location").trim();
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: `Estimate: 70 V loop from ${link.prev.name}` } : {};
+  return { ...run, to: link.prev.name, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
+}
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
   return [...sharedRuns(host)];

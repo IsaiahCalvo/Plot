@@ -85,10 +85,14 @@ function whatText(host: SetScheduleHost, device: Device): { device: string; make
   const typical = typicalOf(host, device);
   const part = mainPart(host, device);
   const key = [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
-  const product = part?.productId ?? "";
+  const product = (part ?? typical?.wiring?.parts.find((one) => !one.byOthers && one.role !== "remote" && one.kind !== "mountKit"))?.productId ?? "";
   const maker = key?.maker || product.split(/[ ,]+/)[0] || "";
   const model = key?.partNumber || (maker && product.startsWith(maker) ? product.slice(maker.length).replace(/^[ ,]+/, "") : product);
-  return { device: part?.label || typical?.title || device.description, maker, model };
+  // A Typical whose own part is no AV kind (a voice-activated strobe drawn as "other") still names that part, never
+  // its sheet title "Detail" (Specialty Steel gap 8).
+  const own = part ?? typical?.wiring?.parts.find((one) => !one.byOthers && one.role !== "remote" && one.kind !== "mountKit");
+  const title = typical?.title && !/^detail$/i.test(typical.title.trim()) ? typical.title : typical?.subtitle;
+  return { device: own?.label || title || device.description, maker, model };
 }
 
 export function avSchedule(host: SetScheduleHost): SetTable {
@@ -98,10 +102,10 @@ export function avSchedule(host: SetScheduleHost): SetTable {
   const rows = [...avDevices(host)].sort(byFloorThenTag).map((device) => {
     const what = whatText(host, device);
     const own = runs.get(device.id) ?? [];
-    const home = [...new Set(own.map((run) => run.to).filter(Boolean))].join(", ");
+    const home = [...new Set(own.map((run) => run.feed?.to ?? run.to).filter(Boolean))].join(", ");
     // The closet, as SE-011's intercom schedule prints it ("IT/FA 15-11"); else the switch, else the home.
     const landing = boardPortOf(host, device, own);
-    const closet = own.map((run) => run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!, closetsOf(host)) : "");
+    const closet = own.map((run) => run.feed?.closet ?? run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!, closetsOf(host)) : "");
     return {
       deviceIds: [device.id],
       cells: [
@@ -139,7 +143,7 @@ function boardPortOf(host: SetScheduleHost, device: Device, own: readonly CableR
     return { board: name, port: end.kind === "port" ? end.port : end.terminal ?? "" };
   }
   // Else the run's own "To": "SW1 port 12" for an IP Device, "Amplifier, 70 V Zone Output" for a speaker line.
-  const to = own.map((run) => run.to).find(Boolean) ?? "";
+  const to = own.map((run) => run.feed?.to ?? run.to).find(Boolean) ?? "";
   const port = /^(.+) port (.+)$/.exec(to);
   if (port) return { board: port[1]!, port: port[2]! };
   const [board, ...rest] = to.split(",").map((word) => word.trim());

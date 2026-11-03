@@ -37,8 +37,9 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   boxes.push({ id: "head", col: 1, text: "Nyquist C4000: NQ-SYSCTRL, NQ-P0100 preamp, NQ-E7010 I/O, DDU250 desk mic (10U wall cabinet, UPS)" });
   boxes.push({ id: "switch", col: 1, text: "TL-SG1016PE switch, 8 PoE+ ports" });
   for (const a of amps) {
-    const product = ampProduct(a);
-    boxes.push({ id: `amp-${a.id}`, col: 1, text: `${a.name}: ${deviceField(a, "model") || product?.model || "NQ-A4060-G2"}, 2 x ${product?.rating ?? 120} W` });
+    const product = ampProduct(a, host);
+    const watts = product?.rating ? `, ${product.channels ?? 2} x ${product.rating} W` : "";
+    boxes.push({ id: `amp-${a.id}`, col: 1, text: `${a.name}: ${deviceField(a, "model") || product?.model || "NQ-A4060-G2"}${watts}` });
     links.push({ from: "switch", to: `amp-${a.id}`, label: "A1" });
   }
   if (stations.length) boxes.push({ id: "e7030", col: 1, text: `NQ-E7030 station bridges (${Math.ceil(stations.length / 24)})` });

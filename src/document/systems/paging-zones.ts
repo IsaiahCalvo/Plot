@@ -3,8 +3,10 @@ import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
+import { planScaleOf } from "../pathways.ts";
+import { estimateFeet } from "../set-schedules/route-estimate.ts";
 import { lensRole } from "./lens-roles.ts";
-import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
+import { productNamedIn, SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
 /**
  * Paging zones read off the job (docs/reference/paging-design.md 5b, 5c):
@@ -13,7 +15,11 @@ import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
  * watts are its speakers' taps; its line voltage comes from the taps' words.
  */
 
-export type ZoneSpeaker = { readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean; readonly station?: boolean };
+export type ZoneSpeaker = {
+  readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean; readonly station?: boolean;
+  /** Not a speaker but on the zone's line all the same: a voice-activated strobe on the 70 V loop (Specialty Steel gap 8). */
+  readonly onLine?: boolean;
+};
 
 /**
  * A classroom intercom station (V14): a 25 V speaker and call switch on a port of its NQ-E7030 bridge, which
@@ -61,7 +67,7 @@ export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
 }
 
 export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
-  if (/^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"))) return true;
+  if (/^AMP$/i.test(seriesPrefix(host, device)) || productNamedIn(deviceField(device, "model"), isAmpProduct)) return true;
   // A head end with its own amplifier (V17's NQ-A4060-G2) feeds the zones its Zone field lists, as an AMP does (bughunt 17).
   // A speaker's Typical draws the amplifier it hangs on as a far part: that is not the speaker's own.
   if (!host.typicals || ampZones(device).length === 0 || isPagingSpeaker(host as SystemHost, device)) return false;
@@ -71,7 +77,7 @@ export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typic
 /** A Device whose own Typical draws an amplifier part (V17's NQ-A4060-G2), not one it hangs on. */
 function carriesAmp(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
   if (!host.typicals) return false;
-  return typicalOfDevice(host as Pick<SystemHost, "typicals" | "stencil">, device)?.wiring?.parts.some((p) => p.role !== "remote" && !p.byOthers && /NQ-A4|TPU-?\d/i.test(`${p.productId} ${p.keyText ?? ""}`)) ?? false;
+  return !!ampPartOf(host as AmpHost, device);
 }
 
 /**
@@ -133,10 +139,43 @@ function feedsOf(host: FeedHost): { fed: Map<string, Device>; past: Map<string, 
   return { fed, past };
 }
 
-export function ampProduct(device: Device): SystemProduct | undefined {
-  const model = deviceField(device, "model");
-  const id = /4120/.test(model) ? "nq-a4120" : /4300/.test(model) ? "nq-a4300" : /TPU-?100/i.test(model) ? "tpu100b" : /TPU-?60/i.test(model) ? "tpu60b" : "nq-a4060";
-  return SYSTEM_PRODUCTS.get(id);
+/** The amplifiers Plot knows: the paging parts with a channel count. */
+export const isAmpProduct = (product: SystemProduct): boolean => product.system === "paging" && product.channels !== undefined;
+
+type AmpHost = Pick<SystemHost, "stencil" | "typicals">;
+
+/** The amplifier part a Device's own Typical draws (a head end's TPU600-G2), not one it hangs on. */
+export function ampPartOf(host: AmpHost, device: Device): PartSpec | undefined {
+  const parts = typicalOfDevice(host, device)?.wiring?.parts ?? [];
+  return parts.find((p) => p.kind === "amplifier" && p.role !== "remote" && !p.byOthers) ?? parts.find((p) => p.role !== "remote" && !p.byOthers && /NQ-A\d|TPU-?\d/i.test(`${p.productId} ${p.keyText ?? ""}`));
+}
+
+/**
+ * The amplifier a Device is: the Model typed on it, else the amplifier part its Typical draws, as a whole model
+ * name (Specialty Steel gap 1: a TPU600-G2 read as a TPU60B, and any other amplifier as an NQ-A4060-G2). An
+ * amplifier Plot has no figures for keeps its own maker, model and the watts its words give ("600 W"), on one
+ * line. Only an AMP with nothing typed and no amplifier part is the AMP Block's V18 NQ-A4060-G2.
+ */
+export function ampProduct(device: Device, host?: AmpHost): SystemProduct | undefined {
+  const typed = deviceField(device, "model").trim();
+  const part = host ? ampPartOf(host, device) : undefined;
+  const row = part && host ? typicalOfDevice(host, device)?.parts.find((r) => r.partNumber && `${part.productId} ${part.keyText ?? ""}`.toUpperCase().includes(r.partNumber.toUpperCase())) : undefined;
+  for (const text of [typed, part ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
+    if (!text) continue;
+    const known = productNamedIn(text, isAmpProduct);
+    if (known) return known;
+  }
+  if (typed || part) {
+    const words = `${typed} ${part?.keyText ?? ""} ${row?.description ?? ""}`;
+    const watts = /(\d+(?:\.\d+)?)\s*W\b/i.exec(words);
+    const maker = row?.maker || (part?.keyText ?? part?.productId ?? "").split(/[ ,]+/)[0] || "";
+    const model = typed || row?.partNumber || (part?.productId ?? "").replace(new RegExp(`^${maker}\\s*`), "") || "Amplifier";
+    return {
+      id: `amp:${model}`, system: "paging", maker, model, description: row?.description || part?.label || "Paging Amplifier",
+      ...(watts ? { rating: Number(watts[1]) } : {}), channels: 1, source: "the amplifier's Typical",
+    };
+  }
+  return SYSTEM_PRODUCTS.get("nq-a4060");
 }
 
 /** The zones an amplifier's Zone field lists, in channel order: "1, 2" is ["1", "2"]. */
@@ -198,6 +237,65 @@ function lensLine(host: Pick<SystemHost, "stencil" | "typicals" | "cableTypes" |
   return cableTypeByCode(host.cableTypes, cable.code)?.id ?? null;
 }
 
+/**
+ * A zone's 70 V line, in the order it loops (Specialty Steel gap 3, Fort Lee gap 8): from its amplifier to the
+ * nearest Device, then on to the nearest one left, square across (along the walls), and the order then tidied by
+ * reversing any stretch that shortens it (2-opt), as a cabler walks the line. Devices on another plan than the
+ * amplifier's, or not placed, follow by floor and tag. IP speakers and classroom stations ride no line.
+ */
+export function zoneLine(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device } }): Device[] {
+  const byTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
+  const all = zone.speakers.filter((s) => !s.ip && !s.station).map((s) => s.device).sort(byTag);
+  const start = zone.amp?.device.placement;
+  const sheetId = start?.kind === "placed" ? start.sheetId : all.find((d) => d.placement.kind === "placed")?.placement.kind === "placed" ? (all.find((d) => d.placement.kind === "placed")!.placement as { sheetId: string }).sheetId : null;
+  const at = (d: Device) => (d.placement.kind === "placed" && d.placement.sheetId === sheetId ? d.placement : null);
+  const near = all.filter((d) => at(d));
+  const rest = all.filter((d) => !at(d));
+  if (near.length < 2) return [...near, ...rest];
+  const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
+  const origin = start?.kind === "placed" && start.sheetId === sheetId ? start : at(near[0]!)!;
+  const order: Device[] = [];
+  const left = [...near];
+  let here = origin as { xIn: number; yIn: number };
+  while (left.length) {
+    let best = 0;
+    left.forEach((d, i) => { if (gap(here, at(d)!) < gap(here, at(left[best]!)!)) best = i; });
+    const [next] = left.splice(best, 1);
+    order.push(next!);
+    here = at(next!)!;
+  }
+  // 2-opt on the open path from the amplifier: reverse order[i..j] when that shortens the line.
+  const pt = (i: number) => (i < 0 ? origin : at(order[i]!)!);
+  for (let pass = 0, better = true; better && pass < 50; pass += 1) {
+    better = false;
+    for (let i = 0; i < order.length - 1; i += 1) {
+      for (let j = i + 1; j < order.length; j += 1) {
+        const before = gap(pt(i - 1), pt(i)) + (j + 1 < order.length ? gap(pt(j), pt(j + 1)) : 0);
+        const after = gap(pt(i - 1), pt(j)) + (j + 1 < order.length ? gap(pt(i), pt(j + 1)) : 0);
+        if (after < before - 1e-9) {
+          order.splice(i, j - i + 1, ...order.slice(i, j + 1).reverse());
+          better = true;
+        }
+      }
+    }
+  }
+  return [...order, ...rest];
+}
+
+/**
+ * Feet of 70 V line from one Device on a loop to the next: square across on the plan they share (along the walls,
+ * as an estimate with no drawn route is), with an estimate's slack, up to the next 5 ft. Null when they are not on
+ * one scaled plan.
+ */
+export function loopLegFeet(host: Pick<SystemHost, "sections">, from: Device, to: Device): number | null {
+  const a = from.placement;
+  const b = to.placement;
+  if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId) return null;
+  const sheet = (host.sections ?? []).flatMap((section) => section.sheets).find((one) => one.id === a.sheetId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  return scale ? estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12) : null;
+}
+
 export function pagingZones(host: SystemHost): Zone[] {
   const runs = runLengths(host);
   const byKey = new Map<string, { number: string; name: string; speakers: ZoneSpeaker[] }>();
@@ -218,6 +316,16 @@ export function pagingZones(host: SystemHost): Zone[] {
     entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip, ...(isStationSpeaker(host, device) ? { station: true } : {}) });
     byKey.set(key, entry);
   }
+  // A Device with a Zone that rides the speakers' 70 V line (U1) but is no speaker, amplifier or head end: a
+  // voice-activated strobe. It is on the zone's line, its tap (if any) on the load, and on the Zone Schedule.
+  for (const device of host.devices) {
+    if (isPagingSpeaker(host, device) || isAmplifier(host, device) || carriesAmp(host, device)) continue;
+    const text = deviceField(device, "zone").trim();
+    const entry = text ? byKey.get(zoneKey(text)) : undefined;
+    if (!entry || !cableCodesOf(host, device).some((c) => /^U1/.test(c)) || typicalOfDevice(host, device)?.wiring?.parts.some((p) => p.kind === "pagingInterface" && !p.byOthers)) continue;
+    const watts = typicalOfDevice(host, device)?.wiring?.parts.reduce((sum, p) => sum + (p.role !== "remote" && !p.byOthers ? p.tapWatts ?? 0 : 0), 0) ?? 0;
+    entry.speakers.push({ device, watts, lineV: null, ip: false, onLine: true });
+  }
   const amps = new Map<string, { device: Device; channel: number }>();
   const past = new Map<string, Device>();
   for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
@@ -232,12 +340,19 @@ export function pagingZones(host: SystemHost): Zone[] {
     const lineVs = [...new Set(z.speakers.map((s) => s.lineV).filter((v): v is 70 | 25 => v !== null))];
     const code = z.speakers.flatMap((s) => cableCodesOf(host, s.device)).find((c) => /^U1/.test(c)) ?? "U1";
     const gauge = gaugeOf(host, code) ?? 18;
-    const feet = z.speakers.map((s) => runs.get(s.device.id)).filter((f): f is number => f !== undefined);
     // A zone of classroom stations only rides its bridges: no amplifier channel feeds it (bughunt 18).
     const amp = z.speakers.every((s) => s.station) ? undefined : amps.get(key);
+    // The line loops (zoneLine): the farthest speaker is the first one's run home plus every leg after it. IP speakers
+    // and stations each run their own cable, so their longest run is their own.
+    const line = zoneLine({ speakers: z.speakers, ...(amp ? { amp } : {}) });
+    const own = z.speakers.filter((s) => s.ip || s.station).map((s) => runs.get(s.device.id)).filter((f): f is number => f !== undefined);
+    const first = line[0] ? runs.get(line[0].id) : undefined;
+    const legs = line.slice(1).map((d, i) => loopLegFeet(host, line[i]!, d));
+    const loop = first !== undefined && legs.every((f) => f !== null) ? legs.reduce((sum: number, f) => sum + f!, first) : undefined;
+    const feet = [...own, ...(loop !== undefined ? [loop] : [])];
     return {
       key, number: z.number, name: z.name, speakers: z.speakers, watts, lineVs,
-      ...(amp ? { amp: { ...amp, product: ampProduct(amp.device) } } : past.has(key) ? { pastChannels: past.get(key)! } : {}),
+      ...(amp ? { amp: { ...amp, product: ampProduct(amp.device, host) } } : past.has(key) ? { pastChannels: past.get(key)! } : {}),
       gauge, code,
       longestFt: feet.length ? Math.max(...feet) : null,
       maxFt: maxRunFt(watts, gauge, lineVs.length === 1 && lineVs[0] === 25 ? 25 : 70),

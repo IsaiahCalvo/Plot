@@ -3,6 +3,7 @@ import { deviceField, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
+import { productNamedIn } from "../systems/products.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -113,6 +114,15 @@ function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
 }
 
+/**
+ * The lead part bought as a typed model: a model Plot knows takes its own maker and words, so an NQ-GA40P3 typed on
+ * a V18 AMP no longer reads "Nyquist Amplifier, 2 x 120 W at 70 V" (Kent Place gap 7). Any other keeps the row's words.
+ */
+function typedPart(part: Typical["parts"][number], model: string): Typical["parts"][number] {
+  const known = productNamedIn(model);
+  return known ? { ...part, partNumber: model, maker: known.maker, description: known.description } : { ...part, partNumber: model };
+}
+
 /** The Devices by the model they buy: "" for the Typical's own part number, else each typed model. */
 function byTypedModel(devices: readonly Device[], own: string): [string, Device[]][] {
   const groups = new Map<string, Device[]>();
@@ -171,7 +181,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const poleBoxes = poleBoxKeys(typical);
     const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
     // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
-    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const) : [[part, allUsers] as const]));
+    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? typedPart(part, model) : part, users] as const) : [[part, allUsers] as const]));
     for (const [part, partUsers] of rows) {
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;

@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { fmt, typicalCodeOf } from "../systems/host.ts";
+import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap } from "../systems/paging-zones.ts";
 import { byFloorThenTag, locationOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -27,8 +27,8 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
     return {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
-        z.number, z.name, z.speakers.every((s) => s.ip) ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
-        z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.length), fmt(z.watts), rating ? String(rating) : "",
+        z.number, z.name, z.speakers.every((s) => s.ip || s.onLine) && z.speakers.some((s) => s.ip) ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
+        z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), fmt(z.watts), rating ? String(rating) : "",
         rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", z.code, z.longestFt === null ? "" : String(z.longestFt), z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
     };
@@ -50,19 +50,34 @@ export function ampScheduleDevices(host: SetScheduleHost): Device[] {
 export function ampSchedule(host: SetScheduleHost): SetTable {
   const zones = pagingZones(host);
   const rows = ampScheduleDevices(host).sort(byFloorThenTag).flatMap((amp) => {
-    const product = ampProduct(amp);
-    const rating = product?.rating ?? 120;
-    const nyquist = /NQ-A/.test(product?.model ?? "");
-    return [1, 2].map((channel) => {
+    const product = ampProduct(amp, host as never);
+    const rating = product?.rating;
+    const nyquist = /^NQ-A\d/.test(product?.model ?? "");
+    // A TPU or any one-line amplifier has one 70 V output: one row, not a "Spare" second channel it lacks (Specialty Steel gap 1).
+    const channels = Math.max(1, product?.channels ?? 2);
+    return Array.from({ length: channels }, (_, i) => i + 1).map((channel) => {
       const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
       return {
         deviceIds: [amp.id],
-        cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : "70 V", String(channel), String(rating),
-          z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist ? "Nyquist network" : "Paging interface", "Wall cabinet UPS"],
+        cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : z?.lineVs.length === 1 ? `${z.lineVs[0]} V` : "70 V", String(channel), rating ? String(rating) : "",
+          z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), nyquist ? "Wall cabinet UPS" : ampPowerText(host, amp)],
       };
     });
   });
   return { title: "Amplifier Schedule", columns: AMP_COLUMNS, groups: [{ heading: "", rows }] };
+}
+
+/** What feeds a non-Nyquist amplifier: the paging interface its own Typical draws ("Algo 8301"), else a paging interface. */
+function ampInputText(host: SetScheduleHost, amp: Device): string {
+  const part = typicalOfDevice(host as never, amp)?.wiring?.parts.find((p) => p.kind === "pagingInterface" && !p.byOthers);
+  return part ? part.productId.replace(/\s*\(.*\)\s*$/, "") : "Paging interface";
+}
+
+/** Where a non-Nyquist amplifier plugs in: its Typical's power strip or receptacle, else 120 VAC. */
+function ampPowerText(host: SetScheduleHost, amp: Device): string {
+  const parts = typicalOfDevice(host as never, amp)?.wiring?.parts ?? [];
+  if (parts.some((p) => /power strip/i.test(`${p.label} ${p.keyText ?? ""}`))) return "Rack power strip";
+  return "120 VAC";
 }
 
 const STATION_COLUMNS: readonly SetColumn[] = [
