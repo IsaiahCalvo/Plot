@@ -39,7 +39,7 @@ describe("bughunt 35's left list", () => {
     const leg = roundCableFeet(backboneFeet(host(document), idf1!, mdf!)! + SLACK_FT);
     const runs = cableRunsOf(host(document)).filter((row) => row.code === "A1");
     const feet = runs.reduce((sum, row) => sum + (row.feet ?? 0), 0) + leg;
-    expect(a1.cells[6]).toBe(`${runs.length + 1} runs, ${feet.toLocaleString("en-US")} ft (1 on backbones)`);
+    expect(a1.cells[6]).toBe(`${runs.length + 1} runs, ${feet.toLocaleString("en-US")} ft; order ${Math.ceil(feet / 1000)} box${Math.ceil(feet / 1000) === 1 ? "" : "es"} of 1000 ft (1 on backbones)`);
   });
 
   it("picks the home run when Show me answers a To that names no closet", () => {

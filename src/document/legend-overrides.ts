@@ -31,7 +31,9 @@ export function legendRowWords(host: OverrideHost, blockId: string): string | un
 
 /** His words for one printed row, or undefined. */
 export function legendLineWords(host: OverrideHost, blockId: string, symbol: string): string | undefined {
-  const value = overridesOf(host)[legendLineWordsKey(blockId, symbol)]?.value;
+  const all = overridesOf(host);
+  // Words saved before corner letters joined the key ("keypad" became "keypad~/K") still apply.
+  const value = all[legendLineWordsKey(blockId, symbol)]?.value ?? all[legendLineWordsKey(blockId, symbol.replace(/~[^@]*/, ""))]?.value;
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 

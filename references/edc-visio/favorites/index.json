@@ -1,0 +1,52 @@
+[
+ {
+  "name": "Camera Tag",
+  "file": "Camera_Tag.svg",
+  "master": "master1.xml"
+ },
+ {
+  "name": "Door Tag",
+  "file": "Door_Tag.svg",
+  "master": "master2.xml"
+ },
+ {
+  "name": "Horn",
+  "file": "Horn.svg",
+  "master": "master3.xml"
+ },
+ {
+  "name": "Double Horn",
+  "file": "Double_Horn.svg",
+  "master": "master4.xml"
+ },
+ {
+  "name": "WAP",
+  "file": "WAP.svg",
+  "master": "master5.xml"
+ },
+ {
+  "name": "DPS",
+  "file": "DPS.svg",
+  "master": "master6.xml"
+ },
+ {
+  "name": "Card Reader",
+  "file": "Card_Reader.svg",
+  "master": "master7.xml"
+ },
+ {
+  "name": "Push Button",
+  "file": "Push_Button.svg",
+  "master": "master8.xml"
+ },
+ {
+  "name": "Wireless Lock",
+  "file": "Wireless_Lock.svg",
+  "master": "master9.xml"
+ },
+ {
+  "name": "Intercom",
+  "file": "Intercom.svg",
+  "master": "master10.xml"
+ }
+]

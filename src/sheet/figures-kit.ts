@@ -40,17 +40,47 @@ const GLYPHS: Readonly<Record<string, string>> = {
   D: "M0 0 H0.2 A0.4 0.5 0 0 1 0.2 1 H0 Z",
   E: "M0.58 0 H0 V1 H0.58 M0 0.5 H0.45",
   F: "M0.58 0 H0 V1 M0 0.5 H0.45",
+  G: "M0.53 0.12 A0.32 0.5 0 1 0 0.58 0.75 V0.55 H0.34",
   H: "M0 0 V1 M0.6 0 V1 M0 0.5 H0.6",
   I: "M0.3 0 V1",
   K: "M0 0 V1 M0.6 0 L0 0.62 M0.2 0.45 L0.6 1",
+  L: "M0 0 V1 H0.58",
   M: "M0 1 V0 L0.3 0.6 L0.6 0 V1",
+  N: "M0 1 V0 L0.6 1 V0",
+  O: "M0.3 0 A0.3 0.5 0 1 0 0.3 1 A0.3 0.5 0 1 0 0.3 0",
   P: "M0 1 V0 H0.35 A0.25 0.25 0 0 1 0.35 0.5 H0",
+  Q: "M0.3 0 A0.3 0.5 0 1 0 0.3 1 A0.3 0.5 0 1 0 0.3 0 M0.36 0.72 L0.62 1",
   R: "M0 1 V0 H0.35 A0.25 0.25 0 0 1 0.35 0.5 H0 M0.3 0.5 L0.6 1",
   S: "M0.56 0.15 A0.28 0.25 0 1 0 0.3 0.5 A0.28 0.25 0 1 1 0.04 0.85",
   T: "M0 0 H0.6 M0.3 0 V1",
+  U: "M0 0 V0.7 A0.3 0.3 0 0 0 0.6 0.7 V0",
+  V: "M0 0 L0.3 1 L0.6 0",
   W: "M0 0 L0.15 1 L0.3 0.4 L0.45 1 L0.6 0",
   X: "M0 0 L0.6 1 M0.6 0 L0 1",
 };
+
+/**
+ * A path of absolute M, L, H, V, A and Z commands (what `letters` draws)
+ * turned `deg` clockwise about (cx, cy). H and V become L; an arc turns its axis.
+ */
+export function turnPath(d: string, deg: number, cx: number, cy: number): string {
+  if (!(deg % 360)) return d;
+  const a = (deg * Math.PI) / 180;
+  const turn = (x: number, y: number): string => f(cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a)) + " " + f(cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a));
+  let x = 0;
+  let y = 0;
+  return [...d.matchAll(/([MLHVAZ])([^MLHVAZ]*)/g)]
+    .map(([, cmd, args]) => {
+      const v = args!.trim().split(/[ ,]+/).filter(Boolean).map(Number);
+      if (cmd === "Z") return "Z";
+      if (cmd === "H") x = v[0]!;
+      else if (cmd === "V") y = v[0]!;
+      else [x, y] = [v.at(-2)!, v.at(-1)!];
+      if (cmd === "A") return `A${f(v[0]!)} ${f(v[1]!)} ${f(v[2]! + deg)} ${v[3]} ${v[4]} ${turn(x, y)}`;
+      return `${cmd === "M" ? "M" : "L"}${turn(x, y)}`;
+    })
+    .join(" ");
+}
 
 /** `word` in stroke letters, centered on (cx, cy), `h` tall. */
 export function letters(pen: Pen, word: string, cx: number, cy: number, h: number, w = pen.w): string {

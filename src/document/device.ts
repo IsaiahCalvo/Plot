@@ -59,6 +59,8 @@ export const FIGURE_IDS = [
   // and the VX52 viewing station behind its monitor.
   "deskStation",
   "viewingStation",
+  // An electrified lock on its own Block (Schneider SE-011's "Electronic Lock", a box with the mortise coil); the letter says which kind.
+  "lock",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
