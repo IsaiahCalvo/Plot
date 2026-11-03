@@ -9,6 +9,8 @@ import { pathwayDrawing, type GlyphBox } from "../src/document/pathway-scene.ts"
 import { typicalGenInput } from "../src/document/typical-gen-input.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import type { Pathway } from "../src/document/pathways.ts";
+import { VERKADA_ALARM_TYPICALS } from "../src/document/typical-gen/presets/verkada-alarm.ts";
+import { checkCircuit } from "../src/document/circuit/check.ts";
 
 const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 const drop = (blockId: string, xIn: number): PlotAction => ({ type: "dropDevice", sheetId: "B1", blockId, xIn, yIn: 5 }) as PlotAction;
@@ -84,5 +86,28 @@ describe("River Edge 4: an existing part the drawing does not key", () => {
     const a12 = builtinTypicalsLibrary().typicals.find((t) => t.id === "lib-door-a12")!;
     const kept = { ...a12, parts: a12.parts.map((p) => (p.key === 3 ? { ...p, byOthers: true, existing: true } : p)) };
     expect(typicalGenInput(kept)?.keyExtras).toEqual([{ key: 3, text: "ButterflyMX, 45-degree Angle Wall Mount, XBUT-HG003S (existing)" }]);
+  });
+});
+
+describe("Mountainside 6: a double door's two contacts in series on one zone", () => {
+  const spec = VERKADA_ALARM_TYPICALS.find((t) => t.code === "I9")!;
+
+  it("runs Red through the resistor to the active leaf, on to the inactive leaf, and Black home", () => {
+    const l3 = spec.cables.find((c) => c.code === "L3")!;
+    expect(l3.conductors.map((c) => [c.color, c.to.map((t) => `${t.part}.${t.terminal}`).join()])).toEqual([["Red", "DPC.A"], ["Black", "DPC2.B"]]);
+    expect(l3.conductors[0]!.resistor?.mode).toBe("series");
+    expect(spec.jumpers).toEqual([expect.objectContaining({ a: { part: "DPC", terminal: "B" }, b: { part: "DPC2", terminal: "A" } })]);
+    expect(checkCircuit(spec).problems.filter((p) => !p.excepted)).toEqual([]);
+  });
+
+  it("buys two GRI 4460A for each double door", () => {
+    const library = builtinTypicalsLibrary();
+    const i9 = library.typicals.find((t) => t.id === "lib-alarm-i9")!;
+    expect(i9.parts.find((p) => p.partNumber === "4460A")?.qty).toBe(2);
+    let doc = newProjectDocument({ name: "Pair" });
+    doc = act(doc, { type: "copyLibraryTypical", typical: i9, cableTypes: library.cableTypes, id: "i9" } as PlotAction, drop("block-dpc", 3));
+    doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices[0]!.id], value: { kind: "ref", typicalId: "i9" } } as PlotAction);
+    const parts = bomSchedule(doc).groups.find((g) => g.heading === "Parts")!.rows.map((r) => r.cells);
+    expect(parts.find((cells) => cells[4] === "4460A")?.[5]).toBe("2");
   });
 });
