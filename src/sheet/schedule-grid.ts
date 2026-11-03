@@ -29,6 +29,7 @@ import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-specia
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 import { BOM_ITEM_ROW } from "../document/set-schedules/bom.ts";
+import { askRemoveDuplicates, duplicateRows, duplicatesWords } from "./schedule-grid-dupes.ts";
 import type { CustomColumn } from "../document/tables/custom.ts";
 import { nextColumnKey } from "../document/tables/custom-actions.ts";
 import { newColumnName } from "./custom-table-ui.ts";
@@ -2989,8 +2990,40 @@ function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
     const words = real.length === 1 ? "Take this row out" : `Take these ${real.length} rows out`;
     items.push({ title: words, shortcut: keyText("grid-delete-rows"), onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
   }
+  if (last > 1) items.push({ title: "Remove Duplicates...", onclick: () => openDupesBox(state) });
   if (items.length > 0) items.push({ type: "line", title: "" });
   return items;
+}
+
+/**
+ * Remove Duplicates over the picked rows, or the whole table when the pick
+ * is one row, as Excel takes a range or the table round the active cell.
+ */
+function openDupesBox(state: Live): void {
+  const found = state.view.customTable;
+  if (!found) return;
+  const box = selectionOf(state);
+  const picked = pickedRows(state).map((y) => customRowIndex(state.ids[y] ?? "")).filter((row): row is number => row !== null && row < found.rows.length);
+  const range = picked.length > 1 ? [...new Set(picked)].sort((a, b) => a - b) : found.rows.map((_, at) => at);
+  const back = (): void => {
+    if (state.host.isConnected) jspreadsheet.current = state.sheet;
+    if (box && !selectionOf(state)) place(state, box, null);
+    window.setTimeout(() => {
+      if (state.host.isConnected && selectionOf(state)) state.sink.focus({ preventScroll: true });
+    }, 0);
+  };
+  askRemoveDuplicates(
+    found.columns.map((column) => column.header),
+    (cols) => {
+      const gone = duplicateRows(range.map((row) => found.rows[row] ?? []), cols).map((at) => range[at]!);
+      // Excel's reply rides the step's own note ("... remain. Ctrl+Z takes it back."), which would cover a second one.
+      const words = duplicatesWords(gone.length, range.length - gone.length);
+      if (gone.length > 0) state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table: found.id, deleteRows: gone, what: words.replace(/\.$/, "") }]);
+      else state.handlers.onError(words);
+      back();
+    },
+    back,
+  );
 }
 
 /** What the engine fixes when a grid is made: its columns' keys and names. */
