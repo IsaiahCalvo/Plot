@@ -2,6 +2,7 @@ import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
 import { kindWord } from "./kind-word.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { zoneRoomsOf } from "../document/auto-location.ts";
+import { lockPart } from "../document/set-schedules/bom.ts";
 import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
 import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
@@ -313,6 +314,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
       ? selectBox(`data-pp-status ${who}`, DEVICE_STATUSES.map((status) => ({ value: status, label: STATUS_WORDS[status], on: statusOf(device) === status })), "Status")
       : stat(STATUS_WORDS[statusOf(device)]))}
     ${exitSupplyRow(document, device)}
+    ${lockModelRow(document, device)}
     ${row("Description", area({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }), "data-tall")}
     ${place}`;
   const pinPos = here && placed ? devicePinPos(document, device) : null;
@@ -373,6 +375,20 @@ function exitSupplyRow(document: PlotDocument, device: Device): string {
     { value: "Off", label: "Main lock supply", on: off },
   ], "Exit device power supply"))}
     <p class="pp-note">Pick the main lock supply when it has room for this exit device.</p>`;
+}
+
+/**
+ * The lock this one door takes when it differs from its Typical's (St Leos,
+ * gap S30-15): one door type then covers doors whose strikes differ, and the
+ * BOM buys the typed model. Shown only on a Device whose door Typical has a lock.
+ */
+function lockModelRow(document: PlotDocument, device: Device): string {
+  const link = device.typical;
+  const typical = link?.kind === "ref" ? document.typicals.find((t) => t.id === link.typicalId) : undefined;
+  const own = typical ? lockPart(typical) : undefined;
+  if (!own) return "";
+  const placeholder = `${own.maker} ${own.partNumber}`.trim() || "As the Typical";
+  return row("Lock", input({ edit: "device-lock-model", value: deviceField(device, "lockModel"), label: "Lock Model", placeholder, data: `data-device-id="${esc(device.id)}"` }));
 }
 
 function networkSection(document: PlotDocument, device: Device): string {
@@ -1047,6 +1063,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "device-old-tag":
       // The tag on the drawings he rebuilt from (Davion gap 21): kept for Find, printed nowhere.
       return { action: { type: "editScheduleField", deviceId, field: "oldTag", value: field.value.trim() }, done: field.value.trim() ? "Old tag saved" : "Old tag cleared" };
+    case "device-lock-model":
+      return { action: { type: "editScheduleField", deviceId, field: "lockModel", value: field.value.trim() }, done: field.value.trim() ? "This door's lock saved" : "The lock follows its Typical" };
     case "device-location":
       return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":
