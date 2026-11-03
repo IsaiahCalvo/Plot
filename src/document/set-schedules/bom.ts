@@ -20,6 +20,8 @@ import { PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
+import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
+import { licenseLines } from "./bom-licenses.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -32,6 +34,8 @@ import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type Se
 
 const COLUMNS = [
   { key: "item", header: "Item", weight: 1.1 },
+  // Which system each line is for, as EDC's calculators split their BOMs (Davion check, Nov 3).
+  { key: "system", header: "System", weight: 1.2 },
   { key: "description", header: "Description", weight: 3 },
   { key: "maker", header: "Manufacturer", weight: 1.3 },
   { key: "part", header: "Part Number", weight: 1.5 },
@@ -128,10 +132,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the H Sheets"}` : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
       };
     });
-  return { heading: "Devices", rows };
+  return { heading: "Devices", rows: bySystem(rows, 1) };
 }
 
 function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
@@ -143,7 +147,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     use.devices.push(device);
     uses.set(typical.id, use);
   }
-  const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; byOthers: boolean; pole: boolean }>();
+  const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; pole: boolean }>();
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
     for (const part of typical.parts) {
@@ -153,9 +157,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${part.description}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
-      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), byOthers, pole: poleBoxes.has(part.key) };
+      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
       entry.qty += users.length;
       entry.codes.add(typicalCode(typical));
+      entry.systems.add(typicalSystem(typical));
       users.forEach((device) => entry.ids.add(device.id));
       parts.set(key, entry);
     }
@@ -171,18 +176,20 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
-  return { heading: "Parts", rows };
+  return { heading: "Parts", rows: bySystem(rows, 1) };
 }
 
 function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const ids = new Set(devices.map((device) => device.id));
-  const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number }>();
+  const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem> }>();
+  const byId = new Map(devices.map((device) => [device.id, device]));
   for (const run of cableRunsOf(host)) {
     if (!ids.has(run.deviceId) || !run.code || ownZoneLine(host, run)) continue;
-    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
+    entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
     if (run.feet !== null) {
       entry.feet += run.feet;
       entry.measured += 1;
@@ -196,8 +203,10 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     for (const item of line.cables) {
       const code = host.cableTypes.find((type) => type.id === item.cableTypeId)?.code;
       if (!code || item.count <= 0) continue;
-      const entry = codes.get(code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
+      const entry = codes.get(code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
       entry.runs += item.count;
+      // A backbone ties closets together: the network's.
+      entry.systems.add("Network");
       // No length typed: the leg Plot measures for the door cables on it, with slack (bughunt 36).
       const feet = backboneCableFeet(host, line);
       if (feet !== null) {
@@ -219,9 +228,9 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${riding ? ` (${riding} on backbones)` : ""}`] };
+      return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
-  return { heading: "Cables", rows };
+  return { heading: "Cables", rows: bySystem(rows, 1) };
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
@@ -245,11 +254,14 @@ function enclosureGearOf(host: SetScheduleHost) {
 }
 
 function headEndGroup(host: SetScheduleHost): SetGroup {
-  const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string> }>();
-  const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string): void => {
+  const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
+  const byId = new Map(host.devices.map((device) => [device.id, device]));
+  const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string, system: BomSystem = ""): void => {
     const key = `${product.maker}\u0000${product.model || product.description}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
-    const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
+    const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
     entry.qty += 1;
+    const device = deviceId ? byId.get(deviceId) : undefined;
+    entry.systems.add(system || (device ? deviceSystem(host, device) : ""));
     // Two boxes of one model under two tags (SW-MDF and SW-IDF 1) read by what they are, not by the first tag (bughunt 16).
     if (entry.item !== item) entry.item = product.description.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "");
     entry.where.add(where);
@@ -275,7 +287,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   const enclosureClosets = new Set<string>();
   for (const g of enclosureGearOf(host)) {
     enclosureClosets.add(g.closet.key);
-    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId);
+    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId, box.deviceId ? "" : "Network");
   }
   // Classroom stations need their NQ-E7030 bridges: one per bridge the Station Schedule numbers, 24 stations each (bughunt 18).
   const stations = stationScheduleDevices(host).filter(isWork);
@@ -288,7 +300,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const typical = typicalOf(host, d);
       return !!typical && typicalCode(typical) === "V17";
     });
-    for (let n = 1; n <= count; n += 1) add("Station Bridge", { maker: bridge.maker, model: bridge.model, description: bridge.description }, head ? `Bridge ${n} with ${head.name}` : `Bridge ${n}`);
+    for (let n = 1; n <= count; n += 1) add("Station Bridge", { maker: bridge.maker, model: bridge.model, description: bridge.description }, head ? `Bridge ${n} with ${head.name}` : `Bridge ${n}`, undefined, "Paging");
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
   // A closet's switch follows the closet's one "by others" setting (closet-network.ts), as G02 and the riser do.
@@ -299,13 +311,13 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     if (record.kind === "switch" && record.closetId && enclosureClosets.has(record.closetId)) continue;
     const ports = record.portCount ? `, ${record.portCount} ports` : "";
     const closet = closetsOf(host).find((item) => item.id === record.closetId)?.name;
-    add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name);
+    add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name, undefined, record.kind === "amplifier" ? "Paging" : record.kind === "switch" || record.kind === "patchPanel" ? "Network" : "");
   }
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],
-    cells: [entry.item, entry.description, tbd(entry.maker, NOT_OURS.test(entry.description)), tbd(entry.part, NOT_OURS.test(entry.description)), String(entry.qty), whereWords(entry.where)],
+    cells: [entry.item, systemsText(entry.systems), entry.description, tbd(entry.maker, NOT_OURS.test(entry.description)), tbd(entry.part, NOT_OURS.test(entry.description)), String(entry.qty), whereWords(entry.where)],
   }));
-  return { heading: "Head End", rows };
+  return { heading: "Head End", rows: bySystem(rows, 1) };
 }
 
 /**
@@ -343,9 +355,18 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
     .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block))
     .map((bucket): SetRow => ({
       deviceIds: bucket.devices.map((device) => device.id),
-      cells: [bucket.block, `Existing ${bucket.category}: move and run new cable`, "", "", String(bucket.devices.length), bucket.devices.map((device) => device.name).join(", ")],
+      cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `Existing ${bucket.category}: move and run new cable`, "", "", String(bucket.devices.length), bucket.devices.map((device) => device.name).join(", ")],
     }));
   return { heading: "Relocate", rows };
+}
+
+/** Verkada's cloud licenses for the bought Devices (bom-licenses.ts), after the parts they license. */
+function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
+  const rows = licenseLines(host, devices).map((line): SetRow => ({
+    deviceIds: [...line.ids],
+    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, "Verkada", line.part, String(line.qty), `${line.ids.size} Device${line.ids.size === 1 ? "" : "s"}`],
+  }));
+  return { heading: "Licenses", rows: bySystem(rows, 1) };
 }
 
 export function bomSchedule(host: SetScheduleHost): SetTable {
@@ -354,11 +375,11 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const groups = [deviceGroup(host, own), partGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
+  const groups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(own.length > 0 ? { total: ["Total", "Devices", "", "", String(own.length), ""] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "", "Devices", "", "", String(own.length), ""] } : {}),
   };
 }

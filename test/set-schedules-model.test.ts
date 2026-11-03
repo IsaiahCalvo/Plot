@@ -161,8 +161,8 @@ describe("Isaiah's 2026-10-02 schedule decisions", () => {
 
   it("says TBD for a part with no maker, and names the closet's amplifier on a speaker line", () => {
     let document = wired();
-    expect(column(document, "bom", "Manufacturer", (row) => row[1] === "Door Contact")).toBe("TBD");
+    expect(column(document, "bom", "Manufacturer", (row) => row[2] === "Door Contact")).toBe("TBD");
     document = act(document, { type: "addEquipment", equipment: { id: "eq-amp", kind: "amplifier", name: "AMP-1", closetId: "closet-mdf" } });
-    expect(column(document, "bom", "Item", (row) => row[1] === "Amplifier")).toBe("AMP-1");
+    expect(column(document, "bom", "Item", (row) => row[2] === "Amplifier")).toBe("AMP-1");
   });
 });
