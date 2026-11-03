@@ -219,9 +219,21 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${riding ? ` (${riding} on backbones)` : ""}`] };
+      const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "");
+      return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows };
+}
+
+/** Copper is bought in 1000 ft boxes; fiber is cut to length, so it buys none. */
+const BOX_FT = 1000;
+const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
+
+/** ", 9 boxes of 1000 ft" once every run is measured: what the installer orders (ClickUp rebuild gap 32). */
+export function boxesText(entry: { runs: number; feet: number; measured: number }, words: string): string {
+  if (entry.measured !== entry.runs || entry.feet <= 0 || FIBER.test(words)) return "";
+  const boxes = Math.ceil(entry.feet / BOX_FT);
+  return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
