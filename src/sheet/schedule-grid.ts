@@ -28,6 +28,10 @@ import { askSort } from "./schedule-grid-sort.ts";
 import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
+import { BOM_ITEM_ROW } from "../document/set-schedules/bom.ts";
+import type { CustomColumn } from "../document/tables/custom.ts";
+import { nextColumnKey } from "../document/tables/custom-actions.ts";
+import { newColumnName } from "./custom-table-ui.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -320,7 +324,7 @@ function markRows(state: Live): void {
         if (!state.view.locked?.has(`${state.ids[y]}:${key}`)) return;
         const cell = row.querySelector(`td[data-x="${x}"]`);
         cell?.classList.add("is-auto");
-        cell?.setAttribute("title", "Plot fills this from the plan.");
+        cell?.setAttribute("title", lockedWords(state, x));
       });
     });
   }
@@ -675,10 +679,20 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         return openPlotMenu([...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
       }
       const rowId = state.ids[Number(y)] ?? null;
+      if (state.kind === "bom" && rowId?.startsWith(BOM_ITEM_ROW)) {
+        // A loose item is no Device: its own verb, not Show on plan or Delete Device.
+        const live = state;
+        const ids = rowId === `${BOM_ITEM_ROW}new` ? [] : bomItemsAt(live, Number(y));
+        const own: MenuLike[] = ids.length > 0 ? [{ title: ids.length === 1 ? "Take this item out" : `Take these ${ids.length} items out`, shortcut: keyText("grid-delete-rows"), onclick: () => live.handlers.onTableActions?.(live.kind, [{ type: "deleteBomItems", ids }]) }, { type: "line", title: "" }] : [];
+        return openPlotMenu([...own, ...scheduleContextItems({ deviceId: null, target: menuTarget(live), onShow: () => undefined })]);
+      }
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
       const deviceId = pick ?? rowId;
       // An enclosure or board row only finds its panel: deleting it must never delete the ACP.
-      const isDevice = !pick || Boolean(rowId && state.view.targets?.has(rowId));
+      // A row that counts many Devices (a Bill of Materials line) is no one Device to delete either.
+      // Nor is a BOM line that counts one Device: the BOM lists what to buy, and never deletes from the plan.
+      const many = state.kind === "bom" || (rowId ? (state.view.targets?.get(rowId)?.deviceIds.length ?? 0) : 0) > 1;
+      const isDevice = !many && (!pick || Boolean(rowId && state.view.targets?.has(rowId)));
       const onDelete = isDevice ? (id: string) => state?.handlers.onDeleteDevice?.(id) : undefined;
       // A cell he set by hand (a door's port) offers Plot's value back, as the door's Port field does.
       const column = state.view.columns[Number(x)];
@@ -740,6 +754,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (edits.length < changes.length) window.setTimeout(() => sync(target, target.view), 0);
       // Let the grid finish the key that made the change (Enter still moves
       // down) and show it, then Plot commits and repaints.
+      noteEntry(edits);
       commitAfterPaint(() => target.handlers.onEdits(target.kind, edits));
     },
     onsort: (_sheet, col, dir) => {
@@ -1049,6 +1064,7 @@ function onFillEnter(event: KeyboardEvent): void {
   const value = field.value;
   state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
   place(state, box, null);
+  lastEntry = { value };
   state.handlers.onEdits(state.kind, editsOver(state, () => value));
   focusSinkSoon();
 }
@@ -1354,6 +1370,18 @@ function openSortBox(state: Live, from: number): void {
 /** What the last Find looked for, for Shift+F4 and the next time the box opens, as Excel keeps it. */
 let lastFind: { what: string; how: FindHow } = { what: "", how: { matchCase: false, whole: false } };
 
+/**
+ * The last entry, for F4 (Excel's Repeat Typing): the words he last typed or
+ * filled into cells (Enter, Ctrl+Enter, a list pick), or "" after a Delete.
+ * Like Excel's, it carries across sheets until the next entry.
+ */
+let lastEntry: { value: string } | null = null;
+
+function noteEntry(edits: readonly GridEdit[]): void {
+  const values = new Set(edits.map((edit) => edit.value));
+  if (edits.length > 0 && values.size === 1) lastEntry = { value: edits[0]!.value };
+}
+
 type FindScope = { readonly cells: readonly FindCell[]; readonly range: Box | null };
 
 /**
@@ -1389,7 +1417,8 @@ function cellText(state: Live, x: number, y: number): string {
 /** Why a cell takes no typing: its column's own words, or the plan's for a row Plot fills. */
 function lockedWords(state: Live, x: number): string {
   const column = state.view.columns[x];
-  return column?.readOnly && column.why ? column.why : "Plot fills this from the plan.";
+  // The Bill of Materials' columns take typing on Other Items rows only: a counted row says how it counts.
+  return (column?.readOnly || state.kind === "bom") && column?.why ? column.why : "Plot fills this from the plan.";
 }
 
 function canEdit(state: Live, x: number, y: number): boolean {
@@ -1656,6 +1685,7 @@ function typedInList(state: Live, editing: HTMLTableCellElement, event: Keyboard
   const value = String(item.id);
   const rowId = state.ids[y];
   const column = state.view.columns[x];
+  lastEntry = { value };
   if (rowId && column && value !== String(state.sheet.getValueFromCoords(x, y) ?? "")) {
     state.handlers.onEdits(state.kind, [{ deviceId: rowId, key: column.key, value }]);
   }
@@ -1786,12 +1816,22 @@ function onExcelKey(event: KeyboardEvent): void {
     });
     return;
   }
+  if (matchesShortcut(event, "grid-repeat") && !editing && box && window.document.activeElement === state.sink) {
+    stopKey(event);
+    repeatEntry(state);
+    return;
+  }
   if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
     stopKey(event);
     findNext(state, findScope(state), lastFind.what, lastFind.how);
     return;
   }
   // Ctrl+0 is also the plan's Fit sheet: after a press on the plan it stays the plan's.
+  if (box && pressInSchedule && !editing && (matchesShortcut(event, "grid-delete-rows") || matchesShortcut(event, "grid-insert-rows"))) {
+    stopKey(event);
+    rowsByKey(state, matchesShortcut(event, "grid-insert-rows"));
+    return;
+  }
   if (box && pressInSchedule && (matchesShortcut(event, "grid-hide-columns") || matchesShortcut(event, "grid-show-columns"))) {
     stopKey(event);
     showOrHideColumns(state, box, matchesShortcut(event, "grid-hide-columns"));
@@ -1807,6 +1847,7 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   if (plain && event.key === "Delete" && (state.others.length > 0 || state.hidden.size > 0)) {
     stopKey(event);
+    lastEntry = { value: "" };
     state.handlers.onEdits(state.kind, editsOver(state, () => ""));
     return;
   }
@@ -2277,6 +2318,24 @@ function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: num
 }
 
 /** Edits over every picked cell, in every Ctrl range; a cell in two ranges is written once. */
+/**
+ * F4: the last entry again on every picked cell that takes typing, as one
+ * undo step, the pick kept. Cells that take no typing keep their words; a
+ * pick of only those says why, as typing on one does.
+ */
+function repeatEntry(state: Live): void {
+  if (!lastEntry) return;
+  const { value } = lastEntry;
+  // A cell that already reads the entry is left alone, so the undo step holds only real changes.
+  const edits = editsOver(state, (x, y) => (canEdit(state, x, y) && cellText(state, x, y) !== value ? value : null));
+  const box = selectionOf(state);
+  if (edits.length === 0) {
+    if (box && !canEdit(state, box.x1, box.y1)) state.handlers.onError(lockedWords(state, box.x1));
+    return;
+  }
+  state.handlers.onEdits(state.kind, edits);
+}
+
 function editsOver(state: Live, value: (x: number, y: number, box: Box) => string | null): GridEdit[] {
   const edits: GridEdit[] = [];
   const seen = new Set<string>();
@@ -2826,12 +2885,93 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
   };
 }
 
+/** The picked rows that show (a filter's hidden rows stay), top to bottom, as grid indices. */
+function pickedRows(state: Live): number[] {
+  const ys = new Set<number>();
+  for (const box of boxesOf(state)) for (let y = box.y1; y <= box.y2; y += 1) if (!state.hidden.has(y)) ys.add(y);
+  return [...ys].sort((a, b) => a - b);
+}
+
+/**
+ * Excel's Ctrl+Minus and Ctrl+Shift+Plus on whole rows (or whole columns, in a custom table): take the picked rows
+ * out, or put as many blank rows in above them. Only a table whose rows are
+ * his own takes them: a custom table, and the Bill of Materials' Other Items
+ * (which grow at their blank row, so they take no Insert). A Device's row
+ * says where to add or delete it instead.
+ */
+function rowsByKey(state: Live, insert: boolean): void {
+  const ys = pickedRows(state);
+  if (isCustomKind(state.kind)) {
+    const table = customIdOf(state.kind);
+    const title = state.view.customTable?.title ?? "your table";
+    const found = state.view.customTable;
+    const boxes = boxesOf(state);
+    const whole = boxes.length > 0 && boxes.every((box) => box.y1 === 0 && box.y2 >= state.ids.length - 1);
+    if (whole && found) {
+      // Whole columns picked (Ctrl+Space): Excel takes the columns out, or puts as many in to their left.
+      const xs = [...new Set(boxes.flatMap((box) => Array.from({ length: box.x2 - box.x1 + 1 }, (_, i) => box.x1 + i)))].sort((a, b) => a - b);
+      const keys = xs.map((x) => state.view.customKeys?.[x]).filter((key): key is string => Boolean(key));
+      if (keys.length === 0) return;
+      let columns = [...found.columns];
+      if (insert) {
+        const at = columns.findIndex((column) => column.key === keys[0]);
+        const added: CustomColumn[] = [];
+        for (let n = 0; n < keys.length; n += 1) {
+          const header = newColumnName([...columns, ...added]);
+          added.push({ key: nextColumnKey([...columns, ...added]), header, weight: 1 });
+        }
+        columns.splice(at, 0, ...added);
+      } else {
+        columns = columns.filter((column) => !keys.includes(column.key));
+        if (columns.length === 0) {
+          state.handlers.onError("A table keeps at least one column.");
+          return;
+        }
+      }
+      const n = keys.length === 1 ? "a column" : `${keys.length} columns`;
+      state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, columns, what: insert ? `Put ${n} in ${title}` : `Take ${n} out of ${title}` }]);
+      return;
+    }
+    const last = state.view.customTable?.rows.length ?? 0;
+    const rows = [...new Set(ys.map((y) => customRowIndex(state.ids[y] ?? "")).filter((row): row is number => row !== null))];
+    if (insert) {
+      const first = rows[0];
+      if (first === undefined || first >= last) return;
+      state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, insertRows: { at: first, count: rows.length }, what: `Put ${rows.length === 1 ? "a row" : `${rows.length} rows`} in ${title}` }]);
+      return;
+    }
+    const real = rows.filter((row) => row < last);
+    if (real.length === 0) return;
+    state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }]);
+    return;
+  }
+  if (state.kind === "bom") {
+    const ids = ys.map((y) => state.ids[y] ?? "").filter((id) => id.startsWith(BOM_ITEM_ROW) && id !== `${BOM_ITEM_ROW}new`).map((id) => id.slice(BOM_ITEM_ROW.length));
+    if (insert) state.handlers.onError("Type a new item in the blank Other Items row at the foot.");
+    else if (ids.length === 0) state.handlers.onError("Plot counts these rows from the plan, the Typicals and the cables. Only Other Items rows come out here.");
+    else state.handlers.onTableActions?.(state.kind, [{ type: "deleteBomItems", ids }]);
+    return;
+  }
+  state.handlers.onError(insert ? "Each row here is a Device: add one on the plan." : "Each row here is a Device: delete it on the plan.");
+}
+
 /** The table rows a right-click acts on: every picked row when the click is inside the pick, else the row clicked. */
 function customRowsAt(state: Live, y: number): number[] {
   const picked = (state.sheet.getSelectedRows?.() ?? []).map((at) => customRowIndex(state.ids[at] ?? "")).filter((at): at is number => at !== null);
   const clicked = customRowIndex(state.ids[y] ?? "");
   if (clicked === null) return [];
   return picked.includes(clicked) ? [...new Set(picked)].sort((a, b) => a - b) : [clicked];
+}
+
+/** The loose items a right-click on row y acts on: every picked one when the click is inside the pick, else that row's. */
+function bomItemsAt(state: Live, y: number): string[] {
+  const of = (at: number): string | null => {
+    const id = state.ids[at] ?? "";
+    return id.startsWith(BOM_ITEM_ROW) && id !== `${BOM_ITEM_ROW}new` ? id.slice(BOM_ITEM_ROW.length) : null;
+  };
+  const picked = pickedRows(state);
+  const rows = picked.includes(y) ? picked : [y];
+  return [...new Set(rows.map(of).filter((id): id is string => id !== null))];
 }
 
 /** "Put a row in above", "Take this row out": a custom table's own row verbs. */
@@ -2843,10 +2983,11 @@ function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
   const send = (action: GridEditAction): void => state.handlers.onTableActions?.(state.kind, [action]);
   const first = rows[0];
   const items: MenuLike[] = [];
-  if (first !== undefined && first < last) items.push({ title: "Put a row in above", onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count: 1 }, what: `Put a row in ${title}` }) });
+  const count = Math.max(1, rows.length);
+  if (first !== undefined && first < last) items.push({ title: count === 1 ? "Put a row in above" : `Put ${count} rows in above`, shortcut: keyText("grid-insert-rows"), onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count }, what: `Put ${count === 1 ? "a row" : `${count} rows`} in ${title}` }) });
   if (real.length > 0) {
     const words = real.length === 1 ? "Take this row out" : `Take these ${real.length} rows out`;
-    items.push({ title: words, onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
+    items.push({ title: words, shortcut: keyText("grid-delete-rows"), onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
   }
   if (items.length > 0) items.push({ type: "line", title: "" });
   return items;

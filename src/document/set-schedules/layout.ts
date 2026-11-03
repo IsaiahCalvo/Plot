@@ -218,8 +218,11 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
   const pages: SchedulePage[] = [];
   let page: Line[] = [];
   let used = 0;
-  for (const line of all) {
-    if (page.length > 0 && used + line.h > room) {
+  for (const [index, line] of all.entries()) {
+    // A group heading keeps with its first row, as Word's "Keep with next" keeps a heading with its
+    // paragraph: never a heading alone at the foot of a page (Davion G06 left "Other Items" there).
+    const next = line.kind === "band" ? all[index + 1] : undefined;
+    if (page.length > 0 && (used + line.h > room || (next && used + line.h + next.h > room))) {
       pages.push({ lines: page });
       // A merged run carries on onto the next page with its words shown again.
       page = [];
