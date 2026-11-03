@@ -86,6 +86,9 @@ export const KEYMAP = {
   // Excel's Find and Replace in a schedule (Control+H on Windows and Mac), and Shift+F4 to find again.
   "grid-replace": { label: "Find and Replace", keys: ["Control+h"] },
   "grid-find-next": { label: "Find the next match", keys: ["Shift+F4"] },
+  // Excel's Repeat: "To repeat something simple, such as a paste operation, press Ctrl+Y or F4" (Microsoft,
+  // Undo, redo, or repeat an action). Ctrl+Y stays Plot's Redo; F4 repeats the last entry on the pick.
+  "grid-repeat": { label: "Repeat the last entry", keys: ["F4"] },
   // Excel's Paste Special in a schedule.
   "grid-paste-special": { label: "Paste Special", keys: ["Control+Alt+KeyV"] },
   // Excel's Go To (Special) and Alt+; Select visible cells only, in a schedule.

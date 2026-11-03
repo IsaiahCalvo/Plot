@@ -740,6 +740,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (edits.length < changes.length) window.setTimeout(() => sync(target, target.view), 0);
       // Let the grid finish the key that made the change (Enter still moves
       // down) and show it, then Plot commits and repaints.
+      noteEntry(edits);
       commitAfterPaint(() => target.handlers.onEdits(target.kind, edits));
     },
     onsort: (_sheet, col, dir) => {
@@ -1049,6 +1050,7 @@ function onFillEnter(event: KeyboardEvent): void {
   const value = field.value;
   state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
   place(state, box, null);
+  lastEntry = { value };
   state.handlers.onEdits(state.kind, editsOver(state, () => value));
   focusSinkSoon();
 }
@@ -1354,6 +1356,18 @@ function openSortBox(state: Live, from: number): void {
 /** What the last Find looked for, for Shift+F4 and the next time the box opens, as Excel keeps it. */
 let lastFind: { what: string; how: FindHow } = { what: "", how: { matchCase: false, whole: false } };
 
+/**
+ * The last entry, for F4 (Excel's Repeat Typing): the words he last typed or
+ * filled into cells (Enter, Ctrl+Enter, a list pick), or "" after a Delete.
+ * Like Excel's, it carries across sheets until the next entry.
+ */
+let lastEntry: { value: string } | null = null;
+
+function noteEntry(edits: readonly GridEdit[]): void {
+  const values = new Set(edits.map((edit) => edit.value));
+  if (edits.length > 0 && values.size === 1) lastEntry = { value: edits[0]!.value };
+}
+
 type FindScope = { readonly cells: readonly FindCell[]; readonly range: Box | null };
 
 /**
@@ -1656,6 +1670,7 @@ function typedInList(state: Live, editing: HTMLTableCellElement, event: Keyboard
   const value = String(item.id);
   const rowId = state.ids[y];
   const column = state.view.columns[x];
+  lastEntry = { value };
   if (rowId && column && value !== String(state.sheet.getValueFromCoords(x, y) ?? "")) {
     state.handlers.onEdits(state.kind, [{ deviceId: rowId, key: column.key, value }]);
   }
@@ -1786,6 +1801,11 @@ function onExcelKey(event: KeyboardEvent): void {
     });
     return;
   }
+  if (matchesShortcut(event, "grid-repeat") && !editing && box && window.document.activeElement === state.sink) {
+    stopKey(event);
+    repeatEntry(state);
+    return;
+  }
   if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
     stopKey(event);
     findNext(state, findScope(state), lastFind.what, lastFind.how);
@@ -1807,6 +1827,7 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   if (plain && event.key === "Delete" && (state.others.length > 0 || state.hidden.size > 0)) {
     stopKey(event);
+    lastEntry = { value: "" };
     state.handlers.onEdits(state.kind, editsOver(state, () => ""));
     return;
   }
@@ -2277,6 +2298,24 @@ function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: num
 }
 
 /** Edits over every picked cell, in every Ctrl range; a cell in two ranges is written once. */
+/**
+ * F4: the last entry again on every picked cell that takes typing, as one
+ * undo step, the pick kept. Cells that take no typing keep their words; a
+ * pick of only those says why, as typing on one does.
+ */
+function repeatEntry(state: Live): void {
+  if (!lastEntry) return;
+  const { value } = lastEntry;
+  // A cell that already reads the entry is left alone, so the undo step holds only real changes.
+  const edits = editsOver(state, (x, y) => (canEdit(state, x, y) && cellText(state, x, y) !== value ? value : null));
+  const box = selectionOf(state);
+  if (edits.length === 0) {
+    if (box && !canEdit(state, box.x1, box.y1)) state.handlers.onError(lockedWords(state, box.x1));
+    return;
+  }
+  state.handlers.onEdits(state.kind, edits);
+}
+
 function editsOver(state: Live, value: (x: number, y: number, box: Box) => string | null): GridEdit[] {
   const edits: GridEdit[] = [];
   const seen = new Set<string>();

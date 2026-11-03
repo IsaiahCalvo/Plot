@@ -19,6 +19,7 @@
 //   Text Filters, Custom AutoFilter, Filter by Selected Cell's Value (Microsoft, "Filter data in a range or table").
 //   An edit in a filtered list keeps its row in view until Reapply, Ctrl+Alt+L (Microsoft, "Reapply a filter and sort").
 //   Ctrl+0 hides the selected columns; Ctrl+Shift+0 unhides those inside the pick (Microsoft, "Keyboard shortcuts in Excel").
+//   F4 repeats the last action, "such as a paste operation" (Microsoft, "Undo, redo, or repeat an action"); after typing, Excel's Repeat Typing.
 //   node scripts/schedule-excel-more-walk.mjs http://127.0.0.1:5931
 import { chromium } from "playwright";
 import { openJob } from "./lib/oss-walk-kit.mjs";
@@ -510,6 +511,23 @@ check("Delete on a gray cell says why too", gone === "" && (await alerts()).incl
 await cell(X, 1).click(); await page.keyboard.type("q"); await settle(150);
 check("typing on a cell that takes words still opens it", (await editor())?.value === "q" && (await status()).includes("Enter"), [await editor(), await status()]);
 await page.keyboard.press("Escape"); await settle(150);
+
+// F4 puts the last entry into the picked cells, as Excel's Repeat Typing does; a Delete repeats as a clear.
+await fresh();
+await cell(X, 1).click(); await page.keyboard.type("Zebra Hall"); await page.keyboard.press("Enter"); await settle(300);
+await cell(X, 3).click(); await page.keyboard.down("Shift"); await cell(X, 5).click(); await page.keyboard.up("Shift"); await settle(150);
+const before3 = await text(X, 3);
+await page.keyboard.press("F4"); await settle(400);
+check("F4 repeats the typed entry on every picked cell, the pick kept", (await text(X, 3)) === "Zebra Hall" && (await text(X, 4)) === "Zebra Hall" && (await text(X, 5)) === "Zebra Hall" && (await picked()) === `${X},3:${X},5`, [await text(X, 3), await text(X, 5), await picked()]);
+await page.keyboard.press("Control+z"); await settle(400);
+check("one Ctrl+Z takes the whole repeat back", (await text(X, 3)) === before3 && (await text(X, 5)) !== "Zebra Hall" && (await text(X, 1)) === "Zebra Hall", [await text(X, 3), await text(X, 5), await text(X, 1)]);
+await cell(X, 4).click(); await page.keyboard.type("Yak Den"); await page.keyboard.press("Enter"); await settle(300);
+await cell(X, 1).click(); await page.keyboard.press("Delete"); await settle(300);
+const cleared = await text(X, 1);
+await cell(X, 4).click(); await page.keyboard.press("F4"); await settle(300);
+check("after a Delete, F4 clears", cleared !== "Zebra Hall" && (await text(X, 4)) !== "Yak Den", [cleared, await text(X, 4)]);
+await cell(grayX, 1).click(); await settle(150); await page.keyboard.press("F4"); await settle(300);
+check("F4 on a gray cell says why and changes nothing", (await alerts()).includes("Plot"), [await alerts(), await page.evaluate(() => document.activeElement?.className)]);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();
