@@ -29,7 +29,26 @@ const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 
 type Inspected = { input: PlaceUnderlayInput; printed: number | null };
 
-async function inspectPdf(file: string, bytes: Uint8Array, page: number): Promise<Inspected> {
+/**
+ * The one page a Sheet shows, as its own PDF (Kent Place: a 44-page set stored
+ * whole for each Sheet). Null when pdf-lib can't copy it (an encrypted set):
+ * the whole file goes in then, as before.
+ */
+async function onlyPage(bytes: Uint8Array, page: number): Promise<Uint8Array | null> {
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    const from = await PDFDocument.load(bytes, { updateMetadata: false });
+    const to = await PDFDocument.create({ updateMetadata: false });
+    const [copied] = await to.copyPages(from, [page - 1]);
+    to.addPage(copied!);
+    const out = await to.save();
+    return out.length < bytes.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole = false): Promise<Inspected> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
   let pdf: PdfFile;
   try {
@@ -42,8 +61,11 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number): Promis
     const one = await pdf.getPage(page);
     const view = one.getViewport({ scale: 1 });
     const text = (await one.getTextContent()).items.map((item) => item.str ?? "").join(" ");
+    const single = pdf.numPages > 1 && !whole ? await onlyPage(bytes, page) : null;
     return {
-      input: { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
+      input: single
+        ? { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(single), page: 1, pageCount: 1, sourceWidth: view.width, sourceHeight: view.height }
+        : { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
       printed: printedScalesIn(text)[0] ?? null,
     };
   } finally {
@@ -68,14 +90,14 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
   return null;
 }
 
-async function inspectFile(file: string, page: number): Promise<Inspected> {
+async function inspectFile(file: string, page: number, whole = false): Promise<Inspected> {
   if (!existsSync(file)) throw new ArgsError(`There is no file ${file}. Give the floor plan's full path.`);
   const bytes = new Uint8Array(readFileSync(file));
   if (bytes.length === 0) throw new ArgsError(`${path.basename(file)} is empty.`);
   const ext = path.extname(file).toLowerCase();
   const mimeType = ext === ".pdf" ? "application/pdf" : ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "";
   if (!mimeType) throw new ArgsError("A floor plan is a PDF, PNG or JPEG file.");
-  if (classifyUnderlay({ fileName: file, mimeType }) === "pdf") return inspectPdf(file, bytes, page);
+  if (classifyUnderlay({ fileName: file, mimeType }) === "pdf") return inspectPdf(file, bytes, page, whole);
   if (page !== 1) throw new ArgsError("An image has one page. Leave out --page.");
   const size = imageSize(bytes);
   if (!size) throw new Error(`Plot can't read ${path.basename(file)} as an image.`);
@@ -99,7 +121,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
 function cropArg(args: Args): UnderlayClip | undefined {
@@ -118,7 +140,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. --remove takes it off.",
+      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
@@ -126,7 +148,7 @@ export const PLAN_COMMANDS: Command[] = [
       const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
-      const seen = await inspectFile(file, page);
+      const seen = await inspectFile(file, page, bool(args, "whole-file"));
       const native = physicalScaleArg(args, "printed") ?? seen.printed;
       const wanted = scaleArg(args, "scale");
       const steps = (doc: PlotDocument): PlotAction[] => {

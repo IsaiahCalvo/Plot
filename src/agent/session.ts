@@ -6,7 +6,7 @@ import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
-import { readJournal, recordStep, writeJournal } from "./journal.ts";
+import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
 import { changesBetween, type Changes } from "./changes.ts";
 
 /**
@@ -136,14 +136,15 @@ export function undoStep(job: OpenJob, options: { dryRun?: boolean } = {}): Step
   const step = journal.past.at(-1);
   if (!step) throw new AgentError("There is nothing to undo from the command line");
   stale(job, step.revision);
-  if (options.dryRun) return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, step.document), dryRun: true };
-  const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
+  const document = stepDocument(job.path, step);
+  if (options.dryRun) return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, document), dryRun: true };
+  const saved = writePlot({ document, path: job.path, baseRevision: job.revision });
   journal.past.pop();
   const at = new Date().toISOString();
-  journal.future.unshift({ label: step.label, at, document: job.document, revision: saved.revision });
+  journal.future.unshift(keepStep(job.path, { label: step.label, at, document: job.document, revision: saved.revision }));
   writeJournal(job.path, journal, { revision: saved.revision, label: `Undo ${step.label}`, at });
-  const changes = changesBetween(job.document, step.document);
-  job.document = step.document;
+  const changes = changesBetween(job.document, document);
+  job.document = document;
   job.revision = saved.revision;
   return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: saved.revision, changes };
 }
@@ -154,14 +155,15 @@ export function redoStep(job: OpenJob, options: { dryRun?: boolean } = {}): Step
   const step = journal.future[0];
   if (!step) throw new AgentError("There is nothing to redo");
   stale(job, step.revision);
-  if (options.dryRun) return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, step.document), dryRun: true };
-  const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
+  const document = stepDocument(job.path, step);
+  if (options.dryRun) return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, document), dryRun: true };
+  const saved = writePlot({ document, path: job.path, baseRevision: job.revision });
   journal.future.shift();
   const at = new Date().toISOString();
-  journal.past.push({ label: step.label, at, document: job.document, revision: saved.revision });
+  journal.past.push(keepStep(job.path, { label: step.label, at, document: job.document, revision: saved.revision }));
   writeJournal(job.path, journal, { revision: saved.revision, label: `Redo ${step.label}`, at });
-  const changes = changesBetween(job.document, step.document);
-  job.document = step.document;
+  const changes = changesBetween(job.document, document);
+  job.document = document;
   job.revision = saved.revision;
   return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: saved.revision, changes };
 }

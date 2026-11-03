@@ -32,7 +32,8 @@ describe("plot sheet plan and sheet scale", () => {
     expect(step.label).toBe("Place floor plan plans.pdf");
     expect(step.printed).toBe(`1/8" = 1'-0"`);
     // The largest standard scale that fits the 11x17 frame (2026-10-04): 3/64" = 1'-0" reads true on 11x17.
-    expect(step.plan).toMatchObject({ file: "plans.pdf", page: 2, pages: 2, drawingScale: `3/64" = 1'-0"`, box: { w: 29.455, h: 19.636 } });
+    // Page 2 of the set goes in alone (gap S19-1: a whole set per Sheet bloated the job), so it reads as page 1 of 1.
+    expect(step.plan).toMatchObject({ file: "plans.pdf", page: 1, pages: 1, drawingScale: `3/64" = 1'-0"`, box: { w: 29.455, h: 19.636 } });
     // 1 ft on the plan (9 pt) prints 3/64 in on 11x17, 24/11 that in canvas inches.
     expect(step.plan.pointIn * 9).toBeCloseTo((3 / 64) * (24 / 11), 5);
     const listed = (await ok("sheet", "list", JOB)).find((s: { sheet: string }) => s.sheet === "B01");
