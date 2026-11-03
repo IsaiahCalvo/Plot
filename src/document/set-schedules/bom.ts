@@ -83,17 +83,25 @@ function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
 }
 
 /**
- * The key of the part that names a Typical's Device: the lead part its wiring
- * names (V17's controller, not its cabinet); on a door, its card reader, else
- * a wireless lock that is its own reader (bughunt 27: every door read its
- * door contact, "TBD TBD"); else key 1.
+ * The part that names a Typical's Device: the lead part its wiring names
+ * (V17's controller, not its cabinet); on a door, its card reader, else an
+ * intercom with its reader built in (A9's TD53, the door's controller: a
+ * home part with no key number, so found by its product), else a wireless
+ * lock that is its own reader (bughunt 27: every door read its door contact,
+ * "TBD TBD"); else key 1.
  */
-function leadKey(typical: Typical): number {
+function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   const wiring = typical.wiring!;
   const keys = keyNumbers(wiring);
+  const byKey = (key: number) => typical.parts.find((part) => part.key === key);
+  if (typical.kind === "door" && !wiring.leadPart && !wiring.parts.some((part) => part.kind === "cardReader" && keys.has(part.id))) {
+    const intercom = wiring.parts.find((part) => part.kind === "intercom" && part.productId);
+    const hit = intercom && typical.parts.find((part) => `${part.maker} ${part.partNumber}`.trim() === intercom.productId);
+    if (hit) return hit;
+  }
   const door = typical.kind === "door" ? wiring.parts.find((part) => part.kind === "cardReader" && keys.has(part.id)) ?? wiring.parts.find((part) => part.kind === "lock" && !part.byOthers && keys.has(part.id)) : undefined;
   const id = wiring.leadPart ?? door?.id;
-  return (id ? keys.get(id) : undefined) ?? 1;
+  return byKey((id ? keys.get(id) : undefined) ?? 1);
 }
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
@@ -113,8 +121,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     .map((bucket): SetRow => {
       const typical = bucket.typical;
       // The part that names the Device: key 1, or the lead part its wiring names (V17's controller, not its cabinet).
-      const lead = typical?.wiring ? leadKey(typical) : 1;
-      const first = typical?.parts.find((part) => part.key === lead);
+      const first = typical?.wiring ? leadPart(typical) : typical?.parts.find((part) => part.key === 1);
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));

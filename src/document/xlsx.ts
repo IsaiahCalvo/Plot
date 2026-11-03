@@ -35,11 +35,29 @@ export function isPlainNumber(value: string): boolean {
   return /^-?(0|[1-9]\d{0,14})(\.\d{1,6})?$/.test(value) && !/\.\d*0$/.test(value);
 }
 
-function cellXml(value: string, rowIndex: number, colIndex: number): string {
+/** "85 ft" or "1,250 ft": a length Excel can add up, shown with its unit. */
+const FEET = /^(\d{1,3}(?:,\d{3})+|\d{1,12})(\.\d{1,2})? ft$/;
+
+/**
+ * Cell styles, by index in STYLES_XML's cellXfs: plain, bold, feet, bold feet,
+ * feet with one decimal, bold feet with one decimal, text, bold text.
+ */
+function styleOf(bold: boolean, kind: "plain" | "feet" | "feet1" | "text"): number {
+  const base = kind === "feet" ? 2 : kind === "feet1" ? 4 : kind === "text" ? 6 : 0;
+  return base + (bold ? 1 : 0);
+}
+
+function cellXml(value: string, rowIndex: number, colIndex: number, bold: boolean, text: boolean): string {
   const ref = cellRef(rowIndex, colIndex);
-  // Style 1 is the bold header.
-  const style = rowIndex === 0 ? ` s="1"` : "";
-  if (rowIndex > 0 && isPlainNumber(value)) {
+  const feet = rowIndex > 0 && !text ? FEET.exec(value) : null;
+  if (feet) {
+    const number = `${feet[1]!.replaceAll(",", "")}${feet[2] ?? ""}`;
+    const s = styleOf(bold, feet[2] ? "feet1" : "feet");
+    return `<c r="${ref}" s="${s}"><v>${Number(number)}</v></c>`;
+  }
+  const s = styleOf(rowIndex === 0 || bold, text && rowIndex > 0 ? "text" : "plain");
+  const style = s ? ` s="${s}"` : "";
+  if (rowIndex > 0 && !text && isPlainNumber(value)) {
     return `<c r="${ref}"${style}><v>${value}</v></c>`;
   }
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
@@ -59,20 +77,30 @@ function colsXml(rows: readonly (readonly string[])[]): string {
   return `<cols>${cols.join("")}</cols>`;
 }
 
+const XF = (numFmt: number, font: number) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${font ? ` applyFont="1"` : ""}${numFmt ? ` applyNumberFormat="1"` : ""}/>`;
+
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0&quot; ft&quot;"/><numFmt numFmtId="165" formatCode="#,##0.0&quot; ft&quot;"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellXfs count="8">${XF(0, 0)}${XF(0, 1)}${XF(164, 0)}${XF(164, 1)}${XF(165, 0)}${XF(165, 1)}${XF(49, 0)}${XF(49, 1)}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
 /** A frozen header row, the way a schedule reads in Excel. */
 const FROZEN_HEADER = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
 
-export type XlsxTab = { readonly sheetName: string; readonly rows: readonly (readonly string[])[] };
+export type XlsxTab = {
+  readonly sheetName: string;
+  readonly rows: readonly (readonly string[])[];
+  /** Rows after the header printed bold: group headings and the total, as the Sheet prints them. */
+  readonly boldRows?: readonly number[];
+  /** Columns kept as text, so a part number of digits keeps its leading zeros and never turns to 2.41E+10. */
+  readonly textColumns?: readonly number[];
+};
 
 export function writeXlsxSheet(input: XlsxTab): Uint8Array {
   return writeXlsxBook([input]);
@@ -90,16 +118,23 @@ function tabNames(tabs: readonly XlsxTab[]): string[] {
   });
 }
 
-function sheetXml(rows: readonly (readonly string[])[]): string {
+function sheetXml(tab: XlsxTab): string {
+  const { rows } = tab;
+  const bold = new Set(tab.boldRows ?? []);
+  const text = new Set(tab.textColumns ?? []);
   const sheetRows = rows
     .map((row, rowIndex) => {
-      const cells = row.map((value, colIndex) => cellXml(value, rowIndex, colIndex)).join("");
+      const cells = row.map((value, colIndex) => cellXml(value, rowIndex, colIndex, bold.has(rowIndex), text.has(colIndex))).join("");
       return `<row r="${rowIndex + 1}">${cells}</row>`;
     })
     .join("");
+  // A text column of digits is meant as text: Excel shows no green "number stored as text" corner.
+  const last = Math.max(2, rows.length);
+  const ranges = [...text].sort((a, b) => a - b).map((col) => `${colName(col)}2:${colName(col)}${last}`);
+  const ignored = ranges.length > 0 ? `<ignoredErrors><ignoredError sqref="${ranges.join(" ")}" numberStoredAsText="1"/></ignoredErrors>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>
+${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>${ignored}
 </worksheet>`;
 }
 
@@ -139,7 +174,7 @@ ${rels}
     "xl/styles.xml": strToU8(STYLES_XML),
   };
   list.forEach((tab, index) => {
-    files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(tab.rows));
+    files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(tab));
   });
   return zipSync(files);
 }
