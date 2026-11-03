@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N14, EDC_N15, EDC_P1, EDC_Q1, EDC_Q4, EDC_R1, EDC_R2, EDC_R5, EDC_R6 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS } from "./typical-gen/presets/camera-mounts.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -61,3 +61,34 @@ const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
 const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
 
 export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...VERKADA_CAMERA_BLOCKS.map((item) => item.spec), ...POLE_CAMERAS, ...MOUNT_CAMERAS].map(cameraTypical);
+
+/**
+ * EDC's i-PRO cameras (Sakura Elite Partner), one per i-PRO camera Block, as
+ * the Verkada line (Calvary Old Bridge, 2026-11-03: a whole job of i-PRO had
+ * only the stock C Block). The S8543 multi-sensor's Block takes its wall
+ * bracket (R10); R11, the same on an outside corner, is a Device's by
+ * `--typical`, as the Verkada mounts.
+ */
+export const IPRO_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly model: string; readonly spec: TypicalSpec }[] = [
+  { blockId: "block-ip-s22500-f3l", model: "WV-S22500-F3L", spec: EDC_N17 },
+  { blockId: "block-ip-s22500-v3l", model: "WV-S22500-V3L", spec: EDC_N8 },
+  { blockId: "block-ip-s25500", model: "WV-S25500-V3LN", spec: EDC_N9 },
+  { blockId: "block-ip-s35402", model: "WV-S35402-F2L", spec: EDC_N10 },
+  { blockId: "block-ip-s4556", model: "WV-S4556L", spec: EDC_P2 },
+  { blockId: "block-ip-s15500", model: "WV-S15500-V3LN", spec: EDC_Q2 },
+  { blockId: "block-ip-s8543", model: "WV-S8543", spec: EDC_R10 },
+  { blockId: "block-ip-s8544", model: "WV-S8544L", spec: EDC_R3 },
+];
+
+export function iproCameraLibraryId(spec: Pick<TypicalSpec, "code">): string {
+  return `lib-camera-ip-${spec.code.toLowerCase()}`;
+}
+
+function iproTypical(spec: TypicalSpec): Typical {
+  const base = cameraTypical(spec);
+  const id = iproCameraLibraryId(spec);
+  const keyed = systemTypical(spec, "camera", "", ["i-PRO", "Ditek", "Altronix"]).parts;
+  return { ...base, id, library: { id, version: 1 }, parts: keyed };
+}
+
+export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11].map(iproTypical);

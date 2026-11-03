@@ -1,5 +1,5 @@
 import type { CableType } from "./cable-types.ts";
-import { VERKADA_CAMERA_BLOCK_IDS, type Stencil } from "./device.ts";
+import { IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Stencil } from "./device.ts";
 import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
 import { copyLibraryTypical, libraryIdOf, type TypicalsLibrary } from "./typicals-library.ts";
 import type { Typical } from "./typicals.ts";
@@ -20,7 +20,7 @@ import type { Typical } from "./typicals.ts";
 export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-c": "lib-camera-n1",
   // Verkada's cameras (first-use ruling 2026-10-03): each Block its own detail (typicals-builtin-cameras.ts).
-  ...Object.fromEntries(VERKADA_CAMERA_BLOCK_IDS.map(([id, , typicalId]) => [id, typicalId])),
+  ...Object.fromEntries([...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].map(([id, , typicalId]) => [id, typicalId])),
   "block-cr": "lib-door-a6",
   "block-ic": "lib-door-a9",
   "block-wap": "lib-net-w1",

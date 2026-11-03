@@ -198,13 +198,18 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
     wall.length = 0;
     wall.push(...kept, ...addedItems(edits, new Set(kept.map((g) => g.tag)), false));
   }
+  // A recorder he added on the wall (i-PRO's tower NVR on a shelf, Calvary Old Bridge) is this closet's NVR: the rack
+  // keeps no second one, and it takes the closet's recorder tag (NVR-1) unless he typed his own.
+  const wallNvrAt = nvr ? wall.findIndex((g) => g.kind === "nvr") : -1;
+  if (wallNvrAt >= 0 && wall[wallNvrAt]!.added && !edits.get(wall[wallNvrAt]!.key)?.box?.tag?.trim()) wall[wallNvrAt] = { ...wall[wallNvrAt]!, tag: nvrTagFor(host, closet, all) };
+  const rackNvr = nvr && wallNvrAt < 0;
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
-  const nvrTag = nvr ? nvrTagFor(host, closet, all) : undefined;
+  const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;
   if (nvrTag) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr: rackNvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
