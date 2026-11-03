@@ -308,8 +308,11 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
     const x = r2(c + at.dx * unit);
     const y = r2(c + at.dy * unit + size * 0.36);
     const length = r2(bubbleWordWidthIn(value, at.sizePt) * unit);
-    const heavy = r2((BUBBLE_WORD_STROKE_PT / sizePt) * 10);
-    return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" textLength="${length}" lengthAdjust="spacingAndGlyphs" stroke="currentColor" stroke-width="${heavy}" stroke-linejoin="round">${escapeXml(value)}</text>`;
+    // Fill only on screen: a stroke laid over the fill doubles each letter's
+    // edge wherever the browser hints or smooths the fill and not the stroke
+    // (Isaiah, Nov 3: "shadow or double text" at every zoom). The PDF keeps
+    // its BUBBLE_WORD_STROKE_PT, where both are the same outline.
+    return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" textLength="${length}" lengthAdjust="spacingAndGlyphs">${escapeXml(value)}</text>`;
   };
   const w = r2(BUBBLE_STROKE_IN * unit);
   const svg =

@@ -60,6 +60,8 @@ export const BUBBLE_GAP_IN = 0.03;
 export const LEADER_FROM_IN = 0.06;
 /** Clear paper between a bubble and its symbol's ink past which a leader is drawn: 6 pt. */
 const OUTLINE_LEADER_IN = 6 / 72;
+/** Clear paper between a bubble and its symbol's box under which it reads as the symbol's own: 6 pt. */
+const BY_SYMBOL_IN = 6 / 72;
 
 /** Up first, as Schneider sets most, then round the compass. Degrees, y down. */
 const DIRECTIONS = [270, 0, 90, 180, 315, 45, 135, 225, 292.5, 337.5, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5];
@@ -123,8 +125,11 @@ export function bubbleLeader(w: number, h: number, dx: number, dy: number, r: nu
   // as its box, so a bubble off its corner stands clear and needs a leader.
   const outline = edge?.(cos, sin) ?? edgeReach(w, h, cos, sin);
   const end = dist - r;
-  // Over 6 pt of paper between the ring and the ink, the eye cannot tell
-  // whose bubble it is; a bubble set against the box stays bare.
+  // A bubble set right by its symbol's box is plainly its own and stays bare,
+  // however thin the symbol is inside that box (Isaiah, Nov 3: no leader on a
+  // tag that sits by its symbol). Past that, over 6 pt of paper between the
+  // ring and the ink, the eye cannot tell whose bubble it is.
+  if (end - Math.min(edgeReach(w, h, cos, sin), dist) < BY_SYMBOL_IN) return undefined;
   if (end - Math.min(outline, dist) < Math.max(LEADER_FROM_IN, edge ? OUTLINE_LEADER_IN : 0)) return undefined;
   const start = Math.min(outline, end);
   return { x1: cos * start, y1: sin * start, x2: cos * end, y2: sin * end };
