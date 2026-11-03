@@ -44,10 +44,12 @@ export function handTables(layout: HandLayout): HandTables {
     entries.set(at, hit);
     keyOf.set(b.id, hit.key);
   }
-  const key = [...entries.values()].map((e) => ({
-    ...e,
-    text: `${e.count > 1 ? `(${e.count}) ` : ""}${[e.part.maker, e.part.description || e.part.label, e.part.partNumber].filter(Boolean).join(", ")}${e.byOthers ? " (by others)" : ""}`,
-  }));
+  const key = [...entries.values()].map((e) => {
+    const words = [e.part.maker, e.part.description || e.part.label, e.part.partNumber].filter(Boolean).join(", ");
+    // An existing rack's description already ends "(by others)"; say it once.
+    const tail = e.byOthers && !/\(by others\)\s*$/i.test(words) ? " (by others)" : "";
+    return { ...e, text: `${e.count > 1 ? `(${e.count}) ` : ""}${words}${tail}` };
+  });
   const current: AmpRow[] = [];
   const racks: AmpTable[] = [];
   for (const b of layout.boxes) {

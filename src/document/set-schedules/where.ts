@@ -49,6 +49,18 @@ export function runClosetOf(host: SetScheduleHost, run: LinkRun): Closet | null 
   return findCloset(host, record?.closetId);
 }
 
+/**
+ * The Device a run lands on when that Device sits out on the plan, in no closet: an intercom's
+ * relay pair on the existing ACP above the lobby ceiling (River Edge gap 13). Null for a closet end.
+ */
+export function runDeviceEndOf(host: SetScheduleHost, run: LinkRun): Device | null {
+  const end = run.b;
+  if (end.kind !== "port" && end.kind !== "equipment") return null;
+  const record = equipmentOf(host).find((item) => item.id === end.equipmentId);
+  if (!record?.deviceId || findCloset(host, record.closetId)) return null;
+  return host.devices.find((device) => device.id === record.deviceId) ?? null;
+}
+
 /** The panel Devices (ACPs) whose equipment record sits in this closet. */
 export function panelsInCloset(host: SetScheduleHost, closet: Closet, isPanel: (device: Device) => boolean): Device[] {
   const ids = new Set(equipmentOf(host).filter((item) => item.closetId === closet.id && item.deviceId).map((item) => item.deviceId!));

@@ -37,7 +37,8 @@ export function parseTypicalDrawing(value: unknown): TypicalDrawing {
 function parsePart(value: unknown, index: number): TypicalPart {
   if (!isRecord(value)) throw new TypicalError("A part in a Typical is damaged.");
   const key = typeof value.key === "number" && Number.isInteger(value.key) && value.key >= 1 ? value.key : index + 1;
-  return { key, description: text(value.description), maker: text(value.maker), partNumber: text(value.partNumber), byOthers: value.byOthers === true };
+  const qty = typeof value.qty === "number" && Number.isInteger(value.qty) && value.qty >= 2 && value.qty <= 999 ? value.qty : undefined;
+  return { key, description: text(value.description), maker: text(value.maker), partNumber: text(value.partNumber), byOthers: value.byOthers === true, ...(qty ? { qty } : {}) };
 }
 
 function parseOperation(value: unknown): TypicalOperation {

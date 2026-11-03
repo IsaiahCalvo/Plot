@@ -415,6 +415,11 @@ export interface CableSpec {
   id: string;
   /** Cable type code from the legend, e.g. "L1", "A1". */
   code: string;
+  /**
+   * The customer (or another trade) furnishes and pulls it; EDC routes and lands it (River Edge gap 5).
+   * The Cable Schedule marks it "(by others)" and the Bill of Materials buys none of it.
+   */
+  byOthers?: boolean;
   /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
   label?: string;
   /**

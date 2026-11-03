@@ -1,4 +1,5 @@
 import { floorTwo } from "../floor-label.ts";
+import { isSwitchPort } from "../switch-port.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -230,14 +231,13 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       const what = meaning.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
       if (/floor/.test(what)) return floorTwo(device.buildingFloor);
       // "Port or Zone": a landed port wins (V17's uplink on switch port 6 is PA-01-06).
-      if (/port/.test(what) && (far.patchPanelPort || far.switchPort)) {
-        const port = far.patchPanelPort || far.switchPort;
-        return /^\d+$/.test(port) ? two(Number(port)) : port;
-      }
+      // Words that are no port ("By school IT", which Issue flags) never go into a cable's tag (Fort Lee gap 9).
+      const port = [far.patchPanelPort, far.switchPort].find((value) => value && isSwitchPort(value)) ?? "";
+      if (/port/.test(what) && port) return /^\d+$/.test(port) ? two(Number(port)) : port;
       if (/zone/.test(what)) return zoneNo ? two(Number(zoneNo)) : ph;
       if (/amp/.test(what)) return fedBy ? two(ampNumber(host.devices, fedBy.amp)) : ph;
       if (/device|pim/.test(what)) return two(seq);
-      if (/port/.test(what)) return far.patchPanelPort || far.switchPort || ph;
+      if (/port/.test(what)) return port || ph;
       // A rack or board number comes from the far end's name, never a switch's: "PA-SW-MDF-01" read as a rack (CLI-E2E-2).
       if (/rack|board|panel/.test(what)) return farEq && farKind !== "switch" ? farEq : ph;
       return ph;
