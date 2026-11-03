@@ -195,7 +195,7 @@ export function bindUnderlay(input: {
   onTrimAt?: (xIn: number, yIn: number, zoom: number) => void;
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
-  onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
+  onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number, center?: { xIn: number; yIn: number }) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
@@ -271,8 +271,21 @@ export function bindUnderlay(input: {
   bindCalibrateStart({ root: input.root, sheet: input.sheet, onFocus: input.onFocus });
 
   const drawOverlay = input.desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
-  let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string; scale: number; turnDeg: number } | null =
-    null;
+  let resizing: {
+    deviceId: string;
+    startW: number;
+    startH: number;
+    startX: number;
+    startY: number;
+    handle: string;
+    scale: number;
+    turnDeg: number;
+    /** The Device's center in plan inches, and its mark's spot in px, when the drag began. */
+    cx: number;
+    cy: number;
+    left: number;
+    top: number;
+  } | null = null;
   let bending: { shapeId: string } | null = null;
   let shiftHeld = false;
   let streaming = false;
@@ -423,30 +436,56 @@ export function bindUnderlay(input: {
 
   openResize = showResizeDialog;
 
+  /**
+   * Survey's corner resize (useSVGInteraction, Drawboard's grippers): the far
+   * corner holds still and the symbol grows toward the pointer, keeping its
+   * proportions as a stamp does. Shift stretches it freely; Alt (Survey) or
+   * Ctrl (Visio) grows it about its middle. The frame, its grips and the tag follow on every frame
+   * (desk.ts repaintPickFrame), so the release changes nothing.
+   */
   const applyDeviceResize = (event: PointerEvent): void => {
     if (!resizing) {
       return;
     }
+    const r = resizing;
     // Along the plan's axes: a turned view's handle pulls the way it looks.
-    const plan = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
+    const plan = screenDeltaToPlan(event.clientX - r.startX, event.clientY - r.startY);
     // Survey: on a turned Device the corner pulls along the symbol's own sides.
-    const moved = (({ x, y }) => ({ dx: x, dy: y }))(turnBy(plan.dx, plan.dy, -resizing.turnDeg));
-    const dx = moved.dx / (PX_PER_IN * resizing.scale);
-    const dy = moved.dy / (PX_PER_IN * resizing.scale);
-    const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
-    const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
-    const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
-    const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
-    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+    const moved = turnBy(plan.dx, plan.dy, -r.turnDeg);
+    const dx = moved.x / (PX_PER_IN * r.scale);
+    const dy = moved.y / (PX_PER_IN * r.scale);
+    const signX = r.handle.includes("e") ? 1 : r.handle.includes("w") ? -1 : 0;
+    const signY = r.handle.includes("s") ? 1 : r.handle.includes("n") ? -1 : 0;
+    const centered = event.altKey || event.ctrlKey || event.metaKey;
+    const reach = centered ? 2 : 1;
+    let widthIn = r.startW + dx * signX * reach;
+    let heightIn = r.startH + dy * signY * reach;
+    if (!event.shiftKey) {
+      // The bigger of the two moves sets one scale for both sides (Drawboard's Shift rule).
+      const kx = widthIn / r.startW;
+      const ky = heightIn / r.startH;
+      // Never past the far corner and never under 0.12 in, the size the document allows.
+      const k = Math.max(Math.abs(kx - 1) >= Math.abs(ky - 1) ? kx : ky, 0.12 / r.startW, 0.12 / r.startH);
+      widthIn = r.startW * k;
+      heightIn = r.startH * k;
+    }
+    widthIn = Math.max(0.12, widthIn);
+    heightIn = Math.max(0.12, heightIn);
+    // The center moves half the growth toward the pulled corner, along the symbol's sides.
+    const grow = centered ? { x: 0, y: 0 } : turnBy((signX * (widthIn - r.startW)) / 2, (signY * (heightIn - r.startH)) / 2, r.turnDeg);
+    const center = { xIn: r.cx + grow.x, yIn: r.cy + grow.y };
+    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(r.deviceId)}"]`);
     markSlotDirty("devices", "resize");
     if (mark) {
       // The mark sits on its center; draw.css sizes it off --w and --h.
       mark.style.setProperty("--w", `${widthIn * PX_PER_IN}px`);
       mark.style.setProperty("--h", `${heightIn * PX_PER_IN}px`);
+      mark.style.left = `${r.left + grow.x * PX_PER_IN}px`;
+      mark.style.top = `${r.top + grow.y * PX_PER_IN}px`;
       mark.dataset.widthIn = String(widthIn);
       mark.dataset.heightIn = String(heightIn);
     }
-    input.onResizeDevice?.(resizing.deviceId, widthIn, heightIn);
+    input.onResizeDevice?.(r.deviceId, widthIn, heightIn, center);
   };
 
   const endDeviceResize = (): void => {
@@ -474,12 +513,18 @@ export function bindUnderlay(input: {
       return false;
     }
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    const placed = liveDevices().find((device) => device.id === deviceId)?.placement;
+    if (!mark || !placed || placed.kind !== "placed") return false;
     resizing = {
       deviceId,
-      startW: Number(mark?.dataset.widthIn ?? "1"),
-      startH: Number(mark?.dataset.heightIn ?? "1"),
+      startW: Number(mark.dataset.widthIn ?? placed.widthIn),
+      startH: Number(mark.dataset.heightIn ?? placed.heightIn),
       startX: event.clientX,
       startY: event.clientY,
+      cx: placed.xIn,
+      cy: placed.yIn,
+      left: parseFloat(mark.style.left) || 0,
+      top: parseFloat(mark.style.top) || 0,
       handle: corner,
       // Both cameras: inside an added view the plan is drawn bigger than the sheet zoom alone
       // (round 13: a corner pulled 8 px grew a Device by 0.375 in at the view's 1/4" scale).
@@ -902,22 +947,7 @@ export function bindUnderlay(input: {
       return;
     }
     if (resizing) {
-      const moved = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
-      const dx = moved.dx / (PX_PER_IN * resizing.scale);
-      const dy = moved.dy / (PX_PER_IN * resizing.scale);
-      const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
-      const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
-      const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
-      const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
-      const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
-      if (mark) {
-        // The mark sits on its center; draw.css sizes it off --w and --h.
-        mark.style.setProperty("--w", `${widthIn * PX_PER_IN}px`);
-        mark.style.setProperty("--h", `${heightIn * PX_PER_IN}px`);
-        mark.dataset.widthIn = String(widthIn);
-        mark.dataset.heightIn = String(heightIn);
-      }
-      input.onResizeDevice?.(resizing.deviceId, widthIn, heightIn);
+      // applyDeviceResize, on the window, runs this drag.
       return;
     }
     if (!nudging) {
@@ -1389,8 +1419,8 @@ export function bindShapeEditing(input: {
     // alike; otherwise the fitted circle slid off the corner it was anchored on.
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
-    // The far side holds still, as in Visio and draw.io; Ctrl or Cmd holds the middle.
-    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey });
+    // The far side holds still, as in Visio, draw.io and Survey; Ctrl or Cmd (Visio) or Alt (Survey) holds the middle.
+    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey || event.altKey });
     return unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
   };
 
@@ -1406,7 +1436,7 @@ export function bindShapeEditing(input: {
     const pointer = { xIn: raw.xIn + state.grab.xIn, yIn: raw.yIn + state.grab.yIn };
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
-    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey });
+    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey || event.altKey });
     const upright = unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
     const middle = frameToPaper(state.frame, { xIn: upright.xIn + upright.widthIn / 2, yIn: upright.yIn + upright.heightIn / 2 });
     return { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 };
@@ -2007,7 +2037,7 @@ export function bindShapeEditing(input: {
           if (selected().length > 1) beginGroupTurn(key, box, center);
         } else {
           const corner = cornerOf(which as HandleId, box);
-          let anchor = resizeAnchorFor({ handle: which, box, centered: event.ctrlKey || event.metaKey });
+          let anchor = resizeAnchorFor({ handle: which, box, centered: event.ctrlKey || event.metaKey || event.altKey });
           if (Math.hypot(anchor.xIn - corner.xIn, anchor.yIn - corner.yIn) < 1e-6) {
             anchor = resizeAnchorFor({ handle: which, box });
           }

@@ -789,6 +789,16 @@ let fontsLanded = false;
 let currentLive: DeskLive | null = null;
 /** The bound desk's own Sheet/Viewport switch; null until a desk is bound. */
 let modeSwitch: ((focus: DeskFocus) => boolean) | null = null;
+let pickFrameRepaint: ((sheet: Sheet, document: PlotDocument) => void) | null = null;
+
+/**
+ * A frame of a drag changed a picked Device (its size, its spot): its frame,
+ * handles and tag follow in the same frame, as Survey's grabbers ride the box
+ * they resize, instead of waiting for the release.
+ */
+export function repaintPickFrame(sheet: Sheet, document: PlotDocument): void {
+  pickFrameRepaint?.(sheet, document);
+}
 
 /**
  * Sheet mode to Viewport mode and back, on the desk that is on screen, with no
@@ -901,7 +911,7 @@ export function bindDesk(input: {
   onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
   /** Where a tag dragged by this much would land, and its leader there (print-devices.ts tagDropFor). */
   onTagDrop?: TagDropPreview;
-  onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
+  onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number, center?: { xIn: number; yIn: number }) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
@@ -996,6 +1006,21 @@ export function bindDesk(input: {
     if (Math.abs(zoom - paintedZoom) > 1e-6 && doc) {
       paintedZoom = zoom;
       repaintShapeLayers(live.sheet, doc.selection, desk);
+      paintResizeLayer(doc, zoom);
+    }
+    if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+    syncHandleZoom();
+  };
+  pickFrameRepaint = (now, doc) => {
+    if (!desk.isConnected || now.id !== sheet.id) return;
+    updateDeskLive(now, doc);
+    paintResizeLayer(doc, layerZoomFor(sheet.id));
+    layoutDeviceTags(desk, paperTagsFor(doc, now, planTextNow(now)), planTextPending(now));
+    syncHandleZoom();
+  };
+  /** The resize layer (a lone Device's frame and grips, or the pick's box), painted again in place. */
+  const paintResizeLayer = (doc: PlotDocument, zoom: number): void => {
+    {
       const html = renderResizeHandlesHtml({ document: doc, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
       const resize = desk.querySelector("[data-resize-layer]");
       markSlotDirty("resize");
@@ -1013,8 +1038,6 @@ export function bindDesk(input: {
         );
       }
     }
-    if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
-    syncHandleZoom();
   };
 
   /**

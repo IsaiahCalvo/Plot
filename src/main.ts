@@ -122,7 +122,7 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
-import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onViewportViewMoved, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onViewportViewMoved, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -2415,8 +2415,8 @@ function bind(): void {
       onUngroup: () => {
         void ungroupPick();
       },
-      onResizeDevice: (deviceId, widthIn, heightIn) => {
-        void resizeDevice(deviceId, widthIn, heightIn);
+      onResizeDevice: (deviceId, widthIn, heightIn, center) => {
+        void resizeDevice(deviceId, widthIn, heightIn, center);
       },
       onEditPathway: (pathwayId, patch) => {
         const sheet = selectedSheet();
@@ -5602,13 +5602,16 @@ async function ungroupPick(): Promise<void> {
   render();
 }
 
-async function resizeDevice(deviceId: string, widthIn: number, heightIn: number): Promise<void> {
+async function resizeDevice(deviceId: string, widthIn: number, heightIn: number, center?: { xIn: number; yIn: number }): Promise<void> {
   if (!state.document) {
     return;
   }
   try {
     // Every frame of the corner drag writes; the release is the one undo step.
-    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn }, "Resize Device");
+    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
+    // The frame, its grips and the tag ride the symbol as it grows (Survey).
+    const sheet = selectedSheet();
+    if (sheet && state.document) repaintPickFrame(sheet, state.document);
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved size");

@@ -28,6 +28,8 @@ export function resizeDeviceOn(input: {
   deviceId: string;
   widthIn: number;
   heightIn: number;
+  /** Where its center goes: a corner drag holds the far corner still (Survey), so the center moves. */
+  center?: { xIn: number; yIn: number };
 }): Device[] {
   const current = input.devices.find((device) => device.id === input.deviceId);
   if (!current) {
@@ -44,7 +46,8 @@ export function resizeDeviceOn(input: {
     if (device.id !== current.id || device.placement.kind !== "placed") {
       return device;
     }
-    return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    const at = input.center ? { xIn: input.center.xIn, yIn: input.center.yIn } : {};
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, ...at, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
 }
 
