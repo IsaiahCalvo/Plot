@@ -175,7 +175,7 @@ describe("a title he typed on a page Plot draws", () => {
     await ok("closet", "delete", JOB, "IDF 2");
     await ok("closet", "delete", JOB, "IDF 1");
     const step = await ok("closet", "delete", JOB, "MDF");
-    expect(step.changes.kept).toBe("MDF is gone. C01 had your title, so Plot kept it as a plain Sheet.");
+    expect(step.changes.kept).toBe("MDF is gone. C01 had your title, so Plot kept it as a plain Sheet, off the issued set, as it has nothing else to print.");
     expect(sheet(doc(), "C1")).toMatchObject({ kind: "plan", name: "Riser, Main Building" });
   });
 });

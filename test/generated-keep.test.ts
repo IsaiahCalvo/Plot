@@ -107,7 +107,8 @@ describe("a closet deleted with notes on its wall layout", () => {
     const after = applyAction({ document: typed, action: { type: "deleteCloset", closetId: closet.id } });
     expect(sheet(after, "G5")?.kind).toBe("plan");
     expect(sheet(after, "G5")?.titleBlock.drawingTitle).toBe("IDF 3 Existing Rack");
-    expect(keptWords(typed, after)).toBe("IDF 3 is gone. G05 had your title, so Plot kept it as a plain Sheet.");
+    expect(sheet(after, "G5")?.inSet).toBe(false);
+    expect(keptWords(typed, after)).toBe("IDF 3 is gone. G05 had your title, so Plot kept it as a plain Sheet, off the issued set, as it has nothing else to print.");
   });
 
   it("a later closet takes the next number, not the kept page's", async () => {

@@ -223,3 +223,24 @@ describe("S33-3: four schools under one job", () => {
     expect(buildRiserModel(doc as never).closets.filter((info) => info.main).map((info) => info.closet.name).sort()).toEqual(["MDF", "MDF 2", "MDF 3"]);
   });
 });
+
+describe("S36: a riser page gone from the front", () => {
+  it("leaves his typed titles on their buildings and no blank page behind", async () => {
+    let doc = act(newProjectDocument({ name: "Englewood" }), drop("block-vk-cd43", 3), closet("MDF", "Ice Rink"), closet("IDF 1", "Field House"));
+    const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C"));
+    expect(riser().map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(expect.arrayContaining(["Campus Backbone Riser"]));
+    const house = riser().find((sheet) => /Field House/.test(sheet.titleBlock.drawingTitle ?? ""));
+    expect(house).toBeDefined();
+    doc = act(doc, { type: "editTitleBlockField", sheetId: house!.id, edit: { field: "drawingTitle", value: "Riser, Field House (his)" } } as PlotAction);
+    doc = act(doc, { type: "deleteBackbone", backboneId: closetPlanOf(doc).backbones[0]!.id } as PlotAction);
+    const titles = riser().map((sheet) => [sheet.kind, sheet.titleBlock.drawingTitle]);
+    expect(titles.some(([, title]) => title === "Campus Backbone Riser")).toBe(false);
+    expect(titles.filter(([kind]) => kind !== "riser")).toEqual([]);
+    {
+      const { riserLayout, riserPageIndex } = await import("../src/document/riser/riser-sheets.ts");
+      const his = riser().find((sheet) => sheet.titleBlock.drawingTitle === "Riser, Field House (his)")!;
+      const page = riserLayout(doc as never).pages[riserPageIndex(doc as never, his)]!;
+      expect(page.kind === "building" && page.building).toBe("Field House");
+    }
+  });
+});
