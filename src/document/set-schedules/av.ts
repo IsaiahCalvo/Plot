@@ -1,3 +1,4 @@
+import { deviceTapWatts, tapWords } from "../systems/paging-zones.ts";
 import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
@@ -35,7 +36,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "maker", header: "Manufacturer", weight: 1, align: "center" },
   { key: "model", header: "Model Number", weight: 1.3, align: "center" },
   { key: "zone", header: "Zone", weight: 0.6, edit: { kind: "field", field: "zone" }, align: "center" },
-  { key: "tap", header: "Tap", weight: 0.9, align: "center" },
+  { key: "tap", header: "Tap", weight: 0.9, edit: { kind: "field", field: "tap" }, align: "center" },
   { key: "line", header: "Cable Tag", weight: 1.1, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
@@ -73,12 +74,15 @@ function mainPart(host: SetScheduleHost, device: Device) {
 }
 
 function tapWattsOf(host: SetScheduleHost, device: Device): number {
-  return mainPart(host, device)?.tapWatts ?? 0;
+  return deviceTapWatts(device) ?? mainPart(host, device)?.tapWatts ?? 0;
 }
 
 function tapText(host: SetScheduleHost, device: Device): string {
   const part = mainPart(host, device);
   if (!part) return "";
+  // His tap on this one speaker (Saddle River 6), on the line its Typical says.
+  const own = deviceTapWatts(device);
+  if (own !== null) return `${tapWords(own)} W @ ${/@\s*25\s*V/i.test(part.tapText ?? "") ? 25 : 70} V`;
   if (part.tapText) return part.tapText.replace(/^Tap:\s*/i, "");
   return part.tapWatts ? `${part.tapWatts} W` : "";
 }

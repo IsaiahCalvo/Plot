@@ -52,13 +52,40 @@ function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
   return typicalOfDevice(host, device)?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
 }
 
-/** "Tap: 1 W @ 70 V" -> 1 W at 70 V; the part's tapWatts when it gives them. */
+/** "1/2" -> 0.5, "4 W" -> 4; null when it is no number. */
+export function wattsText(text: string): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(?:w|watts?)?\s*$/i.exec(text);
+  if (!m) return null;
+  const w = m[2] ? Number(m[1]) / Number(m[2]) : Number(m[1]);
+  return Number.isFinite(w) && w > 0 ? w : null;
+}
+
+/** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */
+export function tapWords(w: number): string {
+  const frac: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
+  return frac[String(w)] ?? String(Math.round(w * 100) / 100);
+}
+
+/** The tap typed on one speaker (its Tap field, Saddle River 6), in watts; null when blank or not a number. */
+export function deviceTapWatts(device: Device): number | null {
+  return wattsText(deviceField(device, "tap"));
+}
+
+/** The taps a speaker's own terminals offer ("4W", "1/2W"), in watts; empty for a selector or a lead set. */
+export function offeredTaps(host: SystemHost, device: Device): number[] {
+  return (mainPart(host, device)?.terminals ?? []).flatMap((t) => {
+    const w = /W$/i.test(t.name) ? wattsText(t.name) : null;
+    return w === null ? [] : [w];
+  });
+}
+
+/** "Tap: 1 W @ 70 V" -> 1 W at 70 V; the part's tapWatts when it gives them; the Device's own Tap over both. */
 export function speakerTap(host: SystemHost, device: Device): { watts: number; lineV: 70 | 25 | null } {
   const part = mainPart(host, device);
   const words = part?.tapText ?? "";
   const m = /([\d/.]+)\s*W\s*@\s*(70|25)\s*V/i.exec(words);
   const w = m ? m[1]!.split("/").reduce((a, b, i) => (i ? a / Number(b) : Number(b)), 0) : 0;
-  return { watts: part?.tapWatts ?? w, lineV: m ? (Number(m[2]) as 70 | 25) : part ? 70 : null };
+  return { watts: deviceTapWatts(device) ?? part?.tapWatts ?? w, lineV: m ? (Number(m[2]) as 70 | 25) : part ? 70 : null };
 }
 
 export function isPagingSpeaker(host: SystemHost, device: Device): boolean {

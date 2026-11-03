@@ -2,7 +2,7 @@ import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { isWork } from "../device-status.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { ampChannels, ampZones, isAmplifier, isPagingSpeaker, isStationSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampZones, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -42,6 +42,13 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
   lensTieIn(out, host, speakers, amps);
+  // A tap typed on one speaker must be one its transformer has (Saddle River 6); a selector or lead set is not checked.
+  for (const d of speakers) {
+    const own = deviceTapWatts(d);
+    const offered = offeredTaps(host, d);
+    if (own === null || !offered.length || offered.some((w) => Math.abs(w - own) < 1e-6)) continue;
+    out.push(finding(P, "warn", "tap", `${d.name}'s tap ${tapWords(own)} W is not one its speaker has (${offered.map((w) => `${tapWords(w)} W`).join(", ")}).`, [d]));
+  }
   return out;
 }
 

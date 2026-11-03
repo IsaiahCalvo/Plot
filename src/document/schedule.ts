@@ -274,6 +274,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     wallType: deviceField(device, "wallType"),
     exitSupply: deviceField(device, "exitSupply"),
     zone: deviceField(device, "zone"),
+    tap: deviceField(device, "tap"),
     oldTag: deviceField(device, "oldTag"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
@@ -761,6 +762,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   wallType: "Wall Type",
   exitSupply: "Exit Device Supply",
   zone: "Zone",
+  tap: "Tap (W)",
   oldTag: "Old tag",
 };
 
