@@ -24,7 +24,7 @@ import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-li
 import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
-import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
+import { type BubbleLeader, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleOwnDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
@@ -77,7 +77,7 @@ export type PrintedTag = {
   readonly sizePt: number;
   /** The tag's box and leader in paper inches from the Device's center. */
   readonly box: { left: number; top: number; right: number; bottom: number };
-  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+  readonly leader?: BubbleLeader;
 };
 
 /** The arrow end of a home run counts this many times over: a bubble steps a ring away rather than hide it. */
@@ -477,8 +477,11 @@ function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX:
   page.strokeRgb(TAG_COLOR).lineWidthIn(widthIn);
   for (const tag of led) {
     const p = tag.device.placement;
-    const l = tag.leader!;
-    page.inLayer(tag.device.layerId, () => page.lineIn(originX + p.xIn + l.x1, originY + p.yIn + l.y1, originX + p.xIn + l.x2, originY + p.yIn + l.y2));
+    // A leader bent round Plot's own words prints as its two pieces (bubble-place.ts).
+    const pieces = leaderPieces(originX + p.xIn, originY + p.yIn, tag.leader!);
+    page.inLayer(tag.device.layerId, () => {
+      for (const seg of pieces) page.lineIn(seg.a.x, seg.a.y, seg.b.x, seg.b.y);
+    });
   }
 }
 

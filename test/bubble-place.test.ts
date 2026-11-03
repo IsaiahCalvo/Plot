@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_GAP_IN, bubbleLeader, placeBubbles, type BubbleInput } from "../src/document/bubble-place.ts";
+import { BUBBLE_GAP_IN, bubbleLeader, leaderPieces, placeBubbles, type BubbleInput } from "../src/document/bubble-place.ts";
 import { applyAction, createProject, type PlotDocument } from "../src/document/index.ts";
 import { printedTags } from "../src/document/print-devices.ts";
 import { parsePlot } from "../src/document/model.ts";
@@ -141,5 +141,42 @@ describe("leaders in a crowded corner", () => {
     expect(crossings).toBe(0);
     // And no bubble wanders off: every one stays within three bubbles of its Device.
     for (const p of places) expect(Math.hypot(p.dx, p.dy)).toBeLessThan(D2 * 3);
+  });
+});
+
+describe("a leader bends round Plot's own words", () => {
+  const hits = (seg: { a: { x: number; y: number }; b: { x: number; y: number } }, box: { left: number; top: number; right: number; bottom: number }) => {
+    for (let k = 0; k <= 200; k += 1) {
+      const x = seg.a.x + ((seg.b.x - seg.a.x) * k) / 200;
+      const y = seg.a.y + ((seg.b.y - seg.a.y) * k) / 200;
+      if (x > box.left && x < box.right && y > box.top && y < box.bottom) return true;
+    }
+    return false;
+  };
+
+  it("once, at the words' corner, when the straight line would run through them", () => {
+    const words = { left: 4.3, top: 5.1, right: 7, bottom: 5.5, own: true };
+    const item = dev(5, 5, { pinned: { dxIn: -1, dyIn: 1 } });
+    const [place] = placeBubbles([item], D, [], undefined, [words]);
+    const leader = place!.leader!;
+    expect(leader.bend).toBeDefined();
+    const pieces = leaderPieces(5, 5, leader);
+    expect(pieces).toHaveLength(2);
+    for (const piece of pieces) expect(hits(piece, words)).toBe(false);
+    // It still ends on the ring, aimed at the bubble's center.
+    expect(Math.hypot(5 + leader.x2 - 4, 5 + leader.y2 - 6)).toBeCloseTo(R, 3);
+  });
+
+  it("stays straight when going round would be a long way about", () => {
+    const words = { left: 2, top: 5.3, right: 8, bottom: 5.6, own: true };
+    const [place] = placeBubbles([dev(5, 5, { pinned: { dxIn: 0, dyIn: 1.5 } })], D, [], undefined, [words]);
+    expect(place!.leader).toBeDefined();
+    expect(place!.leader!.bend).toBeUndefined();
+  });
+
+  it("never for the architect's words: only Plot's own", () => {
+    const words = { left: 4.3, top: 5.1, right: 7, bottom: 5.5 };
+    const [place] = placeBubbles([dev(5, 5, { pinned: { dxIn: -1, dyIn: 1 } })], D, [], undefined, [words]);
+    expect(place!.leader!.bend).toBeUndefined();
   });
 });
