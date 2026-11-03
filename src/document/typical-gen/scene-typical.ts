@@ -1,5 +1,7 @@
 import { CAMERAS, MOUNTS } from "./camera-catalog.ts";
-import { wrap, type Drawing, type Face, type PathSeg, type Prim } from "./geometry.ts";
+import { keyBubbleScale } from "./annotate.ts";
+import { digitBaseline, pt, wrap, type Drawing, type Face, type PathSeg, type Prim } from "./geometry.ts";
+import { placeSymbol } from "./symbols/index.ts";
 import { placeArt, placeStack } from "./scene-art.ts";
 import { boundValue, rebind, type Text } from "./scene-bind.ts";
 import { sceneById } from "./scenes/index.ts";
@@ -75,6 +77,45 @@ function extraNotes(spec: TypicalSpec, scene: Scene, groups: Map<string, Text[]>
     y += (words.length - 1) * lineH + gap;
   }
   return out;
+}
+
+/**
+ * Parts rows past the drawing's own keys (YMCA Camp Mason 5, Camden 4): set
+ * under his last key row, at his row pitch, in his key words' face and size,
+ * with the circled number where his circles sit. `below` is the last key
+ * row's baseline and `left` its circles' left edge: his Note block under it
+ * in that column moves down by `grow`, so nothing lands on it.
+ */
+function extraKeys(spec: TypicalSpec, scene: Scene, groups: Map<string, Text[]>): { prims: Prim[]; below: number; left: number; grow: number } | null {
+  const extras = spec.keyExtras ?? [];
+  const rows = [...groups].filter(([k, lines]) => k.startsWith("key:") && !lines[0]!.rot).map(([, lines]) => lines).sort((a, b) => a[0]!.y - b[0]!.y);
+  if (!extras.length || !rows.length) return null;
+  const last = rows[rows.length - 1]!;
+  const ref = last[0]!;
+  const lineH = last.length > 1 ? last[1]!.y - ref.y : (ref.size / 72) * 1.2;
+  // His pitch from first line to first line; one row alone takes a line and a half.
+  const pitch = rows.length > 1 ? (ref.y - rows[0]![0]!.y) / (rows.length - 1) - (rows[0]!.length - 1) * lineH : lineH * 1.5;
+  const style = { font: (ref.font ?? "arial") as Face, bold: ref.bold, italic: ref.italic };
+  const cx = ref.x - pt(6.77);
+  let y = last[last.length - 1]!.y + pitch;
+  const out: Prim[] = [];
+  for (const e of extras) {
+    const words = wrap([e.text, e.byOthers ? "(by others)" : ""].filter(Boolean).join(" "), ref.size, scene.size[0] - ref.x - 0.15, style);
+    const cy = y - digitBaseline(ref.size);
+    out.push(...placeSymbol("keyBubble", cx, cy, { tag: "keyList", scale: keyBubbleScale(e.key) }));
+    out.push({ t: "text", x: cx, y, s: String(e.key), size: ref.size, anchor: "middle", ...style, tag: "keyDigit" });
+    words.forEach((w, i) => out.push({ t: "text", x: ref.x, y: y + i * lineH, s: w, size: ref.size, ...style, tag: "bound:keyExtra" }));
+    y += (words.length - 1) * lineH + pitch;
+  }
+  const below = last[last.length - 1]!.y;
+  // His Note block starts a little left of the circles (R2: the heading sits under the circles' left edge).
+  return { prims: out, below, left: cx - 0.25, grow: y - pitch - below };
+}
+
+/** His Note block, when it sits in the key's column under its last row, moved down to make room for the extra rows. */
+function lower(prims: Prim[], at: { below: number; left: number; grow: number }, notes: ReadonlySet<Prim>): Prim[] {
+  const isNote = (p: Prim) => p.t === "text" && (notes.has(p) || /^Notes?:$/.test(p.s.trim()) || p.tag?.startsWith("bound:note:") === true);
+  return prims.map((p) => (p.t === "text" && isNote(p) && p.y > at.below + 0.01 && p.x >= at.left ? { ...p, y: p.y + at.grow } : p));
 }
 
 /** A scene item moved by (dx, dy) inches: a word run's origin, or every point of a path. */
@@ -176,6 +217,12 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
     }
   }
   later.push(...extraNotes(spec, scene, groups));
-  const kept = lifted.filter((_, k) => !dropped.has(k));
-  return { width: scene.size[0], height: scene.size[1], prims: [...kept, ...later], lifted: kept.length };
+  let kept = lifted.filter((_, k) => !dropped.has(k));
+  const keys = extraKeys(spec, scene, groups);
+  if (!keys) return { width: scene.size[0], height: scene.size[1], prims: [...kept, ...later], lifted: kept.length };
+  const notes = new Set<Prim>([...groups].filter(([k]) => k.startsWith("note:")).flatMap(([, lines]) => lines));
+  kept = lower(kept, keys, notes);
+  const set = [...lower(later, keys, notes), ...keys.prims];
+  const bottom = Math.max(...[...kept, ...set].flatMap((p) => (p.t === "text" ? [p.y + 0.05] : [])));
+  return { width: scene.size[0], height: Math.max(scene.size[1], bottom), prims: [...kept, ...set], lifted: kept.length };
 }

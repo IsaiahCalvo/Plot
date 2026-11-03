@@ -962,6 +962,12 @@ export interface TypicalSpec {
   context: Context;
   parts: PartSpec[];
   cables: CableSpec[];
+  /**
+   * Typical parts rows the drawing does not show (a second pair of sensors, a license, a corner mount
+   * added by hand): listed in the key under the drawn parts with their own numbers, so the key matches
+   * the Bill of Materials (YMCA Camp Mason 5, Camden 4). Filled from the Typical, never by a preset.
+   */
+  keyExtras?: { key: number; text: string; byOthers?: boolean }[];
   jumpers?: Jumper[];
   /** Cable label rule explanation, e.g. ["Cable Label:", "xx-Floor Number", ...]. */
   labelLegend?: string[];

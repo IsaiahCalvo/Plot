@@ -82,6 +82,7 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
   const ahead = codes.length === 1 && run.a.kind === "device" ? compositesWith(host, run.a.deviceId, codes[0]!) : 0;
   return codes.flatMap((code) => {
     let same = wiring.cables.filter((cable) => cable.code === code);
+    if (same.length === 0) same = wiring.cables.filter((cable) => sameConductors(host.cableTypes, code, cable.code));
     // A data run swapped to another CAT cable (A7 outdoor for a run between buildings, A4 CAT 6A) still lands
     // where the Typical's own Ethernet cable does: one outdoor run needs no copy of the Typical (S17-3).
     if (same.length === 0 && isEthernet(cableTypeByCode(host.cableTypes, code) ?? type)) {
@@ -98,6 +99,19 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
 /** A CAT data cable (A1, A4, A7): one Ethernet run stands in for another at the Device. */
 function isEthernet(type: CableType): boolean {
   return /^Ethernet\b/i.test(type.application);
+}
+
+/**
+ * A run of one cable in place of the wiring's cable with the same conductors
+ * lands where that one does: the outdoor CAT6 (A7) a camera across the lot
+ * needs in place of its Typical's A1 (YMCA Camp Mason 3): the same
+ * conductors ("23AWG – 4P") for the same use, only rated for outdoors.
+ */
+function sameConductors(types: readonly CableType[], code: string, wiringCode: string): boolean {
+  const a = types.find((type) => type.code === code);
+  const b = types.find((type) => type.code === wiringCode);
+  const use = (type: CableType) => type.application.replace(/,\s*outdoor\s*$/i, "").trim().toLowerCase();
+  return !!a && !!b && a.description.trim() !== "" && a.description.trim() === b.description.trim() && use(a) === use(b);
 }
 
 /** How many of a Device's composite runs carry this code. */
