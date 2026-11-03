@@ -3,11 +3,14 @@ import { applyAction, createProject } from "../src/document/index.ts";
 import { BUILTIN_A1 } from "../src/document/typicals-builtin.ts";
 import { EDC_N1, EDC_N4, EDC_N7, EDC_P1, EDC_Q1, EDC_R1, EDC_R2 } from "../src/document/typical-gen/presets/camera-library.ts";
 import { EDC_S1 } from "../src/document/typical-gen/presets/camera-pole-ptz-lpr.ts";
-import { cornerMarks, deviceSymbol, drawnSymbol, parseSymbolKey, symbolKey, styleKey, symbolWords, type SymbolKey } from "../src/document/plan-symbols.ts";
+import { cornerMarks, PLAN_SYMBOL_IDS, deviceSymbol, drawnSymbol, parseSymbolKey, symbolKey, styleKey, symbolWords, type SymbolKey } from "../src/document/plan-symbols.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
 import { glyphReachIn } from "../src/document/glyph-reach.ts";
 import { figureSvg } from "../src/sheet/figures.ts";
 import { turnPath } from "../src/sheet/figures-kit.ts";
+import { edcArt } from "../src/sheet/figures-edc.ts";
+import { lineArt } from "../src/sheet/figures-line.ts";
+import { LENS_FIGURES } from "../src/sheet/figures-lens.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import type { Typical } from "../src/document/typicals.ts";
 
@@ -91,6 +94,14 @@ describe("a symbol turns, its tag does not", () => {
   it("keeps keys apart by set", () => {
     expect(styleKey("camera-ext@CD63-E", "line")).toBe("camera-ext");
     expect(parseSymbolKey("camera360-ext@CF83-E")).toEqual({ id: "camera360", exterior: true, model: "CF83-E" });
+  });
+
+  it("draws every device in both sets: EDC color and black-and-white Line", () => {
+    const shared = new Set<string>([...Object.keys(LENS_FIGURES), "door", "acp", "switch", "equipment", "chair", "table", "sofa"]);
+    expect(PLAN_SYMBOL_IDS.filter((id) => !shared.has(id) && edcArt(id, false, "") === null)).toEqual([]);
+    expect(PLAN_SYMBOL_IDS.filter((id) => !shared.has(id) && lineArt(id, false, "") === null)).toEqual([]);
+    // EDC's wireless lock is its own symbol, so it takes no W; online or offline still shows.
+    expect(cornerMarks("wirelessLock", "Wireless lock, offline")).toEqual({ t1: "F", t2: "" });
   });
 
   it("keeps corner letters upright when the symbol turns", () => {
