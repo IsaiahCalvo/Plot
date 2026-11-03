@@ -1900,13 +1900,18 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  const synced = customPagesInStep(input.document, closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, reglueLines(input.document, followWalls(input.document, held))))))))))))));
-  const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
+  return syncStep(input.document, held, input.action);
+}
+
+/** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
+function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
+  const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held))))))))))))));
+  const kept = keptInStep(before, numberedInStep(before, synced), action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
-  if (input.action.type === "moveSheet" || input.action.type === "renumberSheets") return kept;
-  const paged = issuesFollowPages(input.document, kept);
+  if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
+  const paged = issuesFollowPages(before, kept);
   // Ends glued to a box the anchors just carried follow it (Visio: a glued connector stays on its shape).
-  return conesWithFirstCamera(input.document, reglueLines(paged, followAnchors(input.document, paged), true));
+  return conesWithFirstCamera(before, reglueLines(paged, followAnchors(before, paged), true));
 }
 
 /**
@@ -1944,6 +1949,37 @@ function updateSheetQuiet(document: PlotDocument, sheetId: string, next: Sheet):
     sections: document.sections.map((section) => (section.sheets.some((sheet) => sheet.id === sheetId) ? { ...section, sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)) } : section)),
   };
 }
+
+/**
+ * Many actions as one step with the set's schedule and wall layout pages laid
+ * out once, at the end, not after each action (Watchung: 40 Devices took 21 s,
+ * each add laying every schedule and closet wall out again over 500 Devices). The steps in between
+ * see those pages as they were; then they are laid out from the last
+ * document's data, as one more sync after the last action.
+ */
+export function applyActionsHoldingSchedules(document: PlotDocument, run: (apply: (current: PlotDocument, action: PlotAction, now?: Date) => PlotDocument) => PlotDocument): PlotDocument {
+  let ran = false;
+  let after: PlotDocument;
+  pagesHeld += 1;
+  try {
+    after = run((current, action, now) => {
+      ran = true;
+      return applyAction({ document: current, action, now });
+    });
+  } finally {
+    pagesHeld -= 1;
+  }
+  if (!ran || after === document) return after;
+  // The schedule pages catch up as their own sync: every pass that follows pages (numbers, issues,
+  // hand work, anchors) sees only that change, so nothing the actions already moved moves twice.
+  const scheduled = withSetScheduleSheets(after);
+  const laid = { ...after, sections: scheduled as PlotDocument["sections"] };
+  const walled = withWallFieldSheets(laid);
+  const sections = walled === laid.sections ? scheduled : walled;
+  return sections === after.sections ? after : syncStep(after, { ...after, sections: sections as PlotDocument["sections"] }, { type: "clearSelection" });
+}
+
+let pagesHeld = 0;
 
 /**
  * An issue's Sheets follow Plot's pages when a new page pushes them to new numbers (bughunt 29):
@@ -2047,7 +2083,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withWallFieldSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2116,7 +2152,7 @@ function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): Plot
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
   const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
