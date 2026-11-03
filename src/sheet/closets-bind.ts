@@ -179,7 +179,8 @@ function onClick(event: MouseEvent): void {
     const { closetId, sheetId } = made.action;
     const closet = (doc.closets ?? []).find((item) => item.id === closetId);
     event.preventDefault();
-    setDeskFocus.peek()?.("viewport");
+    // Viewport mode starts once the tag is down, so its banner does not sit beside the dock's
+    // "Click in the room" prompt while the tag waits (first-use walk, Nov 3).
     const sheet = current.sheet;
     const fallback = made;
     // Loaded on use: it reads the desk's camera, and desk.ts brings pdf.js, which this pane's tests cannot load.
@@ -193,11 +194,13 @@ function onClick(event: MouseEvent): void {
           place: (at) => {
             const refused = send({ type: "placeClosetSpot", closetId, sheetId, at }, "Placed the closet tag");
             if (refused) showError(target, refused);
+            else setDeskFocus.peek()?.("viewport");
           },
         });
       if (armed) return;
       const refused = send(fallback.action, fallback.done);
       if (refused) showError(target, refused);
+      else setDeskFocus.peek()?.("viewport");
     });
     return;
   }

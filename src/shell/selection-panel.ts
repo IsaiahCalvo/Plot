@@ -477,9 +477,14 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const box = geomBox(shape.geom);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
   const textGeom = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : null;
+  // A closet's tag reads the closet's name and room (closet-spot.ts): words typed here came straight
+  // back, and the panel called it a plain Text box (first-use walk, Nov 3). Its words are set in the Closets pane.
+  const closet = (document.closets ?? []).find((item) => item.spot?.sheetId === sheet.id && item.spot.shapeId === shape.id);
   // Rayon and draw.io show a text object's words in the panel too. It writes on
   // leaving the field, one undo step, the same as typing on the canvas.
-  const textRow = textGeom
+  const textRow = closet
+    ? `${row("Closet", stat(closet.name))}<p class="pp-note">The tag reads the closet's name and room. Change them in the Closets pane.</p>`
+    : textGeom
     ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : `readonly tabindex="-1"`}>${esc(textGeom.text)}</textarea></label>`)
     : "";
   const selectionRows = `
@@ -500,7 +505,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
-    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(shapeWord(shape))}</span>`)}
+    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${closet ? "Closet tag" : esc(shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${section("style", "Style", styleRows)}
     ${props}

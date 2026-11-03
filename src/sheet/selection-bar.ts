@@ -43,6 +43,12 @@ function shapeWord(shape: Shape | undefined): string {
   return facts?.label ?? `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)}`;
 }
 
+/** "IDF 1 tag" for a closet's tag (closet-spot.ts), not "Text box". */
+function closetTagWord(doc: EditDesk["document"], sheetId: string, shapeId: string): string | undefined {
+  const closet = (doc.closets ?? []).find((item) => item.spot?.sheetId === sheetId && item.spot.shapeId === shapeId);
+  return closet ? `${closet.name} tag` : undefined;
+}
+
 type Want = {
   readonly d: EditDesk;
   readonly pick: PickItem[];
@@ -63,7 +69,7 @@ function factsOf(want: Want): SelectionBarFacts {
   const opening = one?.kind === "shape" && door?.wallId === one.id ? openingOf(d.sheet, door.wallId, door.openingId)?.opening : undefined;
   const oneName = opening ? OPENING_WORD[opening.kind] : one?.kind === "device"
     ? d.document.devices.find((x) => x.id === one.id)?.name
-    : one ? shapeWord(d.sheet.shapes.find((s) => s.id === one.id)) : undefined;
+    : one ? closetTagWord(d.document, d.sheet.id, one.id) ?? shapeWord(d.sheet.shapes.find((s) => s.id === one.id)) : undefined;
   return {
     count: pick.length,
     devices: devices.length,
