@@ -190,9 +190,21 @@ export const MERCURY_MR52: Board = {
   maker: "Mercury", description: "Dual Reader Interface Module", model: "MR52", h: 8, w: 6, d: 1,
   doors: 2, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 300, selfMa: 550, addressSwitches: 5,
 };
+/**
+ * MP1502, the LP1502's successor (Mercury MP1502 data sheet, knowledge.blub0x.com, read 2026-11-03): 8 x 6 x 1 in,
+ * 12-24 VDC, 500 mA not counting readers, 600 mA a reader port; 2 openings (4 readers), 8 inputs, 4 relays,
+ * up to 64 doors with expansion boards. Same reader port pins as the LP1502.
+ */
+export const MERCURY_MP1502: Board = {
+  maker: "Mercury", description: "Intelligent Controller, 2 Doors", model: "MP1502", h: 8, w: 6, d: 1,
+  doors: 2, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 600, selfMa: 500,
+};
 /** i-PRO sells the same Mercury boards under MonitorCast part numbers. */
 export const IPRO_LP1502: Board = { ...MERCURY_LP1502, maker: "i-PRO", model: "MC-LP1502" };
+export const IPRO_MP1502: Board = { ...MERCURY_MP1502, maker: "i-PRO", model: "MC-MP1502" };
 export const IPRO_MR52: Board = { ...MERCURY_MR52, maker: "i-PRO", model: "MC-MR52" };
+/** A Mercury controller, the board that runs the panel (not an MR52 reader module). */
+export const MERCURY_CONTROLLER = /[LM]P1502/;
 
 /** ACM Series install guide Rev. 050819 p. 2-7 and datasheet p. 1-2 (docs/reference/products/altronix.md). */
 export const ALTRONIX_LOCK: Supply = {
@@ -225,6 +237,24 @@ export const LSP_FPO150: Supply = {
 export const ALTRONIX_TROVE: Enclosure = {
   maker: "Altronix", description: "Enclosure with Mercury Backplate", model: "Trove2M2", h: 27.25, w: 21.5, d: 6.5, slots: 3, doorSlots: 6, inputWords: "From DPS1",
 };
+/**
+ * Trove1 kit for a small Mercury panel with no wired locks (Manchester HS, gap 5: EDC's calculator buys one
+ * MC-T1MK1F4SMC and one 12 V 6 Ah battery). Altronix T1MK1F4 page (altronix.com, read 2026-11-03): Trove1
+ * enclosure 14.5 W x 18 H x 4.62 D in with a TM1 Mercury backplane, an eFlow4NB supply (12/24 VDC 4 A), a VR6
+ * 12 VDC regulator and an ACM4 (four 2.5 A outputs); "Mercury boards for up to four (4) doors"; two 12 V 7 Ah
+ * batteries fit. Two slots is Plot's reading of "four doors" (two 2-door boards): `check`.
+ */
+export const ALTRONIX_TROVE1_KIT: Enclosure = {
+  maker: "Altronix", description: "Trove1 Enclosure Kit with Mercury Backplate and Power Supply", model: "T1MK1F4", h: 18, w: 14.5, d: 4.62, slots: 2, doorSlots: 0, inputWords: "From DPS1", check: true,
+};
+export const IPRO_TROVE1_KIT: Enclosure = { ...ALTRONIX_TROVE1_KIT, maker: "i-PRO", model: "MC-T1MK1F4SMC" };
+/** The Trove1 kit's own supply: bought with the kit, so the Bill of Materials does not buy it again. */
+export const TROVE1_SUPPLY: Supply = {
+  maker: "Altronix", description: "Power Supply, in the Trove1 Kit (eFlow4NB, VR6, ACM4)", model: "eFlow4NB", h: 7, w: 5, d: 2,
+  amps: 4, outputs: 4, outputAmps: 2.5, outputWord: "Output", check: true,
+  board: "eFlow4NB", voltageSetting: "12 VDC (VR6)",
+  distribution: { model: "ACM4", description: "Access Power Controller, 4 Outputs", fai: true },
+};
 /** E8M2 sheet P01-819_2 p. 1-3: 36 x 30 x 6.5 in, 8 Mercury slots. */
 export const LSP_E8M: Enclosure = {
   maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, d: 6.5, slots: 8, doorSlots: 0,
@@ -241,6 +271,8 @@ export interface Battery extends Product {
 export const BATTERY_4AH: Battery = { maker: "Verkada", description: "Backup Battery, 12 V 4.5 Ah", model: "ACC-BAT-4AH", h: 3.5, w: 3.9, volts: 12, ah: 4.5 };
 export const BATTERY_18AH: Battery = { maker: "Verkada", description: "Backup Battery, 24 V 18 Ah", model: "ACC-BAT-18AH", h: 6.7, w: 7.3, volts: 24, ah: 18 };
 export const BATTERY_7AH: Battery = { maker: "", description: "Battery, 12 V 7 Ah, sealed lead acid", model: "", h: 2.6, w: 6, volts: 12, ah: 7 };
+/** The Trove1 kit's battery, as EDC buys it (Manchester HS calculator). */
+export const BATTERY_6AH: Battery = { maker: "", description: "Battery, 12 V 6 Ah, sealed lead acid", model: "", h: 3.7, w: 5.9, volts: 12, ah: 6 };
 
 /** LENS parts: names only until EDC sends a build photo or BOM (panel-layouts.md, question 3). */
 export const LENS_PARTS: readonly Product[] = [

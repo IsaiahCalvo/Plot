@@ -23,7 +23,7 @@ function resetButton(key: string, words = "Use Plot's value"): string {
 /** The door's Port row: every port on its panel, Plot's pick first. */
 export function doorPortRows(build: PanelBuild, landing: Landing, pick?: PortPin): string {
   const { esc, row, selectBox, stat } = ppKit;
-  if (landing.pimBus !== undefined || landing.aux) return row("Port", stat("On the PIM chain", "Plot places every PIM400-485 on the RS-485 chain"));
+  if (landing.pimBus !== undefined || landing.aux) return row("Port", stat("On the gateway chain", "Plot places every wireless lock gateway on the RS-485 chain"));
   const holder = new Map(build.landings.filter((one) => one.board).map((one) => [`${one.board!.position}|${one.port}`, one] as const));
   const reserved = new Set(build.landings.filter((one) => one.pimBus !== undefined && !one.aux && one.board).map((one) => one.board!));
   const here = landing.board ? portOnBoard(landing.board, landing.port) : "no port left";

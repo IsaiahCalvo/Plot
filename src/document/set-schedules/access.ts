@@ -175,11 +175,12 @@ function landedBoardText(landing: Landing): string {
  * as Schneider's I02 prints "GW-C-01" there (bughunt 27: Plot left it blank).
  */
 function gatewayOf(host: SetScheduleHost, door: AccessDoor): string {
-  for (const build of panelJob(host as unknown as PanelHost).builds) {
+  const job = panelJob(host as unknown as PanelHost);
+  for (const build of job.builds) {
     const hit = build.wireless.find((item) => item.door.members.some((member) => member.id === door.lead.id));
     if (hit) return hit.gateway.name;
   }
-  return "";
+  return job.ownGateway?.find((item) => item.door.members.some((member) => member.id === door.lead.id))?.gateway.name ?? "";
 }
 
 function boardName(landing: Landing | null): string {

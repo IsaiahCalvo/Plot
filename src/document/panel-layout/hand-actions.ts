@@ -4,6 +4,7 @@ import { tagSuffix } from "./build.ts";
 import type { PanelHost } from "./doors.ts";
 import { boardByModel, boardChoices, panelAddedKey, panelBoardKey, panelHandOf, panelPortKey, panelSupplyKey, SUPPLY_CHOICES, supplyByModel, supplyStem } from "./hand.ts";
 import { portsOf } from "./hand-build.ts";
+import { gatewayModel } from "./wireless.ts";
 import { panelJob } from "./index.ts";
 
 /**
@@ -62,14 +63,14 @@ function setPort(host: Host, action: Extract<PanelHandAction, { type: "setPanelP
   const { build, landing } = doorLanding(host, action.doorId);
   const key = panelPortKey(build.panel.device.id, landing.door.id);
   if (action.board === null) return withOverride(host, key, undefined);
-  if (landing.pimBus !== undefined || landing.aux) throw new PanelHandError(`${landing.door.name} has a PIM400-485 on the RS-485 chain. Plot places it on the chain, so it takes no port of its own.`);
+  if (landing.pimBus !== undefined || landing.aux) throw new PanelHandError(`${landing.door.name} has a ${gatewayModel(landing.door)} on the RS-485 chain. Plot places it on the chain, so it takes no port of its own.`);
   const letter = action.board.trim().toUpperCase();
   const board = build.boards.find((one) => one.position === letter);
   const letters = build.boards.filter((one) => one.product.doors > 0).map((one) => one.position);
   if (!board) throw new PanelHandError(`${build.panel.tag} has ${letters.length === 1 ? "board" : "boards"} ${listed(letters)}. Pick one of them.`);
   const reserved = build.landings.some((one) => one.board === board && one.pimBus !== undefined && !one.aux);
   const port = action.port ?? 0;
-  if (reserved && port === 1) throw new PanelHandError(`${board.product.portWord} 1 on board ${letter} carries the PIM400-485 chain. Pick ${portsOf(board, true)}.`);
+  if (reserved && port === 1) throw new PanelHandError(`${board.product.portWord} 1 on board ${letter} carries the wireless lock gateway chain. Pick ${portsOf(board, true)}.`);
   if (!Number.isInteger(port) || port < 1 || port > board.product.doors) throw new PanelHandError(`Board ${letter} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model}. It has ${portsOf(board, reserved)}.`);
   return withOverride(host, key, { board: letter, port }, action.by);
 }
