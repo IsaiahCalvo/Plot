@@ -133,12 +133,12 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device set",
-    usage: `plot device set <job> <device...> [${FIELD_HELP}]`,
-    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
+    usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y]`,
+    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
-        const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args)];
+        const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];
       });
@@ -261,4 +261,16 @@ export const DEVICE_COMMANDS: Command[] = [
 
 function xy(at: { x: number; y: number }): { xIn: number; yIn: number } {
   return { xIn: at.x, yIn: at.y };
+}
+
+/** --at x,y on device set: one placed Device to that spot on its Sheet, as device move --to (Davion gap 24). */
+function atActions(doc: PlotDocument, ids: readonly string[], args: Args): PlotAction[] {
+  if (flag(args, "at") === undefined) return [];
+  if (ids.length !== 1) throw new Error("--at moves one Device; use plot device move --by for several");
+  const device = doc.devices.find((one) => one.id === ids[0])!;
+  if (device.placement.kind !== "placed") throw new Error(`${device.name} is not on a Sheet yet. Place it with plot device move --sheet B01 --to x,y.`);
+  const at = parsePairArg(args, "at", "the spot, x,y in Viewport inches");
+  const dxIn = at.x - device.placement.xIn;
+  const dyIn = at.y - device.placement.yIn;
+  return dxIn === 0 && dyIn === 0 ? [] : [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn, dyIn }];
 }

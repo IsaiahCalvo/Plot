@@ -363,6 +363,7 @@ const LABELS: Record<string, string | null> = {
   placeUnderlay: "Place Underlay",
   nudgeUnderlay: "Move plan",
   movePlan: "Move plan",
+  turnPlan: "Rotate plan",
   pullIntoViewport: "Pull inside the Viewport",
   setUnderlayDisplay: "Change Underlay display",
   setUnderlayTrace: "Change Trace",

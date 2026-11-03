@@ -1,6 +1,8 @@
 import { removeCrop, startCropPlan } from "../sheet/crop-plan.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
+import { viewportBoxInches } from "../document/sheet.ts";
+import { turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
@@ -86,8 +88,22 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Crop", cropButtons(sheet, off))}
+    ${turnRow(sheet, off)}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
+}
+
+/**
+ * Rotate plan 90° (turn-plan.ts), and a hint when a quarter turn would let the
+ * plan fill the frame at a larger scale (Davion gap 24: a mezzanine strip filled a tenth of the sheet).
+ */
+function turnRow(sheet: Sheet, off: string): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "pdf") return "";
+  const gain = turnFitGain(sheet, viewportBoxInches(sheet));
+  const hint = gain >= 1.4 ? `<p class="pp-note" data-turn-hint>Turned a quarter, this plan would fit the frame about ${gain.toFixed(1)} times larger. Rotate it, then use Resize everything by ratio on the plan's right-click menu.</p>` : "";
+  const buttons = `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="-90" title="Turn the plan and everything on it a quarter to the left" ${off}>90° left</button><button type="button" class="pp-btn pp-btn-inline" data-turn-plan="90" title="Turn the plan and everything on it a quarter to the right" ${off}>90° right</button></div>`;
+  return `${ppKit.row("Rotate", buttons)}${hint}`;
 }
 
 /** Crop plan (AutoCAD's XCLIP): pick two corners; Remove crop shows the whole page again. */

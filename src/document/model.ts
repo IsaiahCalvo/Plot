@@ -37,6 +37,7 @@ import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents } from "./move-plan.ts";
+import { turnPlanContents } from "./turn-plan.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
@@ -588,6 +589,8 @@ export type PlotAction =
     }
   /** Move plan: every unlocked Layer in the Viewport slides together (move-plan.ts). */
   | { readonly type: "movePlan"; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number }
+  /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
+  | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
@@ -1101,6 +1104,20 @@ function movePlanOn(document: PlotDocument, sheetId: string, dxIn: number, dyIn:
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't move the plan");
   }
   return withDevices(updateSheet(document, sheetId, moved.sheet, now), moved.devices, now);
+}
+
+function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  if (deg !== 90 && deg !== -90) throw new PlotDocumentError("Rotate the plan 90° one way or the other");
+  if (typeof bytesBase64 !== "string" || bytesBase64.length === 0) throw new PlotDocumentError("The turned floor plan is missing");
+  const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+  let turned: { sheet: Sheet; devices: Device[] };
+  try {
+    turned = turnPlanContents({ sheet: current, devices: document.devices, deg, bytesBase64, isCamera: (device) => cameras.has(device.blockId) });
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't rotate the plan");
+  }
+  return withDevices(updateSheet(document, sheetId, turned.sheet, now), turned.devices, now);
 }
 
 function calibrateDrawingScaleOn(input: {
@@ -2469,6 +2486,8 @@ function applyActionCore(input: {
       });
     case "movePlan":
       return movePlanOn(document, action.sheetId, action.dxIn, action.dyIn, input.now);
+    case "turnPlan":
+      return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, input.now);
     case "pullIntoViewport": {
       let pulled: PlotDocument;
       try {

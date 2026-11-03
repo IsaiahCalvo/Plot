@@ -14,6 +14,7 @@ import { moveToLayer } from "./layer-move.ts";
 import { startRenumber } from "./renumber-ui.ts";
 import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
 import { isPlanLocked, movePlanBlocked, startMovePlan, togglePlanLock } from "./move-plan.ts";
+import { turnPlan, turnPlanBlocked } from "./turn-plan-ui.ts";
 import { focusedOpening, setFocusedOpening } from "./wall-focus.ts";
 import { paintSelectionBar } from "./selection-bar.ts";
 import { deleteOpening } from "./wall-gestures.ts";
@@ -233,6 +234,9 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
             item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null }),
             // The owner's "freeze that layer": the Underlay's own lock, as the Layers panel shows it.
             item("plan-lock", isPlanLocked() ? "Unlock plan" : "Lock plan", togglePlanLock),
+            // AutoCAD ROTATE on an underlay, Bluebeam's Rotate Pages: the plan and everything on it, a quarter turn (Davion gap 24).
+            item("turn-plan-right", "Rotate plan 90° right", () => void turnPlan(90), { off: turnPlanBlocked() !== null }),
+            item("turn-plan-left", "Rotate plan 90° left", () => void turnPlan(-90), { off: turnPlanBlocked() !== null }),
             // AutoCAD's XCLIP: crop the plan to a window; Delete brings the whole page back.
             item("crop-plan", "Crop plan", startCropPlan, { off: cropPlanBlocked() !== null }),
             ...(d.sheet.viewport.underlay.clip ? [item("remove-crop", "Remove crop", removeCrop, { off: cropPlanBlocked() !== null })] : []),

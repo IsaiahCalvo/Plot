@@ -31,7 +31,7 @@ const ALL = [
   "editBackbone", "editCableType", "editCloset", "editEquipment", "editFront", "editNote", "editPatchingField", "editPathway", "editScheduleField",
   "editShapeText", "editShapeVertex", "editSymbol", "editTitleBlockField", "editTypical", "editTypicalWiring", "editVerb", "editWalls", "eraseAt",
   "exportSchedule", "filletLines", "groupSelection", "issueSet", "landRun", "landRuns", "mirrorShape", "moveDevices", "moveItemsToLayer", "moveLayer",
-  "moveMarker", "moveNotes", "movePlan", "moveShapes", "moveSheet", "moveSheetTable", "moveSheetView", "nudgeUnderlay", "offsetLine", "openSchedule",
+  "moveMarker", "moveNotes", "movePlan", "turnPlan", "moveShapes", "moveSheet", "moveSheetTable", "moveSheetView", "nudgeUnderlay", "offsetLine", "openSchedule",
   "partialErase", "placeSheetTable", "placeSymbol", "placeUnderlay", "placeUnplacedDevice", "pullIntoViewport", "putScheduleOnSheets", "recordIssue",
   "removeNotes", "removeSheetTable", "removeUnderlay", "renameLayer", "renameProject", "renumberDevices", "renumberSheets", "renumberTypicals",
   "resizeBlockOnSheet", "resizeDevice", "resizeNotes", "resizeShape", "resizeSheetByRatio", "retargetMarker", "rotateShape", "scaleShape",

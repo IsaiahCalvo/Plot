@@ -6,6 +6,7 @@ import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
+import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { write, type Command, type Ctx } from "./command-types.ts";
@@ -162,6 +163,22 @@ export const PLAN_COMMANDS: Command[] = [
       const lost = before?.drawingScale && job && !job.drawingScale;
       const note = lost ? `The new plan is another size, so ${drawingNumberOf(arg(args, 1, ""))} has no Drawing Scale now. Set one with plot sheet scale.` : undefined;
       return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}) };
+    },
+  },
+  {
+    name: "sheet rotate-plan",
+    usage: "plot sheet rotate-plan <job> <sheet> [--ccw]",
+    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
+    run: async (ctx, args) => {
+      const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+      const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
+      const refusal = planTurnRefusal(sheet);
+      if (refusal) throw new AgentError(refusal);
+      const deg = bool(args, "ccw") ? -90 : 90;
+      const bytesBase64 = await turnedPdfBytes(sheet.viewport.underlay!, deg);
+      const steps = (): PlotAction[] => [{ type: "turnPlan", sheetId: sheet.id, deg, bytesBase64 }];
+      const result = write(ctx, args, steps, "Rotate plan");
+      return { ...result, turned: deg === 90 ? "clockwise" : "counterclockwise", plan: planAfter(ctx, args, steps) };
     },
   },
   {
