@@ -1,0 +1,67 @@
+import type { Device } from "../device.ts";
+import type { Typical, TypicalKind } from "../typicals.ts";
+import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.ts";
+
+/**
+ * The system each Bill of Materials line belongs to. EDC's own sales
+ * calculators split their BOM this way ("Access Control Hardware", "Alarms
+ * Hardware", the Verkada calculator's camera lines; Davion check, Nov 3), so a
+ * BOM can be filtered or summed by system in Excel. The words are the ones the
+ * Typical kinds and Sections already print (typicals.ts).
+ */
+export const SYSTEM_ORDER = ["Access Control", "Intercom", "Video", "Intrusion", "Paging", "LENS", "Clocks", "Network"] as const;
+export type BomSystem = (typeof SYSTEM_ORDER)[number] | "";
+
+const BY_KIND: { readonly [Kind in TypicalKind]: BomSystem } = {
+  door: "Access Control",
+  camera: "Video",
+  intercom: "Intercom",
+  misc: "",
+  av: "Paging",
+  network: "Network",
+  lens: "LENS",
+  clock: "Clocks",
+  alarm: "Intrusion",
+};
+
+/** A Device with no Typical (or a Miscellaneous one) goes by its Block's category. */
+const BY_CATEGORY: Readonly<Record<string, BomSystem>> = {
+  acp: "Access Control",
+  doors: "Access Control",
+  buttons: "Access Control",
+  motions: "Access Control",
+  cameras: "Video",
+  intercoms: "Intercom",
+  intrusion: "Intrusion",
+  paging: "Paging",
+  lens: "LENS",
+  clocks: "Clocks",
+  switches: "Network",
+  waps: "Network",
+  data: "Network",
+};
+
+export function typicalSystem(typical: Typical | null): BomSystem {
+  return typical ? BY_KIND[typical.kind] ?? "" : "";
+}
+
+export function deviceSystem(host: SetScheduleHost, device: Device): BomSystem {
+  return typicalSystem(typicalOf(host, device)) || BY_CATEGORY[blockOf(host, device)?.categoryId ?? ""] || "";
+}
+
+/** "Access Control, Intrusion": the systems a shared line serves, in the BOM's order. */
+export function systemsText(systems: Iterable<BomSystem>): string {
+  const set = new Set([...systems].filter(Boolean));
+  return SYSTEM_ORDER.filter((system) => set.has(system)).join(", ");
+}
+
+function rank(text: string): number {
+  const first = text.split(", ")[0] ?? "";
+  const at = (SYSTEM_ORDER as readonly string[]).indexOf(first);
+  return at < 0 ? SYSTEM_ORDER.length : at;
+}
+
+/** Rows by system, each system's rows in the order they came (a stable sort). */
+export function bySystem(rows: readonly SetRow[], at: number): SetRow[] {
+  return rows.map((row, index) => ({ row, index })).sort((a, b) => rank(a.row.cells[at] ?? "") - rank(b.row.cells[at] ?? "") || a.index - b.index).map(({ row }) => row);
+}

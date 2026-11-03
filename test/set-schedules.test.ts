@@ -94,10 +94,10 @@ describe("the set's schedules, read off the demo job", () => {
   it("counts Devices, the parts their Typicals call for, and cable runs", () => {
     const table = setScheduleOf(demo(), "bom");
     expect(table.groups.map((group) => group.heading)).toEqual(["Devices", "Parts", "Head End", "Cables"]);
-    const camera = table.groups[1]!.rows.find((row) => row.cells[3] === "P3265-LV")!;
-    expect(camera.cells[4]).toBe("11");
+    const camera = table.groups[1]!.rows.find((row) => row.cells[4] === "P3265-LV")!;
+    expect(camera.cells[5]).toBe("11");
     // The two contacts on doors whose Typical lists a contact count once, as parts.
-    expect(table.total?.[4]).toBe(String(demo().devices.filter((item) => item.blockId !== "block-chair").length - 2));
+    expect(table.total?.[5]).toBe(String(demo().devices.filter((item) => item.blockId !== "block-chair").length - 2));
   });
 
   it("writes every schedule to one workbook, a tab each", async () => {

@@ -59,7 +59,7 @@ describe("bughunt 27: bughunt 26's left list", () => {
     for (const [x, y] of [[198, 85], [202, 85], [100, 85]] as const) await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B01", "--at", siteAt(docOf(JOB), x, y), "--typical", "N12");
     const parts = bomRows(docOf(JOB), "Parts");
     // The box is by others: no TBD maker or part number.
-    expect(parts).toContain("N12 | Weatherproof Junction Box, NEMA 4X (by others) |  |  | 2 | 3 Devices on 2 poles");
+    expect(parts).toContain("N12 | Video | Weatherproof Junction Box, NEMA 4X (by others) |  |  | 2 | 3 Devices on 2 poles");
     // Each camera keeps its own surge protector.
     expect(parts.find((row) => row.includes("DTK-MRJPOE"))).toContain("| 3 | 3 Devices");
   });
