@@ -147,3 +147,23 @@ describe("S27: Cape May's campus riser", () => {
     expect(allSheets(doc).some((sheet) => /Campus Backbone Riser/.test(sheet.titleBlock.drawingTitle ?? ""))).toBe(false);
   });
 });
+
+describe("S24-3: Kent's MDF fills its first switch", () => {
+  it("Land all goes on to SW-2 on the wall, then a new switch", async () => {
+    const { landAllPlans } = await import("../src/document/land-all.ts");
+    const { equipmentOf, devicePortView } = await import("../src/document/links/index.ts");
+    let doc = act(newProjectDocument({ name: "Kent" }), closet("MDF"));
+    const closetId = closetsOf(doc)[0]!.id;
+    doc = act(doc,
+      { type: "addEquipment", equipment: { id: "sw1", kind: "switch", name: "SW-MDF", closetId, portCount: 3 } } as PlotAction,
+      { type: "addEquipment", equipment: { id: "sw2", kind: "switch", name: "SW-2", closetId, portCount: 2 } } as PlotAction,
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => drop("block-vk-cd43", n)));
+    const plan = landAllPlans(doc)[0]!;
+    expect([plan.count, plan.switchName]).toEqual([4, "SW-2, SW-3"]);
+    doc = act(doc, plan.action as PlotAction);
+    const on = doc.devices.map((device) => { const view = devicePortView(doc, device.id); return `${view.switch} ${view.switchPort}`; });
+    expect(on).toEqual(["SW-MDF 1", "SW-MDF 2", "SW-MDF 3", "SW-2 1", "SW-2 2", "SW-3 1", "SW-3 2"]);
+    expect(equipmentOf(doc).filter((item) => item.kind === "switch").map((item) => item.name)).toEqual(["SW-MDF", "SW-2", "SW-3"]);
+    expect(landAllPlans(doc)).toEqual([]);
+  });
+});
