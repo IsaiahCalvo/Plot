@@ -9,6 +9,7 @@ import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 import { doorOfHardware } from "./door-schedule.ts";
 import { isHeadEnd } from "./wall-fields/closets.ts";
 import { systemHead } from "./closet-homes.ts";
+import { isWork } from "./device-status.ts";
 
 /** A camera's power from the catalog ("802.3at"): PoE is its voltage. */
 const POWERED = new Set(Object.values(CAMERAS).filter((item) => item.power).map((item) => `${item.maker} ${item.model}`));
@@ -212,6 +213,8 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
   const gaps = new Map<SpecFact, string[]>();
   for (const device of host.devices) {
     if (device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
+    // An Existing, Remove or Future Device is not EDC's to install now: no spec row to fill (Hazlet gap 2, S22-8).
+    if (!isWork(device)) continue;
     const figure = findBlock(stencil, device.blockId)?.figure;
     if (!figure || NOT_DEVICES.has(figure)) continue;
     // An ACP or a switch prints on its panel layout or rack elevation (Sections H and G), not on a device row.
