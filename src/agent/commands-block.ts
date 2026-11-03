@@ -6,6 +6,7 @@ import { arg, ArgsError, flag, need } from "./args.ts";
 import { libraryCopySteps } from "./library.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { blockList } from "./describe.ts";
+import { findBlockRef, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 
 /**
@@ -64,6 +65,36 @@ export const BLOCK_COMMANDS: Command[] = [
         if (!want) return [block()];
         // A library code the job lacks (M4) comes in first, as device set --typical does.
         return [...copy, (next: PlotDocument) => [block(typicalByCode(next, want).id)]];
+      }),
+  },
+  {
+    name: "block edit",
+    usage: 'plot block edit <job> <block> [--name "Existing ACP"] [--symbol ACP|none]',
+    summary: "Rename a Block, or set the 2 to 4 capitals its head-end box prints on the plan (--symbol ACP; none goes back to the name's, or the figure's own word). One undo step.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const blockId = findBlockRef(doc, arg(args, 1, "the Block")).id;
+        const name = flag(args, "name");
+        const symbol = flag(args, "symbol");
+        if (name === undefined && symbol === undefined) throw new ArgsError("Give --name or --symbol");
+        return [{ type: "editBlock", blockId, ...(name !== undefined ? { name } : {}), ...(symbol !== undefined ? { symbol: /^none$/i.test(symbol) ? null : symbol } : {}) }];
+      }),
+  },
+  {
+    name: "block delete",
+    usage: "plot block delete <job> <block>",
+    summary: "Take a Block no Device uses out of the job's Blocks. Move its Devices first with plot device block.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteBlock", blockId: findBlockRef(doc, arg(args, 1, "the Block")).id }]),
+  },
+  {
+    name: "device block",
+    usage: "plot device block <job> <tag>[,<tag>...] --block <block>",
+    summary: "Move placed Devices to another Block. They keep their tags and places; a Typical they took from the old Block's default follows the new one's. One undo step.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const tags = arg(args, 1, "the Device tags, like ACP-1-01").split(",").map((tag) => tag.trim()).filter(Boolean);
+        const deviceIds = tags.map((tag) => findDeviceRef(doc, tag).id);
+        return [{ type: "setDeviceBlock", deviceIds, blockId: findBlockRef(doc, need(args, "block", "the Block to move them to")).id }];
       }),
   },
 ];

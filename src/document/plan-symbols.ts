@@ -194,6 +194,8 @@ function refine(figure: FigureId, words: string): PlanSymbolId {
     if (/\brex\b|request[- ]to[- ]exit/i.test(words) && !/card reader door/i.test(words)) return "rex";
   }
   if ((figure === "cardReader" || figure === "door") && /wireless (lock|reader)|wireless lockset|\bNDE|\bLE[BM]?\b/i.test(words)) return "wirelessLock";
+  // A battery lock on a lock Block is a wireless lock, never an "electrified mortise / trim" (Avon gap 12).
+  if (figure === "lock" && /wireless|battery|\bNDE|\bLE[BM]?\w*\b|\bAD-?[234]00\b/i.test(words)) return "wirelessLock";
   if (figure === "cardReader" && /keypad|pin ?pad/i.test(words)) return "keypad";
   if ((figure === "equipment" || figure === "wap") && /\bPIM|panel interface/i.test(words)) return "pim";
   if (figure === "speaker" || figure === "equipment") {
@@ -234,7 +236,9 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   const said = `${block.name} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
   const id = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
-  const code = (id === "equipment" || id === "switch" || id === "alarmPanel") && /^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "";
+  // His own symbol words win (River Edge gap 3: "Existing ACP" printed AMP).
+  const named = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
+  const code = id === "equipment" || id === "switch" || id === "alarmPanel" ? named : "";
   return symbolKey(id, typicalIsOutdoor(typical), code || modelOf(typical, id), cornerMarks(id, said));
 }
 

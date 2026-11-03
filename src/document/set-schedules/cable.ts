@@ -1,7 +1,7 @@
 import { closetsOf } from "../links/types.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { estimateFeet } from "./route-estimate.ts";
-import { deviceField, type Device } from "../device.ts";
+import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -30,7 +30,7 @@ import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
-import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runDeviceEndOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
@@ -78,6 +78,8 @@ export type CableRun = {
   readonly feet: number | null;
   /** The drawn Pathways it rides: "Home run to MDF, Conduit 3/4"". */
   readonly pathway: string;
+  /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
+  readonly byOthers?: true;
 };
 
 /** What a row adds once its run and closet are known. */
@@ -285,6 +287,13 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
 }
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
+  // Landed on a Device out on the plan: it terminates there, not in the closet the Device would home to.
+  const onDevice = run ? runDeviceEndOf(host, run) : null;
+  if (run && onDevice) {
+    const location = deviceField(onDevice, "location").trim();
+    const length = run.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt } : { length: "", feet: null };
+    return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length, pathway: run.pathway ? "Drawn route" : "" };
+  }
   const hop = run && run.b.kind !== "open" ? null : alarmHopOf(host, device);
   const alarm = hop ? alarmWhere(host, device, hop) : null;
   if (alarm) return alarm;
@@ -319,6 +328,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         to: landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home),
         terminations: terminationsText(host, device, code, cable),
         fromWiring: !!cable,
+        ...(cable?.byOthers ? { byOthers: true as const } : {}),
         runId: run.id,
         ...(parts.length > 1 ? { part: true } : {}),
       };
@@ -371,8 +381,10 @@ const CABLED = new Set(["cameras", "waps", "intercoms"]);
 
 function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   if (blockOf(host, device)?.categoryId === "furniture") return [];
-  const runs = cabledRuns(host, device);
-  if (runs.length > 0 || device.cable?.kind === "none" || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
+  // Sent to no closet, a cable still to choose is no cable: no TBD row (Cape May gap 17).
+  const runs = device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device);
+  // Sent to no closet (a solar camera with its own power and LTE): no cable to choose, so no TBD row (Cape May gap 17).
+  if (runs.length > 0 || device.cable?.kind === "none" || device.homeClosetId === NO_HOME_CLOSET || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
   // No cable and no Typical yet: the row carries the Device's own tag and says TBD for both.
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) || "TBD", ...whereOf(host, device, null) };
   return [{ ...base, code: "TBD", composite: "", tag: device.name, to: "", terminations: "", fromWiring: false }];
@@ -395,6 +407,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     to: enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
+    ...(cable.byOthers ? { byOthers: true as const } : {}),
   });
   const left = [...wiring];
   const runs: CableRun[] = [];
@@ -476,7 +489,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, cableTypeText(host, run.code), device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.

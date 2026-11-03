@@ -1,7 +1,7 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isFuture, isWork, statusOf } from "../device-status.ts";
-import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
+import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
@@ -228,7 +228,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
       const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
-      entry.qty += users.length;
+      // A row that counts more than one per Device (two panel pairs on a pole) buys that many each (Camden gap 4).
+      entry.qty += users.length * partQty(part);
       entry.codes.add(typicalCode(typical));
       entry.systems.add(typicalSystem(typical));
       users.forEach((device) => entry.ids.add(device.id));
@@ -256,7 +257,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem> }>();
   const byId = new Map(devices.map((device) => [device.id, device]));
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code || ownZoneLine(host, run)) continue;
+    // A cable the customer furnishes and pulls is not EDC's to buy (River Edge gap 5).
+    if (!ids.has(run.deviceId) || !run.code || run.byOthers || ownZoneLine(host, run)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };

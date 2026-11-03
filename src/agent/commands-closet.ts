@@ -1,5 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
+import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
 import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import { isClosetKind, type Closet } from "../document/links/types.ts";
@@ -185,11 +186,14 @@ export const CLOSET_COMMANDS: Command[] = [
   },
 ];
 
-/** `device set --closet IDF 1|none`: the Device's own closet, over the floor rule. */
+/**
+ * `device set --closet IDF 1|none|floor`: the Device's own closet, over the floor rule; none runs
+ * it to no closet (an existing panel in the lobby, River Edge gap 6); floor gives it back to the floor rule.
+ */
 export function homeClosetActions(document: PlotDocument, deviceIds: readonly string[], args: Args): PlotAction[] {
   const want = flag(args, "closet");
   if (want === undefined) return [];
-  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", or none');
-  const closetId = /^none$/i.test(want) ? null : findClosetRef(document, want).id;
+  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", none (no closet) or floor (the floor rule)');
+  const closetId = /^none$/i.test(want.trim()) ? NO_HOME_CLOSET : /^(floor|rule|floor rule|auto)$/i.test(want.trim()) ? null : findClosetRef(document, want).id;
   return [{ type: "setHomeCloset", deviceIds: [...deviceIds], closetId }];
 }

@@ -76,7 +76,17 @@ export type TypicalPart = {
   readonly maker: string;
   readonly partNumber: string;
   readonly byOthers: boolean;
+  /**
+   * How many of this part one Device takes (two GSX-SP-2 panel pairs on one solar pole, Camden gap 4).
+   * Missing is one. The key prints "(2) ..." and the Bill of Materials buys that many per Device.
+   */
+  readonly qty?: number;
 };
+
+/** A part row's count per Device: a whole number of 2 or more, else one. */
+export function partQty(part: Pick<TypicalPart, "qty">): number {
+  return typeof part.qty === "number" && Number.isInteger(part.qty) && part.qty >= 2 ? part.qty : 1;
+}
 
 export type TypicalOperation = {
   readonly ingress: string;

@@ -1,7 +1,7 @@
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
 import type { Device } from "./device.ts";
-import { isFuture, isWork } from "./device-status.ts";
+import { isFuture, isRemoved, isWork } from "./device-status.ts";
 import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
@@ -25,6 +25,11 @@ export type BubbleText = {
   readonly typical: string;
   /** A long tag's words, set smaller than the Sheet's type so its bubble keeps the Sheet's size. */
   readonly sizePt?: number;
+  /**
+   * A Device to remove has no cable and no Typical: its ring prints only its
+   * tag, centered, with no cross line and no "-- | --" halves (River Edge gap 7).
+   */
+  readonly nameOnly?: true;
 };
 
 export type BubbleHost = {
@@ -61,7 +66,7 @@ const CODE_ROW = 0.4;
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   // An Existing or Remove Device gets no cable and no Typical from EDC: its halves print "--" (bughunt 25).
   // A later phase's Device keeps its whole tag: it is planned work, only not in this contract.
-  if (!isWork(device) && !isFuture(device)) return { name: device.name, cable: "", typical: "" };
+  if (!isWork(device) && !isFuture(device)) return { name: device.name, cable: "", typical: "", ...(isRemoved(device) ? { nameOnly: true as const } : {}) };
   return {
     name: device.name,
     cable: compactCableText(cableSpecText(device.cable, host.cableTypes ?? []), host.cableTypes ?? []),
@@ -101,6 +106,7 @@ export const EMPTY_HALF_TEXT = "--";
 /** The words a bubble draws: a half with nothing in it says "--", never blank. */
 export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
+  if (text.nameOnly) return text;
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
 }
 
@@ -278,12 +284,12 @@ export type BubbleLayout = {
 };
 
 /** All three words one size, as Schneider sets them; each code centered in its quarter's room. */
-export function bubbleLayout(diameterIn: number, sizePt: number): BubbleLayout {
+export function bubbleLayout(diameterIn: number, sizePt: number, nameOnly = false): BubbleLayout {
   const r = diameterIn / 2;
   const col = (lineAirIn(sizePt) + codeReachIn(r, sizePt)) / 2;
   return {
     diameterIn,
-    name: { dx: 0, dy: -r * NAME_ROW, sizePt },
+    name: { dx: 0, dy: nameOnly ? 0 : -r * NAME_ROW, sizePt },
     cable: { dx: -col, dy: r * CODE_ROW, sizePt },
     typical: { dx: col, dy: r * CODE_ROW, sizePt },
   };
@@ -300,7 +306,7 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const unit = 10 / (sizePt / 72);
   const r2 = (value: number): number => Math.round(value * 100) / 100;
   const px = r2(diameterIn * unit);
-  const layout = bubbleLayout(diameterIn, text.sizePt ?? sizePt);
+  const layout = bubbleLayout(diameterIn, text.sizePt ?? sizePt, Boolean(text.nameOnly));
   const c = px / 2;
   const r = c - (BUBBLE_STROKE_IN * unit) / 2;
   const word = (value: string, at: BubbleLayout["name"], cls: string): string => {
@@ -319,7 +325,7 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const svg =
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
-    `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>` +
+    (text.nameOnly ? "" : `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>`) +
     word(text.name, layout.name, "tb-name") +
     word(text.cable, layout.cable, "tb-cable") +
     word(text.typical, layout.typical, "tb-typical") +

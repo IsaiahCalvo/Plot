@@ -3,7 +3,7 @@ import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
-import type { Device } from "../document/device.ts";
+import { NO_HOME_CLOSET, type Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber, isAuthoredSheetKind, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
@@ -130,6 +130,7 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
 
 function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason } {
   if (!(document.closets ?? []).length) return {};
+  if (device.homeClosetId === NO_HOME_CLOSET) return { closet: "none", closetWhy: "override" };
   const home = deviceHome(document as unknown as HomeHost, device);
   return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason } : {};
 }

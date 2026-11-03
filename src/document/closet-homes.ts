@@ -1,6 +1,6 @@
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import type { Closet as LinkCloset } from "./links/types.ts";
-import { findBlock, findCategory, findSeries, type Device, type Stencil } from "./device.ts";
+import { findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -51,6 +51,8 @@ function mainFirst(plan: ClosetPlan, a: Closet, b: Closet): number {
 
 /** The Closet a Device runs to, and why. Null when the job has no Closets. */
 export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | null {
+  // Sent to no closet: it has no home run (River Edge gap 6).
+  if (device.homeClosetId === NO_HOME_CLOSET) return null;
   const plan = closetPlanOf(host);
   const own = plan.homes.find((home) => home.deviceId === device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
@@ -172,7 +174,7 @@ function panelCloset(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen:
   const text = (device.fields?.panel ?? "").trim().toLowerCase();
   if (!text || !host.devices || !device.id || seen.has(device.id)) return null;
   const panel = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === text);
-  if (!panel) return null;
+  if (!panel || panel.homeClosetId === NO_HOME_CLOSET) return null;
   const own = panel.homeClosetId ? plan.closets.find((closet) => closet.id === panel.homeClosetId) : undefined;
   if (own) return own;
   return placedFloorHome(host, plan, panel, new Set([...seen, device.id]))?.closet ?? null;
@@ -190,7 +192,7 @@ const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {
 };
 
 /** What a Device's Category reads as. Null for things no cable runs to (furniture). */
-function systemFromWords(words: string): RiserSystem | null {
+export function systemFromWords(words: string): RiserSystem | null {
   const text = words.toLowerCase();
   if (/furniture|chair|table|sofa/.test(text)) return null;
   if (/camera|cctv|video|nvr|lpr/.test(text)) return "video";

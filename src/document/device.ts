@@ -7,6 +7,9 @@ import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
 
+
+/** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
+export const NO_HOME_CLOSET = "none";
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
 
@@ -96,7 +99,15 @@ export type Block = {
   readonly defaultTypicalId?: string;
   /** Where a new Device of this Block turns about, Visio's LocPin (device-pin.ts). Absent: Plot's default for the symbol. */
   readonly pin?: DevicePin;
+  /**
+   * The 2 to 4 capitals a head-end box prints ("ACP" for a Block named "Existing ACP", River Edge gap 3).
+   * Absent: the Block's name when it is 2 to 4 capitals, else the figure's own word.
+   */
+  readonly symbol?: string;
 };
+
+/** A Block symbol's words: 2 to 4 capitals, what a head-end box holds. */
+export const BLOCK_SYMBOL = /^[A-Z]{2,4}$/;
 
 /**
  * Visio's LocPinX and LocPinY: the point a Device turns about, as fractions of
@@ -173,7 +184,10 @@ export type Device = {
    * heading, and the radio it is aimed at (range.ts). Absent follows the Typical.
    */
   readonly range?: DeviceRange;
-  /** The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts). */
+  /**
+   * The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts).
+   * NO_HOME_CLOSET says it runs to no closet at all (an existing panel in the lobby).
+   */
   readonly homeClosetId?: string;
   /**
    * Where he dragged this Device's tag: its center, in paper inches from the
@@ -1143,6 +1157,7 @@ function parseBlock(value: unknown): Block {
     figure: parseFigure(value.figure),
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
     ...withParsedPin(value.pin),
+    ...(typeof value.symbol === "string" && BLOCK_SYMBOL.test(value.symbol) ? { symbol: value.symbol } : {}),
   };
 }
 

@@ -21,7 +21,7 @@ import type { PathwayAction } from "../src/document/pathway-actions.ts";
 
 // prettier-ignore
 const ALL = [
-  "addBackbone", "addBlock", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
+  "addBackbone", "addBlock", "editBlock", "deleteBlock", "setDeviceBlock", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
   "applyPatchingExcel", "applyScheduleExcel", "arrayShape", "bendShape", "buildPatchingSchedule", "calibrateDrawingScale", "chamferLines",
   "clearSelection", "closeSchedule", "copyLibraryTypical", "copyShape", "createFrontSheets", "createSheet", "createUnplacedDevice", "deleteBackbone",
   "deleteCableType", "deleteCloset", "deleteDevice", "deleteEquipment", "deleteLayer", "deleteMarker", "deleteNote", "deleteRevisionRow",
@@ -83,6 +83,8 @@ const ALL = [
   "makeNotesLive",
   // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.
   "setCableRounding",
+  // The job's Verkada license term (Camden gap 5): plot schedule licenses.
+  "setLicenseYears",
   // Bughunt 14 left: a Device's renovation status (plot device status).
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.

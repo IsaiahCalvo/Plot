@@ -23,7 +23,8 @@ const SHEET_W = 36;
 /** The name's baseline to the next line's: SE-011's blank line under the project name. */
 const NAME_GAP = 2.3;
 
-type Line = { readonly value: string; readonly sizePt: number; readonly pitchIn?: number };
+/** `fitOne`: a line that drops to body type when it would not fit on one line (the revision's basis). */
+type Line = { readonly value: string; readonly sizePt: number; readonly pitchIn?: number; readonly fitOne?: true };
 
 /** "05/06/25" prints "05/06/2025", as every Schneider cover does. */
 export function longDate(value: string): string {
@@ -41,7 +42,8 @@ export function coverLines(facts: CoverFacts): Line[] {
     { value: longDate(facts.date), sizePt: BODY, pitchIn: TIGHT },
     { value: facts.jobNumber ? `Project Number: ${facts.jobNumber}` : "", sizePt: BIG, pitchIn: 1.5 },
     { value: facts.revision ? `Revision ${facts.revision}` : "", sizePt: BIG, pitchIn: 2.6 },
-    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG, pitchIn: 1.1 },
+    // SE-011's short basis ("(Up to Bulletin 8)") prints in title type; a long one ran three title lines (Camden gap 13).
+    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG, pitchIn: 1.1, fitOne: true },
   ];
   return lines.filter((line) => line.value.trim());
 }
@@ -75,7 +77,7 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
   const lines = coverLines(facts);
   lines.forEach((line, index) => {
     // A long line wraps; a word too wide for the stack shrinks the line.
-    const size = widthOf(line.value, line.sizePt, true) > stackW * 2 ? Math.max(24, line.sizePt * 0.7) : line.sizePt;
+    const size = line.fitOne && widthOf(line.value, line.sizePt, true) > stackW ? BODY : widthOf(line.value, line.sizePt, true) > stackW * 2 ? Math.max(24, line.sizePt * 0.7) : line.sizePt;
     const pitch = (size / 72) * PITCH * (size === BIG ? 0.8 : 1);
     wrap(line.value, stackW, size, true).forEach((piece, at) => {
       // The first line under the name keeps the blank line SE-011 leaves there, whatever line it is;

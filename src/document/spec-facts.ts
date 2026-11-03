@@ -9,6 +9,7 @@ import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 import { doorOfHardware } from "./door-schedule.ts";
 import { isHeadEnd } from "./wall-fields/closets.ts";
 import { systemHead } from "./closet-homes.ts";
+import { isWork } from "./device-status.ts";
 
 /** A camera's power from the catalog ("802.3at"): PoE is its voltage. */
 const POWERED = new Set(Object.values(CAMERAS).filter((item) => item.power).map((item) => `${item.maker} ${item.model}`));
@@ -90,6 +91,8 @@ function fieldCables(spec: TypicalSpec): TypicalSpec["cables"] {
  * termination or the back box (rulings 2026-10-03).
  */
 function noCable(device: Device, typical: Typical | null): boolean {
+  // He set its cable to "--": a head end the others land on, like Camden's solar Sentry (Camden gap 7).
+  if (device.cable?.kind === "none") return true;
   if (!typical?.wiring || fieldCables(typical.wiring).length) return false;
   return (device.cable ?? typical.defaultCable).kind === "none";
 }
@@ -216,6 +219,8 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
     if (!figure || NOT_DEVICES.has(figure)) continue;
     // An ACP or a switch prints on its panel layout or rack elevation (Sections H and G), not on a device row.
     // So do the LENS head end and its expansions: the wall layout draws the real cabinets (ruling 2026-10-02, decisions audit 3).
+    // Existing and Remove Devices are not EDC's to mount, power, cable or land (River Edge gap 14).
+    if (!isWork(device)) continue;
     if (isHeadEnd(stencil, device) || systemHead({ stencil }, device) === "lens" || covered.has(device.id)) continue;
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }

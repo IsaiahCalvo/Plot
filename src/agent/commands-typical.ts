@@ -191,13 +191,16 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical wiring",
     usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts] [--force: take wiring that fails its lint]",
-    summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts.",
+    summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts, and the file's notes replace the Typical's when it has any.",
     run: (ctx, args) => {
       const wiring = wiringArg(args);
       return write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const steps: PlotAction[] = [{ type: "setTypicalWiring", typicalId: typical.id, wiring }];
-        if (!flag(args, "keep-parts")) steps.push({ type: "editTypical", typicalId: typical.id, patch: { parts: rowsAfterWiring(typical, wiring) } });
+        // The new file's notes replace the old ones, as `typical add --wiring` takes them (River Edge gap 15).
+        const notes = wiring.notes?.paragraphs.length ? { notes: [...wiring.notes.paragraphs] } : {};
+        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring) }), ...notes };
+        if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });
     },

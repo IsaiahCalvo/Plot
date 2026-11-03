@@ -1,3 +1,4 @@
+import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
@@ -317,8 +318,10 @@ function closetRows(d: EditDesk, ids: readonly string[]): Row[] {
     run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, `Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabelIn(closet, plan.closets)}`),
   }));
   const byHand = picked.some((x) => x.homeClosetId);
+  // No closet: an existing panel in the lobby has no home run (River Edge gap 6).
+  const none: Row = { kind: "item", id: "closet-none", label: "No closet", ...(same === NO_HOME_CLOSET ? { icon: "check" as const } : {}), run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: NO_HOME_CLOSET }, `${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} run to no closet`) };
   const back: Row = { kind: "item", id: "closet-floor-rule", label: "Use floor rule", off: !byHand, run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: null }, "Back to the floor rule") };
-  return [...rows, { kind: "rule" }, back];
+  return [...rows, none, { kind: "rule" }, back];
 }
 
 /** New, Existing to remain, Existing to relocate, Remove: for every picked Device at once, one undo step. */

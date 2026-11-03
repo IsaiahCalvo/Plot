@@ -59,7 +59,36 @@ export function renumberTypicalActions(typicals: readonly Typical[]): { readonly
 }
 
 /** "Type V11": how one Typical's words name another (V18's "To Zone 1 Speakers (Type V11)", C1's "Schlage AD-400, Type M4"). */
-const TYPE_REF = /\bType ([A-Z]{1,3}\d{1,3})\b/g;
+const TYPE_REF = /\b(Type|Typical) ([A-Z]{1,3}\d{1,3})\b/g;
+/** "Types C3 and C4": a plural before a list of codes joined by commas and "and". */
+const CODE_IN_LIST = "[A-Z]{1,3}\\d{1,3}";
+const TYPE_LIST = new RegExp(`\\b(?:Types|Typicals) ${CODE_IN_LIST}(?:(?:,\\s*(?:and\\s+|&\\s*)?|\\s+(?:and|&)\\s+)${CODE_IN_LIST})+\\b`, "g");
+const CODE = new RegExp(`\\b${CODE_IN_LIST}\\b`, "g");
+/** A note's live reference to a Typical's detail page: {sheet:typical:M10}. */
+const LIVE_REF = /\{sheet:typical:([A-Z]{1,3}\d{1,3})\}/g;
+
+/**
+ * Words with every "Type N17", "Typical N17" and {sheet:typical:N17} moved to the code that Typical has
+ * now (Camden gap 8, River Edge gap 15: renumbering M10 to M1 left B01's {sheet:typical:M10} naming no Sheet).
+ */
+export function swapCodeRefs(text: string, codes: ReadonlyMap<string, string>): string {
+  return text
+    // "Types C3 and C4", "Typicals A1, A2 and A3": every code in the list (Avon gap 10).
+    .replace(TYPE_LIST, (list: string) => list.replace(CODE, (code: string) => codes.get(code) ?? code))
+    .replace(TYPE_REF, (whole, word: string, code: string) => (codes.has(code) ? `${word} ${codes.get(code)}` : whole))
+    .replace(LIVE_REF, (whole, code: string) => (codes.has(code) ? `{sheet:typical:${codes.get(code)}}` : whole));
+}
+
+/** Old code to new for every Typical whose code changed between two lists (by id). */
+export function changedCodes(before: readonly Typical[], after: readonly Typical[]): Map<string, string> {
+  const was = new Map(before.map((item) => [item.id, typicalCode(item)]));
+  const out = new Map<string, string>();
+  for (const item of after) {
+    const old = was.get(item.id);
+    if (old && old !== typicalCode(item)) out.set(old, typicalCode(item));
+  }
+  return out;
+}
 
 /**
  * The job's Typicals with every "Type V11" in their words and wiring moved to
@@ -69,7 +98,7 @@ const TYPE_REF = /\bType ([A-Z]{1,3}\d{1,3})\b/g;
  * new; a Typical with nothing to change is the same object.
  */
 export function withTypeRefs(typicals: readonly Typical[], codes: ReadonlyMap<string, string>): Typical[] {
-  const swap = (text: string): string => text.replace(TYPE_REF, (whole, code: string) => (codes.has(code) ? `Type ${codes.get(code)}` : whole));
+  const swap = (text: string): string => swapCodeRefs(text, codes);
   return typicals.map((typical) => {
     // Its words: title, subtitle, notes, operation and every word of its wiring.
     const { title, subtitle, notes, operation, wiring } = typical;
@@ -94,4 +123,24 @@ export function typicalDeletedWords(
   const count = document.devices.filter((device) => blocks.has(device.blockId) && !device.typical?.override).length;
   if (count === 0) return `${code} deleted`;
   return `${code} deleted. ${count === 1 ? "1 Device that took it from its Block has" : `${count} Devices that took it from their Block have`} no Typical now. Ctrl Z brings it back.`;
+}
+
+/** The Sections with every Sheet's notes swapped to the new codes; the same array when nothing changes. */
+export function sectionsWithTypicalRefs<S extends { readonly sheets: readonly { readonly notes: unknown }[] }>(sections: readonly S[], codes: ReadonlyMap<string, string>): readonly S[] {
+  let touched = false;
+  const out = sections.map((section) => {
+    let mine = false;
+    const sheets = section.sheets.map((sheet) => {
+      if (!sheet.notes) return sheet;
+      const before = JSON.stringify(sheet.notes);
+      const after = swapCodeRefs(before, codes);
+      if (after === before) return sheet;
+      mine = true;
+      return { ...sheet, notes: JSON.parse(after) as typeof sheet.notes };
+    });
+    if (!mine) return section;
+    touched = true;
+    return { ...section, sheets };
+  });
+  return touched ? out : sections;
 }

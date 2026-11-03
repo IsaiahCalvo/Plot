@@ -1,6 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
+import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
 import { switchPortText } from "./camera.ts";
 import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -84,7 +85,11 @@ function tapText(host: SetScheduleHost, device: Device): string {
 function whatText(host: SetScheduleHost, device: Device): { device: string; maker: string; model: string } {
   const typical = typicalOf(host, device);
   const part = mainPart(host, device);
-  const key = [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
+  // The intercom's own keyed row, not key 1: library A9 lists the door contact first, and the
+  // schedule printed "GRI 4460A" as the intercom (Somerset gap 8). Key 1 only when no part leads.
+  const wiring = typical?.wiring;
+  const own = part && wiring ? keyNumbers(wiring).get(part.id) : undefined;
+  const key = part ? (own === undefined ? undefined : typical?.parts.find((row) => row.key === own)) : [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
   const product = part?.productId ?? "";
   const maker = key?.maker || product.split(/[ ,]+/)[0] || "";
   const model = key?.partNumber || (maker && product.startsWith(maker) ? product.slice(maker.length).replace(/^[ ,]+/, "") : product);
