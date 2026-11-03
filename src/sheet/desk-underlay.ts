@@ -372,6 +372,8 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     canvas.dataset.painted = "1";
     // Notes waiting on the plan take their corner in this same frame (main.ts).
     window.dispatchEvent(new Event("plot:underlay-painted"));
+    // The desk it sits on draws the part on screen at the pixels it shows (underlay-detail.ts): at fit zoom too.
+    canvas.dispatchEvent(new Event("plot-underlay-drawn", { bubbles: true }));
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {
       className: "underlay-error",

@@ -141,6 +141,20 @@
   stroke: currentColor;
 }
 
+/* Zoomed out, the ring's stroke falls under a screen pixel and the browser
+   draws it light gray, where a PDF viewer keeps every line at least one
+   device pixel: the ring keeps one too, so the desk reads as the print does
+   (floor walk, Nov 3: Cape May PD rings lighter on the desk). */
+.tag-bubble circle,
+.tag-bubble path {
+  stroke-width: max(var(--ring-w, 1px), calc(var(--device-px, 1px) / (var(--tag-scale, 1) * var(--desk-zoom, 1) * var(--plan-zoom, 1))));
+}
+@media (min-resolution: 2dppx) {
+  .tag-bubble {
+    --device-px: 0.5px;
+  }
+}
+
 /* Arial Narrow, stroked to a medium weight as the PDF prints it; each word carries its
    printed length (textLength), so the face only sets the letter shapes. */
 .tag-bubble text {
