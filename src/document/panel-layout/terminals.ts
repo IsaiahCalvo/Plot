@@ -113,6 +113,12 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
     const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));
     return sign(onAc41(named, port, pim, (landing.pimBus ?? 1) > 1));
   }
+  // A gateway on a Mercury controller's Reader 1 bus: its data pair lands on (or chains onto) the port, and
+  // every gateway takes 12 VDC from the board supply, since four GWEs (1.32 A) are past any reader port.
+  if (named && landing.pimBus !== undefined && board && board.product.maker !== "Verkada" && board.product.maker !== "AMAG") {
+    if (named === "VO" || named === "GND") return `${landing.boardPower ?? "DPS1"} ${named === "VO" ? "+" : "−"} 12 VDC`;
+    return landing.pimBus > 1 ? `${port} ${sign(named)} (chained)` : `${port} ${sign(named)}`;
+  }
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).
   if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `Separate 12 VDC supply ${sign(named)}` : `${port} ${sign(named)}`;

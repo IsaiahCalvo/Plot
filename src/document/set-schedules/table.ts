@@ -296,6 +296,11 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   if (door && build) return build.panel.device;
   const kept = door ? job.existing.find((item) => item.doors.some((one) => one.id === door.id)) : undefined;
   if (kept) return kept.panel.device;
+  // A wireless lock lands on the panel its gateway lands on, never the nearest ACP (Hillsdale GGW, gap 9).
+  const radio = job.builds.find((item) => item.wireless.some((w) => w.door.members.some((member) => member.id === device.id)));
+  if (radio) return radio.panel.device;
+  // A lock on a gateway that is its own controller (PIM400-1501) has no panel.
+  if (job.ownGateway?.some((w) => w.door.members.some((member) => member.id === device.id))) return null;
   // Next, a panel in the door's own closet (the closet and panel model): the
   // ACP whose equipment record sits in the room the door's cables run to.
   const closet = homeClosetOf(host, device);

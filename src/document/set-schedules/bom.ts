@@ -365,7 +365,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
-    for (const supply of build.supplies) add("Supply", mark(supply.product), tag, id);
+    // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
+    for (const supply of build.supplies) if (!supply.inKit) add("Supply", mark(supply.product), tag, id);
     for (const battery of build.batteries) add("Battery", mark(battery), tag, id);
     for (const other of build.others) add("Part", mark(other), tag, id);
   }

@@ -63,6 +63,10 @@ export function rackFor(input: RackInput): RackOut | null {
   const sixA = input.cat6a.map(asDrop);
   const total = six.length + sixA.length;
   if (total === 0) return null;
+  // A room that holds only panels (Manchester's Room 120: one Trove, one CAT6 for its controller) gets no
+  // rack: no switch, patch panel, PDU or UPS for the panel's own drop, which joins the building network.
+  // His rack pick, a switch on the plan, a recorder, fiber or a box he changed still gives the rack.
+  if (input.cat6.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && (input.choice ?? "auto") === "auto" && !(input.edits && input.edits.size > 0)) return null;
   const others = input.byOthers;
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).

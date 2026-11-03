@@ -16,6 +16,8 @@ import { BUILTIN_CLOCK, BUILTIN_LENS, systemTypical } from "./typicals-builtin-s
 import { BUILTIN_INTRUSION } from "./typicals-builtin-intrusion.ts";
 import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
 import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
+import { GATEWAY_M10 } from "./typical-gen/presets/gateway-gwe.ts";
+import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
@@ -114,11 +116,40 @@ const BUILTIN_C1: Typical = {
 /** M4: the wireless lock gateway, a Schlage PIM400-485 on the wall near the panel, one L6 to the panel. */
 const BUILTIN_M4: Typical = systemTypical(GATEWAY_M4, "misc", "Wireless Lock Gateway (Schlage PIM400-485)", ["Schlage"]);
 
+/** C3: the Schlage LE wireless mortise lock alone at the door, linked by Bluetooth to its ENGAGE gateway (M10). No cable. */
+const BUILTIN_C3: Typical = {
+  id: "lib-door-c3",
+  kind: "door",
+  family: "C",
+  number: 3,
+  title: "Layout and Wiring",
+  subtitle: "Wireless Lock on its Gateway (Schlage LE ENGAGE, Type M10)",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [
+    part(1, "Door Position Sensor, built into the LE lock"),
+    part(2, "Wireless Lock, LE Mortise with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Trim per Door Hardware Schedule)", "Schlage", "LE Series", true),
+  ],
+  operation: {
+    ingress: "The lock reads the card and sends it by Bluetooth to its gateway (Schlage GWE, Type M10), which passes it to the access control panel over RS-485. A valid card unlocks the outside lever.",
+    egress: "Free egress at all times by the inside lever. The lock's built-in REX switch and door position sensor report through the gateway.",
+    fireAlarm: "Battery lock, no wire to cut. It stays as it is (fail as-is); the inside lever always lets people out.",
+  },
+  notes: DOOR_WIRELESS_C3.notes?.paragraphs.slice(3) ?? [],
+  defaultCable: { kind: "none" },
+  cableLabelRule: "",
+  pinned: false,
+  library: { id: "lib-door-c3", version: 1 },
+  wiring: DOOR_WIRELESS_C3,
+};
+
+/** M10: the ENGAGE gateway, a Schlage GWE near the locks, one L6 on the panel's RS-485 gateway bus. */
+const BUILTIN_M10: Typical = systemTypical(GATEWAY_M10, "misc", "Wireless Lock Gateway (Schlage ENGAGE GWE)", ["Schlage"]);
+
 export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_M4, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
