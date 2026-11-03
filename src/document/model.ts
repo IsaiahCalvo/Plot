@@ -36,7 +36,7 @@ import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
-import { movePlanContents } from "./move-plan.ts";
+import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
@@ -1146,11 +1146,22 @@ function calibrateDrawingScaleOn(input: {
   }
 
   const appliesHere = calibrated.pages.includes(current.viewport.underlay.source.page);
+  // A snap resizes the plan; every Device, run, Marker and Shape on it goes with it (S3).
+  const k = calibrated.underlay.placement.widthIn / current.viewport.underlay.placement.widthIn;
+  const snapped =
+    input.calibration.snapTo !== undefined && Number.isFinite(k) && Math.abs(k - 1) > 1e-9
+      ? scalePlanContents({
+          sheet: current,
+          devices: input.document.devices,
+          k,
+          pivot: { xIn: (input.calibration.a.xIn + input.calibration.b.xIn) / 2, yIn: (input.calibration.a.yIn + input.calibration.b.yIn) / 2 },
+        })
+      : { sheet: current, devices: null };
   let next = updateSheet(
-    input.document,
+    snapped.devices ? withDevices(input.document, snapped.devices, input.now) : input.document,
     input.sheetId,
     {
-      ...current,
+      ...snapped.sheet,
       viewport: {
         drawingScale: appliesHere ? calibrated.label : current.viewport.drawingScale,
         underlay: calibrated.underlay,

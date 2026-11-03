@@ -64,13 +64,15 @@ export function largestFittingScale(input: {
   pageHeightIn: number;
   native: number;
   view: { w: number; h: number };
+  /** The paper the set prints on: each standard scale reads true there (S11). */
+  paper?: "half" | "arch-d";
 }): StandardScale | null {
   const worldW = input.pageWidthIn / input.native;
   const worldH = input.pageHeightIn / input.native;
   // Architectural first; a site too big for 1/16" = 1'-0" takes an engineering scale.
   for (const kind of ["architectural", "engineering"] as const) {
     let best: StandardScale | null = null;
-    for (const scale of standardScales(kind)) {
+    for (const scale of standardScales(kind, input.paper ?? "half")) {
       if (worldW * scale.paperInPerWorldIn <= input.view.w + 1e-9 && worldH * scale.paperInPerWorldIn <= input.view.h + 1e-9) {
         if (!best || scale.paperInPerWorldIn > best.paperInPerWorldIn) best = scale;
       }
