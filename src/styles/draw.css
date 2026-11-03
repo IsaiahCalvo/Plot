@@ -149,6 +149,48 @@
   font-weight: 400;
 }
 
+/* The tag and leader offsets are numbers the browser can ease between, so a
+   neighbour the layout moves on a release glides there instead of hopping
+   (device-tags.ts, is-settling). Not inherited: set on each label or leader. */
+@property --tag-dx {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tag-dy {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-x {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-y {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-len {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --lead-deg {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.device-layer.is-settling > .device-mark[data-tag-laid] > .device-label {
+  transition: --tag-dx var(--dur-settle, 200ms) var(--ease, ease-out), --tag-dy var(--dur-settle, 200ms) var(--ease, ease-out);
+}
+
+.device-layer.is-settling > .device-mark[data-tag-laid] > .device-leader {
+  transition: --lead-x var(--dur-settle, 200ms) var(--ease, ease-out), --lead-y var(--dur-settle, 200ms) var(--ease, ease-out), --lead-len var(--dur-settle, 200ms) var(--ease, ease-out), --lead-deg var(--dur-settle, 200ms) var(--ease, ease-out);
+}
+
 /* Once the desk has laid the tags out, each one sits at its paper offset
    from the glyph's center (device-tags.ts), in layout px, so it zooms with it. */
 .device-mark[data-tag-side] .device-label {
@@ -1482,4 +1524,18 @@ html.is-copy-drag * {
   z-index: -1;
   background: var(--paper);
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-layer.is-settling > .device-mark[data-tag-laid] > .device-label,
+  .device-layer.is-settling > .device-mark[data-tag-laid] > .device-leader {
+    transition: none;
+  }
+}
+
+/* A leader a release adds grows out of its glyph while its bubble eases out. */
+@starting-style {
+  .device-layer.is-settling > .device-mark[data-tag-laid] > .device-leader {
+    --lead-len: 0;
+  }
 }
