@@ -136,7 +136,7 @@ import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
-import { paperTagsFor, tagDropFor } from "./document/print-devices.ts";
+import { paperTagsFor, tagDropFor, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
@@ -1119,12 +1119,31 @@ function scheduleNotesSettle(retry = false): void {
       markNotesSettling();
       return;
     }
-    const next = applyTracked({ document: doc, action: { type: "moveNotes", sheetId, ...spot, auto: true }, policy: "skip" });
+    const next = settleNotesTo(doc, sheetId, spot);
     if (next === doc) return;
     state.document = next;
     render();
     void persistOpen("Saved");
   }, soon ? 60 : 500);
+}
+
+/**
+ * The notes' move to their corner, with no undo step. The step he undoes to
+ * keeps them there too: an Undo right after opening a job put them back in the
+ * default corner, and the bubbles round it hopped to dodge them.
+ */
+function settleNotesTo(doc: PlotDocument, sheetId: string, spot: { xIn: number; yIn: number }): PlotDocument {
+  const move: PlotAction = { type: "moveNotes", sheetId, ...spot, auto: true };
+  const next = applyTracked({ document: doc, action: move, policy: "skip" });
+  const current = history.current();
+  if (next !== doc && current && findSheet(current, sheetId)) {
+    try {
+      history.amendCurrent(applyAction({ document: current, action: move }));
+    } catch {
+      // A step without this Sheet's notes keeps what it had.
+    }
+  }
+  return next;
 }
 
 /**
@@ -1175,6 +1194,45 @@ function render(): void {
   settleNotesNow();
   warmWhenIdle();
   prepGridsWhenIdle();
+  queueKeepTagSpots();
+}
+
+/**
+ * Each bubble on the open Sheet remembers where it is laid now, so the next
+ * edit moves only the bubbles that have to move (Isaiah, 2026-11-03: nothing
+ * moves that he didn't touch). The spots are a fact of what is already on
+ * screen, not an edit: no undo step, and the current step is amended so an
+ * undo comes back to this same layout. Only a state with its own step is
+ * kept: mid drag the bubbles dodge a symbol that is still moving. The spots
+ * go to disk with his next edit; the layout from the saved job is the one
+ * on screen either way, so the issued PDF matches.
+ */
+let keepTagSpotsQueued = false;
+function queueKeepTagSpots(): void {
+  if (keepTagSpotsQueued) return;
+  keepTagSpotsQueued = true;
+  window.setTimeout(() => {
+    keepTagSpotsQueued = false;
+    keepTagSpotsNow();
+  }, 0);
+}
+
+function keepTagSpotsNow(): void {
+  const doc = state.document;
+  const sheet = selectedSheet();
+  // Not before the plan's words land or the notes find their corner: a bubble dodging notes
+  // about to move would be kept far from its Device (Davion B01's BE-1-03, an inch out).
+  if (!doc || !sheet || state.busy || planTextPending(sheet) || notesAwaitSettle(sheet)) return;
+  const current = history.current();
+  if (!current || current.devices !== doc.devices) return;
+  const spots = tagSpotsToKeep(doc, sheet, planTextNow(sheet));
+  if (spots.size === 0) return;
+  const devices = doc.devices.map((device) => {
+    const kept = spots.get(device.id);
+    return kept ? { ...device, tagKept: kept } : device;
+  });
+  state.document = { ...doc, devices };
+  history.amendCurrent({ ...current, devices });
 }
 
 /**
@@ -1194,7 +1252,7 @@ function settleNotesNow(): void {
     markNotesSettling();
     return;
   }
-  const next = applyTracked({ document: doc, action: { type: "moveNotes", sheetId: sheet.id, ...spot, auto: true }, policy: "skip" });
+  const next = settleNotesTo(doc, sheet.id, spot);
   if (next === doc) {
     markNotesSettling();
     return;

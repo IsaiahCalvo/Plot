@@ -296,6 +296,7 @@ import { stampPageKeys } from "./recipes/stamp.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
+import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
@@ -518,6 +519,8 @@ export type PlotDocument = {
   readonly schedulesOff?: readonly string[];
   /** What each printed schedule prints: columns, order and sort, per job (schedule-placement.ts). */
   readonly tableViews?: TableViews;
+  /** Loose items he typed onto the Bill of Materials (bom-items.ts). Absent: none. */
+  readonly bomItems?: readonly BomItem[];
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
   readonly overrides?: Overrides;
   /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
@@ -543,6 +546,8 @@ export type PlotAction =
   | LinkAction
   /** His own tables (tables/custom-actions.ts, slice 17). */
   | CustomTableAction
+  /** Loose items on the Bill of Materials (bom-items.ts). */
+  | BomItemAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
   | { readonly type: "renameProject"; readonly name: string }
@@ -2044,7 +2049,7 @@ function sameExcept<T extends object>(a: T, b: T, skip: keyof T): boolean {
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
   const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2275,6 +2280,16 @@ function applyActionCore(input: {
       return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof CustomTableError ? error.message : "Plot can't change that table");
+    }
+  }
+  if (isBomItemAction(action)) {
+    try {
+      const items = applyBomItemAction(document.bomItems ?? [], action);
+      if (items === (document.bomItems ?? [])) return document;
+      const { bomItems: _was, ...rest } = document;
+      return { ...rest, ...(items.length > 0 ? { bomItems: items } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof BomItemError ? error.message : "Plot can't change that item");
     }
   }
   if (isTypicalAction(action)) {
@@ -2753,8 +2768,9 @@ function applyActionCore(input: {
       let changed = false;
       const devices = document.devices.map((device) => {
         if (!ids.has(device.id)) return device;
-        const { tagAt: _old, ...rest } = device;
-        if (!at && !device.tagAt) return device;
+        // Plot's kept spot goes too: a tag he sets is his, and Reset asks Plot to place it afresh.
+        const { tagAt: _old, tagKept: _kept, ...rest } = device;
+        if (!at && !device.tagAt && !device.tagKept) return device;
         changed = true;
         return at ? { ...rest, tagAt: at } : rest;
       });
@@ -3763,6 +3779,7 @@ export function parsePlot(text: string): PlotDocument {
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
+    ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.

@@ -1,9 +1,14 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyAction, parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 import { FLOOR_TO_FLOOR_FT } from "../src/document/set-schedules/route-estimate.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
+import { sampleTwoStory } from "../scripts/demo/make-site-jobs.ts";
+import { preparePlotForSave } from "../src/document/files.ts";
 
 /**
  * Davion gap 14: a Device on the mezzanine (floor 2) homed to the IDF on
@@ -11,7 +16,25 @@ import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
  * too, 14 ft a floor; with none drawn, Issue says to draw one, not to move
  * the closet's tag onto the wrong floor.
  */
-const twoStory = (): PlotDocument => parsePlot(readFileSync("dist-site/seed/sample-two-story.json", "utf8"));
+// Built here as the site build makes it (make-site-jobs.ts), not read from dist-site/, which only
+// exists after npm run site:build: on a fresh checkout the test failed before it began.
+let built: string | null = null;
+const twoStory = (): PlotDocument => {
+  if (built === null) {
+    const dir = mkdtempSync(path.join(tmpdir(), "plot-riser-leg-"));
+    try {
+      const plan = (level: string) => {
+        const file = path.join(dir, `${level}.pdf`);
+        execFileSync(process.execPath, ["scripts/demo/make-school-plan.mjs", file, level]);
+        return readFileSync(file);
+      };
+      built = JSON.stringify(preparePlotForSave(sampleTwoStory(plan("ground"), plan("upper"))));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  return parsePlot(built);
+};
 
 async function mezzanine(): Promise<{ doc: PlotDocument; tag: string; id: string }> {
   const { mkdirSync, mkdtempSync, rmSync } = await import("node:fs");

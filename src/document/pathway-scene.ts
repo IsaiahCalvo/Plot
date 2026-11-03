@@ -210,7 +210,55 @@ export function pathwayScene(
   const glyphs = devices.flatMap((device) =>
     device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [device.placement] : [],
   );
-  return (sheet.pathways ?? [])
+  const drawings = (sheet.pathways ?? [])
     .filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))
     .map((pathway) => pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image"));
+  return withoutRepeatedLabels(drawings);
+}
+
+/**
+ * Two home runs that end side by side at one closet each wrote TO IDF, one
+ * over the other, and the halos cut both to "TO:IDF F" (Davion B02, Nov 3).
+ * Where the same words would print on each other, one label reads for both
+ * arrows: the one clear of the other runs' lines and arrowheads. Different
+ * words that touch keep both. Plot's own; drafters letter converging runs once.
+ */
+function withoutRepeatedLabels(drawings: PathwayDrawing[]): PathwayDrawing[] {
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const boxOf = (label: PathwayLabel): Box => {
+    const w = label.bold ? boldWidthIn(label.text, label.sizePt) : regularWidthIn(label.text, label.sizePt);
+    return { left: label.xIn, top: label.yIn - capIn(label.sizePt), right: label.xIn + w, bottom: label.yIn };
+  };
+  const inBox = (q: Point, b: Box): boolean => q.xIn > b.left && q.xIn < b.right && q.yIn > b.top && q.yIn < b.bottom;
+  // How much of the other runs a label sits on: points sampled along their lines, and their heads.
+  const hits = (box: Box, own: number): number =>
+    drawings.reduce((sum, drawing, at) => {
+      if (at === own) return sum;
+      let n = drawing.fills.filter((fill) => fill.some((q) => inBox(q, box))).length * 4;
+      for (const stroke of drawing.strokes) {
+        for (let i = 1; i < stroke.points.length; i += 1) {
+          const a = stroke.points[i - 1]!;
+          const b = stroke.points[i]!;
+          for (let t = 0; t <= 20; t += 1) if (inBox({ xIn: a.xIn + ((b.xIn - a.xIn) * t) / 20, yIn: a.yIn + ((b.yIn - a.yIn) * t) / 20 }, box)) n += 1;
+        }
+      }
+      return sum + n;
+    }, 0);
+  const all = drawings.flatMap((drawing, at) => drawing.labels.map((label) => ({ at, label, box: boxOf(label) })));
+  if (all.length < 2) return drawings;
+  const scored = all.map((item) => ({ ...item, hits: hits(item.box, item.at) }));
+  const keep = new Set<PathwayLabel>();
+  const kept: typeof scored = [];
+  for (const item of [...scored].sort((a, b) => a.hits - b.hits)) {
+    const pad = capIn(item.label.sizePt) * 0.5;
+    const o = item.box;
+    const repeat = kept.some((other) => other.label.text === item.label.text && o.left < other.box.right + pad && o.right > other.box.left - pad && o.top < other.box.bottom + pad && o.bottom > other.box.top - pad);
+    if (repeat) continue;
+    kept.push(item);
+    keep.add(item.label);
+  }
+  return drawings.map((drawing) => {
+    const labels = drawing.labels.filter((label) => keep.has(label));
+    return labels.length === drawing.labels.length ? drawing : { ...drawing, labels };
+  });
 }

@@ -95,6 +95,7 @@ export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device
       ...(device.movedFrom ? { movedFrom: { ...device.movedFrom, ...turn(device.movedFrom) } } : {}),
       // A tag he set beside its symbol stays on the same side of it as the plan turns.
       ...(device.tagAt ? { tagAt: deg === 90 ? { dxIn: -device.tagAt.dyIn, dyIn: device.tagAt.dxIn } : { dxIn: device.tagAt.dyIn, dyIn: -device.tagAt.dxIn } } : {}),
+      ...(device.tagKept ? { tagKept: { ...device.tagKept, ...(deg === 90 ? { dxIn: -device.tagKept.dyIn, dyIn: device.tagKept.dxIn } : { dxIn: device.tagKept.dyIn, dyIn: -device.tagKept.dxIn }) } } : {}),
     };
   });
   const enlarged = sheet.enlargedPlans?.map((view) => {
