@@ -81,7 +81,8 @@ describe("bughunt 14", { timeout: 120000 }, () => {
 
   it("takes a closet's own switch with it, so its cables wait to land again", async () => {
     await ok("closet", "delete", RENO, "MDF");
-    const runs = (await cells(RENO, "cable")).filter((row) => row.Cable === "A1");
+    // The cameras' runs; the New ACP's own A1 network run (Isaiah's St Leos gap S30-2) is not on the closet switch yet.
+    const runs = (await cells(RENO, "cable")).filter((row) => row.Cable === "A1" && !Object.values(row).some((v) => /^ACP-/.test(v)));
     expect(runs.length).toBe(2);
     for (const row of runs) expect(row.To).not.toMatch(/SW-MDF/);
     await ok("undo", RENO);
