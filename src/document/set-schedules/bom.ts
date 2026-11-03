@@ -1,5 +1,5 @@
 import { floorText } from "../floor-label.ts";
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
@@ -132,15 +132,34 @@ function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   return byKey((id ? keys.get(id) : undefined) ?? 1);
 }
 
+/** The Model typed on the Device, if any: it wins over its Typical's part number, as on the Camera Schedule. */
+function typedModel(device: Device): string {
+  return deviceField(device, "model").trim();
+}
+
+/** The Devices by the model they buy: "" for the Typical's own part number, else each typed model. */
+function byTypedModel(devices: readonly Device[], own: string): [string, Device[]][] {
+  const groups = new Map<string, Device[]>();
+  for (const device of devices) {
+    const model = typedModel(device);
+    const key = model && model.toLowerCase() !== own.trim().toLowerCase() ? model : "";
+    groups.set(key, [...(groups.get(key) ?? []), device]);
+  }
+  return [...groups.entries()];
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
-    const key = `${block}\u0000${typical?.id ?? ""}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, devices: [] };
+    // A Model typed the same as the Typical's own part number is no different Device.
+    const own = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1))?.partNumber.trim().toLowerCase() ?? "" : "";
+    const model = typedModel(device).toLowerCase() === own ? "" : typedModel(device);
+    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, devices: [] };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -156,7 +175,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the H Sheets"}` : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(bucket.model || (first?.partNumber ?? ""), false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };
@@ -174,9 +193,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; pole: boolean }>();
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
-    for (const part of typical.parts) {
+    const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
+    // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
+    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const) : [[part, allUsers] as const]));
+    for (const [part, partUsers] of rows) {
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
-      const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? allUsers.filter((device) => !surfaceInGarage(host, device, typical)) : allUsers;
+      const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       if (users.length === 0) continue;
       const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${part.description}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
@@ -252,9 +274,21 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${riding ? ` (${riding} on backbones)` : ""}`] };
+      const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "");
+      return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows: bySystem(rows, 1) };
+}
+
+/** Copper is bought in 1000 ft boxes; fiber is cut to length, so it buys none. */
+const BOX_FT = 1000;
+const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
+
+/** ", 9 boxes of 1000 ft" once every run is measured: what the installer orders (ClickUp rebuild gap 32). */
+export function boxesText(entry: { runs: number; feet: number; measured: number }, words: string): string {
+  if (entry.measured !== entry.runs || entry.feet <= 0 || FIBER.test(words)) return "";
+  const boxes = Math.ceil(entry.feet / BOX_FT);
+  return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */

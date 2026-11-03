@@ -71,7 +71,7 @@ await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page) => {
   await ctx.shot(page, "edc-zoomed");
   // Turn it 45° from its Rotation field: the symbol turns, the tag stays upright.
   const rotation = page.locator("[data-pp-edit='device-turn']").first();
-  if (await rotation.count()) {
+  if ((await rotation.count()) && (await rotation.isVisible())) {
     await rotation.fill("45");
     await rotation.press("Enter");
     await settle(page, 500);

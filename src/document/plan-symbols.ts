@@ -21,7 +21,16 @@ export type PlanSymbolId = (typeof PLAN_SYMBOL_IDS)[number];
  * `camera-ext@CD43-E`. The Line set reads the side (filled inside, outlined
  * outside); the EDC set colors by model, as EDC's Visio legends do.
  */
-export type SymbolKey = PlanSymbolId | `${PlanSymbolId}-ext` | `${PlanSymbolId}@${string}` | `${PlanSymbolId}-ext@${string}`;
+export type SymbolKey = PlanSymbolId | `${PlanSymbolId}-ext` | `${PlanSymbolId}@${string}` | `${PlanSymbolId}-ext@${string}` | `${PlanSymbolId}~${string}` | `${PlanSymbolId}-ext~${string}`;
+
+/**
+ * The letters a shop drawing sets at a symbol's corners, as Schneider's legend
+ * (SE-011 SEC-A02) does: T1 at the top right, T2 at the bottom right. "W"
+ * under a card reader is wireless, "X" beside a motion sensor is a request to
+ * exit. Engineers' legends do the same (the Manalapan PA bid: "WP", "R", "H").
+ * In the key they ride after a `~`: `cardReader~/K`, `intercom~V/M`.
+ */
+export type CornerMarks = { readonly t1: string; readonly t2: string };
 
 /** The job's symbol set: EDC's colored Visio symbols (default, for aerials) or the Line set (for black-and-white plans). */
 export type SymbolStyle = "edc" | "line";
@@ -35,23 +44,77 @@ export function symbolStyleOf(document: { readonly lineSymbols?: true; readonly 
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
-const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock", "lock"]);
 
 export function hasExterior(id: PlanSymbolId): boolean {
   return TWO_FILL.has(id);
 }
 
-export function symbolKey(id: PlanSymbolId, exterior: boolean, model = ""): SymbolKey {
+export function symbolKey(id: PlanSymbolId, exterior: boolean, model = "", marks: CornerMarks = NO_MARKS): SymbolKey {
   const side = exterior && TWO_FILL.has(id) ? `${id}-ext` : id;
+  const marked = marks.t1 || marks.t2 ? `${side}~${marks.t1}/${marks.t2}` : side;
   const clean = model.replace(/[^A-Za-z0-9.-]/g, "");
-  return (clean ? `${side}@${clean}` : side) as SymbolKey;
+  return (clean ? `${marked}@${clean}` : marked) as SymbolKey;
 }
 
-export type SymbolParts = { readonly id: PlanSymbolId; readonly exterior: boolean; readonly model: string };
+export type SymbolParts = { readonly id: PlanSymbolId; readonly exterior: boolean; readonly model: string; readonly marks?: CornerMarks };
+
+const NO_MARKS: CornerMarks = { t1: "", t2: "" };
 
 export function parseSymbolKey(key: SymbolKey): SymbolParts {
-  const [head = "", model = ""] = key.split("@");
-  return head.endsWith("-ext") ? { id: head.slice(0, -4) as PlanSymbolId, exterior: true, model } : { id: head as PlanSymbolId, exterior: false, model };
+  const [front = "", model = ""] = key.split("@");
+  const [head = "", corner] = front.split("~");
+  const [t1 = "", t2 = ""] = corner?.split("/") ?? [];
+  const marks = corner === undefined ? {} : { marks: { t1, t2 } };
+  return head.endsWith("-ext") ? { id: head.slice(0, -4) as PlanSymbolId, exterior: true, model, ...marks } : { id: head as PlanSymbolId, exterior: false, model, ...marks };
+}
+
+/** What each corner letter means, from Schneider's SE-011 legend: the Legend row spells it out. */
+const MARK_WORDS: Readonly<Record<string, string>> = {
+  N: "online", F: "offline", W: "wireless", M: "mullion", LR: "long range", K: "keypad",
+  P: "panic", R: "door release", X: "request-to-exit",
+};
+const LOCK_MARK_WORDS: Readonly<Record<string, string>> = { M: "magnetic", LR: "latch retraction", EM: "electrified mortise", ET: "electrified trim", S: "electric strike" };
+const INTERCOM_MARK_WORDS: Readonly<Record<string, string>> = { A: "audio", V: "video", E: "area of refuge", M: "master station", S: "substation" };
+
+/**
+ * The corner letters for one symbol, read from the words on its Block and
+ * Typical, after Schneider's legend. A kind Plot draws as its own symbol (a
+ * keypad, a REX, a panic button) gets the letter Schneider marks it with.
+ */
+export function cornerMarks(id: PlanSymbolId, words: string): CornerMarks {
+  const has = (re: RegExp): boolean => re.test(words);
+  switch (id) {
+    case "cardReader":
+    case "keypad":
+      return {
+        t1: has(/\bonline\b/i) ? "N" : has(/\boffline\b/i) ? "F" : "",
+        t2: id === "keypad" ? "K" : has(/long[- ]range/i) ? "LR" : has(/mullion/i) ? "M" : has(/wireless/i) ? "W" : "",
+      };
+    case "wirelessLock":
+      // EDC's own wireless lock needs no "W"; Schneider's online or offline letter still says how it talks.
+      return { t1: has(/\bonline\b/i) ? "N" : has(/\boffline\b/i) ? "F" : "", t2: "" };
+    case "button":
+      return { t1: "", t2: has(/door release|remote release/i) ? "R" : "" };
+    case "lockdown":
+      return { t1: "", t2: "P" };
+    case "rex":
+      return { t1: "", t2: "X" };
+    case "motion":
+      return { t1: "", t2: has(/long[- ]range/i) ? "LR" : "" };
+    case "lock":
+      return {
+        t1: "",
+        t2: has(/latch[- ]retraction/i) ? "LR" : has(/mortise/i) ? "EM" : has(/\btrim\b/i) ? "ET" : has(/strike/i) ? "S" : has(/mag(netic)?[- ]?lock|\bmag\b|magnetic/i) ? "M" : "",
+      };
+    case "intercom":
+      return {
+        t1: has(/refuge/i) ? "E" : has(/video/i) ? "V" : has(/audio/i) ? "A" : "",
+        t2: has(/master/i) ? "M" : has(/sub[- ]?station/i) ? "S" : "",
+      };
+    default:
+      return NO_MARKS;
+  }
 }
 
 /** The key a set tells apart: the Line set ignores the model. */
@@ -70,12 +133,15 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
   gateway: "Gateway", airSensor: "Air quality sensor", dataOutlet: "Data outlet",
   alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor",
-  deskStation: "Intercom desk station", viewingStation: "Video viewing station",
+  deskStation: "Intercom desk station", viewingStation: "Video viewing station", lock: "Electronic lock",
 };
 
 export function symbolWords(key: SymbolKey): string {
-  const { id, exterior, model } = parseSymbolKey(key);
-  const words = TWO_FILL.has(id) ? `${SYMBOL_WORDS[id]}, ${exterior ? "exterior" : "interior"}` : SYMBOL_WORDS[id];
+  const { id, exterior, model, marks } = parseSymbolKey(key);
+  const meaning = id === "intercom" ? INTERCOM_MARK_WORDS : id === "lock" ? LOCK_MARK_WORDS : MARK_WORDS;
+  const marked = [marks?.t1, marks?.t2].flatMap((mark) => (mark && meaning[mark] && !SYMBOL_WORDS[id].toLowerCase().includes(meaning[mark]!) ? [meaning[mark]!] : []));
+  const side = TWO_FILL.has(id) ? `${SYMBOL_WORDS[id]}, ${exterior ? "exterior" : "interior"}` : SYMBOL_WORDS[id];
+  const words = marked.length ? `${side}, ${marked.join(", ")}` : side;
   return model ? `${words} (${model})` : words;
 }
 
@@ -165,10 +231,11 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
 /** The symbol one Device draws on the plan and in the Legend. */
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
+  const said = `${block.name} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
   const id = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
   const code = (id === "equipment" || id === "switch" || id === "alarmPanel") && /^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "";
-  return symbolKey(id, typicalIsOutdoor(typical), code || modelOf(typical, id));
+  return symbolKey(id, typicalIsOutdoor(typical), code || modelOf(typical, id), cornerMarks(id, said));
 }
 
 /**

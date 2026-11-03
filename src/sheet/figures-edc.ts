@@ -155,7 +155,7 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
     case "acp":
       return labelBox("ACP", "#22e04a");
     case "equipment":
-      return labelBox(/^[AMPIDFC]{2,4}$/.test(model) ? model : "AMP", "#22e04a");
+      return labelBox(/^[A-Z]{2,4}$/.test(model) ? model : "AMP", "#22e04a");
     case "airSensor":
       return target(/^SV/i.test(model) ? "#ff0000" : "#1f6fb5");
     case "speaker":
@@ -179,6 +179,16 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
     case "viewingStation":
       // A 16:9 monitor on its foot, the VX52 (3.9 x 3.9 x 1.4 in) beside it: the cameras' teal.
       return `${box(pen("#000000", 1.2), 2.5, 4, 19, 10.7, "#ffffff")}${box(pen("#2e8b9a", 0.6), 3.8, 5.3, 16.4, 8.1, INSIDE)}${line(pen("#000000", 1.2), "M12 14.7 V17.6 M8.5 17.6 H15.5")}${box(pen("#000000", 1), 17, 16.4, 4.2, 4.2, "#d9d9d9")}`;
+    // Kinds the Line set had alone (2026-11-03): both sets now draw every device.
+    case "motion":
+      // Schneider's diamond with its two lenses, in a warm yellow beside access control's blue.
+      return `${shape(pen("#7f6000", 1.2), "M12 4.5 L19 12 L12 19.5 L5 12 Z", exterior ? "#ffffff" : "#ffd966")}${line(pen("#7f6000", 1.1), "M9.2 7.5 V16.5 M14.8 7.5 V16.5")}`;
+    case "hub":
+      // The alarm hub in the intrusion alarm's red.
+      return `${ring(pen("#7f0000", 1.2), 12, 12, 7.8, exterior ? "#ffffff" : "#ff8080")}${letters(pen("#7f0000", 1.3), "H", 12, 12, 7, 1.3)}`;
+    case "lock":
+      // The electronic lock in the card reader's blue, its mortise coil in white.
+      return `${box(pen("#0b4f8a", 1.2), 5.5, 5.5, 13, 13, "#1f78c8")}${line(pen("#ffffff", 1.2), "M8.2 7.8 V16.6 H15.8 V7.8")}${line(pen("#ffffff", 1), `${arcPath(10, 15.4, 1.1, 270, 90)} ${arcPath(12, 15.4, 1.1, 270, 90)} ${arcPath(14, 15.4, 1.1, 270, 90)}`)}`;
     default:
       // No EDC symbol: figures.ts uses the shared drawing, else the Line one.
       return null;

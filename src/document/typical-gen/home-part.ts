@@ -39,12 +39,18 @@ export function homePartOf(spec: TypicalSpec, cable: CableSpec): PartSpec | unde
   return hits.length === 1 ? hits[0] : undefined;
 }
 
-/** Ids of every part some cable's home end lands on. */
+/**
+ * Ids of the head-end gear some cable's home end lands on: parts on the
+ * backboard, away from the door. A home part that hangs at the door itself
+ * (A2's video intercom, the door's own controller that L2 and L3 run to)
+ * still stands on its elevation with its key number; it used to vanish from
+ * both, and every key after it shifted onto the wrong part.
+ */
 export function homePartIds(spec: TypicalSpec): Set<string> {
   const ids = new Set<string>();
   for (const c of spec.cables) {
     const p = homePartOf(spec, c);
-    if (p) ids.add(p.id);
+    if (p && (p.role === "remote" || p.slot === "backboard")) ids.add(p.id);
   }
   return ids;
 }

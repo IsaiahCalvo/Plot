@@ -16,7 +16,8 @@ import { withTypeRefs } from "./typical-numbers.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
 import { parseWiring } from "./typical-wiring-parse.ts";
-import type { TypicalSpec } from "./typical-gen/types.ts";
+import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
+import { keyNumbers } from "./typical-gen/parts.ts";
 import {
   emptyOperation,
   nextTypicalNumber,
@@ -253,7 +254,8 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       if (!current.wiring) throw new TypicalActionError(`${typicalCode(current)} has no wiring to edit`);
       const wiring = applyWiringEdit(current.wiring, action.edit);
       if (wiring === current.wiring) return {};
-      return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, wiring } : item)) };
+      const parts = action.edit.op === "replacePart" ? partsAfterSwap(current, wiring, action.edit.part) : current.parts;
+      return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, wiring, parts } : item)) };
     }
     case "setTypicalWiring": {
       const current = requireTypical(host, action.typicalId);
@@ -352,4 +354,27 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
     default:
       throw new TypicalActionError(`Unknown Typical edit ${(action as { type: string }).type}`);
   }
+}
+
+/**
+ * "Use a library part" swaps the wiring's part; its keyed row (the drawing's
+ * key, the Bill of Materials' maker and part number) follows, or the set
+ * would print the old part (ClickUp rebuild gap 26).
+ */
+function partsAfterSwap(typical: Typical, wiring: TypicalSpec, partId: string): readonly TypicalPart[] {
+  const key = keyNumbers(wiring).get(partId);
+  const part = wiring.parts.find((item) => item.id === partId);
+  if (key === undefined || !part) return typical.parts;
+  const row = { key, ...rowWords(part), byOthers: part.byOthers ?? false };
+  const has = typical.parts.some((item) => item.key === key);
+  return has ? typical.parts.map((item) => (item.key === key ? row : item)) : [...typical.parts, row].sort((a, b) => a.key - b.key);
+}
+
+/** "GRI, Door Position Contact, Surface Mount, 4460A": maker first, model last (it has a digit); else all words. */
+export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+  // The row's own By others box says it; the words would print it twice.
+  const words = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim();
+  const bits = words.split(",").map((bit) => bit.trim());
+  if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!)) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
+  return { maker: "", description: words, partNumber: "" };
 }

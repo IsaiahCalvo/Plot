@@ -99,7 +99,8 @@ export const JOB_COMMANDS: Command[] = [
       const issued = await issuePlot({ document: settled, path: file, scope });
       const pdf = inspectIssuePdf(readFileSync(issued));
       // Every gap the desk's Issue lists before the PDF goes out: warnings, never a stop.
-      const warnings = issueWarnings(job.document);
+      // Read off the set as it prints: notes settled into their blank corner no longer sit over Devices.
+      const warnings = issueWarnings(settled);
       return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },
