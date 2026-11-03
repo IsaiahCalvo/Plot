@@ -1,3 +1,4 @@
+import type { TagDropPreview } from "./device-drag.ts";
 import { parseFloor } from "../document/floor-label.ts";
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
@@ -896,6 +897,8 @@ export function bindDesk(input: {
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
   /** A Device's tag dragged by this much, paper inches (device-drag.ts). */
   onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
+  /** Where a tag dragged by this much would land, and its leader there (print-devices.ts tagDropFor). */
+  onTagDrop?: TagDropPreview;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
@@ -2619,6 +2622,7 @@ export function bindDesk(input: {
         enabled: () => input.focus === "viewport" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         onMoveDevices: input.onMoveDevices,
         onMoveTag: input.onMoveTag,
+        onTagDrop: input.onTagDrop,
         // The marks stop at the frame's edge while he drags, as the drop will (frame-hold.ts).
         hold: (ids, dxIn, dyIn) => {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);

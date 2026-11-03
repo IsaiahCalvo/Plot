@@ -136,7 +136,8 @@ import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
-import { paperTagsFor } from "./document/print-devices.ts";
+import { paperTagsFor, tagDropFor } from "./document/print-devices.ts";
+import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
@@ -2461,6 +2462,7 @@ function bind(): void {
       onMoveTag: (deviceId, dxIn, dyIn) => {
         moveTag(deviceId, dxIn, dyIn);
       },
+      onTagDrop: (deviceId, dxIn, dyIn) => tagDropPreview(deviceId, dxIn, dyIn),
       onResizeBlock: (deviceId, widthIn, heightIn) => {
         void resizeBlock(deviceId, widthIn, heightIn);
       },
@@ -4975,13 +4977,27 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
  * Pin a Device's tag where he dropped it: its laid-out center plus the drag.
  * The tag stays within 6 in of its Device, so a slip never loses it.
  */
+/** A tag drag's frame: where the release would leave it, as a move from where it is, and its leader. */
+function tagDropPreview(deviceId: string, dxIn: number, dyIn: number): ReturnType<TagDropPreview> {
+  if (!state.document || !state.selectedSheetId) return null;
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  const box = sheet ? paperTagsFor(state.document, sheet, planTextNow(sheet)).get(deviceId)?.box : undefined;
+  if (!sheet || !box) return null;
+  const cx = (box.left + box.right) / 2;
+  const cy = (box.top + box.bottom) / 2;
+  const drop = tagDropFor(state.document, sheet, deviceId, { dxIn: cx + dxIn, dyIn: cy + dyIn });
+  return drop ? { dxIn: drop.at.dxIn - cx, dyIn: drop.at.dyIn - cy, leader: drop.leader ?? null } : null;
+}
+
 function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
   if (!state.document || !state.selectedSheetId) return;
   const sheet = findSheet(state.document, state.selectedSheetId);
   const box = sheet ? paperTagsFor(state.document, sheet, planTextNow(sheet)).get(deviceId)?.box : undefined;
   if (!box) return;
   const hold = (value: number): number => Math.round(Math.min(TAG_AT_MAX_IN, Math.max(-TAG_AT_MAX_IN, value)) * 1000) / 1000;
-  const at = { dxIn: hold((box.left + box.right) / 2 + dxIn), dyIn: hold((box.top + box.bottom) / 2 + dyIn) };
+  const free = { dxIn: hold((box.left + box.right) / 2 + dxIn), dyIn: hold((box.top + box.bottom) / 2 + dyIn) };
+  // Let go close to its symbol, it sits back against it with no leader (tagDropFor).
+  const at = sheet ? tagDropFor(state.document, sheet, deviceId, free)?.at ?? free : free;
   try {
     state.document = applyTracked({ document: state.document, action: { type: "setDeviceTag", deviceIds: [deviceId], at } });
     state.document = applyTracked({

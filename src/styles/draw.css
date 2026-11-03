@@ -195,8 +195,13 @@
   cursor: move;
 }
 
-.device-mark[data-tag-dragging] .device-leader {
+.device-mark[data-tag-dragging] .device-leader:not(.tag-live-leader) {
   visibility: hidden;
+}
+
+/* A dragged tag's leader is drawn live (device-drag.ts): no fade as it comes and goes. */
+.tag-live-leader {
+  transition: none;
 }
 
 .desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-leader,
