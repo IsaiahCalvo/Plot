@@ -2136,9 +2136,11 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
 const DRAWING_ONLY = new Set(["line", "arrow", "polyline", "rectangle", "circle", "arc", "pen", "curve", "cloud", "callout", "image"]);
 
 /**
- * True when the two section lists differ only in drawing-only Shapes. Moving
- * a line laid every schedule in the set out again, 80 ms of the 250 ms Move
- * took to show (2026-10-22).
+ * True when the two section lists differ only in drawing-only Shapes or a
+ * Sheet's Notes, which no schedule reads. Moving a line laid every schedule in
+ * the set out again, 80 ms of the 250 ms Move took to show (2026-10-22); the
+ * Notes settling into their corner did it twice on every return to a plan
+ * Sheet, 290 ms on Hillsdale (gap S35).
  */
 function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["sections"]): boolean {
   if (a.length !== b.length) return false;
@@ -2149,7 +2151,7 @@ function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["s
     return sa.sheets.every((ha, j) => {
       const hb = sb.sheets[j]!;
       if (ha === hb) return true;
-      if (!sameExcept(ha, hb, "shapes")) return false;
+      if (!sameExcept(ha, hb, "shapes", "notes")) return false;
       const was = new Map(ha.shapes.map((shape) => [shape.id, shape]));
       const now = new Map(hb.shapes.map((shape) => [shape.id, shape]));
       const inert = (shape: Shape | undefined): boolean => !shape || DRAWING_ONLY.has(shape.geom.kind);
@@ -2160,10 +2162,10 @@ function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["s
   });
 }
 
-/** Every own field but `skip` is the same object. */
-function sameExcept<T extends object>(a: T, b: T, skip: keyof T): boolean {
+/** Every own field but the skipped ones is the same object. */
+function sameExcept<T extends object>(a: T, b: T, ...skip: (keyof T)[]): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  keys.delete(skip as string);
+  for (const key of skip) keys.delete(key as string);
   for (const key of keys) if ((a as Record<string, unknown>)[key] !== (b as Record<string, unknown>)[key]) return false;
   return true;
 }
