@@ -2,6 +2,15 @@ import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
 import { BK22, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
 import { backBox, cat6 } from "./av-parts.ts";
+import { junctionBox } from "./door-a1.ts";
+import type { PartSpec } from "../types.ts";
+
+/** A GRI 4460A on one leaf of a pair, on the frame head over that leaf. */
+const leafContact = (id: string, leaf: "active" | "inactive"): PartSpec => ({
+  ...GRI_4460A, id, leaf, slot: "frameHead",
+  terminals: GRI_4460A.terminals.map((t) => ({ ...t, text: t.name })), mount: { heightIn: 1, ref: "frameTop" }, face: "exit",
+  nameLines: ["Door Contact", `${leaf === "active" ? "Active" : "Inactive"} Leaf`, "(GRI 4460A)"],
+});
 
 /**
  * The Verkada alarm's field devices (I3 to I6), each drawn with the panel or
@@ -82,6 +91,40 @@ export const ALARM_I6: TypicalSpec = landed({
   ] },
 });
 
+/**
+ * A double door's two GRI 4460A contacts in series on one zone (Mountainside gap 6): closed loop, so
+ * the zone reads secure only while both leaves are shut. Red lands on the active leaf's contact through
+ * the end-of-line resistor, a jumper carries the loop to the inactive leaf's contact, and Black returns
+ * from it to COM. Normally closed contacts chain in series with the resistor in series at the device end
+ * (alarmgrid.com, "How do I wire a door or window contact in series?").
+ */
+export const ALARM_I9: TypicalSpec = {
+  ...base("I9"),
+  context: { kind: "door", opening: "pair", widthIn: 72, heightIn: 84, frameIn: 2, hingeSide: "right", ceilingIn: 120, astragal: false, conduit: "3/4\u201d Conduit" },
+  parts: [
+    { ...leafContact("DPC", "active"), elevation: { fromCenterIn: -12, conduit: false, linkTo: "DPC2" } },
+    { ...leafContact("DPC2", "inactive"), keyAs: "DPC", elevation: { fromCenterIn: 12 } },
+    junctionBox(),
+  ],
+  cables: [{
+    id: "L3", code: "L3", label: "DPC-xx-yy", home: "To Alarm Expander (or Panel) Zone",
+    conductors: [
+      { color: "Red", to: [{ part: "DPC", terminal: "A" }], resistor: EOL },
+      { color: "Black", to: [{ part: "DPC2", terminal: "B" }] },
+    ],
+  }],
+  // The loop goes on from the active leaf's contact to the inactive leaf's, spliced in the box.
+  jumpers: [{ a: { part: "DPC", terminal: "B" }, b: { part: "DPC2", terminal: "A" }, atSplice: true, dots: [true, false] }],
+  deviceOrder: ["DPC", "DPC2"],
+  layout: { deviceGaps: [36] },
+  operation: { heading: "Double Door Position Contacts", paragraphs: ["Both contacts are closed while both leaves are shut. Opening either leaf opens the zone; a cut or shorted wire reads as trouble. One zone cannot tell which leaf opened."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. One switch on the frame head over each leaf, its magnet on that leaf's top edge, aligned; GRI gives a 1 in working gap.",
+    `2. 22/2 (L3) to Zn and COM: Red to the active leaf's contact, its other lead spliced to the inactive leaf's contact, Black from that contact back to COM. ${EOL_NOTE("the Red lead")}`,
+    "3. Splice the contacts' leads in the junction box over the door. Program the zone Normally Closed in Command (BP52 guide p. 15).",
+  ] },
+};
+
 /** The WH52 on PoE: its CAT6 home run lands on a telecom outlet in a 4 in square box behind the hub's mount plate. */
 export const ALARM_I7: TypicalSpec = {
   ...base("I7"),
@@ -112,4 +155,4 @@ export const ALARM_I8: TypicalSpec = {
   ] },
 };
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8];
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9];
