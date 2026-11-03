@@ -89,6 +89,10 @@ export const KEYMAP = {
   // Excel's Repeat: "To repeat something simple, such as a paste operation, press Ctrl+Y or F4" (Microsoft,
   // Undo, redo, or repeat an action). Ctrl+Y stays Plot's Redo; F4 repeats the last entry on the pick.
   "grid-repeat": { label: "Repeat the last entry", keys: ["F4"] },
+  // Excel's Ctrl+Minus (Delete) and Ctrl+Shift+Plus (Insert) on the picked rows of a table whose rows
+  // are his own (Microsoft, "Keyboard shortcuts in Excel"). After a press on the plan they stay zoom.
+  "grid-delete-rows": { label: "Delete the picked rows", keys: ["Control+Minus"] },
+  "grid-insert-rows": { label: "Insert rows above", keys: ["Control+Shift+Equal"] },
   // Excel's Paste Special in a schedule.
   "grid-paste-special": { label: "Paste Special", keys: ["Control+Alt+KeyV"] },
   // Excel's Go To (Special) and Alt+; Select visible cells only, in a schedule.
