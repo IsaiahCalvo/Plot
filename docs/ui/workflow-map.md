@@ -28,7 +28,7 @@ From the ClickUp survey of about 370 EDC jobs (`docs/reference/edc-project-types
 | Most jobs | Notes and Markers | "Field verify", "by others", "reuse existing wire" |
 | Some jobs | More than one floor plan Sheet, Duplicate Sheet | Schools with two floors, district programs with many buildings |
 | Some jobs | Revisions | Rev A, Rev B after GC comments |
-| Some jobs | Riser | Only jobs with more than one closet (riser decision 1) |
+| Most jobs | Riser | Jobs with more than one closet, or one closet with Devices placed (riser decision 1, widened Nov 3 from the ClickUp rebuilds: a Schneider set draws the riser even for one closet) |
 | Some jobs | Wall fields and rack elevations | Only when EDC installs or coordinates the rack or wall |
 | Rare | Panel layouts | LENS and i-PRO builds; Verkada panels are simple |
 | Rare | Site plan over an aerial picture | Parks, DPW yards, water plants with pole cameras |

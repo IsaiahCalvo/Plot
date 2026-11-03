@@ -84,14 +84,14 @@ describe("bughunt 27: bughunt 26's left list", () => {
 });
 
 describe("bughunt 27: a small retail store with an IDF only", () => {
-  it("points general note 3 at the wall layout when a one-closet job has no riser", async () => {
+  it("points general note 3 at the riser, which a one-closet job now has (shared gap S27)", async () => {
     const JOB = "Store";
     await ok("job", "new", JOB, "--name", "Store");
     await ok("closet", "add", JOB, "--floor", "1", "--name", "IDF", "--room", "105");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8");
     const doc = docOf(JOB);
     const note = allSheets(doc).find((s) => s.id === "B1")!.notes!.notes[2]!.text;
-    expect(resolveNoteText(doc as never, note).text).toBe("See G01 for closets, backbones and head-end equipment.");
+    expect(resolveNoteText(doc as never, note).text).toBe("See C01 for closets, backbones and head-end equipment.");
     // G01 is the IDF's wall layout: the job has no panel, so no Enclosure Schedule comes first.
     expect(allSheets(doc).find((s) => drawingNumber(s.id) === "G01")?.generated?.recipe).toBe("wallLayout");
   });

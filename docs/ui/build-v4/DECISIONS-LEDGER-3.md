@@ -25,7 +25,7 @@ Front of the set, risers, wall fields, panel layouts, schedules, model linking a
 
 | # | Decision | Status | Evidence |
 |---|---|---|---|
-| R1 | More than one Closet gets a riser in Section C | Built | integration E2E built C01 with MDF + IDF 1 |
+| R1 | More than one Closet gets a riser in Section C; since Nov 3 also one Closet with Devices placed (ClickUp rebuilds S13/S16/S27) | Built | integration E2E built C01 with MDF + IDF 1 |
 | R2 | Riser generated; his labels and Shapes survive regeneration | Built; label drag in v4b/risers | `f17c3e3` |
 | R3 | Closet is its own thing on the Project | Built | `Project.closets` (model-linking) |
 | R4 | Home closet: floor rule, group override, device override; override shows, one action clears | Built; home-run closet fix in v4b/risers | `homeClosetOf`, `setHomeCloset`; building-aware fix pending (integration "Left open") |

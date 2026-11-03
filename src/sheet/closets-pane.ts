@@ -37,8 +37,8 @@ export function closetOptions(closets: readonly Closet[], selected: string | nul
 function statusHtml(document: PlotDocument): string {
   const plan = closetPlanOf(document);
   const risers = document.sections.flatMap((section) => section.sheets).filter(isRiserSheet).map((sheet) => drawingNumber(sheet.id));
-  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. With two or more closets, Plot draws the riser on the C Sheets.</p>`;
-  if (risers.length === 0) return `<p class="ty-hint">One closet: no riser needed. Add a second closet and Plot draws one.</p>`;
+  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. Once Devices are placed, Plot draws the riser on the C Sheets.</p>`;
+  if (risers.length === 0) return `<p class="ty-hint">Place a Device and Plot draws the riser for this closet.</p>`;
   return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Devices. It changes when they do.</p>`;
 }
 
