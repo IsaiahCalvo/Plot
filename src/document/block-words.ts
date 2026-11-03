@@ -58,6 +58,8 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   // LENS: two strobes share one figure, so each reads by its job.
   "ST-E": "Exterior strobe",
   "ST-I": "Interior strobe",
+  // The wireless panic button draws as a button, read by its job (Cape May, Verkada BR33).
+  DB: "Wireless panic button",
   EXP: "LENS expansion",
   LDB: "Lockdown button",
   LDS: "Lockdown station",

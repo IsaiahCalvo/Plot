@@ -107,6 +107,7 @@ describe("default Stencil", () => {
       "SS",
       "DPC",
       "WH",
+      "DB",
       // Desk and viewing stations (Davion gap 7).
       "DS",
       "VS",

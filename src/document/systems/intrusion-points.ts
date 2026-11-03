@@ -14,20 +14,22 @@ import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFindi
  * expander), then any of that panel's boards on the floor, then any of them.
  * A typed Panel ("BE-1-02") picks the board.
  */
-export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh";
+export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db";
 
-const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh" };
-const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc" };
+const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db" };
+const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db" };
 
 export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
   bp: "Alarm Panel (BP52)", be: "Alarm Expander (BE32)", kp: "Keypad (BK22)", ms: "Motion Sensor (BR11)",
-  ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)",
+  ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)", db: "Wireless Panic Button (BR33)",
 };
 
 /** Zones each board has: BP52 32, BE32 8. */
 export const ZONES_ON: Readonly<Record<"bp" | "be", number>> = { bp: 32, be: 8 };
 /** Panel zones Type I1 keeps for the fire alarm tie-in: Z1. */
 export const FIRE_ZONES = 1;
+/** Wireless devices one WH52 pairs (B&H WH52-HW listing, Verkada wireless alarms help page). */
+export const SENSORS_PER_HUB = 160;
 /** Expanders on one RS-485 chain (BE32 datasheet p. 3). */
 export const EXPANDERS_PER_CHAIN = 4;
 
@@ -137,9 +139,18 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   };
   const field = all.filter((x) => x.role !== "bp" && x.role !== "be").sort((a, b) => byFloorTag(a.device, b.device));
   const busTurn = new Map<string, number>();
+  const hubs = all.filter((x) => x.role === "wh").sort((a, b) => byTag(a.device, b.device));
   for (const { device, role } of field) {
     if (role === "wh") {
-      out.push({ device, role, zone: 0, board: "", input: "Network", auto: false, panel: "", from: null });
+      out.push({ device, role, zone: 0, board: "", input: "Network", auto: false, panel: panelOf(device), from: null });
+      continue;
+    }
+    if (role === "db") {
+      // A wireless panic button pairs with a WH52 (no cable, no zone): a typed hub, else the nearest on its Sheet,
+      // else the first on its floor, else the first (Cape May gap 8).
+      const typed = deviceField(device, "panel").trim().toUpperCase();
+      const hub = hubs.find((h) => typed && typed.startsWith(h.device.name.toUpperCase())) ?? nearest(hubs, device) ?? hubs.find((h) => h.device.buildingFloor === device.buildingFloor) ?? hubs[0];
+      out.push({ device, role, zone: 0, board: hub?.device.name ?? "", input: hub ? "Wireless" : "", auto: !typed, panel: hub ? panelOf(hub.device) : panelOf(device), from: null });
       continue;
     }
     const panel = panelOf(device);
@@ -204,14 +215,20 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   }
   const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
+  const unpaired = points.filter((p) => p.role === "db" && !p.board);
+  if (unpaired.length > 0) out.push(finding("alarm", "fail", "no-hub", `No wireless hub: ${unpaired.map((p) => p.device.name).join(", ")} ${unpaired.length === 1 ? "pairs" : "pair"} with nothing. Place a WH52 (Type I7) within 300 ft.`, unpaired.map((p) => p.device)));
+  for (const hub of points.filter((p) => p.role === "wh")) {
+    const paired = points.filter((p) => p.role === "db" && p.board === hub.device.name);
+    if (paired.length > SENSORS_PER_HUB) out.push(finding("alarm", "fail", `hub-${hub.device.name}`, `${hub.device.name} pairs ${paired.length} wireless devices, and a WH52 takes ${SENSORS_PER_HUB}. Add a hub.`, paired.map((p) => p.device)));
+  }
   return out;
 }
 
 /** The free board closest to the Device on its own Sheet (an expander wins a tie with the panel beside it). */
-function nearest(free: readonly Board[], device: Device): Board | undefined {
+function nearest<B extends { readonly device: Device }>(free: readonly B[], device: Device): B | undefined {
   const at = device.placement;
   if (at.kind !== "placed") return undefined;
-  let best: Board | undefined;
+  let best: B | undefined;
   let far = Infinity;
   for (const b of free) {
     const p = b.device.placement;

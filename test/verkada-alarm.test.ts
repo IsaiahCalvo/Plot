@@ -12,6 +12,8 @@ import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
 import { cableTypeByCode, defaultCableTypes } from "../src/document/cable-types.ts";
 import { EDC_BLOCK_DEFAULTS } from "../src/document/block-defaults.ts";
+import { bubbleWordsOf } from "../src/document/tag-bubble.ts";
+import { missingFacts } from "../src/document/spec-facts.ts";
 
 /**
  * The Verkada wired intrusion alarm (Davion, 2026-11-02;
@@ -132,6 +134,27 @@ describe("intrusion jobs", () => {
   it("puts each alarm symbol in the Legend", () => {
     const names = legendSymbolRows(job([["block-bp", 1], ["block-be", 1], ["block-kp", 1], ["block-ms", 1], ["block-ss", 1], ["block-dpc", 1]])).rows.map((r) => r.name);
     expect(names).toEqual(expect.arrayContaining(["Alarm Panel", "Alarm Expander", "Alarm Keypad", "Alarm Motion Sensor", "Siren Strobe", "Alarm Door Contact"]));
+  });
+
+  it("gives the wireless hub and panic button their Typicals, bubbles and no false Issue facts (Cape May gap 8)", () => {
+    const doc = job([["block-bp", 1, 2], ["block-wh", 1, 4], ["block-wh", 1, 30], ["block-db", 1, 5], ["block-db", 1, 29]]);
+    const dev = (tag: string) => doc.devices.find((d) => d.name === tag)!;
+    expect(doc.devices.map((d) => d.name)).toEqual(["BP-1-01", "WH-1-01", "WH-1-02", "DB-1-01", "DB-1-02"]);
+    const words = (tag: string) => { const w = bubbleWordsOf(doc, dev(tag)); return `${w.name} | ${w.cable} | ${w.typical}`; };
+    expect([words("WH-1-01"), words("DB-1-01")]).toEqual(["WH-1-01 | A1 | I7", "DB-1-01 | -- | I8"]);
+    for (const tag of ["WH-1-01", "DB-1-01"]) expect([tag, missingFacts(doc as never, dev(tag))]).toEqual([tag, []]);
+    const at = (tag: string) => intrusionPoints(doc).find((p) => p.device.name === tag)!;
+    expect([at("DB-1-01").board, at("DB-1-01").input, at("DB-1-02").board]).toEqual(["WH-1-01", "Wireless", "WH-1-02"]);
+    const table = setScheduleOf(doc as never, "intrusion");
+    const wireless = table.groups.find((g) => g.heading === "Wireless Devices (Panic Buttons)")!;
+    expect(wireless.rows.map((r) => [r.cells[1], r.cells[5]])).toEqual([["DB-1-01", "WH-1-01, wireless (auto)"], ["DB-1-02", "WH-1-02, wireless (auto)"]]);
+    expect(alarmChecks(doc)).toEqual([]);
+    expect(cableRunsOf(doc as never).some((r) => r.device.startsWith("DB"))).toBe(false);
+  });
+
+  it("warns when a panic button has no wireless hub", () => {
+    const doc = job([["block-bp", 1], ["block-db", 1]]);
+    expect(alarmChecks(doc).map((f) => f.text)).toEqual(["No wireless hub: DB-1-01 pairs with nothing. Place a WH52 (Type I7) within 300 ft."]);
   });
 
   it("keeps an expander in its closet only when its Location is blank or names the closet (Mountainside gaps 13, 16)", () => {

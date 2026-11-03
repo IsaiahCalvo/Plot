@@ -467,7 +467,7 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "clocks-ip", name: "Clocks IP", ip: true, seriesIds: ["series-cp", "series-cp2", "series-mc"] }),
       // Verkada intrusion alarm (family I). The panel and the wireless hub are on the network; the rest ride its RS-485 ports and zones.
       defaultCategory({ id: "intrusion-ip", name: "Intrusion IP", ip: true, seriesIds: ["series-bp", "series-wh"] }),
-      defaultCategory({ id: "intrusion", name: "Intrusion", ip: false, seriesIds: ["series-be", "series-kp", "series-ms", "series-ss", "series-dpc"] }),
+      defaultCategory({ id: "intrusion", name: "Intrusion", ip: false, seriesIds: ["series-be", "series-kp", "series-ms", "series-ss", "series-dpc", "series-db"] }),
       // Where the staff watch and answer (Davion gap 7): the iPad desk station (ACCX-TBL-3, a Wi-Fi iPad) takes
       // intercom calls on the Wi-Fi, so it brings no cable home; the VX52 viewing station shows the cameras on a
       // monitor, on a data drop (its one Gigabit port).
@@ -517,6 +517,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ms", "MS"),
       defaultSeries("series-ss", "SS"),
       defaultSeries("series-dpc", "DPC"),
+      defaultSeries("series-db", "DB"),
       defaultSeries("series-ds", "DS"),
       defaultSeries("series-vs", "VS"),
     ],
@@ -574,6 +575,7 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-ss", name: "SS", categoryId: "intrusion", seriesId: "series-ss", figure: "siren" }),
       defaultBlock({ id: "block-dpc", name: "DPC", categoryId: "intrusion", seriesId: "series-dpc", figure: "alarmContact" }),
       defaultBlock({ id: "block-wh", name: "WH", categoryId: "intrusion-ip", seriesId: "series-wh", figure: "hub" }),
+      defaultBlock({ id: "block-db", name: "DB", categoryId: "intrusion", seriesId: "series-db", figure: "button" }),
       defaultBlock({ id: "block-ds", name: "DS", categoryId: "desk-stations", seriesId: "series-ds", figure: "deskStation" }),
       defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
     ],
@@ -1216,6 +1218,7 @@ function withParsedFields(value: unknown): { fields?: DeviceFields } {
 const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-do": "lib-net-j1",
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
+  "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8",
 };
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {
