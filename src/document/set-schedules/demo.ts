@@ -2,7 +2,7 @@ import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
 import { isHeadEnd } from "../closet-homes.ts";
-import { isExisting, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
+import { isExisting, isFuture, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
 import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -86,7 +86,7 @@ export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable
         const devices = of(row.deviceIds);
         const lead = devices[0];
         if (!lead || isWork(lead) || at < 0) return row;
-        const word = isExisting(lead) ? "(Existing)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
+        const word = isExisting(lead) ? "(Existing)" : isFuture(lead) ? "(Future)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
         const cells = row.cells.map((cell, index) => (index === at ? `${cell} ${word}`.trim() : cell));
         return { ...row, cells, locked: [...(row.locked ?? []), key] };
       }),

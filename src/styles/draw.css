@@ -1437,11 +1437,18 @@
 
 /* A Device's renovation status (device-status-marks.ts), the CAD phase look the
    PDF prints: existing screened with an E, demolition screened and dashed with
-   an X, relocated solid with an R and its old spot screened and dashed. */
+   an X, relocated solid with an R and its old spot screened and dashed, a later
+   phase (Future) screened with an F. */
 .device-mark[data-status="existing"] > .figure-svg,
+.device-mark[data-status="future"] > .figure-svg,
 .device-mark[data-status="remove"] > .figure-svg,
 .device-moved-from .figure-svg {
   opacity: 0.4;
+}
+
+/* A later phase's tag is screened too; its bubble keeps its paper disc. */
+.device-mark:where([data-status="future"]) > .device-label {
+  color: color-mix(in srgb, var(--paper-ink) 40%, var(--paper));
 }
 
 .device-mark[data-status="remove"] > .figure-svg *,

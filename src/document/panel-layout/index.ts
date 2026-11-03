@@ -5,7 +5,7 @@ import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
-import { isRemoved } from "../device-status.ts";
+import { isOffJob } from "../device-status.ts";
 import { issuedPorts } from "../issued-ports.ts";
 
 /**
@@ -71,10 +71,10 @@ let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 export function panelJob(host: PanelHost): PanelJob {
   const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, host.overrides, (host as { issues?: unknown }).issues];
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
-  // A panel or door marked Remove comes off the head end: no port, no power (device-status.ts).
+  // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
-  const panels = jobPanels(host).filter((panel) => !isRemoved(panel.device));
-  const doors = jobDoors(host).filter((door) => !isRemoved(door.lead));
+  const panels = jobPanels(host).filter((panel) => !isOffJob(panel.device));
+  const doors = jobDoors(host).filter((door) => !isOffJob(door.lead));
   // A wireless lock (C1) lands by radio on its gateway; the gateway (M4) takes the reader port (audit 3 C1).
   const locks = doors.filter(isWirelessDoor);
   const gateways = jobGateways(host);

@@ -1,6 +1,6 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
-import { isWork, statusOf } from "../device-status.ts";
+import { isFuture, isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
@@ -427,13 +427,35 @@ function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGro
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }
 
+/**
+ * A later phase's Devices (Future, device-status.ts) are not this contract's
+ * to buy, so they stay out of every group above and the Total. They list
+ * apart at the foot, Devices, Parts and Licenses, as a Phase 2 order to
+ * price later (Somerset rebuild, gap 7-4). Their cable and head end are
+ * not laid out yet, so neither is counted.
+ */
+const FUTURE = "Future (Phase 2)";
+
+function futureGroups(host: SetScheduleHost, riding: ReadonlySet<string>): SetGroup[] {
+  const later = host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isFuture(device));
+  if (later.length === 0) return [];
+  const devices = deviceGroup(host, later.filter((device) => !riding.has(device.id)));
+  // A Phase 2 panel has no H Sheet yet: its boards are not built until that phase.
+  const rows = devices.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => cell.replace(/, see Head End( and the H Sheets)?$/, ", boards laid out in Phase 2")) }));
+  return [
+    { heading: `${FUTURE} Devices, not in this contract`, rows },
+    { ...partGroup(host, later), heading: `${FUTURE} Parts` },
+    { ...licenseGroup(host, later), heading: `${FUTURE} Licenses` },
+  ];
+}
+
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
   const riding = doorHardwareIds(host);
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const plotGroups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",

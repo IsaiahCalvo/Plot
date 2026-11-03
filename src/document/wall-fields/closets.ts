@@ -1,5 +1,5 @@
 import { floorsApart, floorText } from "../floor-label.ts";
-import { isRemoved, isWork } from "../device-status.ts";
+import { isOffJob, isWork } from "../device-status.ts";
 import { deviceField, findBlock, isIpDevice, type Device, type Stencil } from "../device.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
@@ -152,7 +152,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
   // "MDF (120)": the closet's name with its room, as H01 and the schedules name it (first-use ruling 2026-10-03).
   const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c, model), floor: c.buildingFloor, implicit: false, headEnds: [], field: [], ...(c.kind === "pole" || c.kind === "outdoor" ? { enclosure: c.kind } : {}) }));
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
-  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
+  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isOffJob(d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));
     // A panel whose Location says "IDF 1" hangs in its own building's IDF 1, not the first IDF 1 on the
     // campus: ACP-1-02 in Building B printed on G01 in Building C's closet (bughunt 15).
@@ -179,7 +179,7 @@ export function closetsOf(host: WallFieldHost): Closet[] {
   // Who furnishes the network gear is one setting with the riser's "SW (By Others)" (closet-network.ts).
   if (fromModel) return fromModel.map((d) => ({ ...d, setting: { ...(settings.find((s) => s.key === d.key) ?? { key: d.key }), network: closetNetworkBy(host, d.key) } }));
   const drafts: Draft[] = [];
-  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
+  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isOffJob(d)).sort(byTag)) {
     const room = roomOf(device, zones);
     const name = room || `${floorText(device.buildingFloor)} closet`;
     const key = closetKeyOf(name);
