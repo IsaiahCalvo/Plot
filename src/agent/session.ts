@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { applyAction, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { applyAction, applyActionsHoldingSchedules, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { newProjectDocument } from "../document/new-project.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
@@ -86,10 +86,11 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   let next = before;
   const names: string[] = [];
   const actions: PlotAction[] = [];
+  let apply = (current: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document: current, action, now: options.now });
   const run = (action: PlotAction, index: number): void => {
     actions.push(action);
     try {
-      const after = applyAction({ document: next, action, now: options.now });
+      const after = apply(next, action);
       const plain = historyLabel(action);
       if (plain) names.push(nameTheStep(plain, action, next, after));
       next = after;
@@ -99,10 +100,20 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
       throw new AgentError(`Plot did not make that change${which}: ${why}`);
     }
   };
-  for (const step of steps) {
-    if (typeof step === "function") step(next).forEach((action) => run(action, actions.length));
-    else run(step, actions.length);
-  }
+  const all = (): PlotDocument => {
+    for (const step of steps) {
+      if (typeof step === "function") step(next).forEach((action) => run(action, actions.length));
+      else run(step, actions.length);
+    }
+    return next;
+  };
+  if (steps.length > 1 || typeof steps[0] === "function") {
+    // Many actions: the schedule pages are laid out once, at the end (Watchung, gap S29-12).
+    next = applyActionsHoldingSchedules(before, (held) => {
+      apply = (current, action) => held(current, action, options.now);
+      return all();
+    });
+  } else all();
   const label = options.label ?? (names.length === 1 ? names[0]! : names.length ? `${names[0]}, then ${names.length - 1} more ${names.length === 2 ? "edit" : "edits"}` : actions[0]!.type);
   const changes = changesBetween(before, next);
   // A step that leaves the saved file as it was (a north arrow turned to where it points) saves no empty undo step (CLI-E2E-2).
