@@ -367,7 +367,8 @@ function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device 
 
 /** The cells of one door's row; the first two name its panel. */
 function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<string, AccessDoor | null>): SetRow {
-  if (door.own) return ownControllerRow(host, door);
+  // A Verkada intercom door (A2, A9) on the plan's door rows is still its own controller: no ACP (Hillsdale 9).
+  if (door.own || onOwnController(host, door)) return ownControllerRow(host, door);
   const panel = panelFor(host, door.lead);
   const cables = doorCables(host, door);
   const parts = lockParts(host, door);
@@ -411,6 +412,11 @@ function partnerBoardText(host: SetScheduleHost, text: string, partner: AccessDo
   const landing = landingOf(host, partner);
   const port = landing?.board ? `${landing.board.product.portWord} ${landing.port}` : "";
   return pairedBoardText(text, port, partner.door);
+}
+
+function onOwnController(host: SetScheduleHost, door: AccessDoor): boolean {
+  const ids = new Set(door.members.map((device) => device.id));
+  return panelJob(host as unknown as PanelHost).builds.some((build) => build.ownController.some((own) => own.members.some((member) => ids.has(member.id))));
 }
 
 /** An intercom door: it lands on its own intercom, so the Enclosure is the intercom and the board says so. */
