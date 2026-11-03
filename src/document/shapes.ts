@@ -283,6 +283,8 @@ export type Shape = {
    * grows and turns. Absent is the middle.
    */
   readonly pin?: ShapePin;
+  /** A Wipeout (wipeout.ts): it hides the plan under it, paints at the back, and its outline never prints. */
+  readonly wipeout?: true;
 };
 
 /** A Shape's pin as shares of its framed box (0.5, 0.5 is the middle). */
@@ -1682,6 +1684,7 @@ export function parseShape(value: unknown): Shape {
       ...parseAnchor(value.anchor),
       ...withTurn(typeof value.turnDeg === "number" ? value.turnDeg : 0),
       ...parseShapePin(value.pin),
+      ...(value.wipeout === true ? { wipeout: true as const } : {}),
     };
   }
   const xIn = value.xIn;

@@ -200,6 +200,7 @@ import {
   setCloudRevisionOn,
   trimShapeOn,
 } from "./draw.ts";
+import { makeWipeoutsOn } from "./wipeout.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
@@ -714,6 +715,10 @@ export type PlotAction =
   | { readonly type: "setShapeFill"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly fill: PolylineFill | "none" }
   /** Fill (None, Solid or a Hatch, each with its color) and the outline's color, weight and dash on many Shapes, one step (fill-style-actions.ts). */
   | { readonly type: "setShapeStyle"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly style: ShapeStyleEdit }
+  /** Turn closed Shapes into Wipeouts (wipeout.ts): one color for all, or a color per Shape id. */
+  | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
+  /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
+  | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
   | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -2588,6 +2593,20 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "makeWipeout":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => makeWipeoutsOn(sheet, action.shapeIds, action.colors)),
+      }));
+    case "drawWipeout":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => {
+          const drawn = action.points ? drawPolygonOn(sheet, { points: action.points }) : action.a && action.b ? drawRectangleOn(sheet, { a: action.a, b: action.b }) : null;
+          if (!drawn) throw new Error("A Wipeout needs two corners or three points or more.");
+          const added = drawn.shapes.at(-1)!;
+          const named = action.id ? { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...added, id: action.id }] } : drawn;
+          return makeWipeoutsOn(named, [action.id ?? added.id], action.color);
+        }),
+      }));
     case "setShapeStyle": {
       const current = requireSheet(document, action.sheetId);
       return updateSheet(document, action.sheetId, withShapeStyle(current, action.shapeIds, action.style), input.now);

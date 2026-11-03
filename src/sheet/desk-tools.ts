@@ -1928,7 +1928,7 @@ export function bindShapeEditing(input: {
   let copying: { keys: CopyWatch; home: ReturnType<typeof homeClones> } | null = null;
   const startCopyWatch = (ids: readonly string[], event: PointerEvent): void => {
     endCopyWatch();
-    const nodes = ids.flatMap((id) => [...input.viewport.querySelectorAll(`[data-shape-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
+    const nodes = ids.flatMap((id) => [...input.viewport.querySelectorAll(`[data-shape-layer] [data-shape-id="${CSS.escape(id)}"], [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
     const home = homeClones(nodes);
     const keys = watchCopyKey(isCopyEvent(event), (copy) => home.show(copy));
     home.show(keys.copy());
