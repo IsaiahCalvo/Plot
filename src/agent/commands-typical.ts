@@ -82,6 +82,8 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   if (wiring.notes?.paragraphs.length) out.notes = [...wiring.notes.paragraphs];
   const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
+  // A wiring with no cable at all (a battery wireless lock, C1) takes none, so its bubble says "--" not TBD (South Amboy gap 15).
+  else if (wiring.cables.length === 0) out.defaultCable = { kind: "none" };
   const label = wiring.cables.find((c) => c.home && c.label)?.label;
   if (label) out.cableLabelRule = label;
   // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
