@@ -56,8 +56,8 @@ export type GridHandlers = {
   readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
   /** Several rows were picked at once (slice 16): pick all their Devices, so the selection bar acts on them. */
   readonly onRowsPick?: (kind: OpenScheduleKind, deviceIds: readonly string[]) => void;
-  /** Show on plan from the row menu, zooming to it. */
-  readonly onShowOnPlan?: (deviceId: string) => void;
+  /** Show on plan from the row menu, zooming to it; `all` holds every Device a BOM line counts. */
+  readonly onShowOnPlan?: (deviceId: string, all?: readonly string[]) => void;
   /** Delete this row's Device, from the row menu. */
   readonly onDeleteDevice?: (deviceId: string) => void;
   /** A custom table's row menu (slice 17): put rows in or take them out, one step. */
@@ -488,12 +488,20 @@ let pickAfterEdit: (() => void) | null = null;
 let movingByKey = false;
 const MOVE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab", "Home", "End", "PageUp", "PageDown"]);
 
+/** Every Device a Bill of Materials line counts ("A6 ×11" is eleven doors), so a pick takes them all; none on other tables. */
+function countedDevices(state: Live, rowId: string | undefined): readonly string[] {
+  if (state.kind !== "bom" || !rowId) return [];
+  const all = state.view.targets?.get(rowId)?.deviceIds ?? [];
+  return all.length > 1 ? all : [];
+}
+
 /** The Devices of rows y1 to y2, each once, in row order: a board row finds its panel. */
 function devicesOfRows(state: Live, y1: number, y2: number): string[] {
   const out: string[] = [];
   for (let y = y1; y <= y2; y += 1) {
     if (state.hidden.has(y)) continue;
     const rowId = state.ids[y];
+    for (const id of countedDevices(state, rowId)) if (!out.includes(id)) out.push(id);
     const id = (rowId && state.view.picks?.get(rowId)) || deviceOfGridRow(rowId);
     if (id && !out.includes(id)) out.push(id);
   }
@@ -689,10 +697,12 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
       const deviceId = pick ?? rowId;
       // An enclosure or board row only finds its panel: deleting it must never delete the ACP.
-      // A row that counts many Devices (a Bill of Materials line) is no one Device to delete either.
-      // Nor is a BOM line that counts one Device: the BOM lists what to buy, and never deletes from the plan.
-      const many = state.kind === "bom" || (rowId ? (state.view.targets?.get(rowId)?.deviceIds.length ?? 0) : 0) > 1;
-      const isDevice = !many && (!pick || Boolean(rowId && state.view.targets?.has(rowId)));
+      // A row that counts many Devices (a Bill of Materials line) is no one Device to delete, and
+      // a row that writes its own item (a Cable Type) is none at all: neither offers Delete Device.
+      // Nor does any BOM line, even one that counts one Device: the BOM lists what to buy.
+      const written = rowId ? state.view.targets?.get(rowId) : undefined;
+      const notOne = state.kind === "bom" || (written !== undefined && written.deviceIds.length !== 1);
+      const isDevice = !notOne && (!pick || written !== undefined);
       const onDelete = isDevice ? (id: string) => state?.handlers.onDeleteDevice?.(id) : undefined;
       // A cell he set by hand (a door's port) offers Plot's value back, as the door's Port field does.
       const column = state.view.columns[Number(x)];
@@ -714,7 +724,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         ...(live.filters.size > 0 ? [{ title: "Reapply", shortcut: keyText("grid-reapply"), onclick: () => { live.filterFresh = true; refilter(live); } }] : []),
         { type: "line", title: "" },
       ];
-      return openPlotMenu([...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
+      return openPlotMenu([...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id, rowId ? countedDevices(state!, rowId) : []), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
       {
@@ -794,6 +804,10 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       // A schedule with several rows per Device ("id#2") finds the Device
       // itself; an enclosure or board row finds its panel.
       const rowId = target.ids[y1];
+      if (countedDevices(target, rowId).length > 0) {
+        pickRows(target, [[y1, y1]]);
+        return;
+      }
       const deviceId = (rowId && target.view.picks?.get(rowId)) || deviceOfGridRow(rowId);
       if (!deviceId || (deviceId === target.linked && target.linkedAll.size <= 1)) return;
       window.clearTimeout(pickTimer);
