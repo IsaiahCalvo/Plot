@@ -82,3 +82,13 @@ describe("cable EDC does not buy", { timeout: 120000 }, () => {
     expect(docOf().cableTypes.some((t) => t.byOthers)).toBe(false);
   });
 });
+
+describe("a new panel's own network cable (St Leos gap 2)", { timeout: 120000 }, () => {
+  it("puts an A1 run for a New ACP on the Cable Schedule, none for an existing one", async () => {
+    await ok("device", "status", JOB, "ACP-1-01", "new");
+    const rows = async () => ((await ok("schedule", "show", JOB, "cable")) as { groups: { rows: { cells: Record<string, string> }[] }[] }).groups.flatMap((g) => g.rows.map((r) => r.cells)).filter((c) => c.From === "ACP-1-01");
+    expect((await rows()).map((c) => c.Cable)).toEqual(["A1"]);
+    await ok("device", "status", JOB, "ACP-1-01", "existing");
+    expect(await rows()).toEqual([]);
+  });
+});

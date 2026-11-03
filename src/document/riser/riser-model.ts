@@ -3,6 +3,7 @@ import { isPlainFloor } from "../floor-label.ts";
 import { isOffJob, isWork } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
+import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
@@ -180,6 +181,11 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   };
   for (const closet of plan.closets) addFloor(closet.building, closet.buildingFloor);
   const stationHome = stationBridgeHome(host, new Map(), plan.closets);
+  // The Verkada alarm's wiring (Mountainside gap 13): an expander out in the building is a field Device on
+  // the riser, not closet gear, and only the first on each RS-485 chain runs back to the closet; a zone on
+  // an expander out there ends at that expander, so it draws no run to the closet at all.
+  const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be") ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
+  const chained = new Set<string>();
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
@@ -187,7 +193,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     if (!home) continue;
     // A demolished or later-phase Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
     if (isOffJob(device) || (!isWork(device) && !isHeadEnd(host, device))) continue;
-    if (isHeadEnd(host, device)) {
+    const fieldExpander = systemHead(host, device) === "be" && !expanderInCloset(device, home.closet);
+    if (isHeadEnd(host, device) && !fieldExpander) {
       const system = systemHead(host, device);
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       continue;
@@ -207,6 +214,11 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
     if (device.cable?.kind === "none") continue;
+    const from = alarm.get(device.id)?.from;
+    if (from && !from.panel && !expanderInCloset(from.device, home.closet)) {
+      if (!fieldExpander) continue;
+      chained.add(device.id);
+    }
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device)) continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
@@ -229,7 +241,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   }
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => addCables(sum, homeBound(host, device, specItems(device.cable))), []);
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const head = groupHead(host, bucket.devices);
     const tags = tagRange(bucket.devices);

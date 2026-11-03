@@ -188,8 +188,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     const amp = amplifierOf(host, device);
     return amp ? words.replace(/^amplifier\b/i, amp) : words;
   }
-  // A switch home: the switch the Patching Schedule or the closet names.
-  if (/switch|poe/i.test(words)) {
+  // A switch home: the switch the Patching Schedule or the closet names. A panel's own network cable
+  // (no Typical to name its home) goes to its closet's switch too (St Leos gap 2).
+  if (/switch|poe/i.test(words) || (!words && blockOf(host, device)?.figure === "acp")) {
     const found = switchOf(host, device);
     return found ? switchText(found) : words;
   }

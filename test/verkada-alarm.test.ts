@@ -7,7 +7,7 @@ import { findCollisions } from "../src/document/typical-gen/index.ts";
 import { VERKADA_ALARM_TYPICALS } from "../src/document/typical-gen/presets/verkada-alarm.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { setScheduleOf, SET_SCHEDULE_INFO } from "../src/document/set-schedules/index.ts";
-import { alarmChecks, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
+import { alarmChecks, expanderInCloset, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
 import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
 import { cableTypeByCode, defaultCableTypes } from "../src/document/cable-types.ts";
@@ -132,5 +132,16 @@ describe("intrusion jobs", () => {
   it("puts each alarm symbol in the Legend", () => {
     const names = legendSymbolRows(job([["block-bp", 1], ["block-be", 1], ["block-kp", 1], ["block-ms", 1], ["block-ss", 1], ["block-dpc", 1]])).rows.map((r) => r.name);
     expect(names).toEqual(expect.arrayContaining(["Alarm Panel", "Alarm Expander", "Alarm Keypad", "Alarm Motion Sensor", "Siren Strobe", "Alarm Door Contact"]));
+  });
+
+  it("keeps an expander in its closet only when its Location is blank or names the closet (Mountainside gaps 13, 16)", () => {
+    let doc = job([["block-be", 1]]);
+    const be = () => doc.devices.find((d) => d.name === "BE-1-01")!;
+    const mdf = { name: "MDF", room: "West Office" };
+    expect(expanderInCloset(be(), mdf)).toBe(true);
+    for (const [where, inside] of [["MDF", true], ["In the MDF", true], ["West Office", true], ["Corridor near West Offices", false], ["Gym", false]] as const) {
+      doc = set(doc, "BE-1-01", "location", where);
+      expect([where, expanderInCloset(be(), mdf)]).toEqual([where, inside]);
+    }
   });
 });

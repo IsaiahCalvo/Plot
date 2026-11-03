@@ -127,6 +127,15 @@ describe("wall layout gear overrides", { timeout: 60000 }, () => {
     expect(doc.overrides).toBeUndefined();
   });
 
+  it("names a part typed over an added box by his words on G01, not the slot's (River Edge gap 23)", () => {
+    let doc = run(sample(), [{ type: "setClosetSetting", closetKey: "closet-mdf", network: "edc" }]);
+    doc = run(doc, addActions(doc, mdf(doc), "AL600", "PS-1"));
+    expect(enclosureScheduleRows(doc).find((one) => one.name === "PS-1")!.description).toBe("Lock Power Enclosure");
+    doc = run(doc, modelActions(mdf(doc), findBox(mdf(doc), "PS-1"), { partNumber: "24 VDC Adapter", maker: "ButterflyMX", description: "Intercom adapter, 24 VDC", widthIn: 5, heightIn: 3 }));
+    const row = enclosureScheduleRows(doc).find((one) => one.name === "PS-1")!;
+    expect([row.description, row.partNumber]).toEqual(["ButterflyMX Intercom adapter, 24 VDC", "24 VDC Adapter"]);
+  });
+
   it("says plainly what it can't change", () => {
     const doc = sample();
     const gear = mdf(doc);
