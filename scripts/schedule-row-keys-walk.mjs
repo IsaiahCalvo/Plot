@@ -1,4 +1,5 @@
 // Excel's Ctrl+Minus (Delete rows) and Ctrl+Shift+Plus (Insert rows) on whole picked rows
+// (with whole rows copied, Ctrl+Shift+Plus is Insert Copied Cells: excelribbon.tips.net T010917)
 // (Microsoft, "Keyboard shortcuts in Excel"), in a table of his own and the BOM's Other Items;
 // with whole columns picked (Ctrl+Space) a custom table takes or adds columns.
 // The job needs custom table t1 with rows OE-1..OE-4 and a "Reader back plate" loose item:
@@ -38,6 +39,18 @@ await page.keyboard.press("Control+Shift+Equal"); await wait(600);
 const afterIns = await col0();
 check("Ctrl+Shift+Plus puts two blank rows above the pick", afterIns.slice(0, 6).join() === "OE-1,,,OE-2,OE-3,OE-4", afterIns);
 await page.keyboard.press("Control+z"); await wait(600);
+// Insert Copied Cells (Excel: with rows copied, Ctrl+Shift+Plus puts the copies in above the pick).
+await page.locator(`${G} tbody td[data-x="0"][data-y="0"]`).click();
+await page.keyboard.press("Shift+Space"); await wait(150);
+await page.keyboard.press("Control+c"); await wait(200);
+await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click();
+const copyMenu = await (async () => { await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click({ button: "right" }); await wait(300); const w = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim().replace(/\s+/g, " "))); await page.keyboard.press("Escape"); await wait(150); return w; })();
+await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click();
+await page.keyboard.press("Control+Shift+Equal"); await wait(700);
+const withCopy = await col0();
+check("with a row copied, Ctrl+Shift+Plus inserts the copy above the pick", withCopy.slice(0, 5).join() === "OE-1,OE-2,OE-1,OE-3,OE-4" && copyMenu.some((w) => w.startsWith("Insert the copied row above")), [withCopy, copyMenu]);
+await page.keyboard.press("Control+z"); await wait(700);
+check("one Ctrl+Z takes the copy out", (await col0()).slice(0, 4).join() === "OE-1,OE-2,OE-3,OE-4", await col0());
 // Whole columns (Ctrl+Space): Ctrl+Shift+Plus puts a column in to the left, Ctrl+Minus takes it out.
 const heads = () => page.locator(`${G} thead td[data-x]`).allInnerTexts().then((all) => all.map((t) => t.trim()).filter(Boolean));
 const headsBefore = await heads();

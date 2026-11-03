@@ -2899,6 +2899,20 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
   };
 }
 
+/** The rows copied whole in this grid (every column, real rows only), top to bottom; none when the copy is part of a row. */
+function copiedRows(state: Live): number[] {
+  const boxes = state.copied ?? [];
+  const cols = state.view.columns.length;
+  const last = state.view.customTable?.rows.length ?? 0;
+  if (boxes.length === 0 || !boxes.every((box) => box.x1 === 0 && box.x2 >= cols - 1)) return [];
+  const ys = new Set<number>();
+  for (const box of boxes) for (let y = box.y1; y <= box.y2; y += 1) {
+    const row = customRowIndex(state.ids[y] ?? "");
+    if (!state.hidden.has(y) && row !== null && row < last) ys.add(y);
+  }
+  return [...ys].sort((a, b) => a - b);
+}
+
 /** The picked rows that show (a filter's hidden rows stay), top to bottom, as grid indices. */
 function pickedRows(state: Live): number[] {
   const ys = new Set<number>();
@@ -2951,6 +2965,16 @@ function rowsByKey(state: Live, insert: boolean): void {
     if (insert) {
       const first = rows[0];
       if (first === undefined || first >= last) return;
+      // Whole rows copied (they wear the moving border): Excel's Insert Copied Cells puts them in above.
+      const copied = copiedRows(state);
+      if (copied.length > 0) {
+        const keys = state.view.customKeys ?? [];
+        const valuesOf = (y: number): readonly string[] => state.view.cells[state.view.ids.indexOf(state.ids[y] ?? "")] ?? [];
+        const cells = copied.flatMap((y, at) => keys.map((col, x) => ({ row: first + at, col, value: valuesOf(y)[x] ?? "" })).filter((cell) => cell.value !== ""));
+        state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, insertRows: { at: first, count: copied.length }, cells, what: `Insert ${copied.length === 1 ? "a copied row" : `${copied.length} copied rows`} in ${title}` }]);
+        dropCopied(state);
+        return;
+      }
       state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, insertRows: { at: first, count: rows.length }, what: `Put ${rows.length === 1 ? "a row" : `${rows.length} rows`} in ${title}` }]);
       return;
     }
@@ -2998,7 +3022,9 @@ function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
   const first = rows[0];
   const items: MenuLike[] = [];
   const count = Math.max(1, rows.length);
-  if (first !== undefined && first < last) items.push({ title: count === 1 ? "Put a row in above" : `Put ${count} rows in above`, shortcut: keyText("grid-insert-rows"), onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count }, what: `Put ${count === 1 ? "a row" : `${count} rows`} in ${title}` }) });
+  const copies = copiedRows(state).length;
+  if (first !== undefined && first < last && copies > 0) items.push({ title: copies === 1 ? "Insert the copied row above" : `Insert the ${copies} copied rows above`, shortcut: keyText("grid-insert-rows"), onclick: () => rowsByKey(state, true) });
+  else if (first !== undefined && first < last) items.push({ title: count === 1 ? "Put a row in above" : `Put ${count} rows in above`, shortcut: keyText("grid-insert-rows"), onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count }, what: `Put ${count === 1 ? "a row" : `${count} rows`} in ${title}` }) });
   if (real.length > 0) {
     const words = real.length === 1 ? "Take this row out" : `Take these ${real.length} rows out`;
     items.push({ title: words, shortcut: keyText("grid-delete-rows"), onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
