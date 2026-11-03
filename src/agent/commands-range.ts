@@ -2,12 +2,14 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { DeviceRangePatch } from "../document/range.ts";
 import { deviceCoverage, isWirelessLock } from "../document/range-resolve.ts";
 import { coverageGapsOn, coverageGapText } from "../document/range-checks.ts";
-import { isLayerHidden, isLayerLocked, LAYER_COVERAGE } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, LAYER_COVERAGE, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, type Args } from "./args.ts";
 import { findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
+import { cameraOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
+import { DORI_PURPOSES, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
 
 /**
  * Coverage and Layers from the command line (CLI-E2E): a wireless lock
@@ -66,7 +68,54 @@ function layerList(document: PlotDocument, sheet: Sheet) {
   }));
 }
 
+/** A camera's view, as the Device card's View section shows it. */
+function cameraView(document: PlotDocument, ref: string) {
+  const device = findDeviceRef(document, ref);
+  const optics = cameraOptics(document, device);
+  if (optics.kind === "none") throw new ArgsError(`${device.name} has no camera in its Typical.`);
+  if (optics.kind === "noLens") return { device: device.name, camera: optics.product, cone: null, note: "Plot has no lens figures for this camera yet." };
+  const sheet = device.placement.kind === "placed" ? allSheets(document).find((s) => s.id === (device.placement.kind === "placed" ? device.placement.sheetId : "")) : undefined;
+  const cone = sheet ? deviceViewCone(document, sheet, device) : null;
+  return {
+    device: device.name,
+    camera: optics.product,
+    headingDeg: device.view?.headingDeg ?? 0,
+    angleDeg: viewAngleDeg(optics.lens, device.view),
+    purpose: purposeOf(device.view?.purpose).label,
+    reachFt: cone ? Math.round(cone.reachM * 3.28084) : null,
+    ...(device.view?.reachFt !== undefined ? { stopAtFt: device.view.reachFt } : {}),
+    conesShown: sheet ? !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES) : false,
+  };
+}
+
 export const RANGE_COMMANDS: Command[] = [
+  {
+    name: "device view",
+    usage: "plot device view <job> <camera> [--heading 90] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
+    summary:
+      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view.",
+    run: (ctx, args) => {
+      const ref = arg(args, 1, "the camera, like C-1-01");
+      const patch: { -readonly [K in keyof DeviceViewPatch]: DeviceViewPatch[K] } = {};
+      if (num(args, "heading") !== undefined) patch.headingDeg = num(args, "heading")!;
+      if (num(args, "angle") !== undefined) patch.zoomDeg = num(args, "angle")!;
+      const purpose = flag(args, "purpose");
+      if (purpose !== undefined) {
+        if (!isViewPurpose(purpose.toLowerCase())) throw new ArgsError(`--purpose is one of ${DORI_PURPOSES.map((item) => item.id).join(", ")}.`);
+        patch.purpose = purpose.toLowerCase() as DeviceViewPatch["purpose"];
+      }
+      const reach = flag(args, "reach");
+      if (reach !== undefined) {
+        const feet = Number(reach.replace(/(ft|')\s*$/i, "").trim());
+        if (/^\s*none\s*$/i.test(reach)) patch.reachFt = null;
+        else if (!Number.isFinite(feet) || feet <= 0) throw new ArgsError("--reach takes feet, like 30, or none for the lens's reach.");
+        else patch.reachFt = feet;
+      }
+      if (Object.keys(patch).length === 0) return read(ctx, args, (doc) => cameraView(doc, ref));
+      const result = write(ctx, args, (doc) => [{ type: "setDeviceView", deviceId: findDeviceRef(doc, ref).id, view: patch }]);
+      return { ...result, ...cameraView(openJob(ctx.root, arg(args, 0, "the job")).document, ref) };
+    },
+  },
   {
     name: "device range",
     usage: "plot device range <job> <device> [--reach 200] [--angle 10] [--heading 90] [--kind circle|beam] [--aim <other radio>] [--reset]",

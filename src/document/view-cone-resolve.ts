@@ -5,7 +5,7 @@ import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical } from "./typicals.ts";
 import { lensForProduct, type CameraLens } from "./typical-gen/camera-lens.ts";
 import { resolveHeights } from "./typical-gen/heights.ts";
-import { viewCone, type ViewCone } from "./view-cone-geometry.ts";
+import { viewCone, type ConePoint, type ViewCone } from "./view-cone-geometry.ts";
 
 /**
  * A camera Device's cone, found the way he already works: Device -> its
@@ -103,5 +103,11 @@ export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): Vie
     heightM: optics.heightM,
     paperInPerWorldIn: sheetPlanScale(sheet),
     apex: { xIn: device.placement.xIn, yIn: device.placement.yIn },
+    walls: planWalls(sheet),
   });
+}
+
+/** The Walls drawn on the plan, as segments: a cone stops at them (Noor-Ul-Iman 6). */
+export function planWalls(sheet: Pick<Sheet, "shapes">): [ConePoint, ConePoint][] {
+  return sheet.shapes.flatMap((shape): [ConePoint, ConePoint][] => (shape.geom.kind === "wall" ? [[shape.geom.a, shape.geom.b]] : []));
 }

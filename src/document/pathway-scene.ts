@@ -1,6 +1,6 @@
 import { distance, type Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
-import { planScaleOf, polylineLengthIn, spacingOf, type Pathway } from "./pathways.ts";
+import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from "./pathways.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
@@ -210,7 +210,22 @@ export function pathwayScene(
   const glyphs = devices.flatMap((device) =>
     device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [device.placement] : [],
   );
-  return (sheet.pathways ?? [])
-    .filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))
-    .map((pathway) => pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image"));
+  const shown = (sheet.pathways ?? []).filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId));
+  const said: { to: string; end: Point }[] = [];
+  return shown.map((pathway) => {
+    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image");
+    if (pathway.kind !== "homeRun" || drawing.labels.length === 0) return drawing;
+    // Runs that come into one closet from different sides each said TO MDF, stacked on each other
+    // (Noor-Ul-Iman 4): one label per closet end, on the first run drawn.
+    const to = (pathway.toLabel ?? "").trim().toUpperCase();
+    const end = pathway.points[pathway.points.length - 1]!;
+    if (said.some((item) => item.to === to && distance(item.end, end) <= ONE_CLOSET_IN)) return { ...drawing, labels: [] };
+    // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
+    if (trunkOf(shown, pathway)) return { ...drawing, labels: [] };
+    said.push({ to, end });
+    return drawing;
+  });
 }
+
+/** Home-run ends this close together (paper inches) land at one closet: one TO label for them. */
+const ONE_CLOSET_IN = 2;

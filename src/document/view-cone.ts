@@ -32,6 +32,11 @@ export type DeviceView = {
   /** The View angle: the horizontal angle within the lens range. Absent means the widest. */
   readonly zoomDeg?: number;
   readonly purpose?: ViewPurpose;
+  /**
+   * Reach he typed, feet on the floor: the cone stops there even when the lens reaches farther
+   * (Noor-Ul-Iman 6: a CM42's Observe reach filled the building). Absent: the lens's reach.
+   */
+  readonly reachFt?: number;
 };
 
 export type DeviceViewPatch = {
@@ -39,6 +44,8 @@ export type DeviceViewPatch = {
   /** The View angle in degrees, between the lens's tele and wide ends; null goes back to the widest. */
   readonly zoomDeg?: number | null;
   readonly purpose?: ViewPurpose | null;
+  /** Typed reach in feet; null goes back to the lens's reach. */
+  readonly reachFt?: number | null;
 };
 
 export function isViewPurpose(value: unknown): value is ViewPurpose {
@@ -59,16 +66,17 @@ export function normalizeHeading(deg: number): number {
 export function parseDeviceView(value: unknown): DeviceView | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const raw = value as Record<string, unknown>;
-  const out: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose } = {};
+  const out: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose; reachFt?: number } = {};
   if (typeof raw.headingDeg === "number" && Number.isFinite(raw.headingDeg)) out.headingDeg = normalizeHeading(raw.headingDeg);
   if (typeof raw.zoomDeg === "number" && Number.isFinite(raw.zoomDeg) && raw.zoomDeg > 0 && raw.zoomDeg <= 360) out.zoomDeg = raw.zoomDeg;
   if (isViewPurpose(raw.purpose)) out.purpose = raw.purpose;
+  if (typeof raw.reachFt === "number" && Number.isFinite(raw.reachFt) && raw.reachFt > 0) out.reachFt = raw.reachFt;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** A view with a patch applied; a null clears that setting. Undefined when nothing is left. */
 export function patchDeviceView(view: DeviceView | undefined, patch: DeviceViewPatch): DeviceView | undefined {
-  const next: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose } = { ...(view ?? {}) };
+  const next: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose; reachFt?: number } = { ...(view ?? {}) };
   if (patch.headingDeg === null) delete next.headingDeg;
   else if (patch.headingDeg !== undefined) {
     if (!Number.isFinite(patch.headingDeg)) throw new Error("Type a heading in degrees");
@@ -83,6 +91,11 @@ export function patchDeviceView(view: DeviceView | undefined, patch: DeviceViewP
   else if (patch.purpose !== undefined) {
     if (!isViewPurpose(patch.purpose)) throw new Error("Pick Detect, Observe, Recognize or Identify");
     next.purpose = patch.purpose;
+  }
+  if (patch.reachFt === null) delete next.reachFt;
+  else if (patch.reachFt !== undefined) {
+    if (!(patch.reachFt > 0 && patch.reachFt <= 2000)) throw new Error("Type a reach in feet, more than 0");
+    next.reachFt = Math.round(patch.reachFt * 10) / 10;
   }
   return Object.keys(next).length > 0 ? next : undefined;
 }

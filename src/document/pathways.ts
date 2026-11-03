@@ -296,9 +296,44 @@ export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: Cabl
   const serving = (sheet.pathways ?? []).filter((pathway) => pathway.deviceIds.includes(device.id));
   if (serving.length === 0) return null;
   const route = serving.find((pathway) => pathway.kind === "homeRun") ?? serving[0]!;
-  const lengthFt = cableFeet(routeLengthIn(route.points, at), planScaleOf(sheet), SLACK_FT, rounding);
+  const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0), planScaleOf(sheet), SLACK_FT, rounding);
   const label = [...new Set(serving.map(pathwayLabel))].join(", ");
   return { pathwayId: route.id, sheetId: sheet.id, lengthFt, label };
+}
+
+/** How close (paper inches) a home run's last point must come to another home run to join it. */
+const JOIN_IN = 0.08;
+
+/**
+ * The home run a branch ends on, and how far along it the branch meets it: a run drawn to meet a trunk
+ * carries on along the trunk to its closet (Noor-Ul-Iman 5: C-1-08 came out 15 ft, its true run 64 ft).
+ * A run that ends at its own closet label, or meets nothing, is not a branch.
+ */
+export function trunkOf(pathways: readonly Pathway[], run: Pathway): { trunk: Pathway; alongIn: number } | null {
+  if (run.kind !== "homeRun" || run.points.length < 2) return null;
+  const end = run.points[run.points.length - 1]!;
+  let best: { trunk: Pathway; alongIn: number; distance: number } | null = null;
+  for (const other of pathways) {
+    if (other.id === run.id || other.kind !== "homeRun" || other.points.length < 2) continue;
+    const near = nearestOnPolyline(other.points, end);
+    // Meeting the trunk's own closet end is not a branch: both already end at the closet.
+    if (near.distance > JOIN_IN || polylineLengthIn(other.points) - near.alongIn <= JOIN_IN) continue;
+    if (!best || near.distance < best.distance) best = { trunk: other, alongIn: near.alongIn, distance: near.distance };
+  }
+  return best ? { trunk: best.trunk, alongIn: best.alongIn } : null;
+}
+
+/** Paper inches from where a branch meets its trunk on to the trunk's closet end, trunk after trunk. */
+export function trunkBeyondIn(pathways: readonly Pathway[], run: Pathway): number {
+  let total = 0;
+  const seen = new Set([run.id]);
+  let at = trunkOf(pathways, run);
+  while (at && !seen.has(at.trunk.id)) {
+    seen.add(at.trunk.id);
+    total += Math.max(0, polylineLengthIn(at.trunk.points) - at.alongIn);
+    at = trunkOf(pathways, at.trunk);
+  }
+  return total;
 }
 
 /** Every served Device's run across the Sheets, by Device id. */
