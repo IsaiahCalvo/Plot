@@ -244,3 +244,23 @@ describe("S36: a riser page gone from the front", () => {
     }
   });
 });
+
+describe("S36: an old job whose riser pages shifted before this fix", () => {
+  it("opens with each typed title on its own building, even when Plot's title words changed since", async () => {
+    let doc = act(newProjectDocument({ name: "Hazlet" }), drop("block-vk-cd43", 3), closet("MDF", "Beers Street"), closet("IDF 1", "Middle Road"));
+    const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C"));
+    const middle = riser().find((sheet) => /Middle Road/.test(sheet.titleBlock.drawingTitle ?? ""))!;
+    doc = act(doc, { type: "editTitleBlockField", sheetId: middle.id, edit: { field: "drawingTitle", value: "Riser, Middle Road (his)" } } as PlotAction);
+    // As an older Plot saved it: the backbone gone without a sync, and its own titles in other words.
+    const raw = JSON.parse(serializePlot(doc));
+    raw.riser.backbones = [];
+    for (const section of raw.sections) for (const sheet of section.sheets) if (sheet.generated?.recipe === "riser") sheet.generated.title = sheet.generated.title.replace(/^[^,]*Riser,/, "Old Words Riser,");
+    doc = parsePlot(JSON.stringify(raw));
+    const { riserLayout, riserPageIndex } = await import("../src/document/riser/riser-sheets.ts");
+    const pages = riserLayout(doc as never).pages;
+    const shows = (title: string) => { const sheet = riser().find((one) => one.titleBlock.drawingTitle === title)!; const page = pages[riserPageIndex(doc as never, sheet)]!; return page.kind === "building" ? page.building : "campus"; };
+    expect(shows("Riser, Middle Road (his)")).toBe("Middle Road");
+    expect(riser().every((sheet) => sheet.kind === "riser")).toBe(true);
+    expect(riser()).toHaveLength(pages.length);
+  });
+});

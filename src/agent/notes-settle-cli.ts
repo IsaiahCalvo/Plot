@@ -1,3 +1,4 @@
+import { fittedNotesHeightIn } from "../document/notes-fit.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { applyAction, type PlotDocument } from "../document/model.ts";
 import { chooseNotesCorner, markBusy, markHard, type Occupancy } from "../document/notes-spot.ts";
@@ -123,6 +124,12 @@ async function markPictureInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   if (!picture) return false;
   const view = viewportBoxInches(sheet);
   const p = underlay.placement;
+  // A photo (an aerial) is all plan, light roofs and roads too: its whole box is busy, so the list goes on blank paper
+  // (Varisco, shared.md S21-11/S36). A scanned floor plan is mostly white paper and reads pixel by pixel as before.
+  if (isPhoto(picture)) {
+    markBusy(grid, { xIn: view.x + Math.max(0, p.xIn), yIn: view.y + Math.max(0, p.yIn), widthIn: Math.min(view.w, p.xIn + p.widthIn) - Math.max(0, p.xIn), heightIn: Math.min(view.h, p.yIn + p.heightIn) - Math.max(0, p.yIn) }, 1);
+    return true;
+  }
   // The desk draws the picture at its opacity and reads it off the canvas; the tone filter is CSS it does not see.
   const opacity = underlayDisplayOf(underlay).opacity;
   const step = grid.cellIn / SUB;
@@ -155,8 +162,25 @@ async function markPictureInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   return true;
 }
 
+/** Most of a scanned plan is near-white paper; a photo has little of it. Sampled on a coarse grid. */
+function isPhoto(picture: { readonly width: number; readonly height: number; readonly rgb: ArrayLike<number> }): boolean {
+  let white = 0;
+  let seen = 0;
+  const stepX = Math.max(1, Math.floor(picture.width / 80));
+  const stepY = Math.max(1, Math.floor(picture.height / 80));
+  for (let y = 0; y < picture.height; y += stepY) {
+    for (let x = 0; x < picture.width; x += stepX) {
+      const i = (y * picture.width + x) * 3;
+      const luma = 0.299 * picture.rgb[i]! + 0.587 * picture.rgb[i + 1]! + 0.114 * picture.rgb[i + 2]!;
+      if (luma > 235) white += 1;
+      seen += 1;
+    }
+  }
+  return seen > 0 && white / seen < 0.35;
+}
+
 /** Where an untouched notes list goes on this Sheet, or undefined to leave it. */
-export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): Promise<{ xIn: number; yIn: number } | undefined> {
+export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): Promise<{ xIn: number; yIn: number; widthIn?: number; heightIn?: number } | undefined> {
   const frame = sheet.notes;
   if (!frame || frame.placed !== false) return undefined;
   if (isLayerHidden(sheet.layerStates, frame.layerId) || isLayerLocked(sheet.layerStates, frame.layerId)) return undefined;
@@ -171,8 +195,18 @@ export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): P
   }
   for (const { box, amount, hard } of viewObstacles(document, { ...sheet, notes: null })) if (hard) markHard(grid, box); else if (amount >= 1) markBusy(grid, box, amount);
   const { box, crowded } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
-  // No clear paper: the list stays where it stands, as the desk leaves it (sheet/notes-settle.ts).
-  if (crowded) return undefined;
+  if (crowded) {
+    // No corner at its width: a wider, shorter list may fit a blank strip above or below the plan (Varisco's aerial
+    // leaves 1 in of paper along its top, 14 in wide). Else it stays where it stands, as the desk leaves it.
+    for (const times of [1.5, 2, 2.5, 3, 4]) {
+      const widthIn = Math.min(view.w - 0.5, frame.widthIn * times);
+      if (widthIn <= frame.widthIn) break;
+      const heightIn = fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false });
+      const wide = chooseNotesCorner(grid, { widthIn, heightIn });
+      if (!wide.crowded) return { xIn: wide.box.xIn, yIn: wide.box.yIn, widthIn, heightIn };
+    }
+    return undefined;
+  }
   // Low on the sheet the list keeps its foot, high up its head, as the desk does.
   const low = view.y + view.h - (box.yIn + box.heightIn) < box.yIn - view.y;
   const next = { xIn: box.xIn, yIn: low ? box.yIn + box.heightIn - frame.heightIn : box.yIn };
@@ -184,7 +218,8 @@ export async function settleNotesForIssue(document: PlotDocument): Promise<PlotD
   let next = document;
   for (const sheet of allSheets(document)) {
     const spot = await headlessNotesSpot(next, sheet).catch(() => undefined);
-    if (spot) next = applyAction({ document: next, action: { type: "moveNotes", sheetId: sheet.id, ...spot, auto: true } });
+    if (spot?.widthIn !== undefined && spot.heightIn !== undefined) next = applyAction({ document: next, action: { type: "resizeNotes", sheetId: sheet.id, widthIn: spot.widthIn, heightIn: spot.heightIn, xIn: spot.xIn, yIn: spot.yIn } });
+    else if (spot) next = applyAction({ document: next, action: { type: "moveNotes", sheetId: sheet.id, xIn: spot.xIn, yIn: spot.yIn, auto: true } });
   }
   return next;
 }

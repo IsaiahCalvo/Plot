@@ -101,9 +101,19 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
 function byWhatTheyShowed<S extends SectionLike>(section: S, wants: readonly PageWant[]): S {
   const old = section.sheets.filter((sheet) => isRiserSheet(sheet) && sheet.generated?.recipe === "riser");
   const keyOf = new Map<Sheet, string>();
-  for (const want of wants) {
-    const hit = old.find((sheet) => !keyOf.has(sheet) && sheet.generated!.title === want.title);
-    if (hit) keyOf.set(hit, want.key);
+  // Its title as Plot wrote it, else (a title made by an older Plot: "Security Systems Riser, Beers Street School" where
+  // a paging-only job now says "Paging Riser, ...") the building it named (Hazlet, shared.md S36).
+  const shows = (title: string): string => title.replace(/^[^,]*\bRiser\b,?\s*/i, "").trim().toLowerCase();
+  const claimed = new Set<string>();
+  for (const same of [(a: string, b: string) => a === b, (a: string, b: string) => shows(a) === shows(b)]) {
+    for (const want of wants) {
+      if (claimed.has(want.key)) continue;
+      const hit = old.find((sheet) => !keyOf.has(sheet) && same(sheet.generated!.title, want.title));
+      if (hit) {
+        keyOf.set(hit, want.key);
+        claimed.add(want.key);
+      }
+    }
   }
   if (keyOf.size === 0) return section;
   const taken = new Set(keyOf.values());

@@ -4008,6 +4008,8 @@ export function parsePlot(text: string): PlotDocument {
   Object.assign(parsed, openSchedules(parsed, raw));
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });
+  // And its riser pages: a page whose place shifted under it (the campus page gone) shows its own building again (S36).
+  Object.assign(parsed, { sections: withRiserSheets(parsed) });
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =
