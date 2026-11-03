@@ -5,6 +5,7 @@ import { fedThrough, isWired, keyNumbers } from "./parts.ts";
 import { homePartIds } from "./home-part.ts";
 import { conduitCallout, heightDimension, homeRun, viewCaption } from "./annotate.ts";
 import { crashBar, drawTrim } from "./door-openings.ts";
+import { hasTrimArt, lockTrimArt, trimAboveIn } from "./door-lock-art.ts";
 import type { DoorContext, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -50,8 +51,10 @@ export function doorElevations(spec: TypicalSpec, ctx: DoorContext, aff: Record<
   for (const v of views) {
     if (!ctx.noCeiling) prims.push(...drawCeiling(v));
     const trim = v.face === "entry" ? ctx.trim?.entry ?? "lever" : ctx.trim?.exit ?? "none";
-    prims.push(...drawDoor(v, trim === "lever", lock ? aff[lock.id] : 42));
-    prims.push(...drawTrim(v, trim, lock ? aff[lock.id]! : 42));
+    // A lock with the maker's trim art draws it in place of Schneider's plain lever (Hazlet gap 20).
+    const art = hasTrimArt(lock) && lock!.face !== undefined && (lock!.face === "both" || lock!.face === v.face);
+    prims.push(...drawDoor(v, trim === "lever" && !art, lock ? aff[lock.id] : 42));
+    prims.push(...(art ? lockTrimArt(v, lock!, aff[lock!.id]!) : drawTrim(v, trim, lock ? aff[lock.id]! : 42)));
     prims.push(...drawViewParts(spec, v, aff, keys));
     prims.push(...viewCaption(v));
   }
@@ -153,7 +156,9 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
       const ly = py(v, v.ctx.heightIn + v.ctx.frameIn / 2);
       out.push({ t: "line", x1: x + s * BUBBLE_R, y1: ly, x2: lx - s * BUBBLE_R, y2: ly, w: WEIGHT.box, tag: "conduit" });
     }
-    if (keys.has(p.id)) out.push(...bubble(x, y, keys.get(p.id)!));
+    // A lock drawn with its trim keeps its number clear of the art, just over the trim's top.
+    const by = hasTrimArt(p) ? y - trimAboveIn(p, v) - BUBBLE_R - pt(1.5) : y;
+    if (keys.has(p.id)) out.push(...bubble(x, by, keys.get(p.id)!));
     else if (p.keyAs && keys.has(p.keyAs)) out.push(...bubble(x, y, keys.get(p.keyAs)!));
     if (p.dimension) out.push(...heightDimension(v, x, y, aff[p.id]!, p.elevation?.dim));
   }

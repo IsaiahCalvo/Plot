@@ -60,6 +60,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7",
   "block-db": "lib-alarm-i8",
+  // Off-grid camera pole (Camden gap 1): the Gridless Sentry 2.
+  "block-sol": "lib-misc-m11",
 };
 
 let builtin: TypicalsLibrary | null = null;

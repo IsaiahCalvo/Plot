@@ -1,6 +1,7 @@
 import { floorsApart } from "../floor-label.ts";
 import { closetPlanOf } from "../closets.ts";
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
+import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
 import { closetsOf, equipmentOf, type Closet } from "../links/types.ts";
 import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
@@ -297,4 +298,28 @@ export function estimatedRouteFeet(host: Host, device: Device, landing: Closet |
 /** Every plan Sheet's floor, so the roof counts one floor over the job's top floor (bughunt 23). */
 function jobFloors(host: { readonly sections: readonly { readonly sheets: readonly Sheet[] }[] }): number[] {
   return host.sections.flatMap((section) => section.sheets.map((sheet) => sheet.buildingFloor));
+}
+
+/**
+ * A cable whose home is a Device out on the plan (homeDeviceOf, Camden gap 6): a home run drawn to that
+ * Device's tag ("--to SOL-1-01") measures along the run; else square across the plan from Device to
+ * Device, plus the rise between their mount heights, as an estimate. Null when the two are on different
+ * Sheets or the plan has no scale.
+ */
+export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteFeet | null {
+  const at = device.placement;
+  const there = home.placement;
+  if (at.kind !== "placed" || there.kind !== "placed" || at.sheetId !== there.sheetId) return null;
+  const sheet = sheetById(host, at.sheetId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  if (!sheet || !scale) return null;
+  const tag = squash(home.name);
+  const drawn = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && squash(item.toLabel ?? "") === tag && item.deviceIds.includes(device.id));
+  if (drawn) return { feet: total(host, routeLengthIn(drawn.points, { xIn: at.xIn, yIn: at.yIn }) / scale / 12), pathway: `Home run to ${home.name}`, estimated: false };
+  const center = (p: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Point => ({ xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 });
+  const across = square(center(at), center(there)) / scale / 12;
+  const a = parseHeightIn(deviceField(device, "mountHeight"));
+  const b = parseHeightIn(deviceField(home, "mountHeight"));
+  const rise = a !== null && b !== null ? Math.abs(a - b) / 12 : 0;
+  return { feet: estimateFeet(across + rise), pathway: `Estimate: to ${home.name}`, estimated: true };
 }

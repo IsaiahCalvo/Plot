@@ -478,6 +478,8 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cy63", "CY63-E", "lib-camera-vk-r6"],
   ["block-vk-cp63", "CP63-E", "lib-camera-vk-s2"],
   ["block-vk-cf83", "CF83-E", "lib-camera-vk-p1"],
+  // Remote LTE camera on Verkada's solar pole kit (Cape May gap 4).
+  ["block-vk-cr63", "CR63-E", "lib-camera-q9"],
 ];
 
 /** The i-PRO camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts IPRO_CAMERA_BLOCKS). */
@@ -528,6 +530,7 @@ export function defaultStencil(): Stencil {
       // monitor, on a data drop (its one Gigabit port).
       defaultCategory({ id: "desk-stations", name: "Desk stations", ip: false, seriesIds: ["series-ds"] }),
       defaultCategory({ id: "viewing-stations", name: "Viewing stations", ip: true, seriesIds: ["series-vs"] }),
+      defaultCategory({ id: "solar", name: "Solar power", ip: true, seriesIds: ["series-sol"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -577,6 +580,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-db", "DB"),
       defaultSeries("series-ds", "DS"),
       defaultSeries("series-vs", "VS"),
+      defaultSeries("series-sol", "SOL"),
     ],
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
@@ -638,6 +642,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-db", name: "DB", categoryId: "intrusion", seriesId: "series-db", figure: "button" }),
       defaultBlock({ id: "block-ds", name: "DS", categoryId: "desk-stations", seriesId: "series-ds", figure: "deskStation" }),
       defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
+      // A solar power and LTE unit on a camera pole (Gridless Sentry 2, M11): the pole's cameras home to its PoE ports (Camden gaps 1, 6).
+      defaultBlock({ id: "block-sol", name: "SOL", categoryId: "solar", seriesId: "series-sol", figure: "equipment" }),
     ],
   };
 }
@@ -1284,6 +1290,7 @@ function withParsedFields(value: unknown): { fields?: DeviceFields } {
 /** Built-in Blocks added after jobs were made, with the default Typical a new job gives them (block-defaults.ts). */
 const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-do": "lib-net-j1",
+  "block-sol": "lib-misc-m11",
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8",
 };

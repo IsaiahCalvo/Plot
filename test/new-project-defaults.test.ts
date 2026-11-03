@@ -47,7 +47,7 @@ describe("a new Project", () => {
       "Verkada CD43-E": "lib-camera-vk-n16", "Verkada CD52-E": "lib-camera-vk-n20", "Verkada CD53-E": "lib-camera-vk-n19", "Verkada CD63-E": "lib-camera-vk-n18",
       "Verkada CM41-E": "lib-camera-vk-n23", "Verkada CB62-E": "lib-camera-vk-q5", "Verkada CH52-E": "lib-camera-vk-r12",
       "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
-      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", IC: "lib-door-a9", WAP: "lib-net-w1",
+      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", "Verkada CR63-E": "lib-camera-q9", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
       LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6", ATS: "lib-lens-x8",
       PA: "lib-av-v17", SPK: "lib-av-v11",
@@ -62,6 +62,8 @@ describe("a new Project", () => {
       "i-PRO WV-S15500-V3LN": "lib-camera-ip-q2", "i-PRO WV-S22500-F3L": "lib-camera-ip-n17", "i-PRO WV-S22500-V3L": "lib-camera-ip-n8",
       "i-PRO WV-S25500-V3LN": "lib-camera-ip-n9", "i-PRO WV-S35402-F2L": "lib-camera-ip-n10", "i-PRO WV-S4176A": "lib-camera-ip-p3",
       "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
+      // The off-grid camera pole's solar and LTE unit (Camden gap 1).
+      SOL: "lib-misc-m11",
     });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.

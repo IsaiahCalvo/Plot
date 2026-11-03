@@ -165,3 +165,13 @@ describe("cover picture (Calvary gap 15)", () => {
     expect((await ok("front", "cover-picture", JOB, "--remove")).label).toBe("Remove cover picture");
   });
 });
+
+describe("wireless lock trim (Hazlet gap 20)", () => {
+  it("draws the AD-400's outside and inside trim from Schlage's drawing on the door elevations", async () => {
+    const { generateTypical } = await import("../src/document/typical-gen/index.ts");
+    const { DOOR_WIRELESS_C1 } = await import("../src/document/typical-gen/presets/door-wireless-c1.ts");
+    const out = generateTypical(DOOR_WIRELESS_C1) as unknown as { drawing: { prims: { tag?: string }[] } };
+    const trim = out.drawing.prims.filter((prim) => prim.tag === "trim");
+    expect(trim.length).toBeGreaterThanOrEqual(2);
+  });
+});

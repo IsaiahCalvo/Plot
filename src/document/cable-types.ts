@@ -103,6 +103,9 @@ const EDC_CABLES: readonly Seed[] = [
   ["S2", "22AWG – 4C", "LENS Lockdown Station (Contact and LED)", "", ""],
   ["S3", "22AWG – 6C", "LENS Button Box, Status Station", "", ""],
   ["S4", "24AWG – 25P (CAT 3)", "LENS-2 Board to Punch Block (Factory)", "", ""],
+  // Solar DC (Camden gap 1): a panel or two-panel adapter down the pole to the battery unit, MC4 at both ends.
+  // No part here: Gridless sells it as the GSX-024 extender pair, keyed on M11.
+  ["SL", "PV Wire – 2C, MC4 Ends", "Solar DC (Panel to Battery Unit)", "", "", "Outdoor, Sunlight Resistant"],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
