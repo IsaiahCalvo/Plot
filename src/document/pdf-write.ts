@@ -553,21 +553,12 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
   const view = new DataView(ihdr.buffer, ihdr.byteOffset, ihdr.byteLength);
   const width = view.getUint32(0);
   const height = view.getUint32(4);
-  const bitDepth = ihdr[8]!;
-  const colorType = ihdr[9]!;
+  const bitDepth = ihdr[8];
+  const colorType = ihdr[9];
   const interlace = ihdr[12];
-  // Every PNG a plan comes as: gray (0), RGB (2), palette (3), gray with alpha (4), RGBA (6), at any bit depth the
-  // standard allows, plain or interlaced (Specialty Steel gap 6: a grayscale or palette plan printed as a blue box).
-  const channels = ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 } as Record<number, number>)[colorType];
-  const depths: Record<number, readonly number[]> = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
-  if (!channels || !depths[colorType]!.includes(bitDepth) || (interlace !== 0 && interlace !== 1) || width <= 0 || height <= 0) {
+  if (bitDepth !== 8 || interlace !== 0 || (colorType !== 2 && colorType !== 6)) {
     return null;
   }
-  const palette = chunks.find((chunk) => chunk.type === "PLTE")?.data;
-  if (colorType === 3 && !palette) {
-    return null;
-  }
-  const alphaOf = chunks.find((chunk) => chunk.type === "tRNS")?.data;
   const compressed = concat(chunks.filter((chunk) => chunk.type === "IDAT").map((chunk) => chunk.data));
   let inflated: Uint8Array;
   try {
@@ -575,80 +566,45 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
   } catch {
     return null;
   }
-  const bitsPerPixel = channels * bitDepth;
-  const bpp = Math.max(1, bitsPerPixel >> 3);
-  const rgb = new Uint8Array(width * height * 3);
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  if (inflated.length < (stride + 1) * height) {
+    return null;
+  }
+  const recon = new Uint8Array(stride * height);
   let src = 0;
-  // Adam7 passes: start x, start y, step x, step y. A plain PNG is one pass over every pixel.
-  const passes = interlace === 1
-    ? [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]]
-    : [[0, 0, 1, 1]];
-  const max = (1 << bitDepth) - 1;
-  for (const [x0, y0, dx, dy] of passes) {
-    const cols = Math.ceil((width - x0!) / dx!);
-    const rows = Math.ceil((height - y0!) / dy!);
-    if (cols <= 0 || rows <= 0) continue;
-    const stride = Math.ceil((cols * bitsPerPixel) / 8);
-    if (inflated.length < src + (stride + 1) * rows) {
+  for (let y = 0; y < height; y += 1) {
+    const filter = inflated[src] ?? 0;
+    src += 1;
+    if (filter > 4) {
       return null;
     }
-    let prev = new Uint8Array(stride);
-    for (let r = 0; r < rows; r += 1) {
-      const filter = inflated[src] ?? 0;
-      src += 1;
-      if (filter > 4) {
-        return null;
+    const row = y * stride;
+    const prev = row - stride;
+    for (let i = 0; i < stride; i += 1) {
+      const filt = inflated[src + i] ?? 0;
+      const a = i >= bpp ? recon[row + i - bpp]! : 0;
+      const b = y > 0 ? recon[prev + i]! : 0;
+      const c = y > 0 && i >= bpp ? recon[prev + i - bpp]! : 0;
+      let value = filt;
+      if (filter === 1) {
+        value = (filt + a) & 255;
+      } else if (filter === 2) {
+        value = (filt + b) & 255;
+      } else if (filter === 3) {
+        value = (filt + Math.floor((a + b) / 2)) & 255;
+      } else if (filter === 4) {
+        value = (filt + paethPredictor(a, b, c)) & 255;
       }
-      const line = new Uint8Array(stride);
-      for (let i = 0; i < stride; i += 1) {
-        const filt = inflated[src + i] ?? 0;
-        const a = i >= bpp ? line[i - bpp]! : 0;
-        const b = prev[i]!;
-        const c = i >= bpp ? prev[i - bpp]! : 0;
-        line[i] = filter === 1 ? (filt + a) & 255 : filter === 2 ? (filt + b) & 255 : filter === 3 ? (filt + ((a + b) >> 1)) & 255 : filter === 4 ? (filt + paethPredictor(a, b, c)) & 255 : filt;
-      }
-      src += stride;
-      prev = line;
-      // One sample, scaled to 0..255 (16-bit keeps its high byte; 1, 2 and 4-bit gray stretch to full range).
-      const sample = (col: number, ch: number): number => {
-        if (bitDepth === 8) return line[col * channels + ch]!;
-        if (bitDepth === 16) return line[(col * channels + ch) * 2]!;
-        const bit = (col * channels + ch) * bitDepth;
-        const raw = (line[bit >> 3]! >> (8 - bitDepth - (bit & 7))) & max;
-        return colorType === 3 ? raw : Math.round((raw * 255) / max);
-      };
-      for (let col = 0; col < cols; col += 1) {
-        let red: number;
-        let green: number;
-        let blue: number;
-        let alpha = 255;
-        if (colorType === 3) {
-          const index = sample(col, 0);
-          red = palette![index * 3] ?? 0;
-          green = palette![index * 3 + 1] ?? 0;
-          blue = palette![index * 3 + 2] ?? 0;
-          alpha = alphaOf && index < alphaOf.length ? alphaOf[index]! : 255;
-        } else if (colorType === 0 || colorType === 4) {
-          red = green = blue = sample(col, 0);
-          if (colorType === 4) alpha = sample(col, 1);
-        } else {
-          red = sample(col, 0);
-          green = sample(col, 1);
-          blue = sample(col, 2);
-        }
-        // A see-through pixel of a gray or palette plan prints as paper, not as its hidden color. RGBA keeps
-        // its color as before.
-        if (alpha < 255) {
-          red = Math.round((red * alpha + 255 * (255 - alpha)) / 255);
-          green = Math.round((green * alpha + 255 * (255 - alpha)) / 255);
-          blue = Math.round((blue * alpha + 255 * (255 - alpha)) / 255);
-        }
-        const at = ((y0! + r * dy!) * width + x0! + col * dx!) * 3;
-        rgb[at] = red;
-        rgb[at + 1] = green;
-        rgb[at + 2] = blue;
-      }
+      recon[row + i] = value;
     }
+    src += stride;
+  }
+  const rgb = new Uint8Array(width * height * 3);
+  for (let i = 0; i < width * height; i += 1) {
+    rgb[i * 3] = recon[i * bpp]!;
+    rgb[i * 3 + 1] = recon[i * bpp + 1]!;
+    rgb[i * 3 + 2] = recon[i * bpp + 2]!;
   }
   return { width, height, rgb };
 }
