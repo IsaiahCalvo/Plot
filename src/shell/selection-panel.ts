@@ -307,6 +307,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   const deviceRows = `
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
     ${row("Block", blockValue)}
+    ${row("Old tag", input({ edit: "device-old-tag", value: deviceField(device, "oldTag"), label: "Old tag", placeholder: "Its tag on the old drawings", data: who }))}
     ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
     ${row("Status", canEdit()
       ? selectBox(`data-pp-status ${who}`, DEVICE_STATUSES.map((status) => ({ value: status, label: STATUS_WORDS[status], on: statusOf(device) === status })), "Status")
@@ -1047,6 +1048,9 @@ function actionFor(field: PanelField): Edit | string | null {
     case "range-angle":
     case "range-heading":
       return field instanceof HTMLInputElement ? rangeFieldAction(field) : null;
+    case "device-old-tag":
+      // The tag on the drawings he rebuilt from (Davion gap 21): kept for Find, printed nowhere.
+      return { action: { type: "editScheduleField", deviceId, field: "oldTag", value: field.value.trim() }, done: field.value.trim() ? "Old tag saved" : "Old tag cleared" };
     case "device-location":
       return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":

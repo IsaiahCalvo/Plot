@@ -83,7 +83,7 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
   return hit ? typicalCode(hit) : text;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none, --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
 function addOneSteps(root: string, args: Args): Step[] {
