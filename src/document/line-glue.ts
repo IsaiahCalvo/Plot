@@ -1,60 +1,120 @@
 import type { Point } from "./geom.ts";
 import type { Sheet } from "./sheet.ts";
-import type { LineGeom, LineGlue, Shape } from "./shapes.ts";
+import type { ArrowGeom, LineGeom, LineGlue, Shape } from "./shapes.ts";
 
 /**
- * Lines glued to Text boxes: the system diagram's link from a product box to
- * the network bar. Move the box and the glued end follows it. Move the line
- * itself and that end lets go, as it would in Visio. A box that is gone lets
- * go of the end and leaves it where it was.
+ * Lines and arrows glued to boxes, as Visio's connectors are ("Add
+ * connectors between shapes in Visio": a connector glued to a shape stays
+ * glued when the shape moves). Drop a line's end on a Text box or a Rectangle
+ * on a riser, wall layout, Typical or detail page and that end glues there;
+ * move the box and the end follows it. Drag the end itself, or the whole
+ * line, and that end lets go where he put it, and glues again if it lands on
+ * a box. A box that is gone lets go of the end and leaves it where it was.
+ * Floor plans keep AutoCAD's rule: nothing glues on its own there.
+ *
+ * Glue to a riser closet's box (`riser/...`) is kept here and moved by
+ * recipes/anchors.ts, which knows where the closets draw.
  */
+
+type Glued = LineGeom | ArrowGeom;
+
+/** How far outside a box an end may land and still glue: Visio glues once the end is on the shape's outline. */
+export const GLUE_REACH_IN = 0.04;
 
 function same(a: Point, b: Point): boolean {
   return Math.abs(a.xIn - b.xIn) < 1e-9 && Math.abs(a.yIn - b.yIn) < 1e-9;
 }
 
-function boxOrigin(sheet: Sheet, shapeId: string): Point | null {
-  const shape = sheet.shapes.find((item) => item.id === shapeId);
-  return shape?.geom.kind === "text" ? shape.geom.origin : null;
+/** Pages drawn the Visio way, where a dropped end glues: risers, Typicals, details and wall layouts. */
+export function gluesOn(sheet: Pick<Sheet, "kind">): boolean {
+  return sheet.kind === "riser" || sheet.kind === "typical" || sheet.kind === "detail";
 }
 
-/** The glue for a point on a Text box, measured from the box's corner. */
+/** A box a line end can glue to: its top-left corner and size. */
+export function glueBox(shape: Shape): { x: number; y: number; w: number; h: number } | null {
+  const g = shape.geom;
+  if (g.kind === "text") return { x: g.origin.xIn, y: g.origin.yIn, w: g.widthIn, h: g.heightIn };
+  if (g.kind === "rectangle") {
+    const x = Math.min(g.a.xIn, g.b.xIn);
+    const y = Math.min(g.a.yIn, g.b.yIn);
+    return { x, y, w: Math.abs(g.a.xIn - g.b.xIn), h: Math.abs(g.a.yIn - g.b.yIn) };
+  }
+  return null;
+}
+
+/** Glue held by another part of Plot (a riser closet's box): line-glue.ts keeps it as it is. */
+export function heldElsewhere(glue: LineGlue | undefined): boolean {
+  return !!glue && glue.shapeId.startsWith("riser/");
+}
+
+/** The glue for a point on a Text box or Rectangle, measured from the box's corner. */
 export function glueTo(box: Shape, point: Point): LineGlue | undefined {
-  if (box.geom.kind !== "text") return undefined;
-  return { shapeId: box.id, dxIn: point.xIn - box.geom.origin.xIn, dyIn: point.yIn - box.geom.origin.yIn };
+  const at = glueBox(box);
+  if (!at) return undefined;
+  return { shapeId: box.id, dxIn: point.xIn - at.x, dyIn: point.yIn - at.y };
 }
 
-function endAfter(sheet: Sheet, glue: LineGlue | undefined, point: Point, movedSelf: boolean): { point: Point; glue?: LineGlue } {
-  if (!glue) return { point };
-  const origin = boxOrigin(sheet, glue.shapeId);
-  if (!origin) return { point };
-  const at = { xIn: origin.xIn + glue.dxIn, yIn: origin.yIn + glue.dyIn };
-  // He moved the line, not the box: the end lets go where he put it.
-  if (movedSelf && !same(at, point)) return { point };
-  return { point: at, glue };
+/** The top box under `point` (on it, or on its outline), not the line itself. */
+function boxUnder(sheet: Sheet, point: Point, selfId: string | null): Shape | null {
+  for (let at = sheet.shapes.length - 1; at >= 0; at -= 1) {
+    const shape = sheet.shapes[at]!;
+    if (shape.id === selfId) continue;
+    const box = glueBox(shape);
+    if (!box) continue;
+    const r = GLUE_REACH_IN;
+    if (point.xIn >= box.x - r && point.xIn <= box.x + box.w + r && point.yIn >= box.y - r && point.yIn <= box.y + box.h + r) return shape;
+  }
+  return null;
 }
 
-export function regluedLine(geom: LineGeom, before: LineGeom | null, sheet: Sheet): LineGeom {
-  if (!geom.aGlue && !geom.bGlue) return geom;
-  // A new line (a Copy) that does not sit on its box lets go too, so a pasted copy stays where it lands.
-  const movedSelf = before === null || !same(before.a, geom.a) || !same(before.b, geom.b);
-  const a = endAfter(sheet, geom.aGlue, geom.a, movedSelf);
-  const b = endAfter(sheet, geom.bGlue, geom.b, movedSelf);
+function endAfter(sheet: Sheet, glue: LineGlue | undefined, point: Point, endMoved: boolean, selfId: string | null): { point: Point; glue?: LineGlue } {
+  if (heldElsewhere(glue)) return { point, glue };
+  if (glue) {
+    const owner = sheet.shapes.find((item) => item.id === glue.shapeId);
+    const box = owner ? glueBox(owner) : null;
+    if (box) {
+      const at = { xIn: box.x + glue.dxIn, yIn: box.y + glue.dyIn };
+      // He moved this end, not the box: it lets go where he put it (and may glue again below).
+      if (!(endMoved && !same(at, point))) return { point: at, glue };
+    } else if (!endMoved) return { point };
+  }
+  if (!endMoved || !gluesOn(sheet)) return { point };
+  const under = boxUnder(sheet, point, selfId);
+  const fresh = under ? glueTo(under, point) : undefined;
+  return fresh ? { point, glue: fresh } : { point };
+}
+
+export function regluedLine<G extends Glued>(geom: G, before: G | null, sheet: Sheet, selfId: string | null = null): G {
+  // An end moved in this step: a new line (a Copy), or he dragged that end or the whole line.
+  const aMoved = before === null || !same(before.a, geom.a);
+  const bMoved = before === null || !same(before.b, geom.b);
+  if (!geom.aGlue && !geom.bGlue && ((!aMoved && !bMoved) || !gluesOn(sheet))) return geom;
+  const a = endAfter(sheet, geom.aGlue, geom.a, aMoved, selfId);
+  const b = endAfter(sheet, geom.bGlue, geom.b, bMoved, selfId);
   if (same(a.point, geom.a) && same(b.point, geom.b) && a.glue === geom.aGlue && b.glue === geom.bGlue) return geom;
   const { aGlue: _a, bGlue: _b, ...rest } = geom;
   // A bend is dropped when an end moves, so the line stays straight between its ends.
   const moved = !same(a.point, geom.a) || !same(b.point, geom.b);
-  return { ...rest, a: a.point, b: b.point, mid: moved ? null : geom.mid, ...(a.glue ? { aGlue: a.glue } : {}), ...(b.glue ? { bGlue: b.glue } : {}) };
+  return { ...rest, a: a.point, b: b.point, mid: moved ? null : geom.mid, ...(a.glue ? { aGlue: a.glue } : {}), ...(b.glue ? { bGlue: b.glue } : {}) } as G;
 }
 
-/** Every glued line on a Sheet brought back onto its boxes. Same Sheet when nothing changed. */
-export function regluedSheet(sheet: Sheet, before: Sheet | null): Sheet {
-  if (!sheet.shapes.some((shape) => shape.geom.kind === "line" && (shape.geom.aGlue || shape.geom.bGlue))) return sheet;
+function isGlued(geom: Shape["geom"]): geom is Glued {
+  return geom.kind === "line" || geom.kind === "arrow";
+}
+
+/** Every glued line on a Sheet brought back onto its boxes, and each moved end glued where it lands. Same Sheet when nothing changed. */
+export function regluedSheet(sheet: Sheet, before: Sheet | null, followOnly = false): Sheet {
+  const visio = gluesOn(sheet);
+  if (!sheet.shapes.some((shape) => isGlued(shape.geom) && (shape.geom.aGlue || shape.geom.bGlue || visio))) return sheet;
   let changed = false;
   const shapes = sheet.shapes.map((shape): Shape => {
-    if (shape.geom.kind !== "line") return shape;
-    const prior = before?.shapes.find((item) => item.id === shape.id)?.geom;
-    const next = regluedLine(shape.geom, prior?.kind === "line" ? prior : null, sheet);
+    if (!isGlued(shape.geom)) return shape;
+    const prior = before?.shapes.find((item) => item.id === shape.id);
+    const was = prior && prior.geom.kind === shape.geom.kind ? (prior.geom as Glued) : null;
+    // Untouched and loose: nothing to do (the common case on a page of many lines).
+    if (was === shape.geom && !shape.geom.aGlue && !shape.geom.bGlue) return shape;
+    // Follow only: ends glued to a box come back onto it; nothing lets go or glues anew.
+    const next = regluedLine(shape.geom, followOnly ? shape.geom : was, sheet, shape.id);
     if (next === shape.geom) return shape;
     changed = true;
     return { ...shape, geom: next };
@@ -64,8 +124,12 @@ export function regluedSheet(sheet: Sheet, before: Sheet | null): Sheet {
 
 type Doc = { readonly sections: readonly { readonly sheets: readonly Sheet[] }[] };
 
-/** The whole Project after any edit. */
-export function reglueLines<D extends Doc>(before: D, after: D): D {
+/**
+ * The whole Project after any edit. `followOnly` is the pass after closets and Typicals carry
+ * shapes along (recipes/anchors.ts): glued ends follow the boxes that moved, and a line the
+ * anchors carried never glues to whatever it now lies over.
+ */
+export function reglueLines<D extends Doc>(before: D, after: D, followOnly = false): D {
   if (before === after) return after;
   const prior = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
   let changed = false;
@@ -74,7 +138,7 @@ export function reglueLines<D extends Doc>(before: D, after: D): D {
     const sheets = section.sheets.map((sheet) => {
       const was = prior.get(sheet.id) ?? null;
       if (was === sheet) return sheet;
-      const next = regluedSheet(sheet, was);
+      const next = regluedSheet(sheet, was, followOnly);
       touched ||= next !== sheet;
       return next;
     });

@@ -3,7 +3,7 @@ import { copyPlacedDevicesToSheet, deviceField, emptyDevicePatch, withDeviceFiel
 import { drawingNumber, emptyRevisionRow } from "./sheet.ts";
 import type { DimensionLink } from "./dimension.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
-import type { LineGeom, LineGlue, Shape } from "./shapes.ts";
+import type { ArrowGeom, LineGeom, LineGlue, Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
 function newId(): string {
@@ -55,16 +55,16 @@ function cloneShapes(shapes: readonly Shape[]): Shape[] {
     return shapeId ? { ...link, shapeId } : null;
   };
   // A line glued to a box is glued to that box's copy.
-  const reglue = (geom: LineGeom): LineGeom => {
+  const reglue = <G extends LineGeom | ArrowGeom>(geom: G): G => {
     const { aGlue, bGlue, ...rest } = geom;
     const move = (glue: LineGlue | undefined) => (glue && ids.has(glue.shapeId) ? { ...glue, shapeId: ids.get(glue.shapeId)! } : undefined);
     const a = move(aGlue);
     const b = move(bGlue);
-    return { ...rest, ...(a ? { aGlue: a } : {}), ...(b ? { bGlue: b } : {}) };
+    return { ...rest, ...(a ? { aGlue: a } : {}), ...(b ? { bGlue: b } : {}) } as G;
   };
   return shapes.map((shape) => {
     const copy = cloneValue(shape);
-    const geom = copy.geom.kind === "dimension" ? { ...copy.geom, aLink: relink(copy.geom.aLink), bLink: relink(copy.geom.bLink) } : copy.geom.kind === "line" ? reglue(copy.geom) : copy.geom;
+    const geom = copy.geom.kind === "dimension" ? { ...copy.geom, aLink: relink(copy.geom.aLink), bLink: relink(copy.geom.bLink) } : copy.geom.kind === "line" || copy.geom.kind === "arrow" ? reglue(copy.geom) : copy.geom;
     return { ...copy, geom, id: ids.get(shape.id)! };
   });
 }

@@ -66,7 +66,12 @@ export function isHeadStyle(value: unknown): value is HeadStyle {
 export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
 export type ArcConstruction = "3point" | "cse";
 
-/** A line end glued to a Text box: where it sits from the box's top-left corner, so it follows when the box moves (line-glue.ts). */
+/**
+ * A line or arrow end glued to a box: where it sits from the box's top-left
+ * corner, so it follows when the box moves (line-glue.ts). `shapeId` is a Text
+ * box or Rectangle on the Sheet, or a riser closet's anchor key
+ * (`riser/<closet key>`, recipes/anchors.ts).
+ */
 export type LineGlue = { readonly shapeId: string; readonly dxIn: number; readonly dyIn: number };
 
 export type LineGeom = {
@@ -84,6 +89,8 @@ export type ArrowGeom = {
   readonly b: Point;
   readonly mid: Point | null;
   readonly heads: Arrowheads;
+  readonly aGlue?: LineGlue;
+  readonly bGlue?: LineGlue;
 };
 
 /**
@@ -1527,7 +1534,7 @@ function parseGeom(value: unknown): ShapeGeom {
     const b = requirePoint(value.b, "Shape end");
     const mid = value.mid == null ? null : requirePoint(value.mid, "Shape bend");
     if (value.kind === "arrow") {
-      return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads) };
+      return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads), ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
     }
     return { kind: "line", a, b, mid, ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
   }
