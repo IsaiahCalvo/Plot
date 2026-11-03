@@ -48,6 +48,12 @@ export function ampCloset(host: WallFieldHost, closets: readonly Closet[], amp: 
  * drew every AMP as a TPU60B while its Typical and the zones check said
  * NQ-A4060-G2).
  */
+/**
+ * Most AC current each amplifier takes, amps: Bogen spec sheets 740-00153C (NQ-A G2: 4, 6, 12 A) and TPU600-G2
+ * (100-240 VAC, 6.0 A). Watchung gap 10: the wall layouts read 0.00 A for every NQ-A4060-G2.
+ */
+const AMP_AC_A: Readonly<Record<string, number>> = { "NQ-A4060-G2": 4, "NQ-A4120-G2": 6, "NQ-A4300-G2": 12, "TPU600-G2": 6 };
+
 export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   const product = ampProduct(amp, host);
   if (!product) return PAGING_AMP;
@@ -55,12 +61,13 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   // end was drawn as an NQ-A4060-G2 cabinet).
   const part = host ? ampPartOf(host, amp) : undefined;
   const size = part?.size ? { h: part.size.h, w: part.size.w, d: part.size.d ?? 0 } : PAGING_AMP.size;
-  const base = { ...PAGING_AMP, id: product.model, label: part?.label ?? PAGING_AMP.label, maker: product.maker, description: product.description, partNumber: product.model, size };
+  const acA = AMP_AC_A[product.model];
+  const base = { ...PAGING_AMP, ...(acA !== undefined ? { amps: acA } : {}), id: product.model, label: part?.label ?? PAGING_AMP.label, maker: product.maker, description: product.description, partNumber: product.model, size };
   // A Nyquist rack amplifier hangs in V18's 10U cabinet; an NQ-GA PoE amplifier mounts on its own (Kent Place gap 7).
   if (!/^NQ-A\d/i.test(product.model)) return base;
   const { w, h, d } = NQ_RACK.size;
   const { amps: _legacyAmps, ...rest } = base;
-  return { ...rest, id: `NQ-CAB-${product.model}`, label: "Amplifier Cabinet", description: `${product.description}, in a 10U Wall Cabinet`, size: { h, w, d: d ?? 0 }, power: "Per model" };
+  return { ...rest, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), id: `NQ-CAB-${product.model}`, label: "Amplifier Cabinet", description: `${product.description}, in a 10U Wall Cabinet`, size: { h, w, d: d ?? 0 } };
 }
 
 /**

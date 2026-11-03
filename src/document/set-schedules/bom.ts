@@ -3,7 +3,8 @@ import { deviceField, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
-import { productNamedIn } from "../systems/products.ts";
+import { productNamedIn, systemProduct } from "../systems/products.ts";
+import { pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -203,6 +204,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
   if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
+  // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
+  // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
+  const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);
+  if (controller && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
+    const zones = pagingZones(host as never).length;
+    const bundle = systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");
+    parts.set("bogen\u0000c4000", { ...controller, part: bundle.model, description: `${bundle.description} (${zones} zone${zones === 1 ? "" : "s"} on the job)`, codes: new Set(controller.codes), ids: new Set(controller.ids), systems: new Set(controller.systems), pole: false });
+  }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({

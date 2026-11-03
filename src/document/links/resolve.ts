@@ -174,6 +174,17 @@ function placeholders(legend: readonly string[] | undefined): Map<string, string
 }
 
 /**
+ * A speaker line's tag starts as the Device's own tag does: a horn drawn as SPK-1-02 on the SPK Block runs SPK-01-02,
+ * not its horn Typical's HRN-01-02, and a horn on the HRN Block runs HRN (Fort Lee gap 7). Any other label keeps its
+ * head (a door's CR-D, an amplifier's ZN).
+ */
+export function speakerHead(device: Pick<Device, "name">, head: string | undefined): string | undefined {
+  const SPEAKER_HEADS = /^(SPK|HRN|HS|WSP)$/i;
+  const own = /^([A-Z]+)-/i.exec(device.name)?.[1];
+  return head && own && SPEAKER_HEADS.test(head) && SPEAKER_HEADS.test(own) ? own.toUpperCase() : head;
+}
+
+/**
  * A run's cable tag. A tag he typed wins. A Device's cable takes its
  * Typical's label rule: the wiring cable's head (CR, DC), then the rule's
  * tail with its placeholders filled from the legend (floor, Device number,
@@ -197,7 +208,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const cables = typical ? typicalWiring(typical)?.cables ?? [] : [];
   const rule = own ? labelUnderRule(own, ruleText, cables) : ruleText;
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
-  const head = rule.split("-")[0];
+  const head = speakerHead(device, rule.split("-")[0]);
   if (tail && head) {
     const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined);
     const far = portViewOfEnd(host, run.b);

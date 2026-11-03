@@ -76,7 +76,7 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
       return {
         deviceIds: [amp.id],
         cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : z?.lineVs.length === 1 ? `${z.lineVs[0]} V` : "70 V", String(channel), rating ? String(rating) : "",
-          z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), nyquist ? "Wall cabinet UPS" : ampPowerText(host, amp)],
+          z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), ampPowerText(host, amp)],
       };
     });
   });
@@ -89,9 +89,12 @@ function ampInputText(host: SetScheduleHost, amp: Device): string {
   return part ? part.productId.replace(/\s*\(.*\)\s*$/, "") : "Paging interface";
 }
 
-/** Where a non-Nyquist amplifier plugs in: its Typical's power strip or receptacle, else 120 VAC. */
+/** Where an amplifier plugs in: its Typical's UPS, else its power strip, else 120 VAC. */
 function ampPowerText(host: SetScheduleHost, amp: Device): string {
+  // An amplifier says "Wall cabinet UPS" only when its own Typical has one: the IDF amplifier cabinets of Watchung
+  // had none, yet read so (gap 10). A head end's amplifier rides the head end cabinet's UPS.
   const parts = typicalOfDevice(host as never, amp)?.wiring?.parts ?? [];
+  if (parts.some((p) => p.kind === "ups" && !p.byOthers)) return "Wall cabinet UPS";
   if (parts.some((p) => /power strip/i.test(`${p.label} ${p.keyText ?? ""}`))) return "Rack power strip";
   return "120 VAC";
 }

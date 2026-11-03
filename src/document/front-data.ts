@@ -4,7 +4,7 @@ import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
-import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
+import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
@@ -139,7 +139,7 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
     const shown = !(legendRowHidden(host, block.id) ?? placed === 0);
     const code = isBlockCode(block.name) ? block.name.trim() : "";
     const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
-    const name = blockPlainName(block, series);
+    const name = series === "PA" && paHeadEnds(host) ? "Paging head end" : blockPlainName(block, series);
     const words = legendRowWords(host, block.id);
     const order = legendRowOrder(host, block.id);
     return { blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
@@ -187,13 +187,17 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
     const models = new Map<SymbolKey, string[]>();
     const words = (key: SymbolKey): string => {
       const named = models.get(key) ?? [];
-      return parseSymbolKey(key).model || named.length === 0 ? symbolWords(key) : `${symbolWords(key)} (${named.join(", ")})`;
+      const said = horns.get(key) ? symbolWords(key).replace(/^Speaker\b/, "Horn") : symbolWords(key);
+      return parseSymbolKey(key).model || named.length === 0 ? said : `${said} (${named.join(", ")})`;
     };
+    // Whether each printed key's Devices are all horns (Fort Lee gap 6, Specialty Steel gap 9): "Horn", not "Speaker".
+    const horns = new Map<SymbolKey, boolean>();
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
       const raw = deviceSymbol(host, device, block);
       const key = styleKey(raw, symbolStyleOf(host, block.id));
       keys.set(key, (keys.get(key) ?? 0) + 1);
+      if (parseSymbolKey(key).id === "speaker") horns.set(key, (horns.get(key) ?? true) && isHornDevice(host, device));
       if (!full.has(key)) full.set(key, raw);
       const model = parseSymbolKey(raw).model;
       if (model) models.set(key, [...new Set([...(models.get(key) ?? []), model])]);
@@ -209,7 +213,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
       if (/^camera/.test(parts.id)) return words(key);
-      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName));
+      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName)) && !horns.get(key);
       if (!plain) return words(key);
       return row.code && row.plotName === row.code ? SYMBOL_WORDS[parts.id] : row.plotName;
     };
@@ -230,6 +234,17 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
   });
   // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.
   return { rows: merge ? sameSymbolOnce(rows) : rows, style };
+}
+
+/** Whether the job's PA Devices are paging head ends (their Typical leads with a controller, as V17's NQ-SYSCTRL), not adapters. */
+function paHeadEnds(host: FrontHost): boolean {
+  const pa = new Set(host.stencil.series.filter((item) => item.name === "PA").map((item) => item.id));
+  const typicals = host.typicals ?? [];
+  const devices = host.devices.filter((device) => pa.has(device.seriesId));
+  return devices.length > 0 && devices.every((device) => {
+    const typical = device.typical?.kind === "ref" ? typicals.find((item) => item.id === (device.typical as { typicalId: string }).typicalId) : undefined;
+    return !!typical && (!!typical.wiring?.leadPart || /head end/i.test(`${typical.title} ${typical.subtitle}`));
+  });
 }
 
 /** The symbol a Block draws before any of its Devices is placed: its default Typical's, as a new Device would. */
@@ -363,7 +378,10 @@ function abbreviationsOf(host: FrontHost): Abbreviation[] {
     .filter((row) => row.code && row.name !== row.code && !have.has(row.code) && !hidden.has(row.code))
     .map((row) => ({ code: row.code, meaning: row.name }));
   const unique = extra.filter((item, i) => extra.findIndex((other) => other.code === item.code) === i);
-  return orderAbbreviations([...listed, ...unique], front.abbreviationOrder);
+  // A PA that is the paging head end (V17) is no paging adapter (Fort Lee gap 6, Watchung gap 8). His own words stay.
+  const head = paHeadEnds(host);
+  const worded = listed.map((item) => (head && item.code.toUpperCase() === "PA" && /paging adapter/i.test(item.meaning) ? { ...item, meaning: "Paging Head End" } : item));
+  return orderAbbreviations([...worded, ...unique], front.abbreviationOrder);
 }
 
 /** One Drawing List row: a Sheet, or an outside document marked Attached (`attached`), which has no Drawing Number and no X. */

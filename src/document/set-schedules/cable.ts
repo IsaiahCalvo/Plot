@@ -38,6 +38,7 @@ import { stationPorts } from "./paging.ts";
 import { loopLinks, type LoopLink } from "./paging-loop.ts";
 import { typicalCodeOf } from "../systems/host.ts";
 import { numberedFor } from "../links/pim-number.ts";
+import { speakerHead } from "../links/resolve.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -106,11 +107,11 @@ export function bubbleCodes(host: SetScheduleHost, device: Device): { code: stri
 }
 
 /** The label rule's tail on the wiring's own label head, as the detail prints it (typical-gen-input.ts). */
-function labelOf(cable: WiringCable, rule: string): string {
+function labelOf(cable: WiringCable, rule: string, device?: Device): string {
   const label = cable.label ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
   if (!label || !tail) return label;
-  const head = label.split("-")[0] ?? "";
+  const head = (device ? speakerHead(device, label.split("-")[0]) : label.split("-")[0]) ?? "";
   // Schneider's camera drawings carry their own job's building number ("310-Fyy-Czz"):
   // a number is not a kind of cable, so the Typical's rule names it (C-01-14, not 310-01-14).
   if (!/[A-Za-z]/.test(head)) return rule.trim();
@@ -288,7 +289,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     const where = whereOf(host, device, run);
     return parts.map((code): CableRun => {
       const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase());
-      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : whole;
+      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
         ...(atTheDevice(host, device, cable?.home) ?? where),
@@ -370,7 +371,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     ...atTheDevice(host, device, cable.home),
     code: cable.code,
     composite,
-    tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : "",
+    tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
     to: enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
