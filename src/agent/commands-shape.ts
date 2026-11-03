@@ -8,7 +8,9 @@ import type { Shape } from "../document/shapes.ts";
 import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
-import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { decodeUnderlayBytes, encodeUnderlayBytes } from "../document/underlay.ts";
 import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
 import { geomBox } from "../document/shapes.ts";
 import { canWipeout, outlineBox, planColorAround, WIPEOUT_PAPER } from "../document/wipeout.ts";
@@ -142,6 +144,21 @@ function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number;
   return want.startsWith("#") ? want : `#${want}`;
 }
 
+/** A photo file read for `shape picture`: its bytes, kind and pixel size. */
+async function pictureFile(given: string | undefined): Promise<{ mimeType: string; bytesBase64: string; widthPx: number; heightPx: number }> {
+  if (given === undefined || given === "true" || !given.trim()) throw new ArgsError("Give the photo: --file /full/path/photo.jpg (a JPEG or a PNG).");
+  const file = path.resolve(given);
+  if (!existsSync(file)) throw new ArgsError(`There is no file at ${file}`);
+  const bytes = new Uint8Array(readFileSync(file));
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50;
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  if (!png && !jpeg) throw new ArgsError(`${path.basename(file)} is not a JPEG or a PNG. Save the photo as one and place it again.`);
+  const mimeType = png ? "image/png" : "image/jpeg";
+  const pixels = await picturePixels(mimeType, bytes);
+  if (!pixels) throw new ArgsError(`Plot can't read ${path.basename(file)}.`);
+  return { mimeType, bytesBase64: encodeUnderlayBytes(bytes), widthPx: pixels.width, heightPx: pixels.height };
+}
+
 export const SHAPE_COMMANDS: Command[] = [
   {
     name: "shape list",
@@ -171,6 +188,25 @@ export const SHAPE_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Hatch");
       if (flag(args, "dry-run")) return result;
       return { ...result, shape: read(ctx, args, (doc) => shapeRow(findSheetRef(doc, arg(args, 1, "")).shapes.at(-1)!)) };
+    },
+  },
+  {
+    name: "shape picture",
+    usage: "plot shape picture <job> <sheet> --file /full/path/photo.jpg --box x,y,w[,h]",
+    summary:
+      "Place a photo (JPEG or PNG) on a Sheet, as AutoCAD's IMAGEATTACH and Visio's Insert Picture: a box of its own in Viewport inches that moves, sizes and prints like a Shape. With no height it keeps the photo's own shape. Use it for a photo key: a camera's mounting spot or view on the Sheet beside the plan, with a callout naming the camera's tag (shape list gives the picture's id). One undo step.",
+    run: async (ctx, args) => {
+      const box = words(args, "box", "x,y,w[,h] in Viewport inches");
+      if (box === undefined) throw new ArgsError("Say where: --box x,y,w (the photo keeps its shape) or x,y,w,h.");
+      const n = box.split(",").map((v) => Number(v.trim()));
+      if ((n.length !== 3 && n.length !== 4) || n.some((v) => !Number.isFinite(v)) || n[2]! <= 0 || (n.length === 4 && n[3]! <= 0)) throw new ArgsError(`--box takes x,y,w or x,y,w,h with sizes over 0, like 2,3,4, not "${box}".`);
+      const picture = await pictureFile(flag(args, "file"));
+      const [x, y, w] = n as [number, number, number];
+      const h = n.length === 4 ? n[3]! : (w * picture.heightPx) / picture.widthPx;
+      const steps = (doc: PlotDocument): PlotAction[] => [{ type: "drawPicture", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, a: { xIn: x, yIn: y }, b: { xIn: x + w, yIn: y + h }, ...picture }];
+      const result = write(ctx, args, steps, "Picture");
+      if (flag(args, "dry-run")) return result;
+      return { ...result, picture: read(ctx, args, (doc) => shapeRow(findSheetRef(doc, arg(args, 1, "")).shapes.at(-1)!)) };
     },
   },
   {

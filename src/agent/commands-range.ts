@@ -8,6 +8,7 @@ import { arg, ArgsError, bool, flag, num, type Args } from "./args.ts";
 import { findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { cameraOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
 import { DORI_PURPOSES, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
 
@@ -158,6 +159,32 @@ export const RANGE_COMMANDS: Command[] = [
         if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock, --unlock, --print, --no-print or --isolate for ${layer.name} on ${drawingNumber(sheet.id)}.`);
         return steps;
       });
+    },
+  },
+  {
+    name: "sheet display",
+    usage: "plot sheet display <job> <sheet[,sheet]|all> [--tone faded|color] [--opacity 60]",
+    summary:
+      "How the floor plan shows and prints, as the Sheet panel's Display and Opacity: Faded screens it gray behind the drawing, Color keeps its own colors (a school's colored zone map, an aerial). --opacity (10 to 100, percent) washes it toward the paper, so Color at 50 prints the colors light, as AutoCAD's plot screening does. With neither flag, gives each Sheet's display. One undo step for every Sheet named; all means every plan Sheet with a floor plan.",
+    run: (ctx, args) => {
+      const toneWord = flag(args, "tone")?.trim().toLowerCase();
+      if (toneWord !== undefined && toneWord !== "faded" && toneWord !== "color") throw new ArgsError(`--tone takes faded or color, not "${toneWord}".`);
+      const percent = num(args, "opacity");
+      if (percent !== undefined && (percent < 10 || percent > 100)) throw new ArgsError("--opacity takes a percent from 10 to 100.");
+      const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
+      const sheetsOf = (doc: PlotDocument): Sheet[] => {
+        const list = ref.trim().toLowerCase() === "all" ? allSheets(doc).filter((s) => s.viewport.underlay) : ref.split(",").map((one) => findSheetRef(doc, one.trim()));
+        const bare = list.find((s) => !s.viewport.underlay);
+        if (bare) throw new ArgsError(`${drawingNumber(bare.id)} has no floor plan. Put one on with sheet plan first.`);
+        if (!list.length) throw new ArgsError("No Sheet in this job has a floor plan yet.");
+        return list;
+      };
+      const rows = (doc: PlotDocument) => sheetsOf(doc).map((s) => ({ sheet: drawingNumber(s.id), tone: underlayDisplayOf(s.viewport.underlay!).tone, opacity: Math.round(underlayDisplayOf(s.viewport.underlay!).opacity * 100) }));
+      if (toneWord === undefined && percent === undefined) return read(ctx, args, rows);
+      const display = { ...(toneWord ? { tone: toneWord === "faded" ? ("faded" as const) : ("color" as const) } : {}), ...(percent !== undefined ? { opacity: percent / 100 } : {}) };
+      const result = write(ctx, args, (doc) => sheetsOf(doc).map((s) => ({ type: "setUnderlayDisplay" as const, sheetId: s.id, display })), "Plan display");
+      if (flag(args, "dry-run") !== undefined) return result;
+      return { ...result, display: read(ctx, args, rows) };
     },
   },
 ];
