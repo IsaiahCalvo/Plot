@@ -129,11 +129,19 @@ await page.keyboard.press("Escape");
 await wait();
 
 // 5. A thin backbone picks from 3 px off (the hit band is 8 px wide), and its right-click is the backbone's menu.
-const bb = await page.$eval("svg.riser-sheet :is(line, path).rs-line[data-riser-backbone]", (el) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.x, y: r.y, w: r.width, h: r.height };
+// A point halfway along it, stepped 3 px square off its line: a backbone that turns a corner is a path
+// whose box middle is empty paper, so the walk follows the line itself.
+const off = await page.$eval("svg.riser-sheet :is(line, path).rs-line[data-riser-backbone]", (el) => {
+  const m = el.getScreenCTM();
+  const at = (len) => { const p = el.getPointAtLength(len); return { x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f }; };
+  const half = el.getTotalLength() / 2;
+  const p = at(half);
+  const q = at(Math.min(el.getTotalLength(), half + 0.05));
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: p.x - (dy / len) * 3, y: p.y + (dx / len) * 3 };
 });
-const off = bb.w < bb.h ? { x: bb.x + bb.w / 2 + 3, y: bb.y + bb.h / 2 } : { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 + 3 };
 const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[data-riser-backbone]"), [off.x, off.y]);
 report("backbone picks from 3 px off", hit);
 await page.mouse.click(off.x, off.y, { button: "right" });
