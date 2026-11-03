@@ -34,8 +34,31 @@ export type RevisionChange<S extends Section> = { sections?: S[]; issues?: SetIs
 
 /** The number the next issue takes: one past the last, else 0. */
 export function nextIssueNumber(host: { readonly issues?: readonly SetIssue[] }): string {
+  // A job lettered A, B... goes on in letters: Davion's Rev A offered "Revision 0" for its next issue
+  // (editing walk, Nov 3). The newest issue sets the run, as a set moves from letters to numbers.
+  const last = (host.issues ?? []).at(-1)?.number.trim().toUpperCase() ?? "";
+  if (/^[A-Z]+$/.test(last)) return nextLetter(last);
   const numbers = (host.issues ?? []).map((issue) => Number.parseInt(issue.number, 10)).filter(Number.isFinite);
   return numbers.length > 0 ? String(Math.max(...numbers) + 1) : "0";
+}
+
+/** ASME Y14.35 revision letters: I, O, Q, S, X and Z are never used; after Y comes AA. */
+const REV_LETTERS = "ABCDEFGHJKLMNPRTUVWY";
+
+export function nextLetter(rev: string): string {
+  const digits = [...rev].map((ch) => REV_LETTERS.indexOf(ch));
+  // A skipped letter typed by hand (an "I") counts as the letter before the next one used.
+  for (let i = 0; i < digits.length; i += 1) {
+    if (digits[i]! < 0) digits[i] = REV_LETTERS.split("").findLastIndex((ch) => ch < rev[i]!);
+  }
+  let i = digits.length - 1;
+  while (i >= 0 && digits[i] === REV_LETTERS.length - 1) {
+    digits[i] = 0;
+    i -= 1;
+  }
+  if (i < 0) digits.unshift(0);
+  else digits[i] = digits[i]! + 1;
+  return digits.map((d) => REV_LETTERS[d]).join("");
 }
 
 /** A blank description takes the words the desk's Issue box starts with (bughunt 10): never an empty row on every Sheet. */

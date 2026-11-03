@@ -296,6 +296,13 @@ body:has(> .dialog-backdrop) .selection-bar {
   text-overflow: ellipsis;
 }
 
+/* A picked Viewport frame says how to go in (frame-pick.ts). */
+.sel-bar-hint {
+  padding: 0 var(--sp-1) 0 var(--sp-05);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
 .sel-bar-rule {
   width: 1px;
   height: 16px;

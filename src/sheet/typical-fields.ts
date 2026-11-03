@@ -35,11 +35,21 @@ function defaultsOf(document: PlotDocument, device: Device): { typical: string; 
   };
 }
 
-export function typicalOptions(document: PlotDocument, selected: string, defaultLabel: string | null): { value: string; label: string; on: boolean }[] {
-  const typicals = [...document.typicals].sort(compareTypicals).map((typical) => ({
+export function typicalOptions(
+  document: PlotDocument,
+  selected: string,
+  defaultLabel: string | null,
+  kinds?: ReadonlySet<string>,
+): { value: string; label: string; on: boolean; other?: boolean }[] {
+  // With the picked Devices' kinds, their own kind's Typicals come first and the rest are marked
+  // other: a camera's list opened on A6 Door and I1 Intrusion (editing walk, Nov 3).
+  const fits = (kind: string): boolean => !kinds || kinds.size === 0 || kinds.has(kind);
+  const sorted = [...document.typicals].sort(compareTypicals);
+  const typicals = [...sorted.filter((t) => fits(t.kind)), ...sorted.filter((t) => !fits(t.kind))].map((typical) => ({
     value: typical.id,
     label: `${typicalCode(typical)}  ${TYPICAL_KIND_INFO[typical.kind].label}${typical.subtitle ? `, ${typical.subtitle}` : ""}`,
     on: typical.id === selected,
+    ...(fits(typical.kind) ? {} : { other: true }),
   }));
   return [
     ...(defaultLabel === null ? [] : [{ value: "default", label: defaultLabel, on: selected === "default" }]),
@@ -56,8 +66,11 @@ export function typicalOptions(document: PlotDocument, selected: string, default
 function typicalSelectHtml(document: PlotDocument, attrs: string, selected: string, defaultLabel: string, devices: readonly Device[]): string {
   const { esc } = ppKit;
   const option = (o: { value: string; label: string; on: boolean }): string => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`;
-  const own = typicalOptions(document, selected, defaultLabel).map(option).join("");
-  const library = libraryChoices(document, typicalKindsOf(document, devices), allIntercoms(document, devices));
+  const kinds = typicalKindsOf(document, devices);
+  const options = typicalOptions(document, selected, defaultLabel, kinds);
+  const others = options.filter((o) => o.other);
+  const own = options.filter((o) => !o.other).map(option).join("") + (others.length > 0 ? `<optgroup label="Other kinds">${others.map(option).join("")}</optgroup>` : "");
+  const library = libraryChoices(document, kinds, allIntercoms(document, devices));
   const fromLibrary = library.length === 0 ? "" : `<optgroup label="From the EDC library (adds it to this job)">${library.map((typical) => option({ value: `${LIBRARY_VALUE}${libraryIdOf(typical)}`, label: typicalLabel(typical), on: false })).join("")}</optgroup>`;
   const mixed = selected === "" ? `<option value="" selected disabled>Mixed</option>` : "";
   return `<span class="pp-select"><select ${attrs} aria-label="Typical">${mixed}${own}${fromLibrary}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;

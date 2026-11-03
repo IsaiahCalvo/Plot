@@ -11,6 +11,8 @@ import { tipAttrs } from "../shell/tooltip.ts";
  */
 
 export type SelectionBarFacts = {
+  /** A plan's Viewport frame is picked in Sheet mode (frame-pick.ts), not an item. */
+  readonly frame?: boolean;
   /** Every picked item. */
   readonly count: number;
   /** How many of them are Devices. */
@@ -84,6 +86,10 @@ function esc(value: string): string {
 
 /** The bar's inside: the words, a rule, then one 28 px icon button per action. */
 export function selectionBarHtml(facts: SelectionBarFacts): string {
+  // A click on a Device in Sheet mode picks the Viewport (AutoCAD's paper space; Isaiah, 2026-10-02).
+  // Only the frame's border said so: a designer reopening a job clicked Devices and saw nothing
+  // happen (editing walk, Nov 3). Plot's own wording: name the pick and the way in.
+  if (facts.frame) return `<span class="sel-bar-words"><span class="sel-bar-lead">Selecting</span> <span class="sel-bar-what" data-sel-bar-what>Viewport</span></span><span class="sel-bar-rule" aria-hidden="true"></span><span class="sel-bar-hint" data-sel-bar-hint>Double-click to work on the plan</span>`;
   const buttons = selectionBarButtons(facts)
     .map((b) => `<button type="button" class="dock-btn sel-bar-btn" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu ? `${b.label}…` : b.label, b.key ?? null)}>${icon(b.icon)}</button>`)
     .join("");

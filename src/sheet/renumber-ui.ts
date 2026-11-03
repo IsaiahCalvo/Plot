@@ -2,7 +2,7 @@ import "../styles/workflow.css";
 import { orderByPosition, renumberPlan, sheetFloorsOf, type RenumberOrder } from "../document/renumber.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { icon } from "../shell/icons.ts";
-import { currentItems, editDesk } from "./edit-command.ts";
+import { currentItems, editDesk, say } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 
 /**
@@ -135,9 +135,18 @@ export function endRenumber(): void {
 function apply(): void {
   if (!session) return;
   const ids = orderedIds();
-  const count = ids.length;
+  const desk = editDesk();
+  // Counted by the tags that change: "Renumbered 1 Device" over a tag that stayed the same read as a
+  // change that did nothing (editing walk, Nov 3). The pick's own numbers are reused, so one Device keeps its own.
+  const plan = desk ? renumberPlan({ stencil: desk.document.stencil, devices: desk.document.devices, deviceIds: ids, sheetFloors: sheetFloorsOf(desk.document.sections) }) : null;
+  const names = new Map(desk?.document.devices.map((device) => [device.id, device.name]) ?? []);
+  const changed = plan ? [...plan].filter(([id, next]) => names.get(id) !== next.name).length : ids.length;
   endRenumber();
-  editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, count === 1 ? "Renumbered 1 Device" : `Renumbered ${count} Devices`);
+  if (changed === 0) {
+    say(ids.length === 1 ? "One Device keeps its own number. Pick two or more to put them in order" : "The tags are already in this order");
+    return;
+  }
+  editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, changed === 1 ? "Renumbered 1 Device" : `Renumbered ${changed} Devices`);
 }
 
 function onKey(event: KeyboardEvent): void {

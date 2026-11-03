@@ -10,6 +10,12 @@
  */
 
 let pickedSheet: string | null = null;
+const listeners = new Set<() => void>();
+
+/** Told after each pick or drop of the frame (the selection bar names the picked Viewport). */
+export function onFramePick(listener: () => void): void {
+  listeners.add(listener);
+}
 
 /** Which Sheet's Viewport frame is picked, if any. */
 export function framePickedOn(sheetId: string): boolean {
@@ -28,6 +34,7 @@ function paint(): void {
     const on = pickedSheet !== null && desk?.dataset.sheetId === pickedSheet && desk.dataset.focus === "sheet";
     edge.classList.toggle("is-picked", on);
   }
+  listeners.forEach((listener) => listener());
 }
 
 /** Pick the Viewport frame on this Sheet (a click on the plan in Sheet mode). */

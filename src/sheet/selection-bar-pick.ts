@@ -15,7 +15,7 @@ import { drawingNumber } from "../document/sheet.ts";
  * - **grid:** rows were picked in a table (the dock's grid or a split view
  *   pane's); the bar sits over the picked rows.
  */
-export type BarMode = "plan" | "page" | "grid";
+export type BarMode = "plan" | "page" | "grid" | "frame";
 
 export type Box = { left: number; top: number; right: number; bottom: number };
 

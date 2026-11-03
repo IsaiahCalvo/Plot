@@ -15,9 +15,11 @@ import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
+import { framePickedOn, onFramePick } from "./frame-pick.ts";
 import { anchorBox, clearBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { typicalOptions } from "./typical-fields.ts";
+import { typicalKindsOf } from "./rail-typical.ts";
 import { OPENING_WORD } from "../document/walls.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
@@ -60,6 +62,7 @@ type Want = {
 };
 
 function factsOf(want: Want): SelectionBarFacts {
+  if (want.mode === "frame") return { count: 0, devices: 0, canMoveSheet: false, hasClosets: false, frame: true };
   const { d, pick } = want;
   const devices = pick.filter((p) => p.kind === "device");
   // On a riser page, a group on two floors says how many of its Devices the pick left out.
@@ -177,6 +180,14 @@ function whereOf(want: Want): Where | null {
   const host = hostOf();
   if (!host) return null;
   const view = boxOf(want.d.desk);
+  if (want.mode === "frame") {
+    // Inside the frame's top edge (in view): above it sat over the Sheet tabs.
+    const edge = want.d.desk.querySelector("[data-viewport-edge]");
+    if (!edge) return null;
+    const r = boxOf(edge);
+    const top = Math.max(r.top, view.top) + 48;
+    return { host, floating: false, view, box: { left: Math.max(r.left, view.left), right: Math.min(r.right, view.right), top, bottom: top } };
+  }
   const marks = want.mode === "plan"
     ? [...want.d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-resize-layer] .kit-rotate")]
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
@@ -212,8 +223,13 @@ function wanted(): Want | null {
   const plan = currentItems();
   if (plan.length > 0) return { d, pick: plan, mode: "plan", grid: null, fromSheetId: d.sheet.id };
   const page = pagePickIds(d.document, d.sheet.id);
-  return page.length > 0 ? { d, pick: asDevices(page), mode: "page", grid: null, fromSheetId } : null;
+  if (page.length > 0) return { d, pick: asDevices(page), mode: "page", grid: null, fromSheetId };
+  // Only a plan's frame: on a page Plot draws, a double-click opens what is under it instead.
+  const onPlanSheet = d.sheet.kind === "plan" && !d.sheet.handLayout && d.desk.dataset.focus === "sheet";
+  return onPlanSheet && framePickedOn(d.sheet.id) ? { d, pick: [], mode: "frame", grid: null, fromSheetId } : null;
 }
+
+onFramePick(() => paintSelectionBar());
 
 /** Draws, moves or removes the bar. Called after each desk paint, camera move and pick change. */
 export function paintSelectionBar(): void {
@@ -347,7 +363,7 @@ function typicalRows(d: EditDesk, ids: readonly string[]): Row[] {
   const picked = d.document.devices.filter((x) => ids.includes(x.id));
   const keys = new Set(picked.map((x) => (x.typical?.override ? (x.typical.kind === "ref" ? x.typical.typicalId : x.typical.kind) : "default")));
   const selected = keys.size === 1 ? [...keys][0]! : "";
-  return typicalOptions(d.document, selected, "Same as the Block").map((option) => {
+  return typicalOptions(d.document, selected, "Same as the Block", typicalKindsOf(d.document, picked)).map((option) => {
     const value: TypicalSlot | "default" = option.value === "default" ? "default" : option.value === "tbd" ? { kind: "tbd" } : option.value === "blank" ? { kind: "blank" } : { kind: "ref", typicalId: option.value };
     return {
       kind: "item" as const,
