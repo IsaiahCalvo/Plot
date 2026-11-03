@@ -6,7 +6,7 @@ import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
 import { enclosureGear } from "./enclosure-gear.ts";
 import { enclosurePrims } from "./draw-enclosure.ts";
-import { amps, currentRows, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
+import { amps, currentRows, injectorPowerRows, injectorsOnUps, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
 
 /**
  * Each closet as the columns a G sheet prints (decision 8, one per room):
@@ -102,10 +102,12 @@ const termBlock = (items: readonly GearItem[], extra: [string, string][] = []) =
 function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const keyOf = (g: GearItem) => keys.get(g.id);
   const { rows, total } = currentRows(gear);
+  const onUps = injectorsOnUps(gear);
   return stack(wallPrims(gear, keyOf), [
     keyBlock(gear.wall, keys),
     (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
-    termBlock(gear.wall, noChannelRows(gear)),
+    // Injectors on the UPS print in the rack's tables with the cameras they feed; their camera cables land on the patch panel.
+    termBlock(gear.wall.filter((g) => !onUps.includes(g)), noChannelRows(gear)),
   ]);
 }
 
@@ -113,10 +115,12 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] | null 
   const drawn = rackPrims(gear, (g) => keys.get(g.id));
   if (!drawn || !gear.rack) return null;
   const powered = gear.rack.items.filter((g) => g.kind !== "ups" && (g.amps !== undefined || g.power));
-  const total = powered.reduce((s, g) => s + (g.amps ?? 0), 0);
+  const injectors = injectorPowerRows(injectorsOnUps(gear));
+  const total = powered.reduce((s, g) => s + (g.amps ?? 0), 0) + injectors.reduce((s, i) => s + i.amps, 0);
+  const rows: [string, string][] = [...powered.map((g): [string, string] => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ...injectors.map((i) => i.row)];
   return stack(drawn.prims, [
     keyBlock([gear.rack.frame, ...gear.rack.items], keys),
-    (y, w) => (powered.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], powered.map((g) => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ["Total on the UPS", amps(total)], 0, y, w) : null),
+    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total on the UPS", amps(total)], 0, y, w) : null),
     termBlock(gear.rack.items),
   ]);
 }

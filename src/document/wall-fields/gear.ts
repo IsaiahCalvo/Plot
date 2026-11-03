@@ -9,7 +9,7 @@ import { closetPlanOf } from "../closets.ts";
 import { arrivingOver, type RiserHost } from "../riser/riser-model.ts";
 import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
-import { currentRows } from "./draw-tables.ts";
+import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
@@ -241,7 +241,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
-  const upsWarning = upsOverload(closet.name, net?.items ?? []);
+  const upsWarning = upsOverload(closet.name, [...(net?.items ?? []), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
 }
