@@ -1,6 +1,6 @@
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
-import type { Device } from "./device.ts";
+import { deviceField, type Device } from "./device.ts";
 import { isFuture, isRemoved, isWork } from "./device-status.ts";
 import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
@@ -66,12 +66,35 @@ const CODE_ROW = 0.4;
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   // An Existing or Remove Device gets no cable and no Typical from EDC: its halves print "--" (bughunt 25).
   // A later phase's Device keeps its whole tag: it is planned work, only not in this contract.
-  if (!isWork(device) && !isFuture(device)) return { name: device.name, cable: "", typical: "", ...(isRemoved(device) ? { nameOnly: true as const } : {}) };
+  // An Existing paging Device the new system ties into says which zone it rides and its tap ("SPK-1-01 | ZN7 | 1W"),
+  // so the plan shows the zoning it keeps; the "--" halves told nothing on 447 Watchung speakers (S29-1).
+  if (!isWork(device) && !isFuture(device)) {
+    const zone = isRemoved(device) ? "" : zoneBubbleText(device);
+    if (zone) return { name: device.name, cable: zone, typical: tapBubbleText(device) };
+    return { name: device.name, cable: "", typical: "", ...(isRemoved(device) ? { nameOnly: true as const } : {}) };
+  }
   return {
     name: device.name,
     cable: compactCableText(cableSpecText(device.cable, host.cableTypes ?? []), host.cableTypes ?? []),
     typical: bubbleTypicalText(device.typical, host.typicals ?? []),
   };
+}
+
+/**
+ * A paging Device's zone in a bubble half: "ZN7" for "7 Pink", the Zone Schedule's ZN and its number; words
+ * with no number print as typed. An amplifier's several zones ("1, 2") print "ZN1,2". Empty: no zone.
+ */
+export function zoneBubbleText(device: Device): string {
+  const zone = deviceField(device, "zone").trim();
+  if (!zone) return "";
+  const numbers = zone.split(",").map((one) => /^\s*(\d+)/.exec(one)?.[1]).filter((n): n is string => !!n);
+  return numbers.length ? `ZN${numbers.join(",")}` : zone;
+}
+
+/** A speaker's own tap in a bubble half: "1W", "1/2W"; empty when none is typed. */
+export function tapBubbleText(device: Device): string {
+  const tap = deviceField(device, "tap").trim().replace(/\s*w(atts?)?$/i, "");
+  return tap ? `${tap}W` : "";
 }
 
 /** Most codes a bubble prints, as the longest library defaults do ("A1,U1,U3", "L,D1,E1"). */
