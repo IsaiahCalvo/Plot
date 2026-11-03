@@ -50,6 +50,11 @@ export const FIT_SPECS: Readonly<Record<FitField, FitSpec>> = {
   drawingScale: { style: TB_CSS.val, widthIn: (META_WIDTH_IN - PX) / 2 - 2 * TB_CSS.cellPad.x, fixed: true },
 };
 
+/** Room under the last title line for its descenders; the bottom pad gives the rest. */
+const TITLE_DESCENDER_IN = 0.05;
+/** The Drawing Title box's height for its lines: the box less its rule, top pad and descenders. */
+const TITLE_ROOM_IN = PROJECT_TITLE_HEIGHT_IN - PX - TB_CSS.titlePad.top - TITLE_DESCENDER_IN;
+
 export type Fit = { readonly scale: number; readonly overflows: boolean; readonly lines?: 2 };
 
 function lineHeightIn(spec: FitSpec, scale: number): number {
@@ -83,6 +88,13 @@ export function titleFieldFit(field: FitField, text: string): Fit {
     if (linesAt(text, spec, scale) <= 1) {
       return { scale: Math.round(scale * 100) / 100, overflows: false };
     }
+  }
+  // The Drawing Title's box holds two lines at 70% (drawingTitleLineLimit), and screen and
+  // paper both wrap it there, so a title that fits on two is not "over the next box".
+  // Englewood's "Security Systems Riser, Glenbrook Field House" printed whole and the
+  // Issue still nagged; the job shortened its titles to quiet it (shared gap S25-18).
+  if (field === "drawingTitle" && linesAt(text, spec, MIN_FIT_SCALE) <= 2 && 2 * lineHeightIn(spec, MIN_FIT_SCALE) <= TITLE_ROOM_IN) {
+    return { scale: MIN_FIT_SCALE, overflows: false, lines: 2 };
   }
   if (spec.twoLineRoomIn) {
     for (let scale = MIN_FIT_SCALE - STEP; scale >= MIN_TWO_LINE_SCALE - 1e-9; scale -= STEP) {
@@ -167,8 +179,6 @@ export function titleBlockUnprintable(sheets: readonly Sheet[]): TitleUnprintabl
   return out;
 }
 
-/** Room under the last title line for its descenders; the bottom pad gives the rest. */
-const TITLE_DESCENDER_IN = 0.05;
 
 /**
  * How many lines of the Drawing Title its fixed box holds at the size it
@@ -179,8 +189,7 @@ const TITLE_DESCENDER_IN = 0.05;
  */
 export function drawingTitleLineLimit(text: string): number {
   const style = fittedStyle("drawingTitle", text);
-  const room = PROJECT_TITLE_HEIGHT_IN - PX - TB_CSS.titlePad.top - TITLE_DESCENDER_IN;
-  return Math.max(1, Math.floor(room / lineIn(style) + 1e-6));
+  return Math.max(1, Math.floor(TITLE_ROOM_IN / lineIn(style) + 1e-6));
 }
 
 /** How much of the title box's bottom the screen hides, so only its kept lines show (paper inches). */

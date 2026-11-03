@@ -1,4 +1,6 @@
 import type { Device } from "../device.ts";
+import { systemFromWords } from "../closet-homes.ts";
+import type { RiserSystem } from "../closets.ts";
 import type { Typical, TypicalKind } from "../typicals.ts";
 import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.ts";
 
@@ -38,11 +40,27 @@ const BY_CATEGORY: Readonly<Record<string, BomSystem>> = {
   clocks: "Clocks",
   switches: "Network",
   waps: "Network",
+  network: "Network",
+  "wireless-locks": "Access Control",
+  "desk-stations": "Intercom",
+  "viewing-stations": "Video",
   data: "Network",
 };
 
+const BY_RISER: Readonly<Record<RiserSystem, BomSystem>> = {
+  access: "Access Control", video: "Video", intercom: "Intercom", paging: "Paging", network: "Network", lens: "LENS", clock: "Clocks", intrusion: "Intrusion",
+};
+
+/**
+ * A Miscellaneous Typical reads by its own words, as the riser does: "Solar Camera Pole" is Video
+ * (Camden gap 9, where the Gridless gear printed no System).
+ */
 export function typicalSystem(typical: Typical | null): BomSystem {
-  return typical ? BY_KIND[typical.kind] ?? "" : "";
+  if (!typical) return "";
+  const byKind = BY_KIND[typical.kind] ?? "";
+  if (byKind || typical.kind !== "misc") return byKind;
+  const words = systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`);
+  return words ? BY_RISER[words] : "";
 }
 
 export function deviceSystem(host: SetScheduleHost, device: Device): BomSystem {

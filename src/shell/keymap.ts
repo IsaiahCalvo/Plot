@@ -86,6 +86,13 @@ export const KEYMAP = {
   // Excel's Find and Replace in a schedule (Control+H on Windows and Mac), and Shift+F4 to find again.
   "grid-replace": { label: "Find and Replace", keys: ["Control+h"] },
   "grid-find-next": { label: "Find the next match", keys: ["Shift+F4"] },
+  // Excel's Repeat: "To repeat something simple, such as a paste operation, press Ctrl+Y or F4" (Microsoft,
+  // Undo, redo, or repeat an action). Ctrl+Y stays Plot's Redo; F4 repeats the last entry on the pick.
+  "grid-repeat": { label: "Repeat the last entry", keys: ["F4"] },
+  // Excel's Ctrl+Minus (Delete) and Ctrl+Shift+Plus (Insert) on the picked rows of a table whose rows
+  // are his own (Microsoft, "Keyboard shortcuts in Excel"). After a press on the plan they stay zoom.
+  "grid-delete-rows": { label: "Delete the picked rows", keys: ["Control+Minus"] },
+  "grid-insert-rows": { label: "Insert rows above", keys: ["Control+Shift+Equal"] },
   // Excel's Paste Special in a schedule.
   "grid-paste-special": { label: "Paste Special", keys: ["Control+Alt+KeyV"] },
   // Excel's Go To (Special) and Alt+; Select visible cells only, in a schedule.
@@ -93,6 +100,8 @@ export const KEYMAP = {
   "grid-visible-cells": { label: "Select visible cells only", keys: ["Alt+Semicolon"] },
   // Excel's Reapply: the filter tests every row again.
   "grid-reapply": { label: "Reapply the filter", keys: ["Control+Alt+KeyL"] },
+  // Excel's New Note / Edit Note on the picked cell.
+  "grid-note": { label: "New or edit the cell's note", keys: ["Shift+F2"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },

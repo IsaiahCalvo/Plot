@@ -7,7 +7,7 @@ import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { estimatesOver } from "../src/document/max-run.ts";
 import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
-import { bomSchedule } from "../src/document/set-schedules/bom.ts";
+import { bomSchedule, boxesText } from "../src/document/set-schedules/bom.ts";
 import { backboneFeet } from "../src/document/set-schedules/route-estimate.ts";
 import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
 import { closetsOf } from "../src/document/links/types.ts";
@@ -39,7 +39,7 @@ describe("bughunt 35's left list", () => {
     const leg = roundCableFeet(backboneFeet(host(document), idf1!, mdf!)! + SLACK_FT);
     const runs = cableRunsOf(host(document)).filter((row) => row.code === "A1");
     const feet = runs.reduce((sum, row) => sum + (row.feet ?? 0), 0) + leg;
-    expect(a1.cells[6]).toBe(`${runs.length + 1} runs, ${feet.toLocaleString("en-US")} ft; order ${Math.ceil(feet / 1000)} box${Math.ceil(feet / 1000) === 1 ? "" : "es"} of 1000 ft (1 on backbones)`);
+    expect(a1.cells[6]).toBe(`${runs.length + 1} runs, ${feet.toLocaleString("en-US")} ft${boxesText({ runs: 1, feet, measured: 1 }, "CAT 6")} (1 on backbones)`);
   });
 
   it("picks the home run when Show me answers a To that names no closet", () => {

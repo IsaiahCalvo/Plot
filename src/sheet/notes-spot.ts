@@ -1,4 +1,4 @@
-import { emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
+import { emptyOccupancy, markBusy, markHard, type Box, type Occupancy } from "../document/notes-spot.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { chooseViewSpot, clearViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
@@ -168,6 +168,6 @@ function viewGrid(sheet: Sheet, devices: readonly Device[], furniture: PlotLike)
   // A thin wall line inks a sliver of its cell; for a view, any cell the plan draws in is plan.
   for (let i = 0; i < grid.busy.length; i += 1) if (grid.busy[i]! >= 0.03) grid.busy[i] = 1;
   // The model's boxes too (notes, views, north arrow and key plan), all but the page it cannot see.
-  for (const { box, amount } of viewObstacles({ ...furniture, devices }, sheet)) if (amount >= 1) markBusy(grid, box, amount);
+  for (const { box, amount, hard } of viewObstacles({ ...furniture, devices }, sheet)) if (hard) markHard(grid, box); else if (amount >= 1) markBusy(grid, box, amount);
   return grid;
 }

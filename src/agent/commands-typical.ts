@@ -7,7 +7,7 @@ import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
-import type { TypicalPatch } from "../document/typical-actions.ts";
+import { rowWords, type TypicalPatch } from "../document/typical-actions.ts";
 import { libraryIdOf, saveTypicalToLibrary } from "../document/typicals-library.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { arg, bool, flag, flags, need, readJson, type Args } from "./args.ts";
@@ -48,12 +48,39 @@ export function wiringFamily(kind: Typical["kind"], wiring: TypicalSpec | null):
   return hit?.[1];
 }
 
-/** The keyed parts list (the Typicals panel's rows) from the wiring's keyed parts. */
+/**
+ * The keyed parts list (the Typicals panel's rows) from the wiring's keyed
+ * parts. A key text "Maker, words, Model" fills the Maker and Part Number
+ * columns the way a terminal-editor swap does (rowWords), so the Bill of
+ * Materials and Camera Schedule have a part to print (ClickUp rebuilds:
+ * Noor-Ul-Iman, Specialty Steel, Somerset, Fort Lee).
+ */
 export function keyedParts(spec: TypicalSpec): TypicalPart[] {
   const keys = keyNumbers(spec);
   return spec.parts.flatMap((part) => {
     const key = keys.get(part.id);
-    return key === undefined ? [] : [{ key, description: part.keyText ?? part.label, maker: "", partNumber: "", byOthers: part.byOthers ?? false }];
+    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false }];
+  });
+}
+
+/**
+ * The rows for a Typical taking new wiring. A row the user typed over (it no
+ * longer reads what the old wiring gave it) stays while the same part keeps
+ * its key; every other row follows the new wiring (Noor-Ul-Iman: `typical
+ * wiring` put CD43-E back over a hand-typed CD63-E).
+ */
+export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec): TypicalPart[] {
+  const fresh = keyedParts(wiring);
+  if (!typical.wiring) return fresh;
+  const before = keyedParts(typical.wiring);
+  const idAt = (spec: TypicalSpec): Map<number, string> => new Map([...keyNumbers(spec)].map(([id, key]) => [key, id]));
+  const oldIds = idAt(typical.wiring);
+  const newIds = idAt(wiring);
+  const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.description === b.description && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
+  return fresh.map((row) => {
+    const own = typical.parts.find((p) => p.key === row.key);
+    if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
+    return same(own, before.find((p) => p.key === row.key)) ? row : own;
   });
 }
 
@@ -166,13 +193,16 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical wiring",
     usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts] [--force: take wiring that fails its lint]",
-    summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts.",
+    summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts, and the file's notes replace the Typical's when it has any.",
     run: (ctx, args) => {
       const wiring = wiringArg(args);
       return write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const steps: PlotAction[] = [{ type: "setTypicalWiring", typicalId: typical.id, wiring }];
-        if (!flag(args, "keep-parts")) steps.push({ type: "editTypical", typicalId: typical.id, patch: { parts: keyedParts(wiring) } });
+        // The new file's notes replace the old ones, as `typical add --wiring` takes them (River Edge gap 15).
+        const notes = wiring.notes?.paragraphs.length ? { notes: [...wiring.notes.paragraphs] } : {};
+        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring) }), ...notes };
+        if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });
     },

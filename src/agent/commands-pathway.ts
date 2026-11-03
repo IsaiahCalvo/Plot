@@ -61,7 +61,8 @@ function patchArgs(document: PlotDocument, args: Args): PathwayPatch {
   const kind = kindArg(args);
   if (kind) patch.kind = kind;
   if (flag(args, "size") !== undefined) patch.size = flag(args, "size");
-  if (flag(args, "to") !== undefined) patch.toLabel = flag(args, "to");
+  // --to none takes the closet label off the run (Noor-Ul-Iman 3: it printed "TO NONE").
+  if (flag(args, "to") !== undefined) patch.toLabel = /^\s*(none|-)?\s*$/i.test(flag(args, "to")!) ? "" : flag(args, "to");
   const spacing = num(args, "spacing");
   if (spacing !== undefined) patch.spacingFt = spacing;
   if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
@@ -96,8 +97,8 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2] [--spacing 5] [--points "..."] [--devices C-1-01,...|none]`,
-    summary: "Change a pathway: its kind, size, closet end, J-hook spacing, route or Devices.",
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--spacing 5] [--points "..."] [--devices C-1-01,...|none]`,
+    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), J-hook spacing, route or Devices.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));

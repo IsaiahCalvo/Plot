@@ -213,6 +213,23 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
  * the screen stacks it: shape layer, Devices (z-index 3), text layer (z-index
  * 5) in src/styles/draw.css.
  */
+function paintWipeouts(page: PdfPageBuilder, shapes: readonly Shape[], o: { dx: number; dy: number }): void {
+  for (const shape of shapes) {
+    if (shape.wipeout) page.inLayer(shape.layerId, () => paintShapeFill(page, shape, o.dx, o.dy));
+  }
+}
+
+/** A plan's Wipeouts (wipeout.ts), printed right over its picture: they hide the plan and nothing Plot draws. */
+export function drawWipeouts(page: PdfPageBuilder, sheet: Sheet): void {
+  const shapes = sheet.shapes.filter((shape) => shape.wipeout && !isLayerHidden(sheet.layerStates, shape.layerId));
+  if (shapes.length === 0) return;
+  const view = viewportBoxInches(sheet);
+  page.save();
+  clipToViewport(page, sheet);
+  paintWipeouts(page, shapes, { dx: view.x, dy: view.y });
+  page.restore();
+}
+
 export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "strokes" | "text" = "all", planText?: readonly PlanTextBox[], devices?: Parameters<typeof wordsAndGlyphs>[2]): void {
   // A Zone divider is an editing guide, as in Rayon: the Zones it splits print, it does not.
   const shapes = sheet.shapes.filter((shape) => shape.geom.kind !== "divider" && !isLayerHidden(sheet.layerStates, shape.layerId));
@@ -225,12 +242,16 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
   clipToViewport(page, sheet);
   if (part !== "text") {
     // Walls, doors, windows and Zones are drawn as one scene: joined outlines, not per Shape.
+    // A plan's Wipeouts print right after its picture (drawWipeouts, print.ts), under the cones;
+    // on any other page, here, under the walls and every other Shape.
+    if (part !== "strokes") paintWipeouts(page, shapes, o);
     drawWallScene(page, sheet, wallScene(sheet, wordsAndGlyphs(sheet, planText, devices)));
     page.roundStroke();
     if (planNeedsCasing(sheet, true)) {
-      paintCasings(page, shapes, o);
+      paintCasings(page, shapes.filter((shape) => !shape.wipeout), o);
     }
     for (const shape of shapes) {
+      if (shape.wipeout) continue;
       // Each Shape on its own Layer's PDF layer (pdf-layers.ts).
       page.inLayer(shape.layerId, () => {
         if (shape.geom.kind === "symbol") {

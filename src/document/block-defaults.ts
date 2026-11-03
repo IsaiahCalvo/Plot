@@ -1,8 +1,8 @@
 import type { CableType } from "./cable-types.ts";
-import { VERKADA_CAMERA_BLOCK_IDS, type Stencil } from "./device.ts";
+import { IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Stencil } from "./device.ts";
 import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
 import { copyLibraryTypical, libraryIdOf, type TypicalsLibrary } from "./typicals-library.ts";
-import type { Typical } from "./typicals.ts";
+import { nextTypicalNumber, typicalCode, type Typical } from "./typicals.ts";
 
 /**
  * EDC's default Typical per Block (typicals decision 5): a dropped dome is an
@@ -20,7 +20,7 @@ import type { Typical } from "./typicals.ts";
 export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-c": "lib-camera-n1",
   // Verkada's cameras (first-use ruling 2026-10-03): each Block its own detail (typicals-builtin-cameras.ts).
-  ...Object.fromEntries(VERKADA_CAMERA_BLOCK_IDS.map(([id, , typicalId]) => [id, typicalId])),
+  ...Object.fromEntries([...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].map(([id, , typicalId]) => [id, typicalId])),
   "block-cr": "lib-door-a6",
   "block-ic": "lib-door-a9",
   "block-wap": "lib-net-w1",
@@ -38,6 +38,9 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   // Paging (2026-10-02): a Nyquist C4000 head end on the existing 70 V wire is EDC's default.
   "block-pa": "lib-av-v17",
   "block-spk": "lib-av-v11",
+  // Horns and PoE IP speakers (ClickUp rebuilds, 2026-11-03): the SPT15A horn and the Algo 8180.
+  "block-hrn": "lib-av-v3",
+  "block-ips": "lib-av-v21",
   // An amplifier on its own (2026-10-03): the NQ-A4060-G2 in a wall cabinet.
   "block-amp": "lib-av-v18",
   // Clocks (2026-10-02): Sapling wireless by default.
@@ -57,6 +60,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7",
   "block-db": "lib-alarm-i8",
+  // Off-grid camera pole (Camden gap 1): the Gridless Sentry 2.
+  "block-sol": "lib-misc-m11",
 };
 
 let builtin: TypicalsLibrary | null = null;
@@ -80,6 +85,20 @@ export function withEdcBlockDefaults(stencil: Stencil): Stencil {
 export function pendingLibraryTypical(defaultTypicalId: string | null | undefined, typicals: readonly Typical[]): Typical | null {
   if (!defaultTypicalId || typicals.some((item) => item.id === defaultTypicalId)) return null;
   return library().typicals.find((item) => libraryIdOf(item) === defaultTypicalId) ?? null;
+}
+
+/**
+ * The code a Block's default will print once a drop copies it in. A library N1 lands as N5 when the
+ * job's own N1 is another Typical (Varisco: a hand-built CD63-E took N1, the CD43 Block's default):
+ * "N1" there named the wrong detail (S21-2). Null when the default is not pending.
+ */
+export function pendingTypicalCode(defaultTypicalId: string | null | undefined, typicals: readonly Typical[]): string | null {
+  const source = pendingLibraryTypical(defaultTypicalId, typicals);
+  if (!source) return null;
+  const own = typicals.find((item) => item.library?.id === libraryIdOf(source));
+  if (own) return typicalCode(own);
+  const taken = typicals.some((item) => item.family === source.family && item.number === source.number);
+  return typicalCode({ ...source, number: taken ? nextTypicalNumber(typicals, source.family) : source.number });
 }
 
 type Host = {

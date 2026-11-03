@@ -200,6 +200,8 @@ export interface FactoryLink {
 export interface PartSpec {
   /** Short id used by connections, e.g. "CR". */
   id: string;
+  /** How many the key row buys a Device (two panel pairs, two adapters): the drawing may show each, keyed once. Omitted: one. */
+  qty?: number;
   kind: PartKind;
   /** Words for the key and the wiring box, e.g. "Card Reader". */
   label: string;
@@ -415,6 +417,11 @@ export interface CableSpec {
   id: string;
   /** Cable type code from the legend, e.g. "L1", "A1". */
   code: string;
+  /**
+   * The customer (or another trade) furnishes and pulls it; EDC routes and lands it (River Edge gap 5).
+   * The Cable Schedule marks it "(by others)" and the Bill of Materials buys none of it.
+   */
+  byOthers?: boolean;
   /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
   label?: string;
   /**
@@ -880,13 +887,17 @@ export interface ElevContext {
 }
 export interface ElevView {
   caption: string;
-  /** wall: a wall from floor to ceiling, seen from the room. section: a building cut from the floor to a flat roof. */
-  mount: "wall" | "section";
+  /**
+   * wall: a wall from floor to ceiling, seen from the room. section: a building cut from the floor to a flat roof.
+   * pole: a free-standing pole on open ground (a solar camera pole): finished grade, no ceiling, the pole drawn
+   * full height behind the gear strapped to it (Camden gap 2).
+   */
+  mount: "wall" | "section" | "pole";
   /** Parts on this view, by id. */
   parts: string[];
   /** Wall shown, inches, left to right. */
   widthIn: number;
-  /** Finished ceiling height above the floor. */
+  /** Finished ceiling height above the floor (a pole view draws no ceiling). */
   ceilingIn: number;
   /** section: the roof deck's top above the floor. */
   roofIn?: number;
@@ -951,6 +962,12 @@ export interface TypicalSpec {
   context: Context;
   parts: PartSpec[];
   cables: CableSpec[];
+  /**
+   * Typical parts rows the drawing does not show (a second pair of sensors, a license, a corner mount
+   * added by hand): listed in the key under the drawn parts with their own numbers, so the key matches
+   * the Bill of Materials (YMCA Camp Mason 5, Camden 4). Filled from the Typical, never by a preset.
+   */
+  keyExtras?: { key: number; text: string; byOthers?: boolean }[];
   jumpers?: Jumper[];
   /** Cable label rule explanation, e.g. ["Cable Label:", "xx-Floor Number", ...]. */
   labelLegend?: string[];

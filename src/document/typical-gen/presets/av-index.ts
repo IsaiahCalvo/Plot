@@ -7,6 +7,8 @@ import { LENS_NYQUIST_V15, NQ_ZONE_V11, STATION_V14 } from "./av-nyquist.ts";
 import { ALGO_PCM_V12, ALGO_ZONES_V13, LENS2_PCM_V16 } from "./av-legacy.ts";
 import { NQ_HEAD_V17 } from "./av-nyquist-head.ts";
 import { NQ_AMP_V18 } from "./av-nyquist-amp.ts";
+import { BIDIRECTIONAL_HORN_V19, CABINET_A2T_V26, CABINET_A6T_V25, HIDDEN_SPEAKER_V24, IN_WALL_V23, IP_SPEAKER_V21 } from "./av-library-2.ts";
+import { DROP_IN_V20, METAL_BOX_V22 } from "./av-speakers-2.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -50,6 +52,16 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   NQ_HEAD_V17,
   // A Nyquist amplifier as its own Device (the AMP Block), 2026-10-03.
   NQ_AMP_V18,
+  // From the ClickUp rebuilds (2026-11-03): BDT30A horn, CSD2X2VRU drop-in, Algo 8180 PoE speaker, MB8TSLVR metal box.
+  BIDIRECTIONAL_HORN_V19,
+  DROP_IN_V20,
+  IP_SPEAKER_V21,
+  METAL_BOX_V22,
+  // Saddle River S19-4: JBL Control 126WT, AtlasIED SHS-3T2, Bogen A6T and A2T.
+  IN_WALL_V23,
+  HIDDEN_SPEAKER_V24,
+  CABINET_A6T_V25,
+  CABINET_A2T_V26,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;
@@ -69,3 +81,11 @@ export const V15 = byCode("V15");
 export const V16 = byCode("V16");
 export const V17 = byCode("V17");
 export const V18 = byCode("V18");
+export const V19 = byCode("V19");
+export const V20 = byCode("V20");
+export const V21 = byCode("V21");
+export const V22 = byCode("V22");
+export const V23 = byCode("V23");
+export const V24 = byCode("V24");
+export const V25 = byCode("V25");
+export const V26 = byCode("V26");

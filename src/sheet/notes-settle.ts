@@ -1,5 +1,5 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { chooseNotesCorner, markBusy } from "../document/notes-spot.ts";
+import { chooseNotesCorner, markBusy, markHard } from "../document/notes-spot.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { viewObstacles } from "../document/view-spot.ts";
@@ -57,6 +57,10 @@ export function settleNotesSpot(document: PlotLike & { readonly devices: readonl
   if (!pick) return "wait";
   measured.set(sheet.id, key);
   measuredPlan.set(sheet.id, planKey(sheet));
+  // No clear paper on the Sheet: the list stays where it stands, as the Issue prints it
+  // (agent/notes-settle-cli.ts), rather than hopping onto the least-drawn part of the plan.
+  // Opening Avon moved its notes onto the building and saved them there (shared gap, Avon 8).
+  if (pick.crowded) return undefined;
   const { box } = pick;
   // Low on the sheet the list keeps its foot, high up its head, as notes-fit.ts grows it.
   const area = viewportBoxInches(sheet);
@@ -75,7 +79,7 @@ export function pickNotesCorner(document: PlotLike & { readonly devices: readonl
   const grid = notesGrid(sheet);
   if (!measureDrawn(sheet, grid, `${DRAWN_ON_SHEET}, [data-enlarged-plan]`)) return null;
   // The model's boxes too: the north arrow and key plan, views, the schedule. Not the notes themselves.
-  for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
+  for (const { box, amount, hard } of viewObstacles(document, { ...sheet, notes: null })) if (hard) markHard(grid, box); else if (amount >= 1) markBusy(grid, box, amount);
   return chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
 }
 

@@ -74,10 +74,10 @@ describe("a new view lands in clear paper", () => {
 describe("the Tags field shows the printed size", () => {
   it("reads 6.19 pt on 11x17 for 13.5 canvas points, and the canvas size on Arch D", () => {
     expect(printedTagPt({ printPaper: "ansiB" }, 13.5)).toBeCloseTo(6.1875, 4);
-    expect(printedTagPt({}, 9)).toBe(9);
+    expect(printedTagPt({}, 9)).toBeCloseTo(8.25, 6);
     expect(canvasTagPt({ printPaper: "ansiB" }, 6.2)).toBeCloseTo(13.527, 3);
     expect(printedTagRange({ printPaper: "ansiB" })).toEqual({ min: 3.1, max: 11 });
-    expect(printedTagRange({})).toEqual({ min: 6.75, max: 24 });
+    expect(printedTagRange({})).toEqual({ min: 6.19, max: 22 });
   });
 });
 
@@ -132,7 +132,8 @@ describe("an old job opens whole inside the frame, its scale as it was", () => {
     const b2 = sheetOf(doc, "B2");
     expect(b2.viewport.drawingScale).toBe(`1" = 17'-5 1/2"`);
     expect(scaleOfLabel(b2.viewport.drawingScale)! / (1 / 96)).toBeCloseTo(1, 3);
-    expect(titleBlockScaleLabel(b2, "arch-d")).toBe(`1/8" = 1'-0"`);
+    // Arch D prints the 11x17 page 2x (Nov 3), so the old 1:1 1/8" reads its true size there.
+    expect(titleBlockScaleLabel(b2, "arch-d")).toBe(`1" = 8'-8 3/4"`);
     expect(titleBlockScaleLabel(b2, "half")).toBe(`1" = 17'-5 1/2"`);
   });
 

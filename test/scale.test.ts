@@ -112,7 +112,8 @@ describe("calibrate Drawing Scale", () => {
       },
     });
     const sheet = calibrated.sections[1]?.sheets[0];
-    expect(drawingScaleLabel(sheet!, "arch-d")).toBe(`1/8" = 1'-0"`);
+    // Arch D prints the 11x17 page 2x (Nov 3): one canvas inch is 11/12 in there.
+    expect(drawingScaleLabel(sheet!, "arch-d")).toBe(`1" = 8'-8 3/4"`);
     // 2026-10-04: the stored words are the 11x17 scale; one canvas inch prints 11/24 in on 11x17.
     expect(sheet?.viewport.drawingScale).toBe(`1" = 17'-5 1/2"`);
     expect(sheet?.viewport.underlay?.pageScales).toHaveLength(1);
@@ -188,7 +189,7 @@ describe("calibrate Drawing Scale", () => {
     });
     const reloaded = openPlot({ path: filePath });
     const sheet = reloaded.sections[1]?.sheets[0];
-    expect(drawingScaleLabel(sheet!, "arch-d")).toBe(`1" = 10'-0"`);
+    expect(drawingScaleLabel(sheet!, "arch-d")).toBe(`1" = 10'-10 7/8"`);
     expect(sheet?.viewport.underlay?.pageScales.map((scale) => scale.page)).toEqual([1, 2]);
     expect(sheet?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
     expect(sheet?.titleBlock).toEqual(before?.titleBlock);
@@ -303,7 +304,7 @@ describe("calibrate Drawing Scale", () => {
         apply: { kind: "thisPage" },
       },
     });
-    expect(drawingScaleLabel(first.sections[1]!.sheets[0]!, "arch-d")).toBe(`1" = 10000'-0"`);
+    expect(drawingScaleLabel(first.sections[1]!.sheets[0]!, "arch-d")).toBe(`1" = 10909'-1 1/8"`);
     const tiny = applyAction({
       document: first,
       action: {
@@ -315,7 +316,7 @@ describe("calibrate Drawing Scale", () => {
         apply: { kind: "thisPage" },
       },
     });
-    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!, "arch-d")).toBe(`1" = 1"`);
+    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!, "arch-d")).toBe(`1" = 0'-1 1/8"`);
     expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!)).not.toMatch(/0'-0"/);
     expect(tiny.sections[1]?.sheets[0]?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
   });

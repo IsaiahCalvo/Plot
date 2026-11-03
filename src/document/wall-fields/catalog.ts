@@ -13,7 +13,7 @@ export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
-  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway"
+  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway" | "poeInjector"
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
   | "outdoorEnclosure" | "surge" | "dcSupply";
 
@@ -67,6 +67,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   PP6A: rackItem("PP6A", "patchPanel", "Patch Panel, 24P, CAT6A", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6A Jacks", "CPP24FMWBLY + CJ6X88TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
+  // The 24-port of the same line (Noor-Ul-Iman gap 9: eight cameras got a 48-port). HPE's CX 6100 data sheet:
+  // JL677A, 24 PoE Class 4 + 4 SFP+, 1U, the same 370 W PoE budget as the JL675A, so the same amps are drawn.
+  SW24: rackItem("SW24", "networkSwitch", "PoE Switch, 24P", "HPE Aruba", "CX 6100 24G Class4 PoE 4SFP+ 370W Switch", "JL677A", 1, { amps: 3.5, art: "vendor:hpe-aruba/JL677A:front" }),
   SW48: rackItem("SW48", "networkSwitch", "PoE Switch, 48P", "HPE Aruba", "CX 6100 48G Class4 PoE 4SFP+ 370W Switch", "JL675A", 1, { amps: 3.5, art: "vendor:hpe-aruba/JL675A:front" }),
   // Cisco Meraki, when he picks Meraki for a closet: the MS130 line, which replaced the MS120 and MS125 (end of sale
   // 2025-03-28). Meraki MS130 datasheet: 48P 1.73 x 17.32 x 13.4 in, 1U, 803 W max (6.7 A), 740 W PoE; 24P
@@ -96,6 +99,18 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
   // A desk box with no rack ears: it hangs on the plywood with the other wall gear.
   GW: { id: "GW", kind: "gateway", label: "Gateway", maker: "Ubiquiti", description: "UniFi Gateway Lite, 2 GbE, USB-C 5 V 3 A adapter", partNumber: "UXG-Lite", size: { h: 3.9, w: 3.9, d: 1.2 }, amps: 0.03, drops: 1 },
+  // i-PRO's tower recorder (Calvary Old Bridge, 2026-11-03: the i-PRO calculator buys an NVR-SFL-1-20TB-V8). i-PRO's
+  // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
+  // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.
+  NVRSFL: { id: "NVRSFL", kind: "nvr", label: "NVR on Shelf", maker: "i-PRO", description: "Video Insight SFL-1 Tower NVR, 20 TB, on a Wall Shelf", partNumber: "NVR-SFL-1-20TB-V8", size: { h: 13.4, w: 3.6, d: 11.7 }, amps: 2.2, drops: 1 },
+  // Verkada's PoE++ injectors (poe-injectors.ts). ACC-POE-90W data sheet: 802.3bt Type 4, 90 W out, 100-240 VAC 2.5 A in,
+  // 166 x 80 x 44 mm, wall mount only, one GbE PoE port; amps are its 90 W at 120 VAC. The 60 W high-surge one feeds the
+  // AC12 (Verkada's listing): no size is published, so it is drawn at the 90 W one's. ACC-POE-60W is the older 60 W
+  // one, 802.3bt Type 3, sold for the CH52-E and discontinued 2024-09-26 (CDW, Firefold listings); jobs like YMCA Camp
+  // Mason still bought it, so `gear set --model POE60` swaps to it. No size published either.
+  POE90: { id: "POE90", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "Indoor 90 W PoE++ Injector, 802.3bt", partNumber: "ACC-POE-90W-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.75 },
+  POE60: { id: "POE60", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, 802.3bt Type 3", partNumber: "ACC-POE-60W", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
+  POE60HS: { id: "POE60HS", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, High Surge Protection, 802.3bt", partNumber: "ACC-POE-60WHS-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
@@ -140,12 +155,12 @@ export type SwitchMaker = "aruba" | "meraki";
 export const SWITCH_MAKERS: readonly SwitchMaker[] = ["aruba", "meraki"];
 
 /**
- * The switch for one rack slot. Aruba is always the 48-port JL675A, as before.
- * Meraki is the 48-port MS130-48P, or the 24-port MS130-24P when the switch
- * lands 18 drops or fewer (a quarter of its ports kept spare).
+ * The switch for one rack slot: the 48-port of the maker's line (Aruba JL675A, Meraki MS130-48P), or the
+ * 24-port (JL677A, MS130-24P) when the switch lands 18 drops or fewer, a quarter of its ports kept spare.
+ * Aruba was always the 48-port; eight cameras then got 48 ports (Noor-Ul-Iman gap 9).
  */
 export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipment {
-  if (maker !== "meraki") return GEAR.SW48!;
+  if (maker !== "meraki") return drops <= 18 ? GEAR.SW24! : GEAR.SW48!;
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 

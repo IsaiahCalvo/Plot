@@ -1,6 +1,6 @@
 import { pendingLibraryTypical } from "../block-defaults.ts";
 import type { CableType } from "../cable-types.ts";
-import { NO_CLOSET, type Device, type Stencil } from "../device.ts";
+import { NO_HOME_CLOSET, type Device, type Stencil } from "../device.ts";
 import type { CableSpec } from "../device-links.ts";
 import type { Layer } from "../layers.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
@@ -80,7 +80,7 @@ export function checkRefs(host: CheckHost, runName: (runId: string) => string): 
     if (d.placement.kind === "placed" && !host.sheetIds.has(d.placement.sheetId)) out.push(finding("Missing", `sheet:${d.id}`, `${tag} sits on a Sheet that is gone.`, at));
     if (d.typical?.kind === "ref" && !typicalIds.has(d.typical.typicalId)) out.push(finding("Missing", `typical:${d.id}`, `${tag} points at a Typical that is not in this job.`, at));
     if (missingCodes(d.cable, typeIds)) out.push(finding("Missing", `cable:${d.id}`, `${tag}'s cable list has a code that is not in Cable Types.`, at));
-    if (d.homeClosetId && d.homeClosetId !== NO_CLOSET && !closetIds.has(d.homeClosetId)) out.push(finding("Missing", `closet:${d.id}`, `${tag} is sent to a closet that is gone.`, at));
+    if (d.homeClosetId && d.homeClosetId !== NO_HOME_CLOSET && !closetIds.has(d.homeClosetId)) out.push(finding("Missing", `closet:${d.id}`, `${tag} is sent to a closet that is gone.`, at));
   }
   for (const t of host.typicals) {
     const at = { typicalId: t.id };

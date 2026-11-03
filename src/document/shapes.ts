@@ -66,7 +66,12 @@ export function isHeadStyle(value: unknown): value is HeadStyle {
 export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
 export type ArcConstruction = "3point" | "cse";
 
-/** A line end glued to a Text box: where it sits from the box's top-left corner, so it follows when the box moves (line-glue.ts). */
+/**
+ * A line or arrow end glued to a box: where it sits from the box's top-left
+ * corner, so it follows when the box moves (line-glue.ts). `shapeId` is a Text
+ * box or Rectangle on the Sheet, or a riser closet's anchor key
+ * (`riser/<closet key>`, recipes/anchors.ts).
+ */
 export type LineGlue = { readonly shapeId: string; readonly dxIn: number; readonly dyIn: number };
 
 export type LineGeom = {
@@ -84,6 +89,8 @@ export type ArrowGeom = {
   readonly b: Point;
   readonly mid: Point | null;
   readonly heads: Arrowheads;
+  readonly aGlue?: LineGlue;
+  readonly bGlue?: LineGlue;
 };
 
 /**
@@ -276,6 +283,8 @@ export type Shape = {
    * grows and turns. Absent is the middle.
    */
   readonly pin?: ShapePin;
+  /** A Wipeout (wipeout.ts): it hides the plan under it, paints at the back, and its outline never prints. */
+  readonly wipeout?: true;
 };
 
 /** A Shape's pin as shares of its framed box (0.5, 0.5 is the middle). */
@@ -680,7 +689,8 @@ export function requireSize(widthIn: number, heightIn: number, label: string): {
 
 export function requireViewportDrop(sheet: Sheet, xIn: number, yIn: number, label: string): { xIn: number; yIn: number } {
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new Error(`Drop the ${label} in the Viewport`);
+    // A point written {x, y} (as `device add --from` takes) reads as no point at all: say how to write it (Camden gap 11).
+    throw new Error(`${label}: write each point as {"xIn": 5, "yIn": 3}, inches in the Viewport (not {"x", "y"})`);
   }
   const box = viewportBoxInches(sheet);
   if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {
@@ -1527,7 +1537,7 @@ function parseGeom(value: unknown): ShapeGeom {
     const b = requirePoint(value.b, "Shape end");
     const mid = value.mid == null ? null : requirePoint(value.mid, "Shape bend");
     if (value.kind === "arrow") {
-      return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads) };
+      return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads), ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
     }
     return { kind: "line", a, b, mid, ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
   }
@@ -1674,6 +1684,7 @@ export function parseShape(value: unknown): Shape {
       ...parseAnchor(value.anchor),
       ...withTurn(typeof value.turnDeg === "number" ? value.turnDeg : 0),
       ...parseShapePin(value.pin),
+      ...(value.wipeout === true ? { wipeout: true as const } : {}),
     };
   }
   const xIn = value.xIn;

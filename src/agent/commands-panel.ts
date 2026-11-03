@@ -115,10 +115,21 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel assign",
-    usage: "plot panel assign <job> <door device...> --panel <ACP>|none",
-    summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP.",
+    usage: "plot panel assign <job> <door device...> --panel <ACP>|none  |  plot panel assign <job> --pairs \"D-1-01=AC12-1-01,D-1-02=AC12-1-02\"",
+    summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP. --pairs lands many doors, each on its own panel, in one undo step.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
+        // Many doors on many panels at once: 23 doors on 23 AC12s took 23 commands (Cape May gap 18).
+        const pairs = flag(args, "pairs");
+        if (pairs !== undefined) {
+          const items = pairs.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
+          if (!items.length) throw new ArgsError('Give --pairs as "D-1-01=AC12-1-01,D-1-02=AC12-1-02"');
+          return items.map((item) => {
+            const [door, panel] = item.split("=").map((word) => word?.trim() ?? "");
+            if (!door || !panel) throw new ArgsError(`"${item}" is not door=panel, like D-1-01=AC12-1-01`);
+            return setField(findDeviceRef(doc, door).id, "panel", /^none$/i.test(panel) ? "" : findPanelRef(doc, panel).panel.tag);
+          });
+        }
         const refs = args.positional.slice(1);
         if (!refs.length) throw new ArgsError("Name at least one door Device by its tag");
         const want = need(args, "panel", "the ACP tag, or none");

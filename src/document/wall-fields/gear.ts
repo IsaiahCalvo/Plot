@@ -10,7 +10,7 @@ import { closetPlanOf } from "../closets.ts";
 import { arrivingOver, type RiserHost } from "../riser/riser-model.ts";
 import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
-import { currentRows } from "./draw-tables.ts";
+import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
@@ -18,10 +18,12 @@ import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
-import { pagingHeadFor, type LandHost } from "../land-all.ts";
+import { newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
+import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
+import { injectedCameras, poePlusPlusWarning } from "./poe-injectors.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -114,6 +116,16 @@ function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]):
   return `NVR-${Math.max(1, needs.findIndex((c) => c.key === closet.key) + 1)}`;
 }
 
+/** A data line to the owner's network: its Patching's switch says so ("School network (by others)"), or none is typed and its Typical sends it there ("(By Others)"). */
+function othersNetwork(host: WallFieldHost, device: Device, code: string): boolean {
+  const typed = device.patch.switch.trim();
+  if (typed) return /\bby others\b|\bowner\b|\bschool network\b/i.test(typed);
+  // Only a school system's head end reads its Typical's words: a camera's "To PoE Switch (By Others)" is the
+  // library's wording, and its closet's own setting says who furnishes that switch.
+  if (!systemHead(host as unknown as HomeHost, device)) return false;
+  return typicalOf(host, device)?.wiring?.cables.some((cable) => cable.code.toUpperCase() === code.toUpperCase() && /\(by others\)/i.test(cable.home ?? "") && /network|switch/i.test(cable.home ?? "")) ?? false;
+}
+
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
 /**
@@ -150,6 +162,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       if (head !== "amp" && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
+      } else if (CAT6.test(run.code) && othersNetwork(host, device, run.code)) {
+        // A head end's uplink the Typical sends to the owner's switch (V17: "To School Network Switch (By Others)")
+        // lands on no EDC port: a paging-only closet gets no rack, switch, patch panel or UPS for it (Fort Lee gap 5).
+        continue;
       } else if (CAT6.test(run.code)) {
         // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
         if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) cat6.push(device);
@@ -199,6 +215,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const landsOn = (tag: string) => points.filter((p) => p.board === tag && (!p.from || p.from.device.name === tag)).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
   alarmBoxes.forEach((box) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
+  // An 802.3bt camera's injector hangs beside the rack: its cable lands on it, then the switch (poe-injectors.ts).
+  injectedCameras(host, closet).forEach((d, n) => {
+    const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
+    wall.push(item(GEAR.POE90!, `poe:${d.id}`, `INJ-${n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]));
+  });
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
   const hidden: GearItem[] = [];
@@ -207,13 +228,27 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
     wall.length = 0;
     wall.push(...kept, ...addedItems(edits, new Set(kept.map((g) => g.tag)), false));
   }
+  // A recorder he added on the wall (i-PRO's tower NVR on a shelf, Calvary Old Bridge) is this closet's NVR: the rack
+  // keeps no second one, and it takes the closet's recorder tag (NVR-1) unless he typed his own.
+  const wallNvrAt = nvr ? wall.findIndex((g) => g.kind === "nvr") : -1;
+  if (wallNvrAt >= 0 && wall[wallNvrAt]!.added && !edits.get(wall[wallNvrAt]!.key)?.box?.tag?.trim()) wall[wallNvrAt] = { ...wall[wallNvrAt]!, tag: nvrTagFor(host, closet, all) };
+  const rackNvr = nvr && wallNvrAt < 0;
+  for (const box of hidden) if (box.kind === "poeInjector" && box.key.startsWith("poe:")) {
+    const camera = closet.field.find((d) => d.id === box.lands[0]?.deviceId);
+    if (camera) warnings.push(poePlusPlusWarning(camera));
+  }
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
-  const nvrTag = nvr ? nvrTagFor(host, closet, all) : undefined;
+  const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;
   if (nvrTag) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  // Before Land all names the closet's switch, the rack already prints the name it will give (SW-MDF), as the
+  // Patching Schedule does, so Land all never renames a SW-1 he has read on the wall layout (River Edge gap 18).
+  const modelClosets = linkClosetsOf(host as never);
+  const modelCloset = modelClosets.find((item) => item.id === closet.key);
+  const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
@@ -240,7 +275,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
-  const upsWarning = upsOverload(closet.name, net?.items ?? []);
+  const upsWarning = upsOverload(closet.name, [...(net?.items ?? []), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
 }
@@ -295,3 +330,16 @@ function unique(list: readonly Device[]): Device[] {
   return [...new Map(list.map((d) => [d.id, d])).values()];
 }
 
+
+/**
+ * Every CAT6/CAT6A drop's home-run cable is a type EDC does not buy (marked by others or existing, Hillsdale's JCT
+ * pulling every cable): the rack's cabling gear is by others too (shared.md S26-11). False with no drops.
+ */
+function cablingByOthers(host: WallFieldHost, drops: readonly Device[]): boolean {
+  const unbought = (code: string): boolean => {
+    const type = host.cableTypes.find((one) => one.code === code) as { existing?: boolean; byOthers?: boolean } | undefined;
+    return type?.existing === true || type?.byOthers === true;
+  };
+  const codes = drops.flatMap((device) => homeRunsOf(host, device).map((run) => run.code)).filter((code) => /^A\d+$/i.test(code));
+  return codes.length > 0 && codes.every(unbought);
+}

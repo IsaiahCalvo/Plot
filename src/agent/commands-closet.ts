@@ -1,8 +1,8 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
+import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
-import { deviceHome, isHeadEnd, type HomeHost } from "../document/closet-homes.ts";
-import { NO_CLOSET, type Device } from "../document/device.ts";
+import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import { isClosetKind, type Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
@@ -95,7 +95,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet edit",
     usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"]',
-    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it.",
+    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
@@ -152,18 +152,19 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call moves it.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--only]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone.',
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
-        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id }];
+        const only = bool(args, "only") ? { only: true } : {};
+        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only }];
         const center = parsePair(where, "--at");
         const size = closetSpotSize(closet, closetSpotPt(doc));
         const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
-        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at }];
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only }];
       }),
   },
   {
@@ -181,27 +182,19 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "sheet building",
     usage: 'plot sheet building <job> <sheet> --building "Gym"',
-    summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job.",
+    summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job. One site Sheet (an aerial) that holds several buildings stays blank: give each closet its own building with `closet edit --building`.",
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
   },
 ];
 
-/** `device set --closet IDF 1|none`: the Device's own closet, over the floor rule. */
+/**
+ * `device set --closet IDF 1|none|floor`: the Device's own closet, over the floor rule; none runs
+ * it to no closet (an existing panel in the lobby, River Edge gap 6); floor gives it back to the floor rule.
+ */
 export function homeClosetActions(document: PlotDocument, deviceIds: readonly string[], args: Args): PlotAction[] {
   const want = flag(args, "closet");
   if (want === undefined) return [];
-  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", none or nearest');
-  // none: a head end (a panel) hangs in no closet, in its own room, its cables still home to the nearest
-  // (River Edge gap 6); a field Device hangs in none already, so none gives it Plot's pick again, as nearest does.
-  if (/^none$/i.test(want)) {
-    const devices = deviceIds.flatMap((id) => document.devices.filter((device) => device.id === id));
-    const heads = devices.filter((device) => isHeadEnd(document, device));
-    const field = devices.filter((device) => !heads.includes(device));
-    return [
-      ...(heads.length > 0 ? [{ type: "setHomeCloset" as const, deviceIds: heads.map((device) => device.id), closetId: NO_CLOSET }] : []),
-      ...(field.length > 0 ? [{ type: "setHomeCloset" as const, deviceIds: field.map((device) => device.id), closetId: null }] : []),
-    ];
-  }
-  const closetId = /^(nearest|auto)$/i.test(want) ? null : findClosetRef(document, want).id;
+  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", none (no closet) or floor (the floor rule)');
+  const closetId = /^none$/i.test(want.trim()) ? NO_HOME_CLOSET : /^(floor|rule|floor rule|auto)$/i.test(want.trim()) ? null : findClosetRef(document, want).id;
   return [{ type: "setHomeCloset", deviceIds: [...deviceIds], closetId }];
 }

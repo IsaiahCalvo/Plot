@@ -57,3 +57,45 @@ describe("Verkada licenses on the Bill of Materials", () => {
     expect(bomSchedule(doc as never).columns.map((column) => column.header)).toEqual(["Item", "System", "Description", "Manufacturer", "Part Number", "Qty", "Where"]);
   });
 });
+
+describe("loose items on the Bill of Materials (Other Items)", () => {
+  it("adds, changes and takes off an item from the command line, each one undo step, and prints it under Other Items", async () => {
+    const JOB = "Loose";
+    await ok("job", "new", JOB, "--name", "Loose");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,8", "--door", "100");
+    await ok("bom", "add", JOB, "--description", "Card pack, 50 cards", "--maker", "Verkada", "--part", "EV3", "--qty", "2", "--system", "Access Control");
+    await ok("bom", "add", JOB, "--description", "Reader back plate", "--maker", "Verkada", "--part", "ACC-AD-BP", "--qty", "1");
+    await expect(ok("bom", "add", JOB, "--description", "Hood", "--qty", "4x")).rejects.toThrow(/whole number/);
+    await ok("bom", "set", JOB, "--ref", "ACC-AD-BP", "--qty", "4", "--where", "Each AD34");
+    expect(rows(docOf(JOB), "Other Items")).toEqual([
+      " | Access Control | Card pack, 50 cards | Verkada | EV3 | 2 | ",
+      " |  | Reader back plate | Verkada | ACC-AD-BP | 4 | Each AD34",
+    ]);
+    // The Device total counts Devices only.
+    expect(bomSchedule(docOf(JOB) as never).total?.[5]).toBe("1");
+    await ok("bom", "remove", JOB, "--ref", "EV3");
+    expect(rows(docOf(JOB), "Other Items")).toEqual([" |  | Reader back plate | Verkada | ACC-AD-BP | 4 | Each AD34"]);
+  });
+
+  it("types into the grid's blank Other Items row as Excel's next empty row; counted rows take no typing", async () => {
+    const { gridViewOf, actionsForEdits } = await import("../src/sheet/schedule-grid-map.ts");
+    const { applyAction } = await import("../src/document/model.ts");
+    let doc = docOf("Loose");
+    const view = gridViewOf(doc, "bom");
+    const blank = view.ids.indexOf("bom-item:new");
+    expect(blank).toBe(view.ids.length - 2);
+    expect(view.ids[view.ids.length - 1]).toBe("#total");
+    const key = (header: string) => view.columns.find((column) => column.title === header)!.key;
+    const actions = actionsForEdits(view, [
+      { deviceId: "bom-item:new", key: key("Description"), value: "Intercom hood" },
+      { deviceId: "bom-item:new", key: key("Part Number"), value: "ACC-INT-HOOD-1" },
+      { deviceId: "bom-item:new", key: key("Qty"), value: "1" },
+    ]);
+    expect(actions).toHaveLength(1);
+    for (const action of actions) doc = applyAction({ document: doc, action: action as never });
+    expect(rows(doc, "Other Items").at(-1)).toBe(" |  | Intercom hood |  | ACC-INT-HOOD-1 | 1 | ");
+    // A counted row writes nothing.
+    const counted = view.ids.find((id) => !id.startsWith("bom-item:") && id !== "#total")!;
+    expect(actionsForEdits(view, [{ deviceId: counted, key: key("Description"), value: "x" }])).toEqual([]);
+  });
+});

@@ -18,15 +18,21 @@ const { ok, fails, root } = useJob(async (cli) => {
 const doc = () => readPlot(path.join(root(), FILE)).document;
 
 describe("closets from the command line", () => {
-  it("puts the closet tag on a plan, centered on --at, and moves it on a second call", async () => {
+  it("puts the closet tag on a plan, centered on --at, adds one on another plan, and --only moves it", async () => {
     const first = await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "20,8");
     expect(first.changes.changed).toEqual(expect.arrayContaining(["Sheet B01", "Closet MDF"]));
     const spot = doc().closets!.find((closet) => closet.name === "MDF")!.spot!;
     const shape = doc().sections.flatMap((s) => s.sheets).find((s) => s.id === spot.sheetId)!.shapes.find((s) => s.id === spot.shapeId)!;
     expect(JSON.stringify(shape)).toContain("MDF (108)");
+    // Another plan gets a tag of its own; B01's stays (a site plan and the building's plan both show it, S21-7).
     await ok("closet", "spot", JOB, "MDF", "--sheet", "B02");
-    const moved = doc().closets!.find((closet) => closet.name === "MDF")!.spot!;
-    expect(moved.sheetId).toBe("B2");
+    const both = doc().closets!.find((closet) => closet.name === "MDF")!;
+    expect([both.spot!.sheetId, ...(both.moreSpots ?? []).map((one) => one.sheetId)]).toEqual(["B1", "B2"]);
+    // --only moves it to that plan alone.
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B02", "--only");
+    const moved = doc().closets!.find((closet) => closet.name === "MDF")!;
+    expect(moved.spot!.sheetId).toBe("B2");
+    expect(moved.moreSpots).toBeUndefined();
     expect(doc().sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!.shapes.some((s) => s.id === spot.shapeId)).toBe(false);
   });
 

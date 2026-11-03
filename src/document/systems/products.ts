@@ -29,6 +29,8 @@ export type SystemProduct = {
   readonly poeW?: number;
   /** A supply's or output's rating, amps (or watts for an amplifier channel). */
   readonly rating?: number;
+  /** An amplifier's 70 V lines (channels at the mode Plot uses): 2 on the NQ-A4060-G2 bridged, 1 on a TPU. */
+  readonly channels?: number;
   /** Why a number is a guess, when it is one. */
   readonly estimate?: string;
   readonly source: string;
@@ -43,4 +45,32 @@ export function systemProduct(id: string): SystemProduct {
   const hit = SYSTEM_PRODUCTS.get(id);
   if (!hit) throw new Error(`No system product ${id}`);
   return hit;
+}
+
+/** "TPU600-G2" and "tpu600g2" are one model: case, spaces and hyphens aside. */
+const squashModel = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * The names a model goes by on a drawing or a quote: its own, without a trailing "-G2" (Bogen's second generation
+ * keeps the first's name in speech) and, for a legacy TPU, without its "B" (TPU60 is the TPU60B).
+ */
+function modelNames(model: string): string[] {
+  const own = squashModel(model);
+  return [...new Set([own, own.replace(/G2$/, ""), /^TPU\d+B$/.test(own) ? own.slice(0, -1) : own])];
+}
+
+/**
+ * The system part a piece of text names as a whole word ("Bogen TPU600-G2", "Bogen, 600 W Telephone Paging
+ * Amplifier, 70/25 V, TPU600-G2"), among `among` (every part when not given). A word must be the whole model:
+ * "TPU600-G2" is never the TPU60B (Specialty Steel gap 1, the old /TPU-?60/ read it so). Null when none matches.
+ */
+export function productNamedIn(text: string, among?: (product: SystemProduct) => boolean): SystemProduct | null {
+  // Hyphens join a model's parts ("NQ-A4060-G2"); any other mark parts words.
+  const words = new Set(text.toUpperCase().split(/[^A-Z0-9-]+/).map((word) => word.replace(/-/g, "")).filter(Boolean));
+  if (words.size === 0) return null;
+  for (const product of SYSTEM_PRODUCTS.values()) {
+    if (among && !among(product)) continue;
+    if (modelNames(product.model).some((name) => words.has(name))) return product;
+  }
+  return null;
 }

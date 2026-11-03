@@ -23,7 +23,8 @@ const SHEET_W = 36;
 /** The name's baseline to the next line's: SE-011's blank line under the project name. */
 const NAME_GAP = 2.3;
 
-type Line = { readonly value: string; readonly sizePt: number; readonly pitchIn?: number };
+/** `fitOne`: a line that drops to body type when it would not fit on one line (the revision's basis). */
+type Line = { readonly value: string; readonly sizePt: number; readonly pitchIn?: number; readonly fitOne?: true };
 
 /** "05/06/25" prints "05/06/2025", as every Schneider cover does. */
 export function longDate(value: string): string {
@@ -31,17 +32,23 @@ export function longDate(value: string): string {
   return short ? `${short[1]}/${short[2]}/20${short[3]}` : value.trim();
 }
 
+const sameWords = (a: string, b: string): boolean => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+
 export function coverLines(facts: CoverFacts): Line[] {
   const lines: Line[] = [
     { value: facts.projectName, sizePt: BIG },
-    { value: facts.site, sizePt: BODY, pitchIn: NAME_GAP },
+    // The site line says the project name again on most jobs (Varisco): print it once (S21-10).
+    { value: sameWords(facts.site, facts.projectName) ? "" : facts.site, sizePt: BODY, pitchIn: NAME_GAP },
     { value: facts.address, sizePt: BODY },
+    // A campus: every building's address under the first, each its own line.
+    ...(facts.moreAddresses ?? []).map((value) => ({ value, sizePt: BODY, pitchIn: TIGHT })),
     { value: facts.submittal ? `Submittal Number: ${facts.submittal}` : "", sizePt: BODY },
     { value: facts.systems, sizePt: BODY, pitchIn: TIGHT },
     { value: longDate(facts.date), sizePt: BODY, pitchIn: TIGHT },
     { value: facts.jobNumber ? `Project Number: ${facts.jobNumber}` : "", sizePt: BIG, pitchIn: 1.5 },
     { value: facts.revision ? `Revision ${facts.revision}` : "", sizePt: BIG, pitchIn: 2.6 },
-    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG, pitchIn: 1.1 },
+    // SE-011's short basis ("(Up to Bulletin 8)") prints in title type; a long one ran three title lines (Camden gap 13).
+    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG, pitchIn: 1.1, fitOne: true },
   ];
   return lines.filter((line) => line.value.trim());
 }
@@ -75,7 +82,7 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
   const lines = coverLines(facts);
   lines.forEach((line, index) => {
     // A long line wraps; a word too wide for the stack shrinks the line.
-    const size = widthOf(line.value, line.sizePt, true) > stackW * 2 ? Math.max(24, line.sizePt * 0.7) : line.sizePt;
+    const size = line.fitOne && widthOf(line.value, line.sizePt, true) > stackW ? BODY : widthOf(line.value, line.sizePt, true) > stackW * 2 ? Math.max(24, line.sizePt * 0.7) : line.sizePt;
     const pitch = (size / 72) * PITCH * (size === BIG ? 0.8 : 1);
     wrap(line.value, stackW, size, true).forEach((piece, at) => {
       // The first line under the name keeps the blank line SE-011 leaves there, whatever line it is;
@@ -85,6 +92,20 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
       out.push(text(cx, y, piece, size, true, "middle"));
     });
   });
+  if (facts.picture) {
+    // Under the title stack, as Calvary's original set its aerial key: centered on the stack, clear of the
+    // bottom of the frame where the cover's Notes go.
+    const top = y + 1.2;
+    // Centered on the stack and clear of the company block on the right.
+    const box = { w: 2 * Math.max(0, Math.min(cx - 0.6, companyX - 0.5 - cx)), h: h - 3 - top };
+    const image = facts.picture;
+    const scale = Math.min(box.w / image.widthPx, box.h / image.heightPx);
+    if (scale > 0) {
+      const pw = image.widthPx * scale;
+      const ph = image.heightPx * scale;
+      out.push({ kind: "picture", x: cx - pw / 2, y: top, w: pw, h: ph, image });
+    }
+  }
   if (lines.length <= 1) {
     out.push({ kind: "hint", x: cx - stackW / 2, y: y + 1.6, text: "Type the site, address and Systems in any title block. The cover fills in from there.", sizePt: 20 });
   }

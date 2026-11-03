@@ -24,13 +24,16 @@ import { halfRemovedParts, strandedDoorParts, type DoorPartHost } from "./door-p
 import { STATUS_WORDS, statusOf } from "./device-status.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
+import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
-import { closetsOf } from "./links/types.ts";
+import { panelAtDoor } from "./panel-at-door.ts";
+import { shownPlacement } from "./underlay-clip.ts";
+import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
@@ -51,8 +54,12 @@ export type SetWarning =
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
+  /** An AC12 hung at its door with no data cable: nothing carries it home to a switch (S21-3). */
+  | { readonly kind: "doorPanelNoCable"; readonly deviceId: string; readonly tag: string }
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
+  /** The Notes list prints over a picture plan (an aerial): its white backing hides part of the picture (Varisco B01, S21-11). */
+  | { readonly kind: "notesOverPicture"; readonly sheetId: string; readonly number: string; readonly squareIn: number; readonly room: boolean }
   /** Devices under the Notes' words: the notes print over them, on white when a plan runs under them (Davion gap 9). */
   | { readonly kind: "devicesUnderNotes"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
@@ -83,6 +90,8 @@ export type SetWarning =
   | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string }
   /** A Typical's fire alarm words about the other kind of lock (lock-checks.ts): they print as written. */
   | { readonly kind: "lockWords"; readonly sheetId: string; readonly clash: LockWordsClash }
+  /** A patched parts row names another product than the wiring drawing draws (St Leos gap 5b). */
+  | { readonly kind: "drawnPart"; readonly clash: DrawnPartClash }
   /** A door's typed "Unlock on FA: Yes" on a fail-secure Typical: I01's Lock Type follows the door. */
   | { readonly kind: "fireTyped"; readonly clash: FireTypedClash }
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
@@ -165,8 +174,15 @@ export function setWarnings(host: Host): SetWarning[] {
     if (kept.length > 0) out.push({ kind: "isolated", sheetId: sheet.id, number: drawingNumber(sheet.id), kept: kept.map((id) => layers.find((layer) => layer.id === id)?.name ?? id) });
   }
   out.push(...offPlan(host.devices, sheets, layers));
+  for (const device of printed) {
+    const cable = device.cable;
+    if (panelAtDoor(device) && (!cable || cable.kind === "blank" || cable.kind === "none" || (cable.kind === "list" && cable.items.length === 0))) out.push({ kind: "doorPanelNoCable", deviceId: device.id, tag: device.name });
+  }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+    const over = notesOverPicture(sheet);
+    // Only when blank paper would hold the list: a picture filling the sheet leaves him nowhere better (the samples).
+    if (over?.room) out.push({ kind: "notesOverPicture", sheetId: sheet.id, number: drawingNumber(sheet.id), ...over });
     const under = devicesUnderNotes(printed, sheet);
     if (under.length) out.push({ kind: "devicesUnderNotes", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: under.map((device) => device.name), deviceId: under[0]!.id });
   }
@@ -213,6 +229,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.typicals) {
     for (const clash of lockWordsClashes(host as unknown as Parameters<typeof lockWordsClashes>[0])) out.push({ kind: "lockWords", sheetId: clash.sheetId, clash });
+    for (const clash of drawnPartClashes(host as unknown as Parameters<typeof drawnPartClashes>[0])) out.push({ kind: "drawnPart", clash });
   }
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
@@ -245,6 +262,7 @@ function copperBackbones(host: Host): SetWarning[] {
   const closets = closetsOf(host as never);
   const out: SetWarning[] = [];
   for (const line of plan.backbones) {
+    if (line.existing) continue;
     const from = closets.find((closet) => closet.id === line.fromClosetId);
     const to = closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to) continue;
@@ -344,7 +362,7 @@ function runEndsAway(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarnin
     if (!scale) continue;
     for (const run of sheet.pathways ?? []) {
       if (run.kind !== "homeRun" || run.points.length < 2) continue;
-      const closet = closetsOf(host).find((item) => item.spot?.sheetId === sheet.id && namesCloset(run.toLabel, item));
+      const closet = closetsOf(host).find((item) => closetSpotOn(item, sheet.id) && namesCloset(run.toLabel, item));
       const tag = closet ? closetPointOn(host, closet, sheet) : null;
       if (!closet || !tag) continue;
       const end = run.points.at(-1)!;
@@ -458,6 +476,10 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "devicesUnderNotes":
       return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
+    case "doorPanelNoCable":
+      return `${warning.tag} is an AC12 at its door, but no cable takes it home: give it its CAT6, plot device set <job> ${warning.tag} --cable A1, and land it on the closet's switch.`;
+    case "notesOverPicture":
+      return `The Notes list on ${warning.number} prints over about ${warning.squareIn} sq in of the picture plan, on white, so that part of the plan is hidden. ${warning.room ? "There is blank paper beside the plan: drag the list there." : "Crop the plan (plot sheet plan <job> " + warning.number + " --crop ...) or place it at a smaller scale to leave the list room, or drag the list over a part nobody needs."}`;
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "noPlan": {
@@ -497,6 +519,8 @@ export function setWarningText(warning: SetWarning): string {
       return noteRefProblemWords(warning.problem);
     case "lockWords":
       return lockWordsText(warning.clash);
+    case "drawnPart":
+      return drawnPartText(warning.clash);
     case "fireTyped": {
       const { door, typical } = warning.clash;
       const its = typical ? `its Typical ${typical} has` : "its Typical has";
@@ -562,6 +586,34 @@ export function setWarningText(warning: SetWarning): string {
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }
+}
+
+/** Square inches below which a corner of the backing over the picture is not worth a warning. */
+const PICTURE_UNDER_NOTES_SQ_IN = 2;
+
+/**
+ * How much of a picture plan (an aerial, a photo) the Notes list's white backing covers, in square inches,
+ * and whether a blank strip beside the picture would hold the list. Null when it covers none, or the plan
+ * is a PDF (its blank paper is read line by line where the notes settle).
+ */
+function notesOverPicture(sheet: Sheet): { squareIn: number; room: boolean } | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind === "pdf" || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
+  const frame = sheet.notes ? notesFrameAsPrinted(sheet, (text) => text) : null;
+  if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) return null;
+  const words = notesBackingBox(frame);
+  if (!words) return null;
+  const view = viewportBoxInches(sheet);
+  const shown = shownPlacement(underlay);
+  const pic = { x0: Math.max(0, shown.xIn), y0: Math.max(0, shown.yIn), x1: Math.min(view.w, shown.xIn + shown.widthIn), y1: Math.min(view.h, shown.yIn + shown.heightIn) };
+  const box = { x0: words.xIn - view.x, y0: words.yIn - view.y, x1: words.xIn - view.x + words.widthIn, y1: words.yIn - view.y + words.heightIn };
+  const w = Math.min(pic.x1, box.x1) - Math.max(pic.x0, box.x0);
+  const h = Math.min(pic.y1, box.y1) - Math.max(pic.y0, box.y0);
+  if (!(w > 0 && h > 0) || w * h < PICTURE_UNDER_NOTES_SQ_IN) return null;
+  // A strip of blank paper the list fits in: right, left, above or below the picture.
+  const fits = (across: number, down: number): boolean => across >= words.widthIn && down >= words.heightIn;
+  const room = fits(view.w - pic.x1, view.h) || fits(pic.x0, view.h) || fits(view.w, pic.y0) || fits(view.w, view.h - pic.y1);
+  return { squareIn: Math.round(w * h), room };
 }
 
 /** Devices whose symbol sits under the Notes' printed words, in tag order. */

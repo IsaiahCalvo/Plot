@@ -27,6 +27,7 @@ import { isolatePick, startMatchLayer } from "./layer-match.ts";
 import { layerViewName, layerViewOf, setViewLayers, unisolateLayers } from "./layer-view.ts";
 import { openQuickSelect } from "./quick-select.ts";
 import { openOverkill } from "./overkill-dialog.ts";
+import { pickCanWipeout, wipeoutPicked } from "./wipeout-ui.ts";
 import { liveExtraViewport } from "./live-viewport.ts";
 
 /**
@@ -278,6 +279,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   );
   // AutoCAD's OVERKILL on the pick's Shapes.
   if (pick.some((p) => p.kind === "shape")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
+  // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
+  if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
   // Visio's Number Shapes: tags in walking order, with a preview.
   if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));

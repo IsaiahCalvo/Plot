@@ -1,7 +1,8 @@
 import type { FrontHost } from "./front-data.ts";
 import { frontItems } from "./front-layout.ts";
 import { isFrontSheet } from "./front-sheets.ts";
-import { PT_PER_IN, ARCH_D_HEIGHT_IN, type PdfPageBuilder } from "./pdf-write.ts";
+import { imageFromBytes, PT_PER_IN, ARCH_D_HEIGHT_IN, type PdfPageBuilder } from "./pdf-write.ts";
+import { decodeUnderlayBytes } from "./underlay.ts";
 import { figureOperators } from "./print-figures.ts";
 import { logoOperators } from "./print-logo.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
@@ -41,6 +42,11 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
         // The logo's paths are y-down; flip the page once around them.
         const box = { x: (view.x + item.x) * PT_PER_IN, y: (view.y + item.y) * PT_PER_IN, w: item.w * PT_PER_IN, h: item.h * PT_PER_IN };
         page.raw(`/PlotItem BMC q 1 0 0 -1 0 ${ARCH_D_HEIGHT_IN * PT_PER_IN} cm\n${logoOperators(box)}\nQ EMC`);
+        break;
+      }
+      case "picture": {
+        const image = imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
+        if (image) page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter });
         break;
       }
       case "hint":

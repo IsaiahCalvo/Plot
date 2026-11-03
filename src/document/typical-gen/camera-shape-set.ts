@@ -53,12 +53,17 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCD43E: dome(`${VK}: CD43-E outdoor dome, Ø 6.10 in, H 4.39 in with mount plate (CD43-E datasheet p.3)`, 6.1, 4.39),
   // On ACC-MNT-LBRAC-1 the camera goes on without its mount plate (LBRAC-1 install guide p.5): H 4.11 in (CD43-E datasheet p.3).
   vkCD43Ebare: dome(`${VK}: CD43-E outdoor dome without its mount plate, Ø 6.10 in, H 4.11 in (CD43-E datasheet p.3)`, 6.1, 4.11),
+  vkCD63Ebare: dome(`${VK}: CD63-E outdoor dome without its mount plate, Ø 6.10 in, H 4.11 in (the CD43-E's housing: CD43-E datasheet p.3)`, 6.1, 4.11),
   // CY53-E end on, turned onto a wall box: 5.63 in across, 4.53 in out with the box's mounting ring in place of the plate.
   vkCY53Ewall: onWall(sideArt(`${VK}: CY53-E two-camera multisensor end view, W 5.63 in, H 4.53 in (CY53-E datasheet p.3); Verkada's A&E end view (vector, 1:2), turned onto the wall`, ...ae(dropSideRules(CY53.views.end!), 4.53, 5.63))),
   vkCD63E: dome(`${VK}: CD63-E dome, Ø 6.10 in, H 4.39 in with mount plate`, 6.1, 4.39),
   vkCM42: dome(`${VK}: CM42 mini dome, Ø 4.90 in, H 2.80 in (CM42 datasheet drawing)`, 4.9, 2.8),
   vkCF83E: sideArt(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate; Verkada's A&E side view (vector, 1:4)`, ...ae(CF83.views.side, 3.0, 6.1)),
   vkCB53E: bullet(`${VK}: CB53-E bullet, L 11.85 in, Ø 3.94 in`, 11.85, 3.94, 4.6),
+  // No CH52-E or CB62-E drawing is published: each is drawn as its sibling at its own size (datasheets, read 2026-11-03).
+  vkCH52E: sideArt(`${VK}: CH52-E four-head multisensor, Ø 10.82 in, H 4.65 in with mount plate (datasheet); the CH53-E's A&E side view at the CH52-E's size`, ...ae(CH53.views.side, 4.65, 10.82)),
+  vkCM41E: dome(`${VK}: CM41-E outdoor mini dome, Ø 4.78 in, H 2.83 in (CM41-E page, read 2026-11-03)`, 4.78, 2.83),
+  vkCB62E: bullet(`${VK}: CB62-E bullet, L 10.00 in, Ø 3.35 in (CB62-E datasheet)`, 10.0, 3.35, 3.9),
   vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; Verkada's A&E side view (vector, 2:3)`, ...ae(CH53.views.side, 4.61, 10.32)),
   vkCY53E: sideArt(`${VK}: CY53-E two-camera multisensor, 9.96 x 5.63 in, H 4.53 in with mount plate; Verkada's own side-view line drawing`, VERKADA_SIDE_ART.cy53, 9.96, 4.53),
   // Verkada's own side view: the built-in visor is the body's top line and slanted front, not a loose line (edc-library-reaudit, Q3).
@@ -95,6 +100,11 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   iproS15500: bullet(`${IPRO}: WV-S15500-V3LN bullet, Ø 133 x 383 mm`, 15.08, 5.24, 5.24),
   iproS4556: fisheye(`${IPRO}: WV-S4556L fisheye, Ø 154 x 60.3 mm with attachment plate`, 6.06, 2.37),
   iproS8544: multiSensor(`${IPRO}: WV-S8544L multi-sensor, Ø 300 x 90 mm with attachment plate`, 11.81, 3.54, 3),
+  iproS4176A: fisheye(`${IPRO}: WV-S4176A indoor fisheye, Ø 150 x 49.5 mm`, 5.91, 1.95),
+  iproS22500F: dome(`${IPRO}: WV-S22500-F3L dome, Ø 129.5 x 102.5 mm`, 5.1, 4.04),
+  iproS8543: multiSensor(`${IPRO}: WV-S8543 multi-sensor, Ø 300 x 90 mm with attachment plate`, 11.81, 3.54, 3),
+  iproWallQWL501: wallArm(`${IPRO}: WV-QWL501-W wall mount bracket (no dimension drawing read; drawn to the camera's size)`, 8.0, 2.8, 5.0),
+  iproShroudQSR503: pendantCap(`${IPRO}: WV-QSR503-W 4-screw shroud mount bracket (no dimension drawing read; drawn to the camera's size)`, 11.81, 2.0),
   iproWallQWL: wallArm(`${IPRO}: WV-QWL500-W wall mount bracket (no dimension drawing read; drawn to the camera's size)`, 8.0, 2.8, 5.0),
   iproCornerQCN: bracket(`${IPRO}: WV-QCN500-W corner mount bracket (drawn to the camera's size)`, 3.0, 7.0, "corner"),
   iproPoleQPL: bracket(`${IPRO}: WV-QPL500-W pole mount bracket (drawn to the camera's size)`, 2.6, 8.0, "pole"),

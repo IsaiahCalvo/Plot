@@ -4,7 +4,7 @@ import { printedTagPt, tagPaperName } from "../document/tag-print.ts";
 import { allSheets } from "../document/sheet.ts";
 import { ppKit } from "./selection-panel.ts";
 import { addFrontHtml } from "./front-panel.ts";
-import { cableSettings } from "./page-card.ts";
+import { bomSettings, cableSettings } from "./page-card.ts";
 import { railWindowHtml } from "./rail-more.ts";
 
 /**
@@ -66,7 +66,7 @@ export function projectSectionsHtml(document: PlotDocument): string {
     section("project", "Project", nameRows(document) + addFrontHtml(document)),
     section("project-symbols", "Symbols and tags", symbolRows(document)),
     section("project-paper", "Paper", paperRows(document)),
-    `<div data-page-card="project">${section("project-cables", "Cable lengths", cableSettings(document))}</div>`,
+    `<div data-page-card="project">${section("project-cables", "Cable lengths", cableSettings(document))}${section("project-licenses", "Verkada licenses", bomSettings(document))}</div>`,
   ].join("");
 }
 

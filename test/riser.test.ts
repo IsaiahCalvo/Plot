@@ -97,14 +97,15 @@ describe("a K-12 school with one MDF and two IDFs", () => {
 });
 
 describe("small jobs and closet edits", () => {
-  it("skips the riser with one closet and drops it when the second closet goes", () => {
+  it("draws the riser for one closet with Devices placed, and keeps it when a second closet comes and goes", () => {
+    // A Schneider set draws the system riser even for one closet (ClickUp rebuilds, shared gaps S13, S16-13, S27).
     let doc = withClosets(schoolJob(1, { cameras: 2, doors: 1 }), [{ id: "mdf", name: "MDF", floor: 1 }]);
-    expect(riserSheets(doc)).toHaveLength(0);
+    expect(riserSheets(doc)).toHaveLength(1);
     doc = act(doc, { type: "addCloset", closet: { buildingFloor: 1 } });
     expect(closetPlanOf(doc).closets.map((closet) => closet.name)).toEqual(["MDF", "IDF 1"]);
     expect(riserSheets(doc)).toHaveLength(1);
     doc = act(doc, { type: "deleteCloset", closetId: closetPlanOf(doc).closets[1]!.id });
-    expect(riserSheets(doc)).toHaveLength(0);
+    expect(riserSheets(doc)).toHaveLength(1);
   });
 
   it("refuses a blank or duplicate closet name in plain words", () => {

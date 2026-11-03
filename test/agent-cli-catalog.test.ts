@@ -21,7 +21,7 @@ import type { PathwayAction } from "../src/document/pathway-actions.ts";
 
 // prettier-ignore
 const ALL = [
-  "addBackbone", "addBlock", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
+  "addBackbone", "addBlock", "editBlock", "deleteBlock", "setDeviceBlock", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
   "applyPatchingExcel", "applyScheduleExcel", "arrayShape", "bendShape", "buildPatchingSchedule", "calibrateDrawingScale", "chamferLines",
   "clearSelection", "closeSchedule", "copyLibraryTypical", "copyShape", "createFrontSheets", "createSheet", "createUnplacedDevice", "deleteBackbone",
   "deleteCableType", "deleteCloset", "deleteDevice", "deleteEquipment", "deleteLayer", "deleteMarker", "deleteNote", "deleteRevisionRow",
@@ -38,7 +38,7 @@ const ALL = [
   "selectCrossing", "selectItems", "selectLasso", "selectMarker", "selectNote", "selectWindow", "setBlockDefaultTypical", "setClosetSetting",
   "setDeviceCable", "setDeviceLinkText", "setDeviceTag", "setDeviceTypical", "setDeviceView", "setDimensionStyle", "setFloorRule", "setFrontCombine",
   "setHomeCloset", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
-  "setRiserSystems", "setRunEnd", "setRunLabel", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
+  "setRiserSystems", "setSeparateSites", "setRunEnd", "setRunLabel", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
   "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTextBackground", "setTextSize", "setTypicalCode",
   "setTypicalWiring", "setUnderlayDisplay", "trimAt", "trimShape", "ungroupSelection", "unlinkDimension", "useProjectSymbolSize",
   // Wave 2 and 2b: front list sheet, riser labels, system diagram, enlarged plans, job mounting heights.
@@ -83,6 +83,8 @@ const ALL = [
   "makeNotesLive",
   // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.
   "setCableRounding",
+  // The job's Verkada license term (Camden gap 5): plot schedule licenses.
+  "setLicenseYears",
   // Bughunt 14 left: a Device's renovation status (plot device status).
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
@@ -107,6 +109,11 @@ const ALL = [
   "drawSpline",
   // Crop plan (AutoCAD XCLIP): plot sheet plan --crop and --uncrop.
   "setUnderlayClip", "clearUnderlayClip",
+  // Loose items on the Bill of Materials: plot bom add, set and remove.
+  "setBomItems", "deleteBomItems",
+  "setCellNote",
+  // AutoCAD's WIPEOUT over a picture plan: plot shape wipeout.
+  "makeWipeout", "drawWipeout", "drawPicture",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
@@ -119,7 +126,7 @@ type FirstWave = LinkAction["type"] | ClosetAction["type"] | ClosetSettingAction
 export const FIRST_WAVE = {
   addCloset: "closet add", editCloset: "closet edit", deleteCloset: "closet delete", setFloorRule: "closet floor-rule", setHomeCloset: "device set",
   setClosetSetting: "closet wall", setSheetBuilding: "sheet building",
-  setMainCloset: "riser main", addBackbone: "riser backbone add", editBackbone: "riser backbone edit", deleteBackbone: "riser backbone remove", setRiserSystems: "riser systems",
+  setMainCloset: "riser main", addBackbone: "riser backbone add", editBackbone: "riser backbone edit", deleteBackbone: "riser backbone remove", setRiserSystems: "riser systems", setSeparateSites: "riser sites",
   addEquipment: "act", editEquipment: "act", deleteEquipment: "act", addRun: "act", deleteRun: "act", setRunEnd: "act", landRun: "act", landRuns: "act", setRunPathway: "act", setRunLabel: "act",
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",

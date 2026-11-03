@@ -1,6 +1,6 @@
 import type { CameraLens } from "./typical-gen/camera-lens.ts";
 import { along, rangeShape, type RangePoint } from "./range-geometry.ts";
-import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg, type DeviceView } from "./view-cone.ts";
+import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg, type DeviceView } from "./view-cone.ts";
 
 export type ConePoint = RangePoint;
 
@@ -68,7 +68,7 @@ function fan(apex: ConePoint, headingDeg: number, angleDeg: number, r: number): 
 /**
  * The cone for one camera: apex at the Device, edges at heading +- angle/2,
  * an arc at the floor reach. A fisheye or a 360 panorama is a circle; a
- * multi-head camera gives one fan per head, spaced evenly round the heading.
+ * multi-head camera gives one fan per head, each on its own aim or spaced evenly round the heading.
  * Null when the purpose is out of reach (for example a fisheye mounted too
  * high for Identify) or the plan has no scale.
  */
@@ -79,21 +79,62 @@ export function viewCone(input: {
   /** The plan's Drawing Scale: paper inches per real inch. */
   readonly paperInPerWorldIn: number | null;
   readonly apex: ConePoint;
+  /** Walls on the plan (Viewport paper inches): the camera does not see through them. */
+  readonly walls?: readonly (readonly [ConePoint, ConePoint])[];
 }): ViewCone | null {
   const scale = input.paperInPerWorldIn;
   if (!scale || !(scale > 0) || !Number.isFinite(scale)) return null;
   const { lens } = input;
   const angleDeg = viewAngleDeg(lens, input.view);
   const headingDeg = input.view?.headingDeg ?? DEFAULT_HEADING_DEG;
-  const reachM = floorReachM(lens, angleDeg, purposeOf(input.view?.purpose).pxPerM, input.heightM);
-  if (!(reachM > 0)) return null;
+  const lensM = floorReachM(lens, angleDeg, purposeOf(input.view?.purpose).pxPerM, input.heightM);
+  if (!(lensM > 0)) return null;
+  const typedM = input.view?.reachFt !== undefined ? input.view.reachFt / 3.28084 : Infinity;
+  const reachM = Math.min(lensM, typedM);
   const r = reachM * IN_PER_M * scale;
   const { dx, dy } = along(headingDeg);
   const tip = { xIn: input.apex.xIn + dx * r, yIn: input.apex.yIn + dy * r };
+  const walls = input.walls ?? [];
+  const cut = (ring: ConePoint[]): ConePoint[] => (walls.length ? stopAtWalls(input.apex, ring, walls) : ring);
   if (lens.layout === "fisheye") {
-    return { reachM, angleDeg: 360, headingDeg, polygons: [fan(input.apex, headingDeg, 360, r)], tip };
+    return { reachM, angleDeg: 360, headingDeg, polygons: [cut(fan(input.apex, headingDeg, 360, r))], tip };
   }
-  const count = lens.layout === "heads" ? Math.max(1, lens.sensors ?? 1) : 1;
-  const polygons = Array.from({ length: count }, (_, k) => fan(input.apex, headingDeg + (360 * k) / count, Math.min(angleDeg, 360), r));
+  const polygons = headHeadingsDeg(lens, input.view).map((head) => cut(fan(input.apex, head, Math.min(angleDeg, 360), r)));
   return { reachM, angleDeg, headingDeg, polygons, tip };
+}
+
+/** A hit closer than this to the camera (paper inches) is the wall it hangs on, not one it looks through. */
+const OWN_WALL_IN = 0.04;
+
+/** Where the ray from `o` along `d` (t from 0 to 1) first meets segment a-b, as t, or null. */
+function rayHit(o: ConePoint, d: { x: number; y: number }, a: ConePoint, b: ConePoint): number | null {
+  const ex = b.xIn - a.xIn;
+  const ey = b.yIn - a.yIn;
+  const den = d.x * ey - d.y * ex;
+  if (Math.abs(den) < 1e-12) return null;
+  const ax = a.xIn - o.xIn;
+  const ay = a.yIn - o.yIn;
+  const t = (ax * ey - ay * ex) / den;
+  const u = (ax * d.y - ay * d.x) / den;
+  return t > 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+}
+
+/**
+ * The cone's arc pulled in to the first wall each sight line meets, as AutoCAD-style camera plugins and
+ * IPVM's designer clip a field of view at walls (Noor-Ul-Iman 6: a corridor camera "saw" into the
+ * classrooms). Each arc point is one sight line from the camera; the apex stays.
+ */
+function stopAtWalls(apex: ConePoint, ring: ConePoint[], walls: readonly (readonly [ConePoint, ConePoint])[]): ConePoint[] {
+  return ring.map((point) => {
+    if (point === apex) return point;
+    const d = { x: point.xIn - apex.xIn, y: point.yIn - apex.yIn };
+    const len = Math.hypot(d.x, d.y);
+    if (!(len > 0)) return point;
+    let best = 1;
+    for (const [a, b] of walls) {
+      const t = rayHit(apex, d, a, b);
+      if (t !== null && t * len > OWN_WALL_IN && t < best) best = t;
+    }
+    return best < 1 ? { xIn: apex.xIn + d.x * best, yIn: apex.yIn + d.y * best } : point;
+  });
 }

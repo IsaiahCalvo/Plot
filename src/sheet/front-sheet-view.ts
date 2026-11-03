@@ -44,6 +44,8 @@ function itemSvg(item: FrontItem): string {
     }
     case "logo":
       return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" href="${LOGO_HREF}"/>`;
+    case "picture":
+      return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" preserveAspectRatio="none" href="data:${item.image.mimeType};base64,${item.image.bytesBase64}"/>`;
     case "hint":
       return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}">${esc(item.text)}</text>`;
     case "text":

@@ -82,6 +82,10 @@
   color: var(--ink-muted);
 }
 
+.clo-bb-by {
+  grid-column: 1;
+}
+
 .clo-bb-add {
   align-self: flex-start;
 }

@@ -1,3 +1,5 @@
+import { isSitePlanSheet } from "./plan-furniture.ts";
+import { closetSpotOn } from "./links/types.ts";
 import { ClosetError, cleanText, closetPlanOf, defaultBackboneCables, requireCables, requireCloset, type ClosetAction, type ClosetHost } from "./closet-actions.ts";
 import { sameBuilding, type Backbone } from "./closets.ts";
 
@@ -18,6 +20,7 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
         fromClosetId: action.fromClosetId,
         toClosetId: action.toClosetId,
         cables,
+        ...(action.existing ? { existing: true as const } : {}),
       };
       return { ...host, riser: { ...host.riser, backbones: [...plan.backbones, backbone] } };
     }
@@ -32,11 +35,12 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
       const cables = action.cables === undefined ? old.cables : requireCables(host.cableTypes, action.cables);
       // A typed length: feet, 1 to 5,000; null clears it (bughunt 17).
       if (typeof action.lengthFt === "number" && !(Number.isFinite(action.lengthFt) && action.lengthFt > 0 && action.lengthFt <= 5000)) throw new ClosetError("Type the backbone's length in feet, from 1 to 5,000");
-      const { lengthFt: _was, ...rest } = old;
+      const { lengthFt: _was, existing: _existing, ...rest } = old;
+      const existing = action.existing ?? old.existing === true;
       // A backbone sent to another closet drops the old length: it measured the old run.
       const moved = fromClosetId !== old.fromClosetId || toClosetId !== old.toClosetId;
       const lengthFt = action.lengthFt === undefined ? (moved ? undefined : old.lengthFt) : action.lengthFt ?? undefined;
-      const backbone: Backbone = { ...rest, fromClosetId, toClosetId, cables, ...(lengthFt ? { lengthFt: Math.round(lengthFt * 10) / 10 } : {}) };
+      const backbone: Backbone = { ...rest, fromClosetId, toClosetId, cables, ...(lengthFt ? { lengthFt: Math.round(lengthFt * 10) / 10 } : {}), ...(existing ? { existing: true as const } : {}) };
       return { ...host, riser: { ...host.riser, backbones: plan.backbones.map((item) => (item.id === old.id ? backbone : item)) } };
     }
     case "deleteBackbone":
@@ -55,7 +59,13 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
         }),
       }));
       if (!found) throw new ClosetError("That Sheet is gone");
-      return { ...host, sections };
+      // A closet whose tag is on this plan and names no building is in this one: Cape May's HQ closets printed as
+      // "Main Building" while B01-B03 said Police Department (S27). A site plan shows several buildings, so it names none.
+      const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === action.sheetId)!;
+      const closets = building && !isSitePlanSheet(sheet) && host.closets
+        ? host.closets.map((closet) => (!closet.building?.trim() && closetSpotOn(closet, action.sheetId) ? { ...closet, building } : closet))
+        : host.closets;
+      return { ...host, sections, ...(closets !== host.closets ? { closets } : {}) };
     }
   }
 }

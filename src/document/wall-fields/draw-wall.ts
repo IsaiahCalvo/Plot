@@ -61,7 +61,9 @@ export function packWall(items: readonly GearItem[]): { sheets: number; placed: 
       if (y > top && y + h > bottom) { closeColumn(); x += colW + GAP + 2; colW = 0; y = top; }
       if (x + w > right) { ok = false; break; }
       placed.push({ item, x, y, lane: 0 });
-      colW = Math.max(colW, w);
+      // Words printed under a narrow box (an injector, an AC12) are part of its column, so the boxes below run their
+      // nipples up clear of them, not through "ACC-POE-90W-NA" (the PoE++ injectors, 2026-11-03).
+      colW = Math.max(colW, w, wordsInside(item) ? 0 : wordsWidth(item) / R);
       // A box too small for its words prints them under it: leave room so the next box clears them.
       y += h + shelfIn(item) + GAP + (wordsInside(item) ? 0 : wordsBelowIn(item));
     }

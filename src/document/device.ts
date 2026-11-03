@@ -7,6 +7,9 @@ import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
 
+
+/** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
+export const NO_HOME_CLOSET = "none";
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
 
@@ -96,7 +99,15 @@ export type Block = {
   readonly defaultTypicalId?: string;
   /** Where a new Device of this Block turns about, Visio's LocPin (device-pin.ts). Absent: Plot's default for the symbol. */
   readonly pin?: DevicePin;
+  /**
+   * The 2 to 4 capitals a head-end box prints ("ACP" for a Block named "Existing ACP", River Edge gap 3).
+   * Absent: the Block's name when it is 2 to 4 capitals, else the figure's own word.
+   */
+  readonly symbol?: string;
 };
+
+/** A Block symbol's words: 2 to 4 capitals, what a head-end box holds. */
+export const BLOCK_SYMBOL = /^[A-Z]{2,4}$/;
 
 /**
  * Visio's LocPinX and LocPinY: the point a Device turns about, as fractions of
@@ -141,12 +152,6 @@ export type DevicePatch = {
   readonly mac: string;
 };
 
-/**
- * `homeClosetId` for a head end he hangs outside every closet (`device set --closet none`): an existing ACP
- * in the lobby (River Edge gap 6). It leaves the closets' wall layouts; its cables still run to the nearest closet.
- */
-export const NO_CLOSET = "none";
-
 export type Device = {
   readonly id: string;
   readonly blockId: string;
@@ -181,7 +186,7 @@ export type Device = {
   readonly range?: DeviceRange;
   /**
    * The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts).
-   * NO_CLOSET on a head end: it hangs in its own room, in no closet, and its cables still home to the nearest.
+   * NO_HOME_CLOSET says it runs to no closet at all (an existing panel in the lobby).
    */
   readonly homeClosetId?: string;
   /**
@@ -189,6 +194,13 @@ export type Device = {
    * Device's center. Absent means Plot places it (bubble-place.ts).
    */
   readonly tagAt?: DeviceTagAt;
+  /**
+   * Where Plot last set this Device's bubble, and the glyph and bubble sizes it
+   * was set for (bubble-place.ts). The next layout keeps it there while the
+   * spot is still clear, so an edit moves only the tags it has to (Isaiah,
+   * 2026-11-03: nothing moves that he didn't touch). Written by the desk.
+   */
+  readonly tagKept?: DeviceTagKept;
   /**
    * The symbol's turn, degrees clockwise, 0 to 359 (Isaiah, 2026-10-02:
    * Devices rotate, with a Rotation field). Absent means upright. The tag
@@ -214,6 +226,17 @@ export function normalRotation(value: unknown): number | null {
 }
 
 export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
+
+export type DeviceTagKept = { readonly dxIn: number; readonly dyIn: number; readonly wIn: number; readonly hIn: number; readonly rIn: number };
+
+/** A kept bubble spot, or none when any part is missing or absurd. */
+export function parseTagKept(value: unknown): DeviceTagKept | undefined {
+  const at = parseTagAt(value);
+  if (!at || !isRecord(value)) return undefined;
+  const { wIn, hIn, rIn } = value;
+  const size = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0 && n < 100;
+  return size(wIn) && size(hIn) && size(rIn) ? { ...at, wIn, hIn, rIn } : undefined;
+}
 
 /** A tag is held within this many paper inches of its Device. */
 export const TAG_AT_MAX_IN = 6;
@@ -243,8 +266,13 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * else keeps it (Isaiah, 2026-10-02: per door, drawn by default).
  * `zone` is a paging Device's zone ("3 Halls"); on an amplifier, the zones its
  * channels feed in channel order ("1, 2"). docs/reference/paging-design.md 5b.
+ * `lockModel` is the lock one door takes when it differs from its Typical's
+ * ("HES 9400-630"), so one door type covers doors whose strikes differ: the
+ * BOM buys that model for this door (St Leos, gap S30-15).
+ * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
+ * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "oldTag"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -436,15 +464,37 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cd43", "CD43", "lib-camera-vk-n1"],
   ["block-vk-cd53", "CD53", "lib-camera-vk-n14"],
   ["block-vk-cd63", "CD63", "lib-camera-vk-n15"],
+  ["block-vk-cd43e", "CD43-E", "lib-camera-vk-n16"],
+  ["block-vk-cd52e", "CD52-E", "lib-camera-vk-n20"],
+  ["block-vk-cd53e", "CD53-E", "lib-camera-vk-n19"],
+  ["block-vk-cd63e", "CD63-E", "lib-camera-vk-n18"],
   ["block-vk-cm42", "CM42", "lib-camera-vk-n7"],
+  ["block-vk-cm41e", "CM41-E", "lib-camera-vk-n23"],
   ["block-vk-cb53", "CB53-E", "lib-camera-vk-q1"],
+  ["block-vk-cb62", "CB62-E", "lib-camera-vk-q5"],
   ["block-vk-cb63", "CB63-E", "lib-camera-vk-q4"],
+  ["block-vk-ch52", "CH52-E", "lib-camera-vk-r12"],
   ["block-vk-ch53", "CH53-E", "lib-camera-vk-r1"],
   ["block-vk-ch63", "CH63-E", "lib-camera-vk-r5"],
   ["block-vk-cy53", "CY53-E", "lib-camera-vk-r2"],
   ["block-vk-cy63", "CY63-E", "lib-camera-vk-r6"],
   ["block-vk-cp63", "CP63-E", "lib-camera-vk-s2"],
   ["block-vk-cf83", "CF83-E", "lib-camera-vk-p1"],
+  // Remote LTE camera on Verkada's solar pole kit (Cape May gap 4).
+  ["block-vk-cr63", "CR63-E", "lib-camera-q9"],
+];
+
+/** The i-PRO camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts IPRO_CAMERA_BLOCKS). */
+export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])[] = [
+  ["block-ip-s22500-f3l", "WV-S22500-F3L", "lib-camera-ip-n17"],
+  ["block-ip-s22500-v3l", "WV-S22500-V3L", "lib-camera-ip-n8"],
+  ["block-ip-s25500", "WV-S25500-V3LN", "lib-camera-ip-n9"],
+  ["block-ip-s35402", "WV-S35402-F2L", "lib-camera-ip-n10"],
+  ["block-ip-s4556", "WV-S4556L", "lib-camera-ip-p2"],
+  ["block-ip-s15500", "WV-S15500-V3LN", "lib-camera-ip-q2"],
+  ["block-ip-s4176a", "WV-S4176A", "lib-camera-ip-p3"],
+  ["block-ip-s8543", "WV-S8543", "lib-camera-ip-r10"],
+  ["block-ip-s8544", "WV-S8544L", "lib-camera-ip-r3"],
 ];
 
 export function defaultStencil(): Stencil {
@@ -466,7 +516,7 @@ export function defaultStencil(): Stencil {
       // Data outlets land on a patch panel, not a switch port, so they are not IP Devices.
       defaultCategory({ id: "data", name: "Data outlets", ip: false, seriesIds: ["series-do"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
-      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-amp", "series-pa"] }),
+      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-hrn", "series-ips", "series-amp", "series-pa"] }),
       // LENS lockdown, EDC's tags (docs/reference/lens-design.md 0.10). LENS IP is the default head end;
       // its PoE lockdown buttons and the head end are IP Devices (Patching rows), the wired parts are not.
       defaultCategory({ id: "lens-ip", name: "LENS IP", ip: true, seriesIds: ["series-ldb", "series-lens"] }),
@@ -482,6 +532,7 @@ export function defaultStencil(): Stencil {
       // monitor, on a data drop (its one Gigabit port).
       defaultCategory({ id: "desk-stations", name: "Desk stations", ip: false, seriesIds: ["series-ds"] }),
       defaultCategory({ id: "viewing-stations", name: "Viewing stations", ip: true, seriesIds: ["series-vs"] }),
+      defaultCategory({ id: "solar", name: "Solar power", ip: true, seriesIds: ["series-sol"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -497,6 +548,8 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-do", "DO"),
       defaultSeries("series-fn", "FN"),
       defaultSeries("series-spk", "SPK"),
+      defaultSeries("series-hrn", "HRN"),
+      defaultSeries("series-ips", "IPS"),
       defaultSeries("series-amp", "AMP"),
       defaultSeries("series-pa", "PA"),
       defaultSeries("series-ldb", "LDB"),
@@ -529,10 +582,12 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-db", "DB"),
       defaultSeries("series-ds", "DS"),
       defaultSeries("series-vs", "VS"),
+      defaultSeries("series-sol", "SOL"),
     ],
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
       ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
+      ...IPRO_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `i-PRO ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
       defaultBlock({ id: "block-d", name: "D", categoryId: "doors", seriesId: "series-d", figure: "door" }),
@@ -554,6 +609,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-table", name: "Table", categoryId: "furniture", seriesId: "series-fn", figure: "table" }),
       defaultBlock({ id: "block-sofa", name: "Sofa", categoryId: "furniture", seriesId: "series-fn", figure: "sofa" }),
       defaultBlock({ id: "block-spk", name: "SPK", categoryId: "paging", seriesId: "series-spk", figure: "speaker" }),
+      defaultBlock({ id: "block-hrn", name: "HRN", categoryId: "paging", seriesId: "series-hrn", figure: "speaker" }),
+      defaultBlock({ id: "block-ips", name: "IPS", categoryId: "paging", seriesId: "series-ips", figure: "speaker" }),
       defaultBlock({ id: "block-amp", name: "AMP", categoryId: "paging", seriesId: "series-amp", figure: "equipment" }),
       defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
       defaultBlock({ id: "block-lens-ip", name: "LENS IP", categoryId: "lens-ip", seriesId: "series-lens", figure: "lensPanel" }),
@@ -587,6 +644,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-db", name: "DB", categoryId: "intrusion", seriesId: "series-db", figure: "button" }),
       defaultBlock({ id: "block-ds", name: "DS", categoryId: "desk-stations", seriesId: "series-ds", figure: "deskStation" }),
       defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
+      // A solar power and LTE unit on a camera pole (Gridless Sentry 2, M11): the pole's cameras home to its PoE ports (Camden gaps 1, 6).
+      defaultBlock({ id: "block-sol", name: "SOL", categoryId: "solar", seriesId: "series-sol", figure: "equipment" }),
     ],
   };
 }
@@ -1122,6 +1181,7 @@ function parseBlock(value: unknown): Block {
     figure: parseFigure(value.figure),
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
     ...withParsedPin(value.pin),
+    ...(typeof value.symbol === "string" && BLOCK_SYMBOL.test(value.symbol) ? { symbol: value.symbol } : {}),
   };
 }
 
@@ -1196,6 +1256,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
+    ...withParsedTagKept(value.tagKept),
     ...withParsedPin(value.pin),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
     ...parseStatus(value.status),
@@ -1206,6 +1267,11 @@ function parseDevice(value: unknown): Device {
 function withParsedTagAt(value: unknown): { tagAt?: DeviceTagAt } {
   const tagAt = parseTagAt(value);
   return tagAt ? { tagAt } : {};
+}
+
+function withParsedTagKept(value: unknown): { tagKept?: DeviceTagKept } {
+  const tagKept = parseTagKept(value);
+  return tagKept ? { tagKept } : {};
 }
 
 function withParsedRange(value: unknown): { range?: DeviceRange } {
@@ -1226,6 +1292,7 @@ function withParsedFields(value: unknown): { fields?: DeviceFields } {
 /** Built-in Blocks added after jobs were made, with the default Typical a new job gives them (block-defaults.ts). */
 const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-do": "lib-net-j1",
+  "block-sol": "lib-misc-m11",
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8",
 };
@@ -1251,7 +1318,7 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
     const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
     const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
     // A job from before the Verkada camera Blocks gets them with EDC's default Typicals, as a new job does (block-defaults.ts).
-    const typicalId = VERKADA_CAMERA_BLOCK_IDS.find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
+    const typicalId = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
     const added = typicalId ? { ...block, defaultTypicalId: typicalId } : block;
     if (at < 0) blocks.push(added);
     else blocks.splice(at, 0, added);

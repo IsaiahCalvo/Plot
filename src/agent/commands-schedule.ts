@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
 import { rowCount, SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
 import { setScheduleKindOfSheet } from "../document/set-schedules/sheets.ts";
@@ -15,6 +16,7 @@ import { customIdOf, customKind, customTableOf, customTablesOf } from "../docume
 import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { SCHEDULE_EXCEL_COMMANDS } from "./commands-schedule-excel.ts";
+import { BOM_COMMANDS } from "./commands-bom.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { CABLE_ROUNDING_WORDS, roundingOf, type CableRounding } from "../document/pathways.ts";
 
@@ -256,5 +258,18 @@ export const SCHEDULE_COMMANDS: Command[] = [
       return write(ctx, args, () => [{ type: "setCableRounding", rounding }]);
     },
   },
+  {
+    name: "schedule licenses",
+    usage: "plot schedule licenses <job> [1|3|5|10]",
+    summary: "The Verkada license term the Bill of Materials buys for the whole job, in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc) }));
+      const years = Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));
+      if (!LICENSE_YEARS.includes(years as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}".`);
+      return write(ctx, args, () => [{ type: "setLicenseYears", years: years as LicenseYears }]);
+    },
+  },
   ...SCHEDULE_EXCEL_COMMANDS,
+  ...BOM_COMMANDS,
 ];

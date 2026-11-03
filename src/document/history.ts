@@ -60,6 +60,10 @@ export type PlotHistory = {
   reset(document: PlotDocument | null): void;
   /** Record a checkpoint for a document that has already been written. */
   checkpoint(input: { document: PlotDocument; label: string; policy?: CheckpointPolicy }): void;
+  /** The state the desk shows now, with no step of its own (null with nothing open). */
+  current(): PlotDocument | null;
+  /** Writes `document` over the current state without a step: facts Plot keeps for itself, never his edits. */
+  amendCurrent(document: PlotDocument): void;
   undo(): Checkpoint | null;
   redo(): Checkpoint | null;
   canUndo(): boolean;
@@ -109,6 +113,15 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
         past.shift();
       }
       announce();
+    },
+
+    current() {
+      return past[past.length - 1]?.document ?? null;
+    },
+
+    amendCurrent(document) {
+      const top = past[past.length - 1];
+      if (top) past[past.length - 1] = { ...top, document };
     },
 
     undo() {
@@ -239,6 +252,9 @@ const LABELS: Record<string, string | null> = {
   setSymbolStyle: "Change symbol size",
   setBlockSymbolStyle: "Change a symbol's set",
   setPrintPaper: "Change paper size",
+  setBomItems: "Change an item on the Bill of Materials",
+  deleteBomItems: "Take items off the Bill of Materials",
+  setCellNote: "Edit a note",
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",
   createSheet: "Add Sheet",
@@ -404,6 +420,9 @@ const LABELS: Record<string, string | null> = {
   setDeviceLinkText: "Set Typical or Cable",
   setBlockDefaultTypical: "Set Block default Typical",
   addBlock: "Add Block",
+  editBlock: "Edit Block",
+  deleteBlock: "Delete Block",
+  setDeviceBlock: "Move to Block",
   setTagStyle: "Change tag style",
 };
 

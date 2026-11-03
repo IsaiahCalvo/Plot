@@ -1,4 +1,4 @@
-import { deviceField, findBlock, VERKADA_CAMERA_BLOCK_IDS, type Device } from "./device.ts";
+import { deviceField, findBlock, IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
 import { typicalCode } from "./typicals.ts";
@@ -15,8 +15,13 @@ export function verkadaModelHint(document: Pick<PlotDocument, "stencil" | "typic
   if (!model) return null;
   if (findBlock(document.stencil, device.blockId)?.categoryId !== "cameras") return null;
   // "Verkada CB53", "cb53-e" and "CB53-E" all name the CB53-E (bughunt 6).
-  const bare = (words: string): string => words.toUpperCase().replace(/^VERKADA\s+/, "").replace(/\s+/g, "").replace(/-E$/, "");
-  const match = VERKADA_CAMERA_BLOCK_IDS.find(([, name]) => bare(name) === bare(model));
+  // "Verkada CB53", "cb53-e" and "CB53-E" all name the CB53-E (bughunt 6).
+  // "i-PRO WV-S8543", "WV-S8543" and "S8543" all name i-PRO's (Calvary Old Bridge).
+  const exact = (words: string): string => words.toUpperCase().replace(/^(VERKADA|I-?PRO)\s+/, "").replace(/\s+/g, "").replace(/^WV-/, "");
+  const bare = (words: string): string => exact(words).replace(/-E$/, "");
+  const blocks = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS];
+  // An exact name wins: "CD53-E" is the outdoor CD53-E, not the indoor CD53 its bare words also match.
+  const match = blocks.find(([, name]) => exact(name) === exact(model)) ?? blocks.find(([, name]) => bare(name) === bare(model));
   if (!match) return null;
   const [blockId, name, libraryId] = match;
   if (device.blockId === blockId) return null;
@@ -24,6 +29,6 @@ export function verkadaModelHint(document: Pick<PlotDocument, "stencil" | "typic
   if (own && device.typical?.kind === "ref" && device.typical.typicalId === own.id) return null;
   const shipped = builtinTypicalsLibrary().typicals.find((typical) => (typical.library?.id ?? typical.id) === libraryId);
   const code = own ? typicalCode(own) : shipped ? typicalCode(shipped) : "";
-  const block = findBlock(document.stencil, blockId)?.name ?? `Verkada ${name}`;
+  const block = findBlock(document.stencil, blockId)?.name ?? `${VERKADA_CAMERA_BLOCK_IDS.includes(match) ? "Verkada" : "i-PRO"} ${name}`;
   return `Use the ${block} Block to give this camera its own Typical${code ? `, ${code}` : ""}.`;
 }

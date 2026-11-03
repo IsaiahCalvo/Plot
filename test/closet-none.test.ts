@@ -39,20 +39,11 @@ describe("--closet none", () => {
     const row = (await cells("enclosure")).find((one) => one["Enclosure Name"] === "ACP-1-01");
     expect(row?.Location).toBe("Main Lobby");
     expect(row?.Notes).toContain("In no closet");
-    const listed = ((await ok("device", "list", JOB)) as { device: string; hangs?: string; closet?: string }[]).find((d) => d.device === "ACP-1-01")!;
-    expect(listed.hangs).toMatch(/no closet/);
-    // Its cables still run home to the closet.
-    expect(listed.closet).toMatch(/MDF/);
-    // nearest gives Plot's pick back.
-    await ok("device", "set", JOB, "ACP-1-01", "--closet", "nearest");
+    const listed = ((await ok("device", "list", JOB)) as { device: string; closet?: string }[]).find((d) => d.device === "ACP-1-01")!;
+    expect(listed.closet).toBe("none");
+    // floor gives the floor rule back.
+    await ok("device", "set", JOB, "ACP-1-01", "--closet", "floor");
     expect((await cells("enclosure")).find((one) => one["Enclosure Name"] === "ACP-1-01")?.Location).toMatch(/MDF/);
   }, 60_000);
 
-  it("gives a field Device Plot's pick back: it hangs in no closet already", async () => {
-    await ok("device", "set", JOB, "CR-1-01", "--closet", "MDF");
-    await ok("device", "set", JOB, "CR-1-01", "--closet", "none");
-    const listed = ((await ok("device", "list", JOB)) as { device: string; hangs?: string; closetWhy?: string }[]).find((d) => d.device === "CR-1-01")!;
-    expect(listed.hangs).toBeUndefined();
-    expect(listed.closetWhy).toBe("nearest");
-  });
 });

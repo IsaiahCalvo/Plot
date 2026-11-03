@@ -12,7 +12,7 @@ import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
-import { deviceField, NO_CLOSET } from "../device.ts";
+import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
@@ -80,7 +80,7 @@ export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { 
 
 /** Panels he hung outside every closet (`--closet none`, River Edge gap 6): no wall layout shows them. */
 function loosePanels(host: Pick<WallFieldHost, "devices" | "stencil">) {
-  return host.devices.filter((device) => device.homeClosetId === NO_CLOSET && !isRemoved(device) && isPanelDevice(host.stencil, device));
+  return host.devices.filter((device) => device.homeClosetId === NO_HOME_CLOSET && !isRemoved(device) && isPanelDevice(host.stencil, device));
 }
 
 /** Each one's row, at the room its Location names: G01 lists every access enclosure, in a closet or not. */

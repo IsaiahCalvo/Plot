@@ -66,7 +66,7 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
     } else if (item.kind === "image") {
       const image = imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
       if (image) {
-        page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter });
+        page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace });
       }
     } else {
       const width = item.bold ? boldWidthIn(item.text, item.sizePt) : regularWidthIn(item.text, item.sizePt);

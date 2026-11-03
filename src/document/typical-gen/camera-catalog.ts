@@ -68,6 +68,17 @@ export const CAMERAS: Record<string, Product> = {
   "CB63-E": cam("Verkada", "CB63-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "802.3at", true),
   "CH63-E": cam("Verkada", "CH63-E", "Multisensor Camera", "vkCH53E", 10.32, 4.61, "multiSensor", "802.3bt Type 3", true),
   "CY63-E": cam("Verkada", "CY63-E", "Dual-Sensor Camera", "vkCY53E", 9.96, 4.53, "dualLens", "802.3at", true),
+  // ClickUp rebuilds (2026-11-03): Saint James's CH52-E, YMCA Camp Mason's CB62-E and Varisco's CD53-E (verkada.com camera pages and
+  // datasheets, read 2026-11-03). CH52-E: Ø 275 x 118 mm with its mount plate, 802.3bt Type 3 with IR (27.7 W; 38.7 W in extended
+  // temperature), 802.3at without. CB62-E: L 254 mm, Ø 85 mm, 802.3at with IR (14.9 W), 802.3af without. CD53-E: the CD43-E's
+  // housing, Ø 155 x 111.4 mm with its mount plate, 802.3at with IR (16.8 W), 802.3af without.
+  "CH52-E": cam("Verkada", "CH52-E", "Multisensor Camera", "vkCH52E", 10.82, 4.65, "multiSensor", "802.3bt Type 3 (802.3at without IR)", true),
+  "CB62-E": cam("Verkada", "CB62-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
+  // CD52-E (Kent Place): the older 5 MP outdoor dome, 6.1 x 4.5 in, 802.3at (CDW's CD52-E-F page, Verkada's spec, read 2026-11-03).
+  "CD52-E": cam("Verkada", "CD52-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.5, "dome", "802.3at", true),
+  // CM41-E (Cape May): outdoor mini dome, Ø 121 x 72 mm, fixed 2.8 mm, 802.3af (CM41-E page, read 2026-11-03).
+  "CM41-E": cam("Verkada", "CM41-E", "Outdoor Mini Dome Camera", "vkCM41E", 4.78, 2.83, "miniDome", "802.3af", true),
+  "CD53-E": cam("Verkada", "CD53-E", "Outdoor Dome Camera", "vkCD43E", 6.1, 4.39, "dome", "802.3at (802.3af without IR)", true),
   // Pole, PTZ and LPR (docs/ui/build-v3/typical-gen/pole-ptz-lpr.md). Sizes and power: CP63-E datasheet p.2-3, CB63-TE datasheet p.2-3.
   "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
   "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
@@ -78,6 +89,12 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S15500-V3LN": cam("i-PRO", "WV-S15500-V3LN", "Outdoor Bullet Camera", "iproS15500", 15.08, 5.24, "bullet", "802.3af Class 0, 11.5 W", true),
   "WV-S4556L": cam("i-PRO", "WV-S4556L", "360 degree Fisheye Camera", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.5 W", true),
   "WV-S8544L": cam("i-PRO", "WV-S8544L", "Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
+  // Calvary Old Bridge (ClickUp rebuild, 2026-11-03): the F3L is the V3L's housing with a fixed 3.2 mm lens, Ø 129.5 x 102.5 mm, 802.3af Class 0, 10.6 W;
+  // the S8543 is the three-head S85 multi-sensor, Ø 300 x 90 mm with its attachment plate, 802.3at Class 4, 17.3 W (i-PRO product pages, read 2026-11-03).
+  "WV-S22500-F3L": cam("i-PRO", "WV-S22500-F3L", "Indoor Dome Camera", "iproS22500F", 5.1, 4.04, "dome", "802.3af Class 0, 10.6 W"),
+  "WV-S8543": cam("i-PRO", "WV-S8543", "Multi-Sensor Camera", "iproS8543", 11.81, 3.54, "multiSensor", "802.3at Class 4, 17.3 W", true),
+  // Calvary Old Bridge: the indoor 12MP fisheye, Ø 150 x 49.5 mm, 802.3af Class 0, 8.6 W (WV-S4176A datasheet, read 2026-11-03).
+  "WV-S4176A": cam("i-PRO", "WV-S4176A", "12MP Indoor 360 degree Fisheye Camera", "iproS4176A", 5.91, 1.95, "fisheye", "802.3af Class 0, 8.6 W"),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
@@ -142,6 +159,10 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-CLIP-1": mnt("Verkada", "ACC-MNT-CLIP-1", "Ceiling Tile Clip", "vkClip", "recessed", 4.06, 0.52),
   // i-PRO.
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
+  // The S85 multi-sensor on a wall or corner: its 4-screw shroud bracket on the QWL501 wall bracket, and on a corner the QCN500 under both
+  // (QCN500 operating instructions, method A: WV-QWL501 with its mount bracket; i-PRO's calculator buys all three per camera).
+  "WV-QWL501-W": mnt("i-PRO", "WV-QWL501-W", "Wall Mount Bracket", "iproWallQWL501", "arm", 8, 2.8),
+  "WV-QSR503-W": mnt("i-PRO", "WV-QSR503-W", "Shroud Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),

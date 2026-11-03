@@ -100,6 +100,7 @@ function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: Clo
     if (data.clField === "contents") return { action: { type: "editCloset", closetId, patch: { contents: value.split(/[,;\n]/) } }, done: "Closet changed" };
     return { action: { type: "editCloset", closetId, patch: { [data.clField]: value } }, done: "Closet changed" };
   }
+  if (data.clBb && data.clBbField === "existing") return { action: { type: "editBackbone", backboneId: data.clBb, existing: value === "existing" }, done: value === "existing" ? "Backbone marked existing, by others" : "Backbone is new, EDC's" };
   if (data.clBb && data.clBbField === "to") return { action: { type: "editBackbone", backboneId: data.clBb, toClosetId: value }, done: "Backbone changed" };
   if (data.clBb && data.clBbField === "length") {
     // Feet, typed when no plan shows both closets (bughunt 17); blank clears it.

@@ -3,14 +3,14 @@ import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { NO_CLOSET, type Device } from "../document/device.ts";
+import { NO_HOME_CLOSET, type Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber, isAuthoredSheetKind, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
-import { pendingLibraryTypical } from "../document/block-defaults.ts";
+import { pendingTypicalCode } from "../document/block-defaults.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
 /**
@@ -50,7 +50,7 @@ export function sheetList(document: PlotDocument) {
       devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
       shapes: sheet.shapes.length,
       underlay: sheet.viewport.underlay ? true : false,
-      ...(sheet.viewport.underlay ? { plan: planView(sheet) } : {}),
+      ...(sheet.viewport.underlay ? { plan: planView(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") } : {}),
       // Device and Shape points are Viewport inches; this is the clear area inside the frame.
       viewport: { x: round(frame.x), y: round(frame.y), w: round(frame.w), h: round(frame.h) },
     };
@@ -67,7 +67,7 @@ function shownBox(underlay: Underlay) {
   return { x: round(s.xIn), y: round(s.yIn), w: round(s.widthIn), h: round(s.heightIn) };
 }
 
-export function planView(sheet: Sheet) {
+export function planView(sheet: Sheet, paper: "half" | "arch-d" = "half") {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return null;
   const { placement, source } = underlay;
@@ -78,11 +78,31 @@ export function planView(sheet: Sheet) {
     pages: source.pageCount,
     box: { x: round(placement.xIn), y: round(placement.yIn), w: round(placement.widthIn), h: round(placement.heightIn) },
     pointIn: Math.round((placement.widthIn / source.width) * 1e6) / 1e6,
-    drawingScale: drawingScaleForSheet(sheet),
+    drawingScale: drawingScaleForSheet(sheet, paper),
     ...(scale ? { feetPerInch: round(1 / scale.paperInPerWorldIn / 12) } : {}),
     // Crop plan: the part of the page that shows (page points from its top left) and where it sits on the Sheet.
     ...(underlay.clip ? { crop: { ...underlay.clip }, shown: shownBox(underlay) } : {}),
   };
+}
+
+/**
+ * Words when the plan's shown part runs past the Viewport's frame, or null: a snap to 1/4" on 11x17 made
+ * Noor-Ul-Iman's plan 51 in wide, off the sheet, and nothing said so (S12 item 7, S3).
+ */
+export function planPastViewport(sheet: Sheet): string | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) return null;
+  const shown = shownPlacement(underlay);
+  const frame = frameOf(sheet);
+  const tol = 0.05;
+  const past = shown.xIn < frame.x - tol || shown.yIn < frame.y - tol || shown.xIn + shown.widthIn > frame.x + frame.w + tol || shown.yIn + shown.heightIn > frame.y + frame.h + tol;
+  if (!past) return null;
+  const fits = shown.widthIn <= frame.w + tol && shown.heightIn <= frame.h + tol;
+  const size = `${round(shown.widthIn)} x ${round(shown.heightIn)} in`;
+  const view = `${round(frame.w)} x ${round(frame.h)} in`;
+  return fits
+    ? `The plan (${size}) runs past the Viewport (${view}). Move it inside with plot sheet plan --at, or Move plan.`
+    : `The plan is ${size} at this scale and the Viewport is ${view}, so part of it prints off the sheet. Pick a smaller scale, or crop the plan (sheet plan --crop).`;
 }
 
 export function blockList(document: PlotDocument) {
@@ -101,8 +121,8 @@ export function blockList(document: PlotDocument) {
  */
 function blockDefaultCode(document: PlotDocument, id: string | null | undefined): string | null {
   if (!id) return null;
-  const own = document.typicals.find((t) => t.id === id) ?? pendingLibraryTypical(id, document.typicals);
-  return own ? typicalCode(own) : null;
+  const own = document.typicals.find((t) => t.id === id);
+  return own ? typicalCode(own) : pendingTypicalCode(id, document.typicals);
 }
 
 export function deviceList(document: PlotDocument, sheetId?: string) {
@@ -128,12 +148,11 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
     }));
 }
 
-function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason; hangs?: string } {
+function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason } {
   if (!(document.closets ?? []).length) return {};
+  if (device.homeClosetId === NO_HOME_CLOSET) return { closet: "none", closetWhy: "override" };
   const home = deviceHome(document as unknown as HomeHost, device);
-  // --closet none: it hangs in its own room; its cables still run to the nearest closet (River Edge gap 6).
-  const hangs = device.homeClosetId === NO_CLOSET ? { hangs: "in no closet (--closet none)" } : {};
-  return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason, ...hangs } : hangs;
+  return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason } : {};
 }
 
 /** A wiring spec read back as the terminal editor shows it: parts with terminals, cables with landings. */

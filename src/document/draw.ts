@@ -186,6 +186,45 @@ export function drawRectangleOn(sheet: Sheet, input: { a: Point; b: Point; strok
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
+/** The largest picture a Sheet takes, in bytes as stored (a phone photo is 2 to 5 MB). */
+export const MAX_PICTURE_BYTES_BASE64 = 16 * 1024 * 1024;
+
+/**
+ * Place a photo on the Sheet, as AutoCAD's IMAGEATTACH and Visio's Insert
+ * Picture: a box of its own that moves, sizes and prints like a Shape
+ * (Englewood 14: a camera deck keys interior cameras to photos of where they
+ * hang, each with the camera's tag called out on it).
+ */
+export function drawPictureOn(
+  sheet: Sheet,
+  input: { a: Point; b: Point; mimeType: string; bytesBase64: string; widthPx: number; heightPx: number; id?: string },
+): Sheet {
+  refuseLocked(sheet, "place a picture");
+  const a = requireViewportPoint(sheet, input.a, "Picture");
+  const b = requireViewportPoint(sheet, input.b, "Picture");
+  if (Math.abs(a.xIn - b.xIn) < MIN_SEGMENT_IN || Math.abs(a.yIn - b.yIn) < MIN_SEGMENT_IN) throw new Error("A picture needs width and height");
+  const mime = input.mimeType.trim().toLowerCase().replace("image/jpg", "image/jpeg");
+  if (mime !== "image/jpeg" && mime !== "image/png") throw new Error("A picture is a JPEG or a PNG.");
+  if (!input.bytesBase64 || input.bytesBase64.length > MAX_PICTURE_BYTES_BASE64) throw new Error("That picture is too big for a Sheet. Save it smaller (under about 12 MB) and place it again.");
+  if (!(input.widthPx >= 1 && input.heightPx >= 1)) throw new Error("Plot can't read that picture's size.");
+  const shape: Shape = {
+    id: input.id ?? crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    // A picture prints no outline (print-shapes.ts paints only its pixels).
+    stroke: strokeOf(),
+    geom: {
+      kind: "image",
+      a: { xIn: Math.min(a.xIn, b.xIn), yIn: Math.min(a.yIn, b.yIn) },
+      b: { xIn: Math.max(a.xIn, b.xIn), yIn: Math.max(a.yIn, b.yIn) },
+      mimeType: mime,
+      bytesBase64: input.bytesBase64,
+      widthPx: Math.round(input.widthPx),
+      heightPx: Math.round(input.heightPx),
+    },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
 export function drawCircleOn(
   sheet: Sheet,
   input: { construction: CircleConstruction; points: readonly Point[]; stroke?: DrawStrokeInput },

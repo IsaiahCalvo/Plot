@@ -608,3 +608,16 @@
 [data-viewport-picture][data-painting] {
   visibility: hidden;
 }
+
+/* An added view's Devices as the Issue prints them (view-tags.ts): a still layer set at the main Viewport's corner, less the frame's border. */
+.enlarged-plan-tags {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: -1.3px 0 0 -1.3px;
+}
+
+/* Words on the plan keep their paper size in a view, as the PDF prints them (Englewood Parks 20). */
+.enlarged-plan-world [data-plan-words] {
+  scale: calc(1 / var(--view-k, 1));
+}

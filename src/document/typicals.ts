@@ -76,7 +76,17 @@ export type TypicalPart = {
   readonly maker: string;
   readonly partNumber: string;
   readonly byOthers: boolean;
+  /**
+   * How many of this part one Device takes (two GSX-SP-2 panel pairs on one solar pole, Camden gap 4).
+   * Missing is one. The key prints "(2) ..." and the Bill of Materials buys that many per Device.
+   */
+  readonly qty?: number;
 };
+
+/** A part row's count per Device: a whole number of 2 or more, else one. */
+export function partQty(part: Pick<TypicalPart, "qty">): number {
+  return typeof part.qty === "number" && Number.isInteger(part.qty) && part.qty >= 2 ? part.qty : 1;
+}
 
 export type TypicalOperation = {
   readonly ingress: string;
@@ -149,8 +159,23 @@ export function compareTypicals(a: Typical, b: Typical): number {
   return a.family.localeCompare(b.family) || a.number - b.number;
 }
 
+/** Where each id sits, per Typicals list: schedules ask for every Device's Typical, many times over. */
+const typicalIndex = new WeakMap<readonly Typical[], Map<string, number>>();
+
 export function findTypical(typicals: readonly Typical[], id: string): Typical | undefined {
-  return typicals.find((item) => item.id === id);
+  if (typicals.length < 8) return typicals.find((item) => item.id === id);
+  let index = typicalIndex.get(typicals);
+  if (!index) {
+    index = new Map(typicals.map((item, i) => [item.id, i]));
+    typicalIndex.set(typicals, index);
+  }
+  const at = index.get(id);
+  const hit = at === undefined ? undefined : typicals[at];
+  // Checked against the list itself, so a list changed in place after it was indexed still answers true.
+  if (hit?.id === id) return hit;
+  const found = typicals.find((item) => item.id === id);
+  if (found) typicalIndex.delete(typicals);
+  return found;
 }
 
 export function typicalByCode(typicals: readonly Typical[], code: string): Typical | undefined {

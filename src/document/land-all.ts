@@ -145,7 +145,15 @@ const PAGING_SWITCH_PORTS = 16;
 export function pagingHeadFor(host: LandHost, device: Device): Device | null {
   if (!host.typicals || !isAmplifier(host, device)) return null;
   const typicals = host.typicals;
-  return host.devices.find((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17") ?? null;
+  const head = host.devices.find((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17") ?? null;
+  // An amplifier out in an IDF patches to that closet's own switch, not to a port across the building on the head
+  // end's (Watchung gap 5: ten IDF amplifiers piled onto PA-1-01, each "Wrong closet").
+  if (head) {
+    const mine = homeClosetOf(host, device)?.closet.id;
+    const theirs = homeClosetOf(host, head)?.closet.id;
+    if (mine && theirs && mine !== theirs) return null;
+  }
+  return head;
 }
 
 /** Free ports on the head end's switch for `count` amplifiers, from Port 7. */
@@ -202,17 +210,67 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   const equipment = sw?.kind === "equipment" ? sw.equipment : null;
   const fiber = runs.filter((run) => isFiberRun(host, run));
   const copper = runs.filter((run) => !fiber.includes(run));
-  const free = freePorts(host, equipment, copper.length + panels.length);
-  const ports = [...free.slice(0, copper.length).map((port, index) => ({ runId: copper[index]!.id, port })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port }))];
-  const panelPorts = free.slice(copper.length).map((port, index) => ({ deviceId: panels[index]!.id, port }));
-  if (ports.length === 0 && panelPorts.length === 0) return null;
   const on: LandTarget = sw?.kind === "equipment"
     ? { equipmentId: sw.equipment.id }
     : sw?.kind === "device"
       ? { deviceId: sw.device.id, closetId: closet.id }
       : { newSwitch: { name: newSwitchName(closet, closetsOf(host)), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
-  const lands = [...ports, ...ampLands];
-  return { closet, switchName: sw?.name ?? newSwitchName(closet, closetsOf(host)), isNew: !sw, count: lands.length + panelPorts.length, action: { type: "landRuns", on, lands, ...(panelPorts.length > 0 ? { panels: panelPorts } : {}) } };
+  // The closet's switches in rack order: a full first switch hands on to SW-2 on the wall, then to a new one (Kent, shared.md S24-3).
+  const need = copper.length + panels.length;
+  const slots = freePorts(host, equipment, need).map((port) => ({ port, on }));
+  if (slots.length < need) for (const next of moreSwitches(host, closet, sw, need - slots.length)) slots.push(...next.ports.map((port) => ({ port, on: next.on })));
+  const copperSlots = slots.slice(0, copper.length);
+  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port }))];
+  // Panels' ports are on one switch: the one the first panel's port is on.
+  const rest = slots.slice(copper.length);
+  const panelOn = rest[0]?.on ?? on;
+  const panelPorts = rest.filter((slot) => slot.on === panelOn).map((slot, index) => ({ deviceId: panels[index]!.id, port: slot.port }));
+  if (ports.length === 0 && panelPorts.length === 0) return null;
+  // The action's own target is the panels' switch; every other land names its own.
+  const lands = [...ports, ...ampLands].map(({ on: own, ...land }) => ((own ?? on) === panelOn ? land : { ...land, on: own ?? on }));
+  const names = [...new Set(slots.slice(0, copper.length + panelPorts.length).map((slot) => slot.on))].map((target) => targetName(host, target, sw, closet));
+  const switchName = names.length > 0 ? names.join(", ") : sw?.name ?? newSwitchName(closet, closetsOf(host));
+  return { closet, switchName, isNew: !sw, count: lands.length + panelPorts.length, action: { type: "landRuns", on: panelOn, lands, ...(panelPorts.length > 0 ? { panels: panelPorts } : {}) } };
+}
+
+/** The name a land target goes by in Land all's reply. */
+function targetName(host: LandHost, target: LandTarget, sw: ClosetSwitch | null, closet: Closet): string {
+  if ("equipmentId" in target) return equipmentOf(host).find((item) => item.id === target.equipmentId)?.name ?? "the switch";
+  if ("newSwitch" in target) return target.newSwitch.name;
+  return sw?.name ?? newSwitchName(closet, closetsOf(host));
+}
+
+/**
+ * The closet's other switches with free ports, after its first: switch equipment on the wall (SW-2, typed or not), in
+ * name order, then new 48-port switches "SW-3", "SW-4" as the rack names them (rack-fill.ts), until `count` ports are
+ * found. A switch that stands for another Device (a paging head end's TL-SG1016PE) is not one of them.
+ */
+function moreSwitches(host: LandHost, closet: Closet, first: ClosetSwitch | null, count: number): { on: LandTarget; ports: string[] }[] {
+  if (!first || isPoleCloset(closet)) return [];
+  const firstId = first.kind === "equipment" ? first.equipment.id : null;
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const others = equipmentOf(host)
+    .filter((item) => item.kind === "switch" && item.closetId === closet.id && item.id !== firstId && !(first.kind === "device" && item.deviceId === first.device.id))
+    .filter((item) => !item.deviceId || (devices.has(item.deviceId) && figureOf(host, devices.get(item.deviceId)!) === "switch"))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const out: { on: LandTarget; ports: string[] }[] = [];
+  let left = count;
+  for (const item of others) {
+    if (left <= 0) break;
+    const ports = freePorts(host, item, left);
+    if (ports.length === 0) continue;
+    out.push({ on: { equipmentId: item.id }, ports });
+    left -= ports.length;
+  }
+  const taken = new Set([...equipmentOf(host).map((item) => item.name.trim().toUpperCase()), ...host.devices.map((device) => device.name.trim().toUpperCase())]);
+  for (let n = 2; left > 0 && n < 100; n += 1) {
+    const name = `SW-${n}`;
+    if (taken.has(name)) continue;
+    const ports = Array.from({ length: Math.min(48, left) }, (_, index) => String(index + 1));
+    out.push({ on: { newSwitch: { name, closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } }, ports });
+    left -= ports.length;
+  }
+  return out;
 }
 
 export function landAllPlans(host: LandHost): LandAllPlan[] {

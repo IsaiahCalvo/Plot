@@ -50,7 +50,12 @@ describe("plot closet", () => {
       ["C-2-01", "MDF", "override"],
     ]);
     expect((await ok("closet", "list", JOB)).floorRules).toEqual([{ floor: 1, building: "", closet: "IDF 1" }]);
+    await ok("device", "set", JOB, "C-2-01", "--closet", "floor");
+    expect((await ok("device", "list", JOB))[1].closetWhy).toBe("nearest");
+    // none runs it to no closet at all (River Edge gap 6: an existing panel in the lobby).
     await ok("device", "set", JOB, "C-2-01", "--closet", "none");
+    expect((await ok("device", "list", JOB))[1]).toMatchObject({ closet: "none", closetWhy: "override" });
+    await ok("device", "set", JOB, "C-2-01", "--closet", "floor");
     expect((await ok("device", "list", JOB))[1].closetWhy).toBe("nearest");
   });
 

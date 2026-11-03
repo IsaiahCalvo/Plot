@@ -195,7 +195,7 @@ export function askPlaceAtScale(input: { printed: string; target: string }): Pro
  * The file he picked, ready to place: the page he chose, and whether the old
  * scale stays. Null when he canceled one of the questions.
  */
-export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }): Promise<PlaceUnderlayInput | null> {
+export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half"): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
   if ((source.pageCount ?? 1) > 1) {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -217,7 +217,7 @@ export async function prepareUnderlay(file: File, current: Underlay | null, view
   if (native) source = { ...source, printed: native };
   if (view && source.keepScale !== true && !(carried && carried.sameSize) && pdf) {
     const fit = native
-      ? largestFittingScale({ pageWidthIn: source.sourceWidth / 72, pageHeightIn: source.sourceHeight / 72, native, view })
+      ? largestFittingScale({ pageWidthIn: source.sourceWidth / 72, pageHeightIn: source.sourceHeight / 72, native, view, paper })
       : null;
     if (native && fit) {
       const yes = await askPlaceAtScale({ printed: printedScaleLabel(native), target: fit.label });

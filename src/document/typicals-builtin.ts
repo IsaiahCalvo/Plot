@@ -7,11 +7,12 @@ import { DOOR_A1 } from "./typical-gen/presets/door-a1.ts";
 import { CAMERA_N1 } from "./typical-gen/presets/camera-n1.ts";
 import { BUILTIN_AV } from "./typicals-builtin-av.ts";
 import { BUILTIN_VERKADA_DOORS } from "./typicals-builtin-verkada.ts";
-import { BUILTIN_VERKADA_CAMERAS } from "./typicals-builtin-cameras.ts";
+import { BUILTIN_IPRO_CAMERAS, BUILTIN_VERKADA_CAMERAS } from "./typicals-builtin-cameras.ts";
 import { BUILTIN_NETWORK } from "./typicals-builtin-network.ts";
 import { BUILTIN_SENSORS } from "./typicals-builtin-sensors.ts";
 import { BUILTIN_ALARM_CELLULAR } from "./typicals-builtin-alarm.ts";
 import { BUILTIN_RADIOS } from "./typicals-builtin-radio.ts";
+import { BUILTIN_SOLAR } from "./typicals-builtin-solar.ts";
 import { BUILTIN_CLOCK, BUILTIN_LENS, systemTypical } from "./typicals-builtin-systems.ts";
 import { BUILTIN_INTRUSION } from "./typicals-builtin-intrusion.ts";
 import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
@@ -173,7 +174,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",

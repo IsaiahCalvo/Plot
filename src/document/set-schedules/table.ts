@@ -1,3 +1,4 @@
+import type { BomItemField } from "../bom-items.ts";
 import { isWork } from "../device-status.ts";
 import { floorText as floorWords } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
@@ -41,7 +42,7 @@ export type SetScheduleHost = LinkLists & {
  * the column is read off the model and takes no typing.
  */
 export type SetCellEdit =
-  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" }
+  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" | "tap" }
   | { readonly kind: "link"; readonly field: "cable" | "typical" }
   | { readonly kind: "patch"; readonly field: "ip" }
   | { readonly kind: "runLabel" }
@@ -50,7 +51,9 @@ export type SetCellEdit =
   /** A custom table's own cell (tables/custom.ts): typing writes the table itself. */
   | { readonly kind: "custom" }
   /** A door's board letter or port on its panel (the Termination Schedule): a panel hand change (slice 11). */
-  | { readonly kind: "panelPort"; readonly field: "board" | "port" };
+  | { readonly kind: "panelPort"; readonly field: "board" | "port" }
+  /** A loose item's own cell on the Bill of Materials (bom-items.ts). */
+  | { readonly kind: "bomItem"; readonly field: BomItemField };
 
 export type SetColumn = {
   readonly key: string;
@@ -72,6 +75,8 @@ export type SetRow = {
   readonly runId?: string;
   /** Columns this row cannot take typing in, though the column can (a composite part's tag). */
   readonly locked?: readonly string[];
+  /** What the row's white cells write when it is not a Device: a loose item's row key, "bom-item:bi1". */
+  readonly target?: string;
 };
 
 export type SetGroup = {

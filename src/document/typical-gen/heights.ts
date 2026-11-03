@@ -90,6 +90,17 @@ export function shareLane(a: PartSpec, b: PartSpec): boolean {
   return a.face === "both" || b.face === "both" || a.face === b.face;
 }
 
+/**
+ * Both parts drawn side by side on every elevation view that shows them, with no overlap left to right
+ * (view.at): they never clash, whatever their heights. Two solar panel pairs at 35 and 85 in, 40 in wide,
+ * were called a clash and one was pushed down (Camden gap 3).
+ */
+function apartInElev(spec: TypicalSpec, a: PartSpec, b: PartSpec): boolean {
+  if (spec.context.kind !== "elev") return false;
+  const both = spec.context.views.filter((view) => view.at[a.id] !== undefined && view.at[b.id] !== undefined);
+  return both.length > 0 && both.every((view) => Math.abs(view.at[a.id]! - view.at[b.id]!) >= (a.size.w + b.size.w) / 2 - 1e-9);
+}
+
 function overlaps(a: PartSpec, ya: number, b: PartSpec, yb: number, clearance: number): boolean {
   return Math.abs(ya - yb) < (a.size.h + b.size.h) / 2 + clearance - 1e-9;
 }
@@ -114,7 +125,7 @@ export function resolveHeights(spec: TypicalSpec): HeightResult {
       conflicts.push({ part: p.id, reason: `${p.label} is measured from the door frame, but this typical has no door` });
       continue;
     }
-    const hits = (y: number) => placed.find((q) => shareLane(p, q) && overlaps(p, y, q, aff[q.id]!, clearance));
+    const hits = (y: number) => placed.find((q) => shareLane(p, q) && !apartInElev(spec, p, q) && overlaps(p, y, q, aff[q.id]!, clearance));
     const legal = (y: number) => !hits(y) && !adaProblem(p, y);
     const ada = adaProblem(p, want);
     if (ada && overrides[p.id]) conflicts.push({ part: p.id, reason: ada });

@@ -36,7 +36,7 @@ export function paintLiftedImage(page: PdfPageBuilder, geom: ImageGeom, dx: numb
   if (!image) return;
   const x = Math.min(geom.a.xIn, geom.b.xIn) + dx;
   const y = Math.min(geom.a.yIn, geom.b.yIn) + dy;
-  page.imageIn({ xIn: x, yIn: y, wIn: Math.abs(geom.b.xIn - geom.a.xIn), hIn: Math.abs(geom.b.yIn - geom.a.yIn), widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter });
+  page.imageIn({ xIn: x, yIn: y, wIn: Math.abs(geom.b.xIn - geom.a.xIn), hIn: Math.abs(geom.b.yIn - geom.a.yIn), widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace });
 }
 
 export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGeom, x: number, y: number): void {

@@ -5,7 +5,7 @@ import type { Typical } from "../typicals.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import { lensRange } from "../typical-gen/camera-lens.ts";
-import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg } from "../view-cone.ts";
+import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
 import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -44,6 +44,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "part", header: "Camera Part Number", weight: 1.1, align: "center" },
   { key: "part1", header: "Part Number 1", weight: 0.9, align: "center" },
   { key: "part2", header: "Part Number 2", weight: 0.9, align: "center" },
+  // Only when a camera has a third mount part: the corner mount under an arm and pendant cap (Varisco gap 9).
+  { key: "part3", header: "Part Number 3", weight: 0.9, align: "center" },
   { key: "detail", header: "Installation Detail", weight: 0.9, edit: { kind: "link", field: "typical" }, align: "center" },
   { key: "termination", header: "Termination Location", weight: 1.4, align: "center" },
   { key: "mount", header: "Mount Height", weight: 0.7, edit: { kind: "field", field: "mountHeight" }, align: "center" },
@@ -88,7 +90,10 @@ export function cameraView(host: SetScheduleHost, device: Device): { model: stri
     model: optics.product,
     lens: `${lens}${heads}`,
     angle: optics.lens.layout === "fisheye" ? "" : `${num(angle)}°`,
-    heading: `${num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG)}°`,
+    // Heads he aimed one by one print each heading, in head order (YMCA Camp Mason 6).
+    heading: device.view?.headOffsetsDeg && optics.lens.layout === "heads"
+      ? headHeadingsDeg(optics.lens, device.view).map((d) => `${num(Math.round(d))}°`).join(", ")
+      : `${num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG)}°`,
     purpose: purpose.label,
     reach: reachM > 0 ? `${Math.round(reachM * FT_PER_M)} ft` : "Too high",
     mount,
@@ -129,6 +134,8 @@ function installationWord(words: string): string {
   if (/pole/i.test(words)) return "Pole";
   if (/wall|arm|bracket|corner/i.test(words)) return "Wall";
   if (/surface|ceiling/i.test(words)) return "Surface";
+  // A dome on a junction box hangs on the ceiling or soffit's face (Varisco's CJBOX domes printed a blank).
+  if (/junction box|j-?box|soffit/i.test(words)) return "Surface";
   return "";
 }
 
@@ -152,7 +159,7 @@ function cameraHalf(subtitle: string): string {
   return subtitle.split(" – ")[0] ?? subtitle;
 }
 
-function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form: string; installation: string; maker: string; part: string; part1: string; part2: string; inOut: string; home: string } {
+function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form: string; installation: string; maker: string; part: string; part1: string; part2: string; part3: string; inOut: string; home: string } {
   const typical = typicalOf(host, device);
   const keyed = [...(typical?.parts ?? [])].sort((a, b) => a.key - b.key);
   const [first, second, third] = keyed;
@@ -180,6 +187,7 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
     part: first?.partNumber ?? "",
     part1: garageSurface && TILE_MOUNTS.has((second?.partNumber ?? "").toUpperCase()) ? "" : second?.partNumber ?? "",
     part2: third?.partNumber ?? "",
+    part3: keyed.slice(3).map((row) => row.partNumber.trim()).filter(Boolean).join(", "),
     inOut: typical ? (outdoor ? "Outdoor" : "Indoor") : "",
     home: homeText(run?.home),
   };
@@ -327,6 +335,7 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         deviceField(device, "model").trim() || gear.part || view.model,
         gear.part1,
         gear.part2,
+        gear.part3,
         // SE-011 N01 prints the code alone ("N1"); the point schedule keeps "A1(SEC-L01)" (Schneider comparison, 2026-10-22).
         typicalText(host, device),
         terminationText(host, device, gear.home),
@@ -339,5 +348,9 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  // SE-011 prints two part numbers; the third column shows only when a camera needs it.
+  const at = COLUMNS.findIndex((column) => column.key === "part3");
+  if (rows.some((row) => row.cells[at])) return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  const columns = COLUMNS.filter((_, k) => k !== at);
+  return { title: "Camera Schedule", columns, groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter((_, k) => k !== at) })) }], deviceList: true };
 }

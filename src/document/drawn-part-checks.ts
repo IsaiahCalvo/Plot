@@ -1,0 +1,72 @@
+import type { Typical } from "./typicals.ts";
+import { typicalCode } from "./typicals.ts";
+import { typicalWiring } from "./typical-gen-input.ts";
+import { keyNumbers } from "./typical-gen/parts.ts";
+
+/**
+ * A parts row patched by hand (`typical edit --patch`) can name another
+ * product than the wiring drawing draws: St Leos's B1 rows said Schlage
+ * M420P and SCAN II while its drawing still drew the Securitron M62 and
+ * Bosch DS160, with their terminals (gap 5b). The key list follows the row,
+ * so only the drawing is wrong; Issue says so, and "Use a library part"
+ * (plot typical terminal --edit replacePart) swaps the drawn part.
+ */
+
+export type DrawnPartClash = {
+  readonly typical: string;
+  readonly key: number;
+  /** "Schlage M420P": the row. */
+  readonly row: string;
+  /** "Securitron M62": what the wiring draws. */
+  readonly drawn: string;
+};
+
+const squash = (words: string) => words.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** The drawn part's model ("DS160", "CB53-E", "PIM400-485") squashed, or "" for a part named in plain words. */
+function modelOf(drawn: string): string {
+  if (/placeholder|,/i.test(drawn)) return "";
+  const token = drawn.split(/\s+/).find((word) => /[A-Za-z]/.test(word) && /\d/.test(word));
+  return token ? squash(token) : "";
+}
+
+/** One product: one code holds the other (an ordering code with options), or they share a 4-character stem with a digit (CD63-E, CD63-512E-HW). */
+function sameProduct(row: string, model: string): boolean {
+  if (row.includes(model) || model.includes(row)) return true;
+  let at = 0;
+  while (at < row.length && row[at] === model[at]) at++;
+  return at >= 4 && /\d/.test(row.slice(0, at));
+}
+
+export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; readonly devices: readonly { readonly typical?: unknown }[] }): DrawnPartClash[] {
+  const used = new Set(host.devices.flatMap((device) => {
+    const ref = device.typical as { kind?: string; typicalId?: string } | undefined;
+    return ref?.kind === "ref" && ref.typicalId ? [ref.typicalId] : [];
+  }));
+  const out: DrawnPartClash[] = [];
+  for (const typical of host.typicals) {
+    if (!used.has(typical.id)) continue;
+    const wiring = typicalWiring(typical);
+    if (!wiring) continue;
+    const keys = keyNumbers(wiring);
+    for (const part of wiring.parts) {
+      const key = keys.get(part.id);
+      const row = key === undefined ? undefined : typical.parts.find((item) => item.key === key);
+      const number = row?.partNumber.trim() ?? "";
+      const drawn = (part.productId ?? "").replace(/\s*\(by others\)\s*$/i, "").trim();
+      // A row with no model, or a drawn part with no product named, has nothing to disagree about.
+      if (!row || !number || !drawn) continue;
+      // A stand-in or plain-words part ("Recessed door contact, closed loop (placeholder)", "Pneumatic
+      // time-delay push button, form Z") draws no one maker's product; nor does a row with no model.
+      const model = modelOf(drawn);
+      if (!model || /included|in the lock|built.?in|by others|existing/i.test(number)) continue;
+      if (sameProduct(squash(number), model)) continue;
+      out.push({ typical: typicalCode(typical), key: key!, row: [row.maker.trim(), number].filter(Boolean).join(" "), drawn });
+    }
+  }
+  return out;
+}
+
+export function drawnPartText(clash: DrawnPartClash): string {
+  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical terminal --edit replacePart), or fix the row.`;
+}

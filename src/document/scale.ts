@@ -58,7 +58,7 @@ const CANVAS_PER_PRINTED_11X17 = 24 / 11;
 
 /** The printed scale on a paper (paper inches per real inch) for a canvas scale. */
 export function printedScaleOn(paperInPerWorldIn: number, paper: "half" | "arch-d" = "half"): number {
-  return paper === "half" ? paperInPerWorldIn / CANVAS_PER_PRINTED_11X17 : paperInPerWorldIn;
+  return paperInPerWorldIn / canvasPerPrinted(paper);
 }
 
 /** The Drawing Scale's words for the paper the set prints on: true on that paper. */
@@ -98,11 +98,20 @@ export const SNAP_TOLERANCE = 0.12;
 
 export type StandardScale = { readonly label: string; readonly paperInPerWorldIn: number };
 
-/** Architectural scales (1/8" = 1'-0" ...), or engineering ones (1" = 20'-0") for site plans. */
-export function standardScales(kind: "architectural" | "engineering" = "architectural"): readonly StandardScale[] {
-  return kind === "architectural"
-    ? ARCH_SCALES
-    : ENGINEERING_FEET.map((feet) => ({ label: `1" = ${feet}'-0"`, paperInPerWorldIn: CANVAS_PER_PRINTED_11X17 / (feet * 12) }));
+/** Canvas inches per printed inch on a paper: 24/11 on 11x17, 12/11 on Arch D (twice 11x17, S27). */
+function canvasPerPrinted(paper: "half" | "arch-d"): number {
+  return paper === "half" ? CANVAS_PER_PRINTED_11X17 : CANVAS_PER_PRINTED_11X17 / 2;
+}
+
+/**
+ * Architectural scales (1/8" = 1'-0" ...), or engineering ones (1" = 20'-0") for site plans, in canvas
+ * inches, each true on `paper`: a set issued on Arch D gets 1/8" = 1'-0" on Arch D, not the 11x17 scale
+ * blown up to 1" = 3'-8" (Saddle River, S11).
+ */
+export function standardScales(kind: "architectural" | "engineering" = "architectural", paper: "half" | "arch-d" = "half"): readonly StandardScale[] {
+  const k = canvasPerPrinted(paper);
+  if (kind === "architectural") return paper === "half" ? ARCH_SCALES : PRINTED_ARCH_SCALES.map((scale) => ({ label: scale.label, paperInPerWorldIn: scale.printed * k }));
+  return ENGINEERING_FEET.map((feet) => ({ label: `1" = ${feet}'-0"`, paperInPerWorldIn: k / (feet * 12) }));
 }
 
 /**
@@ -110,13 +119,13 @@ export function standardScales(kind: "architectural" | "engineering" = "architec
  * be what the architect drew and not already a match. Bluebeam and every
  * takeoff tool offer the same short list; a set never prints 1" = 5'-1 3/4".
  */
-export function nearestStandardScale(paperInPerWorldIn: number, tolerance = SNAP_TOLERANCE): StandardScale | null {
+export function nearestStandardScale(paperInPerWorldIn: number, tolerance = SNAP_TOLERANCE, paper: "half" | "arch-d" = "half"): StandardScale | null {
   if (!(paperInPerWorldIn > 0) || !Number.isFinite(paperInPerWorldIn)) {
     return null;
   }
   let best: StandardScale | null = null;
   let bestOff = Infinity;
-  for (const scale of ARCH_SCALES) {
+  for (const scale of standardScales("architectural", paper)) {
     const off = Math.abs(Math.log(paperInPerWorldIn / scale.paperInPerWorldIn));
     if (off < bestOff) {
       best = scale;
@@ -444,13 +453,14 @@ function snapPlacement(underlay: Underlay, input: CalibrateDrawingScaleInput, ta
 /**
  * Paper inches per real inch for a Drawing Scale label, as the title block
  * prints it: 1/8" = 1'-0", 1" = 20'-0", 1" = 5'-6". Null when it is not a scale.
+ * The label is read as printed on `paper` (11x17 by default); Plot keeps canvas inches.
  */
-export function scaleOfLabel(label: string | null | undefined): number | null {
+export function scaleOfLabel(label: string | null | undefined, paper: "half" | "arch-d" = "half"): number | null {
   const text = label?.trim();
   if (!text) {
     return null;
   }
-  const known = [...ARCH_SCALES, ...standardScales("engineering")].find((scale) => scale.label === text);
+  const known = [...standardScales("architectural", paper), ...standardScales("engineering", paper)].find((scale) => scale.label === text);
   if (known) {
     return known.paperInPerWorldIn;
   }
@@ -458,14 +468,13 @@ export function scaleOfLabel(label: string | null | undefined): number | null {
   if (!match) {
     return null;
   }
-  const paper = match[1]!.split(/\s+/).reduce((sum, part) => {
+  const printed = match[1]!.split(/\s+/).reduce((sum, part) => {
     const [num, den] = part.split("/");
     return sum + (den ? Number(num) / Number(den) : Number(num));
   }, 0);
   try {
     const world = parseWorldInches(match[2]!);
-    // The label is read as printed on 11x17; Plot keeps canvas inches.
-    return paper > 0 && Number.isFinite(paper) ? (paper / world) * CANVAS_PER_PRINTED_11X17 : null;
+    return printed > 0 && Number.isFinite(printed) ? (printed / world) * canvasPerPrinted(paper) : null;
   } catch {
     return null;
   }

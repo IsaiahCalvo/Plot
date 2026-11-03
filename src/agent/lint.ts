@@ -17,6 +17,9 @@ const SIZE_KEYS = ["w", "h", "d"] as const;
 /** The most watts a powered device may draw in each 802.3 PoE class (at the device, 802.3af/at/bt). */
 export const POE_CLASS_W = [13, 3.84, 6.49, 13, 25.5, 40, 51, 62, 71.3] as const;
 
+/** What the switch sets aside for each class (802.3af/at/bt at the PSE): the figure a PoE budget counts. */
+export const POE_PSE_W = [15.4, 4, 7, 15.4, 30, 45, 60, 75, 90] as const;
+
 /** Parts that pass a cord on and take no power: outlets, boxes, patch panels, switches. */
 const PASSIVE = new Set(["telecomOutlet", "junctionBox", "patchPanel", "networkSwitch", "surgeProtector", "fiberEnclosure", "cableManager"]);
 
@@ -27,7 +30,9 @@ function lintPoe(part: PartSpec, at: (text: string) => void, advice: string[], w
     const { class: c, watts } = part.poe;
     if (!Number.isInteger(c) || c < 0 || c > 8) at("poe.class is the 802.3 PoE class, a whole number from 0 to 8");
     else if (!(typeof watts === "number" && watts > 0)) at("poe.watts is the most watts it draws, from the datasheet");
-    else if (watts > POE_CLASS_W[c]!) at(`it draws ${watts} W, more than PoE class ${c} allows (${POE_CLASS_W[c]} W); check the class on the datasheet`);
+    // A part may give the switch's figure for its class instead of its draw (the Algo 8301's Class 0 is 15.4 W at the
+    // switch, as poe-check budgets it): that is no fault (Specialty Steel gap 5).
+    else if (watts > POE_CLASS_W[c]! && watts !== POE_PSE_W[c]) at(`it draws ${watts} W, more than PoE class ${c} allows (${POE_CLASS_W[c]} W); check the class on the datasheet`);
     if (!rj45) at("it has poe but no RJ45 jack; give the jack it takes power on (jack: \"rj45\")");
   } else if (rj45 && !powered && !PASSIVE.has(part.kind) && part.role !== "inEnclosure" && part.role !== "enclosure" && part.role !== "remote") {
     advice.push(`${where}: it has an RJ45 jack and no power terminal; if it takes PoE, give poe { class, watts } from the datasheet (HALO 3C: { "class": 3, "watts": 11 })`);

@@ -23,15 +23,15 @@ export function linksStep<H extends SlotHost>(host: H, before: readonly Device[]
 }
 
 /**
- * Equipment that is a placed Device goes with it: deleting a placed ACP drops
+ * A panel row that is a placed Device goes with it: deleting a placed ACP drops
  * its panel row, and the cables landed on it come loose (River Edge gap 22).
  */
 function withoutGoneDevices<H extends SlotHost>(host: H): H {
   const list = host.equipment;
   if (!list?.some((item) => item.deviceId)) return host;
   const ids = new Set(host.devices.map((device) => device.id));
-  // Closet gear (a closet's switch) keeps its row and goes back to its closet name (bughunt 6).
-  const gone = new Set(list.filter((item) => item.deviceId && !item.closetId && !ids.has(item.deviceId)).map((item) => item.id));
+  // Only a panel row: a closet's switch outlives its Switch Device, handed back or to another (bughunt 6).
+  const gone = new Set(list.filter((item) => item.kind === "panel" && item.deviceId && !ids.has(item.deviceId)).map((item) => item.id));
   if (gone.size === 0) return host;
   const loose = (end: RunEnd): RunEnd => ((end.kind === "port" || end.kind === "equipment") && gone.has(end.equipmentId) ? { kind: "open" } : end);
   const cableRuns = host.cableRuns?.map((run) => {

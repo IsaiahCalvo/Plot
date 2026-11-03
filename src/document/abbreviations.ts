@@ -87,6 +87,9 @@ export function setTokens(texts: Iterable<string>): Set<string> {
   for (const text of texts) {
     const joined = joinCodes(text);
     for (const match of joined.matchAll(/\b[A-Z][A-Z0-9]*\b|(?<=[^A-Za-z]|^)[A-Z]+(?=\d)/g)) {
+      // A single letter before a number (C3, M2, L6) is a Typical or a cable, not a code: "Types C3 and C4"
+      // listed C Camera on a job with no camera (Avon gap 12). A tag's own letter (C-1-01) still counts.
+      if (/^[A-Z]\d/.test(match[0])) continue;
       tokens.add(match[0]);
       // "PTZ1" also counts as PTZ.
       const letters = /^[A-Z]+/.exec(match[0])?.[0];

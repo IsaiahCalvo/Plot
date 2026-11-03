@@ -483,6 +483,29 @@
   stroke: var(--select);
 }
 
+/* Wipeouts sit right over the plan picture (the Underlay host is z 1 too, and
+   comes first), under cones, runs, Shapes and Devices (draw-ui.ts). */
+.wipeout-layer {
+  z-index: 1;
+}
+
+/* A Wipeout's frame shows on the desk, dashed and faint, and never prints
+   (AutoCAD WIPEOUTFRAME 2; wipeout.ts). Picked or hovered it turns blue. */
+.shape-mark[data-wipeout] .shape-stroke {
+  stroke: var(--ink);
+  stroke-opacity: 0.6;
+  stroke-width: 1.5px;
+  stroke-dasharray: 14 10;
+  vector-effect: non-scaling-stroke;
+}
+
+.desk[data-tool="select"] .shape-mark[data-wipeout]:hover .shape-stroke,
+.shape-mark[data-wipeout].is-prehover .shape-stroke,
+.shape-mark[data-wipeout].is-selected .shape-stroke {
+  stroke: var(--select);
+  stroke-opacity: 1;
+}
+
 .desk[data-tool="select"] .shape-mark:hover .shape-head,
 .shape-mark.is-prehover .shape-head,
 .shape-mark.is-selected .shape-head {
@@ -1451,11 +1474,18 @@
 
 /* A Device's renovation status (device-status-marks.ts), the CAD phase look the
    PDF prints: existing screened with an E, demolition screened and dashed with
-   an X, relocated solid with an R and its old spot screened and dashed. */
+   an X, relocated solid with an R and its old spot screened and dashed, a later
+   phase (Future) screened with an F. */
 .device-mark[data-status="existing"] > .figure-svg,
+.device-mark[data-status="future"] > .figure-svg,
 .device-mark[data-status="remove"] > .figure-svg,
 .device-moved-from .figure-svg {
   opacity: 0.4;
+}
+
+/* A later phase's tag is screened too; its bubble keeps its paper disc. */
+.device-mark:where([data-status="future"]) > .device-label {
+  color: color-mix(in srgb, var(--paper-ink) 40%, var(--paper));
 }
 
 .device-mark[data-status="remove"] > .figure-svg *,

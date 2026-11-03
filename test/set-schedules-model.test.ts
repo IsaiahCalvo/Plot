@@ -54,9 +54,11 @@ describe("cable runs take their length and route from the drawn Pathways", () =>
     expect(column(document, "cable", "Length", (row) => row[0] === "CR-D-01-01")).not.toBe(before);
   });
 
-  it("adds up the measured feet per cable code on the bill of materials", () => {
-    const where = column(wired(), "bom", "Where", (row) => row[0] === "L4");
-    expect(where).toMatch(/^\d+ runs, ((\d+ measured: )?[\d,]+ ft|[\d,]+ ft; order \d+ box(es)? of 1000 ft)$/);
+  it("adds up the measured feet per cable code on the bill of materials, a composite as one line (S16-16)", () => {
+    const where = column(wired(), "bom", "Where", (row) => row[0] === "L");
+    expect(where).toMatch(/^\d+ runs?, ((\d+ measured: )?[\d,]+ ft|[\d,]+ ft; order \d+ reels? of (1000|500) ft( and 1 of 500 ft)?)$/);
+    expect(column(wired(), "bom", "Item", (row) => row[0] === "L")).toBe("L");
+    expect(() => column(wired(), "bom", "Item", (row) => row[0] === "L4")).toThrow();
   });
 });
 
@@ -132,8 +134,11 @@ describe("schedules take typing back through the model, with undo", () => {
     expect(planGridPaste({ view, text: "X", anchor: { row: 0, col: model } }).edits).toEqual([]);
   });
 
-  it("keeps the bill of materials read-only", () => {
-    expect(gridViewOf(wired(), "bom").columns.every((item) => item.readOnly)).toBe(true);
+  it("keeps the bill of materials' counted rows read-only: only its Other Items rows take typing", () => {
+    const view = gridViewOf(wired(), "bom");
+    const counted = view.ids.filter((id) => !id.startsWith("bom-item:"));
+    expect(counted.every((id) => view.columns.every((item) => item.readOnly || view.locked?.has(`${id}:${item.key}`)))).toBe(true);
+    expect(view.ids).toContain("bom-item:new");
   });
 });
 

@@ -1,4 +1,6 @@
 import { jobKey, sameJob } from "../document/job-key.ts";
+import type { BomItemAction } from "../document/bom-items.ts";
+import { BOM_ITEM_ROW, OTHER_ITEMS } from "../document/set-schedules/bom.ts";
 import { derivedRoomsSerial, withDerivedLocations } from "./derived-rooms.ts";
 import type { OpenScheduleKind, PlotDocument, ScheduleField } from "../document/model.ts";
 import {
@@ -22,6 +24,8 @@ import type { CustomTableAction } from "../document/tables/custom-actions.ts";
 import { doorLanding, type PanelHandAction } from "../document/panel-layout/hand-actions.ts";
 import { jobPanels, type PanelHost } from "../document/panel-layout/doors.ts";
 import { jobGateways } from "../document/panel-layout/wireless.ts";
+import type { CellNoteAction } from "../document/cell-notes.ts";
+import { noteCellKey } from "./schedule-grid-notes.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -93,7 +97,19 @@ export type GridView = {
   readonly panelTags?: readonly string[];
   /** The Termination Schedule's Position pick: each row's door takes only its own panel's board letters (2026-10-21). */
   readonly boardsByRow?: ReadonlyMap<string, readonly string[]>;
+  /** Excel's Notes on this schedule's cells, by noteCellKey(row, column key) (cell-notes.ts). */
+  readonly notes?: ReadonlyMap<string, string>;
 };
+
+/** A grid column's key for a note: a custom table's own column key, so a moved column keeps its notes. */
+export function noteColumnKey(view: Pick<GridView, "columns" | "customKeys">, x: number): string {
+  return view.customKeys?.[x] ?? view.columns[x]?.key ?? "";
+}
+
+function withNotes(view: GridView, document: PlotDocument): GridView {
+  const mine = (document.cellNotes ?? []).filter((note) => note.kind === view.kind);
+  return mine.length ? { ...view, notes: new Map(mine.map((note) => [noteCellKey(note.row, note.col), note.text])) } : view;
+}
 
 /** A table spec's column as the grid draws it. */
 function gridColumnOf(column: ColumnSpec): GridColumn {
@@ -228,7 +244,7 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   if (!views || views.rooms !== rooms || !sameJob(views.key, key)) views = { key, rooms, byKind: new Map() };
   let view = views.byKind.get(kind);
   if (!view) {
-    view = viewOf(shown, kind);
+    view = withNotes(viewOf(shown, kind), shown);
     views.byKind.set(kind, view);
   }
   return view;
@@ -239,7 +255,7 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
   const document = withDerivedLocations(shown);
   if (isCustomKind(kind)) return customGridOf(document, kind);
   if (isReadOnlyScheduleKind(kind)) {
-    const grid = setGridOf(document, kind);
+    const grid = kind === "bom" ? withBlankItemRow(setGridOf(document, kind)) : setGridOf(document, kind);
     const panelTags = grid.setEdits.some((how) => how?.kind === "field" && how.field === "panel") ? panelTagsOf(document) : undefined;
     // A column of fixed answers opens a pick list, as Excel's validated cells do (2026-10-21): the Typical
     // codes for a Typical column, the board letters for a Position.
@@ -271,6 +287,20 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     typicalSource,
     cableSource: shown.cableTypes.map((type) => type.code),
   };
+}
+
+/**
+ * The Bill of Materials' blank Other Items row, above the total: typing in it
+ * adds a loose item, as Excel's next empty row does. It shows in the grid only.
+ */
+function withBlankItemRow(grid: SetGrid): SetGrid {
+  const blank = `${BOM_ITEM_ROW}new`;
+  const at = grid.ids[grid.ids.length - 1] === "#total" ? grid.ids.length - 1 : grid.ids.length;
+  const grouped = grid.columns[0]?.key === "set-0";
+  const row = grid.columns.map((_, index) => (grouped && index === 0 ? OTHER_ITEMS : ""));
+  const targets = new Map(grid.targets);
+  targets.set(blank, { deviceId: blank, deviceIds: [] });
+  return { ...grid, ids: [...grid.ids.slice(0, at), blank, ...grid.ids.slice(at)], cells: [...grid.cells.slice(0, at), row, ...grid.cells.slice(at)], targets };
 }
 
 /**
@@ -310,7 +340,9 @@ export type GridEditAction =
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> }
   | Extract<CustomTableAction, { type: "editCustomTable" }>
-  | Extract<PanelHandAction, { type: "setPanelPort" }>;
+  | Extract<PanelHandAction, { type: "setPanelPort" }>
+  | BomItemAction
+  | CellNoteAction;
 
 /** "Reader 2", "Door 2", "R2", "2": the port number; 0 when the words name none, so the panel says which it has. */
 function portNumberOf(text: string): number {
@@ -375,6 +407,9 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
       return { type: "editCableType", cableTypeId: target.deviceId, patch: { [how.field]: value } };
     case "panelPort":
       return panelPortAction(view, edit, how.field, target.deviceId, edits);
+    case "bomItem":
+      // Only an Other Items row writes; a counted row's cells are Plot's.
+      return target.deviceId.startsWith(BOM_ITEM_ROW) ? { type: "setBomItems", edits: [{ id: target.deviceId.slice(BOM_ITEM_ROW.length), field: how.field, value }] } : null;
     case "custom": {
       const row = customRowIndex(edit.deviceId);
       const col = view.customKeys?.[at];
@@ -411,6 +446,8 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
 function actionValue(action: GridEditAction): string {
   if (action.type === "editCableType") return Object.values(action.patch)[0] ?? "";
   if (action.type === "editCustomTable") return action.cells?.[0]?.value ?? "";
+  if (action.type === "setBomItems") return action.edits[0]?.value ?? "";
+  if (action.type === "deleteBomItems" || action.type === "setCellNote") return "\u0000";
   // A port move is already no change when it would be: always sent.
   if (action.type === "setPanelPort") return "\u0000";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
@@ -433,7 +470,16 @@ export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): Gri
       actions.push(...list);
     }
   }
-  return mergeCustomCells(onePortMove(actions));
+  return mergeBomItems(mergeCustomCells(onePortMove(actions)));
+}
+
+/** Loose items' typed cells as one action: one undo step, and cells typed into the blank row land on one new item. */
+function mergeBomItems(actions: readonly GridEditAction[]): GridEditAction[] {
+  const items = actions.filter((action): action is Extract<GridEditAction, { type: "setBomItems" }> => action.type === "setBomItems");
+  if (items.length < 2) return [...actions];
+  const first = items[0]!;
+  const merged = { ...first, edits: items.flatMap((action) => action.edits) };
+  return actions.filter((action) => action.type !== "setBomItems" || action === first).map((action) => (action === first ? merged : action));
 }
 
 /** A row's Position and Port typed together give the same move twice: keep it once. */

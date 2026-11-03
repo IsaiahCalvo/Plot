@@ -36,7 +36,8 @@ export const SPEC_FACT_WORDS: Readonly<Record<SpecFact, string>> = {
 /** Kinds that are not devices: furniture never takes a row. */
 const NOT_DEVICES = new Set(["chair", "table", "sofa"]);
 // A pedestal (D2's gate intercom, bughunt 23) is the Device's box: it mounts on the pedestal's own plate.
-const BOX = /back ?box|junction box|gang box|j-box|\bbox\b|recessed|mount|pedestal/i;
+// A drop-in speaker's back can is its box (Bogen CSD2X2: wire nuts in its own electrical box, Hazlet 7).
+const BOX = /back ?box|back ?can|junction box|gang box|j-box|\bbox\b|recessed|mount|pedestal/i;
 /**
  * Words that give a voltage: "12 VDC", "120 VAC Cord", "PoE", "802.3at", or
  * "Battery" for a battery device (ruling 2026-10-03). Whole words only: the
@@ -91,6 +92,8 @@ function fieldCables(spec: TypicalSpec): TypicalSpec["cables"] {
  * termination or the back box (rulings 2026-10-03).
  */
 function noCable(device: Device, typical: Typical | null): boolean {
+  // He set its cable to "--": a head end the others land on, like Camden's solar Sentry (Camden gap 7).
+  if (device.cable?.kind === "none") return true;
   if (!typical?.wiring || fieldCables(typical.wiring).length) return false;
   return (device.cable ?? typical.defaultCable).kind === "none";
 }
@@ -219,6 +222,8 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
     if (!figure || NOT_DEVICES.has(figure)) continue;
     // An ACP or a switch prints on its panel layout or rack elevation (Sections H and G), not on a device row.
     // So do the LENS head end and its expansions: the wall layout draws the real cabinets (ruling 2026-10-02, decisions audit 3).
+    // Existing and Remove Devices are not EDC's to mount, power, cable or land (River Edge gap 14).
+    if (!isWork(device)) continue;
     if (isHeadEnd(stencil, device) || systemHead({ stencil }, device) === "lens" || covered.has(device.id)) continue;
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }

@@ -10,9 +10,15 @@
  * parts, the Bill of Materials, the riser, patching and power. Existing stay
  * on the Device schedules marked "(Existing)"; Remove leaves those schedules
  * for the Demolition List (rulings 2026-10-07, typicals-decisions.md).
+ *
+ * Future is a later phase (Phase 2) drawn on this set for reference: it
+ * prints screened with an "F" and keeps its tag, but like Existing it is not
+ * this contract's work. It leaves cable, the riser, the closets, the panels
+ * and their power, and the Bill of Materials, which lists it apart under
+ * "Future (Phase 2)" (Somerset rebuild, gap 7-4).
  */
 
-export const DEVICE_STATUSES = ["new", "existing", "relocate", "remove"] as const;
+export const DEVICE_STATUSES = ["new", "existing", "relocate", "remove", "future"] as const;
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
 
 /** The old spot of a relocated Device, in Viewport inches on its own Sheet. */
@@ -43,12 +49,23 @@ export function isRemoved(device: HasStatus): boolean {
   return statusOf(device) === "remove";
 }
 
+/** A later phase's Device: drawn for reference, not this contract's work. */
+export function isFuture(device: HasStatus): boolean {
+  return statusOf(device) === "future";
+}
+
+/** Off this contract's head end: demolished, or a later phase's. Its panel, closet gear and riser box go. */
+export function isOffJob(device: HasStatus): boolean {
+  return isRemoved(device) || isFuture(device);
+}
+
 /** The words the desk and the schedules show. */
 export const STATUS_WORDS: { readonly [Key in DeviceStatus]: string } = {
   new: "New",
   existing: "Existing to remain",
   relocate: "Existing to relocate",
   remove: "Remove",
+  future: "Future (Phase 2)",
 };
 
 /** The one-letter mark on the plan and in the Legend: none for New. */
@@ -57,6 +74,7 @@ export const STATUS_MARK: { readonly [Key in DeviceStatus]: string } = {
   existing: "E",
   relocate: "R",
   remove: "X",
+  future: "F",
 };
 
 /** What the Legend says each mark means. */
@@ -65,6 +83,7 @@ export const STATUS_LEGEND: { readonly [Key in DeviceStatus]: string } = {
   existing: "Existing to remain",
   relocate: "Existing to relocate: dashed at the old spot, solid at the new",
   remove: "Existing to remove",
+  future: "Future (Phase 2): shown for reference, not in this contract",
 };
 
 /** A saved status, or none for New, a missing one, or one Plot does not know. */
@@ -78,12 +97,13 @@ export function parseMovedFrom(value: unknown): { movedFrom?: MovedFrom } {
   return typeof xIn === "number" && typeof yIn === "number" && Number.isFinite(xIn) && Number.isFinite(yIn) ? { movedFrom: { xIn, yIn } } : {};
 }
 
-/** "new", "existing", "relocate", "remove" and the words a person types for them. */
+/** "new", "existing", "relocate", "remove", "future" and the words a person types for them. */
 export function statusFromWords(text: string): DeviceStatus | null {
   const t = text.trim().toLowerCase();
   if (/^(new|n)$/.test(t)) return "new";
   if (/^(existing|exist|e|existing to remain|remain)$/.test(t)) return "existing";
   if (/^(relocate|relocated|move|r|existing to relocate)$/.test(t)) return "relocate";
   if (/^(remove|removed|demo|demolish|demolition|x|existing to remove)$/.test(t)) return "remove";
+  if (/^(future|fut|f|later|phase ?[2-9]|p[2-9]|future \(phase ?[2-9]\))$/.test(t)) return "future";
   return null;
 }

@@ -1,12 +1,12 @@
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { applyAction, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { applyAction, applyActionsHoldingSchedules, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { newProjectDocument } from "../document/new-project.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
-import { readJournal, recordStep, writeJournal } from "./journal.ts";
+import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
 import { changesBetween, type Changes } from "./changes.ts";
 
 /**
@@ -86,10 +86,11 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   let next = before;
   const names: string[] = [];
   const actions: PlotAction[] = [];
+  let apply = (current: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document: current, action, now: options.now });
   const run = (action: PlotAction, index: number): void => {
     actions.push(action);
     try {
-      const after = applyAction({ document: next, action, now: options.now });
+      const after = apply(next, action);
       const plain = historyLabel(action);
       if (plain) names.push(nameTheStep(plain, action, next, after));
       next = after;
@@ -99,10 +100,20 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
       throw new AgentError(`Plot did not make that change${which}: ${why}`);
     }
   };
-  for (const step of steps) {
-    if (typeof step === "function") step(next).forEach((action) => run(action, actions.length));
-    else run(step, actions.length);
-  }
+  const all = (): PlotDocument => {
+    for (const step of steps) {
+      if (typeof step === "function") step(next).forEach((action) => run(action, actions.length));
+      else run(step, actions.length);
+    }
+    return next;
+  };
+  if (steps.length > 1 || typeof steps[0] === "function") {
+    // Many actions: the schedule pages are laid out once, at the end (Watchung, gap S29-12).
+    next = applyActionsHoldingSchedules(before, (held) => {
+      apply = (current, action) => held(current, action, options.now);
+      return all();
+    });
+  } else all();
   const label = options.label ?? (names.length === 1 ? names[0]! : names.length ? `${names[0]}, then ${names.length - 1} more ${names.length === 2 ? "edit" : "edits"}` : actions[0]!.type);
   const changes = changesBetween(before, next);
   // A step that leaves the saved file as it was (a north arrow turned to where it points) saves no empty undo step (CLI-E2E-2).
@@ -136,14 +147,15 @@ export function undoStep(job: OpenJob, options: { dryRun?: boolean } = {}): Step
   const step = journal.past.at(-1);
   if (!step) throw new AgentError("There is nothing to undo from the command line");
   stale(job, step.revision);
-  if (options.dryRun) return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, step.document), dryRun: true };
-  const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
+  const document = stepDocument(job.path, step);
+  if (options.dryRun) return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, document), dryRun: true };
+  const saved = writePlot({ document, path: job.path, baseRevision: job.revision });
   journal.past.pop();
   const at = new Date().toISOString();
-  journal.future.unshift({ label: step.label, at, document: job.document, revision: saved.revision });
+  journal.future.unshift(keepStep(job.path, { label: step.label, at, document: job.document, revision: saved.revision }));
   writeJournal(job.path, journal, { revision: saved.revision, label: `Undo ${step.label}`, at });
-  const changes = changesBetween(job.document, step.document);
-  job.document = step.document;
+  const changes = changesBetween(job.document, document);
+  job.document = document;
   job.revision = saved.revision;
   return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: saved.revision, changes };
 }
@@ -154,14 +166,15 @@ export function redoStep(job: OpenJob, options: { dryRun?: boolean } = {}): Step
   const step = journal.future[0];
   if (!step) throw new AgentError("There is nothing to redo");
   stale(job, step.revision);
-  if (options.dryRun) return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, step.document), dryRun: true };
-  const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
+  const document = stepDocument(job.path, step);
+  if (options.dryRun) return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, document), dryRun: true };
+  const saved = writePlot({ document, path: job.path, baseRevision: job.revision });
   journal.future.shift();
   const at = new Date().toISOString();
-  journal.past.push({ label: step.label, at, document: job.document, revision: saved.revision });
+  journal.past.push(keepStep(job.path, { label: step.label, at, document: job.document, revision: saved.revision }));
   writeJournal(job.path, journal, { revision: saved.revision, label: `Redo ${step.label}`, at });
-  const changes = changesBetween(job.document, step.document);
-  job.document = step.document;
+  const changes = changesBetween(job.document, document);
+  job.document = document;
   job.revision = saved.revision;
   return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: saved.revision, changes };
 }
