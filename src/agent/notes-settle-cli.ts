@@ -117,7 +117,9 @@ export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): P
     markBusy(grid, { ...box, xIn: view.x + box.xIn, yIn: view.y + box.yIn });
   }
   for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
-  const { box } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
+  const { box, crowded } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
+  // No clear paper: the list stays where it stands, as the desk leaves it (sheet/notes-settle.ts).
+  if (crowded) return undefined;
   // Low on the sheet the list keeps its foot, high up its head, as the desk does.
   const low = view.y + view.h - (box.yIn + box.heightIn) < box.yIn - view.y;
   const next = { xIn: box.xIn, yIn: low ? box.yIn + box.heightIn - frame.heightIn : box.yIn };

@@ -57,6 +57,10 @@ export function settleNotesSpot(document: PlotLike & { readonly devices: readonl
   if (!pick) return "wait";
   measured.set(sheet.id, key);
   measuredPlan.set(sheet.id, planKey(sheet));
+  // No clear paper on the Sheet: the list stays where it stands, as the Issue prints it
+  // (agent/notes-settle-cli.ts), rather than hopping onto the least-drawn part of the plan.
+  // Opening Avon moved its notes onto the building and saved them there (shared gap, Avon 8).
+  if (pick.crowded) return undefined;
   const { box } = pick;
   // Low on the sheet the list keeps its foot, high up its head, as notes-fit.ts grows it.
   const area = viewportBoxInches(sheet);

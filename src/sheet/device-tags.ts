@@ -260,7 +260,10 @@ export type PaperTag = {
 export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>, waiting = false, only?: ReadonlySet<string>): void {
   // Every tag shows at every zoom (Isaiah, 2026-10-02): the paper layout
   // already keeps tags off each other, so nothing is hidden for room.
+  // An added view's Devices lay out with the view's own tags (view-tags.ts), not the plan's.
+  const inView = root instanceof HTMLElement && root.hasAttribute("data-view-tags");
   for (const layer of root.querySelectorAll<HTMLElement>(".device-layer")) {
+    if (!inView && layer.parentElement?.closest("[data-view-tags]")) continue;
     settle(layer, !only);
     layoutLayer(layer, tags, only);
     markLaid(layer);
