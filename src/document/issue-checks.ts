@@ -30,7 +30,8 @@ import { isLayerHidden, type Layer } from "./layers.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
 import { closetsOf } from "./links/types.ts";
-import { closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
+import { backboneFeet, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
+import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
@@ -108,6 +109,8 @@ export type SetWarning =
   | { readonly kind: "runNoCloset"; readonly sheetId: string; readonly number: string; readonly to: string; readonly pathwayId: string }
   /** A closet's tag on a plan of another floor or building, as after its floor changed (bughunt 36). */
   | { readonly kind: "closetTagAway"; readonly sheetId: string; readonly away: ClosetTagAway }
+  /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
+  | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -223,11 +226,31 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
+  out.push(...copperBackbones(host));
   for (const away of closetTagsAway(host as never, sheets)) out.push({ kind: "closetTagAway", sheetId: away.sheetId, away });
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   if (host.cableTypes) {
     const blank = cablesInSet(host as FrontHost).filter((type) => !type.description.trim() && !type.application.trim() && !type.partNumber.trim());
     if (blank.length > 0) out.push({ kind: "blankCable", codes: blank.map((type) => type.code) });
+  }
+  return out;
+}
+
+/** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
+function copperBackbones(host: Host): SetWarning[] {
+  if (!host.cableTypes) return [];
+  const plan = closetPlanOf(host as never);
+  // The job's closets, with their spots on the plans: the plan's copies carry none to measure from.
+  const closets = closetsOf(host as never);
+  const out: SetWarning[] = [];
+  for (const line of plan.backbones) {
+    const from = closets.find((closet) => closet.id === line.fromClosetId);
+    const to = closets.find((closet) => closet.id === line.toClosetId);
+    if (!from || !to) continue;
+    const copper = line.cables.map((item) => host.cableTypes!.find((type) => type.id === item.cableTypeId)).find((type) => type && /^A\d/i.test(type.code));
+    if (!copper) continue;
+    const feet = line.lengthFt ?? backboneFeet(host as never, from, to);
+    if (feet !== null && feet > UPLINK_COPPER_MAX_FT) out.push({ kind: "copperBackbone", from: from.name, to: to.name, code: copper.code, feet: Math.round(feet / 5) * 5 });
   }
   return out;
 }
@@ -527,6 +550,8 @@ export function setWarningText(warning: SetWarning): string {
       return `The home run to ${warning.closet} on ${warning.number} ends ${warning.feet} ft from ${warning.closet}'s tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back.`;
     case "closetTagAway":
       return closetTagAwayText(warning.away);
+    case "copperBackbone":
+      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1.`;
     case "runNoCloset":
       return warning.to
         ? `A home run on ${warning.number} goes to "${warning.to}", and no closet has that name, so its cables measure only to where it ends. Type a closet's name in its To field.`

@@ -3,7 +3,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
+import { badRefWords, hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
 import { libraryNoteText } from "./commands-notes-library.ts";
 import { liveAskWords, liveMadeWords, makeLivePlan, type LiveFind } from "../document/note-refs-live.ts";
 
@@ -79,17 +79,25 @@ export const NOTES_COMMANDS: Command[] = [
     name: "sheet notes",
     usage: USAGE,
     summary:
-      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF} or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
+      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF}, {sheet:schedule:cable} (a schedule's first page) or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
     run: (ctx, args) => {
       if (bool(args, "make-live")) return makeLive(ctx, args);
       if (bool(args, "list")) return read(ctx, args, (doc) => listNotes(doc, args));
-      return write(ctx, args, (doc) => {
+      // Words he adds or edits that hold a reference to nothing print plain words: say so, with what it prints.
+      let said: { prints: string; warnings: string[] } | null = null;
+      const check = (doc: PlotDocument, text: string | undefined): void => {
+        if (text === undefined || !hasNoteRefs(text)) return;
+        const refs = resolveNoteText(doc, text);
+        said = { prints: refs.text, warnings: refs.bad.map((token) => badRefWords(doc, token)) };
+      };
+      const result = write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         const fromLibrary = flag(args, "from-library");
         const add = fromLibrary !== undefined ? libraryNoteText(ctx, fromLibrary) : flag(args, "add");
         const edit = flag(args, "edit");
         const del = flag(args, "delete");
         const marker = flag(args, "marker");
+        check(doc, add ?? flag(args, "text"));
         if (add !== undefined) {
           if (!sheet.notes) return [{ type: "addNotes", sheetId: sheet.id }, { type: "addNoteItem", sheetId: sheet.id, text: add }];
           // A frame with one empty note takes the words in that note, not a second one.
@@ -111,6 +119,8 @@ export const NOTES_COMMANDS: Command[] = [
         if (sheet.notes) throw new ArgsError(`${arg(args, 1, "")} already has Notes. Read them with --list, or use --add, --edit, --delete or --marker.`);
         return [{ type: "addGeneralNotes", sheetId: sheet.id }];
       });
+      const told = said as { prints: string; warnings: string[] } | null;
+      return told ? { ...result, prints: told.prints, ...(told.warnings.length ? { warnings: told.warnings } : {}) } : result;
     },
   },
 ];
