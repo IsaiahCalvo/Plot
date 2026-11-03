@@ -44,7 +44,7 @@ export function symbolStyleOf(document: { readonly lineSymbols?: true; readonly 
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
-const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock", "lock"]);
 
 export function hasExterior(id: PlanSymbolId): boolean {
   return TWO_FILL.has(id);
@@ -74,6 +74,7 @@ const MARK_WORDS: Readonly<Record<string, string>> = {
   N: "online", F: "offline", W: "wireless", M: "mullion", LR: "long range", K: "keypad",
   P: "panic", R: "door release", X: "request-to-exit",
 };
+const LOCK_MARK_WORDS: Readonly<Record<string, string>> = { M: "magnetic", LR: "latch retraction", EM: "electrified mortise", ET: "electrified trim", S: "electric strike" };
 const INTERCOM_MARK_WORDS: Readonly<Record<string, string>> = { A: "audio", V: "video", E: "area of refuge", M: "master station", S: "substation" };
 
 /**
@@ -98,6 +99,11 @@ export function cornerMarks(id: PlanSymbolId, words: string): CornerMarks {
       return { t1: "", t2: "X" };
     case "motion":
       return { t1: "", t2: has(/long[- ]range/i) ? "LR" : "" };
+    case "lock":
+      return {
+        t1: "",
+        t2: has(/latch[- ]retraction/i) ? "LR" : has(/mortise/i) ? "EM" : has(/\btrim\b/i) ? "ET" : has(/strike/i) ? "S" : has(/mag(netic)?[- ]?lock|\bmag\b|magnetic/i) ? "M" : "",
+      };
     case "intercom":
       return {
         t1: has(/refuge/i) ? "E" : has(/video/i) ? "V" : has(/audio/i) ? "A" : "",
@@ -124,12 +130,12 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
   gateway: "Gateway", airSensor: "Air quality sensor", dataOutlet: "Data outlet",
   alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor",
-  deskStation: "Intercom desk station", viewingStation: "Video viewing station",
+  deskStation: "Intercom desk station", viewingStation: "Video viewing station", lock: "Electronic lock",
 };
 
 export function symbolWords(key: SymbolKey): string {
   const { id, exterior, model, marks } = parseSymbolKey(key);
-  const meaning = id === "intercom" ? INTERCOM_MARK_WORDS : MARK_WORDS;
+  const meaning = id === "intercom" ? INTERCOM_MARK_WORDS : id === "lock" ? LOCK_MARK_WORDS : MARK_WORDS;
   const marked = [marks?.t1, marks?.t2].flatMap((mark) => (mark && meaning[mark] && !SYMBOL_WORDS[id].toLowerCase().includes(meaning[mark]!) ? [meaning[mark]!] : []));
   const side = TWO_FILL.has(id) ? `${SYMBOL_WORDS[id]}, ${exterior ? "exterior" : "interior"}` : SYMBOL_WORDS[id];
   const words = marked.length ? `${side}, ${marked.join(", ")}` : side;

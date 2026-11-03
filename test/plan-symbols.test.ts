@@ -7,6 +7,7 @@ import { cornerMarks, deviceSymbol, drawnSymbol, parseSymbolKey, symbolKey, styl
 import { legendSymbolRows } from "../src/document/front-data.ts";
 import { glyphReachIn } from "../src/document/glyph-reach.ts";
 import { figureSvg } from "../src/sheet/figures.ts";
+import { turnPath } from "../src/sheet/figures-kit.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import type { Typical } from "../src/document/typicals.ts";
 
@@ -92,6 +93,17 @@ describe("a symbol turns, its tag does not", () => {
     expect(parseSymbolKey("camera360-ext@CF83-E")).toEqual({ id: "camera360", exterior: true, model: "CF83-E" });
   });
 
+  it("keeps corner letters upright when the symbol turns", () => {
+    const flat = figureSvg("keypad~/K", "", "line");
+    const turned = figureSvg("keypad~/K", "", "line", 90);
+    expect(turned).not.toBe(flat);
+    // Turning the drawn letter back by the symbol's turn gives the upright letter in its corner.
+    const letterOf = (svg: string): string => [...svg.matchAll(/ d="([^"]*)"/g)].at(-1)![1]!;
+    const pts = (d: string): number[] => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const back = pts(turnPath(letterOf(turned), 90, 12, 12));
+    pts(turnPath(letterOf(flat), 1e-9, 12, 12)).forEach((v, i) => expect(back[i]).toBeCloseTo(v, 1));
+  });
+
   it("sets Schneider's corner letters: T1 top right, T2 bottom right", () => {
     expect(cornerMarks("cardReader", "Wireless card reader, online")).toEqual({ t1: "N", t2: "W" });
     expect(cornerMarks("keypad", "Keypad")).toEqual({ t1: "", t2: "K" });
@@ -104,6 +116,9 @@ describe("a symbol turns, its tag does not", () => {
     expect(styleKey(key, "line")).toBe("cardReader-ext~N/W");
     expect(symbolWords(key)).toBe("Card reader, exterior, online, wireless (AD34)");
     expect(symbolWords("intercom~V/M")).toBe("Intercom, interior, video, master station");
+    expect(cornerMarks("lock", "Electric strike")).toEqual({ t1: "", t2: "S" });
+    expect(cornerMarks("lock", "Maglock, 1200 lb")).toEqual({ t1: "", t2: "M" });
+    expect(symbolWords("lock~/EM")).toBe("Electronic lock, interior, electrified mortise");
     // The letters are strokes, so the PDF prints them too.
     expect(figureSvg("keypad~/K", "", "line").length).toBeGreaterThan(figureSvg("keypad", "", "line").length);
   });

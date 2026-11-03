@@ -88,7 +88,7 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   const height = device.placement.heightIn * pxPerIn;
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"${statusAttr(device)}`,
-    inner: `${drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style) : ""}${label.html}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style) : "") : ""}`,
+    inner: `${drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : ""}${label.html}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}`,
     size: `--w:${width}px;--h:${height}px`,
   };
   const p = device.placement;

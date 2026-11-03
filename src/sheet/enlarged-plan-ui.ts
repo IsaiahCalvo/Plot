@@ -67,7 +67,7 @@ function symbolOf(host: ViewHost, device: Device, turn: number): string {
   const drawn = drawnSymbol(host, device);
   if (!drawn) return "";
   const deg = (drawn.turnDeg + turn) % 360;
-  return figureSvg(drawn.key, deg ? `style="transform:rotate(${deg}deg)"` : "", drawn.style);
+  return figureSvg(drawn.key, deg ? `style="transform:rotate(${deg}deg)"` : "", drawn.style, deg);
 }
 
 function devicesHtml(host: ViewHost, sheet: Sheet, vp: PlotViewport, px: number): string {

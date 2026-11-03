@@ -69,8 +69,8 @@ function roundRect(x: number, y: number, w: number, h: number, rIn: number): Fig
 }
 
 /** The figure's elements, in paint order, in its own 24-unit box (y down). */
-export function figureElements(figure: SymbolKey, style: SymbolStyle = "edc"): FigureElement[] {
-  const svg = figureSvg(figure, "", style);
+export function figureElements(figure: SymbolKey, style: SymbolStyle = "edc", turnDeg = 0): FigureElement[] {
+  const svg = figureSvg(figure, "", style, turnDeg);
   const out: FigureElement[] = [];
   for (const match of svg.matchAll(/<(circle|rect|path)\b([^>]*)\/?>/g)) {
     const kind = match[1];
@@ -164,7 +164,7 @@ export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, w
   ops.push(`${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`);
   if (look.dashed) ops.push("[1.6 1.2] 0 d");
   const paint = (hex: string) => (look.screen ? screened(hex) : hex);
-  for (const element of figureElements(figure, style)) {
+  for (const element of figureElements(figure, style, turnDeg)) {
     const { fill, stroke, width, cap, join } = element.paint;
     if (!fill && !stroke) {
       continue;

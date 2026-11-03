@@ -24,7 +24,7 @@ const MORE: readonly [string, string, string][] = [
   ["GW", "gateway", "waps"], ["H", "hub", "motions"], ["AQ", "airSensor", "motions"], ["PIM", "equipment", "doors"],
   // Schneider's corner letters (SE-011): a mullion reader, a video master station, a door release; head-end boxes by code.
   ["MR", "cardReader", "doors"], ["ICM", "intercom", "doors"], ["DR", "button", "buttons"],
-  ["NVR", "equipment", "doors"], ["RACK", "equipment", "doors"],
+  ["NVR", "equipment", "doors"], ["RACK", "equipment", "doors"], ["ES", "lock", "doors"],
 ];
 
 export function planSymbolsJob(): PlotDocument {
@@ -49,7 +49,7 @@ export function planSymbolsJob(): PlotDocument {
   const rows: readonly (readonly string[])[] = [
     ["CR", "K", "DC", "REX", "MD", "PB", "PNC", "IC"],
     ["SPK", "STB", "CLK", "WAP", "GW", "H", "AQ", "PIM", "AMP", "Switch", "ACP"],
-    ["MR", "ICM", "DR", "NVR", "RACK"],
+    ["MR", "ICM", "DR", "NVR", "RACK", "ES"],
   ];
   rows.forEach((names, row) =>
     names.forEach((name, index) => {
@@ -57,13 +57,16 @@ export function planSymbolsJob(): PlotDocument {
     }),
   );
   // The words that set the corner letters ride on each Device's Typical.
-  const SAID: readonly [string, string][] = [["MR", "Mullion card reader, online"], ["ICM", "Video intercom, master station"], ["DR", "Door release button"]];
+  const SAID: readonly [string, string][] = [["MR", "Mullion card reader, online"], ["ICM", "Video intercom, master station"], ["DR", "Door release button"], ["ES", "Electric strike"]];
   SAID.forEach(([name, subtitle], index) => {
     const id = `t-mark-${index}`;
     doc = act(doc, { type: "copyLibraryTypical", typical: { ...BUILTIN_A1, id, number: 90 + index, subtitle }, cableTypes: cables, id });
     const device = doc.devices.find((item) => item.blockId === blockOf(name))!;
     doc = act(doc, { type: "setDeviceTypical", deviceIds: [device.id], value: { kind: "ref", typicalId: id } });
   });
+  // A turned reader: the symbol turns, its corner letters stay upright.
+  const reader = doc.devices.find((item) => item.blockId === blockOf("MR"))!;
+  doc = act(doc, { type: "setDeviceRotation", deviceIds: [reader.id], rotationDeg: 45 });
   return doc;
 }
 
