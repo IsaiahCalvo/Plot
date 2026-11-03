@@ -7,19 +7,20 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
-import { claimGridKeys, gridSelectMode, installGridKeys, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
-import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
+import { duplicateCells, invalidCells, keptRows, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
-import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickSummary, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickStats, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { askCustomFilter, filterEntries, filterWords, isRule, openFilterMenu, rowPasses, rulePasses, type ColumnFilter } from "./schedule-grid-filter.ts";
 import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
@@ -73,6 +74,8 @@ type Live = {
   ids: string[];
   /** One header sort, or the Sort box's levels ("Sort by", then "Then by"). */
   sort: Sort | readonly Sort[] | null;
+  /** The rows' order on screen since the last sort, kept across edits (keptRows); null to sort afresh. */
+  shownOrder: string[] | null;
   syncing: boolean;
   focused: boolean;
   handlers: GridHandlers;
@@ -240,8 +243,10 @@ function sync(state: Live, view: GridView): void {
     const column = options.columns?.[index];
     if (pick && column) column.source = pickSource(view, index, pick);
   });
-  const next = orderedRows(view, state.sort);
+  const fresh = orderedRows(view, state.sort);
+  const next = state.shownOrder ? keptRows(fresh, state.shownOrder) : fresh;
   state.ids = next.ids;
+  state.shownOrder = next.ids;
   if (sameCells(state.sheet.getData(), next.cells)) {
     markRows(state);
     return;
@@ -683,7 +688,18 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         : [];
       // Excel's right-click Filter, "Filter by Selected Cell's Value".
       const cellValue = String(state.sheet.getValueFromCoords(Number(x), Number(y)) ?? "");
-      const byValue: MenuLike[] = [{ title: "Filter by Selected Cell's Value", onclick: () => filterByValue(live, Number(x), cellValue) }, { type: "line", title: "" }];
+      // Excel's cell menu also carries Sort (by this cell's column) and the column's Clear Filter.
+      const colTitle = column?.title ?? "";
+      const byValue: MenuLike[] = [
+        { title: "Sort A to Z", onclick: () => live.sheet.orderBy(cx, 0) },
+        { title: "Sort Z to A", onclick: () => live.sheet.orderBy(cx, 1) },
+        { title: "Custom Sort...", onclick: () => openSortBox(live, cx) },
+        { type: "line", title: "" },
+        { title: "Filter by Selected Cell's Value", onclick: () => filterByValue(live, cx, cellValue) },
+        ...(live.filters.has(cx) ? [{ title: `Clear Filter From "${colTitle}"`, onclick: () => { live.filters.delete(cx); live.filterFresh = true; refilter(live); } }] : []),
+        ...(live.filters.size > 0 ? [{ title: "Reapply", shortcut: keyText("grid-reapply"), onclick: () => { live.filterFresh = true; refilter(live); } }] : []),
+        { type: "line", title: "" },
+      ];
       return openPlotMenu([...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
@@ -731,6 +747,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         return;
       }
       state.sort = { col, dir };
+      state.shownOrder = null;
       const target = state;
       window.setTimeout(() => sync(target, target.view), 0);
     },
@@ -782,7 +799,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (state) {
         dropCopied(state);
         // Typing (or Backspace) starts Enter mode; F2 and a double-click start Edit mode (Excel).
-        setCellMode(state, pendingMode ?? "edit");
+        // The engine starts an edit on a gray cell too, then shuts it: no Cell Mode for that.
+        if (!td.classList.contains("readonly")) setCellMode(state, pendingMode ?? "edit");
         pendingMode = null;
         placeCaret(state, td, Number(x), Number(y));
       }
@@ -818,7 +836,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, shownOrder: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -841,6 +859,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   installAutoComplete(state);
   installWhyHover(state);
   installGridKeys(keyTarget(state));
+  installStatusBar();
   installTabWrap();
   madeTypes.set(state, typesOf(input.document, input.kind));
   return state;
@@ -1048,7 +1067,7 @@ function onFillRelease(event: MouseEvent): void {
   state.fillTo({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) }, event.ctrlKey || event.metaKey);
 }
 
-/** The pick's Count, and Average and Sum when it holds numbers, on the status line (pickSummary). */
+/** The pick's Count, Average, Sum and the other figures the viewer chose, on the status line (pickStats). */
 function paintSummary(state: Live): void {
   if (!state.host.isConnected) return;
   const values: string[] = [];
@@ -1060,7 +1079,7 @@ function paintSummary(state: Live): void {
       values.push(String(state.sheet.getValueFromCoords(x, y) ?? ""));
     }
   }
-  setStatusTag(state.host, "sc-sum-tag", pickSummary(values));
+  setStatusFigures(state.host, "sc-sum-tag", pickStats(values));
 }
 
 /** The Auto Fill Options button now showing, and how to take it away. */
@@ -1321,6 +1340,7 @@ function openSortBox(state: Live, from: number): void {
     levels: now.length > 0 ? now : [{ col: Number.isInteger(from) && from >= 0 ? from : 0, dir: 0 }],
     onOk: (levels) => {
       state.sort = levels.length === 0 ? null : levels.length === 1 ? levels[0]! : levels;
+      state.shownOrder = null;
       state.host.querySelectorAll("thead td.arrow-up, thead td.arrow-down").forEach((td) => td.classList.remove("arrow-up", "arrow-down"));
       const first = levels[0];
       if (first) state.host.querySelector(`thead td[data-x="${first.col}"]`)?.classList.add(first.dir === 0 ? "arrow-down" : "arrow-up");
@@ -1364,6 +1384,12 @@ function findScope(state: Live): FindScope {
 
 function cellText(state: Live, x: number, y: number): string {
   return String(state.sheet.getValueFromCoords(x, y) ?? "");
+}
+
+/** Why a cell takes no typing: its column's own words, or the plan's for a row Plot fills. */
+function lockedWords(state: Live, x: number): string {
+  const column = state.view.columns[x];
+  return column?.readOnly && column.why ? column.why : "Plot fills this from the plan.";
 }
 
 function canEdit(state: Live, x: number, y: number): boolean {
@@ -1773,6 +1799,12 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   // Delete clears every picked cell, in every Ctrl range (the engine clears only the last range),
   // and in a filtered list only the rows that show.
+  // Delete on one cell that takes no typing says why, as typing on it does.
+  if (plain && event.key === "Delete" && box && state.others.length === 0 && box.x1 === box.x2 && box.y1 === box.y2 && !canEdit(state, box.x1, box.y1)) {
+    stopKey(event);
+    state.handlers.onError(lockedWords(state, box.x1));
+    return;
+  }
   if (plain && event.key === "Delete" && (state.others.length > 0 || state.hidden.size > 0)) {
     stopKey(event);
     state.handlers.onEdits(state.kind, editsOver(state, () => ""));
@@ -1797,13 +1829,20 @@ function onExcelKey(event: KeyboardEvent): void {
     return;
   }
   if (selectionKey(state, event, at, box)) return;
+  const typed = plain && (event.key.length === 1 || event.key === "Process");
+  if ((typed || (plain && (event.key === "F2" || (event.key === "Backspace" && !event.shiftKey)))) && !canEdit(state, at.x, at.y)) {
+    // Excel answers typing on a locked cell instead of doing nothing ("The cell or chart you're
+    // trying to change is on a protected sheet"); Plot says why the cell takes no typing.
+    stopKey(event);
+    state.handlers.onError(lockedWords(state, at.x));
+    return;
+  }
   if (plain && !event.shiftKey && event.key === "Backspace") {
     stopKey(event);
     pendingMode = "enter";
     openAt(state, at, true);
     return;
   }
-  const typed = plain && (event.key.length === 1 || event.key === "Process");
   if (typed || (plain && event.key === "F2")) {
     pendingMode = typed ? "enter" : "edit";
     // Inside a walked range the engine would open its first corner: open the walked cell instead.
@@ -2361,7 +2400,7 @@ function keyTarget(state: Live): GridKeyTarget {
     active: () => jspreadsheet.current === state.sheet,
     release: () => {
       dropOthers(state);
-      setStatusTag(state.host, "sc-sum-tag", null);
+      setStatusFigures(state.host, "sc-sum-tag", null);
       dropFillOptions();
       if (jspreadsheet.current === state.sheet) {
         state.sheet.resetSelection();

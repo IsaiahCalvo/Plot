@@ -110,11 +110,16 @@ function refresh(bar: Bar): void {
   const box = root ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : el.getBoundingClientRect();
   const left = box.left + (root ? 0 : el.clientLeft);
   const top = box.top + (root ? 0 : el.clientTop);
+  // A scroller with a header row that stays put (a schedule grid's titles) runs its
+  // vertical bar beside the rows only, as Excel's does, so the bar never covers the
+  // last column's filter button. The rows scroll under the header: their own view.
+  const headSelector = root ? undefined : el.dataset.scrollHead;
+  const head = headSelector ? (el.querySelector<HTMLElement>(headSelector)?.offsetHeight ?? 0) : 0;
   const plan = scrollbarPlan({
     viewportWidth: el.clientWidth,
-    viewportHeight: el.clientHeight,
+    viewportHeight: el.clientHeight - head,
     contentWidth: el.scrollWidth,
-    contentHeight: el.scrollHeight,
+    contentHeight: el.scrollHeight - head,
     scrollLeft: el.scrollLeft,
     scrollTop: el.scrollTop,
   });
@@ -125,7 +130,7 @@ function refresh(bar: Bar): void {
     entry.rail.classList.toggle("is-off", !next.on);
     if (!next.on) continue;
     const vertical = axis === "vertical";
-    place(entry.rail, vertical ? left + el.clientWidth - RAIL : left, vertical ? top : top + el.clientHeight - RAIL);
+    place(entry.rail, vertical ? left + el.clientWidth - RAIL : left, vertical ? top + head : top + el.clientHeight - RAIL);
     entry.rail.style[vertical ? "height" : "width"] = `${next.track}px`;
     entry.thumb.style[vertical ? "top" : "left"] = `${next.start}px`;
     entry.thumb.style[vertical ? "height" : "width"] = `${next.size}px`;
