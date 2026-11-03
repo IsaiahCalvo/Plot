@@ -56,6 +56,8 @@ function whiteColumns(data: TableData): number[] {
 /** True when the table has a white cell, so Import and paste by key work on it. */
 export function tableTakesImport(document: PlotDocument, id: TableId): boolean {
   const spec = tableSpec(id);
+  // The Bill of Materials' white cells are its loose items, typed in the grid or by plot bom add: nothing in it matches a file's rows.
+  if (id === "bom") return false;
   return spec.source === "devices" || whiteColumns(tableData(document, id)).length > 0;
 }
 

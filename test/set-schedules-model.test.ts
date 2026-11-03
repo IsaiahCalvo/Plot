@@ -132,8 +132,11 @@ describe("schedules take typing back through the model, with undo", () => {
     expect(planGridPaste({ view, text: "X", anchor: { row: 0, col: model } }).edits).toEqual([]);
   });
 
-  it("keeps the bill of materials read-only", () => {
-    expect(gridViewOf(wired(), "bom").columns.every((item) => item.readOnly)).toBe(true);
+  it("keeps the bill of materials' counted rows read-only: only its Other Items rows take typing", () => {
+    const view = gridViewOf(wired(), "bom");
+    const counted = view.ids.filter((id) => !id.startsWith("bom-item:"));
+    expect(counted.every((id) => view.columns.every((item) => item.readOnly || view.locked?.has(`${id}:${item.key}`)))).toBe(true);
+    expect(view.ids).toContain("bom-item:new");
   });
 });
 
