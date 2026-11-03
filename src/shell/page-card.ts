@@ -62,6 +62,18 @@ export function cableSettings(document: PlotDocument): string {
   return `${pick}<p class="pp-note">Each length has ${SLACK_FT} ft of slack and rounds to whole feet. To match an old set, pick the way it rounds. With no route drawn, Pathway says Estimate and the length rounds up to 5 ft.</p>`;
 }
 
+/**
+ * The Verkada licenses' term on the Bill of Materials (ClickUp rebuilds: Camden
+ * buys 5-year, Hillsdale 10-year): one pick for the whole job.
+ */
+export function bomSettings(document: PlotDocument): string {
+  const off = canEdit() ? "" : "disabled";
+  const now = (document as { licenseYears?: number }).licenseYears ?? 3;
+  const options = [3, 5, 10].map((years) => ({ value: String(years), label: `${years} years`, on: years === now }));
+  const pick = ppKit.row("Licenses", ppKit.selectBox(`data-pc-license-years ${off}`, options, "How many years the Verkada licenses buy"));
+  return `${pick}<p class="pp-note">The Verkada license lines buy this term: LIC-CAM-${now}Y-CAP, LIC-AC-${now}Y-CAP.</p>`;
+}
+
 /** "Your changes on this page": each hand change in words, with Reset, and Reset all (overrides-list.ts). */
 function changesHtml(document: PlotDocument, sheet: Sheet): string {
   const rows = overridesOnSheet(document, sheet);
@@ -115,7 +127,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const page = pageSources(document, sheet);
   const lead = `<p class="pp-note pc-lead">${esc(page.lead)}</p>`;
   const from = page.from.map(linkRow).join("");
-  const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : "";
+  const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
   const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
@@ -132,7 +144,7 @@ export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: 
   shown = { document, sheet };
   const page = pageSources(document, sheet);
   const from = page.from.map(linkRow).join("");
-  const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : "";
+  const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
   const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}`;
@@ -221,6 +233,9 @@ export function installPageCard(): void {
     } else if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-rounding")) {
       const rounding = CABLE_ROUNDINGS.find((value) => value === field.value) ?? "up";
       panelAction.peek()?.({ type: "setCableRounding", rounding }, `Cable lengths round ${CABLE_ROUNDING_WORDS[rounding].toLowerCase()}`);
+    } else if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-license-years")) {
+      const years = field.value === "5" ? 5 : field.value === "10" ? 10 : 3;
+      panelAction.peek()?.({ type: "setLicenseYears", years }, `Verkada licenses run ${years} years`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
       panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
     }

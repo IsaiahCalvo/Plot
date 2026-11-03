@@ -33,6 +33,18 @@ const itemsOf = (doc: { readonly bomItems?: readonly BomItem[] }) => doc.bomItem
 
 export const BOM_COMMANDS: Command[] = [
   {
+    name: "bom term",
+    usage: "plot bom term <job> [3|5|10]",
+    summary: "How many years the Verkada licenses on the Bill of Materials buy (LIC-CAM-5Y-CAP, LIC-AC-10Y-CAP): 3, EDC's usual, 5 or 10, for the whole job. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ years: (doc as { licenseYears?: number }).licenseYears ?? 3 }));
+      const years = Number(named);
+      if (years !== 3 && years !== 5 && years !== 10) throw new ArgsError(`Verkada licenses run 3, 5 or 10 years, not "${named}".`);
+      return write(ctx, args, () => [{ type: "setLicenseYears", years }]);
+    },
+  },
+  {
     name: "bom items",
     usage: "plot bom items <job>",
     summary: "The loose items on the Bill of Materials (Other Items): what no Device or Typical stands for, each with its id.",

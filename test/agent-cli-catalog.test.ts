@@ -83,6 +83,7 @@ const ALL = [
   "makeNotesLive",
   // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.
   "setCableRounding",
+  "setLicenseYears",
   // Bughunt 14 left: a Device's renovation status (plot device status).
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.

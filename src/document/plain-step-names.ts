@@ -71,6 +71,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       if (hid.length + showed.length !== 1) return "Change what the riser shows";
       return hid.length ? `Hide ${RISER_SYSTEM_LABELS[hid[0]!]} on the riser` : `Show ${RISER_SYSTEM_LABELS[showed[0]!]} on the riser`;
     }
+    case "setLicenseYears":
+      return `Verkada licenses run ${action.years} years`;
     case "setCableRounding": {
       const words = CABLE_ROUNDING_WORDS[action.rounding];
       return `Round cable lengths ${words[0]!.toLowerCase()}${words.slice(1)}`;
