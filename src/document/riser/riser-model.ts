@@ -170,6 +170,9 @@ export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
 export function buildRiserModel(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
+  // Separate sites (S33-3): each building's first closet is that site's main one.
+  const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
+    closet.id === plan.mainId || ((host as { riser?: { separateSites?: true } }).riser?.separateSites === true && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
@@ -282,7 +285,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const shown = heads.filter((head) => !drawn.has(head.id));
     const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
-    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
+    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {

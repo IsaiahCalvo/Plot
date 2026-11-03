@@ -105,7 +105,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
  * go with it, and those that ran to it run to the main one.
  */
 export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H): H {
-  if (after.closets === before.closets) return after;
+  if (after.closets === before.closets && after.riser?.separateSites === before.riser?.separateSites) return after;
   const old = new Set((before.closets ?? []).map((closet) => closet.id));
   const closets = after.closets ?? [];
   const ids = new Set(closets.map((closet) => closet.id));
@@ -133,10 +133,14 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
     return { ...item, cables: defaultBackboneCables(cableTypes, nowSame) };
   });
   const main = closets.find((closet) => closet.id === mainId);
-  const fresh = closets.filter((closet) => !old.has(closet.id) && closet.id !== mainId && !backbones.some((item) => item.fromClosetId === closet.id));
+  const separate = riser.separateSites === true;
+  // Separate sites: no backbone between two buildings, and a new closet backs up to its own building's first closet.
+  if (separate) backbones = backbones.filter((item) => sameBuilding(buildingOf(closets, item.fromClosetId) ?? "", buildingOf(closets, item.toClosetId) ?? ""));
+  const homeOf = (closet: (typeof closets)[number]) => (separate ? closets.find((one) => sameBuilding(one.building ?? "", closet.building ?? "")) : main);
+  const fresh = closets.filter((closet) => !old.has(closet.id) && closet.id !== mainId && !backbones.some((item) => item.fromClosetId === closet.id) && homeOf(closet) && homeOf(closet)!.id !== closet.id);
   if (main && fresh.length > 0) {
     cableTypes = withFiberCodes(cableTypes);
-    backbones = [...backbones, ...fresh.map((closet) => ({ id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: main.id, cables: defaultBackboneCables(cableTypes, sameBuilding(main.building ?? "", closet.building ?? "")) }))];
+    backbones = [...backbones, ...fresh.map((closet) => { const to = homeOf(closet)!; return { id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: to.id, cables: defaultBackboneCables(cableTypes, sameBuilding(to.building ?? "", closet.building ?? "")) }; })];
   }
   const next: RiserData = { ...riser, ...(mainId ? { mainClosetId: mainId } : {}), backbones };
   if (!mainId) delete (next as { mainClosetId?: string }).mainClosetId;
@@ -150,6 +154,10 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
     case "setMainCloset":
       requireCloset(plan, action.closetId);
       return withRiser(host, { ...riser, mainClosetId: action.closetId });
+    case "setSeparateSites": {
+      const { separateSites: _was, ...rest } = riser;
+      return withRiser(host, action.on ? { ...rest, separateSites: true } : rest);
+    }
     case "setRiserSystems":
       return withRiser(host, { ...riser, hiddenSystems: [...new Set(action.hidden.filter(isRiserSystem))] });
     case "moveRiserLabel":

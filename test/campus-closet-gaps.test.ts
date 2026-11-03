@@ -205,3 +205,19 @@ describe("S26-11: Hillsdale's JCT pulls every cable", () => {
     expect(cabling(rack()).every((by) => by === true)).toBe(true);
   });
 });
+
+describe("S33-3: four schools under one job", () => {
+  it("riser sites separate: no backbone between schools, a school's IDF backs up to its own MDF, each school has a main closet", async () => {
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    let doc = act(newProjectDocument({ name: "Hazlet" }), closet("MDF", "Lillian Drive"), closet("MDF 2", "Raritan Valley"));
+    expect(closetPlanOf(doc).backbones).toHaveLength(1);
+    doc = act(doc, { type: "setSeparateSites", on: true } as PlotAction);
+    expect(closetPlanOf(doc).backbones).toHaveLength(0);
+    doc = act(doc, closet("IDF 1", "Raritan Valley"), closet("MDF 3", "Middle Road"));
+    const name = (id: string) => closetsOf(doc).find((item) => item.id === id)!.name;
+    expect(closetPlanOf(doc).backbones.map((item) => [name(item.fromClosetId), name(item.toClosetId), code(doc, item.cables[0]!.cableTypeId)])).toEqual([["IDF 1", "MDF 2", "A1"]]);
+    doc = parsePlot(serializePlot(doc));
+    expect(doc.riser?.separateSites).toBe(true);
+    expect(buildRiserModel(doc as never).closets.filter((info) => info.main).map((info) => info.closet.name).sort()).toEqual(["MDF", "MDF 2", "MDF 3"]);
+  });
+});

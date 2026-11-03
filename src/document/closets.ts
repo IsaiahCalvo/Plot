@@ -90,6 +90,12 @@ export type RiserData = {
   readonly mainClosetId?: string;
   readonly backbones?: readonly Backbone[];
   readonly hiddenSystems?: readonly RiserSystem[];
+  /**
+   * Each building is its own site with its own network (Hazlet: four schools under one job), not a campus: a
+   * building's first closet is its main one, closets only back up to a closet in their own building, and no
+   * backbone runs between buildings (shared.md S33-3).
+   */
+  readonly separateSites?: true;
 };
 
 /** Where the Closets live on the Project: model-linking's lists plus the riser's own data. */

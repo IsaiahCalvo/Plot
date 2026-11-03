@@ -39,6 +39,7 @@ export function riserView(document: PlotDocument) {
     main: plan.mainId ? name(plan.mainId) : null,
     sheets: allSheets(document).filter(isRiserSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
     hidden: plan.hiddenSystems,
+    sites: document.riser?.separateSites ? "separate" : "campus",
     systems: RISER_SYSTEMS,
     buildings: model.buildings,
     closets: model.closets.map((info) => ({ closet: name(info.closet.id), floor: info.closet.buildingFloor, main: info.main, headEnd: info.headEnd, left: cablesText(document, info.bundles.left), right: cablesText(document, info.bundles.right) })),
@@ -127,6 +128,17 @@ export const RISER_COMMANDS: Command[] = [
     usage: 'plot riser backbone remove <job> --from "IDF 1" [--to MDF] [--number 2]',
     summary: "Take a backbone off the riser.",
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteBackbone", backboneId: findBackbone(doc, args).id }]),
+  },
+  {
+    name: "riser sites",
+    usage: "plot riser sites <job> separate|campus",
+    summary: "separate: each building is its own site with its own network (several schools under one job): no backbone runs between buildings, each building's first closet is its main one, and no Campus Backbone Riser. campus (the default) puts every building on one network, backbones to the MDF.",
+    run: (ctx, args) =>
+      write(ctx, args, () => {
+        const word = arg(args, 1, "separate or campus").toLowerCase();
+        if (word !== "separate" && word !== "campus") throw new ArgsError(`Say separate or campus, not "${word}"`);
+        return [{ type: "setSeparateSites", on: word === "separate" }];
+      }),
   },
   {
     name: "riser systems",
