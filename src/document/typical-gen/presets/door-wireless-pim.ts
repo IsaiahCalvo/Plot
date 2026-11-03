@@ -25,8 +25,9 @@ export const AD400_LOCK: PartSpec = {
   label: "Wireless Lock",
   keyText: "Schlage, Wireless Lock with Card Reader, REX and Door Position Switch, AD-400-CY-70-MT",
   productId: "Schlage AD-400-CY-70-MT",
-  // Outside escutcheon, about 3 x 11-1/2 in (drawn size; Schlage's template was not read).
-  size: { w: 3, h: 11.5, d: 2.75 },
+  // Outside trim 3.44 x 9.46 in, 3.67 in projection (Schlage AD-400 data sheet 104446 p.2); drawn from that sheet's stencil.
+  size: { w: 3.44, h: 9.46, d: 3.67 },
+  stencil: { model: "schlage/AD-400", view: "front" },
   // Lever 38 in AFF to its centre, the common cylindrical prep, inside ADA's 34-48 in hardware band.
   mount: { heightIn: 38, ref: "floor" },
   slot: "latchEdge",
