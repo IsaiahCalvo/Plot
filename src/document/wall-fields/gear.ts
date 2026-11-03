@@ -204,7 +204,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   if (nvrTag) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
@@ -286,3 +286,16 @@ function unique(list: readonly Device[]): Device[] {
   return [...new Map(list.map((d) => [d.id, d])).values()];
 }
 
+
+/**
+ * Every CAT6/CAT6A drop's home-run cable is a type EDC does not buy (marked by others or existing, Hillsdale's JCT
+ * pulling every cable): the rack's cabling gear is by others too (shared.md S26-11). False with no drops.
+ */
+function cablingByOthers(host: WallFieldHost, drops: readonly Device[]): boolean {
+  const unbought = (code: string): boolean => {
+    const type = host.cableTypes.find((one) => one.code === code) as { existing?: boolean; byOthers?: boolean } | undefined;
+    return type?.existing === true || type?.byOthers === true;
+  };
+  const codes = drops.flatMap((device) => homeRunsOf(host, device).map((run) => run.code)).filter((code) => /^A\d+$/i.test(code));
+  return codes.length > 0 && codes.every(unbought);
+}

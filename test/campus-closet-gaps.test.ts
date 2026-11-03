@@ -192,3 +192,16 @@ describe("S25-1: gear set and gear hide on a pole enclosure", () => {
     expect(pole().hidden?.map((item) => item.tag)).toEqual(["SP-1"]);
   });
 });
+
+describe("S26-11: Hillsdale's JCT pulls every cable", () => {
+  it("the rack's patch panels, fiber box and managers are by others once every drop's cable is", async () => {
+    const { wallFieldPlan } = await import("../src/document/wall-fields/columns.ts");
+    let doc = act(newProjectDocument({ name: "Hillsdale" }), drop("block-vk-cd43", 3), drop("block-wap", 4), closet("MDF"), closet("IDF 1"));
+    const rack = () => wallFieldPlan(doc).gear.find((gear) => gear.closet.name === "MDF")!.rack!.items;
+    const cabling = (items: ReturnType<typeof rack>) => items.filter((item) => ["patchPanel", "fiberEnclosure", "cableManager"].includes(item.kind)).map((item) => item.byOthers);
+    expect(cabling(rack()).every((by) => by === false)).toBe(true);
+    doc = { ...doc, cableTypes: doc.cableTypes.map((type) => (/^A\d+$/.test(type.code) ? { ...type, byOthers: true } : type)) } as PlotDocument;
+    expect(cabling(rack()).length).toBeGreaterThan(1);
+    expect(cabling(rack()).every((by) => by === true)).toBe(true);
+  });
+});
