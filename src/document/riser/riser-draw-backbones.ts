@@ -6,7 +6,7 @@ import type { RiserClosetInfo } from "./riser-model.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { widthU } from "./riser-bands.ts";
 import { U } from "./riser-geom.ts";
-import { line, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
+import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
 import { addCables, cableCountText, floorName } from "./riser-words.ts";
 
@@ -277,5 +277,73 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     for (const lines of lane.top) notes.push({ x: lane.x, top: true, lines });
     for (const lines of lane.bottom) notes.push({ x: lane.x, top: false, lines });
   }
-  return { items: out, notes };
+  return { items: roundTurns(out, u.x(U.bend)), notes };
+}
+
+type LineItem = Extract<RiserItem, { kind: "line" }>;
+
+/**
+ * A backbone that turns a corner (a closet's stub into the end of its lane, the lane down to the run
+ * along the band's foot) turns on a bend, as Schneider turns a trunk out of the MDF's panel into its
+ * riser (SE-011 SEC-C01) and as Plot's own field trunks already do. Two runs of one backbone that meet
+ * end to end at a right angle, with nothing else touching that point, join into one rounded path; a
+ * T, where a lane runs on past a stub, stays square.
+ */
+export function roundTurns(items: readonly RiserItem[], r: number): RiserItem[] {
+  const eps = 1e-6;
+  const key = (x: number, y: number): string => `${Math.round(x / eps)}:${Math.round(y / eps)}`;
+  const traceKey = (item: LineItem): string => JSON.stringify(item.trace ?? null);
+  const lines = items.filter((item): item is LineItem => item.kind === "line" && item.trace?.kind === "backbone");
+  const ends = new Map<string, LineItem[]>();
+  for (const item of lines) {
+    for (const [x, y] of [[item.x1, item.y1], [item.x2, item.y2]] as const) ends.set(key(x, y), [...(ends.get(key(x, y)) ?? []), item]);
+  }
+  /** Whether some other line passes through (x, y) between its ends: a T. */
+  const through = (x: number, y: number): boolean =>
+    items.some((item) => {
+      if (item.kind !== "line") return false;
+      const len = Math.hypot(item.x2 - item.x1, item.y2 - item.y1);
+      if (len < eps) return false;
+      const t = ((x - item.x1) * (item.x2 - item.x1) + (y - item.y1) * (item.y2 - item.y1)) / (len * len);
+      if (t <= eps || t >= 1 - eps) return false;
+      return Math.hypot(item.x1 + (item.x2 - item.x1) * t - x, item.y1 + (item.y2 - item.y1) * t - y) < eps * 10;
+    });
+  const turnAt = (x: number, y: number): [LineItem, LineItem] | null => {
+    const here = ends.get(key(x, y)) ?? [];
+    if (here.length !== 2 || through(x, y)) return null;
+    const [a, b] = here as [LineItem, LineItem];
+    if (traceKey(a) !== traceKey(b)) return null;
+    const dot = (a.x2 - a.x1) * (b.x2 - b.x1) + (a.y2 - a.y1) * (b.y2 - b.y1);
+    return Math.abs(dot) < eps ? [a, b] : null;
+  };
+  const used = new Set<LineItem>();
+  /** Each joined chain's first run stands for the whole path; its other runs drop. */
+  const replace = new Map<LineItem, RiserItem | null>();
+  for (const start of lines) {
+    if (used.has(start)) continue;
+    // Walk out both ways from this run while each end turns into exactly one more run of the same backbone.
+    const chain: [number, number][] = [[start.x1, start.y1], [start.x2, start.y2]];
+    const members = [start];
+    used.add(start);
+    for (const forward of [true, false]) {
+      for (;;) {
+        const [x, y] = forward ? chain.at(-1)! : chain[0]!;
+        const next = turnAt(x, y)?.find((item) => !used.has(item));
+        if (!next) break;
+        used.add(next);
+        members.push(next);
+        const far: [number, number] = key(next.x1, next.y1) === key(x, y) ? [next.x2, next.y2] : [next.x1, next.y1];
+        if (forward) chain.push(far);
+        else chain.unshift(far);
+      }
+    }
+    if (members.length < 2) continue;
+    replace.set(start, roundedPath(chain, r, start.widthPt, start.trace));
+    for (const other of members.slice(1)) replace.set(other, null);
+  }
+  return items.flatMap((item) => {
+    if (item.kind !== "line" || !replace.has(item)) return [item];
+    const path = replace.get(item);
+    return path ? [path] : [];
+  });
 }

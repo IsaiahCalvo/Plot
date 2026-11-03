@@ -122,7 +122,18 @@ describe("a same-floor IDF's backbone", () => {
     const host = doc();
     const sheet = host.sections.flatMap((s) => s.sheets).find((s) => isRiserSheet(s))!;
     const items = riserItemsForSheet(host as never, sheet);
-    const lines = items.flatMap((item) => (item.kind === "line" && item.trace?.kind === "backbone" ? [item] : []));
+    // Its runs, straight lines or the pieces of a path that turns its corners on bends.
+    const lines = items.flatMap((item) => {
+      if (item.trace?.kind !== "backbone") return [];
+      if (item.kind === "line") return [item];
+      if (item.kind !== "path") return [];
+      let at = { x: item.x, y: item.y };
+      return item.segments.map((seg) => {
+        const piece = { x1: at.x, y1: at.y, x2: seg.x, y2: seg.y, curve: seg.kind === "C" };
+        at = { x: seg.x, y: seg.y };
+        return piece;
+      }).filter((piece) => !piece.curve);
+    });
     const across = lines.filter((l) => Math.abs(l.y1 - l.y2) < 0.01 && Math.abs(l.x2 - l.x1) > 5);
     expect(across).toHaveLength(1);
     expect(items.some((item) => item.kind === "text" && /^Backbone: \(1\) A1, port by owner IT$/.test(item.text))).toBe(true);
