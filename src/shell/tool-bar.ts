@@ -127,24 +127,31 @@ function proxyActionsHtml(hasUnderlay: boolean): string {
  */
 function toolSetsDockHtml(armed: DeskTool): string {
   const open = chromeState().flyout === "g-sets";
+  // Search sits under Tool sets at the far right (Isaiah, 2026-11-03), where it
+  // opens its strip; Pan and Select took its place at the far left.
   return `
       <div class="dock-grp is-single" data-dock-group="g-sets">
-        <span class="dock-menu-anchor dock-sets-anchor">
-          <button type="button" class="dock-btn" data-flyout="g-sets" aria-expanded="${open}" aria-haspopup="dialog" ${tipAttrs("Tool sets")}>${icon("bookmarkPlus")}</button>
-          <div class="popover flyout dock-menu dock-sets pp" role="dialog" aria-label="Tool sets" ${open ? "" : "hidden"}>${toolSetsSectionHtml(armed)}</div>
-        </span>
+        <div class="dock-grid is-single">
+          <span class="dock-menu-anchor dock-sets-anchor">
+            <button type="button" class="dock-btn" data-flyout="g-sets" aria-expanded="${open}" aria-haspopup="dialog" ${tipAttrs("Tool sets")}>${icon("bookmarkPlus")}</button>
+            <div class="popover flyout dock-menu dock-sets pp" role="dialog" aria-label="Tool sets" ${open ? "" : "hidden"}>${toolSetsSectionHtml(armed)}</div>
+          </span>
+          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Search", keyText("command-line"))}>${icon("search")}</button>
+        </div>
       </div>`;
 }
 
 export function renderDockHtml(input: { tool: DeskTool }): string {
   const armed = input.tool;
   const select = TOOL_FACTS.select;
+  const pan = TOOL_FACTS.pan;
+  // Survey's navigation pair: Pan over Select. Holding Space pans with any tool.
   return `
     <div class="dock" role="toolbar" aria-label="Tools" data-dock>
       <div class="dock-grp is-single">
         <div class="dock-grid is-single">
+          <button type="button" class="dock-btn" data-desk-tool="pan" aria-pressed="${armed === "pan"}" ${tipAttrs(pan.label, "Hold Space")}>${icon(pan.icon)}</button>
           <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(select.label, select.key)}>${icon("select")}</button>
-          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Search", keyText("command-line"))}>${icon("search")}</button>
         </div>
       </div>
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed)}`).join("")}

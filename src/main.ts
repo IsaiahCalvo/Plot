@@ -5186,7 +5186,7 @@ function takeDeskTool(tool: DeskTool): void {
   if (!isDrawTool(tool)) {
     resetDrawSession();
   }
-  setStatus(commandPrompt(tool, 0) || "Select");
+  setStatus(commandPrompt(tool, 0) || (tool === "pan" ? "Pan · drag to move the view · Esc for Select" : "Select"));
 }
 
 function toolLabel(tool: DeskTool): string {

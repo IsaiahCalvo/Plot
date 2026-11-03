@@ -1,4 +1,6 @@
 import type { TagDropPreview } from "./device-drag.ts";
+import { registerDeskPan, spacePanHeld, type PanSession } from "./space-pan.ts";
+import { createPanGlide, createPanVelocityTracker, panEventTime } from "./pan-momentum.ts";
 import { parseFloor } from "../document/floor-label.ts";
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
@@ -964,14 +966,6 @@ export function bindDesk(input: {
   let bars: ScrollbarHandle | null = null;
   /** True once this desk has been measured and the camera put on it. */
   let started = false;
-  let spaceHeld = false;
-  let panning = false;
-  let panningPlan = false;
-  let panX = 0;
-  let panY = 0;
-  let panScrollX = 0;
-  let panScrollY = 0;
-  let panPlan = IDENTITY_VIEWPORT_CAM;
 
   /** True while a new desk puts its first camera on: a fit then is Plot's, not his, so no bar blinks up. */
   let quietBars = false;
@@ -2092,8 +2086,8 @@ export function bindDesk(input: {
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch.size === 2) {
       // A second finger turns a one-finger pan into a pinch, as in Survey.
-      panning = false;
-      panningPlan = false;
+      ownPan?.end(null);
+      ownPan = null;
       pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom, center: pinchCenter(pinch) };
     }
   });
@@ -2169,32 +2163,83 @@ export function bindDesk(input: {
     if (event.pointerType === "touch" && event.target instanceof Element && isTouchMoveArmed(event.target.closest<HTMLElement>(".device-mark")?.dataset.deviceId)) {
       return;
     }
-    // §7.4 — space+drag, middle mouse, or a finger. Right-drag is the context
+    // §7.4 — middle mouse or a finger here. Space and the Pan tool take the
+    // press before anything under it (space-pan.ts). Right-drag is the context
     // menu, as in Visio, so button 2 is never a pan. AUDIT SC-5.
     const middle = event.button === 1;
-    const allow = spaceHeld || middle || event.pointerType === "touch" || event.pointerType === "pen";
+    const allow = middle || event.pointerType === "touch" || event.pointerType === "pen";
     if (!allow) {
       return;
     }
-    panX = event.clientX;
-    panY = event.clientY;
-    // Viewport mode freezes the sheet: a drag-pan anywhere moves the plan, the
-    // same camera the wheel moves in this mode.
-    if (input.focus === "viewport") {
-      panningPlan = true;
-      panPlan = vpCam;
-      desk.classList.add("is-panning");
-      capturePan(event.pointerId);
-      event.preventDefault();
-      return;
-    }
-    panning = true;
-    panScrollX = desk.scrollLeft;
-    panScrollY = desk.scrollTop;
-    desk.classList.add("is-panning");
+    ownPan = beginPan(event);
     capturePan(event.pointerId);
     event.preventDefault();
   };
+
+  /**
+   * Survey's glide: a pan let go while the hand still moves coasts to rest
+   * (pan-momentum.ts). In Viewport mode it moves the plan, as the drag did.
+   */
+  const planScroll = (): { left: number; top: number } => ({ left: -vpCam.xIn * camera.zoom * PX_PER_IN, top: -vpCam.yIn * camera.zoom * PX_PER_IN });
+  const panGlide = createPanGlide({
+    alive: () => desk.isConnected,
+    getScroll: () => (input.focus === "viewport" ? planScroll() : { left: desk.scrollLeft, top: desk.scrollTop }),
+    scrollBy: (dx, dy) => {
+      if (input.focus === "viewport") {
+        vpCam = panViewport(vpCam, -dx / camera.zoom / PX_PER_IN, -dy / camera.zoom / PX_PER_IN);
+        applyViewportWorld();
+        publish();
+        return;
+      }
+      desk.scrollLeft += dx;
+      desk.scrollTop += dy;
+      flash();
+    },
+  });
+  // A wheel or a new press takes the view from a glide.
+  desk.addEventListener("wheel", () => panGlide.cancel(), { capture: true, passive: true });
+
+  /** One pan from this press: the desk's scroll in Sheet mode, the plan in Viewport mode. */
+  const beginPan = (event: PointerEvent): PanSession => {
+    panGlide.cancel();
+    const velocity = createPanVelocityTracker();
+    velocity.start(event.clientX, event.clientY, panEventTime(event));
+    const x0 = event.clientX;
+    const y0 = event.clientY;
+    // Viewport mode freezes the sheet: a drag-pan anywhere moves the plan, the
+    // same camera the wheel moves in this mode.
+    const plan = input.focus === "viewport";
+    const fromCam = vpCam;
+    const fromLeft = desk.scrollLeft;
+    const fromTop = desk.scrollTop;
+    desk.classList.add("is-panning");
+    return {
+      move: (moved) => {
+        velocity.move(moved.clientX, moved.clientY, panEventTime(moved));
+        if (plan) {
+          vpCam = panViewport(fromCam, (moved.clientX - x0) / camera.zoom / PX_PER_IN, (moved.clientY - y0) / camera.zoom / PX_PER_IN);
+          applyViewportWorld();
+          publish();
+          return;
+        }
+        desk.scrollLeft = fromLeft - (moved.clientX - x0);
+        desk.scrollTop = fromTop - (moved.clientY - y0);
+        flash();
+      },
+      end: (released) => {
+        desk.classList.remove("is-panning");
+        // Only a real let-go glides; a cancel, a lost focus or a second finger stops dead.
+        if (!released || !desk.isConnected) return;
+        const v = velocity.release(panEventTime(released));
+        panGlide.start(v.vx, v.vy);
+      },
+    };
+  };
+  let ownPan: PanSession | null = null;
+  registerDeskPan(desk, (event) => {
+    capturePan(event.pointerId);
+    return beginPan(event);
+  });
 
   desk.addEventListener("pointerdown", startPan);
   // Middle-click on Windows otherwise starts the browser's own autoscroll.
@@ -2204,28 +2249,16 @@ export function bindDesk(input: {
     }
   });
   desk.addEventListener("pointermove", (event) => {
-    if (panningPlan) {
-      const dxIn = (event.clientX - panX) / camera.zoom / PX_PER_IN;
-      const dyIn = (event.clientY - panY) / camera.zoom / PX_PER_IN;
-      vpCam = panViewport(panPlan, dxIn, dyIn);
-      applyViewportWorld();
-      publish();
-      return;
-    }
-    if (!panning) {
-      return;
-    }
-    desk.scrollLeft = panScrollX - (event.clientX - panX);
-    desk.scrollTop = panScrollY - (event.clientY - panY);
-    flash();
+    ownPan?.move(event);
   });
-  const endPan = (): void => {
-    panning = false;
-    panningPlan = false;
-    desk.classList.remove("is-panning");
-  };
-  desk.addEventListener("pointerup", endPan);
-  desk.addEventListener("pointercancel", endPan);
+  desk.addEventListener("pointerup", (event) => {
+    ownPan?.end(event);
+    ownPan = null;
+  });
+  desk.addEventListener("pointercancel", () => {
+    ownPan?.end(null);
+    ownPan = null;
+  });
 
   // Survey ends an edit on a click on empty space outside what is being edited
   // (SVGAnnotationLayer `onRequestExitEdit`). Viewport mode does the same: a
@@ -2246,7 +2279,7 @@ export function bindDesk(input: {
       if (event.pointerType === "touch" && pinch.size >= 1) {
         return;
       }
-      if (input.focus !== "viewport" || event.button !== 0 || spaceHeld || !(event.target instanceof Element)) {
+      if (input.focus !== "viewport" || event.button !== 0 || spacePanHeld() || !(event.target instanceof Element)) {
         return;
       }
       if (event.target.closest(`.tool-menu, .calibrate-form, .canvas-menu, .schedule-dock, [data-scroll-rails], .scroll-thumb, ${CHROME_SURFACES}`)) {
@@ -2363,7 +2396,7 @@ export function bindDesk(input: {
     (event) => {
       clearPress = null;
       const target = event.target instanceof Element ? event.target : null;
-      if (!target || event.button !== 0 || spaceHeld || input.focus !== "sheet" || pinch.size > 0) return;
+      if (!target || event.button !== 0 || spacePanHeld() || input.focus !== "sheet" || pinch.size > 0) return;
       if (target.closest(`[data-viewport], [data-title-block], [data-notes-frame], [data-sheet-table], [data-sheet-view], [data-scroll-rails], .scroll-thumb, .calibrate-form, .canvas-menu, .schedule-dock, ${CHROME_SURFACES}`)) return;
       clearPress = { id: event.pointerId, x: event.clientX, y: event.clientY };
     },
@@ -2490,17 +2523,7 @@ export function bindDesk(input: {
       }
     }
     // A Note, a title block field or a Schedule cell types its own space.
-    if (event.code === "Space" && !isTextEntryTarget(event.target)) {
-      spaceHeld = true;
-      desk.classList.add("space-pan");
-      event.preventDefault();
-    }
-  });
-  desk.addEventListener("keyup", (event) => {
-    if (event.code === "Space") {
-      spaceHeld = false;
-      desk.classList.remove("space-pan");
-    }
+    // Held, Space pans (space-pan.ts); main.ts keeps the page from scrolling.
   });
 
   // The hidden commit inputs, here and when Title block mode is entered in place.
@@ -2853,7 +2876,7 @@ export function bindDesk(input: {
         // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
         takeTraceArming();
         setMatchMode(null);
-        if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isDrawTool(tool ?? "")) {
+        if (tool === "select" || tool === "pan" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isDrawTool(tool ?? "")) {
           if (tool !== input.tool) {
             resetDrawSession();
           }
