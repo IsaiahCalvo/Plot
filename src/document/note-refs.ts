@@ -119,7 +119,11 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
       (inBuilding ? host.closets?.find((item) => item.name.trim().toLowerCase() === inBuilding.name && (item.building ?? "").trim().toLowerCase() === inBuilding.building) : undefined);
     if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
   }
-  return bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
+  const exact = bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
+  if (exact || /:\d+$/.test(key)) return exact;
+  // "schedule:intrusion" with no page number is its first page (ClickUp rebuilds, Davion gap 23).
+  const first = `${key}:1`;
+  return bySetOrder(host, (sheet) => sheet.generated?.key === first) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === first);
 }
 
 /** The words a reference to nothing prints: "the riser", "the A1 detail". */
@@ -134,6 +138,8 @@ function plainWords(what: string): string {
   if (typical) return `the ${typical[1]!.trim().toUpperCase()} detail`;
   const wall = /^wall:(.+)$/i.exec(key);
   if (wall) return `the ${wall[1]!.trim()} wall layout`;
+  const schedule = /^schedule:([a-z]+)/i.exec(key);
+  if (schedule) return `the ${schedule[1]!.toLowerCase()} schedule`;
   return "the drawing";
 }
 
