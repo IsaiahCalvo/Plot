@@ -9,6 +9,7 @@ import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
 import { installOverkill } from "./overkill-dialog.ts";
+import { installWipeout } from "./wipeout-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
 import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
 
@@ -213,6 +214,7 @@ export function bindEditKeys(): void {
   installSelectPrevious();
   installQuickSelect();
   installOverkill();
+  installWipeout();
   installCropPlan();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);

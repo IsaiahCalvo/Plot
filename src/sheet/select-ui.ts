@@ -215,7 +215,7 @@ export function markPrehighlight(root: ParentNode, items: readonly PickItem[] | 
   for (const item of items ?? []) {
     const selector =
       item.kind === "shape"
-        ? `[data-shape-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-text-shape="${CSS.escape(item.id)}"]`
+        ? `[data-shape-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-wipeout-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-text-shape="${CSS.escape(item.id)}"]`
         : item.kind === "device"
           ? `.device-mark[data-device-id="${CSS.escape(item.id)}"]`
           : "";

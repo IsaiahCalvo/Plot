@@ -103,6 +103,7 @@ import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
+import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
@@ -432,7 +433,8 @@ function viewPlanHtml(document: PlotDocument, sheet: Sheet): string {
   const still = { ...document, selection: { kind: "none" } } as PlotDocument;
   const none = still.selection;
   return passivePlanHtml(
-    renderShapeLayerHtml({ sheet, selection: none, devices: document.devices, pxPerIn: PX_PER_IN }) +
+    renderWipeoutLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }) +
+      renderShapeLayerHtml({ sheet, selection: none, devices: document.devices, pxPerIn: PX_PER_IN }) +
       renderPathwayLayerHtml({ document: still, sheet, pxPerIn: PX_PER_IN }) +
       renderTextLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }),
   );
@@ -608,6 +610,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
               <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
+              ${slot("wipeouts", renderWipeoutLayerHtml({ sheet: seen, selection: input.document.selection, pxPerIn: PX_PER_IN, zoom }))}
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -770,11 +773,15 @@ export function viewportInchesFromClient(
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
   const zoom = layerZoomFor(sheet.id);
-  markSlotDirty("shapes", "text");
+  markSlotDirty("shapes", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
   }
+  // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
+  const wipeouts = root.querySelector("[data-wipeout-layer]");
+  const nextWipeouts = renderWipeoutLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+  if (wipeouts) wipeouts.outerHTML = nextWipeouts || "<!-- -->";
   const text = root.querySelector("[data-text-layer]");
   if (text) {
     text.outerHTML = renderTextLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN });
@@ -1767,7 +1774,7 @@ export function bindDesk(input: {
         api.apply("fit-sheet");
         return true;
       }
-      const marks = viewportEl.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-text-layer] [data-text-shape], [data-device-layer] .device-mark, [data-pathway-id]");
+      const marks = viewportEl.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-wipeout-layer] [data-shape-id], [data-text-layer] [data-text-shape], [data-device-layer] .device-mark, [data-pathway-id]");
       let box: { left: number; top: number; right: number; bottom: number } | null = null;
       for (const mark of marks) {
         const r = mark.getBoundingClientRect();

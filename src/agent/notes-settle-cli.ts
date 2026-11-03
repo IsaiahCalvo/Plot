@@ -7,6 +7,7 @@ import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { UNDERLAY_FADED_MATRIX, underlayDisplayOf } from "../document/underlay-display.ts";
 import { viewObstacles } from "../document/view-spot.ts";
 import { notesGrid, NOTES_ROOM_IN } from "../sheet/notes-spot.ts";
+import { picturePixels } from "./picture-pixels.ts";
 import { readPdfDrawing, readPdfText } from "./plan-text.ts";
 
 /**
@@ -15,8 +16,9 @@ import { readPdfDrawing, readPdfText } from "./plan-text.ts";
  * reads the floor plan's pixels (sheet/notes-settle.ts); here the plan PDF's
  * own lines, fills and words stand in for them, toned and faded as the desk
  * paints them, so a line the desk counts as ink counts here too. A picture
- * Underlay (a photo or a scan) can't be read without a browser, so its
- * Sheet's notes stay where they are.
+ * Underlay (a photo or a scan) is read pixel by pixel, cell by cell, as the
+ * desk reads it (shared gap W2, Hazlet: the notes printed on the plan's own
+ * title); one Plot can't decode leaves its Sheet's notes where they are.
  */
 
 /** The desk's ink test: a pixel darker than this, over white paper, is ink (sheet/notes-spot.ts INK_LUMA). */
@@ -65,6 +67,7 @@ function markBox(grid: Occupancy, at: ToPaper, box: Clip, clip: Clip, amount: nu
 async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   const underlay = sheet.viewport.underlay;
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) return true;
+  if (underlay.source.kind === "image") return markPictureInk(grid, sheet);
   if (underlay.source.kind !== "pdf") return false;
   const view = viewportBoxInches(sheet);
   const p = underlay.placement;
@@ -99,6 +102,55 @@ async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   for (const image of drawing.images) markBox(grid, at, [image.x, image.y, image.x + image.w, image.y + image.h], pageBox, 1);
   const [text] = await readPdfText(bytes, [page]);
   for (const line of text?.lines ?? []) markBox(grid, at, [line.x, line.y - line.size, line.x + line.w, line.y + line.size * 0.2], pageBox, 0.3);
+  return true;
+}
+
+/** Samples per cell side, as the desk reads its canvas (sheet/notes-spot.ts SUB). */
+const SUB = 8;
+
+/** A picture plan's ink, cell by cell, as the share of inked samples (sheet/notes-spot.ts readUnderlayInk). */
+async function markPictureInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "image") return false;
+  let bytes: Uint8Array;
+  try {
+    bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
+  } catch {
+    return false;
+  }
+  const picture = await picturePixels(underlay.source.mimeType, bytes);
+  if (!picture) return false;
+  const view = viewportBoxInches(sheet);
+  const p = underlay.placement;
+  // The desk draws the picture at its opacity and reads it off the canvas; the tone filter is CSS it does not see.
+  const opacity = underlayDisplayOf(underlay).opacity;
+  const step = grid.cellIn / SUB;
+  const per = SUB * SUB;
+  for (let r = 0; r < grid.rows; r += 1) {
+    for (let c = 0; c < grid.cols; c += 1) {
+      let inked = 0;
+      for (let sy = 0; sy < SUB; sy += 1) {
+        const yIn = grid.area.yIn + r * grid.cellIn + (sy + 0.5) * step;
+        // Only the Viewport's window shows the plan.
+        if (yIn < view.y || yIn > view.y + view.h) continue;
+        const v = (yIn - view.y - p.yIn) / p.heightIn;
+        if (v < 0 || v >= 1) continue;
+        const row = Math.floor(v * picture.height) * picture.width;
+        for (let sx = 0; sx < SUB; sx += 1) {
+          const xIn = grid.area.xIn + c * grid.cellIn + (sx + 0.5) * step;
+          if (xIn < view.x || xIn > view.x + view.w) continue;
+          const u = (xIn - view.x - p.xIn) / p.widthIn;
+          if (u < 0 || u >= 1) continue;
+          const i = (row + Math.floor(u * picture.width)) * 3;
+          const luma = 255 - opacity * (255 - (0.299 * picture.rgb[i]! + 0.587 * picture.rgb[i + 1]! + 0.114 * picture.rgb[i + 2]!));
+          if (luma < INK_LUMA) inked += 1;
+        }
+      }
+      if (inked === 0) continue;
+      const cell = r * grid.cols + c;
+      grid.busy[cell] = Math.max(grid.busy[cell]!, inked / per);
+    }
+  }
   return true;
 }
 

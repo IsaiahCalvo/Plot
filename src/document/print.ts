@@ -47,7 +47,7 @@ import {
   writeArchDPdf,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
-import { clipToViewport, drawShapes, drawViewportEdge } from "./print-shapes.ts";
+import { clipToViewport, drawShapes, drawViewportEdge, drawWipeouts } from "./print-shapes.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
 import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
@@ -465,6 +465,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.inLayer(sheet.viewport.underlay?.layerId, () => {
       use = drawUnderlay(page, sheet, pdfSource);
     });
+    // Wipeouts hide the picture, and only the picture (wipeout.ts).
+    drawWipeouts(page, sheet);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
     drawViewCones(page, document, sheet);
     // Gateway circles and radio beams, only with the Coverage Layer on.

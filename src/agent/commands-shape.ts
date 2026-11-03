@@ -8,6 +8,16 @@ import type { Shape } from "../document/shapes.ts";
 import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
+import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
+import { geomBox } from "../document/shapes.ts";
+import { canWipeout, outlineBox, planColorAround, WIPEOUT_PAPER } from "../document/wipeout.ts";
+
+/** A drawn Shape's box as `outlineBox` gives it. */
+function shapeOutlineBox(shape: Shape): { x0: number; y0: number; x1: number; y1: number } {
+  const b = geomBox(shape.geom);
+  return { x0: b.xIn, y0: b.yIn, x1: b.xIn + b.widthIn, y1: b.yIn + b.heightIn };
+}
 
 /**
  * Shapes' look from the command line, as the Style panel sets it: a closed
@@ -25,6 +35,7 @@ function shapeRow(shape: Shape) {
     kind: shape.geom.kind,
     fill: canFill(shape) ? { ...fill, word: fillWord(fill) } : null,
     outline: { color: shape.stroke.color, weightIn: shape.stroke.weightIn, dash: shape.stroke.dash },
+    ...(shape.wipeout ? { wipeout: true } : {}),
   };
 }
 
@@ -81,6 +92,56 @@ function strokeEdit(args: Args): ShapeStyleEdit["stroke"] {
   return { ...(color !== undefined ? { color } : {}), ...(weightIn !== undefined ? { weightIn } : {}), ...(dash ? { dash } : {}) };
 }
 
+/** The points a Wipeout goes round: --box x,y,w,h or --points "x,y x,y x,y". */
+function wipeoutOutline(args: Args): { a: { xIn: number; yIn: number }; b: { xIn: number; yIn: number } } | { points: { xIn: number; yIn: number }[] } | null {
+  const box = words(args, "box", "x,y,w,h in Viewport inches");
+  const points = words(args, "points", '"x,y x,y x,y" in Viewport inches');
+  if (box !== undefined && points !== undefined) throw new ArgsError("Give --box or --points, not both.");
+  if (box !== undefined) {
+    const n = box.split(",").map((v) => Number(v.trim()));
+    if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2]! <= 0 || n[3]! <= 0) throw new ArgsError(`--box takes x,y,w,h with a width and height over 0, like 12,8,1.5,1, not "${box}".`);
+    return { a: { xIn: n[0]!, yIn: n[1]! }, b: { xIn: n[0]! + n[2]!, yIn: n[1]! + n[3]! } };
+  }
+  if (points !== undefined) {
+    const list = points.trim().split(/\s+/).map((pair) => pair.split(",").map((v) => Number(v.trim())));
+    if (list.length < 3 || list.some((pt) => pt.length !== 2 || pt.some((v) => !Number.isFinite(v)))) throw new ArgsError(`--points takes three points or more, like "10,8 12,8 12,9.5", not "${points}".`);
+    return { points: list.map(([x, y]) => ({ xIn: x!, yIn: y! })) };
+  }
+  return null;
+}
+
+/** The Wipeout's color: a hex code, "paper" (white), or "plan" (the picture's own color round it, from a PNG or JPEG). */
+/** Each Sheet's plan picture, decoded, keyed by Sheet id: a Wipeout's plan color is read from it. */
+type Pictures = ReadonlyMap<string, PicturePixels | null>;
+
+async function planPictures(sheets: readonly Sheet[]): Promise<Pictures> {
+  const out = new Map<string, PicturePixels | null>();
+  for (const sheet of sheets) {
+    const source = sheet.viewport.underlay?.source;
+    if (source?.kind !== "image") continue;
+    try {
+      out.set(sheet.id, await picturePixels(source.mimeType, decodeUnderlayBytes(source.bytesBase64)));
+    } catch {
+      out.set(sheet.id, null);
+    }
+  }
+  return out;
+}
+
+function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures): string {
+  const picture = sheet.viewport.underlay?.source.kind === "image";
+  const want = (word ?? (picture ? "plan" : "paper")).trim().toLowerCase();
+  if (want === "paper" || want === "white") return WIPEOUT_PAPER;
+  if (want === "plan") {
+    const color = planColorAround(sheet, box, pictures.get(sheet.id) ?? null);
+    if (color) return color;
+    if (word === undefined && !picture) return WIPEOUT_PAPER;
+    throw new ArgsError("Plot can't read this plan picture's colors here (it reads PNG and JPEG). Give --color as a hex code.");
+  }
+  if (!/^#?[0-9a-f]{6}$/.test(want)) throw new ArgsError(`--color takes plan, paper or a hex code like 5a5f63, not "${word}".`);
+  return want.startsWith("#") ? want : `#${want}`;
+}
+
 export const SHAPE_COMMANDS: Command[] = [
   {
     name: "shape list",
@@ -110,6 +171,40 @@ export const SHAPE_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Hatch");
       if (flag(args, "dry-run")) return result;
       return { ...result, shape: read(ctx, args, (doc) => shapeRow(findSheetRef(doc, arg(args, 1, "")).shapes.at(-1)!)) };
+    },
+  },
+  {
+    name: "shape wipeout",
+    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --ids a,b [--color plan|paper|5a5f63]',
+    summary:
+      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). One undo step.",
+    run: async (ctx, args) => {
+      const outline = wipeoutOutline(args);
+      const ids = words(args, "ids", "shape ids, comma separated");
+      if (!outline && ids === undefined) throw new ArgsError('Say where: --box x,y,w,h, --points "x,y x,y x,y" or --ids of drawn Shapes.');
+      if (outline && ids !== undefined) throw new ArgsError("Give --box or --points for a new Wipeout, or --ids for drawn Shapes, not both.");
+      const color = words(args, "color", "plan, paper or a hex code");
+      const wantsPlan = color === undefined || color.trim().toLowerCase() === "plan";
+      const pictures = wantsPlan ? await planPictures(read(ctx, args, (doc) => allSheets(doc))) : new Map();
+      const steps = (doc: PlotDocument): PlotAction[] => {
+        if (outline) {
+          const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+          const pts = "points" in outline ? outline.points : [outline.a, outline.b];
+          return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures) }];
+        }
+        return findShapes(doc, ids!).map(({ sheet, ids: list }) => {
+          const colors: Record<string, string> = {};
+          for (const id of list) {
+            const shape = sheet.shapes.find((s) => s.id === id)!;
+            if (!canWipeout(shape)) throw new ArgsError(`${id} is a ${shape.geom.kind}. A Wipeout is a Rectangle, a closed Polyline or a Circle.`);
+            colors[id] = wipeoutColor(sheet, color, shapeOutlineBox(shape), pictures);
+          }
+          return { type: "makeWipeout", sheetId: sheet.id, shapeIds: list, colors };
+        });
+      };
+      const result = write(ctx, args, steps, "Wipeout");
+      if (flag(args, "dry-run")) return result;
+      return { ...result, wipeouts: read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.filter((s) => s.wipeout).map((s) => ({ sheet: sheet.id, ...shapeRow(s) })))) };
     },
   },
   {
