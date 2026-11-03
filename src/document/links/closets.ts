@@ -1,6 +1,6 @@
 import { placedFloorHome } from "../closet-homes.ts";
 import { closetPlanOf, type RiserData } from "../closets.ts";
-import type { Device } from "../device.ts";
+import { NO_HOME_CLOSET, type Device } from "../device.ts";
 import type { Sheet } from "../sheet.ts";
 import { closetsOf, type Closet, type LinkLists } from "./types.ts";
 
@@ -21,7 +21,7 @@ export type HomeClosetDoc = LinkLists & {
 
 export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingFloor" | "homeClosetId"> & Partial<Pick<Device, "placement">>): HomeCloset | null {
   const closets = closetsOf(doc);
-  if (closets.length === 0) return null;
+  if (closets.length === 0 || device.homeClosetId === NO_HOME_CLOSET) return null;
   const own = device.homeClosetId ? closets.find((closet) => closet.id === device.homeClosetId) : undefined;
   if (own) return { closet: own, why: "device" };
   const plan = closetPlanOf(doc);

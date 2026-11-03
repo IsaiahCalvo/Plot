@@ -419,6 +419,9 @@ const LABELS: Record<string, string | null> = {
   setDeviceLinkText: "Set Typical or Cable",
   setBlockDefaultTypical: "Set Block default Typical",
   addBlock: "Add Block",
+  editBlock: "Edit Block",
+  deleteBlock: "Delete Block",
+  setDeviceBlock: "Move to Block",
   setTagStyle: "Change tag style",
 };
 

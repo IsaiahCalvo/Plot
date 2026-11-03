@@ -1,4 +1,5 @@
 import type { Device } from "../device.ts";
+import { licenseYearsOf, type LicenseYears } from "./license-years.ts";
 import { typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
@@ -15,7 +16,7 @@ import { panelJob, type PanelHost } from "../panel-layout/index.ts";
  * door license for it; Hillsdale's scope does, and the rule follows it), the BP52 panel LIC-BX-MA-3Y-CAP, and its ACC-CEL-LTE-2 communicator
  * LIC-BX-CEL-3Y-CAP ("Cellular Backup License for BP32 or ACC-CEL-LTE-2"), and each
  * iPad desk station LIC-TX-3Y-CAP (Hillsdale's calc buys LIC-TX-10Y-CAP).
- * EDC's usual term is three years, and a job can pick 5 or 10 (termOf); the names and descriptions are Verkada's.
+ * EDC's term is three years unless the job picks another (`plot schedule licenses`); the names and descriptions are Verkada's.
  */
 type License = { readonly part: string; readonly description: string };
 
@@ -30,6 +31,12 @@ const LIC = {
   cellular: { part: "LIC-BX-CEL-3Y-CAP", description: "Verkada 3-Year Cellular Backup License for BP32 or ACC-CEL-LTE-2, Capacity Increase" },
 } as const satisfies Record<string, License>;
 
+/** A license at the job's term: LIC-CAM-3Y-CAP becomes LIC-CAM-5Y-CAP, "3-Year" "5-Year". */
+function forTerm(license: License, years: LicenseYears): License {
+  if (years === 3) return license;
+  return { part: license.part.replace(/-3Y-/, `-${years}Y-`), description: license.description.replace(/\b3-Year\b/, `${years}-Year`) };
+}
+
 /** The license a Verkada part takes, by its part number; a door's own license comes from the door, below. */
 export function partLicense(partNumber: string): License | null {
   const part = partNumber.trim().toUpperCase();
@@ -42,15 +49,6 @@ export function partLicense(partNumber: string): License | null {
   return null;
 }
 
-/**
- * The job's term: Verkada sells each license for 3, 5 or 10 years, the term in
- * the part number (Camden's calc buys LIC-CAM-5Y-CAP, Hillsdale's LIC-AC-10Y-CAP,
- * LIC-TD-10Y-CAP and LIC-TX-10Y-CAP; ClickUp rebuild S26-5, Camden 5).
- */
-export function termOf(license: License, years: number): License {
-  return { part: license.part.replace(/-3Y-/, `-${years}Y-`), description: license.description.replace(/\b3-Year\b/, `${years}-Year`) };
-}
-
 const isVerkada = (maker: string) => maker.trim().toLowerCase() === "verkada";
 
 export type LicenseLine = { readonly part: string; readonly description: string; readonly qty: number; readonly codes: ReadonlySet<string>; readonly ids: ReadonlySet<string>; readonly systems: ReadonlySet<BomSystem> };
@@ -58,6 +56,8 @@ export type LicenseLine = { readonly part: string; readonly description: string;
 /** The licenses the bought Devices need, one line per license, in Verkada's order above. */
 export function licenseLines(host: SetScheduleHost, devices: readonly Device[]): LicenseLine[] {
   const lines = new Map<string, { part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
+  // The job's license term (Camden gap 5); EDC's default is three years.
+  const years = licenseYearsOf(host as { readonly licenseYears?: LicenseYears });
   const add = (license: License, device: Device, code: string, system: BomSystem): void => {
     const line = lines.get(license.part) ?? { ...license, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
     line.qty += 1;
@@ -83,20 +83,20 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical) {
-      if (onVerkada.has(device.id)) add(LIC.door, device, "", "Access Control");
+      if (onVerkada.has(device.id)) add(forTerm(LIC.door, years), device, "", "Access Control");
       // The iPad desk station runs Verkada's Desk Station app, one license each (Hillsdale's calc, S26-7).
-      if (blockOf(host, device)?.figure === "deskStation") add(LIC.desk, device, blockOf(host, device)?.name ?? "DS", "Intercom");
+      if (blockOf(host, device)?.figure === "deskStation") add(forTerm(LIC.desk, years), device, blockOf(host, device)?.name ?? "DS", "Intercom");
       continue;
     }
     const code = typicalCode(typical);
     const system = typicalSystem(typical);
     const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers);
     const found = verkada.flatMap((part) => partLicense(part.partNumber) ?? []);
-    for (const license of new Set(found)) add(license, device, code, system);
-    // A door with Verkada hardware EDC buys takes one even with no panel drawn yet.
-    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom))) add(LIC.door, device, code, system || "Access Control");
+    for (const license of new Set(found)) add(forTerm(license, years), device, code, system);
+    // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
+    // door's controller (A9) takes one only on a panel's count above.
+    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
   }
-  const order: string[] = Object.values(LIC).map((license) => license.part);
-  const years = (host as { readonly licenseYears?: number }).licenseYears ?? 3;
-  return [...lines.values()].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part)).map((line) => (years === 3 ? line : { ...line, ...termOf(line, years) }));
+  const order: string[] = Object.values(LIC).map((license) => forTerm(license, years).part);
+  return [...lines.values()].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
 }

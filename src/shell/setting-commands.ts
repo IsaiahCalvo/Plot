@@ -19,7 +19,7 @@ const SPOTS: readonly Spot[] = [
   { id: "project-symbol-set", label: "Symbol set", icon: "block", at: "[data-pp-symbol-set]", words: "edc color line symbols project settings" },
   { id: "project-ink", label: "Symbol ink", icon: "print", at: "[data-pp-black-symbols]", words: "black color pdf print project settings" },
   { id: "project-paper", label: "Paper size", icon: "print", at: "[data-pp-paper]", words: "11x17 arch d sheet size project settings" },
-  { id: "project-licenses", label: "Verkada license term", icon: "ruler", at: "[data-project-window] [data-pc-license-years]", words: "licenses years 5 10 bill of materials bom project settings" },
+  { id: "project-licenses", label: "Verkada license term", icon: "ruler", at: "[data-project-window] [data-pc-license-years]", words: "licenses years 1 3 5 10 term bill of materials bom project settings" },
   { id: "project-rounding", label: "Cable length rounding", icon: "ruler", at: "[data-project-window] [data-pc-rounding]", words: "cable lengths round slack project settings" },
   { id: "sheet-name", label: "Sheet name", icon: "sheet", at: '[data-pp-edit="sheet-name"]', words: "drawing title page rename" },
   { id: "sheet-floor", label: "Building floor", icon: "sheet", at: '[data-pp-edit="sheet-floor"]', words: "level storey floor" },

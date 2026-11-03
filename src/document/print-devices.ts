@@ -604,10 +604,12 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const cx = tag.xIn + r;
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
   const text = bubbleWordsIn(bubbleWordsOf(document, tag.device), diameterIn, tag.sizePt);
-  const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt);
+  const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt, Boolean(text.nameOnly));
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
-  page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
-  page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+  if (!text.nameOnly) {
+    page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
+    page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+  }
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
     if (!value) return;
     page.textIn({

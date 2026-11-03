@@ -1,7 +1,7 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
-import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
+import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText } from "../cable-types.ts";
@@ -243,7 +243,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
       const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
-      entry.qty += users.length;
+      // A row that counts more than one per Device (two panel pairs on a pole) buys that many each (Camden gap 4).
+      entry.qty += users.length * partQty(part);
       entry.codes.add(typicalCode(typical));
       for (const device of users) entry.systems.add(deviceSystem(host, device));
       users.forEach((device) => entry.ids.add(device.id));
@@ -279,7 +280,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   // (L1 to L4) for their tags, but the job buys the composite, one pull a door (ClickUp rebuild S16-16).
   const pulls = new Map<string, { code: string; deviceId: string; parts: Map<string, { count: number; feet: number; measured: number }> }>();
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.composite || ownZoneLine(host, run)) continue;
+    // A cable the customer furnishes and pulls is not EDC's to buy (River Edge gap 5).
+    if (!ids.has(run.deviceId) || !run.composite || run.byOthers || ownZoneLine(host, run)) continue;
     const key = `${run.deviceId}\u0000${run.composite}`;
     const pull = pulls.get(key) ?? { code: run.composite, deviceId: run.deviceId, parts: new Map() };
     const part = pull.parts.get(run.code) ?? { count: 0, feet: 0, measured: 0 };
@@ -307,7 +309,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     codes.set(pull.code, entry);
   }
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code || run.composite || ownZoneLine(host, run)) continue;
+    if (!ids.has(run.deviceId) || !run.code || run.composite || run.byOthers || ownZoneLine(host, run)) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));

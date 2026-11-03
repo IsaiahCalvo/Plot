@@ -14,7 +14,9 @@ const ROW = pt(8.5);
 export type Block = { prims: Prim[]; h: number };
 
 export function keyLine(g: GearItem): string {
-  return [g.maker, g.description, g.partNumber].filter(Boolean).join(", ") + (g.byOthers ? " (by others)" : "");
+  const words = [g.maker, g.description, g.partNumber].filter(Boolean).join(", ");
+  // The existing rack's description already ends "(by others)"; say it once (River Edge gap 9).
+  return words + (g.byOthers && !/\(by others\)\s*$/i.test(words) ? " (by others)" : "");
 }
 
 export function keyList(entries: readonly { key: number; text: string }[], x: number, y: number, w: number): Block {

@@ -5,7 +5,7 @@ import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
 import { generatedColumn, type GeneratedColumn } from "./typical-drawing.ts";
 import { SIDE_GAP_IN, sideBySideScale, splitColumn } from "./detail-bands.ts";
-import { typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
+import { partQty, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 
 /**
  * One detail Sheet's drawing, as a list of plain items in Viewport inches:
@@ -69,7 +69,7 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
     add("Parts", true);
     for (const part of typical.parts) {
       const product = [part.maker, part.partNumber].filter(Boolean).join(", ");
-      add(`${part.key}. ${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers ? " (by others)" : ""}`);
+      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers ? " (by others)" : ""}`);
     }
   }
   const op = typical.operation;

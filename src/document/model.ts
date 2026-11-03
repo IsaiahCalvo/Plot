@@ -1,3 +1,4 @@
+import { changedCodes, sectionsWithTypicalRefs } from "./typical-numbers.ts";
 import { symbolStyleOf, type BlockSymbolStyles } from "./plan-symbols.ts";
 import { isDeviceStatus, type DeviceStatus } from "./device-status.ts";
 import { withDeviceStatus } from "./device-status-apply.ts";
@@ -22,6 +23,7 @@ import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
+import { LICENSE_YEARS, type LicenseYears } from "./set-schedules/license-years.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
@@ -488,8 +490,8 @@ export type PlotDocument = {
   readonly printPaper?: "ansiB";
   /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
   readonly cableRounding?: "upTenth" | "nearest";
-  /** The term the Verkada licenses on the Bill of Materials buy, in years (bom-licenses.ts). Missing: 3, EDC's usual. */
-  readonly licenseYears?: 5 | 10;
+  /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's 3 years. */
+  readonly licenseYears?: LicenseYears;
   /**
    * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
    * so the job is brought onto it once when it opens (old-frame.ts): its plans
@@ -557,7 +559,7 @@ export type PlotAction =
   | { readonly type: "setBlockSymbolStyle"; readonly blockId: string; readonly style: "edc" | "line" | null }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
-  | { readonly type: "setLicenseYears"; readonly years: 3 | 5 | 10 }
+  | { readonly type: "setLicenseYears"; readonly years: LicenseYears }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -2298,7 +2300,11 @@ function applyActionCore(input: {
   if (isTypicalAction(action)) {
     try {
       const changed = applyTypicalAction(document, action);
-      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+      if (Object.keys(changed).length === 0) return document;
+      // A Typical with a new code takes its live note references along (Camden gap 8).
+      const codes = changed.typicals ? changedCodes(document.typicals, changed.typicals) : new Map<string, string>();
+      const sections = codes.size ? sectionsWithTypicalRefs(document.sections, codes) : document.sections;
+      return { ...document, ...changed, ...(sections !== document.sections ? { sections } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "Plot can't make that Typical edit");
     }
@@ -2310,17 +2316,17 @@ function applyActionCore(input: {
       const { printPaper: _was, ...rest } = document;
       return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setLicenseYears": {
+      if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
+      if ((document.licenseYears ?? 3) === action.years) return document;
+      const { licenseYears: _was, ...rest } = document;
+      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
       if ((document.cableRounding ?? "up") === action.rounding) return document;
       const { cableRounding: _was, ...rest } = document;
       return { ...rest, ...(action.rounding === "up" ? {} : { cableRounding: action.rounding }), project: { ...document.project, updatedAt: nowIso(input.now) } };
-    }
-    case "setLicenseYears": {
-      if (![3, 5, 10].includes(action.years)) throw new PlotDocumentError("Verkada licenses run 3, 5 or 10 years");
-      if ((document.licenseYears ?? 3) === action.years) return document;
-      const { licenseYears: _was, ...rest } = document;
-      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
@@ -3787,7 +3793,7 @@ export function parsePlot(text: string): PlotDocument {
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
-    ...(raw.licenseYears === 5 || raw.licenseYears === 10 ? { licenseYears: raw.licenseYears } : {}),
+    ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.

@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { LICENSE_YEARS, licenseYearsOf } from "../document/set-schedules/license-years.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
@@ -68,8 +69,8 @@ export function cableSettings(document: PlotDocument): string {
  */
 export function bomSettings(document: PlotDocument): string {
   const off = canEdit() ? "" : "disabled";
-  const now = (document as { licenseYears?: number }).licenseYears ?? 3;
-  const options = [3, 5, 10].map((years) => ({ value: String(years), label: `${years} years`, on: years === now }));
+  const now = licenseYearsOf(document);
+  const options = LICENSE_YEARS.map((years) => ({ value: String(years), label: years === 1 ? "1 year" : `${years} years`, on: years === now }));
   const pick = ppKit.row("Licenses", ppKit.selectBox(`data-pc-license-years ${off}`, options, "How many years the Verkada licenses buy"));
   return `${pick}<p class="pp-note">The Verkada license lines buy this term: LIC-CAM-${now}Y-CAP, LIC-AC-${now}Y-CAP.</p>`;
 }
@@ -234,8 +235,8 @@ export function installPageCard(): void {
       const rounding = CABLE_ROUNDINGS.find((value) => value === field.value) ?? "up";
       panelAction.peek()?.({ type: "setCableRounding", rounding }, `Cable lengths round ${CABLE_ROUNDING_WORDS[rounding].toLowerCase()}`);
     } else if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-license-years")) {
-      const years = field.value === "5" ? 5 : field.value === "10" ? 10 : 3;
-      panelAction.peek()?.({ type: "setLicenseYears", years }, `Verkada licenses run ${years} years`);
+      const years = LICENSE_YEARS.find((value) => String(value) === field.value) ?? 3;
+      panelAction.peek()?.({ type: "setLicenseYears", years }, `Buy ${years}-year Verkada licenses`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
       panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
     }

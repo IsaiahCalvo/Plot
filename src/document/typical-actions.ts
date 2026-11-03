@@ -9,10 +9,10 @@ import {
   type CableSpec,
   type TypicalSlot,
 } from "./device-links.ts";
-import type { Device, Stencil } from "./device.ts";
+import { BLOCK_SYMBOL, type Block, type Device, type Stencil } from "./device.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
-import { withTypeRefs } from "./typical-numbers.ts";
+import { libraryCodeOf, withTypeRefs } from "./typical-numbers.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
 import { parseWiring } from "./typical-wiring-parse.ts";
@@ -22,6 +22,7 @@ import {
   emptyOperation,
   nextTypicalNumber,
   requireFamily,
+  partQty,
   requireTypicalNumber,
   TYPICAL_KIND_INFO,
   TypicalError,
@@ -76,12 +77,18 @@ export type TypicalAction =
   | { readonly type: "setBlockDefaultTypical"; readonly blockId: string; readonly typicalId: string | null }
   /** A new Block for a device kind the Stencil lacks (block-add.ts): name, figure, tag prefix, Category. */
   | { readonly type: "addBlock"; readonly name: string; readonly figure: string; readonly prefix?: string; readonly category?: string; readonly typicalId?: string }
+  /** Rename a Block, or give it the words its box prints on the plan (null: back to the name's). */
+  | { readonly type: "editBlock"; readonly blockId: string; readonly name?: string; readonly symbol?: string | null }
+  /** Take an unused Block out of the job's Blocks. */
+  | { readonly type: "deleteBlock"; readonly blockId: string }
+  /** Move placed Devices to another Block, keeping their tags. */
+  | { readonly type: "setDeviceBlock"; readonly deviceIds: readonly string[]; readonly blockId: string }
   | { readonly type: "setTagStyle"; readonly style: TagStyle };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
   "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
-  "addBlock",
+  "addBlock", "editBlock", "deleteBlock", "setDeviceBlock",
 ];
 
 export function isTypicalAction(action: { readonly type: string }): action is TypicalAction {
@@ -135,7 +142,11 @@ export function blankTypical(input: { id: string; kind: TypicalKind; family: str
 }
 
 function patched(typical: Typical, patch: TypicalPatch): Typical {
-  const parts = patch.parts?.map((part, index) => ({ ...part, key: index + 1, description: part.description.trim() }));
+  const parts = patch.parts?.map((part, index) => {
+    const { qty: _qty, ...row } = part;
+    // A count of one is no count: the row keeps qty only for 2 or more (Camden gap 4).
+    return { ...row, key: index + 1, description: part.description.trim(), ...(partQty(part) > 1 ? { qty: partQty(part) } : {}) };
+  });
   return {
     ...typical,
     ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
@@ -230,10 +241,14 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
     }
     case "copyLibraryTypical": {
       const copied = copyLibraryTypical({ typicals: host.typicals, cableTypes: host.cableTypes }, action.typical, action.cableTypes, action.id);
-      const added = { typicals: [...host.typicals, copied.typical], cableTypes: copied.cableTypes };
+      // Its words name library codes ("(Type C1)" on M4): each one the job holds under another code reads that code
+      // (Avon gap 10: M4's C1 pointed at the job's C1, an LE lock).
+      const libToJob = new Map(host.typicals.filter((item) => item.library && libraryCodeOf(item) !== typicalCode(item)).map((item) => [libraryCodeOf(item), typicalCode(item)] as const));
+      const typical = libToJob.size ? withTypeRefs([copied.typical], libToJob)[0]! : copied.typical;
+      const added = { typicals: [...host.typicals, typical], cableTypes: copied.cableTypes };
       if (!action.deviceIds?.length) return added;
       // The rail's library pick: copied in and set on the picked Devices, one undo step.
-      const value = { kind: "ref" as const, typicalId: copied.typical.id };
+      const value = { kind: "ref" as const, typicalId: typical.id };
       return { ...added, devices: editDevices({ ...host, ...added }, action.deviceIds, (device) => withTypicalChoice(device, value)) };
     }
     case "duplicateTypical": {
@@ -347,6 +362,33 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       }
       if (!action.typicalId) return { stencil: made.stencil };
       return { stencil: { ...made.stencil, blocks: made.stencil.blocks.map((b) => (b.id === made.block.id ? { ...b, defaultTypicalId: action.typicalId } : b)) } };
+    }
+    case "editBlock": {
+      const current = host.stencil.blocks.find((block) => block.id === action.blockId);
+      if (!current) throw new TypicalActionError("That Block is not in this job");
+      const name = action.name?.trim();
+      if (action.name !== undefined && !name) throw new TypicalActionError("Give the Block a name");
+      if (name && host.stencil.blocks.some((block) => block.id !== current.id && block.name.toLowerCase() === name.toLowerCase())) throw new TypicalActionError(`The job already has a Block named ${name}`);
+      const symbol = typeof action.symbol === "string" ? action.symbol.trim().toUpperCase() : action.symbol;
+      if (typeof symbol === "string" && !BLOCK_SYMBOL.test(symbol)) throw new TypicalActionError("A Block's symbol is 2 to 4 capital letters, like ACP");
+      const { symbol: _old, ...rest } = current;
+      const next: Block = { ...(symbol === undefined ? current : rest), ...(name ? { name } : {}), ...(typeof symbol === "string" ? { symbol } : {}) };
+      return { stencil: { ...host.stencil, blocks: host.stencil.blocks.map((block) => (block.id === current.id ? next : block)) } };
+    }
+    case "deleteBlock": {
+      const current = host.stencil.blocks.find((block) => block.id === action.blockId);
+      if (!current) throw new TypicalActionError("That Block is not in this job");
+      const users = host.devices.filter((device) => device.blockId === current.id);
+      if (users.length) throw new TypicalActionError(`${users.length === 1 ? users[0]!.name : `${users.length} Devices`} ${users.length === 1 ? "is a" : "are"} ${current.name}; move ${users.length === 1 ? "it" : "them"} to another Block first`);
+      return { stencil: { ...host.stencil, blocks: host.stencil.blocks.filter((block) => block.id !== current.id) } };
+    }
+    case "setDeviceBlock": {
+      const target = host.stencil.blocks.find((block) => block.id === action.blockId);
+      if (!target) throw new TypicalActionError("That Block is not in this job");
+      const ids = new Set(action.deviceIds);
+      if (!host.devices.some((device) => ids.has(device.id))) throw new TypicalActionError("Those Devices are gone");
+      // The tag stays: a Device moved to the right Block is the same Device on the drawings.
+      return { devices: host.devices.map((device) => (ids.has(device.id) && device.blockId !== target.id ? { ...device, blockId: target.id } : device)) };
     }
     case "setTagStyle":
       if (action.style !== "auto" && action.style !== "name" && action.style !== "bubble") throw new TypicalActionError("Pick a tag style");

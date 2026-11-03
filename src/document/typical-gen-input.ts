@@ -1,7 +1,7 @@
 import { rowWithMount } from "./typical-gen/intercom-mount.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
-import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
+import { partQty, typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
 import { withJobHeights, type JobHeights } from "./mounting-heights.ts";
 
 /**
@@ -28,7 +28,8 @@ export function typicalWiring(typical: Typical): TypicalSpec | null {
 function keyWords(part: TypicalPart): string {
   const description = part.description.trim();
   if (!description) return "";
-  return [part.maker.trim(), description, part.partNumber.trim()].filter(Boolean).join(", ");
+  const words = [part.maker.trim(), description, part.partNumber.trim()].filter(Boolean).join(", ");
+  return partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;
 }
 
 function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, typical: Typical): PartSpec[] {
@@ -62,6 +63,18 @@ function houseTail(cables: readonly Pick<CableSpec, "label">[]): string | undefi
  * power REX-P-xx-yy, which the rule used to turn into a second IC-D and REX-D.
  */
 export function labelUnderRule(label: string, rule: string, cables: readonly Pick<CableSpec, "label">[]): string {
+  const ruled = ruledLabel(label, rule, cables);
+  if (ruled === label) return label;
+  // A rule that would print two of the Typical's cables with one tag leaves this one its own label:
+  // rule IC-xx-yy on A9 turned E1's IC-D-xx-yy into a second IC-xx-yy (Somerset gap 9).
+  const clash = cables.some((cable) => {
+    const other = cable.label?.trim();
+    return !!other && other !== label && (other === ruled || ruledLabel(other, rule, cables) === ruled);
+  });
+  return clash ? label : ruled;
+}
+
+function ruledLabel(label: string, rule: string, cables: readonly Pick<CableSpec, "label">[]): string {
   const tail = tailOf(rule);
   if (!tail) return label;
   const house = houseTail(cables);

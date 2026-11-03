@@ -680,7 +680,8 @@ export function requireSize(widthIn: number, heightIn: number, label: string): {
 
 export function requireViewportDrop(sheet: Sheet, xIn: number, yIn: number, label: string): { xIn: number; yIn: number } {
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new Error(`Drop the ${label} in the Viewport`);
+    // A point written {x, y} (as `device add --from` takes) reads as no point at all: say how to write it (Camden gap 11).
+    throw new Error(`${label}: write each point as {"xIn": 5, "yIn": 3}, inches in the Viewport (not {"x", "y"})`);
   }
   const box = viewportBoxInches(sheet);
   if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {

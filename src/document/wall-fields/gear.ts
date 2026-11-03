@@ -17,7 +17,8 @@ import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { intrusionPoints } from "../systems/intrusion-points.ts";
-import { pagingHeadFor, type LandHost } from "../land-all.ts";
+import { newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
+import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
@@ -204,7 +205,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   if (nvrTag) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  // Before Land all names the closet's switch, the rack already prints the name it will give (SW-MDF), as the
+  // Patching Schedule does, so Land all never renames a SW-1 he has read on the wall layout (River Edge gap 18).
+  const modelClosets = linkClosetsOf(host as never);
+  const modelCloset = modelClosets.find((item) => item.id === closet.key);
+  const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
