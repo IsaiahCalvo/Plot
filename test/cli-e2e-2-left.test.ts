@@ -123,9 +123,10 @@ describe("a same-floor IDF's backbone", () => {
     const sheet = host.sections.flatMap((s) => s.sheets).find((s) => isRiserSheet(s))!;
     const items = riserItemsForSheet(host as never, sheet);
     // Its runs, straight lines or the pieces of a path that turns its corners on bends.
-    const lines = items.flatMap((item) => {
+    type Piece = { x1: number; y1: number; x2: number; y2: number; curve: boolean };
+    const lines = items.flatMap((item): Piece[] => {
       if (item.trace?.kind !== "backbone") return [];
-      if (item.kind === "line") return [item];
+      if (item.kind === "line") return [{ x1: item.x1, y1: item.y1, x2: item.x2, y2: item.y2, curve: false }];
       if (item.kind !== "path") return [];
       let at = { x: item.x, y: item.y };
       return item.segments.map((seg) => {
