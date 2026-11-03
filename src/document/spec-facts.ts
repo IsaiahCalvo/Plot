@@ -215,6 +215,8 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
   const gaps = new Map<SpecFact, string[]>();
   for (const device of host.devices) {
     if (device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
+    // An Existing, Remove or Future Device is not EDC's to install now: no spec row to fill (Hazlet gap 2, S22-8).
+    if (!isWork(device)) continue;
     const figure = findBlock(stencil, device.blockId)?.figure;
     if (!figure || NOT_DEVICES.has(figure)) continue;
     // An ACP or a switch prints on its panel layout or rack elevation (Sections H and G), not on a device row.

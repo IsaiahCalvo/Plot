@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
+import { DOOR_WIRELESS_C1 } from "../src/document/typical-gen/presets/door-wireless-c1.ts";
 
 /** HALO proof snags 5 and 11: a sensor preset under a clear name with its kind, and a wiring file's notes and cable kept. */
 
@@ -42,6 +43,13 @@ describe("plot command layer: ceiling sensors", () => {
     expect(shown.notes[0]).toMatch(/^1\. /);
     expect(shown.defaultCable).toBe("A1");
     expect(shown.cableLabelRule).toBe("VS-yy-zz");
+  });
+
+  it("a wiring with no cable at all (a battery wireless lock) takes no cable, not TBD (South Amboy gap 15)", async () => {
+    const spec = path.join(root, "c1.json");
+    writeFileSync(spec, JSON.stringify(DOOR_WIRELESS_C1));
+    await ok("typical", "new", JOB, "--kind", "door", "--wiring", spec);
+    expect((await ok("typical", "show", JOB, "C1")).defaultCable).toBe("--");
   });
 
   it("--note still wins over the wiring's notes", async () => {

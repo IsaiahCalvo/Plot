@@ -76,6 +76,11 @@ describe("spec facts read where the facts are", () => {
     const lone = bare.devices.at(-1)!;
     expect(specGaps(bare).find((gap) => gap.fact === "cable")?.tags).toEqual([lone.name]);
   });
+  it("asks nothing of a Device marked Existing to remain (Hazlet gap 2)", () => {
+    const bare = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-dc", xIn: 20, yIn: 20 });
+    const lone = bare.devices.at(-1)!;
+    expect(specGaps(act(bare, { type: "setDeviceStatus", deviceIds: [lone.id], status: "existing" }))).toEqual([]);
+  });
 });
 
 describe("a Verkada intercom door beside a Mercury panel", () => {
