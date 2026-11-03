@@ -4,7 +4,7 @@ import type { Device } from "../device.ts";
 import type { Point } from "../geom.ts";
 import { closetsOf, equipmentOf, type Closet } from "../links/types.ts";
 import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
-import type { Sheet } from "../sheet.ts";
+import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
 import type { SetScheduleHost } from "./table.ts";
 
@@ -94,13 +94,20 @@ function onSamePlan(host: Host, closet: Closet, sheet: Sheet): Point | null {
   if (!here || !spot || spot.sheetId === sheet.id) return null;
   const there = sheetById(host, spot.sheetId);
   const plan = there?.viewport.underlay;
-  if (!there || !plan || !sameUnderlaySource(plan.source, here.source) || plan.source.page !== here.source.page) return null;
+  // Two floors drawn from one page are two floors: only a Sheet of the same floor shares the spot.
+  if (!there || there.buildingFloor !== sheet.buildingFloor || (there.building ?? "") !== (sheet.building ?? "")) return null;
+  if (!plan || !sameUnderlaySource(plan.source, here.source) || plan.source.page !== here.source.page) return null;
   const sameScale = Math.abs(plan.placement.widthIn - here.placement.widthIn) <= here.placement.widthIn * 1e-6;
   if (!sameScale) return null;
   const shape = there.shapes.find((item) => item.id === spot.shapeId);
   if (shape?.geom.kind !== "text") return null;
   const at = { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
-  return underlayToViewport(viewportToUnderlay(at, plan.placement), here.placement);
+  const mapped = underlayToViewport(viewportToUnderlay(at, plan.placement), here.placement);
+  // The tag lands off this Sheet's frame, where the rest of the floor goes. On the frame it would show here,
+  // so a Sheet that shows the same spot without the tag is another drawing reusing the page (bughunt 17).
+  const view = viewportBoxInches(sheet);
+  const onFrame = mapped.xIn >= 0 && mapped.yIn >= 0 && mapped.xIn <= view.w && mapped.yIn <= view.h;
+  return onFrame ? null : mapped;
 }
 
 const square = (a: Point, b: Point): number => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);

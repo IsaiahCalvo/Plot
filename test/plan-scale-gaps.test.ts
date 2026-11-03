@@ -131,9 +131,9 @@ describe("one floor over two Sheets (South Amboy 6)", () => {
     await ok("sheet", "add", JOB, "--section", "B", "--name", "First Floor East", "--floor", "1");
     const sheets = (await ok("sheet", "list", JOB)).filter((s: { kind: string }) => s.kind === "plan").map((s: { sheet: string }) => s.sheet);
     const east = sheets.find((s: string) => s !== "B01" && s !== "B02")!;
-    const left = await ok("sheet", "plan", JOB, east, "--file", file, "--scale", `1/16" = 1'-0"`, "--at", "-8,0");
+    const left = await ok("sheet", "plan", JOB, east, "--file", file, "--scale", `1/16" = 1'-0"`, "--at", "-20,0");
     await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
-    expect(left.plan.box.x).toBeCloseTo(-8, 3);
+    expect(left.plan.box.x).toBeCloseTo(-20, 3);
     await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "5,5");
     await ok("device", "add", JOB, "--block", "C", "--sheet", east, "--at", "10,8");
     const issued = await ok("job", "issue", JOB);

@@ -105,7 +105,7 @@ describe("bughunt 29: bughunt 28's left list", () => {
     try {
       const rack = (name: string) => rackPrims(closetGear(doc as never, closetsOf(doc as never).find((c) => c.name.startsWith(name))!, 2), () => 5)!.prims;
       const labels = (name: string) => rack(name).filter((p) => p.t === "text" && String(p.tag).startsWith("itemLabel:sw")).map((p) => (p as { s: string }).s);
-      expect(labels("MDF")).toEqual(["SW-MDF, PoE Switch, 48P (by others)"]);
+      expect(labels("MDF")).toEqual(["SW-MDF, PoE Switch, 24P (by others)"]);
       expect(labels("Guard Booth")).toEqual(["SW-Guard Booth (by others)"]);
       expect(rack("Guard Booth").filter((p) => p.tag === "leader")).toEqual([]);
     } finally {
