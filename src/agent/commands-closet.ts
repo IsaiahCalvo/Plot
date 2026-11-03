@@ -1,7 +1,8 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
-import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
+import { deviceHome, isHeadEnd, type HomeHost } from "../document/closet-homes.ts";
+import { NO_CLOSET, type Device } from "../document/device.ts";
 import { isClosetKind, type Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
@@ -189,7 +190,18 @@ export const CLOSET_COMMANDS: Command[] = [
 export function homeClosetActions(document: PlotDocument, deviceIds: readonly string[], args: Args): PlotAction[] {
   const want = flag(args, "closet");
   if (want === undefined) return [];
-  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", or none');
-  const closetId = /^none$/i.test(want) ? null : findClosetRef(document, want).id;
+  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", none or nearest');
+  // none: a head end (a panel) hangs in no closet, in its own room, its cables still home to the nearest
+  // (River Edge gap 6); a field Device hangs in none already, so none gives it Plot's pick again, as nearest does.
+  if (/^none$/i.test(want)) {
+    const devices = deviceIds.flatMap((id) => document.devices.filter((device) => device.id === id));
+    const heads = devices.filter((device) => isHeadEnd(document, device));
+    const field = devices.filter((device) => !heads.includes(device));
+    return [
+      ...(heads.length > 0 ? [{ type: "setHomeCloset" as const, deviceIds: heads.map((device) => device.id), closetId: NO_CLOSET }] : []),
+      ...(field.length > 0 ? [{ type: "setHomeCloset" as const, deviceIds: field.map((device) => device.id), closetId: null }] : []),
+    ];
+  }
+  const closetId = /^(nearest|auto)$/i.test(want) ? null : findClosetRef(document, want).id;
   return [{ type: "setHomeCloset", deviceIds: [...deviceIds], closetId }];
 }

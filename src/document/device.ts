@@ -141,6 +141,12 @@ export type DevicePatch = {
   readonly mac: string;
 };
 
+/**
+ * `homeClosetId` for a head end he hangs outside every closet (`device set --closet none`): an existing ACP
+ * in the lobby (River Edge gap 6). It leaves the closets' wall layouts; its cables still run to the nearest closet.
+ */
+export const NO_CLOSET = "none";
+
 export type Device = {
   readonly id: string;
   readonly blockId: string;
@@ -173,7 +179,10 @@ export type Device = {
    * heading, and the radio it is aimed at (range.ts). Absent follows the Typical.
    */
   readonly range?: DeviceRange;
-  /** The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts). */
+  /**
+   * The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts).
+   * NO_CLOSET on a head end: it hangs in its own room, in no closet, and its cables still home to the nearest.
+   */
   readonly homeClosetId?: string;
   /**
    * Where he dragged this Device's tag: its center, in paper inches from the

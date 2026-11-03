@@ -1,6 +1,6 @@
 import { floorsApart, floorText } from "../floor-label.ts";
 import { isRemoved, isWork } from "../device-status.ts";
-import { deviceField, findBlock, isIpDevice, type Device, type Stencil } from "../device.ts";
+import { deviceField, findBlock, isIpDevice, NO_CLOSET, type Device, type Stencil } from "../device.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
 import type { Typical } from "../typicals.ts";
@@ -160,6 +160,8 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
     const inBuilding = (c: (typeof model)[number]) => (c.building ?? "").trim().toLowerCase() === building;
     const matches = room ? model.filter((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room) : [];
     const named = matches.find(inBuilding) ?? (model.some(inBuilding) ? undefined : matches[0]);
+    // Hung outside every closet (an ACP in the lobby): no closet wall shows it (River Edge gap 6).
+    if (device.homeClosetId === NO_CLOSET) continue;
     const home = device.homeClosetId ? byId(device.homeClosetId) : undefined;
     (home ?? byId(named?.id) ?? byId(homeOfDevice(host, device)?.closet.id))?.headEnds.push(device);
   }

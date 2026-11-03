@@ -3,7 +3,7 @@ import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
-import type { Device } from "../document/device.ts";
+import { NO_CLOSET, type Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber, isAuthoredSheetKind, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
@@ -128,10 +128,12 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
     }));
 }
 
-function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason } {
+function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason; hangs?: string } {
   if (!(document.closets ?? []).length) return {};
   const home = deviceHome(document as unknown as HomeHost, device);
-  return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason } : {};
+  // --closet none: it hangs in its own room; its cables still run to the nearest closet (River Edge gap 6).
+  const hangs = device.homeClosetId === NO_CLOSET ? { hangs: "in no closet (--closet none)" } : {};
+  return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason, ...hangs } : hangs;
 }
 
 /** A wiring spec read back as the terminal editor shows it: parts with terminals, cables with landings. */

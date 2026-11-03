@@ -1,3 +1,4 @@
+import { NO_CLOSET } from "./device.ts";
 import {
   ClosetError,
   cleanText,
@@ -86,7 +87,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
       const known = new Set(host.devices.map((device) => device.id));
       const ids = [...new Set(action.deviceIds.filter((id) => known.has(id)))];
       if (ids.length === 0) throw new ClosetError("Those Devices are gone");
-      if (action.closetId) requireCloset(plan, action.closetId);
+      if (action.closetId && action.closetId !== NO_CLOSET) requireCloset(plan, action.closetId);
       return { ...action, deviceIds: ids };
     }
     default:

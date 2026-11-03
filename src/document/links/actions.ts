@@ -1,6 +1,6 @@
 import { FLOOR_HINT, isBuildingFloor } from "../floor-label.ts";
 import { PATCH_SLOT } from "./types.ts";
-import type { Device } from "../device.ts";
+import { NO_CLOSET, type Device } from "../device.ts";
 import {
   closetsOf,
   endEquipmentId,
@@ -211,7 +211,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
         return rest;
       });
     case "setHomeCloset": {
-      if (action.closetId) need(closets, action.closetId, "closet");
+      if (action.closetId && action.closetId !== NO_CLOSET) need(closets, action.closetId, "closet");
       const ids = new Set(action.deviceIds);
       const devices = host.devices.map((device) => {
         if (!ids.has(device.id)) return device;
