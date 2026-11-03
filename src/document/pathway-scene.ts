@@ -129,7 +129,7 @@ function sideLabel(points: readonly Point[], text: string, gapIn: number): Pathw
  * A home run that ends on the panel in the closet stops at the panel's
  * glyph: the arrow touches it and TO IDF-1 sits beside the shaft, never under it.
  */
-function homeRunDrawing(pathway: Pathway, clearIn: number): Omit<PathwayDrawing, "id"> {
+function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly GlyphBox[] = []): Omit<PathwayDrawing, "id"> {
   const pts = pathway.points;
   const end = pts[pts.length - 1]!;
   const prev = pts[pts.length - 2]!;
@@ -145,8 +145,34 @@ function homeRunDrawing(pathway: Pathway, clearIn: number): Omit<PathwayDrawing,
   // Beside the shaft at the arrow's base, not past the tip: past the tip is
   // the panel and its tag bubble, and the words landed on both.
   const side = n.y < 0 || (n.y === 0 && n.x < 0) ? n : { x: -n.x, y: -n.y };
-  const labels = to ? [labelOut(`TO ${to.toUpperCase()}`, at(base, u, -0.04), side, ARROW_HALF_IN + 0.04, CLOSET_PT, true)] : [];
+  const labels = to ? [closetLabel(`TO ${to.toUpperCase()}`, base, u, side, distance(prev, base), glyphs)] : [];
   return { strokes: [{ points: line, weightIn: HOME_RUN_IN, dash: [] }], fills: [head], labels };
+}
+
+/**
+ * TO ROOM 120 beside the shaft, clear of every Device glyph: the panel the run
+ * ends near printed on its words when the end stopped just short of it
+ * (Manchester 13). The usual side first, then the other, then further back
+ * along the shaft; when nothing is clear, the usual spot.
+ */
+function closetLabel(text: string, base: Point, u: Unit, side: Unit, room: number, glyphs: readonly GlyphBox[]): PathwayLabel {
+  const other = { x: -side.x, y: -side.y };
+  const hits = (label: PathwayLabel): boolean => {
+    const w = boldWidthIn(label.text, label.sizePt);
+    const h = capIn(label.sizePt);
+    const pad = 0.02;
+    return glyphs.some(
+      (g) => label.xIn < g.xIn + g.widthIn / 2 + pad && label.xIn + w > g.xIn - g.widthIn / 2 - pad && label.yIn - h < g.yIn + g.heightIn / 2 + pad && label.yIn > g.yIn - g.heightIn / 2 - pad,
+    );
+  };
+  const make = (back: number, way: Unit) => labelOut(text, at(base, u, -back), way, ARROW_HALF_IN + 0.04, CLOSET_PT, true);
+  for (const back of [0.04, 0.12, 0.24, 0.4].filter((d, i) => i === 0 || d < room)) {
+    for (const way of [side, other]) {
+      const label = make(back, way);
+      if (!hits(label)) return label;
+    }
+  }
+  return make(0.04, side);
 }
 
 function jHookDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawing, "id"> {
@@ -192,7 +218,7 @@ export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
 export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false): PathwayDrawing {
   const body =
     pathway.kind === "homeRun"
-      ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs))
+      ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), glyphs)
       : pathway.kind === "jHooks"
         ? jHookDrawing(pathway, scale)
         : pathway.kind === "tray"

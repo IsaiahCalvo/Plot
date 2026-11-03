@@ -1,3 +1,4 @@
+import { isExistingCable } from "./cable-types.ts";
 import { tagChangeText, tagsChangedSinceIssue, type TagChange } from "./cable-tag-changes.ts";
 import { missingAttachments } from "./print-attachments.ts";
 import type { FrontMatter } from "./front-matter.ts";
@@ -306,6 +307,8 @@ function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[
   for (const run of cableRunsOf(host)) {
     const sheetId = sheetOf.get(run.deviceId);
     if (run.length || !run.tag || !sheetId || !sheets.some((sheet) => sheet.id === sheetId)) continue;
+    // Cable already in the walls (a Cable Type marked existing) is bought and pulled by no one: no length to ask for (Watchung gap 11).
+    if (isExistingCable(host.cableTypes.find((type) => type.code === run.code))) continue;
     const entry = bySheet.get(sheetId) ?? { tags: [], closets: new Set<string>(), deviceId: run.deviceId };
     entry.tags.push(run.tag);
     if (run.closet) entry.closets.add(run.closet);

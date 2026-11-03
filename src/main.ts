@@ -56,6 +56,7 @@ import {
   currentDocument,
   showStatus,
   historyStep,
+  setPlainScale,
   saveState,
   selection,
   selectItems as selectItemsSlot,
@@ -3207,6 +3208,21 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
     setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
+  }
+  render();
+}
+
+/** A plan Sheet with no floor plan takes a standard scale from the scale menu (Camden gap 12). */
+async function setPlainDrawingScale(label: string | null): Promise<void> {
+  if (!state.document || !state.selectedSheetId) return;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setDrawingScale", sheetId: state.selectedSheetId, label } });
+    render();
+    await persistOpen("Saved Drawing Scale");
+    const number = drawingNumber(state.selectedSheetId);
+    setStatus(label ? `Drawing Scale ${label} on ${number}` : `${number} has no Drawing Scale now`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
@@ -6757,6 +6773,7 @@ function provideSlots(): void {
     render();
   });
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
+  setPlainScale.provide((label) => void setPlainDrawingScale(label));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();
   installMenuCommands({

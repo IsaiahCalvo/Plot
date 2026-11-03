@@ -12,6 +12,8 @@ import { typicalCode } from "../document/typicals.ts";
 import { libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
+import { readSurveyPages, surveyRows } from "./survey-import.ts";
+import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { statusFromWords } from "../document/device-status.ts";
@@ -129,6 +131,22 @@ export const DEVICE_COMMANDS: Command[] = [
         }
       });
       return write(ctx, args, () => rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+    },
+  },
+  {
+    name: "device import",
+    usage: 'plot device import <job> --survey points.json --sheet B01 [--page 1] [--map "NDEB=CR:C3,GWE=GWE:M10"] [--dry-run]',
+    summary:
+      "Place Survey's points as Devices, one undo step (South Amboy gap 10). The file is Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. Survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block and each point it skipped, with why.",
+    run: (ctx, args) => {
+      const file = need(args, "survey", "Survey's survey-points file, like /full/path/layout.points.json");
+      const pages = readSurveyPages(file);
+      const plan = surveyRows(openJob(ctx.root, arg(args, 0, "the job")).document, args, pages);
+      if (plan.rows.length === 0) throw new Error(`No Survey point to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
+      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "sheet", "page", "map"].includes(name))) };
+      const rows = plan.rows.map((row) => ({ positional: base.positional, flags: new Map([...base.flags, ...Object.entries(row).map(([k, v]) => [k, [v]] as [string, string[]])]) }));
+      const result = write(ctx, args, () => rows.flatMap((row) => addOneSteps(ctx.root, row)), `Place ${rows.length} Survey point${rows.length === 1 ? "" : "s"}`);
+      return { ...result, placed: plan.blocks, skipped: plan.skipped };
     },
   },
   {

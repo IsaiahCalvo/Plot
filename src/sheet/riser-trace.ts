@@ -28,6 +28,7 @@ import { commitTextEditor, isEditingText, openTextEditor } from "./text-edit.ts"
 import { riserAlignMoves, type LabelMove } from "./riser-align.ts";
 import type { AlignTo } from "../document/edit-arrange.ts";
 import { bindDiagramPage } from "./diagram-page.ts";
+import { writeSheetCss } from "./write-sheet-css.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
@@ -147,14 +148,14 @@ function paintMember(): void {
     }
   }
   if (!member) {
-    memberSheet.replaceSync("");
+    writeSheetCss(memberSheet, "");
     return;
   }
   const key = `[data-riser-group="${CSS.escape(member.key)}"]`;
   const label = `${key}[data-riser-label]`;
   const rest = member.part === "label" ? `${key}:not([data-riser-label])` : label;
   const own = member.part === "label" ? label : `${key}:not([data-riser-label])`;
-  memberSheet.replaceSync([
+  writeSheetCss(memberSheet, [
     // The rest of the group: faint, the group still picked behind the part.
     `.riser-sheet :is(line, path, ellipse):not(.rs-hit-line)${rest} { stroke: var(--accent-mid) !important; stroke-width: 1px !important; }`,
     `.riser-sheet text${rest} { fill: var(--accent-mid) !important; }`,

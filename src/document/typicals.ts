@@ -81,6 +81,11 @@ export type TypicalPart = {
    * Missing is one. The key prints "(2) ..." and the Bill of Materials buys that many per Device.
    */
   readonly qty?: number;
+  /**
+   * Already on site and kept (River Edge 4: A11's existing maglock, REX and glass-break release): the
+   * key prints it "(existing)", the elevation still shows it, and the Bill of Materials buys none.
+   */
+  readonly existing?: boolean;
 };
 
 /** A part row's count per Device: a whole number of 2 or more, else one. */

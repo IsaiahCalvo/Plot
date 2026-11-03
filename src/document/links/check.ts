@@ -238,7 +238,12 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     // One Device's cables share its tag whatever their codes (PA-01-01 on the head end's A1 and U3).
     if (same.every((run) => run.a.kind === "device" && same[0]!.a.kind === "device" && run.a.deviceId === same[0]!.a.deviceId)) continue;
     // A paging zone's speakers ride one 70 V line, labeled for the zone (ZN-01-01) on purpose.
-    const zoneLine = (run: CableRun): boolean => run.cableTypeId === same[0]!.cableTypeId && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined) && deviceTypical(host, devices.get((run.a as { deviceId: string }).deviceId)!)?.kind === "av";
+    // A replacement speaker on the zone's existing wire (a Cable Type marked existing) rides that line too (Watchung gap 11).
+    const reused = (run: CableRun): boolean => !!run.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId));
+    const pulled = same.find((run) => !reused(run));
+    const zoneLine = (run: CableRun): boolean =>
+      (reused(run) || (run.cableTypeId === pulled?.cableTypeId && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined))) &&
+      run.a.kind === "device" && deviceTypical(host, devices.get(run.a.deviceId)!)?.kind === "av";
     if (same.every(zoneLine)) continue;
     const first = same[0]!;
     out.push(finding("Tag", `ctag:${first.id}`, `${countWord(same.length)} cables share tag ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));

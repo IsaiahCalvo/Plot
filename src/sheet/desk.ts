@@ -1138,6 +1138,8 @@ export function bindDesk(input: {
       if (desk.isConnected) refreshUnderlayDetail(desk, live.sheet.viewport.underlay);
     }, SHARPEN_MS);
   };
+  // A plan just drawn sharpens as a resting zoom does, so the first look at fit zoom keeps its thin lines.
+  desk.addEventListener("plot-underlay-drawn", sharpenSoon);
   const zoomVars = (next: { desk?: number; plan?: number }): void => {
     const same =
       (next.desk === undefined || desk.style.getPropertyValue("--desk-zoom") === String(next.desk)) &&

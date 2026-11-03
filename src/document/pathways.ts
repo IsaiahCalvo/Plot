@@ -1,6 +1,6 @@
 import { distance, projectOnSegment, type Point } from "./geom.ts";
 import { LAYER_PATHWAYS } from "./layers.ts";
-import { pageScaleOf } from "./scale.ts";
+import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -276,7 +276,8 @@ export function devicesNearRoute(points: readonly Point[], devices: readonly Pla
 /** The plan's scale, paper inches per real inch, or null when it has none. */
 export function planScaleOf(sheet: Pick<Sheet, "viewport">): number | null {
   const underlay = sheet.viewport.underlay;
-  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  // A Sheet with no floor plan can still carry a typed Drawing Scale (a site with only a pole on it, Camden gap 12).
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : scaleOfLabel(sheet.viewport.drawingScale);
 }
 
 export type DeviceRun = {

@@ -70,6 +70,7 @@ import {
   applyCalibrationToUnderlay,
   modernScaleLabel,
   sameUnderlaySource,
+  scaleOfLabel,
   type CalibrateDrawingScaleInput,
 } from "./scale.ts";
 import {
@@ -622,6 +623,11 @@ export type PlotAction =
   /** Canvas points (6.29 pt on 11x17 is 13.72): text-size.ts. */
   | { readonly type: "setTextSize"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly sizePt: number }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
+  /**
+   * A plan Sheet with no floor plan under it (a small site job with only a pole on it): its Drawing Scale
+   * typed as words, "1\" = 20'-0\"" as printed on 11x17; null clears it (Camden gap 12).
+   */
+  | { readonly type: "setDrawingScale"; readonly sheetId: string; readonly label: string | null }
   /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
@@ -2130,9 +2136,11 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
 const DRAWING_ONLY = new Set(["line", "arrow", "polyline", "rectangle", "circle", "arc", "pen", "curve", "cloud", "callout", "image"]);
 
 /**
- * True when the two section lists differ only in drawing-only Shapes. Moving
- * a line laid every schedule in the set out again, 80 ms of the 250 ms Move
- * took to show (2026-10-22).
+ * True when the two section lists differ only in drawing-only Shapes or a
+ * Sheet's Notes, which no schedule reads. Moving a line laid every schedule in
+ * the set out again, 80 ms of the 250 ms Move took to show (2026-10-22); the
+ * Notes settling into their corner did it twice on every return to a plan
+ * Sheet, 290 ms on Hillsdale (gap S35).
  */
 function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["sections"]): boolean {
   if (a.length !== b.length) return false;
@@ -2143,7 +2151,7 @@ function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["s
     return sa.sheets.every((ha, j) => {
       const hb = sb.sheets[j]!;
       if (ha === hb) return true;
-      if (!sameExcept(ha, hb, "shapes")) return false;
+      if (!sameExcept(ha, hb, "shapes", "notes")) return false;
       const was = new Map(ha.shapes.map((shape) => [shape.id, shape]));
       const now = new Map(hb.shapes.map((shape) => [shape.id, shape]));
       const inert = (shape: Shape | undefined): boolean => !shape || DRAWING_ONLY.has(shape.geom.kind);
@@ -2154,10 +2162,10 @@ function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["s
   });
 }
 
-/** Every own field but `skip` is the same object. */
-function sameExcept<T extends object>(a: T, b: T, skip: keyof T): boolean {
+/** Every own field but the skipped ones is the same object. */
+function sameExcept<T extends object>(a: T, b: T, ...skip: (keyof T)[]): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  keys.delete(skip as string);
+  for (const key of skip) keys.delete(key as string);
   for (const key of keys) if ((a as Record<string, unknown>)[key] !== (b as Record<string, unknown>)[key]) return false;
   return true;
 }
@@ -2673,6 +2681,14 @@ function applyActionCore(input: {
         throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't pull anything inside");
       }
       return { ...pulled, project: { ...pulled.project, updatedAt: nowIso(input.now) } };
+    }
+    case "setDrawingScale": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.viewport.underlay) throw new PlotDocumentError("This Sheet has a floor plan: set its Drawing Scale off two points on it");
+      const label = action.label === null ? null : modernScaleLabel(action.label.trim());
+      if (label !== null && !(scaleOfLabel(label) ?? 0)) throw new PlotDocumentError(`"${action.label}" is not a Drawing Scale, like 1" = 20'-0"`);
+      if (label === current.viewport.drawingScale) return document;
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, drawingScale: label } }, input.now);
     }
     case "calibrateDrawingScale": {
       const { type: _type, sheetId, ...calibration } = action;

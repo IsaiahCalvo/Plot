@@ -323,7 +323,7 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   };
   const w = r2(BUBBLE_STROKE_IN * unit);
   const svg =
-    `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">` +
+    `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" style="--ring-w:${w}px" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
     (text.nameOnly ? "" : `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>`) +
     word(text.name, layout.name, "tb-name") +

@@ -20,6 +20,7 @@ import { markOpened } from "./page-opened.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { selection } from "../shell/contracts.ts";
 import { pickDevices, pickedDeviceIds } from "../shell/show-on.ts";
+import { writeSheetCss } from "./write-sheet-css.ts";
 
 /**
  * Boxes on the wall layouts Plot draws, moved the way Visio moves a shape
@@ -208,7 +209,8 @@ function setPicks(keys: readonly string[]): void {
     }
   }
   const list = picks.map((key) => `.wall-field-sheet .ds-box-hit[data-wall-box="${CSS.escape(key)}"]:not(.is-dragging)`).join(", ");
-  pickSheet.replaceSync(list ? `:is(${list}) { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+  const css = list ? `:is(${list}) { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "";
+  writeSheetCss(pickSheet, css);
 }
 
 /** The first box picked on the open G Sheet, if any. */

@@ -149,7 +149,19 @@ function snapHtml(): string {
     </span>`;
 }
 
-export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean } = {}): string {
+/**
+ * A plan Sheet with no floor plan (a lot with one pole on it) picks its Drawing Scale from the standard list,
+ * as printed on 11x17 like every typed scale, instead of calibrating on a blank picture (Camden gap 12).
+ */
+const PLAIN_SCALES = [`1/16" = 1'-0"`, `1/8" = 1'-0"`, `1" = 10'-0"`, `1" = 20'-0"`, `1" = 30'-0"`, `1" = 40'-0"`, `1" = 50'-0"`, `1" = 100'-0"`];
+
+function plainScaleHtml(current: string | null): string {
+  const rows = PLAIN_SCALES.map((label) => `<button type="button" class="menu-item is-check" role="menuitemcheckbox" data-plain-scale="${escapeHtml(label)}" aria-checked="${current === label}">${icon("check", 14)}<span>${escapeHtml(label)}</span></button>`).join("");
+  const clear = current ? `<button type="button" class="menu-item" role="menuitem" data-plain-scale=""><span>No scale</span></button>` : "";
+  return `<p class="menu-note">No floor plan: pick the scale it prints at.</p>${rows}${clear}`;
+}
+
+export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } } = {}): string {
   const open = chromeState().flyout === "zoom";
   const rows = ZOOM_CHOICES.map((choice) => {
     const key = typeof choice === "string" ? CHOICE_KEY[choice] : undefined;
@@ -175,12 +187,13 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <div class="menu-rule"></div>
         <p class="menu-group">${slot("scale-menu", `Drawing Scale · ${escapeHtml(scale)}`)}</p>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>
+        ${input.plainScale && !input.hasUnderlay ? plainScaleHtml(input.plainScale.current) : ""}
       </div>
     </span>`;
 }
 
 /** The whole strip, at the foot of the properties panel. */
-export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean }): string {
+export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } }): string {
   return `
     <div class="bottom-strip" data-bottom-strip>
       ${slot("history", historyHtml())}

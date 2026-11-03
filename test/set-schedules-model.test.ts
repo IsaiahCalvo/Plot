@@ -54,9 +54,11 @@ describe("cable runs take their length and route from the drawn Pathways", () =>
     expect(column(document, "cable", "Length", (row) => row[0] === "CR-D-01-01")).not.toBe(before);
   });
 
-  it("adds up the measured feet per cable code on the bill of materials", () => {
-    const where = column(wired(), "bom", "Where", (row) => row[0] === "L4");
-    expect(where).toMatch(/^\d+ runs, ((\d+ measured: )?[\d,]+ ft|[\d,]+ ft; order \d+ box(es)? of 1000 ft)$/);
+  it("adds up the measured feet per cable code on the bill of materials, a composite as one line (S16-16)", () => {
+    const where = column(wired(), "bom", "Where", (row) => row[0] === "L");
+    expect(where).toMatch(/^\d+ runs?, ((\d+ measured: )?[\d,]+ ft|[\d,]+ ft; order \d+ reels? of (1000|500) ft( and 1 of 500 ft)?)$/);
+    expect(column(wired(), "bom", "Item", (row) => row[0] === "L")).toBe("L");
+    expect(() => column(wired(), "bom", "Item", (row) => row[0] === "L4")).toThrow();
   });
 });
 

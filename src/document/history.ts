@@ -390,6 +390,7 @@ const LABELS: Record<string, string | null> = {
   setTextBackground: "Change text background",
   setTextSize: "Change text size",
   calibrateDrawingScale: "Set Drawing Scale",
+  setDrawingScale: "Set Drawing Scale",
 
   // Title block.
   editTitleBlockField: "Edit the title block",
