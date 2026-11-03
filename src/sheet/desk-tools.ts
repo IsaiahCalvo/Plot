@@ -45,6 +45,7 @@ import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from
 import type { DevicePin } from "../document/device.ts";
 import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hit.ts";
 import { gripIndex, type HandleId } from "./handles.ts";
+import { groupStretch } from "./group-stretch.ts";
 import { pressCount } from "./press-count.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
@@ -1286,7 +1287,7 @@ type EditDrag =
     }
   | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
   /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
-  | { kind: "groupScale"; anchor: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number }
+  | { kind: "groupScale"; anchor: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; handle: HandleId }
   | { kind: "groupRotate"; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; last: number; key: string }
   | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
@@ -1298,7 +1299,7 @@ type EditDrag =
  * release reports `normal`, which is spec 8's granularity rule and item 30.
  */
 export type PickTransform =
-  | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint }
+  | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint; readonly ratioY?: number }
   | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint; readonly turnDevices?: boolean };
 
 export function bindShapeEditing(input: {
@@ -1648,12 +1649,16 @@ export function bindShapeEditing(input: {
       drag.moved = true;
       const at = { x: point.xIn * PX_PER_IN + 22 / screenScale(), y: point.yIn * PX_PER_IN - 22 / screenScale() };
       if (drag.kind === "groupScale") {
-        const ax = drag.corner.xIn - drag.anchor.xIn;
-        const ay = drag.corner.yIn - drag.anchor.yIn;
-        const along = ((point.xIn - drag.anchor.xIn) * ax + (point.yIn - drag.anchor.yIn) * ay) / Math.max(ax * ax + ay * ay, 1e-9);
-        drag.last = Math.max(0.02, along);
-        input.onTransformPick?.({ verb: "scale", ratio: drag.last, origin: drag.anchor }, "skip");
-        paintGuides([], pillSvg(at, `${Math.round(drag.last * 100)}%`, 0, screenScale()));
+        // Survey's pick box (useSVGInteraction group resize): a corner stretches both ways freely, Shift keeps
+        // the proportions and follows the bigger move; a side grip stretches one way only.
+        // The grip moves by the pointer's travel, so a press a pixel off the corner doesn't nudge the other way.
+        const grab = { xIn: drag.corner.xIn + point.xIn - drag.press.xIn, yIn: drag.corner.yIn + point.yIn - drag.press.yIn };
+        const { sx, sy } = groupStretch(drag.handle, drag.anchor, drag.corner, grab, event.shiftKey);
+        drag.last = sx;
+        drag.lastY = sy;
+        input.onTransformPick?.({ verb: "scale", ratio: sx, origin: drag.anchor, ...(Math.abs(sy - sx) > 1e-9 ? { ratioY: sy } : {}) }, "skip");
+        const words = Math.abs(sy - sx) > 1e-9 ? `${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%` : `${Math.round(sx * 100)}%`;
+        paintGuides([], pillSvg(at, words, 0, screenScale()));
       } else {
         // A Device keeps whole degrees (device.ts normalRotation), so the swing round the pin does too.
         const t = turnOf(drag, point, event.shiftKey);
@@ -1874,11 +1879,13 @@ export function bindShapeEditing(input: {
     }
     if (state.kind === "groupScale" || state.kind === "groupRotate") {
       paintGuides([]);
-      if (state.moved && Math.abs(state.kind === "groupScale" ? state.last - 1 : state.last) > 1e-9) {
+      if (state.moved && (state.kind === "groupScale" ? Math.abs(state.last - 1) > 1e-9 || Math.abs(state.lastY - 1) > 1e-9 : Math.abs(state.last) > 1e-9)) {
         // The turn leaves the pin on its spot on the paper; the box round the pick changes.
         if (state.kind === "groupRotate") holdPinAt(state.key, state.center);
         input.onTransformPick?.(
-          state.kind === "groupScale" ? { verb: "scale", ratio: state.last, origin: state.anchor } : { verb: "rotate", deg: state.last, center: state.center, turnDevices: true },
+          state.kind === "groupScale"
+            ? { verb: "scale", ratio: state.last, origin: state.anchor, ...(Math.abs(state.lastY - state.last) > 1e-9 ? { ratioY: state.lastY } : {}) }
+            : { verb: "rotate", deg: state.last, center: state.center, turnDevices: true },
           "normal",
         );
       } else if (state.moved) {
@@ -2041,7 +2048,7 @@ export function bindShapeEditing(input: {
           if (Math.hypot(anchor.xIn - corner.xIn, anchor.yIn - corner.yIn) < 1e-6) {
             anchor = resizeAnchorFor({ handle: which, box });
           }
-          drag = { kind: "groupScale", anchor, corner, press: point, moved: false, last: 1 };
+          drag = { kind: "groupScale", anchor, corner, press: point, moved: false, last: 1, lastY: 1, handle: which as HandleId };
         }
         pointerId = event.pointerId;
         if (drag.kind !== "pin") input.onEditStart?.();

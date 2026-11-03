@@ -1,6 +1,6 @@
 import { dropDeviceOn, normalRotation, type Device, type Stencil } from "./device.ts";
 import type { Point } from "./geom.ts";
-import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, translateShape, type Shape } from "./shapes.ts";
+import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, stretchShapeAbout, translateShape, type Shape } from "./shapes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { newShapeId, type EditPicks } from "./edit-shared.ts";
 import { carryPathwaysOn, copyPathwaysOn } from "./pathway-actions.ts";
@@ -36,9 +36,17 @@ export function rotation(deg: number, center: Point, turnDevices = false): Place
   return { shape: (shape) => rotateShapeAbout(shape, deg, center), point: turn, ...(turnDevices ? { turn: deg } : {}) };
 }
 
-export function scaling(ratio: number, origin: Point): Placement {
+/** `ratioY`: a different factor down the page, a free stretch (the pick box's side grips, or a corner without Shift). */
+export function scaling(ratio: number, origin: Point, ratioY?: number): Placement {
   if (!(ratio > 0) || !Number.isFinite(ratio)) {
     throw new Error("Type a scale factor above 0");
+  }
+  if (ratioY !== undefined && Math.abs(ratioY - ratio) > 1e-9) {
+    if (!(ratioY > 0) || !Number.isFinite(ratioY)) throw new Error("Type a scale factor above 0");
+    return {
+      shape: (shape) => stretchShapeAbout(shape, ratio, ratioY, origin),
+      point: (p) => ({ xIn: origin.xIn + (p.xIn - origin.xIn) * ratio, yIn: origin.yIn + (p.yIn - origin.yIn) * ratioY }),
+    };
   }
   return {
     shape: (shape) => scaleShapeAbout(shape, ratio, origin),

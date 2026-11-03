@@ -39,7 +39,8 @@ export type EditVerb =
   | { readonly verb: "stretch"; readonly items: readonly PickItem[]; readonly window: readonly Point[] | null; readonly whole: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly copy?: boolean }
   /** `turnDevices`: the rotate handle (Visio) turns each Device's symbol too; typed ROTATE (AutoCAD) leaves it. */
   | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly center: Point; readonly copy?: boolean; readonly turnDevices?: boolean }
-  | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean }
+  /** `ratioY`: a free stretch, another factor down the page (Survey's pick box). */
+  | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean; readonly ratioY?: number }
   | { readonly verb: "mirror"; readonly items: readonly PickItem[]; readonly a: Point; readonly b: Point; readonly copy: boolean }
   | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
   | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly center: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
@@ -133,7 +134,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "rotate":
       return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
     case "scale":
-      return outcome(edit.copy ? copies([scaling(edit.ratio, edit.origin)]) : transformPicks({ ...base, placement: scaling(edit.ratio, edit.origin) }));
+      return outcome(edit.copy ? copies([scaling(edit.ratio, edit.origin, edit.ratioY)]) : transformPicks({ ...base, placement: scaling(edit.ratio, edit.origin, edit.ratioY) }));
     case "mirror":
       return outcome(edit.copy ? copies([reflection(edit.a, edit.b)]) : transformPicks({ ...base, placement: reflection(edit.a, edit.b) }));
     case "array":

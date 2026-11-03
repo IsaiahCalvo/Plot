@@ -977,6 +977,27 @@ export function scaleShapeAbout(shape: Shape, ratio: number, origin: Point): Sha
   return { ...shape, geom };
 }
 
+/**
+ * Stretch about `origin`, `sx` across and `sy` down, as Survey's pick box
+ * stretches each mark it holds (useSVGInteraction group resize). A circle
+ * stays round and takes the mean of the two, as Survey's round counters do.
+ */
+export function stretchShapeAbout(shape: Shape, sx: number, sy: number, origin: Point): Shape {
+  requireFinite(sx, "Scale");
+  requireFinite(sy, "Scale");
+  requirePoint(origin, "Scale");
+  if (sx < MIN_SEGMENT_IN || sy < MIN_SEGMENT_IN) {
+    throw new Error("Scale needs a size");
+  }
+  const mean = Math.sqrt(sx * sy);
+  const geom = mapGeom(
+    shape.geom,
+    (point) => ({ xIn: origin.xIn + (point.xIn - origin.xIn) * sx, yIn: origin.yIn + (point.yIn - origin.yIn) * sy }),
+    (length) => length * mean,
+  );
+  return { ...shape, geom };
+}
+
 function reflectPoint(point: Point, a: Point, b: Point): Point {
   const dx = b.xIn - a.xIn;
   const dy = b.yIn - a.yIn;

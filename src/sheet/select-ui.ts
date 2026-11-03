@@ -196,11 +196,10 @@ function renderSelectionBoxHtml(input: {
     const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
     return !shape || isLayerLocked(input.sheet.layerStates, shape.layerId);
   });
-  // A multi-pick scales as a whole (uniform, AutoCAD's SCALE), so it keeps
-  // the corners, the rotate handle and the pin, and no edge pills.
-  const handles = boxHandles({ box, zoom, pin: pinFor(key, box) }).filter(
-    (handle) => handle.shape !== "bar-h" && handle.shape !== "bar-v",
-  );
+  // Survey's pick box (useSVGInteraction group resize): the corners stretch
+  // the pick each way freely, the side grips one way, with the rotate handle
+  // and the pin.
+  const handles = boxHandles({ box, zoom, pin: pinFor(key, box) });
   const marks = locked
     ? frame
     : kitSvg({ handles, box, px: input.pxPerIn, zoom, own: (handle) => `data-handle="${handle.id}" data-handle-group`, frame: true, turn });
