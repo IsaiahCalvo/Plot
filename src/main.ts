@@ -4252,7 +4252,12 @@ const scheduleGridHandlers: GridHandlers = {
     if (!routeDevicePick(deviceId)) showDevice(deviceId);
   },
   onRowsPick: (_kind, deviceIds) => pickTableRows(deviceIds),
-  onShowOnPlan: (deviceId) => showDevice(deviceId, true),
+  onShowOnPlan: (deviceId, all) => {
+    if (!all || all.length < 2) return showDevice(deviceId, true);
+    const before = state.selectedSheetId;
+    pickTableRows(all);
+    window.setTimeout(() => zoomToSelection(), state.selectedSheetId === before ? 0 : 260);
+  },
   // A row is a Device: deleting it asks the same renumber-or-gap question the plan does.
   onDeleteDevice: (deviceId) => {
     state.selectedDeviceId = deviceId;
