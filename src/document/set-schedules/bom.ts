@@ -132,6 +132,39 @@ function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   return byKey((id ? keys.get(id) : undefined) ?? 1);
 }
 
+const LOCK_KINDS: ReadonlySet<string> = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/** The parts row of a door Typical's lock: the keyed wiring part that is a lock, strike, maglock or exit device. */
+export function lockPart(typical: Typical): Typical["parts"][number] | undefined {
+  if (typical.kind !== "door" || !typical.wiring) return undefined;
+  const keys = keyNumbers(typical.wiring);
+  const lock = typical.wiring.parts.find((part) => LOCK_KINDS.has(part.kind) && keys.has(part.id));
+  return lock ? typical.parts.find((part) => part.key === keys.get(lock.id)) : undefined;
+}
+
+/**
+ * The doors by the lock each buys: its Typical's row, or the Lock Model typed
+ * on the door ("HES 9400-630": maker, then part number). One door type then covers doors whose strikes differ
+ * (St Leos, gap S30-15). Who furnishes it stays as the row says.
+ */
+function byLockModel(devices: readonly Device[], part: Typical["parts"][number]): [Typical["parts"][number] | null, Device[]][] {
+  const groups = new Map<string, Device[]>();
+  for (const device of devices) {
+    const typed = deviceField(device, "lockModel").trim();
+    const same = !typed || typed.toLowerCase() === `${part.maker} ${part.partNumber}`.trim().toLowerCase() || typed.toLowerCase() === part.partNumber.trim().toLowerCase();
+    const key = same ? "" : typed;
+    groups.set(key, [...(groups.get(key) ?? []), device]);
+  }
+  return [...groups.entries()].map(([typed, users]) => {
+    if (!typed) return [null, users];
+    // "Von Duprin 6400-32D": the words before the first one with a digit are the maker.
+    const words = typed.split(/\s+/);
+    const at = words.findIndex((word) => /\d/.test(word));
+    const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [part.maker, typed];
+    return [{ ...part, maker, partNumber }, users];
+  });
+}
+
 /** The Model typed on the Device, if any: it wins over its Typical's part number, as on the Camera Schedule. */
 function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
@@ -195,7 +228,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const poleBoxes = poleBoxKeys(typical);
     const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
     // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
-    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const) : [[part, allUsers] as const]));
+    const lock = lockPart(typical);
+    const rows = typical.parts.flatMap((part) =>
+      part === lead
+        ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const)
+        : part === lock
+          ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
+          : [[part, allUsers] as const],
+    );
     for (const [part, partUsers] of rows) {
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
