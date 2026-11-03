@@ -202,5 +202,8 @@ export const paintsSoFar: Slot<() => number> = createSlot("paintsSoFar");
 /** Swap one slot's markup in place and keep the last paint in step (`main.ts`). False sends the caller to a repaint. */
 export const fillSlot: Slot<(name: string, html: string) => boolean> = createSlot("fillSlot");
 
+/** A typed Drawing Scale for the open plan Sheet with no floor plan (Camden gap 12); null clears it (`main.ts`). */
+export const setPlainScale: Slot<(label: string | null) => void> = createSlot("setPlainScale");
+
 /** A message in the app's toast from outside main.ts (the Map background dialog). */
 export const showStatus: Slot<(message: string, kind?: "ok" | "error") => void> = createSlot("showStatus");

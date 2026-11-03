@@ -62,6 +62,6 @@ export function renderContextRailHtml(input: RailInput): string {
         ${slot("props", renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool }))}
       </div>
       ${slot("project-window", projectWindowHtml(input.document))}
-      ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay) })}
+      ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay), ...(sheet?.kind === "plan" && !sheet.viewport.underlay ? { plainScale: { current: sheet.viewport.drawingScale } } : {}) })}
     </aside>`;
 }

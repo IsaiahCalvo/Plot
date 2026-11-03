@@ -1,5 +1,5 @@
 import { findViewport, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
-import type { Sheet } from "../document/sheet.ts";
+import { drawingScaleLabel, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet } from "../document/scale.ts";
 
 /**
@@ -31,7 +31,8 @@ export function liveExtraViewport(sheet: Sheet): PlotViewport | null {
 export function deskScaleLabel(sheet: Sheet, printPaper: string | undefined, inViewport: boolean): string {
   const paper = printPaper === "ansiB" ? "half" : "arch-d";
   const view = inViewport ? liveExtraViewport(sheet) : null;
-  return view ? viewportScaleLabel(view, paper) : drawingScaleForSheet(sheet, paper) ?? "None";
+  // A Sheet with no floor plan still has the scale typed for it (Camden gap 12).
+  return view ? viewportScaleLabel(view, paper) : (drawingScaleForSheet(sheet, paper) ?? (sheet.viewport.underlay ? "None" : drawingScaleLabel(sheet, paper)));
 }
 
 export function liveCamFor(): string | null {

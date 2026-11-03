@@ -49,10 +49,27 @@ function mainFirst(plan: ClosetPlan, a: Closet, b: Closet): number {
   return Number(b.id === plan.mainId) - Number(a.id === plan.mainId) || plan.closets.indexOf(a) - plan.closets.indexOf(b);
 }
 
+/**
+ * The Device out on the plan that a Device's Switch field names: the pole's Gridless Sentry
+ * whose PoE ports feed its cameras (Camden gap 6). Closet gear (a closet's switch drawn on the
+ * plan, the paging head end an AMP names) is a closet, not a home of its own.
+ */
+export function typedHomeDevice(host: { readonly devices: readonly Device[]; readonly stencil: Stencil; readonly closets?: readonly LinkCloset[]; readonly equipment?: readonly { readonly deviceId?: string; readonly closetId: string | null }[] }, device: Device): Device | null {
+  const typed = device.patch.switch.trim().toLowerCase();
+  if (!typed) return null;
+  const named = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === typed);
+  // Closet gear (a switch, a panel, the paging head end) and what it feeds stay on the closet: only field gear out on the plan is a home.
+  if (!named || isHeadEnd(host, named) || isHeadEnd(host, device)) return null;
+  const inCloset = (host.equipment ?? []).some((item) => item.deviceId === named.id && (host.closets ?? []).some((closet) => closet.id === item.closetId));
+  return inCloset ? null : named;
+}
+
 /** The Closet a Device runs to, and why. Null when the job has no Closets. */
 export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | null {
   // Sent to no closet: it has no home run (River Edge gap 6).
   if (device.homeClosetId === NO_HOME_CLOSET) return null;
+  // Its cable ends at a Device out on the plan (a pole's solar unit), never in a closet: no riser group, no patch panel port.
+  if (typedHomeDevice(host as Parameters<typeof typedHomeDevice>[0], device)) return null;
   const plan = closetPlanOf(host);
   const own = plan.homes.find((home) => home.deviceId === device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;

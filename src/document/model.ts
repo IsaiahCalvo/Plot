@@ -70,6 +70,7 @@ import {
   applyCalibrationToUnderlay,
   modernScaleLabel,
   sameUnderlaySource,
+  scaleOfLabel,
   type CalibrateDrawingScaleInput,
 } from "./scale.ts";
 import {
@@ -622,6 +623,11 @@ export type PlotAction =
   /** Canvas points (6.29 pt on 11x17 is 13.72): text-size.ts. */
   | { readonly type: "setTextSize"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly sizePt: number }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
+  /**
+   * A plan Sheet with no floor plan under it (a small site job with only a pole on it): its Drawing Scale
+   * typed as words, "1\" = 20'-0\"" as printed on 11x17; null clears it (Camden gap 12).
+   */
+  | { readonly type: "setDrawingScale"; readonly sheetId: string; readonly label: string | null }
   /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
@@ -2673,6 +2679,14 @@ function applyActionCore(input: {
         throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't pull anything inside");
       }
       return { ...pulled, project: { ...pulled.project, updatedAt: nowIso(input.now) } };
+    }
+    case "setDrawingScale": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.viewport.underlay) throw new PlotDocumentError("This Sheet has a floor plan: set its Drawing Scale off two points on it");
+      const label = action.label === null ? null : modernScaleLabel(action.label.trim());
+      if (label !== null && !(scaleOfLabel(label) ?? 0)) throw new PlotDocumentError(`"${action.label}" is not a Drawing Scale, like 1" = 20'-0"`);
+      if (label === current.viewport.drawingScale) return document;
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, drawingScale: label } }, input.now);
     }
     case "calibrateDrawingScale": {
       const { type: _type, sheetId, ...calibration } = action;

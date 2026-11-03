@@ -108,6 +108,12 @@ describe("a Device as a cable's home (Camden gap 6)", () => {
     const after = (await cableRows()).find((r) => r.From === "C-1-01")!;
     expect(after["Termination Location"]).toBe("SOL-1-01, Camera Pole");
     expect((await cableRows()).find((r) => r.From === "C-1-02")?.["Termination Location"]).toBe("MDF (100)");
+    // Its cable ends on the pole: the riser and MDF's patch panel leave it off, and it has no closet.
+    const riser = (await ok("riser", "show", JOB)) as { groups: { devices: string[] }[] };
+    expect(riser.groups.flatMap((g) => g.devices)).toEqual(["C-1-02"]);
+    const listed = (await ok("device", "list", JOB)) as { device: string; closet?: string | null }[];
+    expect(listed.find((d) => d.device === "C-1-01")?.closet ?? null).toBeNull();
+    expect(JSON.stringify(await ok("page", "show", JOB, "G01"))).not.toContain('"C-1-01"');
   });
 
   it("measures along a home run drawn to the Device's tag", async () => {

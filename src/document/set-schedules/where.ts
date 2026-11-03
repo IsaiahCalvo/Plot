@@ -1,4 +1,4 @@
-import { deviceHome, type HomeHost } from "../closet-homes.ts";
+import { deviceHome, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
 import type { Device } from "../device.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
@@ -70,13 +70,7 @@ export function runDeviceEndOf(host: SetScheduleHost, run: LinkRun): Device | nu
  */
 export function homeDeviceOf(host: SetScheduleHost, device: Device, run?: LinkRun | null): Device | null {
   const landed = run ? runDeviceEndOf(host, run) : null;
-  if (landed) return landed;
-  const typed = device.patch.switch.trim().toLowerCase();
-  if (!typed) return null;
-  const named = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === typed);
-  if (!named) return null;
-  const inCloset = equipmentOf(host).some((item) => item.deviceId === named.id && findCloset(host, item.closetId));
-  return inCloset ? null : named;
+  return landed ?? typedHomeDevice(host as unknown as HomeHost, device);
 }
 
 /** The panel Devices (ACPs) whose equipment record sits in this closet. */

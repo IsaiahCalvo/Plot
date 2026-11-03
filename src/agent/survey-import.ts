@@ -1,0 +1,121 @@
+import { readFileSync } from "node:fs";
+import { ArgsError, flag, type Args } from "./args.ts";
+import { findBlockRef, findSheetRef } from "./refs.ts";
+import { deviceField } from "../document/device.ts";
+import { underlayToViewport } from "../document/scale.ts";
+import type { PlotDocument } from "../document/model.ts";
+
+/**
+ * `plot device import --survey` (South Amboy gap 10, shared S28-10): Survey's points on a plan page,
+ * read as Devices on the Sheet whose floor plan is that page. The file is the "survey-points" JSON the
+ * Survey export writes (spec: clickup-rebuilds/scope/survey-to-plot-import.md):
+ *
+ *   { "format": "survey-points", "version": 1, "source": "MS-HS Layout.pdf",
+ *     "pages": [{ "page": 1, "width": 2592, "height": 1728,
+ *                 "points": [{ "x": 1200, "y": 840, "tag": "ELOK-051", "category": "NDEB", "location": "Room 112" }] }] }
+ *
+ * x, y is the marker's center from the page's top left as it shows, in the page's own units, the same units as
+ * width and height (PDF points, or an image's pixels). Plot places each one through the floor plan's spot on the
+ * Sheet, so a plan moved or scaled on the Sheet still lines up, and never reads a picture.
+ */
+
+export type SurveyPoint = { readonly x: number; readonly y: number; readonly tag?: string; readonly category: string; readonly location?: string };
+type SurveyPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SurveyPoint[] };
+
+export type SurveySkip = { readonly tag: string; readonly category: string; readonly why: string };
+export type SurveyRows = { readonly rows: Record<string, string>[]; readonly skipped: SurveySkip[]; readonly blocks: Record<string, number> };
+
+const num = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
+
+export function readSurveyPages(file: string): SurveyPage[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, ""));
+  } catch (error) {
+    throw new ArgsError((error as NodeJS.ErrnoException).code === "ENOENT" ? `There is no file ${file}` : `${file} is not JSON. Give Survey's "survey-points" export.`);
+  }
+  const doc = parsed as { format?: unknown; pages?: unknown };
+  if (!doc || doc.format !== "survey-points" || !Array.isArray(doc.pages)) throw new ArgsError(`${file} is not a Survey points export: it needs "format": "survey-points" and a "pages" list.`);
+  return doc.pages.map((raw, i): SurveyPage => {
+    const page = raw as Record<string, unknown>;
+    if (!num(page.page) || !num(page.width) || !num(page.height) || page.width <= 0 || page.height <= 0 || !Array.isArray(page.points)) {
+      throw new ArgsError(`Page ${i + 1} of ${file} needs page, width, height and a points list.`);
+    }
+    const points = page.points.map((p, j): SurveyPoint => {
+      const point = p as Record<string, unknown>;
+      if (!num(point.x) || !num(point.y) || !text(point.category)) throw new ArgsError(`Point ${j + 1} on page ${page.page} of ${file} needs x, y and a category.`);
+      return { x: point.x, y: point.y, category: text(point.category), ...(text(point.tag) ? { tag: text(point.tag) } : {}), ...(text(point.location) ? { location: text(point.location) } : {}) };
+    });
+    return { page: page.page, width: page.width, height: page.height, points };
+  });
+}
+
+/** "NDEB=CR:C3, GWE=GWE:M10": each Survey category to a Block, and a Typical when given. */
+export function parseCategoryMap(words: string | undefined): Map<string, { block: string; typical?: string }> {
+  const map = new Map<string, { block: string; typical?: string }>();
+  for (const part of (words ?? "").split(",").map((w) => w.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) throw new ArgsError(`--map takes Category=Block or Category=Block:Typical, comma separated, like "NDEB=CR:C3,GWE=GWE". "${part}" is not one.`);
+    const [block, typical] = part.slice(eq + 1).split(":").map((w) => w.trim());
+    if (!block) throw new ArgsError(`--map gives ${part.slice(0, eq)} no Block.`);
+    map.set(part.slice(0, eq).trim().toLowerCase(), { block, ...(typical ? { typical } : {}) });
+  }
+  return map;
+}
+
+/** The rows `device add` takes, one per Survey point on the Sheet's floor plan page, and what was left out. */
+export function surveyRows(doc: PlotDocument, args: Args, pages: readonly SurveyPage[]): SurveyRows {
+  const sheetRef = flag(args, "sheet") ?? "";
+  if (!sheetRef) throw new ArgsError("Give --sheet: the plan Sheet whose floor plan is the page Survey marked, like B01.");
+  const sheet = findSheetRef(doc, sheetRef);
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) throw new ArgsError(`${sheetRef.toUpperCase()} has no floor plan. Place the same page Survey marked first: plot sheet plan.`);
+  const want = flag(args, "page") !== undefined ? Number(flag(args, "page")) : underlay.source.page;
+  const page = pages.find((p) => p.page === want) ?? (pages.length === 1 && flag(args, "page") === undefined ? pages[0] : undefined);
+  if (!page) throw new ArgsError(`The Survey file has no page ${want}. It has page${pages.length === 1 ? "" : "s"} ${pages.map((p) => p.page).join(", ")}; pick one with --page.`);
+  // The same page, at another resolution, still lines up: only its shape must match.
+  const ratio = (a: number, b: number) => Math.abs(Math.log(a / b));
+  if (ratio(page.width / page.height, underlay.source.width / underlay.source.height) > 0.02) {
+    throw new ArgsError(`Survey's page ${page.page} is ${page.width} x ${page.height}, another shape than ${sheetRef.toUpperCase()}'s floor plan (${underlay.source.width} x ${underlay.source.height}). Place the page Survey marked on ${sheetRef.toUpperCase()}.`);
+  }
+  const map = parseCategoryMap(flag(args, "map"));
+  const have = new Set(doc.devices.map((d) => deviceField(d, "oldTag").trim().toLowerCase()).filter(Boolean));
+  const clip = underlay.clip;
+  const rows: Record<string, string>[] = [];
+  const skipped: SurveySkip[] = [];
+  const blocks: Record<string, number> = {};
+  for (const point of page.points) {
+    const tag = point.tag ?? "";
+    const named = map.get(point.category.toLowerCase());
+    let block: string;
+    try {
+      block = findBlockRef(doc, named?.block ?? point.category).name;
+    } catch {
+      skipped.push({ tag, category: point.category, why: named ? `no Block ${named.block}` : "no Block of that name: give --map" });
+      continue;
+    }
+    if (tag && have.has(tag.toLowerCase())) {
+      skipped.push({ tag, category: point.category, why: "already on the job (its old tag)" });
+      continue;
+    }
+    // In the page's units, scaled to the plan's own: a crop hides what lies outside it.
+    const sx = (point.x / page.width) * underlay.source.width;
+    const sy = (point.y / page.height) * underlay.source.height;
+    if (clip && (sx < clip.x0 || sx > clip.x1 || sy < clip.y0 || sy > clip.y1)) {
+      skipped.push({ tag, category: point.category, why: `outside ${sheetRef.toUpperCase()}'s crop` });
+      continue;
+    }
+    const at = underlayToViewport({ u: point.x / page.width, v: point.y / page.height }, underlay.placement);
+    rows.push({
+      block,
+      sheet: sheetRef,
+      at: `${at.xIn.toFixed(3)},${at.yIn.toFixed(3)}`,
+      ...(tag ? { oldTag: tag } : {}),
+      ...(named?.typical ? { typical: named.typical } : {}),
+      ...(point.location ? { location: point.location } : {}),
+    });
+    blocks[block] = (blocks[block] ?? 0) + 1;
+  }
+  return { rows, skipped, blocks };
+}
