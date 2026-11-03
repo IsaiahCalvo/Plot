@@ -114,6 +114,8 @@ const ALL = [
   "setCellNote",
   // AutoCAD's WIPEOUT over a picture plan: plot shape wipeout.
   "makeWipeout", "drawWipeout", "drawPicture",
+  // A Drawing Scale typed for a Sheet with no floor plan (Camden gap 12): plot sheet scale --scale.
+  "setDrawingScale",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

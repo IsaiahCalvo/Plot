@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
-import { formatPhysicalScale, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
@@ -138,7 +138,7 @@ function cropArg(args: Args): UnderlayClip | undefined {
   }
   return { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! };
 }
-const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]';
+const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none';
 
 export const PLAN_COMMANDS: Command[] = [
   {
@@ -215,8 +215,22 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:
-      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF.",
+      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. --scale none clears it.",
     run: (ctx, args) => {
+      const typed = flag(args, "scale");
+      if (typed !== undefined) {
+        if (["from", "to", "length", "snap", "pages"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("--scale is for a Sheet with no floor plan; give it alone, or --from, --to and --length.");
+        const label = /^none$/i.test(typed.trim()) ? null : typed;
+        const steps = (doc: PlotDocument): PlotAction[] => {
+          const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+          if (sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has a floor plan: set its scale off two points on it, --from x,y --to x,y --length "240'".`);
+          if (label !== null && !scaleOfLabel(modernScaleLabel(label.trim()))) throw new ArgsError(`--scale takes a scale as printed on 11x17, like 1" = 20'-0" or 1/8" = 1'-0". "${typed}" is not one.`);
+          return [{ type: "setDrawingScale", sheetId: sheet.id, label }];
+        };
+        const result = write(ctx, args, steps, "Set Drawing Scale");
+        const sheet = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, ""));
+        return { ...result, drawingScale: sheet.viewport.drawingScale };
+      }
       const a = parsePairArg(args, "from", "the first point, x,y");
       const b = parsePairArg(args, "to", "the second point, x,y");
       const length = need(args, "length", "the real length between the points, like 40' or 12'-6\"");
@@ -231,7 +245,7 @@ export const PLAN_COMMANDS: Command[] = [
           throw new ArgsError("--snap takes a standard scale, like 1/8\" = 1'-0\" or 1\" = 20'-0\".");
         }
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
-        if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first: plot sheet plan.`);
+        if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first (plot sheet plan), or give the Sheet a scale with no plan: --scale "1\" = 20'-0\"".`);
         return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
       };
       const result = write(ctx, args, steps, "Set Drawing Scale");

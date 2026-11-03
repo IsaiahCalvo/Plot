@@ -1,5 +1,5 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
-import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import {
   chromeState,
@@ -162,6 +162,14 @@ function onChromeClick(event: MouseEvent): void {
     applyChromeState();
     applyZoomChoice(zoomChoice.dataset.zoomChoice ?? "");
     refreshZoomReadout();
+    return;
+  }
+
+  const plainScale = hit("[data-plain-scale]");
+  if (plainScale) {
+    setChromeState({ flyout: null, phoneStop: null });
+    applyChromeState();
+    setPlainScale.peek()?.(plainScale.dataset.plainScale || null);
     return;
   }
 
