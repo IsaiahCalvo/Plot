@@ -68,6 +68,23 @@ check("Ctrl+Z brings it back", cli("bom", "items", J).result.items.some((i) => i
 await page.locator(`${B} tbody td[data-x="2"][data-y="2"]`).click();
 await page.keyboard.press("Control+Minus"); await wait(500);
 check("Ctrl+Minus on a counted row says why", /Other Items/.test(await toast()), await toast());
+// The right-click menu: a loose item is no Device, so it offers its own verb and Excel's key, not Delete Device.
+const menuAt = async (sel) => { await page.locator(sel).click({ button: "right" }); await wait(300); const words = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim().replace(/\s+/g, " "))); await page.keyboard.press("Escape"); await wait(150); return words; };
+const rows2 = await page.evaluate((B) => [...document.querySelectorAll(`${B} tbody tr`)].map((tr) => [...tr.children].slice(1, 5).map((t) => t.textContent.trim()).join("|")), B);
+const itemY = rows2.findIndex((r) => r.includes("back plate"));
+const itemMenu = await menuAt(`${B} tbody td[data-x="2"][data-y="${itemY}"]`);
+check("an Other Items row's menu offers Take this item out, never Delete Device", itemMenu.some((w) => w.startsWith("Take this item out")) && !itemMenu.some((w) => w.startsWith("Delete Device") || w.startsWith("Show on plan")), itemMenu);
+const countedMenu = await menuAt(`${B} tbody td[data-x="2"][data-y="1"]`);
+check("a counted BOM line (11 doors) offers no Delete Device", !countedMenu.some((w) => w.startsWith("Delete Device")) && countedMenu.some((w) => w.startsWith("Show on plan")), countedMenu);
+await page.locator(`${B} tbody td[data-x="2"][data-y="${itemY}"]`).click({ button: "right" }); await wait(300);
+await page.locator(".canvas-menu .menu-item", { hasText: "Take this item out" }).click(); await wait(700);
+check("Take this item out takes it out", !cli("bom", "items", J).result.items.some((i) => i.description.includes("back plate")), null);
+await page.keyboard.press("Control+z"); await wait(700);
+await openSchedule(page, "custom:t1");
+await page.locator(`${G} tbody td[data-x="0"][data-y="1"]`).click();
+await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click({ modifiers: ["Shift"] });
+const rowMenu = await menuAt(`${G} tbody td[data-x="0"][data-y="1"]`);
+check("a custom table's row menu names Excel's keys and counts the pick", rowMenu.some((w) => w.startsWith("Put 2 rows in above")) && rowMenu.some((w) => w.startsWith("Take these 2 rows out")), rowMenu);
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 process.exit(bad ? 1 : 0);
