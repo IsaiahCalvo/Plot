@@ -1,7 +1,7 @@
 // Shared gaps from the ClickUp rebuilds (gaps/shared.md S5, S7, S10, S15, S16, S18, S23, S24):
 // small command-line and print fixes, each named by the job that found it.
 import { describe, expect, it } from "vitest";
-import { JOB, useJob } from "./agent-cli-kit.ts";
+import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 import { labelUnderRule } from "../src/document/typical-gen-input.ts";
 import { swapCodeRefs } from "../src/document/typical-numbers.ts";
 import { keyLine } from "../src/document/wall-fields/draw-tables.ts";
@@ -11,7 +11,7 @@ import { coverItems, coverLines } from "../src/document/front-layout-cover.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { floorAbove, floorsApart, floorText, floorTwo, LOWER_LEVEL, parseFloor } from "../src/document/floor-label.ts";
 
-const { ok, fails } = useJob();
+const { ok, fails, root } = useJob();
 
 describe("Blocks (River Edge gap 3)", () => {
   it("renames a Block, gives it symbol words, moves a Device to another Block and deletes the empty one", async () => {
@@ -173,5 +173,19 @@ describe("wireless lock trim (Hazlet gap 20)", () => {
     const out = generateTypical(DOOR_WIRELESS_C1) as unknown as { drawing: { prims: { tag?: string }[] } };
     const trim = out.drawing.prims.filter((prim) => prim.tag === "trim");
     expect(trim.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("Systems Description set-wide (Hazlet gap 5)", () => {
+  it("changes every Sheet across a campus's buildings", async () => {
+    await ok("sheet", "building", JOB, "B01", "--building", "School 1");
+    await ok("sheet", "building", JOB, "B02", "--building", "School 2");
+    await ok("sheet", "title", JOB, "B01", "--field", "systemsDescription", "--value", "Access Control");
+    await ok("sheet", "title", JOB, "B01", "--field", "systemsDescription", "--value", "Paging");
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { join } = await import("node:path");
+    const doc = readPlot(join(root(), FILE)).document as any;
+    const b02 = doc.sections.flatMap((section: any) => section.sheets).find((sheet: any) => ["B02", "B2"].includes(sheet.id));
+    expect(b02.titleBlock.systemsDescription).toBe("Paging");
   });
 });
