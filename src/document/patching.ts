@@ -1036,8 +1036,17 @@ export function applyPatchingExcelOn(input: {
   };
 }
 
+/**
+ * A Device whose own cable list runs a CAT6 data line (A1), though its Block is no IP Block: a paging head end's
+ * PA-01-01 to the school switch (Kent Place gap 5). It may name its switch and port, and then has a Patching row.
+ */
+function runsDataLine(document: { readonly cableTypes?: readonly { readonly id: string; readonly code: string }[] }, device: Device): boolean {
+  if (device.cable?.kind !== "list" || !document.cableTypes) return false;
+  return device.cable.items.some((item) => /^A\d$/i.test(document.cableTypes!.find((type) => type.id === item.cableTypeId)?.code ?? ""));
+}
+
 export function editPatchingFieldOn(input: {
-  document: Pick<PatchingHost, "stencil" | "devices">;
+  document: Pick<PatchingHost, "stencil" | "devices"> & { readonly cableTypes?: readonly { readonly id: string; readonly code: string }[] };
   deviceId: string;
   field: PatchingField;
   value: string;
@@ -1046,7 +1055,7 @@ export function editPatchingFieldOn(input: {
   if (!device) {
     throw new Error("That Device is not in this Project");
   }
-  if (!hasPatchingRow(input.document.stencil, device)) {
+  if (!hasPatchingRow(input.document.stencil, device) && !runsDataLine(input.document, device)) {
     throw new Error(`${device.name} is not an IP Device`);
   }
   if (input.field === "description") {

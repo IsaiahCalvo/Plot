@@ -1,6 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
+import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
 import { switchPortText } from "./camera.ts";
 import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -83,8 +84,13 @@ function tapText(host: SetScheduleHost, device: Device): string {
 
 function whatText(host: SetScheduleHost, device: Device): { device: string; maker: string; model: string } {
   const typical = typicalOf(host, device);
-  const part = mainPart(host, device);
-  const key = [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
+  // A head end names its lead part (V17's NQ-SYSCTRL), as the BOM does, not its cabinet (key 1) or the first AV part
+  // it holds (the NQ-E7010 I/O controller; Fort Lee gap 10).
+  const wiring = typical?.wiring;
+  const lead = wiring?.leadPart ? wiring.parts.find((one) => one.id === wiring.leadPart) : undefined;
+  const part = lead ?? mainPart(host, device);
+  const leadKey = lead && wiring ? keyNumbers(wiring).get(lead.id) : undefined;
+  const key = (leadKey !== undefined ? typical?.parts.find((row) => row.key === leadKey) : undefined) ?? [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
   const product = (part ?? typical?.wiring?.parts.find((one) => !one.byOthers && one.role !== "remote" && one.kind !== "mountKit"))?.productId ?? "";
   const maker = key?.maker || product.split(/[ ,]+/)[0] || "";
   const model = key?.partNumber || (maker && product.startsWith(maker) ? product.slice(maker.length).replace(/^[ ,]+/, "") : product);

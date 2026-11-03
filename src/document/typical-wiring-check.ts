@@ -53,6 +53,9 @@ export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarn
   for (const [key, wires] of seen) {
     if (wires.length < 2) continue;
     const [part, terminal] = key.split("\u0000") as [string, string];
+    // A pigtail lead is spliced, not screwed down: a volume control's black COM lead takes the line in and the
+    // speaker out under one wire nut, as Bogen wires its attenuators (Kent Place gap 6: library V9 failed its check).
+    if (spec.parts.find((p) => p.id === part)?.terminals.find((t) => t.name === terminal)?.lead) continue;
     out.push({ kind: "twice", text: `${COUNT[wires.length] ?? wires.length} wires on one terminal: ${refWords(spec, { part, terminal })} has ${wires.slice(0, -1).join(", ")} and ${wires[wires.length - 1]}.`, part, terminal });
   }
   if (!onlyPart) return out;

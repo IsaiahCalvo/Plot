@@ -138,14 +138,33 @@ function onPagingHead(host: SetScheduleHost, device: Device, text: string): stri
 const zoneCache = new WeakMap<readonly Device[], { sections: unknown; zones: Zone[] }>();
 
 /** "AMP-1-01, Ch 1": the amplifier channel feeding a 70 V speaker's zone; null for anything else. */
-function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+function zonesOf(host: SetScheduleHost): Zone[] {
   let hit = zoneCache.get(host.devices);
   if (!hit || hit.sections !== host.sections) {
     hit = { sections: host.sections, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
     zoneCache.set(host.devices, hit);
   }
-  const zone = hit.zones.find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
+  return hit.zones;
+}
+
+function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+  const zone = zonesOf(host).find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
+/**
+ * "Zone 3 Speakers (Type V11)" names the library's speaker Typical, which on a job may be another number or another
+ * Typical altogether (Fort Lee gap 4: V15 was the wall cabinet). Name the Typicals the zone's speakers really have
+ * ("(Type V1, V3)").
+ */
+function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): string {
+  if (!/\(Type [A-Z]{1,3}\d{1,3}\)/.test(words)) return words;
+  const zones = zonesOf(host);
+  const key = fed.trim().split(/\s+/)[0]!.toLowerCase();
+  const zone = zones.find((z) => z.number.toLowerCase() === key || z.key === fed.trim().toLowerCase());
+  const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => typicalCodeOf(host as never, x.device)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  // A zone with no speakers drawn yet keeps the library's words.
+  return codes.length ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(Type ${codes.join(", ")})`) : words;
 }
 
 /** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */
@@ -180,7 +199,7 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   if (channel) {
     const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
     const fed = zones[Number(channel[1]) - 1];
-    if (fed) return words.replace(/^Zone \d+/i, `Zone ${fed}`);
+    if (fed) return zoneTypeWords(host, words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
   }
   // An amplifier home: the amplifier in the Device's closet, then the zone words.
   if (/amplifier/i.test(words)) {
