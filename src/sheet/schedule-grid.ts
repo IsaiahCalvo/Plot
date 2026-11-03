@@ -29,6 +29,9 @@ import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-specia
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 import { BOM_ITEM_ROW } from "../document/set-schedules/bom.ts";
+import type { CustomColumn } from "../document/tables/custom.ts";
+import { nextColumnKey } from "../document/tables/custom-actions.ts";
+import { newColumnName } from "./custom-table-ui.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -676,10 +679,19 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         return openPlotMenu([...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
       }
       const rowId = state.ids[Number(y)] ?? null;
+      if (state.kind === "bom" && rowId?.startsWith(BOM_ITEM_ROW)) {
+        // A loose item is no Device: its own verb, not Show on plan or Delete Device.
+        const live = state;
+        const ids = rowId === `${BOM_ITEM_ROW}new` ? [] : bomItemsAt(live, Number(y));
+        const own: MenuLike[] = ids.length > 0 ? [{ title: ids.length === 1 ? "Take this item out" : `Take these ${ids.length} items out`, shortcut: keyText("grid-delete-rows"), onclick: () => live.handlers.onTableActions?.(live.kind, [{ type: "deleteBomItems", ids }]) }, { type: "line", title: "" }] : [];
+        return openPlotMenu([...own, ...scheduleContextItems({ deviceId: null, target: menuTarget(live), onShow: () => undefined })]);
+      }
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
       const deviceId = pick ?? rowId;
       // An enclosure or board row only finds its panel: deleting it must never delete the ACP.
-      const isDevice = !pick || Boolean(rowId && state.view.targets?.has(rowId));
+      // A row that counts many Devices (a Bill of Materials line) is no one Device to delete either.
+      const many = (rowId ? (state.view.targets?.get(rowId)?.deviceIds.length ?? 0) : 0) > 1;
+      const isDevice = !many && (!pick || Boolean(rowId && state.view.targets?.has(rowId)));
       const onDelete = isDevice ? (id: string) => state?.handlers.onDeleteDevice?.(id) : undefined;
       // A cell he set by hand (a door's port) offers Plot's value back, as the door's Port field does.
       const column = state.view.columns[Number(x)];
@@ -2880,7 +2892,7 @@ function pickedRows(state: Live): number[] {
 }
 
 /**
- * Excel's Ctrl+Minus and Ctrl+Shift+Plus on whole rows: take the picked rows
+ * Excel's Ctrl+Minus and Ctrl+Shift+Plus on whole rows (or whole columns, in a custom table): take the picked rows
  * out, or put as many blank rows in above them. Only a table whose rows are
  * his own takes them: a custom table, and the Bill of Materials' Other Items
  * (which grow at their blank row, so they take no Insert). A Device's row
@@ -2891,6 +2903,34 @@ function rowsByKey(state: Live, insert: boolean): void {
   if (isCustomKind(state.kind)) {
     const table = customIdOf(state.kind);
     const title = state.view.customTable?.title ?? "your table";
+    const found = state.view.customTable;
+    const boxes = boxesOf(state);
+    const whole = boxes.length > 0 && boxes.every((box) => box.y1 === 0 && box.y2 >= state.ids.length - 1);
+    if (whole && found) {
+      // Whole columns picked (Ctrl+Space): Excel takes the columns out, or puts as many in to their left.
+      const xs = [...new Set(boxes.flatMap((box) => Array.from({ length: box.x2 - box.x1 + 1 }, (_, i) => box.x1 + i)))].sort((a, b) => a - b);
+      const keys = xs.map((x) => state.view.customKeys?.[x]).filter((key): key is string => Boolean(key));
+      if (keys.length === 0) return;
+      let columns = [...found.columns];
+      if (insert) {
+        const at = columns.findIndex((column) => column.key === keys[0]);
+        const added: CustomColumn[] = [];
+        for (let n = 0; n < keys.length; n += 1) {
+          const header = newColumnName([...columns, ...added]);
+          added.push({ key: nextColumnKey([...columns, ...added]), header, weight: 1 });
+        }
+        columns.splice(at, 0, ...added);
+      } else {
+        columns = columns.filter((column) => !keys.includes(column.key));
+        if (columns.length === 0) {
+          state.handlers.onError("A table keeps at least one column.");
+          return;
+        }
+      }
+      const n = keys.length === 1 ? "a column" : `${keys.length} columns`;
+      state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, columns, what: insert ? `Put ${n} in ${title}` : `Take ${n} out of ${title}` }]);
+      return;
+    }
     const last = state.view.customTable?.rows.length ?? 0;
     const rows = [...new Set(ys.map((y) => customRowIndex(state.ids[y] ?? "")).filter((row): row is number => row !== null))];
     if (insert) {
@@ -2922,6 +2962,17 @@ function customRowsAt(state: Live, y: number): number[] {
   return picked.includes(clicked) ? [...new Set(picked)].sort((a, b) => a - b) : [clicked];
 }
 
+/** The loose items a right-click on row y acts on: every picked one when the click is inside the pick, else that row's. */
+function bomItemsAt(state: Live, y: number): string[] {
+  const of = (at: number): string | null => {
+    const id = state.ids[at] ?? "";
+    return id.startsWith(BOM_ITEM_ROW) && id !== `${BOM_ITEM_ROW}new` ? id.slice(BOM_ITEM_ROW.length) : null;
+  };
+  const picked = pickedRows(state);
+  const rows = picked.includes(y) ? picked : [y];
+  return [...new Set(rows.map(of).filter((id): id is string => id !== null))];
+}
+
 /** "Put a row in above", "Take this row out": a custom table's own row verbs. */
 function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
   const table = customIdOf(state.kind);
@@ -2931,10 +2982,11 @@ function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
   const send = (action: GridEditAction): void => state.handlers.onTableActions?.(state.kind, [action]);
   const first = rows[0];
   const items: MenuLike[] = [];
-  if (first !== undefined && first < last) items.push({ title: "Put a row in above", onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count: 1 }, what: `Put a row in ${title}` }) });
+  const count = Math.max(1, rows.length);
+  if (first !== undefined && first < last) items.push({ title: count === 1 ? "Put a row in above" : `Put ${count} rows in above`, shortcut: keyText("grid-insert-rows"), onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count }, what: `Put ${count === 1 ? "a row" : `${count} rows`} in ${title}` }) });
   if (real.length > 0) {
     const words = real.length === 1 ? "Take this row out" : `Take these ${real.length} rows out`;
-    items.push({ title: words, onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
+    items.push({ title: words, shortcut: keyText("grid-delete-rows"), onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
   }
   if (items.length > 0) items.push({ type: "line", title: "" });
   return items;
