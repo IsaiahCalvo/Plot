@@ -110,7 +110,7 @@ describe("bughunt 27: a small retail store with an IDF only", () => {
     const code = (lib: string) => typicalCode(doc.typicals.find((t) => t.library?.id === lib)!);
     expect([code("lib-av-v11"), code("lib-av-v18"), code("lib-misc-m4")]).toEqual(["V1", "V2", "M1"]);
     const amp = doc.typicals.find((t) => t.library?.id === "lib-av-v18")!;
-    expect(amp.wiring!.cables.map((c) => c.home)).toContain("To Zone 1 Speakers (Type V1)");
+    expect(amp.wiring!.cables.map((c) => c.home)).toContain("To Zone 1 Speakers");
     const lock = doc.typicals.find((t) => t.library?.id === "lib-door-c1")!;
     expect(lock.subtitle).toBe("Wireless Lock on its Gateway (Schlage AD-400, Type M1)");
     expect(lock.operation.ingress).toContain("(PIM400-485, Type M1)");

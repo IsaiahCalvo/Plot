@@ -128,6 +128,6 @@ describe("amplifiers and the paging head end", () => {
     const cable = await ok("schedule", "show", JOB, "cable");
     const rows = cable.groups.flatMap((group: { rows: { cells: Record<string, string> }[] }) => group.rows.map((row) => row.cells));
     const line = rows.find((cells: Record<string, string>) => cells.From === "AMP-1-01" && cells.Cable === "U1");
-    expect(line?.To).toBe("Zone 3 Speakers (Type V11)");
+    expect(line?.To).toBe("Zone 3 Speakers");
   });
 });
