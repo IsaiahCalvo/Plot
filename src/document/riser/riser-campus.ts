@@ -1,5 +1,5 @@
 import { closetLabel, sameBuilding } from "../closets.ts";
-import { backboneText } from "./riser-draw-backbones.ts";
+import { backboneText, EXISTING_WORDS } from "./riser-draw-backbones.ts";
 import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
@@ -74,7 +74,10 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     out.push(roundedPath(points.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend / 2), lw, trace));
     const tx = a.x + a.w + 4;
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(ya), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: lw, trace });
-    out.push(text(u.x(tx + 3), u.x(ya - 5.1), backboneText(backbone, input), { size, trace }));
+    // The owner's cable says so on a second line, under the run, so the words stay inside the building's box (S21-6).
+    const words = backboneText({ ...backbone, existing: undefined }, input);
+    if (!backbone.existing || backbone.cables.length > 0) out.push(text(u.x(tx + 3), u.x(ya - 5.1), words, { size, trace }));
+    if (backbone.existing) out.push(text(u.x(backbone.cables.length > 0 ? la + 3 : tx + 3), u.x(backbone.cables.length > 0 ? ya + 9 : ya - 5.1), EXISTING_WORDS, { size, trace, italic: true }));
   });
   out.push(text(u.x(U.floorInset), u.x(30), "Backbone cables between closets", { bold: true, size }));
   return out;

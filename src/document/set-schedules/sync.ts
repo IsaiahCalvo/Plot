@@ -76,7 +76,9 @@ function cableIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
     if (!cableTypeOf(host, code)) out.push({ deviceId: device.id, tag: device.name, text: `${device.name}'s cable ${code} is not in this job's Cable Types.` });
   }
   const wiring = homeRuns(typical).map((cable) => cable.code);
-  if (typical && wiring.length > 0 && device.cable?.override && device.cable.kind === "list" && !sameCodes(bubble, wiring)) {
+  // A CAT run swapped to another CAT cable (A7 outdoor between buildings) is still the Typical's data run (S17-3).
+  const family = (code: string): string => (/^Ethernet\b/i.test(cableTypeOf(host, code)?.application ?? "") ? "CAT" : code);
+  if (typical && wiring.length > 0 && device.cable?.override && device.cable.kind === "list" && !sameCodes(bubble.map(family), wiring.map(family))) {
     out.push({ deviceId: device.id, tag: device.name, text: `${device.name}'s bubble says ${codesText(bubble)}, but its Typical ${typicalCode(typical)} runs ${codesText(wiring)}.` });
   }
   return out;

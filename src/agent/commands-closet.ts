@@ -94,7 +94,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet edit",
     usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"]',
-    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it.",
+    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
@@ -180,7 +180,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "sheet building",
     usage: 'plot sheet building <job> <sheet> --building "Gym"',
-    summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job.",
+    summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job. One site Sheet (an aerial) that holds several buildings stays blank: give each closet its own building with `closet edit --building`.",
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
   },
 ];

@@ -244,6 +244,7 @@ function copperBackbones(host: Host): SetWarning[] {
   const closets = closetsOf(host as never);
   const out: SetWarning[] = [];
   for (const line of plan.backbones) {
+    if (line.existing) continue;
     const from = closets.find((closet) => closet.id === line.fromClosetId);
     const to = closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to) continue;

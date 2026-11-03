@@ -1,6 +1,6 @@
 import { floorTwo } from "../floor-label.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
-import { findCableType, type CableType } from "../cable-types.ts";
+import { cableTypeByCode, findCableType, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -80,10 +80,23 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
   // and the interlock contact on the extra L3, not the door contact twice (bughunt 19).
   const ahead = codes.length === 1 && run.a.kind === "device" ? compositesWith(host, run.a.deviceId, codes[0]!) : 0;
   return codes.flatMap((code) => {
-    const same = wiring.cables.filter((cable) => cable.code === code);
+    let same = wiring.cables.filter((cable) => cable.code === code);
+    // A data run swapped to another CAT cable (A7 outdoor for a run between buildings, A4 CAT 6A) still lands
+    // where the Typical's own Ethernet cable does: one outdoor run needs no copy of the Typical (S17-3).
+    if (same.length === 0 && isEthernet(cableTypeByCode(host.cableTypes, code) ?? type)) {
+      same = wiring.cables.filter((cable) => {
+        const other = cableTypeByCode(host.cableTypes, cable.code);
+        return other !== undefined && isEthernet(other);
+      });
+    }
     const pick = same[Math.min(slotIndex(run) + ahead, same.length) - 1];
     return pick ? [pick] : [];
   });
+}
+
+/** A CAT data cable (A1, A4, A7): one Ethernet run stands in for another at the Device. */
+function isEthernet(type: CableType): boolean {
+  return /^Ethernet\b/i.test(type.application);
 }
 
 /** How many of a Device's composite runs carry this code. */

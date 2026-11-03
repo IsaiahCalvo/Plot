@@ -61,6 +61,11 @@ export type Backbone = {
   readonly cables: readonly CableItem[];
   /** Feet between the two closets as he typed it, when no plan shows both (bughunt 17). The Cable Schedule adds it to door cables that ride this backbone. */
   readonly lengthFt?: number;
+  /**
+   * The cable is already there, the owner's (Varisco's buildings, S21-6): the riser draws it and says
+   * "Existing (By Others)", and the Bill of Materials buys none of it.
+   */
+  readonly existing?: true;
 };
 
 export type ClosetPlan = {

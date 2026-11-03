@@ -28,8 +28,8 @@ import type { Sheet } from "./sheet.ts";
  */
 export type ClosetAction =
   | { readonly type: "setMainCloset"; readonly closetId: string }
-  | { readonly type: "addBackbone"; readonly fromClosetId: string; readonly toClosetId: string; readonly cables?: readonly CableItem[]; readonly id?: string }
-  | { readonly type: "editBackbone"; readonly backboneId: string; readonly fromClosetId?: string; readonly toClosetId?: string; readonly cables?: readonly CableItem[]; readonly lengthFt?: number | null }
+  | { readonly type: "addBackbone"; readonly fromClosetId: string; readonly toClosetId: string; readonly cables?: readonly CableItem[]; readonly id?: string; readonly existing?: boolean }
+  | { readonly type: "editBackbone"; readonly backboneId: string; readonly fromClosetId?: string; readonly toClosetId?: string; readonly cables?: readonly CableItem[]; readonly lengthFt?: number | null; readonly existing?: boolean }
   | { readonly type: "deleteBackbone"; readonly backboneId: string }
   | { readonly type: "setRiserSystems"; readonly hidden: readonly RiserSystem[] }
   | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string }
