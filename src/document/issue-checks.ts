@@ -148,7 +148,9 @@ export function setWarnings(host: Host): SetWarning[] {
     if (sheet.kind !== "plan" || sheet.viewport.underlay || sheet.shapes.some((shape) => DRAWN.has(shape.geom.kind))) continue;
     const count = host.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
     // A plan Sheet with nothing on it prints a blank page (bughunt 26); one with only words on it is his.
-    if (count > 0 || sheet.shapes.length === 0) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+    // A site Sheet he gave a scale with no plan (a pole in a lot, Camden gap 12) is blank paper on purpose.
+    const scaleOnly = count > 0 && !!sheet.viewport.drawingScale?.trim();
+    if (!scaleOnly && (count > 0 || sheet.shapes.length === 0)) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
   }
   for (const sheet of sheets) {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {

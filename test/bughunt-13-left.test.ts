@@ -1,4 +1,5 @@
 // Bughunt 13, the Left list (docs/ui/build-v4/BUGHUNT-13.md).
+import { applyAction, type PlotAction } from "../src/document/model.ts";
 import { describe, expect, it } from "vitest";
 import { panelJob, powerBudget } from "../src/document/panel-layout/index.ts";
 import { terminationRows } from "../src/document/panel-layout/terminals.ts";
@@ -56,5 +57,11 @@ describe("bughunt 13, Left", () => {
     const doc = panelJobDoc(2);
     const warn = setWarnings(doc).find((w) => w.kind === "noPlan");
     expect(warn && setWarningText(warn)).toBe("B01 has 3 Devices and no floor plan, so they print on blank paper. Place a floor plan on B01, or move the Devices to a Sheet that has one.");
+  });
+
+  it("5: a site Sheet given a scale with no floor plan (Camden gap 12) does not warn", () => {
+    const doc = panelJobDoc(2);
+    const scaled = applyAction({ document: doc, action: { type: "setDrawingScale", sheetId: "B1", label: '1" = 20\'-0"' } as PlotAction });
+    expect(setWarnings(scaled).some((w) => w.kind === "noPlan")).toBe(false);
   });
 });
