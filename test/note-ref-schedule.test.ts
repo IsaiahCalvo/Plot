@@ -33,7 +33,7 @@ describe("a note reference to a schedule", () => {
       saveNewPlot({ document: school, path: path.join(root, "School", "School.plt") });
       const plan = allSheets(school).find((sheet) => sheet.kind === "plan")!;
       const reply = await runCommand(root, ["sheet", "notes", "School", drawingNumber(plan.id), "--add", "Zones per {sheet:schedule:nothing}."]);
-      expect(reply.ok).toBe(true);
+      if (!reply.ok) throw new Error(reply.error);
       const result = reply.result as { prints?: string; warnings?: string[] };
       expect(result.prints).toBe("Zones per the nothing schedule.");
       expect(result.warnings?.[0]).toMatch(/finds no Sheet/);
