@@ -244,7 +244,75 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   // Floor, the plywood's height above it.
   out.push({ t: "line", x1: x0 - pt(20), y1: floorY, x2: x0 + plyW + pt(10), y2: floorY, w: WEIGHT.box, tag: "floor" });
   out.push({ t: "text", x: x0 - pt(18), y: floorY + pt(7), s: "Finished Floor", size: TEXT.body, bold: true, italic: true });
-  out.push(...floorDim(x0 - pt(10), x0, y0, floorY, PLY_H + PLY_AFF));
+  // SE-011 SEC-G02 dimensions the boxes themselves: their full height down the
+  // left and their full width over the top, tick to tick, so the installer
+  // can lay the group out on the plywood. The plywood's height from the floor
+  // moves out past it.
+  const extent = equipmentExtent(placed);
+  if (extent) {
+    const top = y0 + extent.y0 * R, bottom = y0 + extent.y1 * R, left = x0 + extent.x0 * R, right = x0 + extent.x1 * R;
+    out.push(...tickDim({ x: x0 - pt(10), y: top }, { x: x0 - pt(10), y: bottom }, extent.y1 - extent.y0, [x0 + extent.topLeft * R, x0 + extent.bottomLeft * R], "equipmentHeight"));
+    const over = y0 + (MARGIN + TROUGH + 3) * R;
+    out.push(...tickDim({ x: left, y: over }, { x: right, y: over }, extent.x1 - extent.x0, [extent.leftTop * R + y0, extent.rightTop * R + y0], "equipmentWidth"));
+  }
+  out.push(...floorDim(extent ? x0 - pt(10) - dimRoom(extent.y1 - extent.y0) : x0 - pt(10), x0, y0, floorY, PLY_H + PLY_AFF));
   out.push({ t: "text", x: x0 + plyW / 2, y: floorY + pt(7), s: `${sheets * 4}'-0" wide, bottom 6" above floor`, size: TEXT.body, anchor: "middle", tag: "widthWords" });
+  return out;
+}
+
+/** Where the boxes reach on the plywood, inches from its top left; with each end's top for its extension line. */
+function equipmentExtent(placed: readonly Placed[]): { x0: number; x1: number; y0: number; y1: number; leftTop: number; rightTop: number; topLeft: number; bottomLeft: number } | null {
+  if (placed.length === 0) return null;
+  const left = placed.reduce((a, b) => (b.x < a.x ? b : a));
+  const right = placed.reduce((a, b) => (b.x + b.item.size.w > a.x + a.item.size.w ? b : a));
+  const foot = (p: Placed) => p.y + p.item.size.h + shelfIn(p.item);
+  const top = placed.reduce((a, b) => (b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a));
+  const bottom = placed.reduce((a, b) => (foot(b) > foot(a) ? b : a));
+  return {
+    x0: left.x,
+    x1: right.x + right.item.size.w,
+    y0: Math.min(...placed.map((p) => p.y)),
+    y1: foot(bottom),
+    leftTop: left.y,
+    rightTop: right.y,
+    topLeft: top.x,
+    bottomLeft: bottom.x,
+  };
+}
+
+/** A length as SE-011 writes the wall layouts': feet and inches to the eighth, 4'-1 5/8" or 1'-10". */
+export function feetInches(inches: number): string {
+  const r = Math.round(inches * 8) / 8;
+  const ft = Math.floor(r / 12);
+  const rest = r - ft * 12;
+  const whole = Math.floor(rest);
+  const eighths = Math.round((rest - whole) * 8);
+  const g = eighths === 0 ? 1 : eighths % 4 === 0 ? 4 : eighths % 2 === 0 ? 2 : 1;
+  const frac = eighths === 0 ? "" : ` ${eighths / g}/${8 / g}`;
+  return ft > 0 ? `${ft}'-${whole}${frac}"` : `${whole}${frac}"`;
+}
+
+/** Room a vertical tick dimension's words take left of its line. */
+const dimRoom = (inches: number): number => textWidth(feetInches(inches), TEXT.body) + pt(9);
+
+/**
+ * A dimension as SE-011 draws the wall layouts': a thin line between two
+ * 45-degree ticks, extension lines to what it measures, the length written
+ * beside a vertical line and over a level one. `reach`: where the extension
+ * lines end, x for a vertical dimension, y for a level one.
+ */
+function tickDim(a: { x: number; y: number }, b: { x: number; y: number }, inches: number, reach: readonly [number, number], tag: string): Prim[] {
+  const tick = pt(2.2);
+  const level = Math.abs(b.y - a.y) < 1e-9;
+  const out: Prim[] = [{ t: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, w: WEIGHT.thin, tag }];
+  for (const [end, to] of [[a, reach[0]], [b, reach[1]]] as const) {
+    out.push({ t: "line", x1: end.x - tick, y1: end.y + tick, x2: end.x + tick, y2: end.y - tick, w: WALL_WEIGHT.conduit, tag });
+    if (level) out.push({ t: "line", x1: end.x, y1: end.y - pt(3), x2: end.x, y2: to, w: WEIGHT.thin, tag: "dimExt" });
+    else out.push({ t: "line", x1: end.x - pt(3), y1: end.y, x2: to, y2: end.y, w: WEIGHT.thin, tag: "dimExt" });
+  }
+  const words = feetInches(inches);
+  out.push(level
+    ? { t: "text", x: (a.x + b.x) / 2, y: a.y - pt(2), s: words, size: TEXT.body, anchor: "middle", tag: "dimension" }
+    : { t: "text", x: a.x - pt(2.5), y: (a.y + b.y) / 2 + pt(1.8), s: words, size: TEXT.body, anchor: "end", tag: "dimension" });
   return out;
 }
