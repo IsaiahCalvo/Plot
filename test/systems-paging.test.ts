@@ -168,3 +168,32 @@ describe("a tap typed on one speaker (Saddle River 6)", () => {
     expect(pagingChecks(doc).map((f) => f.text)).toContain("SPK-1-02's tap 3 W is not one its speaker has (4 W, 2 W, 1 W, 1/2 W, 1/4 W, 1/8 W).");
   });
 });
+
+describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers in shared cabinets", () => {
+  it("prints one Legend row per typed speaker model, by the maker's name, and an A6T cabinet as exterior", async () => {
+    const { deviceSymbol, symbolWords } = await import("../src/document/plan-symbols.ts");
+    let doc = job([["block-spk", 3]]);
+    doc = set(set(set(doc, "SPK-1-01", "model", "A6TWHT"), "SPK-1-02", "model", "Control 126WT"), "SPK-1-03", "model", "MB8TSLVR");
+    const words = doc.devices.map((d) => symbolWords(deviceSymbol(doc, d, doc.stencil.blocks.find((b) => b.id === d.blockId)!)));
+    expect(words).toEqual(["Speaker, exterior (A6T)", "Speaker, interior (Control 126WT)", "Speaker, interior (MB8TSLVR)"]);
+  });
+
+  it("racks the closet's amplifiers as the BOM buys them: one in the head end's spare space, then two to a cabinet", async () => {
+    const { closetGear } = await import("../src/document/wall-fields/gear.ts");
+    const { closetsOf } = await import("../src/document/wall-fields/closets.ts");
+    let doc = job([["block-pa", 1], ["block-amp", 3], ["block-spk", 4]]);
+    doc = set(doc, "PA-1-01", "zone", "1");
+    ["AMP-1-01", "AMP-1-02", "AMP-1-03"].forEach((tag, k) => (doc = set(doc, tag, "zone", String(k + 2))));
+    ["SPK-1-01", "SPK-1-02", "SPK-1-03", "SPK-1-04"].forEach((tag, k) => (doc = set(doc, tag, "zone", String(k + 1))));
+    // Land all's port on the closet's own switch: the head end's Typical still sends that uplink to the school's network.
+    doc = { ...doc, devices: doc.devices.map((d) => (d.name === "PA-1-01" ? { ...d, patch: { ...d.patch, switch: "SW-MDF", switchPort: "1" } } : d)) };
+    const closets = closetsOf(doc as never);
+    const gear = closetGear(doc as never, closets[0]!, closets.length, closets);
+    const boxes = gear.wall.filter((g) => g.kind === "pagingHead").map((g) => [g.tag, g.description, g.lands.map((l) => l.tag).join(" ")]);
+    expect(boxes).toEqual([
+      ["AMP-1-02", "2 x NQ-A4060-G2 (AMP-1-02, AMP-1-03), in a 10U Wall Cabinet", "SPK-1-03 SPK-1-04"],
+      ["PA-1-01", "10U Wall Cabinet with the Bogen Nyquist Paging Head End (Type V17), with amplifier AMP-1-01 (NQ-A4060-G2) in its spare space", "SPK-1-01 SPK-1-02"],
+    ]);
+    expect(gear.rack).toBeNull();
+  });
+});

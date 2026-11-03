@@ -11,10 +11,11 @@ import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
-import { pagingPlan } from "../gear-model/paging-feeds.ts";
+import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
+import type { HeadEndBox } from "../gear-model/head-ends.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
-import { schoolHeads } from "../gear-model/school-heads.ts";
+import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
@@ -118,9 +119,13 @@ function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]):
 /** A data line to the owner's network: its Patching's switch says so ("School network (by others)"), or none is typed and its Typical sends it there ("(By Others)"). */
 function othersNetwork(host: WallFieldHost, device: Device, code: string): boolean {
   const typed = device.patch.switch.trim();
-  if (typed) return /\bby others\b|\bowner\b|\bschool network\b/i.test(typed);
+  if (typed && /\bby others\b|\bowner\b|\bschool network\b/i.test(typed)) return true;
+  // A Switch Device he put on the plan is EDC's switch: the uplink lands there.
+  if (typed && host.devices.some((d) => d.name.trim() === typed && isSwitchDevice(host.stencil, d))) return false;
   // Only a school system's head end reads its Typical's words: a camera's "To PoE Switch (By Others)" is the
-  // library's wording, and its closet's own setting says who furnishes that switch.
+  // library's wording, and its closet's own setting says who furnishes that switch. Land all's port on the closet's
+  // own SW-MDF still names the owner's switch the Typical sends it to (Saddle River gap 13: a 12U rack, patch panel,
+  // switch and UPS for one paging uplink).
   if (!systemHead(host as unknown as HomeHost, device)) return false;
   return typicalOf(host, device)?.wiring?.cables.some((cable) => cable.code.toUpperCase() === code.toUpperCase() && /\(by others\)/i.test(cable.home ?? "") && /network|switch/i.test(cable.home ?? "")) ?? false;
 }
@@ -190,10 +195,26 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   // land on that cabinet, not on a second amplifier cabinet drawn beside it (bughunt 19).
   const heads = schoolHeads(host, closet);
   const headLands = new Map<string, { deviceId: string; tag: string; at: string; code: string }[]>();
+  // The closet's other Nyquist amplifiers fill the head end's spare space, then pair up two to a 10U cabinet, as the
+  // Bill of Materials buys them (bughunt 19; Saddle River gap 13: G01 drew a cabinet for each).
+  const cabinetHead = heads.find((head) => head.equipment === PAGING_CABINET);
+  const racked = speakerPlan.boxes.filter((box) => box.equipment.id.startsWith("NQ-CAB-") && !heads.some((head) => head.deviceId === box.deviceId));
+  const riding = cabinetHead ? racked[0] : undefined;
+  const pairs = racked.filter((box) => box !== riding);
+  const landsOf = (box: HeadEndBox) => box.lands.map((l) => ({ ...l, code: "U1" }));
   for (const box of speakerPlan.boxes) {
-    const lands = box.lands.map((l) => ({ ...l, code: "U1" }));
-    if (box.deviceId && heads.some((head) => head.deviceId === box.deviceId)) headLands.set(box.deviceId, lands);
-    else wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, lands, box.deviceId));
+    if (box === riding || pairs.includes(box)) continue;
+    if (box.deviceId && heads.some((head) => head.deviceId === box.deviceId)) headLands.set(box.deviceId, [...(headLands.get(box.deviceId) ?? []), ...landsOf(box)]);
+    else wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, landsOf(box), box.deviceId));
+  }
+  if (riding && cabinetHead?.deviceId) {
+    headLands.set(cabinetHead.deviceId, [...(headLands.get(cabinetHead.deviceId) ?? []), ...landsOf(riding)]);
+    heads.splice(heads.indexOf(cabinetHead), 1, { ...cabinetHead, equipment: pagingCabinetWith({ tag: riding.tag, model: riding.equipment.partNumber, ...(riding.equipment.amps !== undefined ? { amps: riding.equipment.amps } : {}) }) });
+  }
+  for (let k = 0; k < pairs.length; k += 2) {
+    const [a, b] = [pairs[k]!, pairs[k + 1]];
+    if (!b) wall.push(item(a.equipment, `head:${a.tag}`, a.tag, false, landsOf(a), a.deviceId));
+    else wall.push(item(pairedAmpCabinet(a.equipment, a.tag, b.equipment, b.tag), `head:${a.tag}`, a.tag, false, [...landsOf(a), ...landsOf(b)], a.deviceId));
   }
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
     for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1") runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);

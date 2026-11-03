@@ -77,12 +77,14 @@ describe("speaker lines run to the AMP that feeds their zone (finding 13)", () =
   it("gives IDF 2 no amplifier when the MDF's AMP-1-01 feeds its speakers", () => {
     const doc = zonedSchool();
     // The AMP is a Nyquist NQ-A4060-G2 (V18, ruling 2026-10-03): no UTI1 telephone interface beside it (decisions audit 3).
-    expect(amps(doc)).toEqual({ MDF: ["AMP-1-01"], "IDF 2": [] });
+    // AMP-1-01 rides in the MDF head end's spare space, as the BOM buys it (Saddle River gap 13): no cabinet of its own.
+    expect(amps(doc)).toEqual({ MDF: [], "IDF 2": [] });
     // The two IDF 2 speakers come to the MDF. The head end's own 70 V lines are its speakers' lines, never counted twice (bughunt 19).
     expect(u1(doc)).toEqual({ MDF: u1(school()).MDF! + 2, "IDF 2": 0 });
-    const amp = wallFieldPlan(doc).gear[0]!.wall.find((i) => i.tag === "AMP-1-01")!;
-    expect(amp.lands).toHaveLength(5);
-    expect(amp.deviceId).toBe(doc.devices.find((d) => d.name === "AMP-1-01")!.id);
+    const head = wallFieldPlan(doc).gear[0]!.wall.find((i) => i.id === PAGING_CABINET.id)!;
+    expect(head.description).toContain("with amplifier AMP-1-01 (NQ-A4060-G2) in its spare space");
+    const fed = new Set(doc.devices.filter((d) => d.fields?.zone && d.name.startsWith("SPK")).map((d) => d.name));
+    expect(head.lands.filter((l) => fed.has(l.tag))).toHaveLength(5);
   });
 
   it("still adds a closet amplifier for speakers no AMP feeds", () => {

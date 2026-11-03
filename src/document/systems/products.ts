@@ -31,6 +31,10 @@ export type SystemProduct = {
   readonly rating?: number;
   /** An amplifier's 70 V lines (channels at the mode Plot uses): 2 on the NQ-A4060-G2 bridged, 1 on a TPU. */
   readonly channels?: number;
+  /** Other names the maker sells it under: finishes (A6TBLK, A6TWHT) and short names (C126WT). */
+  readonly aliases?: readonly string[];
+  /** Made for outdoors (an all-weather cabinet speaker): the Legend calls it exterior on any Typical. */
+  readonly outdoor?: true;
   /** Why a number is a guess, when it is one. */
   readonly estimate?: string;
   readonly source: string;
@@ -54,9 +58,9 @@ const squashModel = (text: string): string => text.toUpperCase().replace(/[^A-Z0
  * The names a model goes by on a drawing or a quote: its own, without a trailing "-G2" (Bogen's second generation
  * keeps the first's name in speech) and, for a legacy TPU, without its "B" (TPU60 is the TPU60B).
  */
-function modelNames(model: string): string[] {
+function modelNames(model: string, aliases: readonly string[] = []): string[] {
   const own = squashModel(model);
-  return [...new Set([own, own.replace(/G2$/, ""), /^TPU\d+B$/.test(own) ? own.slice(0, -1) : own])];
+  return [...new Set([own, own.replace(/G2$/, ""), /^TPU\d+B$/.test(own) ? own.slice(0, -1) : own, ...aliases.map(squashModel)])];
 }
 
 /**
@@ -70,7 +74,7 @@ export function productNamedIn(text: string, among?: (product: SystemProduct) =>
   if (words.size === 0) return null;
   for (const product of SYSTEM_PRODUCTS.values()) {
     if (among && !among(product)) continue;
-    if (modelNames(product.model).some((name) => words.has(name))) return product;
+    if (modelNames(product.model, product.aliases).some((name) => words.has(name) || squashModel(text) === name)) return product;
   }
   return null;
 }

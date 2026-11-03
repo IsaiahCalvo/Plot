@@ -40,3 +40,16 @@ export function schoolHeads(host: WallFieldHost, closet: Closet): HeadEndBox[] {
     ...of("mc").map((d) => ({ equipment: MASTER_CLOCK, tag: d.name, deviceId: d.id, lands: [] })),
   ];
 }
+
+/**
+ * The head end's cabinet holding one more amplifier in the space V17 leaves for it (bughunt 19, the rule the Bill
+ * of Materials buys by: bom-cabinets.ts). Saddle River gap 13: G01 hung that amplifier in a cabinet of its own.
+ */
+export function pagingCabinetWith(amp: { tag: string; model: string; amps?: number }): Equipment {
+  const { power: _ups, ...plain } = PAGING_CABINET;
+  return {
+    ...plain,
+    description: `${PAGING_CABINET.description}, with amplifier ${amp.tag} (${amp.model}) in its spare space`,
+    ...(amp.amps !== undefined ? { amps: amp.amps } : { power: "On the UPS" }),
+  };
+}

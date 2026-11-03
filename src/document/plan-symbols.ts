@@ -1,4 +1,5 @@
-import { FIGURE_IDS, type Block, type Device, type FigureId } from "./device.ts";
+import { deviceField, FIGURE_IDS, type Block, type Device, type FigureId } from "./device.ts";
+import { productNamedIn } from "./systems/products.ts";
 import type { Typical } from "./typicals.ts";
 import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
 import { lensForProduct } from "./typical-gen/camera-lens.ts";
@@ -53,7 +54,8 @@ export function hasExterior(id: PlanSymbolId): boolean {
 export function symbolKey(id: PlanSymbolId, exterior: boolean, model = "", marks: CornerMarks = NO_MARKS): SymbolKey {
   const side = exterior && TWO_FILL.has(id) ? `${id}-ext` : id;
   const marked = marks.t1 || marks.t2 ? `${side}~${marks.t1}/${marks.t2}` : side;
-  const clean = model.replace(/[^A-Za-z0-9.-]/g, "");
+  // A space in a model ("Control 126WT") is kept as "_" so the Legend prints it back.
+  const clean = model.trim().replace(/\s+/g, "_").replace(/[^A-Za-z0-9._-]/g, "");
   return (clean ? `${marked}@${clean}` : marked) as SymbolKey;
 }
 
@@ -62,7 +64,8 @@ export type SymbolParts = { readonly id: PlanSymbolId; readonly exterior: boolea
 const NO_MARKS: CornerMarks = { t1: "", t2: "" };
 
 export function parseSymbolKey(key: SymbolKey): SymbolParts {
-  const [front = "", model = ""] = key.split("@");
+  const [front = "", typed = ""] = key.split("@");
+  const model = typed.replace(/_/g, " ");
   const [head = "", corner] = front.split("~");
   const [t1 = "", t2 = ""] = corner?.split("/") ?? [];
   const marks = corner === undefined ? {} : { marks: { t1, t2 } };
@@ -242,6 +245,13 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // A speaker or horn the plan puts outside ("Exterior, Entrance 2") is an exterior one, though its Typical serves
   // both (Fort Lee gap 6: the SPT15A at the entrance read "Speaker, interior").
   const outside = typicalIsOutdoor(typical) || (id === "speaker" && /\b(exterior|outdoor|outside)\b/i.test(device.fields?.location ?? ""));
+  // A speaker's typed Model is the speaker hung there, as on the BOM: seven models on one SPK Typical are seven Legend
+  // rows, named as the maker sells them (A6TWHT is an A6T), and an all-weather cabinet is exterior (Saddle River 12).
+  const typed = id === "speaker" ? deviceField(device, "model").trim() : "";
+  if (typed) {
+    const known = productNamedIn(typed, (product) => product.system === "paging");
+    return symbolKey(id, outside || Boolean(known?.outdoor), known?.model ?? typed, cornerMarks(id, said));
+  }
   return symbolKey(id, outside, code || modelOf(typical, id), cornerMarks(id, said));
 }
 

@@ -76,6 +76,17 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
 }
 
 /**
+ * Two Nyquist amplifiers in one 10U cabinet: V18 draws the space for a second, and the Bill of Materials buys one
+ * cabinet a pair (bughunt 19, bom-cabinets.ts). Saddle River gap 13: G01 drew a cabinet for each.
+ */
+export function pairedAmpCabinet(first: Equipment, firstTag: string, second: Equipment, secondTag: string): Equipment {
+  const amps = (first.amps ?? 0) + (second.amps ?? 0);
+  const models = first.partNumber === second.partNumber ? `2 x ${first.partNumber}` : `${first.partNumber} and ${second.partNumber}`;
+  const { power: _p, amps: _a, ...rest } = first;
+  return { ...rest, id: `NQ-CAB-PAIR-${first.partNumber}`, description: `${models} (${firstTag}, ${secondTag}), in a 10U Wall Cabinet`, ...(amps > 0 ? { amps } : { power: "Per model" }) };
+}
+
+/**
  * What feeds a non-Nyquist amplifier its audio: the paging interface its own Typical draws (Specialty Steel's
  * Algo 8301), else Bogen's UTI1 telephone interface, as V10 draws.
  */
