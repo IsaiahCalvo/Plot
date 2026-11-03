@@ -2753,8 +2753,9 @@ function applyActionCore(input: {
       let changed = false;
       const devices = document.devices.map((device) => {
         if (!ids.has(device.id)) return device;
-        const { tagAt: _old, ...rest } = device;
-        if (!at && !device.tagAt) return device;
+        // Plot's kept spot goes too: a tag he sets is his, and Reset asks Plot to place it afresh.
+        const { tagAt: _old, tagKept: _kept, ...rest } = device;
+        if (!at && !device.tagAt && !device.tagKept) return device;
         changed = true;
         return at ? { ...rest, tagAt: at } : rest;
       });
