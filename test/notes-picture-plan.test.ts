@@ -12,7 +12,7 @@ import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
  * cell by cell, as the desk reads its canvas.
  */
 
-const { ok, root } = useJob();
+const { ok, fails, root } = useJob();
 const docNow = () => readPlot(path.join(root(), FILE)).document as never;
 const b01 = () => allSheets(docNow()).find((s) => s.id === "B01" || s.id === "B1")!;
 
@@ -31,5 +31,21 @@ describe("notes on a picture plan, issued from plot (W2)", () => {
     const titleFoot = frame.y + plan.yIn + plan.heightIn * (200 / 800);
     expect(sheet.notes!.xIn + sheet.notes!.widthIn).toBeGreaterThan(titleLeft);
     expect(spot!.xIn + sheet.notes!.widthIn < titleLeft || spot!.yIn > titleFoot).toBe(true);
+  });
+});
+
+describe("sheet display (Watchung 18: zone colors in print)", () => {
+  it("sets Color at an opacity on the named Sheets and reads it back", async () => {
+    await ok("sheet", "plan", JOB, "B01", "--file", path.resolve("test/fixtures/grass.jpg"), "--fit");
+    const set = await ok("sheet", "display", JOB, "B01", "--tone", "faded", "--opacity", "40");
+    expect(set.display).toEqual([{ sheet: "B01", tone: "faded", opacity: 40 }]);
+    await ok("sheet", "display", JOB, "all", "--tone", "color");
+    expect(b01().viewport.underlay!.display).toEqual({ tone: "color", opacity: 0.4 });
+    expect(await ok("sheet", "display", JOB, "B01")).toEqual([{ sheet: "B01", tone: "color", opacity: 40 }]);
+  });
+
+  it("refuses a Sheet with no plan and an opacity out of range", async () => {
+    expect((await fails("sheet", "display", JOB, "B01", "--tone", "color")).error).toMatch(/no floor plan/);
+    expect((await fails("sheet", "display", JOB, "B01", "--opacity", "5")).error).toMatch(/10 to 100/);
   });
 });
