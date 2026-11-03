@@ -3073,12 +3073,26 @@ async function placeUnderlay(file: File): Promise<void> {
     render();
     await persistOpen("Placed Underlay");
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
+    // A plan with no printed scale leaves the Sheet NTS, and nothing said so: a first-time user placed
+    // Devices with no cable lengths. Say it once, with the step (first-use walk, Nov 3).
+    if (!source.placeAt && !after?.viewport.drawingScale) {
+      setStatus(`${source.fileName}${page} prints no scale. Set one so cable lengths are right`, "ok", null, {
+        label: "Set scale",
+        run: () => {
+          setStatus("");
+          render();
+          document.querySelector<HTMLButtonElement>("[data-calibrate-start]")?.click();
+        },
+      });
+      render();
+      return;
+    }
     // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
     setStatus(source.placeAt
       ? `Placed ${source.fileName}${page} at ${source.placeAt.label}`
       : before?.viewport.underlay && after?.viewport.drawingScale
         ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
-        : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
+        : `Placed ${source.fileName}${page} on ${drawingNumber(state.selectedSheetId)}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Plot can't place that Underlay";
     setStatus(message, "error");
@@ -3138,7 +3152,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
-    setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
+    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId)}` : "Drawing Scale set");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
@@ -4313,7 +4327,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
     state.newSheetFloor = buildingFloor;
     render();
     await persistOpen("Saved building floor");
-    setStatus(`Building floor ${floorLabel(buildingFloor)} on ${state.selectedSheetId}`);
+    setStatus(`Building floor ${floorLabel(buildingFloor)} on ${drawingNumber(state.selectedSheetId)}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set building floor", "error");
   }
@@ -6179,6 +6193,11 @@ async function createAndSave(): Promise<void> {
   createExtras.jobNumber = readField("job-number");
   state.jobError = "";
   state.nameError = "";
+  // A Project named with no folder typed saves in a folder of that name, as a blank name follows the
+  // folder: a first-time user who types only the name was refused (first-use walk, Nov 3).
+  if (state.jobFolder.trim() === "" && state.projectName.trim() !== "") {
+    state.jobFolder = state.projectName.trim();
+  }
   // An empty field says what to type, not that something "is required".
   if (state.jobFolder.trim() === "") {
     state.jobError = "Type the job folder's name, for example Woodland Park Library.";

@@ -142,10 +142,10 @@ export function calibrateHint(sheet: Sheet): string {
       : "Viewport · Drop a PDF or image · Esc returns to the Sheet";
   }
   if (session.step === "a") {
-    return "Calibrate · Click the first point on the Underlay · Esc cancels";
+    return "Calibrate · Click one end of a length you know on the floor plan · Esc cancels";
   }
   if (session.step === "b") {
-    return "Calibrate · Click the second point · Esc cancels";
+    return "Calibrate · Click the other end of that length · Esc cancels";
   }
   return "Calibrate · Type a length and choose which pages get this scale · Esc cancels";
 }

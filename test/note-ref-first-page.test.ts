@@ -30,8 +30,9 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("a note reference without its page number", { timeout: 120000 }, () => {
   it("means the drawing's first page", async () => {
-    const pages = (await ok("page", "list", JOB)) as { pages?: { sheet: string; key: string | null }[] } & { sheet: string; key: string | null }[];
-    const list = Array.isArray(pages) ? pages : pages.pages!;
+    type Row = { sheet: string; key: string | null };
+    const pages = (await ok("page", "list", JOB)) as Row[] | { pages: Row[] };
+    const list: Row[] = Array.isArray(pages) ? pages : pages.pages;
     const first = list.find((item) => item.key === "schedule:cable:1")!.sheet;
     const job = doc();
     expect(resolveNoteText(job, "See {sheet:schedule:cable}.").text).toBe(`See ${first}.`);

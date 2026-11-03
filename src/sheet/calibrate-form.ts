@@ -6,8 +6,8 @@ function escapeAttr(value: string): string {
 }
 
 const STEP_WORD: Record<CalibrateSession["step"], string> = {
-  a: "Click the <b>first point</b> on the Underlay",
-  b: "Click the <b>second point</b>",
+  a: "Click the <b>first point</b> on the floor plan: one end of a length you know, like a dimension",
+  b: "Click the <b>second point</b>: the other end of that length",
   length: "Type the <b>real length</b> between the two points",
 };
 

@@ -60,14 +60,17 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
   return `<div class="clo-bb">${rows.join("")}${add}</div>`;
 }
 
-/** "Show on plan": the closet's tag, "MDF (120)", on the plan open now, so home runs have a place to go. */
+/**
+ * "Place on plan": the closet's tag, "MDF (120)", on the plan open now, so home runs have a place to go.
+ * It said "Show on plan", which reads as zoom to it; a first-time user never found how to put a closet down (Nov 3).
+ */
 function spotRow(document: PlotDocument, closet: Closet, sheet: Sheet | null, edit: boolean): string {
   const onPlan = sheet && document.sections.some((section) => section.letter === "B" && section.sheets.some((item) => item.id === sheet.id));
   const spot = (document.closets ?? []).find((item) => item.id === closet.id)?.spot;
   const where = spot ? allSheetsOf(document).find((item) => item.id === spot.sheetId) : undefined;
   const fact = where ? `<span class="clo-cap">On ${esc(drawingNumber(where.id))}</span>` : "";
   if (!onPlan) return fact ? `<div class="clo-row">${fact}</div>` : "";
-  const words = spot ? "Show on this plan again" : "Show on plan";
+  const words = spot ? "Place again on this plan" : "Place on plan";
   return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) on the plan: click in the room to set it down. Esc cancels.">${icon("plus", 14)}${words}</button></div>`;
 }
 

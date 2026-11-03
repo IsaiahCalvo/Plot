@@ -2,15 +2,21 @@ import { closetSpotSize, closetSpotText } from "../document/closet-spot.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { Sheet } from "../document/model.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
+import { icon } from "../shell/icons.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 
 /**
- * Show on plan sets the closet's tag down the way AutoCAD's INSERT sets down a
+ * Place on plan sets the closet's tag down the way AutoCAD's INSERT sets down a
  * block: the tag rides the cursor over the plan, and the next click places it
  * there, centered on the click (Autodesk, INSERT: "Specify insertion point").
  * It used to land in the middle of the plan with a toast saying to drag it into
  * the room (full job walk, 2026-10-21). Esc, or a press off the plan, leaves
  * without placing, as Esc cancels a command in AutoCAD.
+ *
+ * While armed, the dock shows the step in words, as AutoCAD's command line shows
+ * "Specify insertion point" before the cursor reaches the drawing: the tag only
+ * rides the cursor over the plan, so with the pointer on the Closets pane a
+ * first-time user saw nothing say what to do next (first-use walk, 2026-11-03).
  */
 
 type Insert = {
@@ -47,6 +53,21 @@ export function armClosetInsert(insert: Insert): boolean {
   ghost.textContent = closetSpotText(insert.closet);
   ghost.hidden = true;
   document.body.append(ghost);
+  const esc = (v: string): string => v.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const bar = document.createElement("div");
+  bar.className = "command-stack closet-insert-stack";
+  bar.innerHTML = `<div class="command-bar" role="status" aria-live="polite">
+      <span class="command-mark" aria-hidden="true">${icon("crosshair")}</span>
+      <span class="command-prompt">Click in the room to set <b>${esc(closetSpotText(insert.closet))}</b> down · Esc cancels</span>
+      <button type="button" class="p-btn is-ghost" data-closet-insert-cancel>Cancel</button>
+    </div>`;
+  let frame = 0;
+  // A repaint of the frame rebuilds the dock slot, so the bar goes back in (as layer-match.ts does).
+  const keep = (): void => {
+    const slot = document.querySelector<HTMLElement>("[data-dock-slot]");
+    if (slot && bar.parentElement !== slot) slot.append(bar);
+    frame = requestAnimationFrame(keep);
+  };
 
   const inPlan = (event: PointerEvent): { el: HTMLElement; zoom: number } | null => {
     const live = liveViewport(insert.sheet.id);
@@ -92,12 +113,15 @@ export function armClosetInsert(insert: Insert): boolean {
     window.removeEventListener("keydown", key, true);
     document.documentElement.classList.remove("is-closet-inserting");
     ghost.remove();
+    cancelAnimationFrame(frame);
+    bar.remove();
     disarm = null;
   };
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerdown", down, true);
   window.addEventListener("keydown", key, true);
   document.documentElement.classList.add("is-closet-inserting");
+  keep();
   disarm = end;
   return true;
 }

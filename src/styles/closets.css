@@ -125,7 +125,7 @@
   opacity: 0.4;
 }
 
-/* Show on plan: the closet's tag rides the cursor until a click sets it down
+/* Place on plan: the closet's tag rides the cursor until a click sets it down
    (closet-insert.ts, AutoCAD's INSERT). */
 .closet-insert-ghost {
   position: fixed;
@@ -144,4 +144,13 @@
 
 .is-closet-inserting [data-viewport] {
   cursor: crosshair;
+}
+
+/* Place on plan says the step in the dock while the tag waits for its click. */
+.is-closet-inserting [data-dock-slot] > :not(.closet-insert-stack) {
+  display: none;
+}
+
+.closet-insert-stack .command-bar {
+  pointer-events: auto;
 }

@@ -60,7 +60,7 @@ describe("first use: land every camera on the closet's switch at once", () => {
     const doc = act(newProjectDocument({ name: "Riverside" }), drop("block-vk-cd43", 3), closet("MDF", "120"));
     const html = renderClosetsPaneHtml(doc, allSheets(doc).find((sheet) => sheet.id === "B1")!, true);
     expect(html).toContain("data-link-land-all");
-    expect(html).toContain("Show on plan");
+    expect(html).toContain("Place on plan");
     expect(html).toContain('placeholder="Room no., like 120"');
   });
 });
