@@ -3,7 +3,7 @@ import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
-import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { gatewayForLine, gatewayModel, gatewayProductOf, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isExisting, isRemoved } from "../device-status.ts";
 import { issuedPorts } from "../issued-ports.ts";
@@ -36,6 +36,8 @@ export interface PanelJob {
   readonly doors: readonly JobDoor[];
   /** Wireless lock gateways (M4): each lands on a panel's reader port. */
   readonly gateways: readonly JobDoor[];
+  /** Wireless locks on a gateway that is its own controller (PIM400-1501): no panel, no port. */
+  readonly ownGateway?: readonly { readonly door: JobDoor; readonly gateway: JobDoor }[];
   /**
    * Panels marked Existing to remain, with the doors that land on them. Plot
    * does not know an existing panel's boards, so it builds none: no Panel
@@ -95,7 +97,9 @@ export function panelJob(host: PanelHost): PanelJob {
   // A wireless lock (C1) lands by radio on its gateway; the gateway (M4) takes the reader port (audit 3 C1).
   const locks = doors.filter(isWirelessDoor);
   const gateways = jobGateways(host);
-  const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways];
+  // A PIM400-1501 is its own controller on the network: its locks pair with it, and it takes no panel port.
+  const ownControllers = gateways.filter((g) => gatewayProductOf(g.wiring)?.ownController);
+  const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways.filter((g) => !ownControllers.includes(g))];
   const buildingOf = sheetBuildingOf(host);
   const splits: SplitManTrap[] = [];
   const landed = assignDoors(ported, panels, buildingOf, splits);
@@ -186,7 +190,14 @@ export function panelJob(host: PanelHost): PanelJob {
   // A wireless lock with no gateway reaches no panel: say so.
   const alone: PanelFinding[] = locks
     .filter((door) => !paired.has(door.id))
-    .map((door) => ({ panel: "", door: door.name, kind: "port", text: `No gateway: ${door.name} has a wireless lock, and no PIM400-485 (Type M4) is on its floor. Put an M4 within 200 ft of the door.` }));
+    .map((door) => {
+      // Name the gateway this lock's radio needs: an ENGAGE lock never pairs with a PIM (wireless.ts pairLocks).
+      const need = gatewayForLine(lockLineOf(door.wiring));
+      const text = need
+        ? `No gateway: ${door.name} has a wireless lock, and no ${need.model} (Type ${need.type}) is on its floor. Put a Type ${need.type} gateway within ${need.reachFt} ft of the door (${need.source}).`
+        : `No gateway: ${door.name} has a wireless lock, and no gateway is on its floor. Put one near the door.`;
+      return { panel: "", door: door.name, kind: "port" as const, text };
+    });
   let findings: readonly PanelFinding[] | null = null;
   const job: PanelJob = {
     builds,
@@ -194,6 +205,10 @@ export function panelJob(host: PanelHost): PanelJob {
     doors,
     gateways,
     existing,
+    ownGateway: locks.flatMap((door) => {
+      const gateway = paired.get(door.id);
+      return gateway && ownControllers.includes(gateway) ? [{ door, gateway }] : [];
+    }),
     get findings() {
       findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...torn, ...away, ...mixed, ...builds.flatMap((build) => checkPanel(build, builds))];
       return findings;
@@ -212,6 +227,9 @@ export function panelTypeOf(job: PanelJob, panelTag: string): PanelType | null {
 export function landingWords(job: PanelJob, doorId: string): string | null {
   const kept = existingPanelOf(job, doorId);
   if (kept) return `Existing ${kept.panel.tag}, field verify the port`;
+  const own = job.ownGateway?.find((w) => w.door.id === doorId);
+  if (own) return `by radio through gateway ${own.gateway.name}, a ${gatewayModel(own.gateway)} that is its own controller on the network`;
+  if (job.gateways.some((g) => g.id === doorId && gatewayProductOf(g.wiring)?.ownController)) return `the network: a ${gatewayModel(job.gateways.find((g) => g.id === doorId)!)} is its own controller`;
   for (const build of job.builds) {
     if (build.ownController.some((door) => door.id === doorId)) return `${build.panel.tag}, the intercom is its own controller`;
     const radio = build.wireless.find((w) => w.door.id === doorId);
@@ -221,7 +239,11 @@ export function landingWords(job: PanelJob, doorId: string): string | null {
     if (!landing.board) return `${build.panel.tag}, no port left`;
     const lock = landing.lockOutput ? `, lock on ${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}` : "";
     // A PIM on the AC12's or AC42's Door 1 bus says where it sits on the chain, and when it is past Verkada's four (bughunt 7).
-    const bus = landing.pimBus === undefined ? "" : landing.pimBus > VERKADA_GATEWAYS ? ` (PIM ${landing.pimBus} on its chain; Verkada allows ${VERKADA_GATEWAYS})` : landing.pimBus > 1 ? ` (PIM ${landing.pimBus} on its chain)` : "";
+    // Mercury multi-drops eight on its controller's Reader 1 (build.ts mercuryBusBoards).
+    const most = build.family === "verkada" ? VERKADA_GATEWAYS : MERCURY_GATEWAYS;
+    const maker = build.family === "verkada" ? "Verkada" : "Mercury";
+    const one = gatewayModel(landing.door) === "PIM400-485" ? "PIM" : "Gateway";
+    const bus = landing.pimBus === undefined ? "" : landing.pimBus > most ? ` (${one} ${landing.pimBus} on its chain; ${maker} allows ${most})` : landing.pimBus > 1 ? ` (${one} ${landing.pimBus} on its chain)` : "";
     return `${build.panel.tag}, ${landing.board.product.model} Position ${landing.board.position}, ${portText(landing)}${bus}${lock}`;
   }
   return null;

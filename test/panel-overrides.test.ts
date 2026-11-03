@@ -139,7 +139,7 @@ describe("a supply's model and the boards", { timeout: 60000 }, () => {
     expect(findings(out).some((text) => text.startsWith("No port: 2 doors"))).toBe(true);
     const shown = act(out, { type: "setPanelBoard", panelId, position: "C", hidden: false });
     expect(ports(shown)).toBe(PLOT);
-    expect(() => act(doc, { type: "addPanelBoard", panelId, model: "AC42" })).toThrow("ACP-1-01 takes LP1502 and MR52. Pick one of them.");
+    expect(() => act(doc, { type: "addPanelBoard", panelId, model: "AC42" })).toThrow("ACP-1-01 takes LP1502, MP1502 and MR52. Pick one of them.");
   });
 
   it("lists his panel changes on H02's page card and in the ACP's panel", () => {

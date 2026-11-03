@@ -3,7 +3,7 @@ import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
-import { hasPim } from "./wireless.ts";
+import { hasGateway } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
@@ -94,11 +94,12 @@ export function doorLoads(landing: Landing): Load[] {
   }
   // A PIM chained second to fourth on Door 1 runs on its own 12 VDC supply (Verkada: "Each hub must be
   // powered individually"), so it draws nothing from the panel (bughunt 7).
-  if ((landing.pimBus ?? 1) > 1) return [];
+  // On a Mercury panel every gateway on the bus runs on the board supply (DPS1), so it counts there.
+  if ((landing.pimBus ?? 1) > 1 && landing.board?.product.maker === "Verkada") return [];
   // An exit device on its own local supply draws nothing from the panel's supplies.
   const local = localExitSupply(landing.door);
   // A PIM door's lock runs on its own batteries (H02 reads "None (battery lock)").
-  const battery = hasPim(spec);
+  const battery = hasGateway(spec);
   const onSupply = new Set(lockSupplyAuxPartsOf(spec).map((p) => p.id));
   return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
     .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })

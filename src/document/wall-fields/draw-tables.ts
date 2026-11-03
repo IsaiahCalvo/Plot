@@ -14,7 +14,9 @@ const ROW = pt(8.5);
 export type Block = { prims: Prim[]; h: number };
 
 export function keyLine(g: GearItem): string {
-  return [g.maker, g.description, g.partNumber].filter(Boolean).join(", ") + (g.byOthers ? " (by others)" : "");
+  const line = [g.maker, g.description, g.partNumber].filter(Boolean).join(", ");
+  // "Existing Rack (by others)" says it already: once, not twice (Manchester HS, gap 8).
+  return line + (g.byOthers && !/\(by others\)/.test(line) ? " (by others)" : "");
 }
 
 export function keyList(entries: readonly { key: number; text: string }[], x: number, y: number, w: number): Block {

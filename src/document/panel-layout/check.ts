@@ -8,7 +8,8 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
-import { hasPim, LOCKS_PER_GATEWAY, MERCURY_ADDRESSES, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
+import { MERCURY_CONTROLLER } from "./catalog.ts";
+import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
 /**
  * The circuit checker run over the panel side. A door typical checks its own
@@ -112,7 +113,7 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
       const pimName = (d: { name: string; gateway?: boolean; lead: { name: string } }) => (d.gateway ? d.name : d.name === d.lead.name ? `${d.name}'s PIM` : `the PIM at door ${d.name}`);
       const list = [...new Set(onWrong.map((l) => pimName(l.door)))];
       const who = onWrong.length > 0 ? (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]!) : names(build.wireless.map((w) => w.gateway));
-      out.push({ panel: tag, kind: "landing", text: `No wireless locks on the ${wrong[0]}: Verkada's ${wrong[0]} does not take a Schlage PIM400-485, so ${who} cannot land on ${tag}. Land the PIM on a Verkada AC12 (Reader 1) or AC42 (Door 1), or use a lock Verkada supports there.` });
+      out.push({ panel: tag, kind: "landing", text: `No wireless locks on the ${wrong[0]}: Verkada's ${wrong[0]} does not take a Schlage ${onWrong[0] ? gatewayModel(onWrong[0].door) : "PIM400-485"}, so ${who} cannot land on ${tag}. Land the PIM on a Verkada AC12 (Reader 1) or AC42 (Door 1), or use a lock Verkada supports there.` });
     }
     // AC12 and AC42: a board's PIMs share its Door 1 RS-485, four at most (build.ts pimBusOf); the fifth warns.
     const bus = build.landings.filter((l) => l.pimBus !== undefined);
@@ -122,16 +123,31 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
       const mine = bus.filter((l) => l.board === overBoard);
       const over = mine.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name);
       const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
-      out.push({ panel: tag, kind: "port", text: `Too many PIMs: ${mine.length} PIM400-485s share ${b.model === "AC41" ? "the AUX cassette" : `${b.portWord} 1`} on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. Move ${extra} to another controller.` });
-    } else if (bus.length === 0 && gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} PIM400-485s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
+      out.push({ panel: tag, kind: "port", text: `Too many ${gatewayModel(mine[0]!.door) === "PIM400-485" ? "PIMs" : "gateways"}: ${mine.length} ${gatewayModel(mine[0]!.door)}s share ${b.model === "AC41" ? "the AUX cassette" : `${b.portWord} 1`} on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. Move ${extra} to another controller.` });
+    } else if (bus.length === 0 && gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} ${gatewayModel(gateways[0]!)}s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
   }
-  const per = new Map<string, number>();
-  for (const w of build.wireless) per.set(w.gateway.name, (per.get(w.gateway.name) ?? 0) + 1);
-  for (const [gateway, n] of per) if (n > LOCKS_PER_GATEWAY) out.push({ panel: tag, kind: "port", text: `Too many locks: ${n} wireless locks talk to ${gateway}, and a PIM400-485 serves ${LOCKS_PER_GATEWAY}. Add another M4 gateway near some of them.` });
+  // Each gateway serves its own maker's count: a PIM400-485 16 locks, an ENGAGE GWE 5 (wireless.ts).
+  const per = new Map<string, { gateway: (typeof build.wireless)[number]["gateway"]; n: number }>();
+  for (const w of build.wireless) per.set(w.gateway.id, { gateway: w.gateway, n: (per.get(w.gateway.id)?.n ?? 0) + 1 });
+  for (const { gateway, n } of per.values()) {
+    const product = gatewayProductOf(gateway.wiring);
+    const most = product?.locks;
+    const type = gateway.typical ? `${gateway.typical.family}${gateway.typical.number}` : product?.type || "gateway";
+    if (most && n > most) out.push({ panel: tag, kind: "port", text: `Too many locks: ${n} wireless locks talk to ${gateway.name}, and a ${product!.model} serves ${most} (${product!.source}). Add another Type ${type} gateway near some of them.` });
+  }
   if (build.family === "mercury" || build.family === "ipro") {
-    const controllers = build.boards.filter((b) => /LP1502/.test(b.product.model)).length || 1;
+    const controller = build.boards.find((b) => MERCURY_CONTROLLER.test(b.product.model));
+    const controllers = build.boards.filter((b) => MERCURY_CONTROLLER.test(b.product.model)).length || 1;
     const doors = build.landings.filter((l) => !l.door.gateway).length + build.wireless.length;
-    if (doors > MERCURY_ADDRESSES * controllers) out.push({ panel: tag, kind: "port", text: `Too many doors: ${tag} has ${doors} doors with its wireless locks, and its LP1502 manages ${MERCURY_ADDRESSES}. Split them over two panels.` });
+    const model = controller?.product.model.replace(/^MC-/, "") ?? "LP1502";
+    if (doors > MERCURY_ADDRESSES * controllers) out.push({ panel: tag, kind: "port", text: `Too many doors: ${tag} has ${doors} doors with its wireless locks, and its ${model} manages ${MERCURY_ADDRESSES}. Split them over two panels.` });
+    // Every gateway multi-drops on the controller's one RS-485 reader port, 8 at most (build.ts).
+    const bus = build.landings.filter((l) => l.pimBus !== undefined);
+    if (bus.length > MERCURY_GATEWAYS) {
+      const over = bus.filter((l) => l.pimBus! > MERCURY_GATEWAYS).map((l) => l.door.name);
+      const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
+      out.push({ panel: tag, kind: "port", text: `Too many gateways: ${bus.length} gateways share ${bus[0]!.board?.product.portWord ?? "Reader"} 1 on ${tag}'s ${model}, and Mercury multi-drops ${MERCURY_GATEWAYS} on one RS-485 port. Move ${extra} to another panel.` });
+    }
   }
   return out;
 }

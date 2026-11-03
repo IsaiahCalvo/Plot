@@ -132,7 +132,9 @@ function fits(s: string, w: number, size = TEXT.body, bold = false): boolean {
 }
 
 function wordsOf(g: GearItem): string[] {
-  return [g.tag, g.kind === "rack" ? g.label : g.partNumber, g.byOthers ? "(by others)" : ""].filter(Boolean);
+  // An existing rack's label already says "(by others)": say it once.
+  const name = g.kind === "rack" ? g.label : g.partNumber;
+  return [g.tag, name, g.byOthers && !/\(by others\)\s*$/.test(name) ? "(by others)" : ""].filter(Boolean);
 }
 
 function wordsInside(g: GearItem): boolean {
@@ -240,7 +242,8 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const box = (bx: number, words: string, tag: string) => [rect(bx, by, 4 * R, 4 * R, tag, WEIGHT.thin), { t: "text" as const, x: bx + 6 * R, y: by + 2 * R + pt(1.8), s: words, size: TEXT.body, tag }];
   out.push(...box(x0 + MARGIN * R, "20A Dedicated Quad Receptacle (by EC)", "receptacle"));
   if (gear.wall.some(hardWired)) out.push({ t: "text", x: x0 + MARGIN * R, y: by + 7 * R, s: "J: 120 VAC junction box, fed in 3/4\" EMT from a dedicated 20 A circuit (by EC)", size: TEXT.body, tag: "jboxNote" });
-  if (gear.wall.some((g) => g.kind === "controller" || g.kind === "lockPower" || g.kind === "unified")) out.push(...box(x0 + MARGIN * R, "Fire Alarm Tie-In (by others)", "fireTie").map((p) => ({ ...p, y: (p as { y: number }).y - 6 * R })));
+  // Battery wireless locks have no lock power for a fire alarm to drop: a wireless-only Trove1 kit takes no tie-in.
+  if (gear.wall.some((g) => (g.kind === "controller" || g.kind === "lockPower" || g.kind === "unified") && !/T1MK1F4/.test(g.partNumber))) out.push(...box(x0 + MARGIN * R, "Fire Alarm Tie-In (by others)", "fireTie").map((p) => ({ ...p, y: (p as { y: number }).y - 6 * R })));
   // Floor, the plywood's height above it.
   out.push({ t: "line", x1: x0 - pt(20), y1: floorY, x2: x0 + plyW + pt(10), y2: floorY, w: WEIGHT.box, tag: "floor" });
   out.push({ t: "text", x: x0 - pt(18), y: floorY + pt(7), s: "Finished Floor", size: TEXT.body, bold: true, italic: true });
