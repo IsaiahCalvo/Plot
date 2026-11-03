@@ -961,7 +961,9 @@ function editTitleBlockOn(input: {
   const follow = (sheet: Sheet): Sheet => {
     if (!wide || (isSiteField(wide) && sheet.ownSite)) return sheet;
     const own = sheet.titleBlock[wide];
-    const same = own === was && (sheet.building ?? "") === building;
+    // Only the site and address belong to a building; Systems and the company lines read the same across a
+    // campus's buildings (Hazlet gap 5: Systems typed on B01 changed only B01 on a four-school job).
+    const same = own === was && (!isSiteField(wide) || (sheet.building ?? "") === building);
     if (!same && own.trim() !== "") return sheet;
     return { ...sheet, titleBlock: { ...sheet.titleBlock, [wide]: titleBlock[wide] } };
   };
