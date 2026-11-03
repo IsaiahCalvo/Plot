@@ -280,7 +280,7 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
   if (isCustomTableKind(input.kind)) {
     return `
-      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap><div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div></div>
+      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead"><div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div></div>
       <p class="sc-grid-hint" data-schedule-hint>${input.rows === 0 ? "Type in the first row, or paste rows from Excel. Pasted with their headers, they name the columns." : "Type in the blank last row to add one. Paste rows from Excel. Right-click a row to put one in or take it out. Ctrl+Z takes an edit back."}</p>`;
   }
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
@@ -296,7 +296,7 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a white cell to change that Device; gray cells follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Device on the plan.</p>`
     : `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit, Alt+Down opens a list. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
-      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
+      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead">
         ${input.rows === 0 ? `<div class="sc-empty-row">${input.empty}</div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div>`}
       </div>
       ${input.rows === 0 ? "" : hint}`;

@@ -485,6 +485,18 @@ const menuWords = await page.evaluate(() => [...document.querySelectorAll(".canv
 await page.keyboard.press("Escape"); await settle(150);
 check("no Clear Filter or Reapply while nothing is filtered", !menuWords.some((w) => w.startsWith("Clear Filter") || w.startsWith("Reapply")), menuWords);
 
+// The grid's vertical bar runs beside the rows, under the header, as Excel's does: it never
+// covers the last column's filter button, even while it shows just after a scroll.
+await fresh();
+await cell(20, 0).click(); await settle(150);
+await page.keyboard.press("Control+Shift+L"); await settle(150);
+const lastHead = await page.locator(`${G} thead td[data-x="20"]`).boundingBox();
+const railTop = await page.evaluate(() => { const r = [...document.querySelectorAll("[data-schedule-grid-wrap] > .scroll-rail[data-scroll-rail='vertical']")].find((t) => t.getClientRects().length && !t.classList.contains("is-off")); return r ? r.getBoundingClientRect().top : null; });
+await page.mouse.click(lastHead.x + lastHead.width - 14, lastHead.y + lastHead.height / 2); await settle(300);
+const lastMenu = await page.evaluate(() => Boolean(document.querySelector("[data-grid-filter-menu]")));
+check("the vertical bar starts under the header and the last filter button opens", railTop !== null && railTop >= lastHead.y + lastHead.height - 1 && lastMenu, [railTop, lastHead.y + lastHead.height, lastMenu]);
+await page.keyboard.press("Escape"); await settle(150);
+
 // Typing on a gray cell says why instead of doing nothing, as Excel's locked-cell alert does.
 await fresh();
 const alerts = () => page.evaluate(() => [...document.querySelectorAll("[role=alert], [role=status]")].map((n) => n.textContent.trim()).filter((t) => t.startsWith("Plot")).join("|"));
