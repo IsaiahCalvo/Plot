@@ -321,6 +321,9 @@ await page.locator("[data-find-with]").fill("Lab");
 await page.locator("[data-find-all]").click(); await settle(600);
 const note = await page.evaluate(() => document.querySelector("[data-find-note]")?.textContent ?? "");
 check("Replace All says what it did and changes the cells", /^All done\. We made \d+ replacements?\.$/.test(note) && (await text(X, 2)).includes("Open Lab"), [note, await text(X, 2)]);
+// The edit paints the app; the pressed button keeps the focus, so Esc next shuts the box, not the schedule.
+const stayed = await page.evaluate(() => Boolean(document.activeElement?.closest("[data-grid-find]")));
+check("Replace All leaves the focus in the box", stayed, stayed);
 await page.locator("[data-find-what]").fill("nowhere-at-all"); await page.keyboard.press("Enter"); await settle(200);
 check("a miss says so", (await page.evaluate(() => document.querySelector("[data-find-note]")?.textContent)) === "We couldn't find what you were looking for.");
 await page.keyboard.press("Escape"); await settle(200);

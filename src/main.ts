@@ -1781,10 +1781,12 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working. A control he reached from the keyboard keeps the
   // focus: a patch nobody asked for (the plan's rooms read late, a save
-  // answering) used to pull him off a Sheet tab or the rail mid Tab walk.
+  // answering) used to pull him off a Sheet tab or the rail mid Tab walk. The
+  // schedule's Find box keeps its pressed button too: Replace All's edit paints,
+  // and Esc then shut the whole schedule, not the box.
   const active = document.activeElement;
   const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
-  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section]"))) {
+  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section], [data-grid-find], [data-grid-filter-menu]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
