@@ -6,7 +6,8 @@ import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
-import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./schedule-grid-notes.ts";
+import { deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
@@ -356,6 +357,7 @@ function markRows(state: Live): void {
   paintCursor(state);
   paintCopied(state);
   paintOthers(state);
+  paintNotes(body, state.view.notes, state.ids, state.view.columns.map((_, x) => noteColumnKey(state.view, x)));
   const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
   for (const [y, x] of duplicateCells(keys, data)) {
     const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
@@ -682,10 +684,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (role === "cell" && Number.isInteger(cx) && Number.isInteger(cy) && cx >= 0 && cy >= 0 && (!box || cx < box.x1 || cx > box.x2 || cy < box.y1 || cy > box.y2)) {
         state.sheet.updateSelectionFromCoords(cx, cy, cx, cy);
       }
+      const notes = role === "cell" ? noteMenuItems(state, cx, cy) : [];
       if (isCustomKind(state.kind)) {
         const target = state;
         const rows = customRowsAt(target, Number(y));
-        return openPlotMenu([...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
+        return openPlotMenu([...notes, ...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
       }
       const rowId = state.ids[Number(y)] ?? null;
       if (state.kind === "bom" && rowId?.startsWith(BOM_ITEM_ROW)) {
@@ -693,7 +696,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         const live = state;
         const ids = rowId === `${BOM_ITEM_ROW}new` ? [] : bomItemsAt(live, Number(y));
         const own: MenuLike[] = ids.length > 0 ? [{ title: ids.length === 1 ? "Take this item out" : `Take these ${ids.length} items out`, shortcut: keyText("grid-delete-rows"), onclick: () => live.handlers.onTableActions?.(live.kind, [{ type: "deleteBomItems", ids }]) }, { type: "line", title: "" }] : [];
-        return openPlotMenu([...own, ...scheduleContextItems({ deviceId: null, target: menuTarget(live), onShow: () => undefined })]);
+        return openPlotMenu([...notes, ...own, ...scheduleContextItems({ deviceId: null, target: menuTarget(live), onShow: () => undefined })]);
       }
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
       const deviceId = pick ?? rowId;
@@ -725,7 +728,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         ...(live.filters.size > 0 ? [{ title: "Reapply", shortcut: keyText("grid-reapply"), onclick: () => { live.filterFresh = true; refilter(live); } }] : []),
         { type: "line", title: "" },
       ];
-      return openPlotMenu([...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id, rowId ? countedDevices(state!, rowId) : []), ...(onDelete ? { onDelete } : {}) })]);
+      return openPlotMenu([...notes, ...reset, ...byValue, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id, rowId ? countedDevices(state!, rowId) : []), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
       {
@@ -952,7 +955,48 @@ function whyOfCell(state: Live, cell: HTMLElement): string | null {
   return column.why;
 }
 
+/** The note at a grid cell, and the keys it is kept by. */
+function noteOf(state: Live, x: number, y: number): { row: string; col: string; text: string } | null {
+  const row = state.ids[y];
+  const col = noteColumnKey(state.view, x);
+  if (row === undefined || !col) return null;
+  return { row, col, text: state.view.notes?.get(noteCellKey(row, col)) ?? "" };
+}
+
+/** Excel's New Note / Edit Note: the note opens beside its cell to type in; one undo step. */
+function editNote(state: Live, x: number, y: number): void {
+  const at = noteOf(state, x, y);
+  const cell = cellAt(state, x, y);
+  if (!at || !cell) return;
+  openNoteEditor(cell, at.text, (text) => {
+    if (text !== null && text.trim() !== at.text.trim()) state.handlers.onTableActions?.(state.kind, [{ type: "setCellNote", kind: state.kind, row: at.row, col: at.col, text }]);
+    focusSinkSoon();
+  });
+}
+
+function noteMenuItems(state: Live, x: number, y: number): MenuLike[] {
+  const at = noteOf(state, x, y);
+  if (!at || !Number.isInteger(x) || !Number.isInteger(y)) return [];
+  if (!at.text) return [{ title: "New Note", shortcut: keyText("grid-note"), onclick: () => editNote(state, x, y) }, { type: "line", title: "" }];
+  return [
+    { title: "Edit Note", shortcut: keyText("grid-note"), onclick: () => editNote(state, x, y) },
+    { title: "Delete Note", onclick: () => state.handlers.onTableActions?.(state.kind, [{ type: "setCellNote", kind: state.kind, row: at.row, col: at.col, text: "" }]) },
+    { type: "line", title: "" },
+  ];
+}
+
+function installNoteHover(state: Live): void {
+  state.host.addEventListener("mouseover", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("td.has-note") : null;
+    if (!cell) return hideNote();
+    const at = noteOf(state, Number(cell.dataset.x), Number(cell.dataset.y));
+    if (at?.text) showNote(cell, at.text);
+  });
+  state.host.addEventListener("mouseleave", () => hideNote());
+}
+
 function installWhyHover(state: Live): void {
+  installNoteHover(state);
   state.host.addEventListener("mouseover", (event) => {
     const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("td[data-x]") : null;
     if (!cell || cell.title || !live || live.host !== state.host) return;
@@ -1274,7 +1318,7 @@ function refilter(state: Live): void {
 let pressInSchedule = true;
 
 function onPagePress(event: PointerEvent): void {
-  pressInSchedule = event.target instanceof Element && !!event.target.closest("[data-schedule], [data-grid-find], [data-grid-filter-menu]");
+  pressInSchedule = event.target instanceof Element && !!event.target.closest("[data-schedule], [data-grid-find], [data-grid-filter-menu], [data-grid-note]");
 }
 
 /**
@@ -1839,6 +1883,11 @@ function onExcelKey(event: KeyboardEvent): void {
   if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
     stopKey(event);
     findNext(state, findScope(state), lastFind.what, lastFind.how);
+    return;
+  }
+  if (box && pressInSchedule && !editing && matchesShortcut(event, "grid-note")) {
+    stopKey(event);
+    editNote(state, box.x1, box.y1);
     return;
   }
   // Ctrl+0 is also the plan's Fit sheet: after a press on the plan it stays the plan's.
@@ -2636,7 +2685,7 @@ function focusSink(): void {
     return;
   }
   // The grid's own boxes (Find and Replace, a filter list) keep the keys while they are open.
-  if (window.document.activeElement?.closest("[data-grid-find], [data-grid-filter-menu]")) {
+  if (window.document.activeElement?.closest("[data-grid-find], [data-grid-filter-menu], [data-grid-note]")) {
     return;
   }
   const editing = (state.sheet as unknown as { edition?: unknown }).edition;
