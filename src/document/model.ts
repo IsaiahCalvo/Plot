@@ -3775,7 +3775,9 @@ export function parsePlot(text: string): PlotDocument {
   if (raw.kind !== PLOT_KIND) {
     throw new PlotDocumentError("This is not a Plot job file.");
   }
-  if (raw.version !== PLOT_VERSION) {
+  if (raw.version === PLOT_SHARED_FILES_VERSION) {
+    withSharedFiles(raw);
+  } else if (raw.version !== PLOT_VERSION) {
     throw new PlotDocumentError(`A newer Plot saved this file (file version ${String(raw.version)}).`);
   }
   if (!isRecord(raw.project)) {
@@ -3994,8 +3996,60 @@ function frontParts(raw: Record<string, unknown>): { front?: FrontMatter; issues
   return { ...(front ? { front } : {}), ...(issues ? { issues } : {}) };
 }
 
+/**
+ * A file that keeps each plan or picture once (Kent Place: one 5.4 MB plan PDF
+ * was stored again on every Sheet that showed a page of it). Its bytes sit in
+ * the top-level `files` table and each use names one as `plot-file:<id>`.
+ * Older Plots refuse version 2 as "newer" instead of reading the names as bytes.
+ */
+export const PLOT_SHARED_FILES_VERSION = 2 as const;
+const SHARED_FILE_REF = "plot-file:";
+const SHARED_FILE_MIN = 1024;
+
 export function serializePlot(document: PlotDocument): string {
-  return `${JSON.stringify(document, null, 2)}\n`;
+  const ids = new Map<string, string>();
+  const text = JSON.stringify(
+    document,
+    (key, value: unknown) => {
+      if (key !== "bytesBase64" || typeof value !== "string" || value.length < SHARED_FILE_MIN) return value;
+      let id = ids.get(value);
+      if (id === undefined) {
+        id = `f${ids.size + 1}`;
+        ids.set(value, id);
+      }
+      return `${SHARED_FILE_REF}${id}`;
+    },
+    2,
+  );
+  if (ids.size === 0) return `${text}\n`;
+  const files: Record<string, string> = {};
+  for (const [bytes, id] of ids) files[id] = bytes;
+  // Top-level keys are the only ones indented by exactly two spaces.
+  const versioned = text.replace(/\n {2}"version": 1,\n/, `\n  "version": ${PLOT_SHARED_FILES_VERSION},\n`);
+  return `${versioned.slice(0, versioned.lastIndexOf("}")).trimEnd()},\n  "files": ${JSON.stringify(files)}\n}\n`;
+}
+
+/** Put each `plot-file:<id>` name back as the bytes it names (one shared string per file). */
+function withSharedFiles(raw: Record<string, unknown>): void {
+  const files = raw.files;
+  delete raw.files;
+  if (!isRecord(files)) throw new PlotDocumentError("The file is damaged: its plan files are missing.");
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    if (!isRecord(value)) return;
+    for (const key of Object.keys(value)) {
+      const item = value[key];
+      if (key === "bytesBase64" && typeof item === "string" && item.startsWith(SHARED_FILE_REF)) {
+        const bytes = files[item.slice(SHARED_FILE_REF.length)];
+        if (typeof bytes !== "string") throw new PlotDocumentError("The file is damaged: a plan file it names is missing.");
+        value[key] = bytes;
+      } else if (typeof item === "object" && item !== null) walk(item);
+    }
+  };
+  walk(raw);
 }
 
 export function sectionLettersOf(document: PlotDocument): SectionLetter[] {

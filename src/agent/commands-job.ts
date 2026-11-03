@@ -3,8 +3,7 @@ import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { inspectPlot, renamePlot } from "../document/plot-store.ts";
 import { applyAction } from "../document/model.ts";
-import { existsSync, rmSync } from "node:fs";
-import { journalPathFor } from "./journal.ts";
+import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -70,7 +69,7 @@ export const JOB_COMMANDS: Command[] = [
       const to = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), plotFileName(document.project.name)));
       const saved = renamePlot({ document, from: job.path, to, baseRevision: job.revision });
       // The steps before a rename name the old file: the command-line history starts again here.
-      for (const file of [journalPathFor(job.path), journalPathFor(job.path).replace(/\.json$/, ".last.json")]) if (existsSync(file)) rmSync(file);
+      clearJournal(job.path);
       return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision, note: "Command-line undo starts again from here", ...(saved.patchingExcelKept ? { excel: EXCEL_KEPT } : {}) };
     },
   },
