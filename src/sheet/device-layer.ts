@@ -112,6 +112,8 @@ export function renderDeviceLayerHtml(input: {
   selectedDeviceId: string | null;
   pxPerIn: number;
   zoom?: number;
+  /** A still copy (an added view's Devices): it never becomes the layer the desk patches. */
+  still?: boolean;
 }): string {
   const sheet = allSheets(input.document).find((item) => item.id === input.sheetId);
   const selected = new Set([
@@ -140,7 +142,7 @@ export function renderDeviceLayerHtml(input: {
   const cased = Boolean(sheet && planNeedsCasing(sheet));
   const className = `device-layer${cased ? " is-cased" : ""}`;
   const style = cased ? `--plate-pad:${DEVICE_PLATE_PAD_IN * input.pxPerIn}px` : "";
-  lastLayer = { className, style, marks };
+  if (!input.still) lastLayer = { className, style, marks };
   // The layer's HTML still names every mark's position and pick, so the slot
   // compare in main.ts sees a move or a pick as a change.
   return `<div class="${className}"${style ? ` style="${style}"` : ""} data-device-layer>${marks.map(markHtml).join("")}</div>`;

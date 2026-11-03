@@ -155,6 +155,7 @@ import { clearFramePick } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
+import { layoutViewTags, viewDevicesHtml } from "./view-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
@@ -691,7 +692,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
-            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices, viewDevicesHtml: (vp) => viewDevicesHtml(input.document, sheet, vp, PX_PER_IN) })}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}
@@ -1008,7 +1009,10 @@ export function bindDesk(input: {
       repaintShapeLayers(live.sheet, doc.selection, desk);
       paintResizeLayer(doc, zoom);
     }
-    if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+    if (live.document) {
+      layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+      layoutViewTags(desk, live.document, live.sheet);
+    }
     syncHandleZoom();
   };
   pickFrameRepaint = (now, doc, only) => {
@@ -1016,6 +1020,7 @@ export function bindDesk(input: {
     updateDeskLive(now, doc);
     paintResizeLayer(doc, layerZoomFor(sheet.id));
     layoutDeviceTags(desk, paperTagsFor(doc, now, planTextNow(now)), planTextPending(now), only);
+    layoutViewTags(desk, doc, now);
     syncHandleZoom();
   };
   /** The resize layer (a lone Device's frame and grips, or the pick's box), painted again in place. */
@@ -1947,8 +1952,9 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts && (!fontsLanded || document.fonts.status === "loading")) {
     void document.fonts.ready.then(() => {
       fontsLanded = true;
-      if (desk.isConnected) {
-        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+      if (desk.isConnected && live.document) {
+        layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+        layoutViewTags(desk, live.document, live.sheet);
       }
     });
   }

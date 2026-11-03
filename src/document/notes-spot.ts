@@ -214,7 +214,7 @@ function inkIn(grid: Occupancy, box: Box): number {
  * nearest the title block (a band beside the plan); with none, the least
  * drawn-on spot.
  */
-export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heightIn: number }): { box: Box; corner: NotesCorner | null } {
+export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heightIn: number }): { box: Box; corner: NotesCorner | null; crowded?: true } {
   const fit = { widthIn: Math.min(size.widthIn, grid.area.widthIn), heightIn: Math.min(size.heightIn, grid.area.heightIn) };
   let best: { corner: NotesCorner; blank: number } | null = null;
   for (const corner of NOTES_CORNERS) {
@@ -224,5 +224,27 @@ export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heig
     if (!best || blank > best.blank + grid.cellIn * fit.widthIn) best = { corner, blank };
   }
   if (best) return { box: boxAtCorner(grid, best.corner, fit), corner: best.corner };
-  return { box: chooseClearSpot(grid, fit), corner: null };
+  // A corner where the list only grazes ink at its very edge (the air cell, or the
+  // quarter-inch cell a line ends in) still beats a spot out on the plan: River Edge's
+  // notes fit beside the enlarged view to a hundredth, and the desk set them on the
+  // parking stalls while the Issue printed them in the corner (shared gap S15-16).
+  for (const corner of NOTES_CORNERS) {
+    if (inkWithin(grid, boxAtCorner(grid, corner, fit)) <= CLEAR) return { box: boxAtCorner(grid, corner, fit), corner };
+  }
+  const clear = clearSpotOnly(grid, fit);
+  // `crowded`: no clear paper anywhere (an aerial photo edge to edge). The least-drawn spot
+  // is then only a guess, and on Avon's aerial it was the building's pale roof.
+  return clear ? { box: clear, corner: null } : { box: chooseClearSpot(grid, fit), corner: null, crowded: true };
+}
+
+/** How drawn-on a box is with no air round it and a cell's slack at each edge, 0 to 1. */
+function inkWithin(grid: Occupancy, box: Box): number {
+  const c0 = Math.max(0, Math.floor((box.xIn - grid.area.xIn) / grid.cellIn) + 1);
+  const r0 = Math.max(0, Math.floor((box.yIn - grid.area.yIn) / grid.cellIn) + 1);
+  const c1 = Math.min(grid.cols, Math.ceil((box.xIn + box.widthIn - grid.area.xIn) / grid.cellIn) - 1);
+  const r1 = Math.min(grid.rows, Math.ceil((box.yIn + box.heightIn - grid.area.yIn) / grid.cellIn) - 1);
+  if (c1 <= c0 || r1 <= r0) return 1;
+  let sum = 0;
+  for (let r = r0; r < r1; r += 1) for (let c = c0; c < c1; c += 1) sum += grid.busy[r * grid.cols + c]!;
+  return sum / ((c1 - c0) * (r1 - r0));
 }

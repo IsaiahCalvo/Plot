@@ -135,6 +135,7 @@ import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
+import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor, tagDropFor, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
@@ -1823,7 +1824,10 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // and writes only what changed. Left to the next full paint, the tags hopped
   // on some later click (title block, a pick) instead.
   const desk = app.querySelector<HTMLElement>("[data-desk]");
-  if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet, planTextNow(sheet)), planTextPending(sheet));
+  if (desk) {
+    layoutDeviceTags(desk, paperTagsFor(state.document, sheet, planTextNow(sheet)), planTextPending(sheet));
+    layoutViewTags(desk, state.document, sheet);
+  }
   if (names.includes("devices")) syncDeviceTabStop(app);
   refreshScheduleGrid(state.document);
   followDerivedRooms();
