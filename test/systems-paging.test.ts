@@ -29,9 +29,9 @@ const set = (doc: PlotDocument, tag: string, field: string, value: string): Plot
   applyAction({ document: doc, action: { type: "editScheduleField", deviceId: doc.devices.find((d) => d.name === tag)!.id, field: field as never, value } });
 const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices.filter((d) => d.name.startsWith(prefix)).reduce((acc, d) => set(acc, d.name, "zone", zone), doc);
 
-describe("paging typicals V11 to V21", () => {
+describe("paging typicals V11 to V26", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26"]));
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
     expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
     const t = generateTypical(spec);
@@ -149,5 +149,22 @@ describe("a paging-only job's riser title (Watchung 4, Hazlet 4)", () => {
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("paging")] })).toBe("Paging Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Security Systems Riser");
+  });
+});
+
+describe("a tap typed on one speaker (Saddle River 6)", () => {
+  it("counts in the zone's watts and the AV schedule, and a tap the speaker lacks is named", () => {
+    let doc = job([["block-amp", 1], ["block-spk", 2]]);
+    doc = zoneAll(doc, "SPK", "1");
+    doc = set(doc, "AMP-1-01", "zone", "1");
+    const before = pagingZones(doc)[0]!.watts;
+    doc = set(doc, "SPK-1-01", "tap", "4");
+    expect(pagingZones(doc)[0]!.watts).toBe(before - 1 + 4);
+    const av = setScheduleOf(doc as never, "av");
+    const header = av.columns.findIndex((c) => c.header === "Tap");
+    const row = av.groups.flatMap((g) => g.rows).find((r) => r.cells.includes("SPK-1-01"))!;
+    expect(row.cells[header]).toBe("4 W @ 70 V");
+    doc = set(doc, "SPK-1-02", "tap", "3");
+    expect(pagingChecks(doc).map((f) => f.text)).toContain("SPK-1-02's tap 3 W is not one its speaker has (4 W, 2 W, 1 W, 1/2 W, 1/4 W, 1/8 W).");
   });
 });

@@ -166,14 +166,18 @@ function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
  * ("(Type V1, V3)").
  */
 function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): string {
-  if (!/\(Type [A-Z]{1,3}\d{1,3}\)/.test(words)) return words;
+  // V17 and V18 say "To Zone 1 Speakers" (Saddle River 8: a fixed "(Type V11)" named the wrong speakers); an older
+  // job's words may still carry a code, which is replaced the same way.
+  const coded = /\(Type [A-Z]{1,3}\d{1,3}\)/.test(words);
+  if (!coded && !/Speakers\s*$/.test(words)) return words;
   const zones = zonesOf(host);
   const key = fed.trim().split(/\s+/)[0]!.toLowerCase();
   const zone = zones.find((z) => z.number.toLowerCase() === key || z.key === fed.trim().toLowerCase());
   const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => { const t = typicalOfDevice(host as never, x.device); return t ? typicalCode(t) : ""; }).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   // A zone with no speakers drawn yet keeps the library's words.
   const list = codes.length > 1 ? `Types ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}` : `Type ${codes[0]}`;
-  return codes.length ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : words;
+  if (!codes.length) return words;
+  return coded ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : `${words.trimEnd()} (${list})`;
 }
 
 /** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */

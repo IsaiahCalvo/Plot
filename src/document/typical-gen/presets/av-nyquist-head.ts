@@ -35,7 +35,7 @@ const patch = (id: string, port: string, to: string): { cable: CableSpec; line: 
   line: { cable: id, from: { part: "SW", lands: [port] }, drops: [{ part: to, lands: ["ETH"] }] },
 });
 const PATCHES = [patch("PC1", "P1", "CTRL"), patch("PC2", "P2", "PRE"), patch("PC3", "P3", "IO"), patch("PC4", "P4", "AMP"), patch("PC5", "P5", "ATA")];
-const zone = (n: 1 | 2): CableSpec => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers (Type V11)`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
+const zone = (n: 1 | 2): CableSpec => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
 
 /**
  * The 10U cabinet top to bottom, one rack space (1.75 in) per row: the switch,

@@ -51,7 +51,7 @@ describe("an amplifier's 70 V lines are tagged for their zones", () => {
     await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "8,9", "--zone", "3");
     const rows = await cableRows();
     const lines = rows.filter((cells) => cells.From === "AMP-1-01" && cells.Cable === "U1").map((cells) => `${cells["Cable Tag"]} ${cells.To}`);
-    expect(lines).toEqual(["ZN-01-03 Zone 3 Speakers (Type V11)", "ZN-01-04 Zone 4 Speakers (Type V11)"]);
+    expect(lines).toEqual(["ZN-01-03 Zone 3 Speakers (Type V11)", "ZN-01-04 Zone 4 Speakers"]);
     expect(rows.find((cells) => cells.From === "SPK-1-01")!["Cable Tag"]).toBe("ZN-01-03");
   });
 });

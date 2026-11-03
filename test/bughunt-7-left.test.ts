@@ -28,7 +28,7 @@ describe("a two-zone amplifier", () => {
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "21,5", "--zone", "1, 2");
     expect(runIds()).toEqual(["cable-a1#1", "cable-u1#1", "cable-u1#2"]);
     const lines = (await cableRows()).filter((cells) => cells.From === "AMP-1-01" && cells.Cable === "U1").map((cells) => cells.To);
-    expect(lines).toEqual(["Zone 1 Speakers (Type V11)", "Zone 2 Speakers (Type V11)"]);
+    expect(lines).toEqual(["Zone 1 Speakers", "Zone 2 Speakers"]);
   });
 
   it("follows the Zone field, and undo takes the second line back", async () => {
