@@ -169,11 +169,11 @@ describe("S24-3: Kent's MDF fills its first switch", () => {
 });
 
 describe("S24-4: the PoE check reads the switch on the wall", () => {
-  it("SW-1 in the MDF's rack is a JL675A (370 W), not a TL-SG1016PE", async () => {
+  it("SW-MDF (River Edge 18 names it before Land all) in the MDF's rack is a JL675A (370 W), not a TL-SG1016PE", async () => {
     const { poeChecks } = await import("../src/document/systems/poe-check.ts");
     const build = (count: number) => {
       let doc = act(newProjectDocument({ name: "Kent" }), closet("MDF"), ...Array.from({ length: count }, (_, i) => drop("block-ldb", 1 + i * 0.5)));
-      for (const d of doc.devices) doc = act(doc, { type: "editPatchingField", deviceId: d.id, field: "switch", value: "SW-1" } as PlotAction);
+      for (const d of doc.devices) doc = act(doc, { type: "editPatchingField", deviceId: d.id, field: "switch", value: "SW-MDF" } as PlotAction);
       return doc;
     };
     expect(poeChecks(build(10))).toEqual([]);
