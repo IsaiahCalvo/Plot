@@ -25,7 +25,30 @@ export type CableType = {
    * (max-run.ts). 0 means no limit.
    */
   readonly maxRunFt?: number;
+  /**
+   * Cable already in the walls that the job reuses (Englewood gap 3: 52 of 61
+   * cameras on the owner's CAT5e/CAT6). Its runs stay on the Cable Schedule
+   * and the bubbles, marked existing, but EDC buys and pulls none of it, and
+   * Issue does not ask to land it on a port Plot cannot see.
+   */
+  readonly existing?: boolean;
+  /**
+   * Cable another trade buys and pulls (Hillsdale gap 12: JCT pulled every
+   * cable). Its runs stay on the Cable Schedule, marked by others, and off
+   * the Bill of Materials' buy list; EDC still lands them.
+   */
+  readonly byOthers?: boolean;
 };
+
+/** Cable EDC does not buy: the job reuses it, or another trade furnishes it. */
+export function isUnboughtCable(type: Pick<CableType, "existing" | "byOthers"> | undefined | null): boolean {
+  return type?.existing === true || type?.byOthers === true;
+}
+
+/** Cable the job reuses: nothing to buy or pull. */
+export function isExistingCable(type: Pick<CableType, "existing"> | undefined | null): boolean {
+  return type?.existing === true;
+}
 
 export class CableTypeError extends Error {
   readonly name = "CableTypeError";
@@ -187,6 +210,8 @@ export function parseCableType(value: unknown): CableType {
     maker: text(raw.maker),
     partNumber: text(raw.partNumber),
     ...maxRunField(raw.maxRunFt),
+    ...(raw.existing === true ? { existing: true } : {}),
+    ...(raw.byOthers === true ? { byOthers: true } : {}),
   };
 }
 

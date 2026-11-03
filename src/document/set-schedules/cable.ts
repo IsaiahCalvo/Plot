@@ -24,7 +24,7 @@ import {
   type SetScheduleHost,
   type SetTable,
 } from "./table.ts";
-import { findCableType } from "../cable-types.ts";
+import { findCableType, isExistingCable } from "../cable-types.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
@@ -459,7 +459,9 @@ const COLUMNS: readonly SetColumn[] = [
 
 export function cableTypeText(host: SetScheduleHost, code: string): string {
   const type = cableTypeOf(host, code);
-  return type ? `${type.application}, ${type.description}` : code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
+  if (!type) return code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
+  // Cable the job reuses says so on every row, so nobody pulls it new (Englewood gap 3).
+  return `${type.application}, ${type.description}${isExistingCable(type) ? " (existing, reused)" : type.byOthers ? " (by others)" : ""}`;
 }
 
 function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {

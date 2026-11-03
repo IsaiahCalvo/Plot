@@ -441,3 +441,10 @@
 .ty-cable-row > .ty-max-run {
   width: 72px;
 }
+
+/* Who furnishes a Cable Type: the job's own reused cable, or another trade's (cable-types.ts). */
+.ty-cable-whos {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--sp-3);
+}

@@ -58,3 +58,25 @@ describe("existing access control panel", { timeout: 120000 }, () => {
     expect(row.Notes).toMatch(/existing ACP-1-01/);
   });
 });
+
+describe("cable EDC does not buy", { timeout: 120000 }, () => {
+  it("keeps existing and by-others cable on the Cable Schedule, off the BOM (Englewood 3, Hillsdale 12)", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "14,8");
+    const bomCodes = async () => {
+      const bom = (await ok("schedule", "show", JOB, "bom")) as { groups: { heading: string; rows: { cells: Record<string, string> }[] }[] };
+      return JSON.stringify(bom.groups.find((g) => g.heading === "Cables") ?? {});
+    };
+    expect(await bomCodes()).toMatch(/A1/);
+    await ok("cable", "edit", JOB, "A1", "--existing", "yes");
+    expect(docOf().cableTypes.find((t) => t.code === "A1")!.existing).toBe(true);
+    expect(await bomCodes()).not.toMatch(/"A1"/);
+    const cable = JSON.stringify(await ok("schedule", "show", JOB, "cable"));
+    expect(cable).toMatch(/\(existing, reused\)/);
+    await ok("cable", "edit", JOB, "A1", "--existing", "no");
+    await ok("cable", "edit", JOB, "all", "--by", "others");
+    expect(docOf().cableTypes.every((t) => t.byOthers === true)).toBe(true);
+    expect(JSON.stringify(await ok("schedule", "show", JOB, "cable"))).toMatch(/\(by others\)/);
+    await ok("cable", "edit", JOB, "all", "--by", "edc");
+    expect(docOf().cableTypes.some((t) => t.byOthers)).toBe(false);
+  });
+});

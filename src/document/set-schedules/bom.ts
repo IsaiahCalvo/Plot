@@ -4,7 +4,7 @@ import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
-import { cablePartText } from "../cable-types.ts";
+import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -22,7 +22,7 @@ import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
-import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
+import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * Device count and bill of materials. Three groups, read straight off the
@@ -209,6 +209,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const byId = new Map(devices.map((device) => [device.id, device]));
   for (const run of cableRunsOf(host)) {
     if (!ids.has(run.deviceId) || !run.code || ownZoneLine(host, run)) continue;
+    // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
+    if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
