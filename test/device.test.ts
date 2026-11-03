@@ -61,6 +61,8 @@ describe("default Stencil", () => {
     expect(created.stencil.blocks.map((block) => block.name)).toEqual([
       // EDC mostly installs Verkada: its cameras lead (first-use ruling 2026-10-03).
       ...["CD43", "CD53", "CD63", "CM42", "CB53-E", "CB63-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CF83-E"].map((model) => `Verkada ${model}`),
+      // i-PRO's line after Verkada's (ClickUp rebuilds, Calvary Old Bridge).
+      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L"].map((model) => `i-PRO ${model}`),
       "C",
       "CR",
       "D",

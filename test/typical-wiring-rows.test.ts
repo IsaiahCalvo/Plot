@@ -49,3 +49,30 @@ describe("parts rows from a wiring file", () => {
     expect(rowsOf(made.job, "B4").find((row) => row[0] === rex[0])![3]).toBe("DS161");
   });
 });
+
+describe("Door Operation from a wiring file", () => {
+  it("puts Ingress, Egress and Fire Alarm paragraphs in the operation fields, not Notes", async () => {
+    const file = path.join(root, "a1.json");
+    await ok("spec", "preset", "Door A1", "--out", file);
+    const made = await ok("typical", "new", JOB, "--kind", "door", "--wiring", file, "--ingress", "Card opens it.");
+    const doc = parsePlot(readFileSync(path.join(root, made.job), "utf8"));
+    const typical = doc.typicals.find((t) => typicalCode(t) === "A1")!;
+    expect(typical.notes.some((note) => /^(ingress|egress|fire alarm)/i.test(note))).toBe(false);
+    expect(typical.operation.ingress).toBe("Card opens it.");
+    expect(typical.operation.egress).toMatch(/^Free egress at all times/);
+    expect(typical.operation.fireAlarm).toMatch(/^In the event of fire alarm/);
+  });
+});
+
+describe("a parts patch that moves a drawn part to another key", () => {
+  it("is refused, since the drawing's key circles follow the wiring's part order", async () => {
+    const file = path.join(root, "b4.json");
+    await ok("spec", "preset", "Door B4", "--out", file);
+    const made = await ok("typical", "new", JOB, "--kind", "door", "--wiring", file);
+    const rows = rowsOf(made.job, "B4").map(([key, maker, description, partNumber]) => ({ key, maker, description, partNumber, byOthers: false }));
+    const swapped = rows.map((row, i) => ({ ...row, key: i === 0 ? rows[1]!.key : i === 1 ? rows[0]!.key : row.key }));
+    const reply = await runCommand(root, ["typical", "edit", JOB, "B4", "--patch", JSON.stringify({ parts: swapped })]);
+    expect(reply.ok).toBe(false);
+    expect(String((reply as { error?: string }).error)).toMatch(/Key numbers follow the wiring's part order/);
+  });
+});
