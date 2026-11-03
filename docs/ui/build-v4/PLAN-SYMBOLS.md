@@ -20,6 +20,7 @@ Plot's Devices now draw real plan symbols, in two sets you pick per job. The pla
 - Cameras: fixed (body with the lens flaring out), bullet (longer body), PTZ (two-way arrow over the lens), dual-head, and 180, 270 and 360 multisensors (half, three-quarter and whole ring).
 - Boxed codes for access devices, as Bluebeam does: R card reader, K keypad, DC door contact, IC intercom.
 - Air quality sensor (ring cut in a grid), motion sensor (box with the detector fan), REX (fan with RX), hub (H in a ring), lockdown button (P), speaker (S), clock (hands), strobe (flash in a box), access point (Wi-Fi in a ring), gateway (antenna on a mast), wireless lock (R with waves), PIM.
+- Card reader, push button, wireless lock, intercom and door contact are EDC's own Visio shapes; motion, gateway, speaker and the lettered head-end boxes follow Schneider's SE-011 legend. Corner letters (T1 top right, T2 bottom right) mark a wireless or mullion reader, a keypad, a REX, a panic button, a video master station. See `docs/reference/shop-symbols.md` and `after-shop-symbols.png`.
 - Head-end boxes, the door, furniture, and the LENS and clock kinds with no Line drawing keep their one drawing, inked black.
 
 ## How a Device picks its symbol

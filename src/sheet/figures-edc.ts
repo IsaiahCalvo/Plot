@@ -155,7 +155,7 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
     case "acp":
       return labelBox("ACP", "#22e04a");
     case "equipment":
-      return labelBox(/^[AMPIDFC]{2,4}$/.test(model) ? model : "AMP", "#22e04a");
+      return labelBox(/^[A-Z]{2,4}$/.test(model) ? model : "AMP", "#22e04a");
     case "airSensor":
       return target(/^SV/i.test(model) ? "#ff0000" : "#1f6fb5");
     case "speaker":

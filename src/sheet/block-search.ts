@@ -53,6 +53,7 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   alarmMotion: "alarm motion sensor pir intrusion burglar br11 ms",
   deskStation: "desk station intercom answer ipad tablet guest reception front desk verkada ds",
   viewingStation: "viewing station vx52 monitor tv video wall display cameras security desk verkada vs",
+  lock: "electronic lock electric strike maglock magnetic mortise electrified trim latch retraction el es em",
 };
 
 export type SearchHit =
