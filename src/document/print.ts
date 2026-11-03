@@ -280,6 +280,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           heightPx: image.height,
           bytes: image.bytes,
           filter: image.filter,
+          colorSpace: image.colorSpace,
           ...(display.tone === "faded" ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });
         if (underlay.clip) page.restore();

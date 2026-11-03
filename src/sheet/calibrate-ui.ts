@@ -1,6 +1,6 @@
 import type { ScaleApplyScope, ScalePoint, Sheet } from "../document/model.ts";
 import {
-  formatDrawingScale,
+  scaleLabelOnPaper,
   nearestStandardScale,
   pageScaleOf,
   paperDistanceInches,
@@ -39,6 +39,12 @@ export const calibrate: { session: CalibrateSession | null } = { session: null }
 export function calibrateSessionFor(sheetId: string): CalibrateSession | null {
   return calibrate.session?.sheetId === sheetId ? calibrate.session : null;
 }
+
+/**
+ * The paper the open job's set prints on, so Snap offers a scale true on it (S11: Arch D). The desk sets
+ * it each paint from the document.
+ */
+export const calibratePaper: { paper: "half" | "arch-d" } = { paper: "half" };
 
 export function isCalibrating(sheetId: string): boolean {
   return calibrateSessionFor(sheetId) !== null;
@@ -81,7 +87,7 @@ export function snapSuggestion(session: CalibrateSession): StandardScale | null 
   }
   try {
     const paper = paperDistanceInches(session.a, session.b);
-    return paper < 1e-4 ? null : nearestStandardScale(paper / parseWorldInches(session.length));
+    return paper < 1e-4 ? null : nearestStandardScale(paper / parseWorldInches(session.length), undefined, calibratePaper.paper);
   } catch {
     return null;
   }
@@ -109,7 +115,7 @@ export function scalePreview(session: CalibrateSession): string {
     if (paper < 1e-4) {
       return "Those two points are the same place";
     }
-    return formatDrawingScale(paper / world);
+    return scaleLabelOnPaper(paper / world, calibratePaper.paper);
   } catch (error) {
     return error instanceof Error ? error.message : "Type a length such as 20' or 10'-6\"";
   }

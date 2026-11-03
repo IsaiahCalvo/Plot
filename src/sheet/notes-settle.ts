@@ -1,5 +1,5 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { chooseNotesCorner, markBusy } from "../document/notes-spot.ts";
+import { chooseNotesCorner, markBusy, markHard } from "../document/notes-spot.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { viewObstacles } from "../document/view-spot.ts";
@@ -75,7 +75,7 @@ export function pickNotesCorner(document: PlotLike & { readonly devices: readonl
   const grid = notesGrid(sheet);
   if (!measureDrawn(sheet, grid, `${DRAWN_ON_SHEET}, [data-enlarged-plan]`)) return null;
   // The model's boxes too: the north arrow and key plan, views, the schedule. Not the notes themselves.
-  for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
+  for (const { box, amount, hard } of viewObstacles(document, { ...sheet, notes: null })) if (hard) markHard(grid, box); else if (amount >= 1) markBusy(grid, box, amount);
   return chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
 }
 

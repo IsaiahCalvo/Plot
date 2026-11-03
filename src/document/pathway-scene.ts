@@ -1,6 +1,6 @@
 import { distance, type Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
-import { planScaleOf, polylineLengthIn, spacingOf, type Pathway } from "./pathways.ts";
+import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from "./pathways.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
@@ -210,10 +210,25 @@ export function pathwayScene(
   const glyphs = devices.flatMap((device) =>
     device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [device.placement] : [],
   );
-  const drawings = (sheet.pathways ?? [])
-    .filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))
-    .map((pathway) => pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image"));
-  return withoutRepeatedLabels(drawings);
+  const shown = (sheet.pathways ?? []).filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId));
+  const drawings = shown.map((pathway) => {
+    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image");
+    // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
+    if (pathway.kind === "homeRun" && drawing.labels.length && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
+    return drawing;
+  });
+  // Runs that come into one closet from different sides each said TO MDF, stacked near each other
+  // (Noor-Ul-Iman 4): one label per closet end, the first left after the clearest of touching labels is kept.
+  const said: { to: string; end: Point }[] = [];
+  return withoutRepeatedLabels(drawings).map((drawing, at) => {
+    const pathway = shown[at]!;
+    if (pathway.kind !== "homeRun" || drawing.labels.length === 0) return drawing;
+    const to = (pathway.toLabel ?? "").trim().toUpperCase();
+    const end = pathway.points[pathway.points.length - 1]!;
+    if (said.some((item) => item.to === to && distance(item.end, end) <= ONE_CLOSET_IN)) return { ...drawing, labels: [] };
+    said.push({ to, end });
+    return drawing;
+  });
 }
 
 /**
@@ -262,3 +277,6 @@ function withoutRepeatedLabels(drawings: PathwayDrawing[]): PathwayDrawing[] {
     return labels.length === drawing.labels.length ? drawing : { ...drawing, labels };
   });
 }
+
+/** Home-run ends this close together (paper inches) land at one closet: one TO label for them. */
+const ONE_CLOSET_IN = 2;

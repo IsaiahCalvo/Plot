@@ -64,7 +64,7 @@ const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
 
 /**
  * The wall, corner and junction box mounts EDC buys for its outdoor Verkada
- * cameras (Davion plant, 2026-11-02): N16 CD43-E on the L-bracket, R7 CY53-E on
+ * cameras (Davion plant, 2026-11-02): N16 CD43-E and N18 CD63-E on the L-bracket, R7 CY53-E on
  * its junction box, R8 CY53-E on a corner, R9 CH53-E on the large arm. No
  * Block takes them by default; a Device takes one by `--typical`.
  */

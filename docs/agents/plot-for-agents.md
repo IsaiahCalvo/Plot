@@ -39,7 +39,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Notes library | `notes library list`, `notes library add "<name>" --text "words"`, `notes library remove "<name>"` (EDC's notes for every job, in `plot-notes-library.json` in the jobs root) |
 | Viewports | `viewport list`, `viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title] [--shape "x,y ..." \| --notch tr] [--callout box\|cloud]`, `viewport set <job> B01/2 [...]`, `viewport remove` (several views of one plan on a Sheet) |
 | Blocks | `block list`, `block find` (whole words: lock is not clock), `block add`, `block typical` (both take a library code the job lacks, like M4, and copy it in) |
-| Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber`, `device status` (New, Existing, Relocate, Remove), `device range` (gateway circles, radio beams, Aim at) |
+| Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber`, `device status` (New, Existing, Relocate, Remove), `device range` (gateway circles, radio beams, Aim at), `device view` (a camera's heading, view angle, purpose, and --reach to stop its cone) |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
 | Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical renumber` (close up numbers that skip, as Issue's Renumber Typicals), `typical delete`, `typical render`, `typical save-to-library` |
 | Mounting heights | `heights list` (each kind of part, its height, the Typicals that use it, and what Plot moved to keep ADA), `heights set <job> "card reader" 44 [--from floor\|frame\|ceiling]`, `heights reset <job> "card reader"` |

@@ -155,5 +155,15 @@ export const EDC_N21 = onCjbox("N21", "Verkada CD53 Fixed Dome – Junction Box,
 export const EDC_N22 = onCjbox("N22", "Verkada CM42 Mini Dome – Junction Box, Surface Ceiling", "CM42", undefined, "ACC-MNT-MJBOX-1");
 export const EDC_N19 = onCjbox("N19", "Verkada CD53-E Outdoor Dome – Junction Box, Soffit", "CD53-E", "Surface Soffit Mounted - Exterior");
 
+/**
+ * The home run's words. P3 came from Rock Center, whose outdoor cameras landed on a Ditek surge protector in
+ * the IT room; EDC's Verkada jobs buy none (no Ditek on any ClickUp calc, Davion's plant BOM included), so
+ * the words named a part no wall layout or Bill of Materials has (Noor-Ul-Iman gap 10).
+ */
+const toSwitch = (spec: TypicalSpec): TypicalSpec => ({
+  ...spec,
+  cables: spec.cables.map((cable) => (cable.home && /ditek/i.test(cable.home) ? { ...cable, home: "To PoE Network Switch" } : cable)),
+});
+
 /** The mount Typicals, in library order. */
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22];
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22].map(toSwitch);
