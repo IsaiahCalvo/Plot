@@ -9,7 +9,7 @@ import { findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
 import { cameraOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
-import { DORI_PURPOSES, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
+import { DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
 
 /**
  * Coverage and Layers from the command line (CLI-E2E): a wireless lock
@@ -80,6 +80,7 @@ function cameraView(document: PlotDocument, ref: string) {
     device: device.name,
     camera: optics.product,
     headingDeg: device.view?.headingDeg ?? 0,
+    ...(optics.lens.layout === "heads" ? { headsDeg: headHeadingsDeg(optics.lens, device.view).map((d) => Math.round(d * 10) / 10), headsAimed: device.view?.headOffsetsDeg !== undefined } : {}),
     angleDeg: viewAngleDeg(optics.lens, device.view),
     purpose: purposeOf(device.view?.purpose).label,
     reachFt: cone ? Math.round(cone.reachM * 3.28084) : null,
@@ -91,9 +92,9 @@ function cameraView(document: PlotDocument, ref: string) {
 export const RANGE_COMMANDS: Command[] = [
   {
     name: "device view",
-    usage: "plot device view <job> <camera> [--heading 90] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
+    usage: "plot device view <job> <camera> [--heading 90] [--heads 0,80,190,270|even] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
     summary:
-      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view.",
+      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), each head's own heading on a multisensor (--heads, one per head, in order; even spreads them round the heading again), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view.",
     run: (ctx, args) => {
       const ref = arg(args, 1, "the camera, like C-1-01");
       const patch: { -readonly [K in keyof DeviceViewPatch]: DeviceViewPatch[K] } = {};
@@ -103,6 +104,19 @@ export const RANGE_COMMANDS: Command[] = [
       if (purpose !== undefined) {
         if (!isViewPurpose(purpose.toLowerCase())) throw new ArgsError(`--purpose is one of ${DORI_PURPOSES.map((item) => item.id).join(", ")}.`);
         patch.purpose = purpose.toLowerCase() as DeviceViewPatch["purpose"];
+      }
+      const heads = flag(args, "heads");
+      if (heads !== undefined) {
+        if (/^\s*even\s*$/i.test(heads)) patch.headsDeg = null;
+        else {
+          const document = openJob(ctx.root, arg(args, 0, "the job")).document;
+          const optics = cameraOptics(document, findDeviceRef(document, ref));
+          const count = optics.kind === "lens" && optics.lens.layout === "heads" ? (optics.lens.sensors ?? 1) : 1;
+          if (count < 2) throw new ArgsError(`${ref} has one lens: turn it with --heading.`);
+          const list = heads.split(",").map((part) => Number(part.replace(/°\s*$/, "").trim()));
+          if (list.length !== count || !list.every(Number.isFinite)) throw new ArgsError(`--heads takes ${count} headings in degrees, one per head, like ${Array.from({ length: count }, (_, k) => (360 * k) / count).join(",")}.`);
+          patch.headsDeg = list;
+        }
       }
       const reach = flag(args, "reach");
       if (reach !== undefined) {

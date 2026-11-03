@@ -1,6 +1,6 @@
 import type { CameraLens } from "./typical-gen/camera-lens.ts";
 import { along, rangeShape, type RangePoint } from "./range-geometry.ts";
-import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg, type DeviceView } from "./view-cone.ts";
+import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg, type DeviceView } from "./view-cone.ts";
 
 export type ConePoint = RangePoint;
 
@@ -68,7 +68,7 @@ function fan(apex: ConePoint, headingDeg: number, angleDeg: number, r: number): 
 /**
  * The cone for one camera: apex at the Device, edges at heading +- angle/2,
  * an arc at the floor reach. A fisheye or a 360 panorama is a circle; a
- * multi-head camera gives one fan per head, spaced evenly round the heading.
+ * multi-head camera gives one fan per head, each on its own aim or spaced evenly round the heading.
  * Null when the purpose is out of reach (for example a fisheye mounted too
  * high for Identify) or the plan has no scale.
  */
@@ -99,8 +99,7 @@ export function viewCone(input: {
   if (lens.layout === "fisheye") {
     return { reachM, angleDeg: 360, headingDeg, polygons: [cut(fan(input.apex, headingDeg, 360, r))], tip };
   }
-  const count = lens.layout === "heads" ? Math.max(1, lens.sensors ?? 1) : 1;
-  const polygons = Array.from({ length: count }, (_, k) => cut(fan(input.apex, headingDeg + (360 * k) / count, Math.min(angleDeg, 360), r)));
+  const polygons = headHeadingsDeg(lens, input.view).map((head) => cut(fan(input.apex, head, Math.min(angleDeg, 360), r)));
   return { reachM, angleDeg, headingDeg, polygons, tip };
 }
 
