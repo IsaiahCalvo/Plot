@@ -23,6 +23,13 @@ export type BubbleInput = {
   /** His hand-set bubble center, from the Device's center. */
   readonly pinned?: { readonly dxIn: number; readonly dyIn: number };
   /**
+   * Where the last layout set this bubble. It stays there while that spot is
+   * still clear (no glyph, bubble or own word under it, inside the frame), so
+   * an edit moves only the bubbles it has to. Plot's own: AutoCAD and Visio
+   * never lay tags out, so their tags never move unasked.
+   */
+  readonly kept?: { readonly dxIn: number; readonly dyIn: number };
+  /**
    * A camera whose view cone shows: its compass heading (0 up, clockwise) and
    * the cone's width. Its bubble keeps off the view and the turn handle.
    */
@@ -56,6 +63,8 @@ export type BubbleLeader = { x1: number; y1: number; x2: number; y2: number; ben
 
 /** The air between a bubble and the glyph it touches, and between two bubbles. */
 export const BUBBLE_GAP_IN = 0.03;
+/** How far a kept spot may sit over a limit it was set against (bubble spots are saved rounded). */
+const KEPT_SLACK_IN = 0.001;
 /** Past this much air a bubble draws a leader back to its glyph. */
 export const LEADER_FROM_IN = 0.06;
 /** Clear paper between a bubble and its symbol's ink past which a leader is drawn: 6 pt. */
@@ -157,13 +166,18 @@ function segmentHitsRect(seg: Segment, box: Rect): boolean {
   return c.some((p, k) => segmentsCross(seg, { a: p, b: c[(k + 1) % 4]! }));
 }
 
+/** His own spots first, then the spots the last layout kept, then the rest. */
+function held(item: BubbleInput): number {
+  return item.pinned ? 2 : item.kept ? 1 : 0;
+}
+
 /** How many other glyphs sit within reach: the crowded place first, while room is left. */
 function crowdOrder(items: readonly BubbleInput[], r: number): number[] {
   const reach = (r * 2 + BUBBLE_GAP_IN) * 2;
   const crowd = items.map((a) => items.filter((b) => b !== a && Math.hypot(a.cx - b.cx, a.cy - b.cy) < reach).length);
   return items
     .map((_, index) => index)
-    .sort((a, b) => Number(Boolean(items[b]!.pinned)) - Number(Boolean(items[a]!.pinned)) || crowd[b]! - crowd[a]! || items[a]!.cy - items[b]!.cy || items[a]!.cx - items[b]!.cx || a - b);
+    .sort((a, b) => held(items[b]!) - held(items[a]!) || crowd[b]! - crowd[a]! || items[a]!.cy - items[b]!.cy || items[a]!.cx - items[b]!.cx || a - b);
 }
 
 /**
@@ -191,7 +205,9 @@ export function placeBubbles(
   const circles = new BoxGrid<Owned<{ x: number; y: number; r: number }>>(cell);
   const leaders = new BoxGrid<Owned<{ seg: Segment }>>(cell);
   const version = items.map(() => 0);
-  const live = (entry: { owner: number; version: number }, self: number): boolean => entry.owner !== self && version[entry.owner] === entry.version;
+  /** Kept bubbles a stuck one looks past, to see whether they are all that is in its way. */
+  let lookPast: ReadonlySet<number> = new Set();
+  const live = (entry: { owner: number; version: number }, self: number): boolean => entry.owner !== self && version[entry.owner] === entry.version && !lookPast.has(entry.owner);
   const walls = new BoxGrid<Segment>(cell);
   const rects = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
   rects.forEach((rect, index) => glyphs.add(rect, index));
@@ -200,20 +216,33 @@ export function placeBubbles(
   for (const text of texts) words.add(text, text);
   const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
   /** What this spot costs `index`, against every other bubble placed so far. */
-  const costAt = (index: number, dx: number, dy: number, base: number): { place: BubblePlace; cost: number } => {
+  const costAt = (index: number, dx: number, dy: number, base: number): { place: BubblePlace; cost: number; blocked: boolean } => {
     const item = items[index]!;
     const ri = item.r ?? r;
     const x = item.cx + dx;
     const y = item.cy + dy;
     const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, ri, item.edge)) };
     let cost = base;
-    if (bounds && (x - ri < bounds.left || y - ri < bounds.top || x + ri > bounds.right || y + ri > bounds.bottom)) cost += OUT_OF_BOUNDS;
+    // Something a bubble must never sit on: the frame's edge, a glyph, another bubble, Plot's own words.
+    let blocked = false;
+    if (bounds && (x - ri < bounds.left || y - ri < bounds.top || x + ri > bounds.right || y + ri > bounds.bottom)) {
+      cost += OUT_OF_BOUNDS;
+      // A kept spot is saved to 1/10000 in: rounding must not push it over a line it sat on.
+      blocked ||= x - ri < bounds.left - KEPT_SLACK_IN || y - ri < bounds.top - KEPT_SLACK_IN || x + ri > bounds.right + KEPT_SLACK_IN || y + ri > bounds.bottom + KEPT_SLACK_IN;
+    }
     const disc = grow({ left: x, top: y, right: x, bottom: y }, ri + BUBBLE_GAP_IN);
     glyphs.near(disc, (other) => {
-      if (circleHitsRect(x, y, ri + BUBBLE_GAP_IN / 2, rects[other]!)) cost += other === index ? HARD * 2 : HARD;
+      if (circleHitsRect(x, y, ri + BUBBLE_GAP_IN / 2, rects[other]!)) {
+        cost += other === index ? HARD * 2 : HARD;
+        blocked = true;
+      }
     });
     circles.near(grow(disc, most), (c) => {
-      if (live(c, index) && Math.hypot(c.x - x, c.y - y) < ri + c.r + BUBBLE_GAP_IN) cost += HARD;
+      const apart = Math.hypot(c.x - x, c.y - y);
+      if (live(c, index) && apart < ri + c.r + BUBBLE_GAP_IN) {
+        cost += HARD;
+        blocked ||= apart < ri + c.r + BUBBLE_GAP_IN - KEPT_SLACK_IN;
+      }
     });
     leaders.near(disc, (l) => {
       if (live(l, index) && segmentNear(l.seg, x, y) < ri) cost += LEADER_CROSS;
@@ -238,10 +267,15 @@ export function placeBubbles(
       if (segmentNear(line, x, y) < ri) cost += LINE_COST;
     });
     words.near(disc, (text) => {
-      if (circleHitsRect(x, y, ri + (text.own ? BUBBLE_GAP_IN : 0), text)) cost += text.own ? OWN_TEXT_COST : TEXT_COST;
+      if (circleHitsRect(x, y, ri + (text.own ? BUBBLE_GAP_IN : 0), text)) {
+        cost += text.own ? OWN_TEXT_COST : TEXT_COST;
+        if (text.own) blocked = true;
+      }
     });
-    return { place, cost };
+    return { place, cost, blocked };
   };
+  /** Bubbles that stay where they are: his own, and kept spots still clear. */
+  const fixed = items.map((item) => Boolean(item.pinned));
   /** The cheapest spot for `index`, ring by ring out, stopping once a nearer ring has won. */
   const bestFor = (index: number): { place: BubblePlace; cost: number } => {
     const item = items[index]!;
@@ -272,14 +306,60 @@ export function placeBubbles(
     if (seg) leaders.add(segmentBox(seg), { seg, owner: index, version: v });
   };
   const order = crowdOrder(items, r);
-  for (const index of order) settle(index, bestFor(index));
+  // His spots and every kept spot still clear go down first, so a bubble that must move
+  // finds room round all of them and never takes a kept neighbour's place (which would
+  // move that one in turn).
+  const rest: number[] = [];
+  for (const index of order) {
+    const item = items[index]!;
+    if (item.pinned) {
+      settle(index, bestFor(index));
+      continue;
+    }
+    const there = item.kept ? costAt(index, item.kept.dxIn, item.kept.dyIn, 0) : null;
+    if (there && !there.blocked) {
+      fixed[index] = true;
+      settle(index, there);
+    } else rest.push(index);
+  }
+  // A bubble pushed off its kept spot that finds room only far out or across other work
+  // (a long leader through the plan) reads worse than a neighbour stepping aside. When
+  // looking past the kept bubbles near it gives a close clear spot, the ones on that spot
+  // step aside and are set again after it; they never push another. Plot's own trade.
+  const queue = [...rest];
+  const steppedAside = new Set<number>();
+  for (let k = 0; k < queue.length; k += 1) {
+    const index = queue[k]!;
+    let best = bestFor(index);
+    if (items[index]!.kept && !steppedAside.has(index) && best.cost > STUCK_COST) {
+      lookPast = new Set(items.map((_, other) => other).filter((other) => fixed[other] && !items[other]!.pinned));
+      const past = bestFor(index);
+      lookPast = new Set();
+      if (past.cost <= STUCK_COST) {
+        const ri = items[index]!.r ?? r;
+        const x = items[index]!.cx + past.place.dx;
+        const y = items[index]!.cy + past.place.dy;
+        const inWay = items
+          .map((_, other) => other)
+          .filter((other) => fixed[other] && !items[other]!.pinned && Math.hypot(items[other]!.cx + out[other]!.dx - x, items[other]!.cy + out[other]!.dy - y) < ri + (items[other]!.r ?? r) + BUBBLE_GAP_IN);
+        for (const other of inWay) {
+          fixed[other] = false;
+          version[other] = (version[other] ?? 0) + 1;
+          steppedAside.add(other);
+          queue.push(other);
+        }
+        best = past;
+      }
+    }
+    settle(index, best);
+  }
   // A second look, as a drafter tidies a crowded corner: each bubble is set again against all the
   // others, now that every one is down (the first pass only saw those placed before it). It moves
   // only when that is cheaper, so a clear Sheet never changes.
   for (let pass = 0; pass < SETTLE_PASSES; pass += 1) {
     let moved = false;
     for (const index of order) {
-      if (items[index]!.pinned) continue;
+      if (fixed[index]) continue;
       const now = costAt(index, out[index]!.dx, out[index]!.dy, baseOf(items[index]!, out[index]!, r));
       if (now.cost <= 0) continue;
       const next = bestFor(index);
@@ -293,6 +373,9 @@ export function placeBubbles(
   bendRoundWords(items, out, r, rects, texts.filter((text) => text.own));
   return out;
 }
+
+/** Past this a bubble pushed off its kept spot is stuck: its leader runs across a bubble, or it sits rings out. */
+const STUCK_COST = LEADER_CROSS;
 
 /** A bent leader may run this much longer than the straight one, or it stays straight. */
 const BEND_REACH = 1.6;

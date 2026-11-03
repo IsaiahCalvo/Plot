@@ -107,6 +107,8 @@ const ALL = [
   "drawSpline",
   // Crop plan (AutoCAD XCLIP): plot sheet plan --crop and --uncrop.
   "setUnderlayClip", "clearUnderlayClip",
+  // Loose items on the Bill of Materials: plot bom add, set and remove.
+  "setBomItems", "deleteBomItems",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
