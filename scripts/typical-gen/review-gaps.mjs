@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -70,6 +70,34 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v22-mb8tslvr-metal-box",
     title: "Paging Type V22 (Bogen MB8TSLVR angled metal box wall speaker)",
     changed: "New (Hazlet 7, Saddle River S19-4). Bogen's 11-5/8 in square metal box, 5-3/8 in deep at the top, face 12.5 degrees down, taps 4 to 1/8 W, surface on the wall over a single gang box.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v23",
+    name: "lib-v23-control-126wt",
+    title: "Paging Type V23 (JBL Control 126WT in-wall speaker)",
+    changed: "New (Saddle River S19-5). JBL's 8.5 x 11 in in-wall speaker, 4.1 in deep, 70 V taps 30/15/7.5/3.7 W (set 3.7 W), +/- terminals, single gang box below.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v24",
+    name: "lib-v24-shs-3t2",
+    title: "Paging Type V24 (AtlasIED SHS-3T2 hidden speaker)",
+    changed: "New (Saddle River S19-5). AtlasIED's 3.62 x 4.3 x 6.2 in surface speaker, sold in pairs, 70 V taps 4/2/1/0.5 W (set 1 W).",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v25",
+    name: "lib-v25-bogen-a6t",
+    title: "Paging Type V25 (Bogen A6T outdoor cabinet speaker)",
+    changed: "New (Saddle River S19-5). Bogen's 7-1/8 x 13-7/16 x 7-11/16 in outdoor cabinet speaker, 70 V taps 32/16/8 W (set 8 W), weatherproof box.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v26",
+    name: "lib-v26-bogen-a2t",
+    title: "Paging Type V26 (Bogen A2T outdoor cabinet speaker)",
+    changed: "New (Saddle River S19-5). Bogen's 9 x 8 x 8-1/4 in outdoor cabinet speaker, 70 V taps 16/8/4 W (set 4 W), weatherproof box.",
     justified: [NO_SCHNEIDER],
   },
 ];

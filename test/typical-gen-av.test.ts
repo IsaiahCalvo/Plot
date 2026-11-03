@@ -60,6 +60,8 @@ describe("AV typicals", () => {
       V19: ["Bogen TCSPT1 Terminal Cover"],
       // The CSD2X2's leads splice in its own back can's electrical box.
       V20: ["Speaker Back Can"],
+      // The outdoor A6T/A2T cabinets land in a weatherproof box on the wall.
+      V25: ["Weatherproof Box"], V26: ["Weatherproof Box"],
     };
     expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
     for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {

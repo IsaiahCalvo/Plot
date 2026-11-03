@@ -105,3 +105,63 @@ export const IP_SPEAKER_V21: TypicalSpec = {
     ],
   },
 };
+
+/** Two screws on a speaker's own strip or Euroblock: the sheets do not name them, so they read + and -. */
+const PAIR = [{ name: "+", role: "signal" as const }, { name: "-", role: "signal" as const }];
+
+type WallSpeaker = { code: string; id?: string; label: string; keyText: string; productId: string; size: { w: number; h: number; d: number }; heightIn: number; tapWatts: number; taps: string; mount: "wall" | "outdoor"; caption: string; box: PartSpec; notes: string[]; recessed?: boolean };
+
+function wallSpeaker(s: WallSpeaker): TypicalSpec {
+  const spk: PartSpec = {
+    id: "SPK", kind: "speaker", label: s.label, keyText: s.keyText, productId: s.productId, size: s.size,
+    mount: { heightIn: s.heightIn, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+    ...(s.recessed ? { mountRole: "recessed" as const } : {}),
+    terminals: PAIR, tapWatts: s.tapWatts, tapText: `Tap: ${s.tapWatts} W @ 70 V`, within: s.box.id,
+  };
+  return {
+    code: s.code,
+    title: `Paging Type ${s.code} Detail`,
+    font: "arial",
+    context: {
+      kind: "av", ceilingIn: 108, plenumIn: 24,
+      views: [{ mount: s.mount, caption: s.caption, widthIn: 48, parts: ["SPK", s.box.id] }],
+      cableCallout: ["18/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],
+    },
+    parts: [spk, s.box],
+    cables: [speakerLine("U1", AMP_HOME, "SPK-xx-yy")],
+    avLines: [{ cable: "U1", drops: [{ part: "SPK", lands: ["+", "-"] }], end: NEXT }],
+    labelLegend: AV_LEGEND,
+    notes: { heading: "Notes:", paragraphs: [`1. Set the speaker's tap to the watts on the plan: ${s.taps} on a 70 V line.`, "2. Loop the speaker line in and out on the speaker's terminals.", ...s.notes.map((n, i) => `${i + 3}. ${n}`), `${s.notes.length + 3}. Speaker shall be mounted {SPK} AFF to center of device, unless otherwise noted.`] },
+  };
+}
+
+/** JBL Control 126WT spec sheet: in-wall, 11 x 8.5 x 4.1 in (3.8 in behind the wall face), cutout 9.7 x 7.2 in, 70 V taps 30 / 15 / 7.5 / 3.7 W, Euroblock to 14 AWG. */
+export const IN_WALL_V23 = wallSpeaker({
+  code: "V23", label: "In-Wall Speaker", keyText: "JBL, 6.5 in In-Wall Speaker, 70/100 V, Control 126WT", productId: "JBL Control 126WT",
+  size: { w: 8.5, h: 11, d: 4.1 }, heightIn: 90, tapWatts: 3.7, taps: "30, 15, 7.5 or 3.7 W", mount: "wall", caption: "Recessed In-Wall - Interior", recessed: true,
+  box: backBox("BOX", "Single Gang Box", 72, { w: 2, h: 3, d: 2.5 }),
+  notes: ["Cut the wall 9.7 x 7.2 in with JBL's template (the WB6 rough-in frame in new walls); the speaker's dogs clamp the board.", "Bring the line into the stud bay; the Euroblock takes up to 14 AWG."],
+});
+
+/** AtlasIED SHS-3T2 data sheet: 4.3 x 3.62 x 3.62 in (6.2 in on its wall mount), 70 V taps 4 / 2 / 1 / 0.5 W, 4-pole Euro connector on top, sold in pairs. */
+export const HIDDEN_SPEAKER_V24 = wallSpeaker({
+  code: "V24", label: "Hidden Speaker", keyText: "AtlasIED, Strategically Hidden Speaker on Wall Mount, 70/100 V, SHS-3T2", productId: "AtlasIED SHS-3T2",
+  size: { w: 3.62, h: 4.3, d: 6.2 }, heightIn: 96, tapWatts: 1, taps: "4, 2, 1 or 0.5 W", mount: "wall", caption: "Surface Wall Mounted - Interior",
+  box: backBox("BOX", "Single Gang Box", 96, { w: 2, h: 3, d: 2.5 }),
+  notes: ["Fix the swivel wall mount over the box and aim the speaker down at the room; AtlasIED sells it in pairs (order half the count)."],
+});
+
+/** Bogen A-Series spec sheets: sealed polypropylene cabinets on a 180 degree aluminum bracket, gold-plated barrier strip, Mil-Std-810E. */
+const weatherBox = backBox("BOX", "Weatherproof Box", 120, { w: 2.5, h: 4.5, d: 2.5 }, "weatherBox");
+export const CABINET_A6T_V25 = wallSpeaker({
+  code: "V25", label: "Outdoor Cabinet Speaker", keyText: "Bogen, 6.5 in All-Weather Cabinet Speaker, 70 V, A6T", productId: "Bogen A6T",
+  size: { w: 7.125, h: 13.4375, d: 7.6875 }, heightIn: 120, tapWatts: 8, taps: "32, 16 or 8 W", mount: "outdoor", caption: "Wall Mounted - Exterior",
+  box: weatherBox,
+  notes: ["Fix the bracket to the wall over the box and tie a safety strap to the cabinet's brass insert.", "Exterior: 3/4\" conduit and fittings rated for wet locations."],
+});
+export const CABINET_A2T_V26 = wallSpeaker({
+  code: "V26", label: "Outdoor Cabinet Speaker", keyText: "Bogen, 5.25 in All-Weather Cabinet Speaker, 70 V, A2T", productId: "Bogen A2T",
+  size: { w: 9, h: 8, d: 8.25 }, heightIn: 120, tapWatts: 4, taps: "16, 8 or 4 W", mount: "outdoor", caption: "Wall Mounted - Exterior",
+  box: weatherBox,
+  notes: ["Fix the bracket to the wall over the box and tie a safety strap to the cabinet's brass insert.", "Exterior: 3/4\" conduit and fittings rated for wet locations."],
+});
