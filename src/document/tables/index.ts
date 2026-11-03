@@ -77,12 +77,13 @@ export function tableTextRows(document: PlotDocument, id: TableId): string[][] {
  */
 export function serializeModelTableXlsx(document: PlotDocument, id: TableId): Uint8Array {
   if (isModelSetKind(id)) return serializeSetScheduleXlsx(document, id);
-  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: excelLines(document, id) });
+  const data = excelData(document, id);
+  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: tableLines(data), ...tableLook(data) });
 }
 
 export function serializeModelTableTsv(document: PlotDocument, id: TableId): string {
   if (isModelSetKind(id)) return serializeSetScheduleTsv(document, id);
-  return toTsv(excelLines(document, id));
+  return toTsv(tableLines(excelData(document, id)));
 }
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
@@ -92,11 +93,29 @@ const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" })
  * table) keeps every column, the printed ones first in print order, and its
  * rows in the print sort, inside each group (excelViewOf).
  */
-function excelLines(document: PlotDocument, id: TableId): string[][] {
+/** Part numbers and tags stay text in Excel, so "0725936" keeps its zero and a long one never reads 2.41E+10. */
+const TEXT_KEYS = new Set(["partNumber", "part", "model", "tag"]);
+
+/** The rows tableLines prints bold (group headings, the total) and the columns kept as text. */
+function tableLook(data: TableData): { boldRows: number[]; textColumns: number[] } {
+  const boldRows: number[] = [];
+  let at = 1;
+  let group: string | undefined;
+  for (const row of data.rows) {
+    if (data.groupHeader && row.group && row.group !== group) boldRows.push(at++);
+    group = row.group;
+    at += 1;
+  }
+  if (data.total) boldRows.push(at);
+  const textColumns = data.columns.flatMap((column, index) => (TEXT_KEYS.has(column.key) ? [index] : []));
+  return { boldRows, textColumns };
+}
+
+function excelData(document: PlotDocument, id: TableId): TableData {
   const data = tableData(document, id);
   const keys = data.columns.map((column) => column.key);
   const view = excelViewOf(keys, document.tableViews?.[id]);
-  if (!view) return tableLines(data);
+  if (!view) return data;
   const idx = (view.order ?? keys).map((key) => keys.indexOf(key));
   const pick = (cells: readonly string[]): string[] => idx.map((at) => cells[at] ?? "");
   // A custom table's rows come back by number, so its file keeps their order (ruling 2026-10-06).
@@ -105,7 +124,7 @@ function excelLines(document: PlotDocument, id: TableId): string[][] {
   // Each group keeps its place; its rows sort inside it.
   const groups = [...new Set(data.rows.map((row) => row.group ?? ""))];
   const rows = sortAt < 0 ? data.rows : groups.flatMap((group) => data.rows.filter((row) => (row.group ?? "") === group).sort((a, b) => sign * collator.compare(a.cells[sortAt] ?? "", b.cells[sortAt] ?? "")));
-  return tableLines({ ...data, columns: idx.map((at) => data.columns[at]!), rows: rows.map((row) => ({ ...row, cells: pick(row.cells) })), ...(data.total ? { total: pick(data.total) } : {}) });
+  return { ...data, columns: idx.map((at) => data.columns[at]!), rows: rows.map((row) => ({ ...row, cells: pick(row.cells) })), ...(data.total ? { total: pick(data.total) } : {}) };
 }
 
 /** "Sample School Enclosure Schedule.xlsx". */

@@ -49,6 +49,19 @@ describe("reading a schedule workbook (SheetJS CE)", () => {
     expect(await readXlsxSheet(writeXlsxSheet({ sheetName: "Patching", rows: table }))).toEqual(table);
   });
 
+  it("writes lengths as feet Excel can add up, part numbers as text, and bold group and total rows, and reads them back as written", async () => {
+    const rows = [["Tag", "Part Number", "Length"], ["Floor 1", "", ""], ["C1", "24130091000", "85 ft"], ["C2", "0725936", "1,250 ft"], ["C3", "", "9.5 ft"], ["Total", "", ""]];
+    const bytes = writeXlsxSheet({ sheetName: "Cable Schedule", rows, boldRows: [1, 5], textColumns: [1] });
+    // Blank cells at a row's end read as nothing, as with any workbook.
+    expect(await readXlsxSheet(bytes)).toEqual(rows.map((row) => row.slice(0, row.findLastIndex((cell) => cell !== "") + 1)));
+    const { read } = await import("xlsx");
+    const sheet = read(bytes, { type: "array", cellStyles: true }).Sheets["Cable Schedule"]!;
+    expect(sheet.C3).toMatchObject({ t: "n", v: 85, w: "85 ft" });
+    expect(sheet.C4).toMatchObject({ t: "n", v: 1250 });
+    expect(sheet.C5).toMatchObject({ t: "n", v: 9.5, w: "9.5 ft" });
+    expect(sheet.B3).toMatchObject({ t: "s", v: "24130091000" });
+  });
+
   it("reads a workbook another tool wrote, and an old .xls", async () => {
     const sheet = utils.aoa_to_sheet([["Tag", "Switch Port"], ["C-1-01", 7]]);
     const book = utils.book_new();

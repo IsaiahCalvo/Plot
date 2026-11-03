@@ -142,4 +142,11 @@ describe("bughunt 27: a small retail store with an IDF only", () => {
     expect(devices.find((row) => row.startsWith("A6 "))).toContain("| Verkada | AD34 | 1 |");
     expect(devices.find((row) => row.startsWith("C1 "))).toContain("| Schlage | AD-400-CY-70-MT | 1 |");
   });
+
+  it("names the main-entrance intercom door by its TD53, the door's controller (Davion check: it read TBD TBD)", async () => {
+    const JOB = "Intercom door";
+    await ok("job", "new", JOB, "--name", "Intercom door");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,8", "--door", "100", "--typical", "A9");
+    expect(bomRows(docOf(JOB), "Devices").find((row) => row.startsWith("A9 "))).toContain("| Verkada | TD53 | 1 |");
+  });
 });

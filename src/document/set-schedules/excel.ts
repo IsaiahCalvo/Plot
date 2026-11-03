@@ -48,8 +48,25 @@ const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
   demo: "Demolition List",
 };
 
+/** Columns of part numbers and tags: text in Excel, as EDC's own BOMs keep a Part Number. */
+const TEXT_KEYS = new Set(["part", "model", "edc", "tag", "point", "line"]);
+
+/** Which rows print bold (group headings, the total) and which columns stay text. */
+export function setScheduleLook(table: SetTable): Pick<XlsxTab, "boldRows" | "textColumns"> {
+  const boldRows: number[] = [];
+  let at = 1;
+  for (const group of table.groups) {
+    if (group.heading && table.groups.length > 1) boldRows.push(at++);
+    at += group.rows.length;
+  }
+  if (table.total) boldRows.push(at);
+  const textColumns = table.columns.flatMap((column, index) => (TEXT_KEYS.has(column.key) ? [index] : []));
+  return { boldRows, textColumns };
+}
+
 export function setScheduleTab(host: SetScheduleHost, kind: SetScheduleKind): XlsxTab {
-  return { sheetName: TAB_NAMES[kind], rows: setScheduleRows(excelTableOf(host, kind)) };
+  const table = excelTableOf(host, kind);
+  return { sheetName: TAB_NAMES[kind], rows: setScheduleRows(table), ...setScheduleLook(table) };
 }
 
 export function serializeSetScheduleXlsx(host: SetScheduleHost, kind: SetScheduleKind): Uint8Array {
