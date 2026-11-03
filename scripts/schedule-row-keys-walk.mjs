@@ -51,6 +51,28 @@ const withCopy = await col0();
 check("with a row copied, Ctrl+Shift+Plus inserts the copy above the pick", withCopy.slice(0, 5).join() === "OE-1,OE-2,OE-1,OE-3,OE-4" && copyMenu.some((w) => w.startsWith("Insert the copied row above")), [withCopy, copyMenu]);
 await page.keyboard.press("Control+z"); await wait(700);
 check("one Ctrl+Z takes the copy out", (await col0()).slice(0, 4).join() === "OE-1,OE-2,OE-3,OE-4", await col0());
+// Remove Duplicates (Microsoft, "Filter for unique values or remove duplicate values"): first one kept, Excel's reply.
+await page.locator(`${G} tbody td[data-x="0"][data-y="0"]`).click();
+await page.keyboard.press("Shift+Space"); await wait(150);
+await page.keyboard.press("Control+c"); await wait(200);
+await page.locator(`${G} tbody td[data-x="0"][data-y="3"]`).click();
+await page.keyboard.press("Control+Shift+Equal"); await wait(700);
+await page.locator(`${G} tbody td[data-x="0"][data-y="1"]`).click({ button: "right" }); await wait(300);
+await page.locator(".canvas-menu .menu-item", { hasText: "Remove Duplicates" }).click(); await wait(300);
+const dupeCols = await page.locator("[data-grid-dupes] input[name=dupes-col]:checked").count();
+await page.locator("[data-dupes-none]").click();
+const offWhenNone = await page.locator("[data-dupes-ok]").isDisabled();
+await page.locator("[data-dupes-all]").click();
+await page.locator("[data-dupes-ok]").click(); await wait(700);
+const said = await toast();
+check("Remove Duplicates ticks every column, takes the later copy out and says so in Excel's words", dupeCols === 2 && offWhenNone && (await col0()).slice(0, 4).join() === "OE-1,OE-2,OE-3,OE-4" && /1 duplicate value found and removed; 4 unique values remain\./.test(said), [dupeCols, offWhenNone, await col0(), said]);
+await page.keyboard.press("Control+z"); await wait(700);
+await page.keyboard.press("Control+z"); await wait(700);
+check("Ctrl+Z twice takes back the removal and the insert", (await col0()).slice(0, 5).join() === "OE-1,OE-2,OE-3,OE-4,", await col0());
+await page.locator(`${G} tbody td[data-x="0"][data-y="1"]`).click({ button: "right" }); await wait(300);
+await page.locator(".canvas-menu .menu-item", { hasText: "Remove Duplicates" }).click(); await wait(300);
+await page.locator("[data-dupes-ok]").click(); await wait(500);
+check("with none, Remove Duplicates says No duplicate values found.", /No duplicate values found\./.test(await toast()), await toast());
 // Whole columns (Ctrl+Space): Ctrl+Shift+Plus puts a column in to the left, Ctrl+Minus takes it out.
 const heads = () => page.locator(`${G} thead td[data-x]`).allInnerTexts().then((all) => all.map((t) => t.trim()).filter(Boolean));
 const headsBefore = await heads();
