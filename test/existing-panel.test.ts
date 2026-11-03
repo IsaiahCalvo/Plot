@@ -51,7 +51,9 @@ describe("existing access control panel", { timeout: 120000 }, () => {
     expect(job.existing.map((e) => [e.panel.tag, e.doors.length])).toEqual([["ACP-1-01", 1]]);
     expect(landingWords(job, job.existing[0]!.doors[0]!.id)).toBe("Existing ACP-1-01, field verify the port");
     const gear = JSON.stringify(await ok("gear", "list", JOB));
-    expect(gear).not.toMatch(/ACP-1-01|LPS|DPS/);
+    // The panel hangs as itself, one existing box, with nothing new inside it.
+    expect(gear).toMatch(/Existing Access Control Panel, field verify/);
+    expect(gear).not.toMatch(/LPS|DPS|Trove|LP1502|AC4\d/);
     const access = (await ok("schedule", "show", JOB, "access")) as { groups: { rows: { cells: Record<string, string> }[] }[] };
     const row = access.groups[0]!.rows[0]!.cells;
     expect([row["Termination Enclosure"], row["Access Control Board"]]).toEqual(["ACP-1-01", "Existing, field verify"]);
