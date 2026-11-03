@@ -789,15 +789,15 @@ let fontsLanded = false;
 let currentLive: DeskLive | null = null;
 /** The bound desk's own Sheet/Viewport switch; null until a desk is bound. */
 let modeSwitch: ((focus: DeskFocus) => boolean) | null = null;
-let pickFrameRepaint: ((sheet: Sheet, document: PlotDocument) => void) | null = null;
+let pickFrameRepaint: ((sheet: Sheet, document: PlotDocument, only?: ReadonlySet<string>) => void) | null = null;
 
 /**
  * A frame of a drag changed a picked Device (its size, its spot): its frame,
  * handles and tag follow in the same frame, as Survey's grabbers ride the box
  * they resize, instead of waiting for the release.
  */
-export function repaintPickFrame(sheet: Sheet, document: PlotDocument): void {
-  pickFrameRepaint?.(sheet, document);
+export function repaintPickFrame(sheet: Sheet, document: PlotDocument, only?: ReadonlySet<string>): void {
+  pickFrameRepaint?.(sheet, document, only);
 }
 
 /**
@@ -1011,11 +1011,11 @@ export function bindDesk(input: {
     if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
     syncHandleZoom();
   };
-  pickFrameRepaint = (now, doc) => {
+  pickFrameRepaint = (now, doc, only) => {
     if (!desk.isConnected || now.id !== sheet.id) return;
     updateDeskLive(now, doc);
     paintResizeLayer(doc, layerZoomFor(sheet.id));
-    layoutDeviceTags(desk, paperTagsFor(doc, now, planTextNow(now)), planTextPending(now));
+    layoutDeviceTags(desk, paperTagsFor(doc, now, planTextNow(now)), planTextPending(now), only);
     syncHandleZoom();
   };
   /** The resize layer (a lone Device's frame and grips, or the pick's box), painted again in place. */

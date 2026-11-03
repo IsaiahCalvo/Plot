@@ -5611,7 +5611,8 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
     dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
     // The frame, its grips and the tag ride the symbol as it grows (Survey).
     const sheet = selectedSheet();
-    if (sheet && state.document) repaintPickFrame(sheet, state.document);
+    // Only its own tag moves under the drag; the others settle on the release.
+    if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved size");

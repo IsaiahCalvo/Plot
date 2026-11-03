@@ -257,11 +257,11 @@ export type PaperTag = {
  * the issued PDF all agree. The screen only sizes the text: the tag is pinned
  * at its point nearest the Device and grows away from it.
  */
-export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>, waiting = false): void {
+export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>, waiting = false, only?: ReadonlySet<string>): void {
   // Every tag shows at every zoom (Isaiah, 2026-10-02): the paper layout
   // already keeps tags off each other, so nothing is hidden for room.
   for (const layer of root.querySelectorAll<HTMLElement>(".device-layer")) {
-    layoutLayer(layer, tags);
+    layoutLayer(layer, tags, only);
     // The plan's words are still being read, and a tag on a word moves once
     // they land: half a second after a plan opened, 16 tags hopped. They stay
     // out of sight until their spot is final, then fade in there (draw.css).
@@ -293,8 +293,10 @@ function setVar(el: HTMLElement, name: string, value: string): void {
  * settles. Every mark is arithmetic from its paper position: 500 Devices used
  * to force 500 box reads (critique 5, finding 3).
  */
-function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): void {
-  const marks = [...layer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains("device-mark"));
+function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, only?: ReadonlySet<string>): void {
+  // `only`: the Devices a drag is changing. Every other tag holds still under the drag, as Survey's and
+  // Visio's do; the layout settles them once, on the release (a growing symbol made its neighbours hop).
+  const marks = [...layer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains("device-mark") && (!only || only.has(el.dataset.deviceId ?? "")));
   if (marks.length === 0) return;
   // Only a tag's words are read from the page, and only the first time they
   // show; everything else is arithmetic, so a patch never forces a layout.
