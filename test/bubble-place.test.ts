@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_GAP_IN, bubbleLeader, placeBubbles, type BubbleInput } from "../src/document/bubble-place.ts";
+import { BUBBLE_GAP_IN, bubbleLeader, leaderPieces, placeBubbles, type BubbleInput } from "../src/document/bubble-place.ts";
 import { applyAction, createProject, type PlotDocument } from "../src/document/index.ts";
 import { printedTags } from "../src/document/print-devices.ts";
 import { parsePlot } from "../src/document/model.ts";
@@ -120,5 +120,63 @@ describe("a dragged tag is saved on its Device", () => {
     const [tag] = printedTags([device], 0, 0);
     expect((tag!.box.left + tag!.box.right) / 2).toBeCloseTo(1.5, 6);
     expect(tag!.leader).toBeDefined();
+  });
+});
+
+describe("leaders in a crowded corner", () => {
+  // Twenty Devices from Davion's west offices (B01), as their centers sit round the knot.
+  const corner: [number, number][] = [[-0.044, -2.366], [1.308, -2.309], [1.339, -2.016], [1.339, -1.661], [-0.639, -0.511], [1.531, -0.486], [-0.197, -0.225], [-0.783, -0.14], [0.196, 0.225], [2.127, 0.343], [-1.048, 0.582], [-0.488, 0.647], [0.183, 0.759], [0.204, 1.011], [-0.612, 1.372], [-1.014, 1.62], [0.058, 1.661], [1.386, 1.731], [1.252, 1.782], [-1.335, 1.954]];
+  it("never cross each other: a crossing costs a short step out, so the leaders untangle", () => {
+    const D2 = 0.834;
+    const items = corner.map(([x, y]) => dev(10 + x, 10 + y));
+    const places = placeBubbles(items, D2);
+    const segs = places.flatMap((p, i) => (p.leader ? [{ a: { x: items[i]!.cx + p.leader.x1, y: items[i]!.cy + p.leader.y1 }, b: { x: items[i]!.cx + p.leader.x2, y: items[i]!.cy + p.leader.y2 } }] : []));
+    const side = (p: { x: number; y: number }, q: { x: number; y: number }, o: { x: number; y: number }) => Math.sign((q.x - p.x) * (o.y - p.y) - (q.y - p.y) * (o.x - p.x));
+    let crossings = 0;
+    for (let i = 0; i < segs.length; i += 1) for (let j = i + 1; j < segs.length; j += 1) {
+      const s = segs[i]!, t = segs[j]!;
+      if (side(s.a, s.b, t.a) * side(s.a, s.b, t.b) < 0 && side(t.a, t.b, s.a) * side(t.a, t.b, s.b) < 0) crossings += 1;
+    }
+    expect(segs.length).toBeGreaterThan(0);
+    expect(crossings).toBe(0);
+    // And no bubble wanders off: every one stays within three bubbles of its Device.
+    for (const p of places) expect(Math.hypot(p.dx, p.dy)).toBeLessThan(D2 * 3);
+  });
+});
+
+describe("a leader bends round Plot's own words", () => {
+  const hits = (seg: { a: { x: number; y: number }; b: { x: number; y: number } }, box: { left: number; top: number; right: number; bottom: number }) => {
+    for (let k = 0; k <= 200; k += 1) {
+      const x = seg.a.x + ((seg.b.x - seg.a.x) * k) / 200;
+      const y = seg.a.y + ((seg.b.y - seg.a.y) * k) / 200;
+      if (x > box.left && x < box.right && y > box.top && y < box.bottom) return true;
+    }
+    return false;
+  };
+
+  it("once, at the words' corner, when the straight line would run through them", () => {
+    const words = { left: 4.3, top: 5.1, right: 7, bottom: 5.5, own: true };
+    const item = dev(5, 5, { pinned: { dxIn: -1, dyIn: 1 } });
+    const [place] = placeBubbles([item], D, [], undefined, [words]);
+    const leader = place!.leader!;
+    expect(leader.bend).toBeDefined();
+    const pieces = leaderPieces(5, 5, leader);
+    expect(pieces).toHaveLength(2);
+    for (const piece of pieces) expect(hits(piece, words)).toBe(false);
+    // It still ends on the ring, aimed at the bubble's center.
+    expect(Math.hypot(5 + leader.x2 - 4, 5 + leader.y2 - 6)).toBeCloseTo(R, 3);
+  });
+
+  it("stays straight when going round would be a long way about", () => {
+    const words = { left: 2, top: 5.3, right: 8, bottom: 5.6, own: true };
+    const [place] = placeBubbles([dev(5, 5, { pinned: { dxIn: 0, dyIn: 1.5 } })], D, [], undefined, [words]);
+    expect(place!.leader).toBeDefined();
+    expect(place!.leader!.bend).toBeUndefined();
+  });
+
+  it("never for the architect's words: only Plot's own", () => {
+    const words = { left: 4.3, top: 5.1, right: 7, bottom: 5.5 };
+    const [place] = placeBubbles([dev(5, 5, { pinned: { dxIn: -1, dyIn: 1 } })], D, [], undefined, [words]);
+    expect(place!.leader!.bend).toBeUndefined();
   });
 });

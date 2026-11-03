@@ -246,7 +246,8 @@ export type PaperTag = {
   readonly sizePt?: number;
   /** A split bubble's diameter on paper (tag-bubble.ts); absent for a plain name tag. */
   readonly bubbleIn?: number;
-  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+  /** `bend`: a bubble's leader bent once round Plot's own words (bubble-place.ts). */
+  readonly leader?: { x1: number; y1: number; x2: number; y2: number; bend?: { x: number; y: number } };
 };
 
 /**
@@ -351,7 +352,8 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): v
     if (mark.dataset.tagSide !== side) mark.dataset.tagSide = side;
     // A bubble's leader stops at its ring, not at its box's corner.
     const end = tag.leader && tag.bubbleIn ? { x2: tag.leader.x2 * k, y2: tag.leader.y2 * k } : { x2: sx, y2: sy };
-    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, ...end } : undefined);
+    const bend = tag.leader?.bend;
+    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, ...end } : undefined, bend ? { x: bend.x * k, y: bend.y * k } : undefined);
   }
 }
 
@@ -369,23 +371,26 @@ export function tagLandsOnAnother(box: TagBox, others: readonly TagBox[]): boole
 
 const round = (value: number): string => String(Math.round(value * 10) / 10);
 
-/** A thin line from the glyph's edge to its pushed-away tag, or none. */
-function drawLeader(mark: HTMLElement, leader: TagLeader | undefined): void {
-  let line = mark.querySelector<HTMLElement>(":scope > .device-leader");
-  if (!leader) {
-    line?.remove();
-    return;
-  }
-  if (!line) {
-    line = document.createElement("span");
-    line.className = "device-leader";
-    line.setAttribute("aria-hidden", "true");
-    mark.prepend(line);
-  }
-  const dx = leader.x2 - leader.x1;
-  const dy = leader.y2 - leader.y1;
-  setVar(line, "--lead-x", round(leader.x1));
-  setVar(line, "--lead-y", round(leader.y1));
-  setVar(line, "--lead-len", round(Math.hypot(dx, dy)));
-  setVar(line, "--lead-deg", `${round((Math.atan2(dy, dx) * 180) / Math.PI)}deg`);
+/** A thin line from the glyph's edge to its pushed-away tag, or none; in two pieces when bent. */
+function drawLeader(mark: HTMLElement, leader: TagLeader | undefined, bend?: { x: number; y: number }): void {
+  const lines = [...mark.querySelectorAll<HTMLElement>(":scope > .device-leader")];
+  const pieces = !leader ? [] : bend ? [{ x1: leader.x1, y1: leader.y1, x2: bend.x, y2: bend.y }, { x1: bend.x, y1: bend.y, x2: leader.x2, y2: leader.y2 }] : [leader];
+  for (const extra of lines.splice(pieces.length)) extra.remove();
+  pieces.forEach((piece, index) => {
+    let line = lines[index];
+    if (!line) {
+      line = document.createElement("span");
+      line.className = "device-leader";
+      line.setAttribute("aria-hidden", "true");
+      if (index === 0) mark.prepend(line);
+      else lines[index - 1]!.after(line);
+      lines[index] = line;
+    }
+    const dx = piece.x2 - piece.x1;
+    const dy = piece.y2 - piece.y1;
+    setVar(line, "--lead-x", round(piece.x1));
+    setVar(line, "--lead-y", round(piece.y1));
+    setVar(line, "--lead-len", round(Math.hypot(dx, dy)));
+    setVar(line, "--lead-deg", `${round((Math.atan2(dy, dx) * 180) / Math.PI)}deg`);
+  });
 }

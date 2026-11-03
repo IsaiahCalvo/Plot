@@ -42,8 +42,17 @@ export type BubblePlace = {
   readonly dx: number;
   readonly dy: number;
   /** Glyph edge to the bubble's ring, from the Device's center; absent when they touch. */
-  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+  readonly leader?: BubbleLeader;
 };
+
+/**
+ * A leader is straight, glyph to ring. One that would run through Plot's own
+ * words takes a single bend (`bend`, from the Device's center) round them:
+ * AutoCAD's multileader is drawn as "one or more segments", and drafting
+ * manuals say never to run a leader through other work. Neither routes one by
+ * itself; the bend at the words' corner is Plot's.
+ */
+export type BubbleLeader = { x1: number; y1: number; x2: number; y2: number; bend?: { x: number; y: number } };
 
 /** The air between a bubble and the glyph it touches, and between two bubbles. */
 export const BUBBLE_GAP_IN = 0.03;
@@ -60,6 +69,8 @@ const HARD = 1000;
 const OUT_OF_BOUNDS = 5000;
 const LEADER_CROSS = 200;
 const RING_COST = 30;
+/** Two leaders crossing cost two rings out: worth a short step to untangle, never a long reach. */
+const LEADER_KNOT = RING_COST * 2;
 /** A bubble over a plan line costs less than one ring out. */
 const LINE_COST = 8;
 /** A bubble in a camera's view costs more than a ring out. */
@@ -124,6 +135,23 @@ function leaderSegment(item: BubbleInput, place: BubblePlace): Segment | null {
   return l ? { a: { x: item.cx + l.x1, y: item.cy + l.y1 }, b: { x: item.cx + l.x2, y: item.cy + l.y2 } } : null;
 }
 
+/** A leader's drawn pieces on the plan: one, or two either side of its bend. */
+export function leaderPieces(cx: number, cy: number, l: BubbleLeader): Segment[] {
+  const a = { x: cx + l.x1, y: cy + l.y1 };
+  const b = { x: cx + l.x2, y: cy + l.y2 };
+  if (!l.bend) return [{ a, b }];
+  const m = { x: cx + l.bend.x, y: cy + l.bend.y };
+  return [{ a, b: m }, { a: m, b }];
+}
+
+/** Whether a segment runs into a box (crosses an edge, or starts or ends inside it). */
+function segmentHitsRect(seg: Segment, box: Rect): boolean {
+  const inside = (p: Segment["a"]): boolean => p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom;
+  if (inside(seg.a) || inside(seg.b)) return true;
+  const c = [{ x: box.left, y: box.top }, { x: box.right, y: box.top }, { x: box.right, y: box.bottom }, { x: box.left, y: box.bottom }];
+  return c.some((p, k) => segmentsCross(seg, { a: p, b: c[(k + 1) % 4]! }));
+}
+
 /** How many other glyphs sit within reach: the crowded place first, while room is left. */
 function crowdOrder(items: readonly BubbleInput[], r: number): number[] {
   const reach = (r * 2 + BUBBLE_GAP_IN) * 2;
@@ -152,8 +180,13 @@ export function placeBubbles(
   const cell = Math.max(most * 4, 0.25);
   const grow = (box: Rect, by: number): Rect => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
   const glyphs = new BoxGrid<number>(cell);
-  const circles = new BoxGrid<{ x: number; y: number; r: number }>(cell);
-  const leaders = new BoxGrid<Segment>(cell);
+  // Placed bubbles and leaders carry their owner and version: a bubble moved by the second look
+  // leaves its old entry in the grid, skipped from then on.
+  type Owned<T> = T & { readonly owner: number; readonly version: number };
+  const circles = new BoxGrid<Owned<{ x: number; y: number; r: number }>>(cell);
+  const leaders = new BoxGrid<Owned<{ seg: Segment }>>(cell);
+  const version = items.map(() => 0);
+  const live = (entry: { owner: number; version: number }, self: number): boolean => entry.owner !== self && version[entry.owner] === entry.version;
   const walls = new BoxGrid<Segment>(cell);
   const rects = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
   rects.forEach((rect, index) => glyphs.add(rect, index));
@@ -161,67 +194,193 @@ export function placeBubbles(
   const words = new BoxGrid<Rect & { readonly own?: boolean }>(cell);
   for (const text of texts) words.add(text, text);
   const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
-  for (const index of crowdOrder(items, r)) {
+  /** What this spot costs `index`, against every other bubble placed so far. */
+  const costAt = (index: number, dx: number, dy: number, base: number): { place: BubblePlace; cost: number } => {
     const item = items[index]!;
     const ri = item.r ?? r;
-    const pick: { best: { place: BubblePlace; cost: number } | null } = { best: null };
-    const consider = (dx: number, dy: number, base: number): void => {
-      const x = item.cx + dx;
-      const y = item.cy + dy;
-      const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, ri, item.edge)) };
-      let cost = base;
-      if (bounds && (x - ri < bounds.left || y - ri < bounds.top || x + ri > bounds.right || y + ri > bounds.bottom)) cost += OUT_OF_BOUNDS;
-      const disc = grow({ left: x, top: y, right: x, bottom: y }, ri + BUBBLE_GAP_IN);
-      glyphs.near(disc, (other) => {
-        if (circleHitsRect(x, y, ri + BUBBLE_GAP_IN / 2, rects[other]!)) cost += other === index ? HARD * 2 : HARD;
+    const x = item.cx + dx;
+    const y = item.cy + dy;
+    const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, ri, item.edge)) };
+    let cost = base;
+    if (bounds && (x - ri < bounds.left || y - ri < bounds.top || x + ri > bounds.right || y + ri > bounds.bottom)) cost += OUT_OF_BOUNDS;
+    const disc = grow({ left: x, top: y, right: x, bottom: y }, ri + BUBBLE_GAP_IN);
+    glyphs.near(disc, (other) => {
+      if (circleHitsRect(x, y, ri + BUBBLE_GAP_IN / 2, rects[other]!)) cost += other === index ? HARD * 2 : HARD;
+    });
+    circles.near(grow(disc, most), (c) => {
+      if (live(c, index) && Math.hypot(c.x - x, c.y - y) < ri + c.r + BUBBLE_GAP_IN) cost += HARD;
+    });
+    leaders.near(disc, (l) => {
+      if (live(l, index) && segmentNear(l.seg, x, y) < ri) cost += LEADER_CROSS;
+    });
+    const mine = leaderSegment(item, place);
+    if (mine) {
+      const reach = segmentBox(mine);
+      circles.near(grow(reach, most), (c) => {
+        if (live(c, index) && segmentNear(mine, c.x, c.y) < c.r) cost += LEADER_CROSS;
       });
-      circles.near(grow(disc, most), (c) => {
-        if (Math.hypot(c.x - x, c.y - y) < ri + c.r + BUBBLE_GAP_IN) cost += HARD;
+      // Two leaders that cross read as a knot: the eye cannot follow either to its Device.
+      leaders.near(reach, (l) => {
+        if (live(l, index) && segmentsCross(mine, l.seg)) cost += LEADER_KNOT;
       });
-      leaders.near(disc, (seg) => {
-        if (segmentNear(seg, x, y) < ri) cost += LEADER_CROSS;
+      glyphs.near(reach, (other) => {
+        const glyph = rects[other]!;
+        const half = Math.max(glyph.right - glyph.left, glyph.bottom - glyph.top) / 2;
+        if (other !== index && segmentNear(mine, (glyph.left + glyph.right) / 2, (glyph.top + glyph.bottom) / 2) < half) cost += LEADER_CROSS / 2;
       });
-      const mine = leaderSegment(item, place);
-      if (mine) {
-        const reach = segmentBox(mine);
-        circles.near(grow(reach, most), (c) => {
-          if (segmentNear(mine, c.x, c.y) < c.r) cost += LEADER_CROSS;
-        });
-        glyphs.near(reach, (other) => {
-          const glyph = rects[other]!;
-          const half = Math.max(glyph.right - glyph.left, glyph.bottom - glyph.top) / 2;
-          if (other !== index && segmentNear(mine, (glyph.left + glyph.right) / 2, (glyph.top + glyph.bottom) / 2) < half) cost += LEADER_CROSS / 2;
-        });
-      }
-      walls.near(disc, (line) => {
-        if (segmentNear(line, x, y) < ri) cost += LINE_COST;
-      });
-      words.near(disc, (text) => {
-        if (circleHitsRect(x, y, ri + (text.own ? BUBBLE_GAP_IN : 0), text)) cost += text.own ? OWN_TEXT_COST : TEXT_COST;
-      });
-      if (!pick.best || cost < pick.best.cost) pick.best = { place, cost };
-    };
-    if (item.pinned) {
-      consider(item.pinned.dxIn, item.pinned.dyIn, -Infinity);
-    } else {
-      for (let ring = 0; ring < RINGS && !(pick.best && pick.best.cost < RING_COST * ring); ring += 1) {
-        DIRECTIONS.forEach((degrees, order) => {
-          const angle = (degrees * Math.PI) / 180;
-          const cos = Math.cos(angle);
-          const sin = Math.sin(angle);
-          const dist = edgeReach(item.w, item.h, cos, sin) + ri + BUBBLE_GAP_IN + ring * r * 0.7;
-          consider(round(cos * dist), round(sin * dist), ring * RING_COST + order * 0.5 + (inView(item.aim, degrees) ? IN_VIEW_COST : 0));
-        });
+    }
+    walls.near(disc, (line) => {
+      if (segmentNear(line, x, y) < ri) cost += LINE_COST;
+    });
+    words.near(disc, (text) => {
+      if (circleHitsRect(x, y, ri + (text.own ? BUBBLE_GAP_IN : 0), text)) cost += text.own ? OWN_TEXT_COST : TEXT_COST;
+    });
+    return { place, cost };
+  };
+  /** The cheapest spot for `index`, ring by ring out, stopping once a nearer ring has won. */
+  const bestFor = (index: number): { place: BubblePlace; cost: number } => {
+    const item = items[index]!;
+    const ri = item.r ?? r;
+    if (item.pinned) return { ...costAt(index, item.pinned.dxIn, item.pinned.dyIn, 0), cost: -Infinity };
+    let best: { place: BubblePlace; cost: number } | null = null;
+    for (let ring = 0; ring < RINGS && !(best && best.cost < RING_COST * ring); ring += 1) {
+      for (let order = 0; order < DIRECTIONS.length; order += 1) {
+        const degrees = DIRECTIONS[order]!;
+        const angle = (degrees * Math.PI) / 180;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const dist = edgeReach(item.w, item.h, cos, sin) + ri + BUBBLE_GAP_IN + ring * r * 0.7;
+        const found = costAt(index, round(cos * dist), round(sin * dist), ring * RING_COST + order * 0.5 + (inView(item.aim, degrees) ? IN_VIEW_COST : 0));
+        if (!best || found.cost < best.cost) best = found;
       }
     }
-    const chosen = pick.best!.place;
-    out[index] = chosen;
-    const at = { x: item.cx + chosen.dx, y: item.cy + chosen.dy, r: ri };
+    return best!;
+  };
+  const settle = (index: number, chosen: { place: BubblePlace; cost: number }): void => {
+    const item = items[index]!;
+    const v = (version[index] ?? 0) + 1;
+    version[index] = v;
+    out[index] = chosen.place;
+    const at = { x: item.cx + chosen.place.dx, y: item.cy + chosen.place.dy, r: item.r ?? r, owner: index, version: v };
     circles.add({ left: at.x, top: at.y, right: at.x, bottom: at.y }, at);
-    const seg = leaderSegment(item, chosen);
-    if (seg) leaders.add(segmentBox(seg), seg);
+    const seg = leaderSegment(item, chosen.place);
+    if (seg) leaders.add(segmentBox(seg), { seg, owner: index, version: v });
+  };
+  const order = crowdOrder(items, r);
+  for (const index of order) settle(index, bestFor(index));
+  // A second look, as a drafter tidies a crowded corner: each bubble is set again against all the
+  // others, now that every one is down (the first pass only saw those placed before it). It moves
+  // only when that is cheaper, so a clear Sheet never changes.
+  for (let pass = 0; pass < SETTLE_PASSES; pass += 1) {
+    let moved = false;
+    for (const index of order) {
+      if (items[index]!.pinned) continue;
+      const now = costAt(index, out[index]!.dx, out[index]!.dy, baseOf(items[index]!, out[index]!, r));
+      if (now.cost <= 0) continue;
+      const next = bestFor(index);
+      if (next.cost < now.cost - 1e-6) {
+        settle(index, next);
+        moved = true;
+      }
+    }
+    if (!moved) break;
   }
+  bendRoundWords(items, out, r, rects, texts.filter((text) => text.own));
   return out;
+}
+
+/** A bent leader may run this much longer than the straight one, or it stays straight. */
+const BEND_REACH = 1.6;
+/** The sharpest turn a bend may make: a leader that doubles back no longer reads as one line. */
+const BEND_MOST_DEG = 90;
+
+/**
+ * Each leader that runs through Plot's own words (a closet name, a door
+ * number) bends once, at a corner of those words, when that clears them
+ * without running into another bubble, glyph, word or leader. The shortest
+ * such bend wins; with none, the leader stays straight.
+ */
+function bendRoundWords(items: readonly BubbleInput[], out: BubblePlace[], r: number, glyphs: readonly Rect[], words: readonly Rect[]): void {
+  if (words.length === 0) return;
+  const centers = out.map((place, index) => ({ x: items[index]!.cx + place.dx, y: items[index]!.cy + place.dy, r: items[index]!.r ?? r }));
+  const pieces = (index: number): Segment[] => {
+    const l = out[index]!.leader;
+    return l ? leaderPieces(items[index]!.cx, items[index]!.cy, l) : [];
+  };
+  const clear = (index: number, seg: Segment): boolean => {
+    if (words.some((box) => segmentHitsRect(seg, box))) return false;
+    if (centers.some((c, other) => other !== index && segmentNear(seg, c.x, c.y) < c.r)) return false;
+    if (glyphs.some((box, other) => other !== index && segmentHitsRect(seg, box))) return false;
+    return out.every((_, other) => other === index || pieces(other).every((piece) => !segmentsCross(seg, piece)));
+  };
+  out.forEach((place, index) => {
+    const item = items[index]!;
+    const l = place.leader;
+    if (!l || l.bend) return;
+    const straight = leaderPieces(item.cx, item.cy, l)[0]!;
+    const blocking = words.filter((box) => segmentHitsRect(straight, box));
+    if (blocking.length === 0) return;
+    const c = centers[index]!;
+    const longest = Math.hypot(c.x - item.cx, c.y - item.cy) * BEND_REACH;
+    // A quarter of a bubble clear of the words, so the bend never reads as their box's corner (Plot's choice).
+    const pad = r * 0.25;
+    const corners = blocking.flatMap((box) => [
+      { x: box.left - pad, y: box.top - pad },
+      { x: box.right + pad, y: box.top - pad },
+      { x: box.right + pad, y: box.bottom + pad },
+      { x: box.left - pad, y: box.bottom + pad },
+    ]);
+    let best: { leader: BubbleLeader; length: number } | null = null;
+    for (const v of corners) {
+      const gx = v.x - item.cx;
+      const gy = v.y - item.cy;
+      const toBend = Math.hypot(gx, gy);
+      const tx = c.x - v.x;
+      const ty = c.y - v.y;
+      const toRing = Math.hypot(tx, ty);
+      if (toBend < 1e-9 || toRing <= c.r + LEADER_FROM_IN) continue;
+      const cos = gx / toBend;
+      const sin = gy / toBend;
+      const start = item.edge?.(cos, sin) ?? edgeReach(item.w, item.h, cos, sin);
+      if (toBend <= start + LEADER_FROM_IN) continue;
+      const turn = Math.acos(Math.max(-1, Math.min(1, (cos * tx + sin * ty) / toRing))) * (180 / Math.PI);
+      if (turn > BEND_MOST_DEG) continue;
+      const length = toBend + toRing;
+      if (length > longest || (best && length >= best.length)) continue;
+      const leader: BubbleLeader = {
+        x1: round(cos * start),
+        y1: round(sin * start),
+        x2: round(c.x - item.cx - (tx / toRing) * c.r),
+        y2: round(c.y - item.cy - (ty / toRing) * c.r),
+        bend: { x: round(gx), y: round(gy) },
+      };
+      if (leaderPieces(item.cx, item.cy, leader).every((seg) => clear(index, seg))) best = { leader, length };
+    }
+    if (best) out[index] = { ...place, leader: best.leader };
+  });
+}
+
+/** How many times the crowded bubbles are looked at again once all are down. */
+const SETTLE_PASSES = 2;
+
+/** The ring and direction cost of a spot already chosen, worked back from where it sits. */
+function baseOf(item: BubbleInput, place: BubblePlace, r: number): number {
+  const ri = item.r ?? r;
+  const dist = Math.hypot(place.dx, place.dy);
+  if (dist < 1e-9) return 0;
+  const cos = place.dx / dist;
+  const sin = place.dy / dist;
+  const ring = Math.max(0, Math.round((dist - edgeReach(item.w, item.h, cos, sin) - ri - BUBBLE_GAP_IN) / (r * 0.7)));
+  let degrees = (Math.atan2(sin, cos) * 180) / Math.PI;
+  if (degrees < 0) degrees += 360;
+  const order = DIRECTIONS.findIndex((d) => Math.abs(((d - degrees + 540) % 360) - 180) < 1e-3);
+  return ring * RING_COST + Math.max(0, order) * 0.5 + (inView(item.aim, degrees) ? IN_VIEW_COST : 0);
+}
+
+/** Whether two segments cross (touching ends do not count). */
+function segmentsCross(s: Segment, t: Segment): boolean {
+  const side = (p: Segment["a"], q: Segment["a"], o: Segment["a"]): number => Math.sign((q.x - p.x) * (o.y - p.y) - (q.y - p.y) * (o.x - p.x));
+  return side(s.a, s.b, t.a) * side(s.a, s.b, t.b) < 0 && side(t.a, t.b, s.a) * side(t.a, t.b, s.b) < 0;
 }
 
 function optionalLeader(leader: BubblePlace["leader"]): { leader?: NonNullable<BubblePlace["leader"]> } {
