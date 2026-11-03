@@ -12,6 +12,10 @@ import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
+import { deviceField, NO_HOME_CLOSET } from "../device.ts";
+import { isRemoved, isExisting } from "../device-status.ts";
+import { isPanelDevice } from "../panel-layout/doors.ts";
+import { floorLabel } from "../floor-label.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -70,7 +74,22 @@ function typeOfHost(host: unknown): TypeOf {
 export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): EnclosureRow[] {
   // His hand layouts' enclosures list too (hand-gear-feed.ts), each after its closet's rows.
   const plan = wallFieldPlan(host);
-  return withHandRows(enclosureRows(plan.gear, typeOfHost(host), layoutSheetOf(host, plan.entries)), handEnclosureRows(host));
+  const typeOf = typeOfHost(host);
+  return [...withHandRows(enclosureRows(plan.gear, typeOf, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)), ...looseRows(host, typeOf)];
+}
+
+/** Panels he hung outside every closet (`--closet none`, River Edge gap 6): no wall layout shows them. */
+function loosePanels(host: Pick<WallFieldHost, "devices" | "stencil">) {
+  return host.devices.filter((device) => device.homeClosetId === NO_HOME_CLOSET && !isRemoved(device) && isPanelDevice(host.stencil, device));
+}
+
+/** Each one's row, at the room its Location names: G01 lists every access enclosure, in a closet or not. */
+function looseRows(host: Pick<WallFieldHost, "devices" | "stencil">, typeOf: TypeOf): EnclosureRow[] {
+  return loosePanels(host).map((device) => {
+    const type = typeOf(device.name);
+    const notes = [isExisting(device) ? "Existing panel; new doors land on it" : "", "In no closet, field verify"].filter(Boolean).join(". ");
+    return { floor: floorLabel(device.buildingFloor), location: deviceField(device, "location").trim() || "Field", name: device.name, description: "Access Control Enclosure", partNumber: "", panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes };
+  });
 }
 
 /** The G Sheet that draws a closet's layout ("G02"), by closet key, for a pole or outdoor enclosure's row. */
@@ -87,7 +106,7 @@ function layoutSheetOf(host: { readonly sections: readonly SectionLike[] } & Omi
 
 /** Does Section G open with the Enclosure Schedule? Once any closet has an enclosure. */
 function hasSchedule(host: WallFieldHost): boolean {
-  return wallFieldPlan(host).gear.some((g) => !!g.closet.enclosure || g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0;
+  return wallFieldPlan(host).gear.some((g) => !!g.closet.enclosure || g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0 || loosePanels(host).length > 0;
 }
 
 /** A title Plot wrote on a G Sheet before pages carried their mark. */

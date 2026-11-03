@@ -12,7 +12,8 @@ import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-ca
  * the zoom step it needs (2x, 4x, 8x) and laid over the bitmap; while a
  * gesture runs, both simply scale with the paper, so no frame waits on pdf.js
  * (critique 5, finding 3 and regression 16). The last few steps are kept, so
- * zooming back to one redraws nothing.
+ * zooming back to one redraws nothing. Zoomed out, the same is done at the smaller pixels the
+ * zoom shows, so thin lines are not lost to the browser's shrinking.
  */
 
 type Detail = { key: string; band: number; x: number; y: number; w: number; h: number; tone: string; canvas: HTMLCanvasElement };
@@ -68,7 +69,10 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
   const view = { left: Math.max(deskBox.left, clip.left), top: Math.max(deskBox.top, clip.top), right: Math.min(deskBox.right, clip.right), bottom: Math.min(deskBox.bottom, clip.bottom) };
   // Device px on screen per bitmap px now (a turned view paints a wider box).
   const need = ((paintedScale(base) || box.width / cssW) * cssW / base.width) * (window.devicePixelRatio || 1);
-  const band = need <= 1.25 ? 1 : Math.min(8, 2 ** Math.ceil(Math.log2(need)));
+  // Zoomed out past three quarters, the browser shrinks the 96 px bitmap and a faded plan's thin lines
+  // fade to nothing (CPC B04, B05): the plan on screen is drawn again at the pixels it shows, as a PDF
+  // viewer draws it, so every line keeps at least one pixel (floor walk, Nov 3).
+  const band = need < 0.75 ? Math.max(1 / 16, Math.round(need * 16) / 16) : need <= 1.25 ? 1 : Math.min(8, 2 ** Math.ceil(Math.log2(need)));
   // What shows, in the bitmap's CSS px, with a margin so a short pan stays sharp.
   const { left, top, right, bottom } = shownPart(box, view, cssW, cssH, liveViewportTurn());
   // The added view's own picture, put in when it went live (enlarged-plan-paint.ts): while it

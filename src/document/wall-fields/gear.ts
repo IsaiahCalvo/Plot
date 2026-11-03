@@ -1,3 +1,4 @@
+import { isExistingCable } from "../cable-types.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
@@ -157,7 +158,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       const head = run.code === "U1" ? systemHead(host as unknown as HomeHost, device) : null;
       if (head === "pa") continue;
       // So are an amplifier's own (V18): G02 read "(5) U1" for four speakers on AMP-1-01 (bughunt 28).
-      if (head !== "amp") runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
+      // Cable already in the walls (a Cable Type marked existing) comes in with nothing new to pull (Watchung gap 11).
+      if (head !== "amp" && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
       } else if (CAT6.test(run.code) && othersNetwork(host, device, run.code)) {
