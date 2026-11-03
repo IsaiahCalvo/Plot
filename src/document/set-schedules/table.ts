@@ -1,3 +1,4 @@
+import { isWork } from "../device-status.ts";
 import { floorText as floorWords } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -132,7 +133,12 @@ export function typicalText(host: SetScheduleHost, device: Device): string {
 /** The cable the bubble shows: his choice, else his Typical's default. */
 export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
   if (device.cable) return device.cable;
-  return typicalOf(host, device)?.defaultCable ?? { kind: "blank" };
+  const own = typicalOf(host, device)?.defaultCable;
+  if (own) return own;
+  // A panel on the plan runs its own network cable to the closet switch, as its wall box counts a drop
+  // (St Leos gap 2: only a typed A1 put it on the Cable Schedule and the BOM). An existing panel's is there.
+  const network = blockOf(host, device)?.figure === "acp" && isWork(device) ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
+  return network ? { kind: "list", items: [{ cableTypeId: network.id, count: 1 }] } : { kind: "blank" };
 }
 
 /**
