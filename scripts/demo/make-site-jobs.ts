@@ -24,11 +24,9 @@ import { landAllPlans } from "../../src/document/land-all.ts";
 
 
 const library = builtinTypicalsLibrary();
-const TYPICALS = [["lib-door-a1", "block-cr"], ["lib-camera-n1", "block-c"], ["lib-net-w1", "block-wap"], ["lib-door-a9", "block-ic"], ["lib-door-a5", null]] as const;
-/** The main entry's Typical: a strike and a REX motion sensor, so its motion Device is drawn on a detail. */
-const MAIN_ENTRY = "sample-door-a5";
+const TYPICALS = [["lib-door-a1", "block-cr"], ["lib-camera-n1", "block-c"], ["lib-net-w1", "block-wap"], ["lib-door-a9", "block-ic"]] as const;
 
-/** A1 doors, N1 cameras, W1 access points, A9 intercoms: each new Device of that Block takes its Typical. A5 is the main entry's. */
+/** A1 doors, N1 cameras, W1 access points, A9 intercoms: each new Device of that Block takes its Typical. */
 function withTypicals(document: PlotDocument): PlotDocument {
   let doc = document;
   for (const [libId, blockId] of TYPICALS) {
@@ -77,7 +75,7 @@ const APS_1: Drop[] = [
 ];
 // The wing's doors land on a second ACP in IDF 1 (room 110): the west exit is too far from the MDF for
 // a reader cable (about 270 ft on a 250 ft cable, bughunt 35), so a drafter hangs a panel in the wing's closet.
-const OTHER_1: Drop[] = [["block-acp", 236, 3], ["block-sw", 229, 3], ["block-sw", 126, 52], ["block-md", 199.5, 3.5], ["block-ic", 211, -2.5], ["block-acp", 124, 56]];
+const OTHER_1: Drop[] = [["block-acp", 236, 3], ["block-sw", 229, 3], ["block-sw", 126, 52], ["block-ic", 211, -2.5], ["block-acp", 124, 56]];
 
 const DOORS_2: Drop[] = [["block-cr", 2.5, 44], ["block-dc", 1.4, 39], ["block-cr", 120.5, 40.3], ["block-dc", 123.5, 43.6]];
 const CAMERAS_2: Drop[] = [["block-c", 10, 37], ["block-vk-cd53", 45, 37], ["block-c", 80, 37], ["block-vk-cd53", 115, 37], ["block-vk-cd53", 145, 37], ["block-vk-cb53", -2, 76]];
@@ -190,12 +188,11 @@ function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wi
     if (block === "block-sw") switches[x < 150 ? "closet-idf1" : "closet-mdf"] = dropped.ids[i]!;
     if (block === "block-acp") panels[x < 150 ? "closet-idf1" : "closet-mdf"] = dropped.ids[i]!;
   });
-  // The main entry: reader, contact and the REX motion inside it are one door on A5, which draws all three.
-  const motion = all.findIndex(([block]) => block === "block-md");
-  for (const id of [dropped.ids[0]!, dropped.ids[1]!, dropped.ids[motion]!]) {
+  // The main entry is a door like the rest (Isaiah, 2026-11-03): card reader, door contact and lock on
+  // A1, no REX. The lock's own request-to-exit switch is the egress; the reader's L cable reaches all three.
+  for (const id of [dropped.ids[0]!, dropped.ids[1]!]) {
     doc = act(doc, { type: "editScheduleField", deviceId: id, field: "door", value: "Main Entry" });
   }
-  doc = act(doc, { type: "setDeviceTypical", deviceIds: [dropped.ids[0]!], value: { kind: "ref", typicalId: MAIN_ENTRY } } as PlotAction);
   return { doc, wing, switches, panels };
 }
 

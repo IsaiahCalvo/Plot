@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEXT } from "../src/document/typical-gen/geometry.ts";
-import { BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleWordsOf } from "../src/document/tag-bubble.ts";
+import { BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleWordsOf, tagsOnPlan } from "../src/document/tag-bubble.ts";
 import { northDegOf, planFurniture } from "../src/document/plan-furniture.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
@@ -66,17 +66,16 @@ describe("panel layouts fill the Sheet", () => {
 });
 
 describe("head-end gear on a plan", () => {
-  it("sends the reader to its closet's wall layout instead of a bubble of dashes", () => {
+  it("prints its boxed symbol with no bubble, as Schneider's ACP and RACK boxes (SE-011 SEC-B06)", () => {
     const doc = schoolJob({ floor2Cameras: 3 });
     const acp = doc.devices.find((d) => d.blockId === "block-acp")!;
-    const words = bubbleWordsOf(doc, acp);
-    expect(words.see).toBe("See G02");
-    expect([words.cable, words.typical]).toEqual(["", ""]);
+    expect(tagsOnPlan(doc, acp)).toBe(false);
     const sw2 = doc.devices.filter((d) => d.blockId === "block-sw")[1]!;
-    expect(bubbleWordsOf(doc, sw2).see).toBe("See G03");
+    expect(tagsOnPlan(doc, sw2)).toBe(false);
     // A field Device keeps its split bubble.
     const camera = doc.devices.find((d) => d.blockId === "block-c")!;
-    expect(bubbleWordsOf(doc, camera).see).toBeUndefined();
+    expect(tagsOnPlan(doc, camera)).toBe(true);
+    expect(JSON.stringify(bubbleWordsOf(doc, acp))).not.toContain("See");
   });
 });
 

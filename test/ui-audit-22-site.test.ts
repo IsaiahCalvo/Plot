@@ -20,11 +20,11 @@ const { parsePlot, preparePlotForSave } = await import("../src/document/index.ts
 const { allSheets } = await import("../src/document/sheet.ts");
 
 describe("the test site before its art lands", () => {
-  it("opens the Sample School with all 25 Sheets, L02 among them", () => {
+  it("opens the Sample School with every Sheet, L01 among them", () => {
     const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
     const saved = JSON.stringify(preparePlotForSave(doc));
     const ids = allSheets(doc).map((s) => s.id);
-    expect(ids).toContain("L2");
+    expect(ids).toContain("L1");
     art.ready = false;
     try {
       const opened = parsePlot(saved);

@@ -6,8 +6,8 @@ import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
 import { findTypical, type Typical } from "./typicals.ts";
-import { headEndSheetOf } from "./wall-fields/see-sheet.ts";
 import { isDoorPartHost, readerDoorOf } from "./door-parts.ts";
+import { isHeadEnd } from "./closet-homes.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -23,8 +23,6 @@ export type BubbleText = {
   readonly name: string;
   readonly cable: string;
   readonly typical: string;
-  /** Head-end gear: the lower half, uncut, sends the reader to its wall layout ("See G02"). */
-  readonly see?: string;
   /** A long tag's words, set smaller than the Sheet's type so its bubble keeps the Sheet's size. */
   readonly sizePt?: number;
 };
@@ -102,14 +100,27 @@ export const EMPTY_HALF_TEXT = "--";
 /** The words a bubble draws: a half with nothing in it says "--", never blank. */
 export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
-  if (!text.cable && !text.typical) {
-    const sheet = headEndSheetOf(host as Parameters<typeof headEndSheetOf>[0], device.id);
-    if (sheet) return { name: text.name, cable: "", typical: "", see: `See ${sheet}` };
-    // A contact or REX on a reader door: the reader's tag carries its cables (door-parts.ts).
-    const reader = isDoorPartHost(host) ? readerDoorOf(host, device) : null;
-    if (reader) return { name: text.name, cable: "", typical: "", see: `See ${reader.name}` };
-  }
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
+}
+
+/**
+ * Whether a Device prints a tag on a plan. Schneider tags each door once, at
+ * its reader ("D-4-06 | L | A1"); the door's contact, REX and lock print as
+ * bare symbols, since the reader's Typical draws them and its cable reaches
+ * them. Head-end gear (an ACP, a switch, an NVR) prints as its boxed symbol
+ * with no bubble; the riser and the closet's wall layout name it (SE-011
+ * SEC-B06, SEC-B11). Plot used to print "See CR-1-03" and "See G02" in a
+ * bubble for these, which no Schneider set does (Isaiah, 2026-11-03).
+ * A part or panel with a cable or a Typical of its own keeps its bubble.
+ * `bubbles` is bubblesOn(host), passed in when a caller asks for many Devices.
+ */
+export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = bubblesOn(host)): boolean {
+  const text = bubbleTextOf(host, device);
+  if (text.cable || text.typical) return true;
+  if (isDoorPartHost(host) && readerDoorOf(host, device)) return false;
+  if (!isWork(device)) return true;
+  if (bubbles && "stencil" in host && isHeadEnd(host as Parameters<typeof isHeadEnd>[0], device)) return false;
+  return true;
 }
 
 /**
@@ -174,7 +185,6 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number, clea
   if (top >= inner || nameHalf * nameHalf + top * top > inner * inner) return false;
   // Each code in its quarter: clear of the half line and inside the ring.
   const room = codeReachIn(r, sizePt, extra) - lineAirIn(sizePt);
-  if (text.see) return bubbleWordWidthIn(text.see, sizePt) <= codeReachIn(r, sizePt, extra) * 2;
   return bubbleWordWidthIn(text.cable, sizePt) <= room && bubbleWordWidthIn(text.typical, sizePt) <= room;
 }
 
@@ -219,8 +229,7 @@ function countedCodes(list: string): string {
 
 /**
  * How much larger than the Sheet's ring a long tag's own bubble may grow
- * before its words shrink (UI audit 22). "DC-1-05 / See CR-1-05" needs 1.29
- * times the ring to keep the Sheet's type; it printed at three quarters of it.
+ * before its words shrink (UI audit 22).
  */
 export const LONG_TAG_GROW = 1.3;
 
@@ -232,7 +241,7 @@ export const LONG_TAG_GROW = 1.3;
  */
 export function bubbleOwnDiameterIn(text: BubbleText, diameterIn: number, sizePt: number): number {
   const r = diameterIn / 2;
-  const counted = text.see ? text : { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
+  const counted = { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
   if (bubbleWordsFit(text, r, sizePt) || bubbleWordsFit(counted, r, sizePt)) return diameterIn;
   const most = r * LONG_TAG_GROW;
   let radius = r;
@@ -249,7 +258,7 @@ export function bubbleOwnDiameterIn(text: BubbleText, diameterIn: number, sizePt
 export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number): BubbleText {
   const r = diameterIn / 2;
   if (bubbleWordsFit(text, r, sizePt)) return text;
-  const counted = text.see ? text : { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
+  const counted = { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
   if (bubbleWordsFit(counted, r, sizePt)) return counted;
   // A tag longer than most on the Sheet: its three words one size smaller, as large as fit.
   const floor = longTagFloorPt(sizePt);
@@ -306,9 +315,8 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const svg =
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
-    `<path d="M${c - r} ${c}H${c + r}${text.see ? "" : `M${c} ${c}V${c + r}`}" stroke-width="${w}"/>` +
+    `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>` +
     word(text.name, layout.name, "tb-name") +
-    word(text.see ?? "", { ...layout.cable, dx: 0 }, "tb-see") +
     word(text.cable, layout.cable, "tb-cable") +
     word(text.typical, layout.typical, "tb-typical") +
     `</svg>`;

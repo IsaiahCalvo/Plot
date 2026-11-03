@@ -11,7 +11,7 @@ import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
 import { bubbleOwnDiameterIn, bubbleWordsIn, bubbleWordsOf, LONG_TAG_GROW } from "../src/document/tag-bubble.ts";
-import { paperTagsFor, sheetBubbleIn, shownDevices, tagSizePt } from "../src/document/print-devices.ts";
+import { paperTagsFor, sheetBubbleIn, shownDevices, taggedDevices, tagSizePt } from "../src/document/print-devices.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";
 import { leftFeedLabel } from "../src/document/riser/riser-draw-links.ts";
@@ -84,9 +84,11 @@ describe("every plan bubble on a Sheet is one size", () => {
   // Isaiah, 2026-10-20: "some tags are bigger than others". A long tag sets its words smaller instead of growing its ring.
   it("draws every ring at the Sheet's size and fits long words inside it", () => {
     const sheet = allSheets(school).find((s) => s.id === "B1")!;
-    const devices = shownDevices(school, sheet);
+    // A door's contact and closet gear print bare (tagsOnPlan): only tagged Devices have a ring.
+    const devices = taggedDevices(school, shownDevices(school, sheet));
     const ring = sheetBubbleIn(school, devices)!;
     const tags = paperTagsFor(school, sheet);
+    expect(tags.size).toBe(devices.length);
     for (const device of devices) {
       const box = tags.get(device.id)!.box;
       expect(box.right - box.left).toBeCloseTo(ring, 6);

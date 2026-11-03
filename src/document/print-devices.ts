@@ -25,7 +25,7 @@ import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleOwnDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleOwnDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, tagsOnPlan, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -444,6 +444,24 @@ export function ownBubblesIn(document: TagDocument, devices: readonly Device[], 
   return new Map<string, number>();
 }
 
+/** The Devices that print a tag: a door's contact and REX and closet gear print as bare symbols (tagsOnPlan). */
+export function taggedDevices<T extends Device>(document: TagDocument, devices: readonly T[]): T[] {
+  const bubbles = bubblesOn(document);
+  return devices.filter((device) => tagsOnPlan(document, device, bubbles));
+}
+
+/** The symbols that print with no tag: a bubble keeps off them as it keeps off Plot's own words. */
+function bareSymbols(shown: readonly Placed[], tagged: readonly Placed[]): PlanTextBox[] {
+  if (shown.length === tagged.length) return [];
+  const keep = new Set(tagged);
+  return shown
+    .filter((device) => !keep.has(device))
+    .map((device) => {
+      const p = device.placement;
+      return { text: device.name, own: true, x0: p.xIn - p.widthIn / 2, y0: p.yIn - p.heightIn / 2, x1: p.xIn + p.widthIn / 2, y1: p.yIn + p.heightIn / 2 };
+    });
+}
+
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
   if (!bubblesOn(document)) return undefined;
@@ -463,10 +481,11 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
-  const devices = shownDevices(document, sheet);
+  const shown = shownDevices(document, sheet);
+  const devices = taggedDevices(document, shown);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...bareSymbols(shown, devices)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn: tag.box.right - tag.box.left } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -499,8 +518,9 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
-  const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn));
+  const tagged = taggedDevices(document, devices);
+  const bubbleIn = sheetBubbleIn(document, tagged);
+  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     for (const tag of tags) page.inLayer(tag.device.layerId, () => drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y));
@@ -554,7 +574,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt);
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
-  if (!text.see) page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+  page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
     if (!value) return;
     page.textIn({
@@ -570,5 +590,4 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   word(text.name, layout.name);
   word(text.cable, layout.cable);
   word(text.typical, layout.typical);
-  if (text.see) word(text.see, { ...layout.cable, dx: 0 });
 }
