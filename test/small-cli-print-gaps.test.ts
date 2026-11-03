@@ -189,3 +189,18 @@ describe("Systems Description set-wide (Hazlet gap 5)", () => {
     expect(b02.titleBlock.systemsDescription).toBe("Paging");
   });
 });
+
+describe("patched parts rows vs the wiring drawing (St Leos gap 5b)", () => {
+  it("warns when a row names another product than the drawing draws, and not for an ordering code of the same one", async () => {
+    const { drawnPartClashes } = await import("../src/document/drawn-part-checks.ts");
+    const row = (key: number, maker: string, partNumber: string) => ({ key, maker, description: "x", partNumber, byOthers: false });
+    const part = (id: string, productId: string) => ({ id, kind: "other", label: id, productId, size: { w: 1, h: 1, d: 1 }, mount: { heightIn: 40, ref: "floor" }, terminals: [] });
+    const typical = {
+      id: "t1", family: "B", number: 1, parts: [row(1, "Schlage", "M420P"), row(2, "Schlage", "AD-400-993S-70-MT-RHO-626"), row(3, "", "Included with LEBMS")],
+      wiring: { context: { kind: "door" }, parts: [part("ML", "Securitron M62"), part("LK", "Schlage AD-400-993S-70-MT"), part("DPS", "Schlage LE DPS-1")], cables: [] },
+      drawing: { kind: "generated", generator: "typical-gen", spec: null },
+    };
+    const clashes = drawnPartClashes({ typicals: [typical] as never, devices: [{ typical: { kind: "ref", typicalId: "t1" } }] });
+    expect(clashes.map((clash) => [clash.key, clash.drawn])).toEqual([[1, "Securitron M62"]]);
+  });
+});

@@ -23,6 +23,7 @@ import { halfRemovedParts, strandedDoorParts, type DoorPartHost } from "./door-p
 import { STATUS_WORDS, statusOf } from "./device-status.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
+import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
@@ -88,6 +89,8 @@ export type SetWarning =
   | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string }
   /** A Typical's fire alarm words about the other kind of lock (lock-checks.ts): they print as written. */
   | { readonly kind: "lockWords"; readonly sheetId: string; readonly clash: LockWordsClash }
+  /** A patched parts row names another product than the wiring drawing draws (St Leos gap 5b). */
+  | { readonly kind: "drawnPart"; readonly clash: DrawnPartClash }
   /** A door's typed "Unlock on FA: Yes" on a fail-secure Typical: I01's Lock Type follows the door. */
   | { readonly kind: "fireTyped"; readonly clash: FireTypedClash }
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
@@ -225,6 +228,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.typicals) {
     for (const clash of lockWordsClashes(host as unknown as Parameters<typeof lockWordsClashes>[0])) out.push({ kind: "lockWords", sheetId: clash.sheetId, clash });
+    for (const clash of drawnPartClashes(host as unknown as Parameters<typeof drawnPartClashes>[0])) out.push({ kind: "drawnPart", clash });
   }
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
@@ -512,6 +516,8 @@ export function setWarningText(warning: SetWarning): string {
       return noteRefProblemWords(warning.problem);
     case "lockWords":
       return lockWordsText(warning.clash);
+    case "drawnPart":
+      return drawnPartText(warning.clash);
     case "fireTyped": {
       const { door, typical } = warning.clash;
       const its = typical ? `its Typical ${typical} has` : "its Typical has";
