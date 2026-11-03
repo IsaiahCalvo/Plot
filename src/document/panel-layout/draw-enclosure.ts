@@ -147,7 +147,10 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   // Supplies (or LENS parts) stacked at the left.
   let sy = 1;
   const left = 0.5 + TROUGH + 0.5;
-  const colW = 7;
+  // A narrow box (the Trove1 kit, 14.5 in) fits its supply and one board side by side only with a narrower supply column.
+  const colGap = enc.w < 20 ? 0.5 : 1;
+  const roomFor = enc.w - 0.5 - TROUGH - 0.5 - left - colGap - SLOT.w;
+  const colW = Math.max(3, Math.min(7, roomFor));
   for (const supply of build.supplies.filter((one) => !one.outside)) {
     const h = Math.min(supply.product.h, 7);
     ink.rect(inX(left), inY(sy), colW * s, h * s, W.box);
@@ -169,7 +172,7 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   }
   // Boards in two columns, then the terminal strip.
   // Boards start past the supply column only when something is in it.
-  const bx = sy > 1 || build.others.length > 0 ? left + colW + 1 : left;
+  const bx = sy > 1 || build.others.length > 0 ? left + colW + colGap : left;
   slots(ink, key, build, build.boards.filter((b) => b.where === "main"), inX(bx), inY(1), s);
   const tx = enc.w - 0.5 - TROUGH - 0.4 - 1.25;
   const th = bottom - 3;
@@ -188,11 +191,15 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
     ink.rect(bz.x + bz.w / 2 - 1.45, bz.y + bz.h / 2 - 0.2, 2.9, 0.34, 0, { fill: "#ffffff" });
     ink.text(bz.x + bz.w / 2, bz.y + bz.h / 2 + 0.06, "Space Reserve for Batteries", PT.head, { anchor: "middle" });
-    ink.line(bz.x + bz.w + 0.12, bz.y, bz.x + bz.w + 0.12, bz.y + bz.h, W.thin);
-    ink.text(bz.x + bz.w + 0.2, bz.y + bz.h / 2 + 0.05, "4.00", PT.small);
+    // The 4 in dimension outside the enclosure's edge: inside it, "4.00" ran across the frame line.
+    const dimX = inX(enc.w) + 0.12;
+    ink.line(dimX, bz.y, dimX, bz.y + bz.h, W.thin);
+    ink.text(dimX + 0.08, bz.y + bz.h / 2 + 0.05, "4.00", PT.small);
   }
   ink.balloon(inX(0.5) + 0.18, inY(enc.h) - 0.18, encKey, PT.small);
   // Batteries in the enclosure only when a supply sits inside it; a supply in its own box keeps its own (drawn there).
-  if (insideCount > 0 && build.batteries.length > 0) key.of(build.batteries[0]!, ` (${insideCount * 2})`);
+  // A kit's supply takes the batteries the build gives it (the Trove1 kit's one); an Altronix or LifeSafety supply two.
+  const kitBatteries = build.supplies.every((one) => one.inKit) ? build.batteries.length : 0;
+  if (insideCount > 0 && build.batteries.length > 0) key.of(build.batteries[0]!, ` (${kitBatteries || insideCount * 2})`);
   return drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
 }

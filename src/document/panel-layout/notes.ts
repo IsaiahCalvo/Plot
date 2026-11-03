@@ -41,8 +41,18 @@ export function panelNotes(build: PanelBuild): string[] {
     notes.push("LENS parts and sizes are to be confirmed. Plot has no photo or parts list of a LENS build yet, so this layout shows names only.");
   } else {
     notes.push("The panel shop builds this backplate and wires the boards to the terminal blocks. The field lands each cable on the terminal blocks.");
-    notes.push("Each board's lock relay switches its lock output on the lock power supply. That wiring is pre-wired in the panel shop.");
-    notes.push("Wire the fire alarm relay (by others) to the lock power supply's fire alarm input. A fire alarm then drops every fail-safe lock.");
+    if (build.supplies.some((one) => one.role === "lock")) {
+      notes.push("Each board's lock relay switches its lock output on the lock power supply. That wiring is pre-wired in the panel shop.");
+      notes.push("Wire the fire alarm relay (by others) to the lock power supply's fire alarm input. A fire alarm then drops every fail-safe lock.");
+    } else if (build.landings.some((l) => l.pimBus !== undefined)) {
+      // A wireless-only panel (Trove1 kit): battery locks, no lock power, nothing for a fire alarm to drop.
+      notes.push("Every lock on this panel is a battery wireless lock: no lock power supply and no fire alarm tie-in. The locks stay as they are on a fire alarm, and the inside lever always lets people out.");
+    }
+    const bus = build.landings.filter((l) => l.pimBus !== undefined);
+    if (bus.length > 0) {
+      const at = bus[0]!.board;
+      notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} 1` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
+    }
     if (build.family === "mercury") notes.push("Mercury prints no door roles on the inputs. Plot lands each door's contact on the odd input and its REX on the even one (Reader 1: IN1 and IN2). Set the same in the host software.");
   }
   if (build.boards.some((b) => b.where === "door")) notes.push("Run the cables to the door backplate across the hinge in a cable sleeve.");
