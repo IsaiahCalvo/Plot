@@ -103,6 +103,27 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
   return null;
 }
 
+/**
+ * A home run drawn on another floor than its closet ends where the riser goes
+ * down (or up): EDC draws "TO IDF 1" on the mezzanine to the sleeve. The cable
+ * then rides the riser, 14 ft a floor (Davion gap 14: the mezzanine's cables
+ * measured only their run on B02). Nothing on another building's floor, or on
+ * the closet's own floor.
+ */
+export function riseFeet(host: Host, sheet: Sheet, end: Closet): number {
+  if (sheet.buildingFloor === end.buildingFloor) return 0;
+  if ((sheet.building ?? "").trim().toLowerCase() !== (end.building ?? "").trim().toLowerCase()) return 0;
+  return floorsApart(sheet.buildingFloor, end.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
+}
+
+/** ", down 1 floor" when the run rides the riser to its closet's floor. */
+function riseWords(sheet: Sheet, end: Closet, feet: number): string {
+  if (feet === 0) return "";
+  const floors = Math.round((feet / FLOOR_TO_FLOOR_FT) * 2) / 2;
+  const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;
+  return `, ${end.buildingFloor > sheet.buildingFloor ? "up" : "down"} ${count}`;
+}
+
 const total = (host: Host, feet: number): number => roundCableFeet(feet + SLACK_FT, roundingOf(host));
 
 /**
@@ -145,10 +166,12 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   if (!sheet || !route || !scale) return null;
   const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel) : null;
   const leg = end && landing ? backboneFeet(host, end, landing) : 0;
-  const feet = routeLengthIn(route.points, at) / scale / 12;
+  const rise = end ? riseFeet(host, sheet, end) : 0;
+  const feet = routeLengthIn(route.points, at) / scale / 12 + rise;
+  const riser = end ? riseWords(sheet, end, rise) : "";
   // A leg nothing measures (two closets no plan shows together) keeps the drawn part, and says so.
-  if (leg === null) return { feet: total(host, feet), pathway: `${label}${backboneWords(end, landing)} (not counted)`, estimated: false };
-  return { feet: total(host, feet + leg), pathway: `${label}${backboneWords(end, landing)}`, estimated: false };
+  if (leg === null) return { feet: total(host, feet), pathway: `${label}${riser}${backboneWords(end, landing)} (not counted)`, estimated: false };
+  return { feet: total(host, feet + leg), pathway: `${label}${riser}${backboneWords(end, landing)}`, estimated: false };
 }
 
 type Option = { readonly feet: number; readonly words: string };
@@ -167,11 +190,12 @@ function homeRunsNear(host: Host, sheet: Sheet, at: Point): Run[] {
 }
 
 /** Straight to the home run, along it to its end, then the backbone leg on to the landing closet. */
-function along(host: Host, pick: Run | undefined, scale: number, at: Point, landing: Closet): Option | null {
+function along(host: Host, sheet: Sheet, pick: Run | undefined, scale: number, at: Point, landing: Closet): Option | null {
   if (!pick) return null;
   const leg = backboneFeet(host, pick.end, landing);
   if (leg === null) return null;
-  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + leg, words: `Estimate: home run to ${pick.end.name}${backboneWords(pick.end, landing)}` };
+  const rise = riseFeet(host, sheet, pick.end);
+  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + leg, words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise)}${backboneWords(pick.end, landing)}` };
 }
 
 /** Square across to the nearest closet the Sheet shows, then on by backbone. */
@@ -193,11 +217,11 @@ function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, la
  */
 function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const runs = homeRunsNear(host, sheet, at);
-  const own = along(host, runs.find((item) => item.end.id === landing.id), scale, at, landing);
+  const own = along(host, sheet, runs.find((item) => item.end.id === landing.id), scale, at, landing);
   if (own) return own;
   const spot = closetPointOn(host, landing, sheet);
   if (spot) return { feet: square(at, spot) / scale / 12, words: "Estimate: no route drawn" };
-  return along(host, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
+  return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
 }
 
 const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance;
