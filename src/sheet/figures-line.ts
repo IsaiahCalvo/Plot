@@ -112,6 +112,12 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
     case "dataOutlet":
       // The telecom outlet's triangle, as NCS and the RCH outlet sets draw it.
       return shape(PEN, "M12 4.5 L19.8 18.5 H4.2 Z", body);
+    case "deskStation":
+      // An iPad on its stand (9.79 x 7.07 in, landscape), the screen inset.
+      return `${box(PEN, 4, 4.5, 16, 11.6, body)}${box({ ink: LINE_INK, w: 0.6 }, 5.4, 5.9, 13.2, 8.8, LINE_OPEN)}${shape(PEN, "M10 16.1 L9 19.5 H15 L14 16.1 Z", LINE_OPEN)}`;
+    case "viewingStation":
+      // A 16:9 monitor on its foot and the small square VX52 beside it.
+      return `${box(PEN, 2.5, 4, 19, 10.7, body)}${box({ ink: LINE_INK, w: 0.6 }, 3.8, 5.3, 16.4, 8.1, LINE_OPEN)}${line(PEN, "M12 14.7 V17.6 M8.5 17.6 H15.5", 1.4)}${box(PEN, 17, 16.4, 4.2, 4.2, LINE_FILL)}`;
     case "gateway":
       // An antenna on a mast, as Verkada marks its gateways.
       return line(PEN, "M12 20 V7.5 M12 12.5 L7.5 4.5 M12 12.5 L16.5 4.5", 1.6);

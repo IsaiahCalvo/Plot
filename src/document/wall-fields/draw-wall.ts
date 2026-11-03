@@ -28,6 +28,17 @@ const MARGIN = 3;
 const TROUGH = 4;
 const TOP = MARGIN + TROUGH + 8;
 
+/**
+ * A box that stands on a wall shelf (a tower UPS, Davion gap 7): the shelf's
+ * board and brackets take this much, inches, under it. Chief's and Rack
+ * Solutions' UPS wall shelves run a 3/4 in board on 2 to 3 in brackets.
+ */
+const SHELF = 3;
+export function onShelf(g: Pick<GearItem, "kind" | "units">): boolean {
+  return g.kind === "ups" && g.units === undefined;
+}
+const shelfIn = (g: GearItem): number => (onShelf(g) ? SHELF : 0);
+
 /** `lane`: the x, inches, of the gap right of the box's column, where a lower box runs its nipples up. */
 export type Placed = { readonly item: GearItem; readonly x: number; readonly y: number; readonly lane: number };
 
@@ -52,7 +63,7 @@ export function packWall(items: readonly GearItem[]): { sheets: number; placed: 
       placed.push({ item, x, y, lane: 0 });
       colW = Math.max(colW, w);
       // A box too small for its words prints them under it: leave room so the next box clears them.
-      y += h + GAP + (wordsInside(item) ? 0 : wordsBelowIn(item));
+      y += h + shelfIn(item) + GAP + (wordsInside(item) ? 0 : wordsBelowIn(item));
     }
     closeColumn();
     last = placed;
@@ -93,7 +104,7 @@ export function addedOffset(items: readonly GearItem[], key: string): { dxIn: nu
 /** A box's footprint, inches: its face, and the words a short box prints under it. */
 function footprint(p: Pick<Placed, "item" | "x" | "y">): { x0: number; y0: number; x1: number; y1: number } {
   const below = wordsInside(p.item) ? 0 : wordsBelowIn(p.item);
-  return { x0: p.x, y0: p.y, x1: p.x + p.item.size.w, y1: p.y + p.item.size.h + below };
+  return { x0: p.x - (onShelf(p.item) ? 1 : 0), y0: p.y, x1: p.x + p.item.size.w + (onShelf(p.item) ? 1 : 0), y1: p.y + p.item.size.h + shelfIn(p.item) + below };
 }
 
 /** Closer than the 2 in gap Plot keeps between boxes. */
@@ -150,12 +161,24 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
   const g = p.item;
   const x = x0 + p.x * R, y = y0 + p.y * R, w = g.size.w * R, h = g.size.h * R;
   const out: Prim[] = [rect(x, y, w, h, `gear:${g.key}`, WALL_WEIGHT.enclosure, "#ffffff")];
-  // EMT nipple pair up to the trough.
   const cx = x + w / 2;
   const first = p.y <= TOP;
   const nx = first ? cx : x0 + p.lane * R; // a lower box runs up the gap right of its column
-  for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WALL_WEIGHT.conduit, tag: "nipple" });
-  if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WALL_WEIGHT.conduit, tag: "nipple" });
+  const shelf = onShelf(g);
+  if (shelf) {
+    // The shelf: a board an inch past the box each side, and a bracket under each end. A UPS plugs in, so no conduit runs up.
+    const board = 0.75 * R, bx0 = x - R, bx1 = x + w + R, by = y + h;
+    out.push(rect(bx0, by, bx1 - bx0, board, "shelf", WALL_WEIGHT.enclosure, "#ffffff"));
+    const drop = (SHELF - 0.75) * R;
+    for (const [ex, dir] of [[bx0 + 0.25 * R, 1], [bx1 - 0.25 * R, -1]] as const) {
+      out.push({ t: "line", x1: ex, y1: by + board, x2: ex, y2: by + board + drop, w: WALL_WEIGHT.conduit, tag: "shelf" });
+      out.push({ t: "line", x1: ex, y1: by + board + drop, x2: ex + dir * drop, y2: by + board, w: WALL_WEIGHT.conduit, tag: "shelf" });
+    }
+  } else {
+    // EMT nipple pair up to the trough.
+    for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WALL_WEIGHT.conduit, tag: "nipple" });
+    if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WALL_WEIGHT.conduit, tag: "nipple" });
+  }
   const words = wordsOf(g);
   const inside = wordsInside(g);
   if (inside) {
@@ -169,7 +192,7 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
     const top = first ? pt(8) : pt(11);
     words.forEach((s, k) => out.push(beside
       ? { t: "text", x: x + w + pt(3), y: y + top + pt(k * WORD_PITCH), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }
-      : { t: "text", x, y: y + h + pt(6 + k * WORD_PITCH), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
+      : { t: "text", x, y: y + h + (shelf ? SHELF * R : 0) + pt(6 + k * WORD_PITCH), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
   }
   if (g.kind === "rack") out.push({ t: "text", x: cx, y: y + h / 2 + pt(8), s: "See rack elevation", size: TEXT.body, anchor: "middle", italic: true, tag: "gearWords" });
   // The key sits mid-box, or under the words when a short box (an AC12) would put it on them.

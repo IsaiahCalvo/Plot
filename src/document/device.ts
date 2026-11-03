@@ -55,6 +55,10 @@ export const FIGURE_IDS = [
   "siren",
   "alarmContact",
   "alarmMotion",
+  // Monitoring at a desk (Davion gap 7, Verkada's calculator BOM): the intercom desk station, an iPad on its stand,
+  // and the VX52 viewing station behind its monitor.
+  "deskStation",
+  "viewingStation",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -462,6 +466,11 @@ export function defaultStencil(): Stencil {
       // Verkada intrusion alarm (family I). The panel and the wireless hub are on the network; the rest ride its RS-485 ports and zones.
       defaultCategory({ id: "intrusion-ip", name: "Intrusion IP", ip: true, seriesIds: ["series-bp", "series-wh"] }),
       defaultCategory({ id: "intrusion", name: "Intrusion", ip: false, seriesIds: ["series-be", "series-kp", "series-ms", "series-ss", "series-dpc"] }),
+      // Where the staff watch and answer (Davion gap 7): the iPad desk station (ACCX-TBL-3, a Wi-Fi iPad) takes
+      // intercom calls on the Wi-Fi, so it brings no cable home; the VX52 viewing station shows the cameras on a
+      // monitor, on a data drop (its one Gigabit port).
+      defaultCategory({ id: "desk-stations", name: "Desk stations", ip: false, seriesIds: ["series-ds"] }),
+      defaultCategory({ id: "viewing-stations", name: "Viewing stations", ip: true, seriesIds: ["series-vs"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -506,6 +515,8 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ms", "MS"),
       defaultSeries("series-ss", "SS"),
       defaultSeries("series-dpc", "DPC"),
+      defaultSeries("series-ds", "DS"),
+      defaultSeries("series-vs", "VS"),
     ],
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
@@ -561,6 +572,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-ss", name: "SS", categoryId: "intrusion", seriesId: "series-ss", figure: "siren" }),
       defaultBlock({ id: "block-dpc", name: "DPC", categoryId: "intrusion", seriesId: "series-dpc", figure: "alarmContact" }),
       defaultBlock({ id: "block-wh", name: "WH", categoryId: "intrusion-ip", seriesId: "series-wh", figure: "hub" }),
+      defaultBlock({ id: "block-ds", name: "DS", categoryId: "desk-stations", seriesId: "series-ds", figure: "deskStation" }),
+      defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
     ],
   };
 }

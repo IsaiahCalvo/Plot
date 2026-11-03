@@ -206,6 +206,21 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
   const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
+  // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
+  // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
+  if (net) {
+    const rackTags = new Set(net.items.map((g) => g.tag));
+    const taken = new Set([...rackTags, ...wall.map((g) => g.tag)]);
+    wall.forEach((g, k) => {
+      if (!g.added || !rackTags.has(g.tag) || edits.get(g.key)?.box?.tag?.trim()) return;
+      const prefix = /^(.*)-\d+$/.exec(g.tag)?.[1];
+      if (!prefix) return;
+      let n = 1;
+      while (taken.has(`${prefix}-${n}`)) n += 1;
+      taken.add(`${prefix}-${n}`);
+      wall[k] = { ...g, tag: `${prefix}-${n}` };
+    });
+  }
   if (net?.onWall) wall.unshift(net.frame);
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");
   if (net && switches.length > 0 && switches.length < net.items.filter((i) => i.kind === "networkSwitch").length) warnings.push(`The drops need more switches than the ${switches.length} on the plan.`);

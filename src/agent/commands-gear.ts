@@ -56,7 +56,7 @@ function boxView(row: BoxRow, gear: ClosetGear) {
     size: sizeText(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
     amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
     ...(g.offset ? { offset: g.offset } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
-    swaps: swapsFor(g.kind).map((eq) => eq.id),
+    swaps: swapsFor(g).map((eq) => eq.id),
   };
 }
 

@@ -51,6 +51,8 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   siren: "siren strobe alarm sounder bell bz32 ss",
   alarmContact: "alarm door contact position dpc intrusion magnetic reed gri",
   alarmMotion: "alarm motion sensor pir intrusion burglar br11 ms",
+  deskStation: "desk station intercom answer ipad tablet guest reception front desk verkada ds",
+  viewingStation: "viewing station vx52 monitor tv video wall display cameras security desk verkada vs",
 };
 
 export type SearchHit =

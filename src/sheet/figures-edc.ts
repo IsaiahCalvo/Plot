@@ -172,6 +172,13 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${box(pen("#d62828", 1.1), 4.5, 8, 15, 8, "#ffffff")}${hatchRect(4.5, 8, 15, 8, 1.3, "#d62828", 0.35)}${letters(pen("#7f0000", 0.9), "A", 12, 12, 4.6, 0.9)}`;
     case "alarmMotion":
       return `${box(pen("#7f0000", 1.2), 4.5, 6, 15, 12.5, exterior ? "#ffffff" : "#ffd6d6")}${line(pen("#d62828", 1.2), "M4.5 6 L12 18.5 L19.5 6 M4.5 13 L12 18.5 L19.5 13")}`;
+    // Monitoring at a desk (Davion gap 7), drawn to the makers' proportions in plan-view elevation.
+    case "deskStation":
+      // Apple's 11-inch iPad (ACCX-TBL-3), 9.79 x 7.07 in, landscape on its stand: the intercom's yellow screen.
+      return `${box(pen("#000000", 1.2), 4, 4.5, 16, 11.6, "#ffff00")}${box(pen("#8c8c3c", 0.6), 5.4, 5.9, 13.2, 8.8, "#fffbe0")}${shape(pen("#000000", 1), "M10 16.1 L9 19.5 H15 L14 16.1 Z", "#ffffff")}`;
+    case "viewingStation":
+      // A 16:9 monitor on its foot, the VX52 (3.9 x 3.9 x 1.4 in) beside it: the cameras' teal.
+      return `${box(pen("#000000", 1.2), 2.5, 4, 19, 10.7, "#ffffff")}${box(pen("#2e8b9a", 0.6), 3.8, 5.3, 16.4, 8.1, INSIDE)}${line(pen("#000000", 1.2), "M12 14.7 V17.6 M8.5 17.6 H15.5")}${box(pen("#000000", 1), 17, 16.4, 4.2, 4.2, "#d9d9d9")}`;
     default:
       // No EDC symbol: figures.ts uses the shared drawing, else the Line one.
       return null;

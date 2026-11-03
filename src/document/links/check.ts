@@ -41,6 +41,7 @@ const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
   speaker: "a speaker", dataOutlet: "a data outlet", keypad: "a keypad", rex: "a request-to-exit sensor",
   hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor", strobe: "a strobe", clock: "a clock",
   alarmPanel: "an alarm panel", siren: "a siren strobe", alarmContact: "an alarm door contact", alarmMotion: "an alarm motion sensor",
+  deskStation: "an intercom desk station", viewingStation: "a video viewing station",
 };
 
 /**

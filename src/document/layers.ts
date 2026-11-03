@@ -78,6 +78,9 @@ const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   "clocks-ip": LAYER_CLOCKS,
   intrusion: LAYER_INTRUSION,
   "intrusion-ip": LAYER_INTRUSION,
+  // The desk station answers the intercoms; the viewing station shows the cameras.
+  "desk-stations": LAYER_INTERCOMS,
+  "viewing-stations": LAYER_CAMERAS,
 };
 
 export function defaultLayers(): Layer[] {

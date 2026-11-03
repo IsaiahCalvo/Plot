@@ -56,6 +56,8 @@ const SYMBOL_NAMES: Readonly<Record<FigureId, string>> = {
   siren: "Siren strobe",
   alarmContact: "Alarm door contact",
   alarmMotion: "Alarm motion sensor",
+  deskStation: "Intercom desk station (iPad)",
+  viewingStation: "Video viewing station and monitor",
 };
 
 const FURNITURE = new Set<FigureId>(["chair", "table", "sofa"]);

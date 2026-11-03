@@ -1,6 +1,6 @@
 import type { OverrideAction, OverrideBy, OverrideHost } from "../overrides.ts";
 import { overridesOf } from "../overrides.ts";
-import { addableGear, findGear, swapsFor } from "./catalog.ts";
+import { addableGear, findGear, fitsAs, swapsFor } from "./catalog.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
 import { fixedBox } from "./gear-edit.ts";
 import { ADD_SLOT, gearKey, gearKeyParts, nextAddSlot, TYPED_LIMITS, type GearProp, type ModelPick, type TypedModel, type WallOffset } from "./gear-overrides.ts";
@@ -96,7 +96,7 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
     const base = { ...item, size: item.plot?.size ?? item.size, ...(item.plot?.units !== undefined ? { units: item.plot.units } : {}) };
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
-    if (known && known.kind === item.kind && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
+    if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
     const now = item.hand?.includes("model") ? item.typed : undefined;
     if (now && JSON.stringify(now) === JSON.stringify(pick)) return [];
     return [set(gear.closet.key, item.key, "model", pick, by)];
@@ -104,7 +104,10 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   const typed = text.trim();
   if (!typed) throw new GearError("Give the model: a catalog id like UPS3000, or a part number.");
   const eq = findGear(typed);
-  if (eq && eq.kind !== item.kind) throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}. Pick one of: ${swapsFor(item.kind).map((one) => one.id).join(", ")}.`);
+  if (eq && !fitsAs(eq, item)) {
+    const where = eq.kind === item.kind ? (item.units !== undefined ? ", and it doesn't go in the rack" : ", and it goes in a rack") : "";
+    throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}${where}. Pick one of: ${swapsFor(item).map((one) => one.id).join(", ")}.`);
+  }
   const plotId = item.plot?.id ?? item.id;
   const pick: ModelPick = eq ? { id: eq.id } : { partNumber: typed };
   if (eq && eq.id === plotId && !item.added) return reset();

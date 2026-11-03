@@ -1,4 +1,4 @@
-import { GEAR, type Equipment, type GearKind } from "./catalog.ts";
+import { fitsAs, GEAR, type Equipment, type GearKind } from "./catalog.ts";
 import { addedBoxes, type GearProp, type ModelPick, type SlotEdit } from "./gear-overrides.ts";
 import type { GearItem } from "./gear.ts";
 
@@ -31,7 +31,7 @@ function withEquipment(item: GearItem, eq: Equipment): GearItem {
 export function swapped(item: GearItem, pick: ModelPick): GearItem | null {
   if ("id" in pick) {
     const eq = GEAR[pick.id];
-    return eq && eq.kind === item.kind ? withEquipment(item, eq) : null;
+    return eq && fitsAs(eq, item) ? withEquipment(item, eq) : null;
   }
   const part = pick.partNumber.trim();
   // Another maker's part draws its own current, not the box it replaced (Davion gap 12: a UXG-Lite typed

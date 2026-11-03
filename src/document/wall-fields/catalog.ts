@@ -87,6 +87,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // row of the current table) or where the maker states none at 120 VAC.
   // Output ratings, APC data sheets: SMT1500RM2U 1440 VA / 1000 W, SMT3000RM2U 2880 VA / 2700 W, SMX2000LVUS 1920 VA / 1800 W.
   UPS1500: rackItem("UPS1500", "ups", "UPS", "APC", "Smart-UPS 1500VA LCD RM 2U 120V", "SMT1500RM2U", 2, { outputVa: 1440 }),
+  // A tower UPS on a wall shelf, for a closet with no rack (Davion gap 7: the LENS head end's "UPS (1500a)" and
+  // "Wall mount shelf for 1500a UPS"). APC's sheet: 8.62 H x 6.73 W x 17.28 D in, 1440 VA / 1000 W out. It stands
+  // on the shelf with its narrow face out, and plugs in, so no conduit runs up from it.
+  UPSW: { id: "UPSW", kind: "ups", label: "UPS on Shelf", maker: "APC", description: "Smart-UPS 1500VA LCD 120V Tower, on a Wall Shelf", partNumber: "SMT1500C", size: { h: 8.62, w: 6.73, d: 17.28 }, outputVa: 1440 },
   UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2, { outputVa: 2880 }),
   // The site's gateway/router (Davion gap 12: a UniFi Gateway Lite had to go in as a switch typed over). Ubiquiti's
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
@@ -104,9 +108,18 @@ export function addableGear(): Equipment[] {
   return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind));
 }
 
-/** The catalog boxes a box of this kind can swap to, Plot's own picks first. */
-export function swapsFor(kind: GearKind): Equipment[] {
-  return kind === "rack" ? [] : Object.values(GEAR).filter((eq) => eq.kind === kind);
+/**
+ * The catalog boxes a box can swap to, Plot's own picks first: its kind, and
+ * in the rack or on the wall as it is. A rack UPS swaps to rack UPSs, not to
+ * the tower on a wall shelf.
+ */
+export function swapsFor(box: Pick<Equipment, "kind" | "units">): Equipment[] {
+  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box));
+}
+
+/** The same kind of box, mounted the same way (rack units or none). */
+export function fitsAs(eq: Pick<Equipment, "kind" | "units">, box: Pick<Equipment, "kind" | "units">): boolean {
+  return eq.kind === box.kind && (eq.units === undefined) === (box.units === undefined);
 }
 
 /** A catalog box by its id ("UPS3000") or part number ("SMT3000RM2U"), any case. */

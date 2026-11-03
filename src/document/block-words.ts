@@ -46,6 +46,8 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   siren: "Siren strobe",
   alarmContact: "Alarm door contact",
   alarmMotion: "Alarm motion sensor",
+  deskStation: "Intercom desk station",
+  viewingStation: "Video viewing station",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
