@@ -100,7 +100,7 @@ export const ALARM_I7: TypicalSpec = {
 /** The BR33: battery, no cable, paired in Command to the nearest WH52. */
 export const ALARM_I8: TypicalSpec = {
   ...base("I8"),
-  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Under the Desk or Counter - Elevation", widthIn: 36 }] },
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Wall Mount - Elevation (or Under the Desk)", widthIn: 36 }] },
   parts: [BR33],
   cables: [], avLines: [],
   operation: { heading: "Wireless Panic Button", paragraphs: ["Pressing the button sends a silent duress alarm through its WH52 hub to the BP52 and Verkada Command. Battery: no cable."] },
