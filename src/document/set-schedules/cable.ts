@@ -32,6 +32,7 @@ import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
@@ -338,6 +339,28 @@ function inTheDoorBox(device: Device, typical: Typical | null | undefined, cable
   return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
 }
 
+/**
+ * A door cable whose panel hangs over the door (an AC12, S21-3): it runs to the panel, measured on the
+ * plan from the Device to the panel with slack, not back to the panel's closet. Null for any other cable.
+ */
+function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | null): Where | null {
+  if (device.placement.kind !== "placed" || panelAtDoor(device)) return null;
+  if (run && runClosetOf(host, run)) return null;
+  if (deviceSystem(host as unknown as HomeHost, device) !== "access" && landingOfDevice(host, device) === null) return null;
+  const panel = panelFor(host, device);
+  if (!panel || !panelAtDoor(panel) || panel.placement.kind !== "placed" || panel.placement.sheetId !== device.placement.sheetId) return null;
+  const sheetId = device.placement.sheetId;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  const location = deviceField(panel, "location").trim();
+  const closet = location ? `${panel.name}, ${location}` : panel.name;
+  if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
+  const a = device.placement;
+  const b = panel.placement;
+  const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
+  return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
+}
+
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
   // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
@@ -348,6 +371,8 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
     const length = run?.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt, pathway: run.pathway ? "Drawn route" : "" } : measured?.feet != null ? { length: `${measured.feet} ft`, feet: measured.feet, pathway: measured.pathway } : { length: "", feet: null, pathway: run?.pathway ? "Drawn route" : "" };
     return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length };
   }
+  const door = atTheDoorPanel(host, device, run);
+  if (door) return door;
   const hop = run && run.b.kind !== "open" ? null : alarmHopOf(host, device);
   const alarm = hop ? alarmWhere(host, device, hop) : null;
   if (alarm) return alarm;

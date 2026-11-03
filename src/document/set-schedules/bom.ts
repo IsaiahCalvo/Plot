@@ -333,6 +333,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   // The backbones' cables are pulled too: the riser prints "(2) N1", so the Bill of Materials buys them (bughunt 20).
   const backbone = new Map<string, number>();
   for (const line of closetPlanOf(host as unknown as ClosetSource).backbones) {
+    // The owner's backbone already in place: nothing to buy (S21-6).
+    if (line.existing) continue;
     for (const item of line.cables) {
       const code = host.cableTypes.find((type) => type.id === item.cableTypeId)?.code;
       if (!code || item.count <= 0) continue;

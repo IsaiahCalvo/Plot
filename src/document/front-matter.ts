@@ -68,6 +68,11 @@ export type FrontMatter = {
   readonly attachments?: readonly Attachment[];
   /** A picture on the cover under the title stack: the campus aerial key (Calvary gap 15). Missing: none. */
   readonly coverPicture?: TypicalImage;
+  /**
+   * More site addresses the cover prints under the title block's own (Varisco's 231, 233, 243 and 381
+   * Woodside, S21-10). Missing: none, and the cover adds each own-site Sheet's address by itself.
+   */
+  readonly addresses?: readonly string[];
 };
 
 /** One issue of the whole set (decisions 4 to 6): the Drawing List's X column. */
@@ -202,6 +207,7 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     ...(Array.isArray(raw.rfis) ? { rfis: raw.rfis.flatMap((item) => parseRfi(item) ?? []) } : {}),
     ...(Array.isArray(raw.attachments) ? { attachments: raw.attachments.flatMap((item) => parseAttachment(item) ?? []) } : {}),
     ...coverPictureOf(raw.coverPicture),
+    ...(Array.isArray(raw.addresses) && strings(raw.addresses).length > 0 ? { addresses: strings(raw.addresses).map((line) => line.slice(0, 120)).slice(0, 12) } : {}),
   };
 }
 
@@ -230,6 +236,8 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
 
 export type FrontEdit =
   | { readonly field: "jobNumber" | "submittalNumber" | "basisLine" | "customStatus"; readonly value: string }
+  /** The cover's more addresses, one per line (or split at ";"); blank takes them all off. */
+  | { readonly field: "addresses"; readonly value: string }
   | { readonly field: "status"; readonly value: IssueStatus }
   | { readonly field: "legendRow"; readonly blockId: string; readonly shown: boolean; readonly by?: "desk" | "cli" }
   /**
@@ -314,6 +322,13 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       const file = edit.attachment.file;
       list[edit.index] = file ? { title, file } : { title };
       return { ...front, attachments: list };
+    }
+    case "addresses": {
+      const { addresses: _was, ...rest } = front;
+      const lines = edit.value.split(/[;\n]/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+      if (lines.length > 12) throw new Error("The cover holds up to 12 more addresses");
+      if (lines.some((line) => line.length > 120)) throw new Error("Keep each address to 120 characters");
+      return lines.length > 0 ? { ...rest, addresses: lines } : rest;
     }
     case "abbreviationOrder": {
       const { abbreviationOrder: _, ...rest } = front;

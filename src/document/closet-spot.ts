@@ -1,6 +1,6 @@
 import { drawTextOn } from "./draw.ts";
 import type { Point } from "./geom.ts";
-import { closetsOf, type Closet } from "./links/types.ts";
+import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
 import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import type { Sheet } from "./sheet.ts";
 import { viewportBoxInches } from "./sheet.ts";
@@ -68,30 +68,37 @@ export function withoutShape(sheet: Sheet, shapeId: string): Sheet {
  */
 export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost): H {
   const closets = closetsOf(host);
-  // A deleted closet takes its tag with it.
+  // A deleted closet takes its tags with it.
   const gone = before ? closetsOf(before).filter((old) => old.spot && !closets.some((item) => item.id === old.id)) : [];
   if (!closets.some((closet) => closet.spot) && gone.length === 0) return host;
   let sections = host.sections;
-  for (const old of gone) {
-    sections = sections.map((section) => (section.sheets.some((sheet) => sheet.id === old.spot!.sheetId) ? { ...section, sheets: section.sheets.map((sheet) => (sheet.id === old.spot!.sheetId ? withoutShape(sheet, old.spot!.shapeId) : sheet)) } : section));
+  for (const spot of gone.flatMap(closetSpotsOf)) {
+    sections = sections.map((section) => (section.sheets.some((sheet) => sheet.id === spot.sheetId) ? { ...section, sheets: section.sheets.map((sheet) => (sheet.id === spot.sheetId ? withoutShape(sheet, spot.shapeId) : sheet)) } : section));
   }
   let nextClosets = closets;
   for (const closet of closets) {
     if (!closet.spot) continue;
-    const spot = closet.spot;
-    const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === spot.sheetId);
-    const shape = sheet?.shapes.find((item) => item.id === spot.shapeId);
-    if (!sheet || !shape || shape.geom.kind !== "text") {
-      nextClosets = nextClosets.map((item) => (item.id === closet.id ? (({ spot: _gone, ...rest }) => rest)(item) : item));
-      continue;
+    const spots = closetSpotsOf(closet);
+    // A tag he deleted, or whose Sheet went, lets go of the closet; its other tags stay.
+    const live = spots.filter((spot) => sections.some((section) => section.sheets.some((sheet) => sheet.id === spot.sheetId && sheet.shapes.some((shape) => shape.id === spot.shapeId && shape.geom.kind === "text"))));
+    if (live.length !== spots.length) {
+      nextClosets = nextClosets.map((item) => {
+        if (item.id !== closet.id) return item;
+        const { spot: _spot, moreSpots: _more, ...rest } = item;
+        return { ...rest, ...(live[0] ? { spot: live[0] } : {}), ...(live.length > 1 ? { moreSpots: live.slice(1) } : {}) };
+      });
     }
     const text = closetSpotText(closet);
     // A tag placed before tags had a size grows to the rule too; the job's tag size moves it.
     const sizePt = closetSpotPt(host);
-    if (shape.geom.text === text && shape.geom.sizePt === sizePt) continue;
-    const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
-    const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };
-    sections = sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((item) => (item === sheet ? next : item)) } : section));
+    for (const spot of live) {
+      const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === spot.sheetId)!;
+      const shape = sheet.shapes.find((item) => item.id === spot.shapeId)!;
+      if (shape.geom.kind !== "text" || (shape.geom.text === text && shape.geom.sizePt === sizePt)) continue;
+      const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
+      const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };
+      sections = sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((item) => (item === sheet ? next : item)) } : section));
+    }
   }
   if (sections === host.sections && nextClosets === closets) return host;
   return { ...host, sections, closets: nextClosets };

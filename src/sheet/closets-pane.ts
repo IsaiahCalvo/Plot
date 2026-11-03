@@ -1,3 +1,4 @@
+import { closetSpotOn, closetSpotsOf } from "../document/links/types.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import "../styles/closets.css";
 import { deviceHome } from "../document/closet-homes.ts";
@@ -54,6 +55,8 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
         <button type="button" class="p-btn is-icon" data-cl-bb-delete="${esc(backbone.id)}" aria-label="${esc(`Delete ${closet.name} backbone`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
         <span class="clo-bb-to">Feet</span>
         ${input(`bb-${backbone.id}-length`, backbone.lengthFt ? String(backbone.lengthFt) : "", `${closet.name} backbone length in feet, when no plan shows both closets`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="length" placeholder="From the plans" inputmode="decimal" title="Length in feet. Type it when no plan shows both closets, so the Cable Schedule can count it."`, edit)}
+        <span class="clo-bb-to clo-bb-by">By</span>
+        <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="existing" data-cl-key="bb-${esc(backbone.id)}-existing" aria-label="${esc(`${closet.name} backbone: new or the owner's existing cable`)}" ${edit ? "" : "disabled"}><option value="new"${backbone.existing ? "" : " selected"}>New, EDC</option><option value="existing"${backbone.existing ? " selected" : ""}>Existing (By Others)</option></select>${CARET}</span>
       </div>`;
   });
   const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost clo-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";
@@ -63,11 +66,13 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
 /** "Show on plan": the closet's tag, "MDF (120)", on the plan open now, so home runs have a place to go. */
 function spotRow(document: PlotDocument, closet: Closet, sheet: Sheet | null, edit: boolean): string {
   const onPlan = sheet && document.sections.some((section) => section.letter === "B" && section.sheets.some((item) => item.id === sheet.id));
-  const spot = (document.closets ?? []).find((item) => item.id === closet.id)?.spot;
-  const where = spot ? allSheetsOf(document).find((item) => item.id === spot.sheetId) : undefined;
-  const fact = where ? `<span class="clo-cap">On ${esc(drawingNumber(where.id))}</span>` : "";
+  const raw = (document.closets ?? []).find((item) => item.id === closet.id);
+  const spots = raw ? closetSpotsOf(raw) : [];
+  // A closet can show on several plans (the site aerial and its building's plan, S21-7).
+  const where = spots.filter((spot) => allSheetsOf(document).some((item) => item.id === spot.sheetId)).map((spot) => drawingNumber(spot.sheetId));
+  const fact = where.length > 0 ? `<span class="clo-cap">On ${esc(where.join(", "))}</span>` : "";
   if (!onPlan) return fact ? `<div class="clo-row">${fact}</div>` : "";
-  const words = spot ? "Show on this plan again" : "Show on plan";
+  const words = sheet && raw && closetSpotOn(raw, sheet.id) ? "Show on this plan again" : "Show on plan";
   return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) on the plan: click in the room to set it down. Esc cancels.">${icon("plus", 14)}${words}</button></div>`;
 }
 

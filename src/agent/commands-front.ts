@@ -71,7 +71,7 @@ function revisionEdits(doc: PlotDocument, args: Args): PlotAction[] {
   return actions;
 }
 
-const TEXT_FIELDS = ["jobNumber", "submittalNumber", "basisLine", "customStatus"] as const;
+const TEXT_FIELDS = ["jobNumber", "submittalNumber", "basisLine", "customStatus", "addresses"] as const;
 
 function frontEdits(args: Args): FrontEdit[] {
   const edits: FrontEdit[] = TEXT_FIELDS.flatMap((field) => (flag(args, field) === undefined ? [] : [{ field, value: flag(args, field)! }]));
@@ -95,12 +95,12 @@ export const FRONT_COMMANDS: Command[] = [
       }) },
   {
     name: "front set",
-    usage: `plot front set <job> [--jobNumber 24-118] [--submittalNumber SE-011] [--basisLine "Up to Bulletin 8"] [--status "${ISSUE_STATUSES.join('"|"')}"] [--customStatus "For Bid"]`,
-    summary: "Change the cover's own facts. The status sets the For Record stamp on every Sheet.",
+    usage: `plot front set <job> [--jobNumber 24-118] [--submittalNumber SE-011] [--basisLine "Up to Bulletin 8"] [--status "${ISSUE_STATUSES.join('"|"')}"] [--customStatus "For Bid"] [--addresses "231 Woodside Ave.; 381 Woodside Ave."]`,
+    summary: "Change the cover's own facts. The status sets the For Record stamp on every Sheet. --addresses: more site addresses the cover prints under the title block's, split at \";\" (a blank value takes them off); an own-site Sheet's address prints there by itself.",
     run: (ctx, args) =>
       write(ctx, args, () => {
         const edits = frontEdits(args);
-        if (!edits.length) throw new ArgsError("Say what to change: --jobNumber, --submittalNumber, --basisLine, --status or --customStatus");
+        if (!edits.length) throw new ArgsError("Say what to change: --jobNumber, --submittalNumber, --basisLine, --status, --customStatus or --addresses");
         return edits.map((edit): PlotAction => ({ type: "editFront", edit }));
       }),
   },

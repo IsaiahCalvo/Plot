@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { closetPlanOf } from "../src/document/closets.ts";
+import { cableTypeByCode } from "../src/document/cable-types.ts";
+import { closetSpotsOf, closetsOf } from "../src/document/links/types.ts";
+import { modelFindings } from "../src/document/links/document.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { closetPointOn } from "../src/document/set-schedules/route-estimate.ts";
+import { pendingTypicalCode } from "../src/document/block-defaults.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+import { backboneText } from "../src/document/riser/riser-draw-backbones.ts";
+
+/** Campus and closet gaps from the ClickUp rebuilds (shared.md S17-3, S17-4, S21-2, S21-6, S21-7). */
+
+const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
+const drop = (blockId: string, xIn: number, sheetId = "B1"): PlotAction => ({ type: "dropDevice", sheetId, blockId, xIn, yIn: 5 }) as PlotAction;
+const closet = (name: string, building = ""): PlotAction => ({ type: "addCloset", closet: { buildingFloor: 1, name, room: "", ...(building ? { building } : {}) } }) as PlotAction;
+const code = (doc: PlotDocument, id: string): string => doc.cableTypes.find((type) => type.id === id)?.code ?? "?";
+
+describe("S17-3: a camera's run swapped to outdoor CAT6 (A7)", () => {
+  it("lands where the Typical's own CAT6 does, so Issue raises no No terminal", () => {
+    let doc = act(newProjectDocument({ name: "Camp" }), drop("block-vk-cd43", 3), closet("MDF"));
+    const camera = doc.devices[0]!;
+    const a7 = cableTypeByCode(doc.cableTypes, "A7")!;
+    doc = act(doc, { type: "setDeviceCable", deviceIds: [camera.id], value: { kind: "list", items: [{ cableTypeId: a7.id, count: 1 }] } } as PlotAction);
+    const words = modelFindings(doc).map((finding) => finding.text);
+    expect(words.some((text) => /not in Typical/.test(text))).toBe(false);
+  });
+});
+
+describe("S17-4: two buildings on one aerial", () => {
+  it("a closet sent to another building turns Plot's CAT6 uplink into fiber; a hand-typed one stays", () => {
+    let doc = act(newProjectDocument({ name: "Camp" }), closet("MDF"), closet("IDF 1"));
+    const backbone = () => closetPlanOf(doc).backbones[0]!;
+    expect(backbone().cables.map((item) => code(doc, item.cableTypeId))).toEqual(["A1"]);
+    const idf = closetsOf(doc).find((item) => item.name === "IDF 1")!;
+    doc = act(doc, { type: "editCloset", closetId: idf.id, patch: { building: "Dining Hall" } } as PlotAction);
+    expect(backbone().cables.map((item) => code(doc, item.cableTypeId))).toEqual(["N1"]);
+    // Back in one building: CAT6 again.
+    doc = act(doc, { type: "editCloset", closetId: idf.id, patch: { building: "" } } as PlotAction);
+    expect(backbone().cables.map((item) => code(doc, item.cableTypeId))).toEqual(["A1"]);
+    // His own pick (single mode) is his: a move leaves it.
+    const n2 = cableTypeByCode(doc.cableTypes, "N2")!;
+    doc = act(doc, { type: "editBackbone", backboneId: backbone().id, cables: [{ cableTypeId: n2.id, count: 1 }] } as PlotAction);
+    doc = act(doc, { type: "editCloset", closetId: idf.id, patch: { building: "Barn" } } as PlotAction);
+    expect(backbone().cables.map((item) => code(doc, item.cableTypeId))).toEqual(["N2"]);
+  });
+});
+
+describe("S21-6: a backbone that is the owner's existing cable", () => {
+  it("says Existing (By Others), survives a save, and can be made EDC's again", () => {
+    let doc = act(newProjectDocument({ name: "Varisco" }), closet("MDF", "Main"), closet("IDF 1", "Cafe"));
+    const id = closetPlanOf(doc).backbones[0]!.id;
+    doc = act(doc, { type: "editBackbone", backboneId: id, existing: true } as PlotAction);
+    doc = parsePlot(serializePlot(doc));
+    const line = closetPlanOf(doc).backbones[0]!;
+    expect(line.existing).toBe(true);
+    expect(backboneText(line, doc)).toBe("(1) N1, Existing (By Others)");
+    expect(backboneText({ ...line, cables: [] }, doc)).toBe("Existing (By Others)");
+    doc = act(doc, { type: "editBackbone", backboneId: id, existing: false } as PlotAction);
+    expect(closetPlanOf(doc).backbones[0]!.existing).toBeUndefined();
+  });
+});
+
+describe("S21-7: a closet's tag on more than one plan", () => {
+  it("keeps a tag on each Sheet, measures from each, and a deleted tag lets go of that Sheet only", () => {
+    let doc = act(newProjectDocument({ name: "Varisco" }), { type: "createSheet", section: "B", name: "Cafe", buildingFloor: 1 } as PlotAction, closet("IDF 1"));
+    const second = allSheets(doc).filter((sheet) => sheet.id.startsWith("B"))[1]!.id;
+    const id = closetsOf(doc)[0]!.id;
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1" }, { type: "placeClosetSpot", closetId: id, sheetId: second } as PlotAction);
+    const idf = () => closetsOf(doc)[0]!;
+    expect(closetSpotsOf(idf()).map((spot) => spot.sheetId)).toEqual(["B1", second]);
+    const sheetOf = (sheetId: string) => allSheets(doc).find((sheet) => sheet.id === sheetId)!;
+    expect(closetPointOn(doc as never, idf(), sheetOf("B1"))).not.toBeNull();
+    expect(closetPointOn(doc as never, idf(), sheetOf(second))).not.toBeNull();
+    // Again on B1 moves that tag; B02's stays.
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 2, yIn: 2 } } as PlotAction);
+    expect(closetSpotsOf(idf()).map((spot) => spot.sheetId)).toEqual(["B1", second]);
+    expect(sheetOf("B1").shapes.filter((shape) => shape.geom.kind === "text" && shape.geom.text === "IDF 1")).toHaveLength(1);
+    // Saved and opened again.
+    doc = parsePlot(serializePlot(doc));
+    expect(closetSpotsOf(idf()).map((spot) => spot.sheetId)).toEqual(["B1", second]);
+    // He deletes B1's tag: the closet keeps B02's.
+    const tag = idf().spot!;
+    doc = act(doc, { type: "selectItems", sheetId: "B1", items: [{ kind: "shape", id: tag.shapeId }] } as PlotAction, { type: "deleteSelection" } as PlotAction);
+    expect(closetSpotsOf(idf()).map((spot) => spot.sheetId)).toEqual([second]);
+    // --only: one tag, here.
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", only: true } as PlotAction);
+    expect(closetSpotsOf(idf()).map((spot) => spot.sheetId)).toEqual(["B1"]);
+    expect(sheetOf(second).shapes.some((shape) => shape.geom.kind === "text" && shape.geom.text === "IDF 1")).toBe(false);
+  });
+});
+
+describe("S21-2: a Block's library default when the job's own Typical took its code", () => {
+  it("names the code the copy will take, not the job's other Typical", () => {
+    let doc = act(newProjectDocument({ name: "Varisco" }), drop("block-vk-cd43", 3));
+    const n1 = doc.typicals.find((item) => typicalCode(item) === "N1")!;
+    expect(n1).toBeDefined();
+    // The job's N1 is its own now (a hand-built Typical with no library tie), and the Block points back at the library.
+    doc = { ...doc, typicals: doc.typicals.map((item) => (item.id === n1.id ? (({ library: _l, ...rest }) => rest)(item) : item)) } as PlotDocument;
+    const libraryId = n1.library!.id;
+    expect(pendingTypicalCode(libraryId, doc.typicals)).not.toBe("N1");
+    expect(pendingTypicalCode(libraryId, doc.typicals)).toMatch(/^N\d+$/);
+  });
+});
+
+describe("S21-10: a cover for a campus with several addresses", () => {
+  it("prints the site once, then every address", async () => {
+    const { coverFacts } = await import("../src/document/front-data.ts");
+    const { coverLines } = await import("../src/document/front-layout-cover.ts");
+    let doc = newProjectDocument({ name: "Varisco" });
+    for (const [field, value] of [["projectName", "Varisco School"], ["site", "Varisco School"], ["address", "233 Woodside Ave."]] as const) {
+      doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field, value } } as PlotAction);
+    }
+    doc = act(doc, { type: "editFront", edit: { field: "addresses", value: "231 Woodside Ave.; 233 woodside ave ; 381 Woodside Ave." } } as PlotAction);
+    doc = parsePlot(serializePlot(doc));
+    const words = coverLines(coverFacts(doc as never)).map((line) => line.value);
+    expect(words.slice(0, 4)).toEqual(["Varisco School", "233 Woodside Ave.", "231 Woodside Ave.", "381 Woodside Ave."]);
+    doc = act(doc, { type: "editFront", edit: { field: "addresses", value: "" } } as PlotAction);
+    expect(coverFacts(doc as never).moreAddresses).toEqual([]);
+  });
+});
+
+describe("S21-3: an AC12 hangs at its door", () => {
+  it("counts as at the door only when placed on a plan with Model AC12", async () => {
+    const { panelAtDoor } = await import("../src/document/panel-at-door.ts");
+    const placed = { kind: "placed", sheetId: "B1", xIn: 1, yIn: 1, widthIn: 0.3, heightIn: 0.3, rotationDeg: 0 } as never;
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12" } } as never)).toBe(true);
+    expect(panelAtDoor({ placement: placed, fields: { model: "Verkada AC-12" } } as never)).toBe(true);
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC42" } } as never)).toBe(false);
+    expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12" } } as never)).toBe(false);
+  });
+});
+
+describe("S27: Cape May's campus riser", () => {
+  it("a building plan's name goes to the unnamed closets tagged on it, and no campus page without a backbone", async () => {
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    let doc = act(newProjectDocument({ name: "Cape May" }), closet("MDF"), closet("IDF 1", "Welcome Center"));
+    const mdf = closetsOf(doc).find((item) => item.name === "MDF")!;
+    doc = act(doc, { type: "placeClosetSpot", closetId: mdf.id, sheetId: "B1" } as PlotAction, { type: "setSheetBuilding", sheetId: "B1", building: "Police Department" } as PlotAction);
+    expect(closetsOf(doc).find((item) => item.id === mdf.id)!.building).toBe("Police Department");
+    // No backbone between the two: each building gets its own riser page, and no empty campus page.
+    doc = act(doc, { type: "deleteBackbone", backboneId: closetPlanOf(doc).backbones[0]!.id } as PlotAction);
+    const model = buildRiserModel(doc as never);
+    expect(model.buildings.map((building) => building.name).sort()).toEqual(["Police Department", "Welcome Center"]);
+    expect(allSheets(doc).some((sheet) => /Campus Backbone Riser/.test(sheet.titleBlock.drawingTitle ?? ""))).toBe(false);
+  });
+});
+
+describe("S24-3: Kent's MDF fills its first switch", () => {
+  it("Land all goes on to SW-2 on the wall, then a new switch", async () => {
+    const { landAllPlans } = await import("../src/document/land-all.ts");
+    const { equipmentOf, devicePortView } = await import("../src/document/links/index.ts");
+    let doc = act(newProjectDocument({ name: "Kent" }), closet("MDF"));
+    const closetId = closetsOf(doc)[0]!.id;
+    doc = act(doc,
+      { type: "addEquipment", equipment: { id: "sw1", kind: "switch", name: "SW-MDF", closetId, portCount: 3 } } as PlotAction,
+      { type: "addEquipment", equipment: { id: "sw2", kind: "switch", name: "SW-2", closetId, portCount: 2 } } as PlotAction,
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => drop("block-vk-cd43", n)));
+    const plan = landAllPlans(doc)[0]!;
+    expect([plan.count, plan.switchName]).toEqual([4, "SW-2, SW-3"]);
+    doc = act(doc, plan.action as PlotAction);
+    const on = doc.devices.map((device) => { const view = devicePortView(doc, device.id); return `${view.switch} ${view.switchPort}`; });
+    expect(on).toEqual(["SW-MDF 1", "SW-MDF 2", "SW-MDF 3", "SW-2 1", "SW-2 2", "SW-3 1", "SW-3 2"]);
+    expect(equipmentOf(doc).filter((item) => item.kind === "switch").map((item) => item.name)).toEqual(["SW-MDF", "SW-2", "SW-3"]);
+    expect(landAllPlans(doc)).toEqual([]);
+  });
+});
+
+describe("S24-4: the PoE check reads the switch on the wall", () => {
+  it("SW-1 in the MDF's rack is a JL675A (370 W), not a TL-SG1016PE", async () => {
+    const { poeChecks } = await import("../src/document/systems/poe-check.ts");
+    const build = (count: number) => {
+      let doc = act(newProjectDocument({ name: "Kent" }), closet("MDF"), ...Array.from({ length: count }, (_, i) => drop("block-ldb", 1 + i * 0.5)));
+      for (const d of doc.devices) doc = act(doc, { type: "editPatchingField", deviceId: d.id, field: "switch", value: "SW-1" } as PlotAction);
+      return doc;
+    };
+    expect(poeChecks(build(10))).toEqual([]);
+    expect(poeChecks(build(24))[0]!.text).toMatch(/budget is 370 W \(JL675A\)/);
+  });
+});
+
+describe("S25-1: gear set and gear hide on a pole enclosure", () => {
+  it("swap the NetWay's model and hide a surge protector", async () => {
+    const { wallFieldPlan } = await import("../src/document/wall-fields/columns.ts");
+    const { findBox, hideActions, modelActions } = await import("../src/document/wall-fields/gear-actions.ts");
+    let doc = act(newProjectDocument({ name: "Englewood" }), drop("block-vk-cd43", 3), { type: "addCloset", closet: { buildingFloor: 1, name: "Pole 1", room: "", kind: "pole" } } as PlotAction);
+    const pole = () => wallFieldPlan(doc).gear.find((gear) => gear.closet.name.startsWith("Pole 1"))!;
+    expect(pole().wall.map((item) => item.partNumber)).toEqual(["NetWaySP4BTWPX", "DTK-MRJPOE"]);
+    doc = act(doc, ...(modelActions(pole(), findBox(pole(), "netway:1"), { partNumber: "GS2-000-4", maker: "Gridless" }, "cli") as PlotAction[]));
+    doc = act(doc, ...(hideActions(doc, pole(), findBox(pole(), "SP-1"), true, "cli") as PlotAction[]));
+    expect(pole().wall.map((item) => item.partNumber)).toEqual(["GS2-000-4"]);
+    expect(pole().hidden?.map((item) => item.tag)).toEqual(["SP-1"]);
+  });
+});
+
+describe("S26-11: Hillsdale's JCT pulls every cable", () => {
+  it("the rack's patch panels, fiber box and managers are by others once every drop's cable is", async () => {
+    const { wallFieldPlan } = await import("../src/document/wall-fields/columns.ts");
+    let doc = act(newProjectDocument({ name: "Hillsdale" }), drop("block-vk-cd43", 3), drop("block-wap", 4), closet("MDF"), closet("IDF 1"));
+    const rack = () => wallFieldPlan(doc).gear.find((gear) => gear.closet.name === "MDF")!.rack!.items;
+    const cabling = (items: ReturnType<typeof rack>) => items.filter((item) => ["patchPanel", "fiberEnclosure", "cableManager"].includes(item.kind)).map((item) => item.byOthers);
+    expect(cabling(rack()).every((by) => by === false)).toBe(true);
+    doc = { ...doc, cableTypes: doc.cableTypes.map((type) => (/^A\d+$/.test(type.code) ? { ...type, byOthers: true } : type)) } as PlotDocument;
+    expect(cabling(rack()).length).toBeGreaterThan(1);
+    expect(cabling(rack()).every((by) => by === true)).toBe(true);
+  });
+});
+
+describe("S33-3: four schools under one job", () => {
+  it("riser sites separate: no backbone between schools, a school's IDF backs up to its own MDF, each school has a main closet", async () => {
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    let doc = act(newProjectDocument({ name: "Hazlet" }), closet("MDF", "Lillian Drive"), closet("MDF 2", "Raritan Valley"));
+    expect(closetPlanOf(doc).backbones).toHaveLength(1);
+    doc = act(doc, { type: "setSeparateSites", on: true } as PlotAction);
+    expect(closetPlanOf(doc).backbones).toHaveLength(0);
+    doc = act(doc, closet("IDF 1", "Raritan Valley"), closet("MDF 3", "Middle Road"));
+    const name = (id: string) => closetsOf(doc).find((item) => item.id === id)!.name;
+    expect(closetPlanOf(doc).backbones.map((item) => [name(item.fromClosetId), name(item.toClosetId), code(doc, item.cables[0]!.cableTypeId)])).toEqual([["IDF 1", "MDF 2", "A1"]]);
+    doc = parsePlot(serializePlot(doc));
+    expect(doc.riser?.separateSites).toBe(true);
+    expect(buildRiserModel(doc as never).closets.filter((info) => info.main).map((info) => info.closet.name).sort()).toEqual(["MDF", "MDF 2", "MDF 3"]);
+  });
+});

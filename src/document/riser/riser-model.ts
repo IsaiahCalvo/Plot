@@ -171,6 +171,9 @@ export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
 export function buildRiserModel(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
+  // Separate sites (S33-3): each building's first closet is that site's main one.
+  const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
+    closet.id === plan.mainId || ((host as { riser?: { separateSites?: true } }).riser?.separateSites === true && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
@@ -209,7 +212,10 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // A site plan shows the grounds, so a Device on it homed to another building's closet (the guard shack's)
     // hangs under that building, not the site plan's (bughunt 21, Left 3).
     const away = !sameBuilding(home.closet.building, sheetBuilding) && onSitePlan(host, device);
-    const building = enclosure || away || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
+    // A Device on the schedules only has no plan, so no building: it hangs in its closet's (Cape May's Welcome
+    // Center cameras drew on the Police HQ riser, S27).
+    const unplaced = device.placement.kind !== "placed";
+    const building = enclosure || away || unplaced || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
     const floor = enclosure ? home.closet.buildingFloor : device.buildingFloor;
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
@@ -291,7 +297,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const shown = heads.filter((head) => !drawn.has(head.id));
     const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
-    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
+    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {

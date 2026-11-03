@@ -10,7 +10,7 @@ import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
-import { pendingLibraryTypical } from "../document/block-defaults.ts";
+import { pendingTypicalCode } from "../document/block-defaults.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
 /**
@@ -121,8 +121,8 @@ export function blockList(document: PlotDocument) {
  */
 function blockDefaultCode(document: PlotDocument, id: string | null | undefined): string | null {
   if (!id) return null;
-  const own = document.typicals.find((t) => t.id === id) ?? pendingLibraryTypical(id, document.typicals);
-  return own ? typicalCode(own) : null;
+  const own = document.typicals.find((t) => t.id === id);
+  return own ? typicalCode(own) : pendingTypicalCode(id, document.typicals);
 }
 
 export function deviceList(document: PlotDocument, sheetId?: string) {

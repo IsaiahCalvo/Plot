@@ -46,6 +46,11 @@ export type CoverFacts = {
   readonly projectName: string;
   readonly site: string;
   readonly address: string;
+  /**
+   * Every other site address the set covers: his typed list (`front set --addresses`), then each own-site
+   * Sheet's (a campus building's plan with its own address). The cover prints one per line (S21-10).
+   */
+  readonly moreAddresses: readonly string[];
   readonly submittal: string;
   readonly systems: string;
   readonly date: string;
@@ -69,16 +74,24 @@ export function newestIssue(host: Pick<FrontHost, "issues">): SetIssue | null {
   return host.issues && host.issues.length > 0 ? host.issues[host.issues.length - 1]! : null;
 }
 
+/** "233 Woodside Ave., Newark" and "233 woodside ave newark" are one address. */
+const plainAddress = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 export function coverFacts(host: FrontHost): CoverFacts {
   const front = frontOf(host);
   const issue = newestIssue(host);
   // Before the first recorded issue, the newest title block row stands in.
   const cover = frontSheetOf(host.sections, "cover");
   const row = cover ? sheetRevisions(cover, host.issues).at(-1)?.row : undefined;
+  const address = shared(host, (sheet) => sheet.titleBlock.address);
+  const seen = new Set([plainAddress(address)]);
+  const own = authoredSheets(host).filter((sheet) => sheet.ownSite).map((sheet) => sheet.titleBlock.address.trim());
+  const moreAddresses = [...(front.addresses ?? []), ...own].filter((line) => line && !seen.has(plainAddress(line)) && seen.add(plainAddress(line)));
   return {
     projectName: shared(host, (sheet) => sheet.titleBlock.projectName) || host.project.name,
     site: shared(host, (sheet) => sheet.titleBlock.site),
-    address: shared(host, (sheet) => sheet.titleBlock.address),
+    address,
+    moreAddresses,
     submittal: front.submittalNumber.trim(),
     systems: shared(host, (sheet) => sheet.titleBlock.systemsDescription),
     date: issue?.date ?? row?.date ?? "",

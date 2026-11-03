@@ -32,11 +32,16 @@ export function longDate(value: string): string {
   return short ? `${short[1]}/${short[2]}/20${short[3]}` : value.trim();
 }
 
+const sameWords = (a: string, b: string): boolean => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+
 export function coverLines(facts: CoverFacts): Line[] {
   const lines: Line[] = [
     { value: facts.projectName, sizePt: BIG },
-    { value: facts.site, sizePt: BODY, pitchIn: NAME_GAP },
+    // The site line says the project name again on most jobs (Varisco): print it once (S21-10).
+    { value: sameWords(facts.site, facts.projectName) ? "" : facts.site, sizePt: BODY, pitchIn: NAME_GAP },
     { value: facts.address, sizePt: BODY },
+    // A campus: every building's address under the first, each its own line.
+    ...(facts.moreAddresses ?? []).map((value) => ({ value, sizePt: BODY, pitchIn: TIGHT })),
     { value: facts.submittal ? `Submittal Number: ${facts.submittal}` : "", sizePt: BODY },
     { value: facts.systems, sizePt: BODY, pitchIn: TIGHT },
     { value: longDate(facts.date), sizePt: BODY, pitchIn: TIGHT },
