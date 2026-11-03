@@ -60,7 +60,8 @@ describe("11x17 is the layout size (Isaiah, 2026-10-04)", () => {
     expect(setPaper(old as PlotDocument)).toBe("arch-d");
     expect(DEFAULT_PRINT_PAPER).toBe("half");
     expect(sheetCountOnPaper(3, "half")).toBe("3 Sheets on 11x17");
-    expect(paperScaleFrom11x17("arch-d")).toBeCloseTo(24 / 11, 9);
+    // Cape May, South Amboy (Nov 3): Arch D prints the 11x17 page exactly 2x.
+    expect(paperScaleFrom11x17("arch-d")).toBe(2);
   });
 
   it("states a plan's scale for the paper it prints on, so it measures true on both", () => {
@@ -68,15 +69,15 @@ describe("11x17 is the layout size (Isaiah, 2026-10-04)", () => {
     // 1/16 in to the foot on the printed 11x17 sheet.
     expect(printedScaleOn(sixteenth.paperInPerWorldIn, "half")).toBeCloseTo(1 / 16 / 12, 12);
     expect(formatDrawingScale(sixteenth.paperInPerWorldIn)).toBe(`1/16" = 1'-0"`);
-    // The same page on Arch D is 24/11 larger: 0.136 in a foot, 1" = 7'-4".
-    expect(printedScaleOn(sixteenth.paperInPerWorldIn, "arch-d")).toBeCloseTo((1 / 16 / 12) * (24 / 11), 12);
-    expect(scaleLabelOnPaper(sixteenth.paperInPerWorldIn, "arch-d")).toBe(`1" = 7'-4"`);
+    // The same page on Arch D prints exactly 2x, so 1/16" on 11x17 is 1/8" on Arch D.
+    expect(printedScaleOn(sixteenth.paperInPerWorldIn, "arch-d")).toBeCloseTo((1 / 16 / 12) * 2, 12);
+    expect(scaleLabelOnPaper(sixteenth.paperInPerWorldIn, "arch-d")).toBe(`1/8" = 1'-0"`);
     expect(scaleOfLabel(`1/16" = 1'-0"`)).toBeCloseTo(sixteenth.paperInPerWorldIn, 12);
-    // Close to a standard name is not enough on Arch D: 3/64" on 11x17 is 1" = 9'-9 3/8" there, not 1" = 10'-0".
+    // Every standard 11x17 scale stays standard on Arch D: 3/64" becomes 3/32".
     const sixtyFourth = standardScales().find((s) => s.label === `3/64" = 1'-0"`)!;
-    expect(scaleLabelOnPaper(sixtyFourth.paperInPerWorldIn, "arch-d")).toBe(`1" = 9'-9 3/8"`);
-    // A plan an old job drew at 1/8" on Arch D says so on Arch D, and its true scale on 11x17.
-    expect(scaleLabelOnPaper(1 / 8 / 12, "arch-d")).toBe(`1/8" = 1'-0"`);
+    expect(scaleLabelOnPaper(sixtyFourth.paperInPerWorldIn, "arch-d")).toBe(`3/32" = 1'-0"`);
+    // A plan an old job drew 1:1 at 1/8" on Arch D now prints 11/12 of that there (2x the 11x17 page), and its true scale on 11x17.
+    expect(scaleLabelOnPaper(1 / 8 / 12, "arch-d")).toBe(`1" = 8'-8 3/4"`);
     expect(scaleLabelOnPaper(1 / 8 / 12, "half")).toBe(`1" = 17'-5 1/2"`);
   });
 

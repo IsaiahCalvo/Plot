@@ -48,13 +48,13 @@ describe("the sample and demo jobs still read sensibly", () => {
     twoStory = sampleTwoStory(plan, plan);
   }, 240_000);
 
-  it("keeps 3/64\" = 1'-0\" on 11x17 and 1\" = 9'-9 3/8\" on Arch D for every plan", () => {
+  it("keeps 3/64\" = 1'-0\" on 11x17 and 3/32\" = 1'-0\" on Arch D for every plan", () => {
     for (const doc of [school, twoStory]) {
       const plans = allSheets(doc).filter((sheet) => sheet.id.startsWith("B"));
       expect(plans.length).toBeGreaterThan(0);
       for (const sheet of plans) {
         expect(titleBlockScaleLabel(sheet, "half")).toBe(`3/64" = 1'-0"`);
-        expect(titleBlockScaleLabel(sheet, "arch-d")).toBe(`1" = 9'-9 3/8"`);
+        expect(titleBlockScaleLabel(sheet, "arch-d")).toBe(`3/32" = 1'-0"`);
       }
     }
   });

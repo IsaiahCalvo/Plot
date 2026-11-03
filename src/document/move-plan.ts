@@ -1,7 +1,7 @@
 import type { Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
-import { translateShape } from "./shapes.ts";
+import { geomBox, scaleShapeAbout, translateShape, type Point, type Shape } from "./shapes.ts";
 import { nudgeUnderlayPlacement } from "./underlay.ts";
 
 /**
@@ -74,6 +74,55 @@ export function movePlanContents(input: {
             ),
           }
         : {}),
+    },
+  };
+}
+
+/**
+ * Set Scale with a snap resizes the plan about `pivot` by `k`; everything drawn on the plan goes with it
+ * (S3, Manchester: 22 Devices were left off their doors). Positions scale about the pivot; what is drawn
+ * to the plan's size (walls, zones, lines, rooms) scales too, while symbols, words and arrowheads keep
+ * their paper size and only move, as Devices do. Locked Layers stay put, as Move plan leaves them.
+ */
+export function scalePlanContents(input: { sheet: Sheet; devices: readonly Device[]; k: number; pivot: Point }): { sheet: Sheet; devices: Device[] } {
+  const { sheet, k, pivot } = input;
+  if (!(k > 0) || !Number.isFinite(k)) throw new Error("Scale the plan by a real amount");
+  const free = (layerId: string): boolean => !isLayerLocked(sheet.layerStates, layerId);
+  const at = (point: Point): Point => ({ xIn: pivot.xIn + (point.xIn - pivot.xIn) * k, yIn: pivot.yIn + (point.yIn - pivot.yIn) * k });
+  const devices = input.devices.map((device) => {
+    const place = device.placement;
+    if (place.kind !== "placed" || place.sheetId !== sheet.id || !free(device.layerId)) return device;
+    const moved = at(place);
+    return { ...device, placement: { ...place, xIn: moved.xIn, yIn: moved.yIn }, ...(device.movedFrom ? { movedFrom: { ...device.movedFrom, ...at(device.movedFrom) } } : {}) };
+  });
+  const shape = (item: Shape): Shape => {
+    const geom = item.geom;
+    if (geom.kind === "text" || geom.kind === "symbol" || geom.kind === "image") {
+      const box = geomBox(geom);
+      const middle = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+      const to = at(middle);
+      return translateShape(item, to.xIn - middle.xIn, to.yIn - middle.yIn);
+    }
+    if (geom.kind === "callout") {
+      // The words keep their size; the whole callout slides so its tip stays on the same spot of the plan.
+      const to = at(geom.tip);
+      return translateShape(item, to.xIn - geom.tip.xIn, to.yIn - geom.tip.yIn);
+    }
+    const scaled = scaleShapeAbout(item, k, pivot);
+    return geom.kind === "arrow" && scaled.geom.kind === "arrow" ? { ...scaled, geom: { ...scaled.geom, heads: geom.heads } } : scaled;
+  };
+  const enlarged = sheet.enlargedPlans?.map((view) => {
+    const center = at({ xIn: view.centerXIn, yIn: view.centerYIn });
+    return { ...view, centerXIn: center.xIn, centerYIn: center.yIn };
+  });
+  return {
+    devices,
+    sheet: {
+      ...sheet,
+      shapes: sheet.shapes.map((item) => (free(item.layerId) ? shape(item) : item)),
+      markers: sheet.markers.map((marker) => (free(marker.layerId) ? { ...marker, ...at(marker) } : marker)),
+      ...(sheet.pathways ? { pathways: sheet.pathways.map((run) => (free(run.layerId) ? { ...run, points: run.points.map(at) } : run)) } : {}),
+      ...(enlarged ? { enlargedPlans: enlarged } : {}),
     },
   };
 }

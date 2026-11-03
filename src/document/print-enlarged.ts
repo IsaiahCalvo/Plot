@@ -3,6 +3,7 @@ import type { EnlargedPlan } from "./enlarged-plans.ts";
 import { isLayerHidden, setLayerStateOn } from "./layers.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
+import { SHAPE_TEXT_PT } from "./print-text.ts";
 import { clipToViewport, roundedBoxPath } from "./print-shapes.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { primsColumn, sheetCalloutPrims, titleBubblePrims, titleBubbleSpot } from "./view-callout.ts";
@@ -138,6 +139,28 @@ export function drawKeyView(page: PdfPageBuilder, sheet: Sheet, vp: PlotViewport
 }
 
 /**
+ * Words on the plan (room names, a closet's label) at their paper size inside a view, as Devices and lines
+ * already are: through the view's zoom a closet label printed k times its size and "Snack Shop IDF" filled
+ * and clipped the frame (Englewood Parks 20). Each word box shrinks by k about its middle, so it lands on
+ * the same spot and prints at its own size. A picture for this page only, never written back.
+ */
+export function wordsAtPaperSize(sheet: Sheet, k: number): Sheet {
+  if (!(k > 0) || Math.abs(k - 1) < 1e-9) return sheet;
+  return {
+    ...sheet,
+    shapes: sheet.shapes.map((shape) => {
+      const geom = shape.geom;
+      if (geom.kind !== "text") return shape;
+      const cx = geom.origin.xIn + geom.widthIn / 2;
+      const cy = geom.origin.yIn + geom.heightIn / 2;
+      const widthIn = geom.widthIn / k;
+      const heightIn = geom.heightIn / k;
+      return { ...shape, geom: { ...geom, sizePt: (geom.sizePt ?? SHAPE_TEXT_PT) / k, widthIn, heightIn, origin: { xIn: cx - widthIn / 2, yIn: cy - heightIn / 2 } } };
+    }),
+  };
+}
+
+/**
  * Every added view on the Sheet, over the main plan: a white frame, the plan
  * inside it at the view's scale and turn (the same plan code the main view
  * prints with), its Devices at paper size, the border, then its title and
@@ -158,6 +181,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     const seen = sheetSeenBy(sheet, vp);
     page.save();
     framePath(page, vp, "W n");
+    const words = wordsAtPaperSize(seen, vp.k);
     page.fillRgb("#ffffff").rectIn(frame.x, frame.y, frame.w, frame.h, "f");
     if (drawPlan) {
       page.save();
@@ -166,7 +190,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
       const was = page.strokeScale;
       page.strokeScale = was * vp.k;
       try {
-        drawPlan(page, seen);
+        drawPlan(page, words);
       } finally {
         page.strokeScale = was;
       }

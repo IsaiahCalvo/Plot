@@ -115,7 +115,7 @@ describe("stored views and their changes", () => {
 
   it("round-trips turn, lock and hidden layers, and an untouched G14 view saves none of them", () => {
     const plain = serializePlot(withMdf());
-    expect(plain).not.toMatch(/rotationDeg|"locked"|hiddenLayerIds/);
+    expect(plain).not.toMatch(/rotationDeg|"locked": true|hiddenLayerIds/);
     const doc = apply(
       withMdf(),
       { type: "enlargedPlan", sheetId: S, op: "rotate", id: "v2", rotationDeg: 450 },

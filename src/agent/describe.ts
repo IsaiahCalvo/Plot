@@ -50,7 +50,7 @@ export function sheetList(document: PlotDocument) {
       devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
       shapes: sheet.shapes.length,
       underlay: sheet.viewport.underlay ? true : false,
-      ...(sheet.viewport.underlay ? { plan: planView(sheet) } : {}),
+      ...(sheet.viewport.underlay ? { plan: planView(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") } : {}),
       // Device and Shape points are Viewport inches; this is the clear area inside the frame.
       viewport: { x: round(frame.x), y: round(frame.y), w: round(frame.w), h: round(frame.h) },
     };
@@ -67,7 +67,7 @@ function shownBox(underlay: Underlay) {
   return { x: round(s.xIn), y: round(s.yIn), w: round(s.widthIn), h: round(s.heightIn) };
 }
 
-export function planView(sheet: Sheet) {
+export function planView(sheet: Sheet, paper: "half" | "arch-d" = "half") {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return null;
   const { placement, source } = underlay;
@@ -78,11 +78,31 @@ export function planView(sheet: Sheet) {
     pages: source.pageCount,
     box: { x: round(placement.xIn), y: round(placement.yIn), w: round(placement.widthIn), h: round(placement.heightIn) },
     pointIn: Math.round((placement.widthIn / source.width) * 1e6) / 1e6,
-    drawingScale: drawingScaleForSheet(sheet),
+    drawingScale: drawingScaleForSheet(sheet, paper),
     ...(scale ? { feetPerInch: round(1 / scale.paperInPerWorldIn / 12) } : {}),
     // Crop plan: the part of the page that shows (page points from its top left) and where it sits on the Sheet.
     ...(underlay.clip ? { crop: { ...underlay.clip }, shown: shownBox(underlay) } : {}),
   };
+}
+
+/**
+ * Words when the plan's shown part runs past the Viewport's frame, or null: a snap to 1/4" on 11x17 made
+ * Noor-Ul-Iman's plan 51 in wide, off the sheet, and nothing said so (S12 item 7, S3).
+ */
+export function planPastViewport(sheet: Sheet): string | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) return null;
+  const shown = shownPlacement(underlay);
+  const frame = frameOf(sheet);
+  const tol = 0.05;
+  const past = shown.xIn < frame.x - tol || shown.yIn < frame.y - tol || shown.xIn + shown.widthIn > frame.x + frame.w + tol || shown.yIn + shown.heightIn > frame.y + frame.h + tol;
+  if (!past) return null;
+  const fits = shown.widthIn <= frame.w + tol && shown.heightIn <= frame.h + tol;
+  const size = `${round(shown.widthIn)} x ${round(shown.heightIn)} in`;
+  const view = `${round(frame.w)} x ${round(frame.h)} in`;
+  return fits
+    ? `The plan (${size}) runs past the Viewport (${view}). Move it inside with plot sheet plan --at, or Move plan.`
+    : `The plan is ${size} at this scale and the Viewport is ${view}, so part of it prints off the sheet. Pick a smaller scale, or crop the plan (sheet plan --crop).`;
 }
 
 export function blockList(document: PlotDocument) {

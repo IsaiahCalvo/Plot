@@ -1,6 +1,6 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { applyAction, type PlotDocument } from "../document/model.ts";
-import { chooseNotesCorner, markBusy, type Occupancy } from "../document/notes-spot.ts";
+import { chooseNotesCorner, markBusy, markHard, type Occupancy } from "../document/notes-spot.ts";
 import { shapePaintBox } from "../document/frame-hold.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
@@ -116,7 +116,7 @@ export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): P
     const box = shapePaintBox(shape);
     markBusy(grid, { ...box, xIn: view.x + box.xIn, yIn: view.y + box.yIn });
   }
-  for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
+  for (const { box, amount, hard } of viewObstacles(document, { ...sheet, notes: null })) if (hard) markHard(grid, box); else if (amount >= 1) markBusy(grid, box, amount);
   const { box, crowded } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
   // No clear paper: the list stays where it stands, as the desk leaves it (sheet/notes-settle.ts).
   if (crowded) return undefined;

@@ -38,7 +38,7 @@ import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
-import { movePlanContents } from "./move-plan.ts";
+import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
@@ -133,6 +133,7 @@ import {
   parseSheetLayerStates,
   requireLayer,
   setLayerStateOn,
+  LAYER_VIEW_CONES,
   type Layer,
   type SheetLayerState,
 } from "./layers.ts";
@@ -1156,11 +1157,22 @@ function calibrateDrawingScaleOn(input: {
   }
 
   const appliesHere = calibrated.pages.includes(current.viewport.underlay.source.page);
+  // A snap resizes the plan; every Device, run, Marker and Shape on it goes with it (S3).
+  const k = calibrated.underlay.placement.widthIn / current.viewport.underlay.placement.widthIn;
+  const snapped =
+    input.calibration.snapTo !== undefined && Number.isFinite(k) && Math.abs(k - 1) > 1e-9
+      ? scalePlanContents({
+          sheet: current,
+          devices: input.document.devices,
+          k,
+          pivot: { xIn: (input.calibration.a.xIn + input.calibration.b.xIn) / 2, yIn: (input.calibration.a.yIn + input.calibration.b.yIn) / 2 },
+        })
+      : { sheet: current, devices: null };
   let next = updateSheet(
-    input.document,
+    snapped.devices ? withDevices(input.document, snapped.devices, input.now) : input.document,
     input.sheetId,
     {
-      ...current,
+      ...snapped.sheet,
       viewport: {
         drawingScale: appliesHere ? calibrated.label : current.viewport.drawingScale,
         underlay: calibrated.underlay,
@@ -1888,7 +1900,43 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   if (input.action.type === "moveSheet" || input.action.type === "renumberSheets") return kept;
   const paged = issuesFollowPages(input.document, kept);
   // Ends glued to a box the anchors just carried follow it (Visio: a glued connector stays on its shape).
-  return reglueLines(paged, followAnchors(input.document, paged), true);
+  return conesWithFirstCamera(input.document, reglueLines(paged, followAnchors(input.document, paged), true));
+}
+
+/**
+ * The first camera put on a plan Sheet turns its View cones Layer on (Noor-Ul-Iman 7: the Layer
+ * starts hidden, so a camera job issued with no cones though its notes and the survey show them).
+ * Only the first: a Sheet that already had cameras, or one he set the Layer on, keeps what it shows,
+ * so no old drawing changes, and hiding the Layer stays his call.
+ */
+function conesWithFirstCamera(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices) return after;
+  const cameraBlocks = new Set(after.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+  if (cameraBlocks.size === 0) return after;
+  const camerasOn = (document: PlotDocument): Map<string, number> => {
+    const counts = new Map<string, number>();
+    for (const device of document.devices) {
+      if (device.placement.kind === "placed" && cameraBlocks.has(device.blockId)) counts.set(device.placement.sheetId, (counts.get(device.placement.sheetId) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const was = camerasOn(before);
+  const now = camerasOn(after);
+  let next = after;
+  for (const [sheetId, count] of now) {
+    if (count === 0 || (was.get(sheetId) ?? 0) > 0) continue;
+    const sheet = findSheet(next, sheetId);
+    if (!sheet || sheet.kind !== "plan" || sheet.layerStates?.some((state) => state.layerId === LAYER_VIEW_CONES)) continue;
+    next = updateSheetQuiet(next, sheetId, { ...sheet, layerStates: setLayerStateOn(sheet.layerStates, LAYER_VIEW_CONES, { hidden: false }) });
+  }
+  return next;
+}
+
+function updateSheetQuiet(document: PlotDocument, sheetId: string, next: Sheet): PlotDocument {
+  return {
+    ...document,
+    sections: document.sections.map((section) => (section.sheets.some((sheet) => sheet.id === sheetId) ? { ...section, sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)) } : section)),
+  };
 }
 
 /**

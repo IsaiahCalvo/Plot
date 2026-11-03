@@ -51,7 +51,7 @@ import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
-import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
+import { calibrate, calibratePaper, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
 import { bindWallGestures } from "./wall-gestures.ts";
@@ -2162,6 +2162,7 @@ export function bindDesk(input: {
   // Isaiah does not want the pointer's position shown (2026-10-02).
   // Inside an added view it names that view's scale.
   statusFacts.set({ ...statusFacts.get(), scaleLabel: deskScaleLabel(sheet, input.document?.printPaper, input.focus === "viewport") });
+  calibratePaper.paper = input.document?.printPaper === "ansiB" ? "half" : "arch-d";
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {

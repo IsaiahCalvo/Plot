@@ -14,7 +14,8 @@ type Paper = { readonly printPaper?: "ansiB" };
 
 /** Printed points per canvas point on the set's paper. */
 export function tagPrintFactor(document: Paper): number {
-  return document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1;
+  // Arch D prints twice 11x17 (S27).
+  return document.printPaper === "ansiB" ? CANVAS_TO_11X17 : CANVAS_TO_11X17 * 2;
 }
 
 /** The paper's name, as the Project panel says it. */

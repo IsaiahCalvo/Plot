@@ -51,8 +51,10 @@ describe("Don't print (AutoCAD's No Plot)", () => {
     expect(await pdfText(off)).not.toContain('(4.00") Tj');
     expect(printsLayer(sheetOf(off), off.layers, LAYER_DIMENSIONS)).toBe(false);
     expect(printsLayer(sheetOf(off), off.layers, LAYER_SHAPES)).toBe(true);
-    // View cones start hidden: they print only when shown.
-    expect(printsLayer(sheetOf(off), off.layers, LAYER_VIEW_CONES)).toBe(false);
+    // View cones come on with the Sheet's first camera (Noor-Ul-Iman 7); hidden, they do not print.
+    expect(printsLayer(sheetOf(off), off.layers, LAYER_VIEW_CONES)).toBe(true);
+    const hidden = applyAction({ document: off, action: { type: "setSheetLayerHidden", sheetId: S, layerId: LAYER_VIEW_CONES, hidden: true } });
+    expect(printsLayer(sheetOf(hidden), hidden.layers, LAYER_VIEW_CONES)).toBe(false);
   });
 
   it("leaves its Devices out of an added view's print too", () => {

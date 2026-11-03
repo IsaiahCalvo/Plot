@@ -1030,7 +1030,7 @@ export function renderTextLayerHtml(input: {
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

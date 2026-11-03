@@ -616,3 +616,8 @@
   height: 0;
   margin: -1.3px 0 0 -1.3px;
 }
+
+/* Words on the plan keep their paper size in a view, as the PDF prints them (Englewood Parks 20). */
+.enlarged-plan-world [data-plan-words] {
+  scale: calc(1 / var(--view-k, 1));
+}

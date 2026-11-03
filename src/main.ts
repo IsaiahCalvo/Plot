@@ -3118,7 +3118,7 @@ async function placeUnderlay(file: File): Promise<void> {
   try {
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined);
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d");
     if (!source || !state.document || !state.selectedSheetId) {
       setStatus("Kept the floor plan as it was");
       render();

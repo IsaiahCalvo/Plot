@@ -35,6 +35,20 @@ export const EDC_N16 = onP3Wall({ ...N16_BASE, parts: N16_ONE.parts }, ["MK2", "
 });
 
 /**
+ * N18: CD63-E on ACC-MNT-LBRAC-1, as N16 hangs the CD43-E (Noor-Ul-Iman gap 1). The CD63-E is the CD43-E's
+ * housing with the 4K sensor: the same Ø 6.10 x 4.39 in outline with its plate (both datasheets), so it hangs
+ * on the L-bracket's arm the same way, without its plate. EDC bought LBRAC-1 for the CD63-E on Maria Varisco
+ * (calc, 2026). One mount: the key reads 1 camera, 2 bracket, 3 junction box.
+ */
+const N18_BASE = withArt(swapDevices(RC_P3, "N18", "Verkada CD63-E Outdoor Dome – L-Bracket", { CAM: "CD63-E", MK2: "ACC-MNT-LBRAC-1" }), "CAM", "vkCD63Ebare");
+const N18_ONE = p3OneMount(N18_BASE, [0.06, -0.3]);
+export const EDC_N18 = onP3Wall({ ...N18_BASE, parts: N18_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.31, -0.6] }, N18_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
+  sceneDrop: [54, 55, 59, ...N18_ONE.sceneDrop],
+  sceneCopy: N18_ONE.sceneCopy,
+  notes: note(RC_P3, "Mount the camera on the L-bracket without its mount plate."),
+});
+
+/**
  * R7: CY53-E on ACC-MNT-YJBOX-1, Verkada's own wall junction box for it: the
  * box on the wall with its long side level, the camera's base on the box's
  * face 1.8 in off the wall, its lenses facing out (catalog p.22; YJBOX-1
@@ -84,5 +98,15 @@ export const EDC_R9 = onP3Wall(R9_BASE, ["MK2", "MK1", "CAM"], [
   { items: [57, 58], by: [0.1575, -0.33] },
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: note(R9_BASE, "The camera needs an 802.3bt (PoE++) switch port: 51 W in extended temperature.") });
 
+/**
+ * The home run's words. P3 came from Rock Center, whose outdoor cameras landed on a Ditek surge protector in
+ * the IT room; EDC's Verkada jobs buy none (no Ditek on any ClickUp calc, Davion's plant BOM included), so
+ * the words named a part no wall layout or Bill of Materials has (Noor-Ul-Iman gap 10).
+ */
+const toSwitch = (spec: TypicalSpec): TypicalSpec => ({
+  ...spec,
+  cables: spec.cables.map((cable) => (cable.home && /ditek/i.test(cable.home) ? { ...cable, home: "To PoE Network Switch" } : cable)),
+});
+
 /** The mount Typicals, in library order. */
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_R7, EDC_R8, EDC_R9];
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9].map(toSwitch);
