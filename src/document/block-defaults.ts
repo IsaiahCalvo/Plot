@@ -38,6 +38,9 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   // Paging (2026-10-02): a Nyquist C4000 head end on the existing 70 V wire is EDC's default.
   "block-pa": "lib-av-v17",
   "block-spk": "lib-av-v11",
+  // Horns and PoE IP speakers (ClickUp rebuilds, 2026-11-03): the SPT15A horn and the Algo 8180.
+  "block-hrn": "lib-av-v3",
+  "block-ips": "lib-av-v21",
   // An amplifier on its own (2026-10-03): the NQ-A4060-G2 in a wall cabinet.
   "block-amp": "lib-av-v18",
   // Clocks (2026-10-02): Sapling wireless by default.

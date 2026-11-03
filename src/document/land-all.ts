@@ -145,7 +145,15 @@ const PAGING_SWITCH_PORTS = 16;
 export function pagingHeadFor(host: LandHost, device: Device): Device | null {
   if (!host.typicals || !isAmplifier(host, device)) return null;
   const typicals = host.typicals;
-  return host.devices.find((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17") ?? null;
+  const head = host.devices.find((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17") ?? null;
+  // An amplifier out in an IDF patches to that closet's own switch, not to a port across the building on the head
+  // end's (Watchung gap 5: ten IDF amplifiers piled onto PA-1-01, each "Wrong closet").
+  if (head) {
+    const mine = homeClosetOf(host, device)?.closet.id;
+    const theirs = homeClosetOf(host, head)?.closet.id;
+    if (mine && theirs && mine !== theirs) return null;
+  }
+  return head;
 }
 
 /** Free ports on the head end's switch for `count` amplifiers, from Port 7. */

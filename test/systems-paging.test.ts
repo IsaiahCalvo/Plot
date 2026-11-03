@@ -29,9 +29,9 @@ const set = (doc: PlotDocument, tag: string, field: string, value: string): Plot
   applyAction({ document: doc, action: { type: "editScheduleField", deviceId: doc.devices.find((d) => d.name === tag)!.id, field: field as never, value } });
 const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices.filter((d) => d.name.startsWith(prefix)).reduce((acc, d) => set(acc, d.name, "zone", zone), doc);
 
-describe("paging typicals V11 to V18", () => {
+describe("paging typicals V11 to V21", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21"]));
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
     expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
     const t = generateTypical(spec);
@@ -103,5 +103,51 @@ describe("paging zones and checks", () => {
     const found = poeChecks(doc);
     expect(found.map((f) => f.level)).toEqual(["fail"]);
     expect(found[0]!.text).toMatch(/Switch SW-1 feeds 123\.2 W of PoE/);
+  });
+});
+
+describe("the paging riser draws the job's own head end (Specialty Steel, S13)", () => {
+  it("an Algo 8301 into a TPU600-G2 in one Typical: that is the head end, no Nyquist, no switch, SIP to the phones", () => {
+    let doc = job([["block-amp", 1], ["block-spk", 2]]);
+    doc = zoneAll(doc, "SPK", "1");
+    doc = set(doc, "AMP-1-01", "zone", "1");
+    const amp = doc.devices.find((d) => d.name === "AMP-1-01")!;
+    const typicalId = (amp.typical as { typicalId: string }).typicalId;
+    const part = (id: string, kind: string, productId: string) => ({ id, kind, label: productId, productId, size: { w: 17, h: 3.5, d: 13 }, mount: { heightIn: 54, ref: "floor" }, slot: "backboard", face: "both", terminals: [] });
+    doc = {
+      ...doc,
+      typicals: doc.typicals.map((t) => (t.id === typicalId ? { ...t, wiring: { ...t.wiring!, parts: [part("ALG", "pagingInterface", "Algo 8301"), part("AMP", "amplifier", "Bogen TPU600-G2"), part("RACK", "mountKit", "19 in wall-mount equipment rack")] } } : t)) as never,
+    };
+    const riser = pagingRiser(doc);
+    const text = riser.boxes.map((b) => b.text).join("\n");
+    expect(riser.boxes.find((b) => b.id === "head")!.text).toBe("AMP-1-01: Algo 8301, Bogen TPU600-G2 (19 in wall-mount equipment rack)");
+    expect(text).not.toMatch(/Nyquist|TL-SG1016PE|All Call|HT813/);
+    expect(riser.boxes.find((b) => b.id === "phone")!.text).toBe("Phone system (by others): SIP page extension");
+    expect(riser.links.find((l) => l.from.startsWith("z-"))!.to).toBe("head");
+  });
+});
+
+describe("an existing PA head end feeds the zones its Zone field lists (Hazlet 1)", () => {
+  it("no 'Feed Zone' warning, no stand-in amplifier, nothing made up for it", async () => {
+    let doc = job([["block-pa", 1], ["block-spk", 2]]);
+    doc = zoneAll(doc, "SPK", "BS");
+    doc = set(doc, "PA-1-01", "zone", "BS");
+    const pa = doc.devices.find((d) => d.name === "PA-1-01")!;
+    doc = { ...doc, devices: doc.devices.map((d) => (d.id === pa.id ? { ...d, status: "existing", typical: null } : d)) as never };
+    const [z] = pagingZones(doc);
+    expect(z!.amp!.device.name).toBe("PA-1-01");
+    expect(pagingChecks(doc).filter((f) => /Feed Zone/.test(f.text))).toEqual([]);
+    const amps = setScheduleOf(doc as never, "amps").groups[0]!.rows[0]!.cells;
+    expect(amps[0]).toBe("PA-1-01 (Existing)");
+  });
+});
+
+describe("a paging-only job's riser title (Watchung 4, Hazlet 4)", () => {
+  it("reads Paging Riser; a security job keeps Security Systems Riser", async () => {
+    const { riserKindTitle } = await import("../src/document/riser/riser-pages.ts");
+    const g = (system: string) => ({ system }) as never;
+    expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("paging")] })).toBe("Paging Riser");
+    expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
+    expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Security Systems Riser");
   });
 });

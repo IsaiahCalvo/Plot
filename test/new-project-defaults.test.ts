@@ -51,6 +51,8 @@ describe("a new Project", () => {
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
       LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6", ATS: "lib-lens-x8",
       PA: "lib-av-v17", SPK: "lib-av-v11",
+      // Horns and PoE IP speakers (ClickUp rebuilds, 2026-11-03).
+      HRN: "lib-av-v3", IPS: "lib-av-v21",
       // An amplifier on its own (2026-10-03).
       AMP: "lib-av-v18",
       "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", CWD: "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",

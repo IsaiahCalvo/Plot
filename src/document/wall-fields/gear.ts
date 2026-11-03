@@ -115,6 +115,16 @@ function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]):
   return `NVR-${Math.max(1, needs.findIndex((c) => c.key === closet.key) + 1)}`;
 }
 
+/** A data line to the owner's network: its Patching's switch says so ("School network (by others)"), or none is typed and its Typical sends it there ("(By Others)"). */
+function othersNetwork(host: WallFieldHost, device: Device, code: string): boolean {
+  const typed = device.patch.switch.trim();
+  if (typed) return /\bby others\b|\bowner\b|\bschool network\b/i.test(typed);
+  // Only a school system's head end reads its Typical's words: a camera's "To PoE Switch (By Others)" is the
+  // library's wording, and its closet's own setting says who furnishes that switch.
+  if (!systemHead(host as unknown as HomeHost, device)) return false;
+  return typicalOf(host, device)?.wiring?.cables.some((cable) => cable.code.toUpperCase() === code.toUpperCase() && /\(by others\)/i.test(cable.home ?? "") && /network|switch/i.test(cable.home ?? "")) ?? false;
+}
+
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
 /**
@@ -150,6 +160,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       if (head !== "amp") runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
+      } else if (CAT6.test(run.code) && othersNetwork(host, device, run.code)) {
+        // A head end's uplink the Typical sends to the owner's switch (V17: "To School Network Switch (By Others)")
+        // lands on no EDC port: a paging-only closet gets no rack, switch, patch panel or UPS for it (Fort Lee gap 5).
+        continue;
       } else if (CAT6.test(run.code)) {
         // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
         if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) cat6.push(device);

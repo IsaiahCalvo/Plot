@@ -3,6 +3,8 @@ import { deviceField, type Device } from "../device.ts";
 import { isFuture, isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
+import { productNamedIn, systemProduct } from "../systems/products.ts";
+import { pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -196,6 +198,15 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined):
   return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
 }
 
+/**
+ * The lead part bought as a typed model: a model Plot knows takes its own maker and words, so an NQ-GA40P3 typed on
+ * a V18 AMP no longer reads "Nyquist Amplifier, 2 x 120 W at 70 V" (Kent Place gap 7). Any other keeps the row's words.
+ */
+function typedPart(part: Typical["parts"][number], model: string): Typical["parts"][number] {
+  const known = productNamedIn(model);
+  return known ? { ...part, partNumber: model, maker: known.maker, description: known.description } : { ...part, partNumber: model };
+}
+
 /** The Devices by the model they buy: "" for the row's own part number, else each typed model. */
 function byTypedModel(devices: readonly Device[], row: Typical["parts"][number]): [string, Device[]][] {
   const groups = new Map<string, Device[]>();
@@ -255,7 +266,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const lock = lockPart(typical);
     const rows = typical.parts.flatMap((part) =>
       part === lead
-        ? byTypedModel(allUsers, part).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const)
+        ? byTypedModel(allUsers, part).map(([model, users]) => [model ? typedPart(part, model) : part, users] as const)
         : part === lock
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : [[part, allUsers] as const],
@@ -282,6 +293,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
   if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
+  // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
+  // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
+  const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);
+  if (controller && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
+    const zones = pagingZones(host as never).length;
+    const bundle = systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");
+    parts.set("bogen\u0000c4000", { ...controller, part: bundle.model, description: `${bundle.description} (${zones} zone${zones === 1 ? "" : "s"} on the job)`, codes: new Set(controller.codes), ids: new Set(controller.ids), systems: new Set(controller.systems), pole: false });
+  }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({

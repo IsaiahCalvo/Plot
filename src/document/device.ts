@@ -512,7 +512,7 @@ export function defaultStencil(): Stencil {
       // Data outlets land on a patch panel, not a switch port, so they are not IP Devices.
       defaultCategory({ id: "data", name: "Data outlets", ip: false, seriesIds: ["series-do"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
-      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-amp", "series-pa"] }),
+      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-hrn", "series-ips", "series-amp", "series-pa"] }),
       // LENS lockdown, EDC's tags (docs/reference/lens-design.md 0.10). LENS IP is the default head end;
       // its PoE lockdown buttons and the head end are IP Devices (Patching rows), the wired parts are not.
       defaultCategory({ id: "lens-ip", name: "LENS IP", ip: true, seriesIds: ["series-ldb", "series-lens"] }),
@@ -543,6 +543,8 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-do", "DO"),
       defaultSeries("series-fn", "FN"),
       defaultSeries("series-spk", "SPK"),
+      defaultSeries("series-hrn", "HRN"),
+      defaultSeries("series-ips", "IPS"),
       defaultSeries("series-amp", "AMP"),
       defaultSeries("series-pa", "PA"),
       defaultSeries("series-ldb", "LDB"),
@@ -601,6 +603,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-table", name: "Table", categoryId: "furniture", seriesId: "series-fn", figure: "table" }),
       defaultBlock({ id: "block-sofa", name: "Sofa", categoryId: "furniture", seriesId: "series-fn", figure: "sofa" }),
       defaultBlock({ id: "block-spk", name: "SPK", categoryId: "paging", seriesId: "series-spk", figure: "speaker" }),
+      defaultBlock({ id: "block-hrn", name: "HRN", categoryId: "paging", seriesId: "series-hrn", figure: "speaker" }),
+      defaultBlock({ id: "block-ips", name: "IPS", categoryId: "paging", seriesId: "series-ips", figure: "speaker" }),
       defaultBlock({ id: "block-amp", name: "AMP", categoryId: "paging", seriesId: "series-amp", figure: "equipment" }),
       defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
       defaultBlock({ id: "block-lens-ip", name: "LENS IP", categoryId: "lens-ip", seriesId: "series-lens", figure: "lensPanel" }),

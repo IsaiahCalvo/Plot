@@ -1,6 +1,6 @@
 import { AgentError } from "./session.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, legendSymbols, typicalIndex } from "../document/front-data.ts";
+import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, legendSymbolRows, legendSymbols, typicalIndex } from "../document/front-data.ts";
 import { nextIssueNumber } from "../document/front-actions.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, rfisOf, type FrontEdit } from "../document/front-matter.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
@@ -25,7 +25,7 @@ export function frontView(document: PlotDocument) {
     cover: coverFacts(document),
     fields: { jobNumber: front.jobNumber, submittalNumber: front.submittalNumber, basisLine: front.basisLine, status: front.status, customStatus: front.customStatus, combine: front.combineLegendAndList },
     legend: legendRows(document).map((row) => ({ block: row.plotName, code: row.code, placed: row.placed, hidden: row.hidden, ...(row.reworded ? { words: row.name } : {}), ...(row.order !== undefined ? { moved: true } : {}) })),
-    legendPrints: legendSymbols(document).map((row) => row.name),
+    legendPrints: legendSymbolRows(document as never).rows.map((row) => row.name),
     abbreviations: abbreviationsFor(document),
     ownAbbreviations: front.abbreviations,
     hiddenAbbreviations: front.abbreviationsHidden,

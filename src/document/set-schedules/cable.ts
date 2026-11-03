@@ -36,10 +36,13 @@ import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
-import { typicalCodeOf } from "../systems/host.ts";
+import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { planScaleOf } from "../pathways.ts";
+import { loopLinks, type LoopLink } from "./paging-loop.ts";
+import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
+import { speakerHead } from "../links/resolve.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -81,6 +84,11 @@ export type CableRun = {
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
   readonly byOthers?: true;
+  /**
+   * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
+   * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
+   */
+  readonly feed?: { readonly to: string; readonly closet: string };
 };
 
 /** What a row adds once its run and closet are known. */
@@ -105,11 +113,11 @@ export function bubbleCodes(host: SetScheduleHost, device: Device): { code: stri
 }
 
 /** The label rule's tail on the wiring's own label head, as the detail prints it (typical-gen-input.ts). */
-function labelOf(cable: WiringCable, rule: string): string {
+function labelOf(cable: WiringCable, rule: string, device?: Device): string {
   const label = cable.label ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
   if (!label || !tail) return label;
-  const head = label.split("-")[0] ?? "";
+  const head = (device ? speakerHead(device, label.split("-")[0]) : label.split("-")[0]) ?? "";
   // Schneider's camera drawings carry their own job's building number ("310-Fyy-Czz"):
   // a number is not a kind of cable, so the Typical's rule names it (C-01-14, not 310-01-14).
   if (!/[A-Za-z]/.test(head)) return rule.trim();
@@ -134,17 +142,37 @@ function onPagingHead(host: SetScheduleHost, device: Device, text: string): stri
 }
 
 /** Each host's paging zones, read once per layout pass. */
-const zoneCache = new WeakMap<readonly Device[], { sections: unknown; zones: Zone[] }>();
+const zoneCache = new WeakMap<readonly Device[], { sections: unknown; typicals: unknown; zones: Zone[] }>();
 
 /** "AMP-1-01, Ch 1": the amplifier channel feeding a 70 V speaker's zone; null for anything else. */
-function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+function zonesOf(host: SetScheduleHost): Zone[] {
   let hit = zoneCache.get(host.devices);
-  if (!hit || hit.sections !== host.sections) {
-    hit = { sections: host.sections, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
+  if (!hit || hit.sections !== host.sections || hit.typicals !== host.typicals) {
+    hit = { sections: host.sections, typicals: host.typicals, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
     zoneCache.set(host.devices, hit);
   }
-  const zone = hit.zones.find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
+  return hit.zones;
+}
+
+function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+  const zone = zonesOf(host).find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
+/**
+ * "Zone 3 Speakers (Type V11)" names the library's speaker Typical, which on a job may be another number or another
+ * Typical altogether (Fort Lee gap 4: V15 was the wall cabinet). Name the Typicals the zone's speakers really have
+ * ("(Type V1, V3)").
+ */
+function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): string {
+  if (!/\(Type [A-Z]{1,3}\d{1,3}\)/.test(words)) return words;
+  const zones = zonesOf(host);
+  const key = fed.trim().split(/\s+/)[0]!.toLowerCase();
+  const zone = zones.find((z) => z.number.toLowerCase() === key || z.key === fed.trim().toLowerCase());
+  const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => { const t = typicalOfDevice(host as never, x.device); return t ? typicalCode(t) : ""; }).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  // A zone with no speakers drawn yet keeps the library's words.
+  const list = codes.length > 1 ? `Types ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}` : `Type ${codes[0]}`;
+  return codes.length ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : words;
 }
 
 /** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */
@@ -182,7 +210,7 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   if (channel) {
     const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
     const fed = zones[Number(channel[1]) - 1];
-    if (fed) return words.replace(/^Zone \d+/i, `Zone ${fed}`);
+    if (fed) return zoneTypeWords(host, words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
   }
   // An amplifier home: the amplifier in the Device's closet, then the zone words.
   if (/amplifier/i.test(words)) {
@@ -193,7 +221,11 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   // (no Typical to name its home) goes to its closet's switch too (St Leos gap 2).
   if (/switch|poe/i.test(words) || (!words && blockOf(host, device)?.figure === "acp")) {
     const found = switchOf(host, device);
-    return found ? switchText(found) : words;
+    if (found) return switchText(found);
+    // An amplifier out in an IDF patches to that closet's switch, not to the head end's across the building
+    // (Watchung gap 5; land-all.ts pagingHeadFor).
+    const closet = /head end/i.test(words) && !pagingHeadFor(host as unknown as LandHost, device) ? homeClosetOf(host, device) : null;
+    return closet ? `Network Switch, ${closet.name}` : words;
   }
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
   const panel = panelFor(host, device);
@@ -338,7 +370,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     const where = whereOf(host, device, run);
     return parts.map((code): CableRun => {
       const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase());
-      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : whole;
+      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
         ...(atTheDevice(host, device, cable?.home) ?? inTheDoorBox(device, typical, cable) ?? where),
@@ -423,7 +455,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     ...(atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
     code: cable.code,
     composite,
-    tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : "",
+    tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
     to: boxAtTheDoor(typical, cable) || enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
@@ -468,7 +500,25 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
  * schedule each read them in one layout pass. Only EDC's work pulls cable: an
  * existing or demolished Device has none on the schedule (device-status.ts).
  */
-const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device)));
+const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
+  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
+  const links = loopLinks(host);
+  return links.size ? runs.map((run) => looped(host, run, links.get(run.deviceId))) : runs;
+});
+
+/**
+ * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
+ * amplifier (Specialty Steel gap 3): "To" names that Device, its length is the leg between them. A run he landed
+ * or measured himself stays his.
+ */
+function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | undefined): CableRun {
+  if (!link || !/^U1/.test(run.code) || run.part) return run;
+  const linked = run.runId ? linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId) : undefined;
+  if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
+  const where = deviceField(link.prev, "location").trim();
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: `Estimate: 70 V loop from ${link.prev.name}` } : {};
+  return { ...run, to: link.prev.name, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
+}
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
   return [...sharedRuns(host)];
