@@ -36,6 +36,7 @@ const PLURALS: Readonly<Record<string, string>> = {
   DPC: "Door Contacts",
   MS: "Motion Sensors",
   WH: "Wireless Hubs",
+  DB: "Panic Buttons",
 };
 
 /**

@@ -22,7 +22,7 @@ const COLUMNS: readonly SetColumn[] = [
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
-const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH" };
+const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB" };
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
@@ -31,6 +31,7 @@ export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
 function landsOn(p: IntrusionPoint): string {
   if (p.role === "bp") return "Network (WAN)";
   if (p.role === "wh") return "Network";
+  if (p.role === "db") return p.board ? `${p.board}, wireless${p.auto ? " (auto)" : ""}` : "No wireless hub";
   if (!p.board) return p.role === "ms" || p.role === "dpc" ? "No free zone" : "No panel";
   if (!p.input) return `${p.board}, no RS-485 chain free`;
   return `${p.board} ${p.input}${p.auto ? " (auto)" : ""}`;
@@ -60,6 +61,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const zones = points.filter((p) => p.role === "ms" || p.role === "dpc").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
   const bus = points.filter((p) => p.role === "be" || p.role === "kp" || p.role === "ss").sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
   const heads = points.filter((p) => p.role === "bp" || p.role === "wh");
+  const wireless = points.filter((p) => p.role === "db").sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }));
   // Two panels (two schools on one set): each panel's zones and RS-485 Devices under its own heading, as each is wired.
   const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
   const split = panels.length > 1;
@@ -71,6 +73,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     ]),
     // A point that found no panel stays on the schedule, never dropped.
     ...(split ? [{ heading: "No Panel", rows: [...zones, ...bus].filter((p) => !panels.includes(p.panel)).map(row) }] : []),
+    { heading: "Wireless Devices (Panic Buttons)", rows: wireless.map(row) },
     { heading: "Alarm Panels", rows: heads.map(row) },
   ].filter((g) => g.rows.length > 0);
   return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };

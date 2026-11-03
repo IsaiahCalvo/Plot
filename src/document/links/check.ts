@@ -18,7 +18,8 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   door: ["door", "intercom"],
   contact: ["door"],
   motion: ["door", "misc"],
-  button: ["door", "misc", "av"],
+  // A wireless panic button is an alarm detail (Type I8, Verkada BR33; Cape May gap 8).
+  button: ["door", "misc", "av", "alarm"],
   acp: ["door", "misc"],
   intercom: ["intercom", "door"],
   switch: ["network", "misc"],

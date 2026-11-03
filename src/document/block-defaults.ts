@@ -48,13 +48,15 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-mc": "lib-clock-z1",
   "block-rpt": "lib-clock-z6",
   "block-cl": "lib-clock-z7",
-  // Verkada intrusion alarm (Davion, 2026-11-02). The wireless hub (WH) has no Typical yet.
+  // Verkada intrusion alarm (Davion, 2026-11-02); the wireless hub and panic button (Cape May, 2026-11-03).
   "block-bp": "lib-alarm-i1",
   "block-be": "lib-alarm-i2",
   "block-kp": "lib-alarm-i3",
   "block-ms": "lib-alarm-i4",
   "block-ss": "lib-alarm-i5",
   "block-dpc": "lib-alarm-i6",
+  "block-wh": "lib-alarm-i7",
+  "block-db": "lib-alarm-i8",
 };
 
 let builtin: TypicalsLibrary | null = null;

@@ -139,3 +139,30 @@ export const RECEPTACLE: PartSpec = {
   id: "REC", kind: "other", label: "Duplex Receptacle", keyText: "Duplex Receptacle, 120 VAC, Unswitched, Dedicated Circuit", productId: "Duplex receptacle", byOthers: true,
   size: { w: 2.75, h: 4.5, d: 0.5 }, mount: { heightIn: 18, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
 };
+
+/**
+ * WH52 wireless hub: 6.1 in round, 2.6 in deep, 2 lb; PoE 802.3af, 14 W at most (4.4 W standby), a
+ * rechargeable battery for up to 12 hours; pairs with up to 160 Verkada wireless sensors; wall or
+ * ceiling on its mount plate (B&H WH52-HW listing; Verkada wireless alarms help page).
+ */
+export const WH52: PartSpec = {
+  id: "WH", kind: "other", label: "Wireless Hub", nameLines: ["Wireless Alarm Hub", "(Verkada WH52-HW)"],
+  keyText: "Verkada, Wireless Alarm Hub, PoE (802.3af), WH52-HW", productId: "Verkada WH52",
+  size: { w: 6.1, h: 6.1, d: 2.6 }, mount: { heightIn: 96, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  terminals: [{ name: "ETHERNET", text: "RJ45 (PoE)", jack: "rj45", role: "data" }],
+  within: "BOX",
+};
+
+/**
+ * BR33 wireless panic button: 81 x 36 x 24 mm (3.19 x 1.42 x 0.94 in), 49 g, one CR123A battery for up
+ * to 5 years, 300 ft line of sight to its hub; on its mount plate with a T10 security screw, or VHB
+ * tape, above, beside or below a surface (BR33 install guide pp. 3, 5-6; Verkada wireless alarms help page).
+ */
+export const BR33: PartSpec = {
+  id: "DB", kind: "pushButton", label: "Wireless Panic Button", nameLines: ["Wireless Panic Button", "(Verkada BR33-HW)"],
+  keyText: "Verkada, Wireless Panic Button, Battery (CR123A), BR33-HW", productId: "Verkada BR33",
+  // Its own mount plate is the box: no back box and no wires (install guide p. 5).
+  mountRole: "box",
+  size: { w: 3.19, h: 1.42, d: 0.94 }, mount: { heightIn: 27, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
+  terminals: [],
+};

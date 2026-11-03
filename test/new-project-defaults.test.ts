@@ -53,7 +53,7 @@ describe("a new Project", () => {
       AMP: "lib-av-v18",
       "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", CWD: "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",
       // The Verkada intrusion alarm (Davion, 2026-11-02).
-      BP: "lib-alarm-i1", BE: "lib-alarm-i2", KP: "lib-alarm-i3", MS: "lib-alarm-i4", SS: "lib-alarm-i5", DPC: "lib-alarm-i6",
+      BP: "lib-alarm-i1", BE: "lib-alarm-i2", KP: "lib-alarm-i3", MS: "lib-alarm-i4", SS: "lib-alarm-i5", DPC: "lib-alarm-i6", WH: "lib-alarm-i7", DB: "lib-alarm-i8",
       // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
       "i-PRO WV-S15500-V3LN": "lib-camera-ip-q2", "i-PRO WV-S22500-F3L": "lib-camera-ip-n17", "i-PRO WV-S22500-V3L": "lib-camera-ip-n8",
       "i-PRO WV-S25500-V3LN": "lib-camera-ip-n9", "i-PRO WV-S35402-F2L": "lib-camera-ip-n10", "i-PRO WV-S4176A": "lib-camera-ip-p3",

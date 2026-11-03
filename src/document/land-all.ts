@@ -234,7 +234,8 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
   const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
   for (const run of fresh) {
     const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
-    if (!device || !["camera", "wap"].includes(figureOf(after, device))) continue;
+    // An alarm wireless hub (WH52, Type I7) is a PoE device on the closet switch, as a camera or access point is.
+    if (!device || !["camera", "wap", "hub"].includes(figureOf(after, device))) continue;
     const closet = homeClosetOf(after, device)?.closet;
     if (!closet) continue;
     const group = byCloset.get(closet.id) ?? { closet, runs: [] };

@@ -14,6 +14,8 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I4: "Wired Motion Sensor on an Alarm Zone (Verkada BR11)",
   I5: "Siren Strobe on RS-485 (Verkada BZ32)",
   I6: "Door Position Contact on an Alarm Zone (GRI 4460A)",
+  I7: "Wireless Alarm Hub on PoE (Verkada WH52)",
+  I8: "Wireless Panic Button, Battery (Verkada BR33)",
 };
 
 /**
