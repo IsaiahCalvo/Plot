@@ -2,6 +2,7 @@ import { parseSymbolKey, type SymbolKey, type SymbolStyle } from "../document/pl
 import { edcArt } from "./figures-edc.ts";
 import { LINE_INK, LINE_OPEN, lineArt } from "./figures-line.ts";
 import { LENS_FIGURES } from "./figures-lens.ts";
+import { letters } from "./figures-kit.ts";
 
 /**
  * A plan symbol as SVG in a 24-unit box. `key` is a Block figure ("camera")
@@ -18,7 +19,7 @@ const cache = new Map<string, string>();
 export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc"): string {
   const hit = cache.get(`${style}|${key}`);
   if (hit !== undefined) return hit;
-  const { id, exterior, model } = parseSymbolKey(key);
+  const { id, exterior, model, marks } = parseSymbolKey(key);
   const shared: string | undefined = HEAD_END[id as keyof typeof HEAD_END] ?? LENS_FIGURES[id as keyof typeof LENS_FIGURES];
   // EDC's own symbol, else the shared drawing (LENS, clocks, head-end boxes), else the Line drawing.
   // The Line set keeps to black ink: the shared drawings lose their blue.
@@ -26,8 +27,21 @@ export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc"): string {
     style === "edc"
       ? (edcArt(id, exterior, model) ?? shared ?? lineArt(id, exterior, model) ?? HEAD_END.equipment)
       : (lineArt(id, exterior, model) ?? (shared ?? HEAD_END.equipment).replaceAll("#1f4e79", LINE_INK).replaceAll("#f4f7fb", LINE_OPEN).replaceAll("#dbe6f0", "#d9d9d9"));
-  cache.set(`${style}|${key}`, drawn);
-  return drawn;
+  const marked = marks ? `${drawn}${corner(marks.t1, 3)}${corner(marks.t2, 21)}` : drawn;
+  cache.set(`${style}|${key}`, marked);
+  return marked;
+}
+
+/**
+ * A corner letter, right-aligned in the box: T1 at the top, T2 at the bottom,
+ * as Schneider sets them. A white halo keeps it readable over the body.
+ * ponytail: it turns with the symbol; keep it upright if rotated access devices show up.
+ */
+function corner(word: string, cy: number): string {
+  if (!word) return "";
+  const h = 4.4;
+  const cx = 23.6 - ((word.length * 0.6 + (word.length - 1) * 0.32) * h) / 2;
+  return `${letters({ ink: "#ffffff", w: 2.6 }, word, cx, cy, h)}${letters({ ink: "#000000", w: 0.9 }, word, cx, cy, h)}`;
 }
 
 /** Head-end boxes, the door and furniture: one drawing in both sets. */
