@@ -202,7 +202,10 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // A site plan shows the grounds, so a Device on it homed to another building's closet (the guard shack's)
     // hangs under that building, not the site plan's (bughunt 21, Left 3).
     const away = !sameBuilding(home.closet.building, sheetBuilding) && onSitePlan(host, device);
-    const building = enclosure || away || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
+    // A Device on the schedules only has no plan, so no building: it hangs in its closet's (Cape May's Welcome
+    // Center cameras drew on the Police HQ riser, S27).
+    const unplaced = device.placement.kind !== "placed";
+    const building = enclosure || away || unplaced || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
     const floor = enclosure ? home.closet.buildingFloor : device.buildingFloor;
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.

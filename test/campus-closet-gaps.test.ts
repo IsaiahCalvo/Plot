@@ -132,3 +132,18 @@ describe("S21-3: an AC12 hangs at its door", () => {
     expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12" } } as never)).toBe(false);
   });
 });
+
+describe("S27: Cape May's campus riser", () => {
+  it("a building plan's name goes to the unnamed closets tagged on it, and no campus page without a backbone", async () => {
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    let doc = act(newProjectDocument({ name: "Cape May" }), closet("MDF"), closet("IDF 1", "Welcome Center"));
+    const mdf = closetsOf(doc).find((item) => item.name === "MDF")!;
+    doc = act(doc, { type: "placeClosetSpot", closetId: mdf.id, sheetId: "B1" } as PlotAction, { type: "setSheetBuilding", sheetId: "B1", building: "Police Department" } as PlotAction);
+    expect(closetsOf(doc).find((item) => item.id === mdf.id)!.building).toBe("Police Department");
+    // No backbone between the two: each building gets its own riser page, and no empty campus page.
+    doc = act(doc, { type: "deleteBackbone", backboneId: closetPlanOf(doc).backbones[0]!.id } as PlotAction);
+    const model = buildRiserModel(doc as never);
+    expect(model.buildings.map((building) => building.name).sort()).toEqual(["Police Department", "Welcome Center"]);
+    expect(allSheets(doc).some((sheet) => /Campus Backbone Riser/.test(sheet.titleBlock.drawingTitle ?? ""))).toBe(false);
+  });
+});
