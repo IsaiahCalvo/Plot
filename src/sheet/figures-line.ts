@@ -3,7 +3,10 @@ import { arcPath, at, box, dot, f, letters, line, ring, shape, waves, type Pen }
 
 /**
  * The Line set: NCS plan symbols redrawn after Verkada's Bluebeam tool set,
- * for black-and-white plans (docs/ui/build-v4/PLAN-SYMBOLS.md). Black line
+ * for black-and-white plans (docs/ui/build-v4/PLAN-SYMBOLS.md). The access
+ * devices, door contact, motion sensor, gateway and speaker follow EDC's own
+ * Visio shapes (the Favorites stencil and Standard Visio Template) and, where
+ * EDC has none, Schneider's SE-011 legend (docs/reference/shop-symbols.md). Black line
  * work; the body is filled grey inside and left white outside. Each points
  * up the page at 0°, so a Rotation or a camera heading turns it.
  */
@@ -42,9 +45,20 @@ function panArrow(): string {
 
 /** A boxed code, as Bluebeam marks access devices ("R", "K"). */
 function boxed(word: string, body: string): string {
-  const w = Math.max(11, word.length * 6 + 4);
-  return `${box(PEN, 12 - w / 2, 6, w, 12, body)}${letters(PEN, word, 12, 12, 6.6, 1.3)}`;
+  // A four-letter code ("RACK") shrinks its letters to keep the box inside the symbol.
+  const h = Math.min(6.6, 17 / (word.length * 0.92 - 0.32));
+  const w = Math.max(11, (word.length * 0.92 - 0.32) * h + 4);
+  return `${box(PEN, 12 - w / 2, 6, w, 12, body)}${letters(PEN, word, 12, 12, h, 1.3)}`;
 }
+
+/** EDC's square: the card reader's cross, the push button, the wireless lock's dot all sit in it. */
+const square = (body: string): string => box(PEN, 5.5, 5.5, 13, 13, body);
+
+/** EDC's push button: a pressed key on its base, in the square. */
+const pushButton = (body: string): string => `${square(body)}${line(PEN, "M8 15.6 H16 M9.6 15.6 V10.4 H14.4 V15.6", 1.2)}`;
+
+/** Schneider's motion detector: a diamond with its two lenses. */
+const diamond = (body: string): string => `${shape(PEN, "M12 4.5 L19 12 L12 19.5 L5 12 Z", body)}${line(PEN, "M9.2 7.5 V16.5 M14.8 7.5 V16.5", 1.1)}`;
 
 /** A ringed code ("H", "P", "S"). */
 function ringed(word: string, body: string): string {
@@ -78,33 +92,35 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return `${ring(PEN, 12, 12, r, body)}${line(PEN, d.join(" "), 1.1)}`;
     }
     case "motion":
-      // A box with the detector's fan opening up the page.
-      return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6 M4.5 13 L12 18.5 L19.5 13", 1.1)}`;
     case "rex":
-      return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6", 1.1)}${letters(PEN, "RX", 12, 9.6, 4, 1)}`;
+      // Schneider's diamond; a REX is the same sensor marked X at its corner (figures.ts).
+      return diamond(body);
     case "hub":
       return ringed("H", body);
     case "lockdown":
-      return ringed("P", body);
     case "button":
-      return `${ring(PEN, 12, 12, 7.6, body)}${ring(PEN, 12, 12, 3.4, LINE_INK)}`;
+      // A panic button is EDC's push button marked P (Schneider's T).
+      return pushButton(body);
     case "speaker":
-      return ringed("S", body);
+      // Schneider's loudspeaker: the driver box and its cone, opening up the page.
+      return `${box(PEN, 9.5, 14, 5, 5, body)}${shape(PEN, "M9.5 14 L5.5 5 H18.5 L14.5 14 Z", body)}`;
     case "clock":
       return `${ring(PEN, 12, 12, 7.6, body)}${line(PEN, "M12 12 V6.6 M12 12 L15.6 13.8", 1.4)}${dot(12, 12, 0.9, LINE_INK)}`;
     case "strobe":
       // A box with a lightning flash.
       return `${box(PEN, 5, 5, 14, 14, body)}${shape({ ink: LINE_INK, w: 0.6 }, "M13.4 6.6 L8.8 12.6 H11.8 L10.4 17.4 L15.2 11.2 H12.2 Z", LINE_INK)}`;
     case "cardReader":
-      return boxed("R", body);
     case "keypad":
-      return boxed("K", body);
+      // EDC's card reader, a square cut in four; a keypad is the same reader marked K.
+      return `${square(body)}${line(PEN, "M12 5.5 V18.5 M5.5 12 H18.5", 1.4)}`;
     case "contact":
-      return boxed("DC", body);
+      // EDC's DPS (and Schneider's door position switch): two contacts facing in a ring.
+      return `${ring(PEN, 12, 12, 6.8, body)}${line(PEN, "M5.2 12 H9.8 M9.8 8.6 V15.4 M14.2 8.6 V15.4 M14.2 12 H18.8", 1.3)}`;
     case "intercom":
       return boxed("IC", body);
     case "wirelessLock":
-      return `${boxed("R", body)}${line(PEN, `${arcPath(12, 6, 3, -50, 50)} ${arcPath(12, 6, 5.4, -50, 50)}`, 1)}`;
+      // EDC's wireless lock: the square with a dot low in it.
+      return `${square(body)}${dot(12, 15.2, 1.5, LINE_INK)}`;
     case "pim":
       return `${box(PEN, 3, 7.5, 18, 9, LINE_OPEN)}${letters(PEN, "PIM", 12, 12, 5, 1.1)}`;
     case "wap":
@@ -119,8 +135,16 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       // A 16:9 monitor on its foot and the small square VX52 beside it.
       return `${box(PEN, 2.5, 4, 19, 10.7, body)}${box({ ink: LINE_INK, w: 0.6 }, 3.8, 5.3, 16.4, 8.1, LINE_OPEN)}${line(PEN, "M12 14.7 V17.6 M8.5 17.6 H15.5", 1.4)}${box(PEN, 17, 16.4, 4.2, 4.2, LINE_FILL)}`;
     case "gateway":
-      // An antenna on a mast, as Verkada marks its gateways.
-      return line(PEN, "M12 20 V7.5 M12 12.5 L7.5 4.5 M12 12.5 L16.5 4.5", 1.6);
+      // Schneider's wireless lock gateway: Wi-Fi in a ring.
+      return `${ring(PEN, 12, 12, 7.8, body)}${waves(PEN, 12, 12.6, 5)}${ring(PEN, 12, 15.4, 1.3, LINE_OPEN, 1)}`;
+    // Head-end boxes as Schneider letters them.
+    case "acp":
+      return boxed("ACP", LINE_OPEN);
+    case "switch":
+      return boxed(/^[A-Z]{2,4}$/.test(model) ? model : "SW", LINE_OPEN);
+    case "equipment":
+      // An NVR, a server, a rack: Schneider's small box with its code (SE-011 pages 10, 15).
+      return boxed(/^[A-Z]{2,4}$/.test(model) ? model : "EQ", LINE_OPEN);
     // Intrusion alarm: boxed codes and a PIR fan, as security legends mark them.
     case "alarmPanel":
       return boxed(/^[A-Z]{2,4}$/.test(model) ? model : "BP", LINE_OPEN);

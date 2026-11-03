@@ -1,0 +1,47 @@
+[
+ {
+  "name": "Camera",
+  "file": "Camera.svg",
+  "master": "master1.xml"
+ },
+ {
+  "name": "Door",
+  "file": "Door.svg",
+  "master": "master2.xml"
+ },
+ {
+  "name": "WAP",
+  "file": "WAP.svg",
+  "master": "master3.xml"
+ },
+ {
+  "name": "Telephone",
+  "file": "Telephone.svg",
+  "master": "master12.xml"
+ },
+ {
+  "name": "Push Button",
+  "file": "Push_Button.svg",
+  "master": "master40.xml"
+ },
+ {
+  "name": "Card Reader",
+  "file": "Card_Reader.svg",
+  "master": "master41.xml"
+ },
+ {
+  "name": "Wireless Lock",
+  "file": "Wireless_Lock.svg",
+  "master": "master42.xml"
+ },
+ {
+  "name": "2",
+  "file": "2.svg",
+  "master": "master43.xml"
+ },
+ {
+  "name": "Door Contact",
+  "file": "Door_Contact.svg",
+  "master": "master46.xml"
+ }
+]

@@ -3,7 +3,7 @@ import { applyAction, createProject } from "../src/document/index.ts";
 import { BUILTIN_A1 } from "../src/document/typicals-builtin.ts";
 import { EDC_N1, EDC_N4, EDC_N7, EDC_P1, EDC_Q1, EDC_R1, EDC_R2 } from "../src/document/typical-gen/presets/camera-library.ts";
 import { EDC_S1 } from "../src/document/typical-gen/presets/camera-pole-ptz-lpr.ts";
-import { deviceSymbol, drawnSymbol, parseSymbolKey, styleKey, symbolWords, type SymbolKey } from "../src/document/plan-symbols.ts";
+import { cornerMarks, deviceSymbol, drawnSymbol, parseSymbolKey, symbolKey, styleKey, symbolWords, type SymbolKey } from "../src/document/plan-symbols.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
 import { glyphReachIn } from "../src/document/glyph-reach.ts";
 import { figureSvg } from "../src/sheet/figures.ts";
@@ -90,5 +90,21 @@ describe("a symbol turns, its tag does not", () => {
   it("keeps keys apart by set", () => {
     expect(styleKey("camera-ext@CD63-E", "line")).toBe("camera-ext");
     expect(parseSymbolKey("camera360-ext@CF83-E")).toEqual({ id: "camera360", exterior: true, model: "CF83-E" });
+  });
+
+  it("sets Schneider's corner letters: T1 top right, T2 bottom right", () => {
+    expect(cornerMarks("cardReader", "Wireless card reader, online")).toEqual({ t1: "N", t2: "W" });
+    expect(cornerMarks("keypad", "Keypad")).toEqual({ t1: "", t2: "K" });
+    expect(cornerMarks("rex", "REX")).toEqual({ t1: "", t2: "X" });
+    expect(cornerMarks("intercom", "Video intercom master station")).toEqual({ t1: "V", t2: "M" });
+    expect(cornerMarks("camera", "wireless")).toEqual({ t1: "", t2: "" });
+    const key = symbolKey("cardReader", true, "AD34", { t1: "N", t2: "W" });
+    expect(key).toBe("cardReader-ext~N/W@AD34");
+    expect(parseSymbolKey(key)).toEqual({ id: "cardReader", exterior: true, model: "AD34", marks: { t1: "N", t2: "W" } });
+    expect(styleKey(key, "line")).toBe("cardReader-ext~N/W");
+    expect(symbolWords(key)).toBe("Card reader, exterior, online, wireless (AD34)");
+    expect(symbolWords("intercom~V/M")).toBe("Intercom, interior, video, master station");
+    // The letters are strokes, so the PDF prints them too.
+    expect(figureSvg("keypad~/K", "", "line").length).toBeGreaterThan(figureSvg("keypad", "", "line").length);
   });
 });
