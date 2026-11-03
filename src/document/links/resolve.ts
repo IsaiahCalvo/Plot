@@ -80,10 +80,24 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
   // and the interlock contact on the extra L3, not the door contact twice (bughunt 19).
   const ahead = codes.length === 1 && run.a.kind === "device" ? compositesWith(host, run.a.deviceId, codes[0]!) : 0;
   return codes.flatMap((code) => {
-    const same = wiring.cables.filter((cable) => cable.code === code);
+    const exact = wiring.cables.filter((cable) => cable.code === code);
+    const same = exact.length ? exact : wiring.cables.filter((cable) => sameConductors(host.cableTypes, code, cable.code));
     const pick = same[Math.min(slotIndex(run) + ahead, same.length) - 1];
     return pick ? [pick] : [];
   });
+}
+
+/**
+ * A run of one cable in place of the wiring's cable with the same conductors
+ * lands where that one does: the outdoor CAT6 (A7) a camera across the lot
+ * needs in place of its Typical's A1 (YMCA Camp Mason 3): the same
+ * conductors ("23AWG – 4P") for the same use, only rated for outdoors.
+ */
+function sameConductors(types: readonly CableType[], code: string, wiringCode: string): boolean {
+  const a = types.find((type) => type.code === code);
+  const b = types.find((type) => type.code === wiringCode);
+  const use = (type: CableType) => type.application.replace(/,\s*outdoor\s*$/i, "").trim().toLowerCase();
+  return !!a && !!b && a.description.trim() !== "" && a.description.trim() === b.description.trim() && use(a) === use(b);
 }
 
 /** How many of a Device's composite runs carry this code. */

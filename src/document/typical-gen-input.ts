@@ -43,6 +43,16 @@ function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, t
   });
 }
 
+/** Parts rows past the drawing's own keys, in key order, so the detail's key lists what the Bill of Materials buys. */
+function keyExtrasOf(keys: Map<string, number>, typical: Typical): Pick<TypicalSpec, "keyExtras"> {
+  const drawn = new Set(keys.values());
+  const extras = typical.parts
+    .filter((row) => !drawn.has(row.key) && keyWords(row))
+    .sort((a, b) => a.key - b.key)
+    .map((row) => ({ key: row.key, text: keyWords(row), ...(row.byOthers ? { byOthers: true } : {}) }));
+  return extras.length ? { keyExtras: extras } : {};
+}
+
 const tailOf = (label: string): string | undefined => /^[^-]+-(.+)$/.exec(label.trim())?.[1];
 
 /** The tail most of a wiring's cable labels share ("D-xx-yy"): the one the Typical's label rule stands for. */
@@ -111,6 +121,7 @@ export function typicalGenInput(typical: Typical, heights?: JobHeights): Typical
     // The heading the detail Sheet prints over the column, subtitle and all, so a lone render reads the same.
     title: typicalHeading(typical),
     parts: withKeyedParts(base.parts, keys, typical),
+    ...keyExtrasOf(keys, typical),
     cables: withLabelRule(base.cables, typical.cableLabelRule),
     notes: notesOf(typical, wiring.notes?.heading),
   };
