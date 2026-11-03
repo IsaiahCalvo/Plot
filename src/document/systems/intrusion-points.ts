@@ -227,3 +227,18 @@ function typedBoard(device: Device, panels: readonly Device[]): string | null {
   const typed = deviceField(device, "panel").trim().toUpperCase();
   return panels.find((p) => typed && typed.startsWith(p.name.toUpperCase()))?.name ?? null;
 }
+
+/**
+ * Whether an alarm expander hangs in its closet (on the wall layout, inside the riser's closet box) or out
+ * in the building near its zones (Mountainside gaps 13, 16: BE32s in corridor ceilings). Its Location says:
+ * blank, or one naming the closet ("MDF", "IDF 2", the closet's room), keeps it in the closet.
+ */
+export function expanderInCloset(device: Device, closet: { readonly name: string; readonly room?: string }): boolean {
+  const where = deviceField(device, "location").trim().toLowerCase();
+  if (!where) return true;
+  // The closet's name as a word ("MDF", "in IDF 2"), or its room exactly: "Corridor near West Offices" is not the West Office closet.
+  const name = closet.name.trim().toLowerCase();
+  const room = (closet.room ?? "").trim().toLowerCase();
+  const word = name.length > 1 && new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(where);
+  return word || (room.length > 0 && (where === room || where.startsWith(`${room},`)));
+}

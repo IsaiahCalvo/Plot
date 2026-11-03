@@ -16,7 +16,7 @@ import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
-import { intrusionPoints } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
@@ -124,11 +124,17 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const runs = new Map<string, number>();
   const doors: Device[] = [], cat6: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
   let fiber = false, nvr = false;
+  // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
+  // chained off the one before it, never reaches this closet (Mountainside gap 16).
+  const alarmFrom = new Map(closet.field.some((device) => typicalOf(host, device)?.kind === "alarm") ? intrusionPoints(host as never).map((p) => [p.device.id, p.from] as const) : []);
   for (const device of closet.field) {
     // The intrusion alarm's own runs (Type I): its contacts' L3 is no access door, its D3 lands on the alarm panel.
     const intrusion = typicalOf(host, device)?.kind === "alarm";
+    const from = intrusion ? alarmFrom.get(device.id) : undefined;
+    const outThere = !!from && !from.panel && !expanderInCloset(from.device, closet);
     for (const run of homeRunsOf(host, device)) {
       if (intrusion && !CAT6.test(run.code)) {
+        if (outThere) continue;
         runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
         if (run.code === "D3") alarm.push(device);
         continue;
@@ -187,7 +193,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const busLands = unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }));
   // Each board lists what lands on it, at the zone or port the Intrusion Zone Schedule gives (systems/intrusion-points.ts).
   const points = alarmBoxes.length ? intrusionPoints(host as never) : [];
-  const landsOn = (tag: string) => points.filter((p) => p.board === tag).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
+  // An expander chained off another lands on that one's RS-485 OUT, not on the panel (Mountainside gap 16).
+  const landsOn = (tag: string) => points.filter((p) => p.board === tag && (!p.from || p.from.device.name === tag)).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
   alarmBoxes.forEach((box) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.

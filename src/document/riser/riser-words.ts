@@ -28,6 +28,14 @@ const PLURALS: Readonly<Record<string, string>> = {
   LDS: "Lockdown Buttons",
   "ST-E": "Exterior Strobes",
   "ST-I": "Interior Strobes",
+  // The Verkada alarm (Mountainside gap 13): "To Alarm Expanders (Typ. of 14)", not "To Intrusion".
+  BP: "Alarm Panels",
+  BE: "Alarm Expanders",
+  KP: "Alarm Keypads",
+  SS: "Siren Strobes",
+  DPC: "Door Contacts",
+  MS: "Motion Sensors",
+  WH: "Wireless Hubs",
 };
 
 /**

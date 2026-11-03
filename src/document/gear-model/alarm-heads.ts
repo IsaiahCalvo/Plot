@@ -4,6 +4,7 @@ import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
 import type { HeadEndBox } from "./head-ends.ts";
+import { expanderInCloset } from "../systems/intrusion-points.ts";
 
 /**
  * The Verkada alarm panel (BP) and expanders (BE) homed to a closet, on its
@@ -37,7 +38,8 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
   const of = (kind: "bp" | "be") => here.filter((d) => systemHead(host(h), d) === kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return [
     ...of("bp").map((d) => ({ equipment: ALARM_PANEL, tag: d.name, deviceId: d.id, lands: [] })),
-    ...of("be").map((d) => ({ equipment: ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
+    // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
+    ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
   ];
 }
 
