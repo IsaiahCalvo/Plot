@@ -49,3 +49,20 @@ describe("sheet display (Watchung 18: zone colors in print)", () => {
     expect((await fails("sheet", "display", JOB, "B01", "--opacity", "5")).error).toMatch(/10 to 100/);
   });
 });
+
+describe("shape picture (Englewood 14: a photo key)", () => {
+  it("places a photo in its own shape, and it prints as a picture", async () => {
+    const made = await ok("shape", "picture", JOB, "B01", "--file", path.resolve("test/fixtures/titled-plan.jpg"), "--box", "2,3,6");
+    const shape = b01().shapes.find((s) => s.id === made.picture.id)!;
+    expect(shape.geom.kind).toBe("image");
+    const geom = shape.geom as { a: { xIn: number; yIn: number }; b: { xIn: number; yIn: number }; widthPx: number; heightPx: number; mimeType: string };
+    expect(geom.mimeType).toBe("image/jpeg");
+    expect([geom.widthPx, geom.heightPx]).toEqual([1200, 800]);
+    expect(geom.b.xIn - geom.a.xIn).toBeCloseTo(6, 5);
+    expect(geom.b.yIn - geom.a.yIn).toBeCloseTo(4, 5);
+  });
+
+  it("refuses a file that is not a photo", async () => {
+    expect((await fails("shape", "picture", JOB, "B01", "--file", path.resolve("package.json"), "--box", "2,3,6")).error).toMatch(/not a JPEG or a PNG/);
+  });
+});

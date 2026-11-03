@@ -191,6 +191,7 @@ import {
   drawPolygonOn,
   drawPolylineOn,
   drawRectangleOn,
+  drawPictureOn,
   drawTextOn,
   editShapeTextOn,
   partialEraseOn,
@@ -706,6 +707,7 @@ export type PlotAction =
   /** Fill (None, Solid or a Hatch, each with its color) and the outline's color, weight and dash on many Shapes, one step (fill-style-actions.ts). */
   | { readonly type: "setShapeStyle"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly style: ShapeStyleEdit }
   /** Turn closed Shapes into Wipeouts (wipeout.ts): one color for all, or a color per Shape id. */
+  | { readonly type: "drawPicture"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly id?: string }
   | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
   /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
   | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
@@ -2510,6 +2512,10 @@ function applyActionCore(input: {
     case "makeWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => makeWipeoutsOn(sheet, action.shapeIds, action.colors)),
+      }));
+    case "drawPicture":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawPictureOn(sheet, action)),
       }));
     case "drawWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

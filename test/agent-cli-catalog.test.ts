@@ -110,7 +110,7 @@ const ALL = [
   // Loose items on the Bill of Materials: plot bom add, set and remove.
   "setBomItems", "deleteBomItems",
   // AutoCAD's WIPEOUT over a picture plan: plot shape wipeout.
-  "makeWipeout", "drawWipeout",
+  "makeWipeout", "drawWipeout", "drawPicture",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

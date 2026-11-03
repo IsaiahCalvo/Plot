@@ -168,7 +168,7 @@ export const RANGE_COMMANDS: Command[] = [
       "How the floor plan shows and prints, as the Sheet panel's Display and Opacity: Faded screens it gray behind the drawing, Color keeps its own colors (a school's colored zone map, an aerial). --opacity (10 to 100, percent) washes it toward the paper, so Color at 50 prints the colors light, as AutoCAD's plot screening does. With neither flag, gives each Sheet's display. One undo step for every Sheet named; all means every plan Sheet with a floor plan.",
     run: (ctx, args) => {
       const toneWord = flag(args, "tone")?.trim().toLowerCase();
-      if (toneWord !== undefined && toneWord !== "faded" && toneWord !== "color" && toneWord !== "colour") throw new ArgsError(`--tone takes faded or color, not "${toneWord}".`);
+      if (toneWord !== undefined && toneWord !== "faded" && toneWord !== "color") throw new ArgsError(`--tone takes faded or color, not "${toneWord}".`);
       const percent = num(args, "opacity");
       if (percent !== undefined && (percent < 10 || percent > 100)) throw new ArgsError("--opacity takes a percent from 10 to 100.");
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
