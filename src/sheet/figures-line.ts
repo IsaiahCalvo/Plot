@@ -118,6 +118,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return `${ring(PEN, 12, 12, 6.8, body)}${line(PEN, "M5.2 12 H9.8 M9.8 8.6 V15.4 M14.2 8.6 V15.4 M14.2 12 H18.8", 1.3)}`;
     case "intercom":
       return boxed("IC", body);
+    case "lock":
+      // Schneider's electronic lock: a box with the mortise coil in a U.
+      return `${square(body)}${line(PEN, "M8.2 7.8 V16.6 H15.8 V7.8", 1.2)}${line(PEN, `${arcPath(10, 15.4, 1.1, 270, 90)} ${arcPath(12, 15.4, 1.1, 270, 90)} ${arcPath(14, 15.4, 1.1, 270, 90)}`, 1)}`;
     case "wirelessLock":
       // EDC's wireless lock: the square with a dot low in it.
       return `${square(body)}${dot(12, 15.2, 1.5, LINE_INK)}`;

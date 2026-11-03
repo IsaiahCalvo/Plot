@@ -59,6 +59,29 @@ const GLYPHS: Readonly<Record<string, string>> = {
   X: "M0 0 L0.6 1 M0.6 0 L0 1",
 };
 
+/**
+ * A path of absolute M, L, H, V, A and Z commands (what `letters` draws)
+ * turned `deg` clockwise about (cx, cy). H and V become L; an arc turns its axis.
+ */
+export function turnPath(d: string, deg: number, cx: number, cy: number): string {
+  if (!(deg % 360)) return d;
+  const a = (deg * Math.PI) / 180;
+  const turn = (x: number, y: number): string => f(cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a)) + " " + f(cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a));
+  let x = 0;
+  let y = 0;
+  return [...d.matchAll(/([MLHVAZ])([^MLHVAZ]*)/g)]
+    .map(([, cmd, args]) => {
+      const v = args!.trim().split(/[ ,]+/).filter(Boolean).map(Number);
+      if (cmd === "Z") return "Z";
+      if (cmd === "H") x = v[0]!;
+      else if (cmd === "V") y = v[0]!;
+      else [x, y] = [v.at(-2)!, v.at(-1)!];
+      if (cmd === "A") return `A${f(v[0]!)} ${f(v[1]!)} ${f(v[2]! + deg)} ${v[3]} ${v[4]} ${turn(x, y)}`;
+      return `${cmd === "M" ? "M" : "L"}${turn(x, y)}`;
+    })
+    .join(" ");
+}
+
 /** `word` in stroke letters, centered on (cx, cy), `h` tall. */
 export function letters(pen: Pen, word: string, cx: number, cy: number, h: number, w = pen.w): string {
   const gap = 0.32;

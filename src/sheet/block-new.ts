@@ -58,6 +58,7 @@ const SYMBOL_NAMES: Readonly<Record<FigureId, string>> = {
   alarmMotion: "Alarm motion sensor",
   deskStation: "Intercom desk station (iPad)",
   viewingStation: "Video viewing station and monitor",
+  lock: "Electronic lock (strike, maglock, mortise)",
 };
 
 const FURNITURE = new Set<FigureId>(["chair", "table", "sofa"]);

@@ -2,7 +2,7 @@ import { parseSymbolKey, type SymbolKey, type SymbolStyle } from "../document/pl
 import { edcArt } from "./figures-edc.ts";
 import { LINE_INK, LINE_OPEN, lineArt } from "./figures-line.ts";
 import { LENS_FIGURES } from "./figures-lens.ts";
-import { letters } from "./figures-kit.ts";
+import { letters, turnPath } from "./figures-kit.ts";
 
 /**
  * A plan symbol as SVG in a 24-unit box. `key` is a Block figure ("camera")
@@ -10,14 +10,20 @@ import { letters } from "./figures-kit.ts";
  * picks the set: EDC's colored symbols (default) or the Line set. The PDF
  * reads this same SVG (print-figures.ts).
  */
-export function figureSvg(key: SymbolKey, extra = "", style: SymbolStyle = "edc"): string {
-  return `<svg class="figure-svg" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${symbolBody(key, style)}</svg>`;
+export function figureSvg(key: SymbolKey, extra = "", style: SymbolStyle = "edc", turnDeg = 0): string {
+  return `<svg class="figure-svg" viewBox="0 0 24 24" overflow="visible" aria-hidden="true" ${extra}>${symbolBody(key, style, turnDeg)}</svg>`;
 }
 
 const cache = new Map<string, string>();
 
-export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc"): string {
-  const hit = cache.get(`${style}|${key}`);
+/**
+ * `turnDeg` is how far the caller will turn the whole symbol: the corner
+ * letters are drawn turned back by it, so they read upright at the box's top
+ * and bottom right on the page, as Schneider sets them beside a turned symbol.
+ */
+export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc", turnDeg = 0): string {
+  const turn = ((turnDeg % 360) + 360) % 360;
+  const hit = cache.get(`${style}|${key}|${turn}`);
   if (hit !== undefined) return hit;
   const { id, exterior, model, marks } = parseSymbolKey(key);
   const shared: string | undefined = HEAD_END[id as keyof typeof HEAD_END] ?? LENS_FIGURES[id as keyof typeof LENS_FIGURES];
@@ -27,21 +33,23 @@ export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc"): string {
     style === "edc"
       ? (edcArt(id, exterior, model) ?? shared ?? lineArt(id, exterior, model) ?? HEAD_END.equipment)
       : (lineArt(id, exterior, model) ?? (shared ?? HEAD_END.equipment).replaceAll("#1f4e79", LINE_INK).replaceAll("#f4f7fb", LINE_OPEN).replaceAll("#dbe6f0", "#d9d9d9"));
-  const marked = marks ? `${drawn}${corner(marks.t1, 3)}${corner(marks.t2, 21)}` : drawn;
-  cache.set(`${style}|${key}`, marked);
+  const marked = marks ? `${drawn}${corner(marks.t1, 3, turn)}${corner(marks.t2, 21, turn)}` : drawn;
+  cache.set(`${style}|${key}|${turn}`, marked);
   return marked;
 }
 
 /**
  * A corner letter, right-aligned in the box: T1 at the top, T2 at the bottom,
  * as Schneider sets them. A white halo keeps it readable over the body.
- * ponytail: it turns with the symbol; keep it upright if rotated access devices show up.
+ * Turned back by `turn` about the box's center, so it stays upright and in
+ * its corner once the symbol turns.
  */
-function corner(word: string, cy: number): string {
+function corner(word: string, cy: number, turn: number): string {
   if (!word) return "";
   const h = 4.4;
   const cx = 23.6 - ((word.length * 0.6 + (word.length - 1) * 0.32) * h) / 2;
-  return `${letters({ ink: "#ffffff", w: 2.6 }, word, cx, cy, h)}${letters({ ink: "#000000", w: 0.9 }, word, cx, cy, h)}`;
+  const back = (svg: string): string => svg.replace(/ d="([^"]*)"/, (_all, d: string) => ` d="${turnPath(d, -turn, 12, 12)}"`);
+  return `${back(letters({ ink: "#ffffff", w: 2.6 }, word, cx, cy, h))}${back(letters({ ink: "#000000", w: 0.9 }, word, cx, cy, h))}`;
 }
 
 /** Head-end boxes, the door and furniture: one drawing in both sets. */
