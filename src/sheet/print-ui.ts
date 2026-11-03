@@ -7,7 +7,8 @@ import { createSlot } from "../shell/store.ts";
 import { initialFocusOf } from "../shell/modal-trap.ts";
 import { modelProblems } from "../document/links/document.ts";
 import type { ModelFinding } from "../document/links/index.ts";
-import { findingHtml } from "./links-panel.ts";
+import { findingHtml, landAllButton } from "./links-panel.ts";
+import { landAllPlans, type LandAllPlan } from "../document/land-all.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
@@ -23,6 +24,8 @@ import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypic
 
 /** main.ts fills this: Renumber Typicals as one undo step, then repaint Issue. */
 export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow");
+/** Land all, from the Issue dialog: lands one closet's waiting cables and refreshes the link problems. */
+export const landAllNow = createSlot<(closetId: string) => void>("landAllNow");
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
 export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
@@ -72,6 +75,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly tbdTypicals?: readonly TbdTypical[];
   /** The model checker's problems: ids that point at nothing, cables not landed, ports taken. */
   readonly links?: readonly ModelFinding[];
+  /** The Closets pane's Land all, per closet with cables waiting: the fix for "Not landed", in place. */
+  readonly landAll?: readonly LandAllPlan[];
   /** Unplaced Devices, plans with no scale, a blank Systems Description. */
   readonly sets?: readonly SetWarning[];
   /** The circuit checker over the panel side: ports, landings, shared outputs, supply budgets. */
@@ -115,6 +120,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
     links: modelProblems(document),
+    landAll: landAllPlans(document),
     sets: setWarnings(document),
     ...recordDefaults(document),
     pastClouds: cloudsFromPastIssues(document),
@@ -195,7 +201,11 @@ function linksHtml(prompt: PrintPrompt): string {
     .map((item) => `<li><span>${findingHtml(item.text)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`)
     .join("");
   const tail = more > 0 ? `<li><span>and ${more} more in the Links pane.</span></li>` : "";
-  return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul></div>`;
+  // "Land it on a port or a panel" with only Show me was a dead end for a first-time user: the
+  // Device's panel has no land step, and the one-click fix sat in the Closets pane (first-use walk, Nov 3).
+  const plans = prompt.landAll ?? [];
+  const land = plans.length > 0 ? `<div class="lk-land-alls print-land-alls">${plans.map((plan) => landAllButton(plan, "data-print-land-all")).join("")}</div>` : "";
+  return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul>${land}</div>`;
 }
 
 /** Panel-side circuit findings, so a panel that cannot power its doors never goes out unseen. */
@@ -487,6 +497,21 @@ function readFields(root: ParentNode): Partial<PrintPrompt> {
  * Issue PDF. The fields are read once, on Issue. The page count updates in
  * place while he types.
  */
+/**
+ * The card's top, held after a fix made inside it (Land all, Renumber Typicals): the backdrop centers
+ * the card, so a list that got shorter moved the whole card down under the pointer (first-use walk, Nov 3).
+ */
+let pinnedTop: number | null = null;
+
+export function unpinPrintDialog(): void {
+  pinnedTop = null;
+}
+
+function pinTop(dialog: Element): void {
+  const box = dialog.querySelector(".dialog");
+  if (box) pinnedTop = box.getBoundingClientRect().top;
+}
+
 export function bindPrintDialog(input: {
   root: ParentNode;
   onChange: (patch: Partial<PrintPrompt>) => void;
@@ -497,6 +522,10 @@ export function bindPrintDialog(input: {
   const form = input.root.querySelector("#print-set-form");
   if (!dialog || !form) {
     return;
+  }
+  if (pinnedTop !== null && dialog instanceof HTMLElement) {
+    dialog.style.placeItems = "start center";
+    dialog.style.paddingTop = `${pinnedTop}px`;
   }
   const kind = (): "all" | "range" =>
     dialog.querySelector<HTMLInputElement>('[data-print-kind="range"]')?.checked ? "range" : "all";
@@ -531,7 +560,15 @@ export function bindPrintDialog(input: {
       showTbdDevice.peek()?.(button.dataset.printTbd ?? button.dataset.printDevice ?? "");
     }),
   );
+  dialog.querySelectorAll<HTMLElement>("[data-print-land-all]").forEach((button) =>
+    button.addEventListener("click", () => {
+      pinTop(dialog);
+      input.onChange(readFields(dialog));
+      landAllNow.peek()?.(button.dataset.printLandAll ?? "");
+    }),
+  );
   dialog.querySelector<HTMLElement>("[data-print-renumber-typicals]")?.addEventListener("click", () => {
+    pinTop(dialog);
     input.onChange(readFields(dialog));
     renumberTypicalsNow.peek()?.();
   });

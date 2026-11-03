@@ -81,18 +81,18 @@ export function linksSummary(doc: PlotDocument): string {
 }
 
 /** "Land all 5 on SW-1-01": one button per closet whose data cables wait for a far end. */
-export function landAllButton(plan: LandAllPlan): string {
+export function landAllButton(plan: LandAllPlan, attr = "data-link-land-all"): string {
   const what = `${plural(plan.count, "cable")}`;
   // "Land all 1 cable" reads wrong; one cable is "Land 1 cable" (bughunt 6).
   const words = plan.isNew ? `Land ${what} on a new ` : plan.count === 1 ? `Land ${what} on ` : `Land all ${what} on `;
   // The switch's tag never breaks at its hyphen ("SW-" over "MDF").
-  return `<button type="button" class="p-btn lk-land-all" data-link-land-all="${esc(plan.closet.id)}">${icon("route", 14)}<span>${esc(words)}<span class="lk-nowrap">${esc(plan.switchName)}</span></span></button>`;
+  return `<button type="button" class="p-btn lk-land-all" ${attr}="${esc(plan.closet.id)}">${icon("route", 14)}<span>${esc(words)}<span class="lk-nowrap">${esc(plan.switchName)}</span></span></button>`;
 }
 
 function landAllHtml(doc: PlotDocument): string {
   const plans = landAllPlans(doc);
   if (plans.length === 0) return "";
-  return `<div class="lk-land-alls">${plans.map(landAllButton).join("")}</div>`;
+  return `<div class="lk-land-alls">${plans.map((plan) => landAllButton(plan)).join("")}</div>`;
 }
 
 /** Land every waiting data cable in one closet: one undo step. */

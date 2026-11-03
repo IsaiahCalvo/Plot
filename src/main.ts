@@ -200,7 +200,9 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { landAllPlans } from "./document/land-all.ts";
+import { modelProblems } from "./document/links/document.ts";
+import { landAllNow, renumberTypicalsNow, showIssueSheet, unpinPrintDialog, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -2837,6 +2839,7 @@ function openPrintPrompt(): void {
 
 function closePrintPrompt(): void {
   state.printPrompt = null;
+  unpinPrintDialog();
   render();
 }
 
@@ -2920,6 +2923,7 @@ async function confirmPrint(): Promise<void> {
       setStatus(`Issued ${issuedWords(inspection.pageCount)} from the unsaved Project`);
     }
     state.printPrompt = null;
+    unpinPrintDialog();
   } catch (error) {
     const message = error instanceof Error ? plainLoadWords(error.message) : "Plot can't Issue that PDF";
     // The open dialog says it in red above Issue PDF; a toast behind the dialog
@@ -6792,6 +6796,14 @@ function provideSlots(): void {
     // One undo step for every family (ruling 2026-10-03).
     if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Each family now numbers from 1")) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
+    render();
+  });
+  landAllNow.provide((closetId) => {
+    const doc = state.document;
+    const plan = doc ? landAllPlans(doc).find((item) => item.closet.id === closetId) : undefined;
+    if (!plan) return;
+    if (!runSheetEdit([plan.action as PlotAction], "Land all", `${plan.count} cable${plan.count === 1 ? "" : "s"} landed on ${plan.switchName}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, links: modelProblems(state.document), landAll: landAllPlans(state.document) };
     render();
   });
   showIssueSheet.provide((sheetId, pick) => {
