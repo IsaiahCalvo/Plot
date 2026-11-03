@@ -5,6 +5,7 @@ import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
+import type { Typical } from "../typicals.ts";
 import {
   blockOf,
   bubbleCable,
@@ -238,6 +239,24 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
   return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
 }
 
+/**
+ * A cable with no home words never leaves the door: a maglock door's push button (D1) and the motion
+ * sensor's lock relay (E1) splice in the junction box above the door (St Leos gap 9).
+ */
+function boxAtTheDoor(typical: Typical | null | undefined, cable: WiringCable | undefined): string {
+  if (!cable || cable.home) return "";
+  const box = typical?.wiring?.parts.find((part) => part.kind === "junctionBox");
+  return box ? box.label : "";
+}
+
+/** Where a cable that stays in the door's junction box terminates: at the Device, a few feet of slack. */
+function inTheDoorBox(device: Device, typical: Typical | null | undefined, cable: WiringCable | undefined): Where | null {
+  if (!boxAtTheDoor(typical, cable)) return null;
+  const location = deviceField(device, "location").trim();
+  const feet = estimateFeet(0);
+  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+}
+
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan: it terminates there, not in the closet the Device would home to.
   const onDevice = run ? runDeviceEndOf(host, run) : null;
@@ -270,11 +289,11 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : whole;
       return {
         ...base,
-        ...(atTheDevice(host, device, cable?.home) ?? where),
+        ...(atTheDevice(host, device, cable?.home) ?? inTheDoorBox(device, typical, cable) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home),
+        to: boxAtTheDoor(typical, cable) || (landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home)),
         terminations: terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
@@ -349,11 +368,11 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...atTheDevice(host, device, cable.home),
+    ...(atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : "",
-    to: enclosureText(host, device, cable.home),
+    to: boxAtTheDoor(typical, cable) || enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
     ...(cable.byOthers ? { byOthers: true as const } : {}),

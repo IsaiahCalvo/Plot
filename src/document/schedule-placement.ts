@@ -65,12 +65,33 @@ export function withTableView(views: TableViews | undefined, table: string, view
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
-/** The list of schedules off the set with one turned on or off. */
+/** The list of schedules off the set with one turned on or off. Off also forgets a page kept with no rows. */
 export function withScheduleOff(off: readonly string[] | undefined, table: string, isOff: boolean): string[] {
   const now = new Set(off ?? []);
-  if (isOff) now.add(table);
-  else now.delete(table);
+  if (isOff) {
+    now.add(table);
+    now.delete(keptMark(table));
+  } else now.delete(table);
   return [...now].sort();
+}
+
+/**
+ * A schedule page with no rows leaves the set (Calvary gap 13), unless he put it in by hand while it was
+ * empty: then "+kind" rides in the same list, so the page stays until he takes it off.
+ */
+const keptMark = (table: string) => `+${table}`;
+
+/** The list with a schedule marked kept with no rows, or unmarked. */
+export function withScheduleKept(off: readonly string[] | undefined, table: string, kept: boolean): string[] {
+  const now = new Set(off ?? []);
+  if (kept) now.add(keptMark(table));
+  else now.delete(keptMark(table));
+  return [...now].sort();
+}
+
+/** True when he put this schedule in the set by hand while it had no rows. */
+export function isScheduleKept(host: { readonly schedulesOff?: readonly string[] }, table: string): boolean {
+  return (host.schedulesOff ?? []).includes(keptMark(table));
 }
 
 export function isScheduleOff(host: { readonly schedulesOff?: readonly string[] }, table: string): boolean {
