@@ -1,5 +1,5 @@
 import { floorLabel } from "../floor-label.ts";
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
@@ -34,6 +34,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "type", header: "Type", weight: 0.7, edit: { kind: "link", field: "typical" }, align: "center" },
   { key: "maker", header: "Manufacturer", weight: 1, align: "center" },
   { key: "model", header: "Model Number", weight: 1.3, align: "center" },
+  { key: "zone", header: "Zone", weight: 0.6, edit: { kind: "field", field: "zone" }, align: "center" },
   { key: "tap", header: "Tap", weight: 0.9, align: "center" },
   { key: "line", header: "Cable Tag", weight: 1.1, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
@@ -126,6 +127,8 @@ export function avSchedule(host: SetScheduleHost): SetTable {
         typicalText(host, device),
         what.maker,
         what.model,
+        // Which zone a speaker rides, so a page says it (Watchung gap 2).
+        deviceField(device, "zone").trim(),
         tapText(host, device),
         own.map((run) => run.tag).filter(Boolean).join(", "),
         device.patch.ip,
@@ -133,7 +136,11 @@ export function avSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: avScheduleTitle(host), columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  // An intercom list (SE-011 K01) or a job with no zones typed prints no empty Zone column.
+  const zoneAt = COLUMNS.findIndex((column) => column.key === "zone");
+  if (rows.some((row) => row.cells[zoneAt])) return { title: avScheduleTitle(host), columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  const keep = (_: unknown, index: number) => index !== zoneAt;
+  return { title: avScheduleTitle(host), columns: COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], deviceList: true };
 }
 
 /**

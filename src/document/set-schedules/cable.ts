@@ -164,7 +164,8 @@ function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): strin
   const zone = zones.find((z) => z.number.toLowerCase() === key || z.key === fed.trim().toLowerCase());
   const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => typicalCodeOf(host as never, x.device)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   // A zone with no speakers drawn yet keeps the library's words.
-  return codes.length ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(Type ${codes.join(", ")})`) : words;
+  const list = codes.length > 1 ? `Types ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}` : `Type ${codes[0]}`;
+  return codes.length ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : words;
 }
 
 /** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */
@@ -209,7 +210,11 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   // A switch home: the switch the Patching Schedule or the closet names.
   if (/switch|poe/i.test(words)) {
     const found = switchOf(host, device);
-    return found ? switchText(found) : words;
+    if (found) return switchText(found);
+    // An amplifier out in an IDF patches to that closet's switch, not to the head end's across the building
+    // (Watchung gap 5; land-all.ts pagingHeadFor).
+    const closet = /head end/i.test(words) && !pagingHeadFor(host as unknown as LandHost, device) ? homeClosetOf(host, device) : null;
+    return closet ? `Network Switch, ${closet.name}` : words;
   }
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
   const panel = panelFor(host, device);

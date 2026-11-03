@@ -234,6 +234,9 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
         const port = far.patchPanelPort || far.switchPort;
         return /^\d+$/.test(port) ? two(Number(port)) : port;
       }
+      // An amplifier's own uplink ("AMP-yy-zz", zz "Port or Zone") is no zone line: it takes the amplifier's number,
+      // so AMP-1-03 on zone 4 and AMP-1-04 on zones "5, 13" no longer both print AMP-01-04 (Watchung gap 6).
+      if (/zone/.test(what) && isZoneAmp(device) && !/^ZN$/i.test(head)) return two(seq);
       if (/zone/.test(what)) return zoneNo ? two(Number(zoneNo)) : ph;
       if (/amp/.test(what)) return fedBy ? two(ampNumber(host.devices, fedBy.amp)) : ph;
       if (/device|pim/.test(what)) return two(seq);

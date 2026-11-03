@@ -1,6 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap } from "../systems/paging-zones.ts";
+import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { cableRunsOf } from "./cable.ts";
 import { byFloorThenTag, locationOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -21,15 +22,30 @@ export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
   return pagingZones(host).flatMap((z) => z.speakers.map((s) => s.device));
 }
 
+/**
+ * The line's feet from the amplifier to its last Device: the drawn figure when every speaker run is drawn, else the
+ * Cable Schedule's loop (its first run home and each leg after, estimates included). Blank when a leg has no length
+ * (Watchung gap 9: blank on every zone of a job with no drawn routes).
+ */
+function longestOf(host: SetScheduleHost, z: Zone): number | null {
+  if (z.longestFt !== null) return z.longestFt;
+  const line = zoneLine(z);
+  if (line.length === 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device) => runs.find((run) => run.deviceId === device.id && /^U1/.test(run.code))?.feet ?? null);
+  return legs.every((feet) => feet !== null) ? legs.reduce((sum: number, feet) => sum + feet!, 0) : null;
+}
+
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const rows = pagingZones(host).map((z) => {
+    const longest = longestOf(host, z);
     const rating = z.amp?.product?.rating;
     return {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
         z.number, z.name, z.speakers.every((s) => s.ip || s.onLine) && z.speakers.some((s) => s.ip) ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
         z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), fmt(z.watts), rating ? String(rating) : "",
-        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", z.code, z.longestFt === null ? "" : String(z.longestFt), z.maxFt === null ? "" : String(z.maxFt), "Yes",
+        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", z.code, longest === null ? "" : String(longest), z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
     };
   });
