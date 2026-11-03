@@ -105,3 +105,24 @@ describe("paging zones and checks", () => {
     expect(found[0]!.text).toMatch(/Switch SW-1 feeds 123\.2 W of PoE/);
   });
 });
+
+describe("the paging riser draws the job's own head end (Specialty Steel, S13)", () => {
+  it("an Algo 8301 into a TPU600-G2 in one Typical: that is the head end, no Nyquist, no switch, SIP to the phones", () => {
+    let doc = job([["block-amp", 1], ["block-spk", 2]]);
+    doc = zoneAll(doc, "SPK", "1");
+    doc = set(doc, "AMP-1-01", "zone", "1");
+    const amp = doc.devices.find((d) => d.name === "AMP-1-01")!;
+    const typicalId = (amp.typical as { typicalId: string }).typicalId;
+    const part = (id: string, kind: string, productId: string) => ({ id, kind, label: productId, productId, size: { w: 17, h: 3.5, d: 13 }, mount: { heightIn: 54, ref: "floor" }, slot: "backboard", face: "both", terminals: [] });
+    doc = {
+      ...doc,
+      typicals: doc.typicals.map((t) => (t.id === typicalId ? { ...t, wiring: { ...t.wiring!, parts: [part("ALG", "pagingInterface", "Algo 8301"), part("AMP", "amplifier", "Bogen TPU600-G2"), part("RACK", "mountKit", "19 in wall-mount equipment rack")] } } : t)) as never,
+    };
+    const riser = pagingRiser(doc);
+    const text = riser.boxes.map((b) => b.text).join("\n");
+    expect(riser.boxes.find((b) => b.id === "head")!.text).toBe("AMP-1-01: Algo 8301, Bogen TPU600-G2 (19 in wall-mount equipment rack)");
+    expect(text).not.toMatch(/Nyquist|TL-SG1016PE|All Call|HT813/);
+    expect(riser.boxes.find((b) => b.id === "phone")!.text).toBe("Phone system (by others): SIP page extension");
+    expect(riser.links.find((l) => l.from.startsWith("z-"))!.to).toBe("head");
+  });
+});
