@@ -172,3 +172,19 @@ describe("every gateway shows its own reach", () => {
     expect(of("job-M10").reachFt).toBe(30);
   });
 });
+
+describe("Schlage door parts in the library (St Leos, gap 5)", () => {
+  it("M420P, SCAN II and 623RD-EX are library parts whose rows read Schlage and the model", async () => {
+    const { builtinLibraryParts, BUILTIN_A5 } = await import("../src/document/typicals-builtin-wiring.ts");
+    const { rowWords } = await import("../src/document/typical-actions.ts");
+    const parts = builtinLibraryParts().filter((p) => p.id.startsWith("schlage-"));
+    expect(parts.map((p) => rowWords(p.part)).map((r) => [r.maker, r.partNumber])).toEqual([["Schlage", "M420P"], ["Schlage", "SCAN-2W"], ["Schlage", "623RD-EX"]]);
+    // Swapped in for A5's REX sensor, the Typical still draws clean.
+    const lib = builtinTypicalsLibrary();
+    let doc = applyAction({ document: newProjectDocument({ name: "Swap" }), action: { type: "copyLibraryTypical", typical: BUILTIN_A5, cableTypes: lib.cableTypes, id: "a5" } });
+    const rex = doc.typicals.find((t) => t.id === "a5")!.wiring!.parts.find((p) => p.kind === "rex")!;
+    doc = applyAction({ document: doc, action: { type: "editTypicalWiring", typicalId: "a5", edit: { op: "replacePart", part: rex.id, with: parts[1]!.part } } });
+    const out = generateTypical(doc.typicals.find((t) => t.id === "a5")!.wiring!);
+    expect(out.report.conflicts).toEqual([]);
+  });
+});

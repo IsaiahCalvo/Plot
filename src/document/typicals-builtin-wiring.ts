@@ -1,6 +1,7 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
+import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/presets/schlage-door-parts.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
@@ -125,5 +126,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "rex-motion-sensor-relay", name: "REX motion sensor, relay only", part: REX_MOTION_RELAY, version: 1 },
     { id: "door-contact-form-c", name: "Door contact, form C leads", part: DOOR_CONTACT, version: 1 },
     { id: "electric-strike", name: "Electric strike", part: strike, version: 1 },
+    { id: "schlage-m420p", name: "Magnetic lock, Schlage M420P (bond sensor, door position switch)", part: SCHLAGE_M420P, version: 1 },
+    { id: "schlage-scan-ii", name: "REX motion sensor, Schlage SCAN II", part: SCHLAGE_SCAN_II, version: 1 },
+    { id: "schlage-623rd-ex", name: "Push to exit button, Schlage 623RD-EX", part: SCHLAGE_623RD_EX, version: 1 },
   ];
 }
