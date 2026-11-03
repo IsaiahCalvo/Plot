@@ -7,7 +7,7 @@ import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
-import type { TypicalPatch } from "../document/typical-actions.ts";
+import { rowWords, type TypicalPatch } from "../document/typical-actions.ts";
 import { libraryIdOf, saveTypicalToLibrary } from "../document/typicals-library.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { arg, bool, flag, flags, need, readJson, type Args } from "./args.ts";
@@ -48,12 +48,72 @@ export function wiringFamily(kind: Typical["kind"], wiring: TypicalSpec | null):
   return hit?.[1];
 }
 
-/** The keyed parts list (the Typicals panel's rows) from the wiring's keyed parts. */
+/**
+ * The keyed parts list (the Typicals panel's rows) from the wiring's keyed
+ * parts. A key text "Maker, words, Model" fills the Maker and Part Number
+ * columns the way a terminal-editor swap does (rowWords), so the Bill of
+ * Materials and Camera Schedule have a part to print (ClickUp rebuilds:
+ * Noor-Ul-Iman, Specialty Steel, Somerset, Fort Lee).
+ */
 export function keyedParts(spec: TypicalSpec): TypicalPart[] {
   const keys = keyNumbers(spec);
   return spec.parts.flatMap((part) => {
     const key = keys.get(part.id);
-    return key === undefined ? [] : [{ key, description: part.keyText ?? part.label, maker: "", partNumber: "", byOthers: part.byOthers ?? false }];
+    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false }];
+  });
+}
+
+/**
+ * A drawn Typical's key numbers follow its wiring's part order, and the
+ * drawing's key circles with them. A parts patch that moves a row the wiring
+ * names to another key would leave the drawing's circle naming the wrong part
+ * (ClickUp rebuilds, Hillsdale 16), so it is refused with the way to do it.
+ */
+function refuseMovedKeys(typical: Typical, wiring: TypicalSpec, rows: readonly TypicalPart[]): void {
+  const own = keyedParts(wiring);
+  const words = (text: string): string => text.trim().toLowerCase();
+  for (const row of rows) {
+    const at = own.find((p) => words(p.description) === words(row.description) && !!words(row.description));
+    if (!at || at.key === row.key || own.filter((p) => words(p.description) === words(row.description)).length > 1) continue;
+    throw new Error(`${typicalCode(typical)}'s key ${at.key} is "${at.description}" on its drawing; the patch puts it at key ${row.key}. Key numbers follow the wiring's part order: reorder the parts in the wiring and run plot typical wiring <job> ${typicalCode(typical)} --wiring file.json.`);
+  }
+}
+
+/**
+ * The notes and Door Operation words for a Typical taking new wiring: the new
+ * file's, unless the user typed over what the old wiring gave (ClickUp
+ * rebuilds, Manchester 10: the spec's notes were dropped silently).
+ */
+function wordsAfterWiring(typical: Typical, wiring: TypicalSpec, document: PlotDocument): TypicalPatch {
+  const said = wordsFromWiring(wiring, document);
+  const before = typical.wiring ? wordsFromWiring(typical.wiring, document) : {};
+  const blankOp = { ingress: "", egress: "", fireAlarm: "" };
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const out: Record<string, unknown> = {};
+  if (said.notes && (typical.notes.length === 0 || same(typical.notes, before.notes ?? []))) out.notes = said.notes;
+  const op = { ...blankOp, ...typical.operation };
+  if (said.operation && (same(op, blankOp) || same(op, { ...blankOp, ...before.operation }))) out.operation = said.operation;
+  return out as TypicalPatch;
+}
+
+/**
+ * The rows for a Typical taking new wiring. A row the user typed over (it no
+ * longer reads what the old wiring gave it) stays while the same part keeps
+ * its key; every other row follows the new wiring (Noor-Ul-Iman: `typical
+ * wiring` put CD43-E back over a hand-typed CD63-E).
+ */
+export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec): TypicalPart[] {
+  const fresh = keyedParts(wiring);
+  if (!typical.wiring) return fresh;
+  const before = keyedParts(typical.wiring);
+  const idAt = (spec: TypicalSpec): Map<number, string> => new Map([...keyNumbers(spec)].map(([id, key]) => [key, id]));
+  const oldIds = idAt(typical.wiring);
+  const newIds = idAt(wiring);
+  const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.description === b.description && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
+  return fresh.map((row) => {
+    const own = typical.parts.find((p) => p.key === row.key);
+    if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
+    return same(own, before.find((p) => p.key === row.key)) ? row : own;
   });
 }
 
@@ -79,7 +139,18 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
  */
 function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<TypicalPatch> {
   const out: Record<string, unknown> = {};
-  if (wiring.notes?.paragraphs.length) out.notes = [...wiring.notes.paragraphs];
+  // "Ingress: ..." / "Egress: ..." / "Fire Alarm Condition: ..." are the Door Operation fields, not
+  // notes: a spec copied out of a library Typical put them in Notes (ClickUp rebuilds, Hillsdale 15).
+  const FIELDS: [RegExp, "ingress" | "egress" | "fireAlarm"][] = [[/^ingress\s*:\s*/i, "ingress"], [/^egress\s*:\s*/i, "egress"], [/^fire alarm( condition)?\s*:\s*/i, "fireAlarm"]];
+  const operation: Record<string, string> = {};
+  const notes = (wiring.notes?.paragraphs ?? []).filter((paragraph) => {
+    const hit = FIELDS.find(([re, key]) => re.test(paragraph.trim()) && !operation[key]);
+    if (!hit) return true;
+    operation[hit[1]] = paragraph.trim().replace(hit[0], "");
+    return false;
+  });
+  if (notes.length) out.notes = notes;
+  if (Object.keys(operation).length) out.operation = { ingress: "", egress: "", fireAlarm: "", ...operation };
   const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
   const label = wiring.cables.find((c) => c.home && c.label)?.label;
@@ -138,7 +209,11 @@ export const TYPICAL_COMMANDS: Command[] = [
         return `Add Typical ${family}${keeps ? Number(own![2]) : nextTypicalNumber(doc.typicals, family)}`;
       });
       const step = write(ctx, args, (doc) => {
-        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
+        const said = wiring ? wordsFromWiring(wiring, doc) : {};
+        const given = patchFrom(args, doc);
+        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...said } : {}), ...given };
+        // --ingress on its own keeps the wiring's egress and fire alarm words.
+        if (said.operation && given.operation) patch.operation = { ...said.operation, ...given.operation };
         const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
         const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
         // Keep the wiring's own code (A10) when it is in this family and free in the job; else say it was renumbered.
@@ -159,7 +234,13 @@ export const TYPICAL_COMMANDS: Command[] = [
     name: "typical edit",
     usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json]",
     summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields).",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "editTypical", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id, patch: patchFrom(args, doc) }]),
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
+        const patch = patchFrom(args, doc);
+        if (patch.parts && typical.wiring) refuseMovedKeys(typical, typical.wiring, patch.parts);
+        return [{ type: "editTypical", typicalId: typical.id, patch }];
+      }),
   },
   {
     name: "typical wiring",
@@ -170,7 +251,9 @@ export const TYPICAL_COMMANDS: Command[] = [
       return write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const steps: PlotAction[] = [{ type: "setTypicalWiring", typicalId: typical.id, wiring }];
-        if (!flag(args, "keep-parts")) steps.push({ type: "editTypical", typicalId: typical.id, patch: { parts: keyedParts(wiring) } });
+        if (!flag(args, "keep-parts")) steps.push({ type: "editTypical", typicalId: typical.id, patch: { parts: rowsAfterWiring(typical, wiring) } });
+        const words = wordsAfterWiring(typical, wiring, doc);
+        if (Object.keys(words).length) steps.push({ type: "editTypical", typicalId: typical.id, patch: words });
         return steps;
       });
     },

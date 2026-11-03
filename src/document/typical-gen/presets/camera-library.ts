@@ -103,6 +103,33 @@ export const EDC_R3 = onO2Pole(swapDevices(COL_O2, "R3", "i-PRO Multi-Sensor –
   { items: [448, 449], by: [0.093, 0] },
   { items: [245, 246], by: [-0.053, 0.213] },
 ], { sceneSwap: ["CAM", "MK1", "MK2", "MK3"], sceneDrop: [...O2_DROP, 275] });
+/**
+ * The S85 multi-sensor on a wall and on an outside corner (Calvary Old Bridge, 2026-11-03): the
+ * QWL501 wall bracket, the camera's 4-screw shroud bracket on its end, and on a corner the QCN500
+ * under both (QCN500 operating instructions, method A). Laid out as R2 and N5, the Verkada wall
+ * arm and corner, with i-PRO's parts in their places.
+ */
+export const EDC_R10 = onP3Wall(swapDevices(RC_P3, "R10", "i-PRO Multi-Sensor – Wall", { CAM: "WV-S8543", MK1: "WV-QSR503-W", MK2: "WV-QWL501-W" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.533] },
+  { items: [81, 82], by: [0.257, -0.213] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+export const EDC_R11 = onP3Wall(
+  swapDevices(P3_CORNER, "R11", "i-PRO Multi-Sensor – Corner", { CAM: "WV-S8543", MK1: "WV-QSR503-W", MK2: "WV-QWL501-W", MK3: "WV-QCN500-W" }),
+  ["MK3", "MK2", "MK1", "CAM"],
+  [
+    { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+    { items: [57, 58], by: [-0.4845, -0.315] },
+    { items: [81, 82], by: [-0.4845, -0.132] },
+    { items: [83, 84], by: [-0.606, -0.05] },
+  ],
+  // The QCN500 is narrow (3 x 7 in): its box keeps N5's height and right edge on the wall, so it sits on the corner.
+  [1.5547, 0.972, 0.258, 0.6015],
+  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0.3, -0.05], text: { 84: "5" } }] },
+);
+// The F3L dome sits on the ceiling on its own base, as Hanwha's N11 (no mount bought; Calvary's calculator).
+export const EDC_P3 = swapDevices(RC_R1, "P3", "i-PRO 12MP Fisheye – Surface Ceiling", { CAM: "WV-S4176A" });
+export const EDC_N17 = swapDevices(RC_R1, "N17", "i-PRO Indoor Dome – Surface Ceiling", { CAM: "WV-S22500-F3L" });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
 // The rest of EDC's Verkada line, one Typical per camera Block (2026-10-03): each is its sibling's detail with the camera swapped.
@@ -117,4 +144,4 @@ export const EDC_R6 = onP3Wall(swapDevices(RC_P3, "R6", "Verkada CY63-E Dual-Sen
 ]);
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_N17, EDC_P3];
