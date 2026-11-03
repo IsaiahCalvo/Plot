@@ -327,7 +327,7 @@ export type GridEditAction =
   | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> }
   | Extract<CustomTableAction, { type: "editCustomTable" }>
   | Extract<PanelHandAction, { type: "setPanelPort" }>
-  | Extract<BomItemAction, { type: "setBomItems" }>;
+  | BomItemAction;
 
 /** "Reader 2", "Door 2", "R2", "2": the port number; 0 when the words name none, so the panel says which it has. */
 function portNumberOf(text: string): number {
@@ -432,6 +432,7 @@ function actionValue(action: GridEditAction): string {
   if (action.type === "editCableType") return Object.values(action.patch)[0] ?? "";
   if (action.type === "editCustomTable") return action.cells?.[0]?.value ?? "";
   if (action.type === "setBomItems") return action.edits[0]?.value ?? "";
+  if (action.type === "deleteBomItems") return "\u0000";
   // A port move is already no change when it would be: always sent.
   if (action.type === "setPanelPort") return "\u0000";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;

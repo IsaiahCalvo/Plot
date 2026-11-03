@@ -28,6 +28,7 @@ import { askSort } from "./schedule-grid-sort.ts";
 import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
+import { BOM_ITEM_ROW } from "../document/set-schedules/bom.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -1793,6 +1794,11 @@ function onExcelKey(event: KeyboardEvent): void {
     return;
   }
   // Ctrl+0 is also the plan's Fit sheet: after a press on the plan it stays the plan's.
+  if (box && pressInSchedule && !editing && (matchesShortcut(event, "grid-delete-rows") || matchesShortcut(event, "grid-insert-rows"))) {
+    stopKey(event);
+    rowsByKey(state, matchesShortcut(event, "grid-insert-rows"));
+    return;
+  }
   if (box && pressInSchedule && (matchesShortcut(event, "grid-hide-columns") || matchesShortcut(event, "grid-show-columns"))) {
     stopKey(event);
     showOrHideColumns(state, box, matchesShortcut(event, "grid-hide-columns"));
@@ -2825,6 +2831,48 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
       state.host.remove();
     },
   };
+}
+
+/** The picked rows that show (a filter's hidden rows stay), top to bottom, as grid indices. */
+function pickedRows(state: Live): number[] {
+  const ys = new Set<number>();
+  for (const box of boxesOf(state)) for (let y = box.y1; y <= box.y2; y += 1) if (!state.hidden.has(y)) ys.add(y);
+  return [...ys].sort((a, b) => a - b);
+}
+
+/**
+ * Excel's Ctrl+Minus and Ctrl+Shift+Plus on whole rows: take the picked rows
+ * out, or put as many blank rows in above them. Only a table whose rows are
+ * his own takes them: a custom table, and the Bill of Materials' Other Items
+ * (which grow at their blank row, so they take no Insert). A Device's row
+ * says where to add or delete it instead.
+ */
+function rowsByKey(state: Live, insert: boolean): void {
+  const ys = pickedRows(state);
+  if (isCustomKind(state.kind)) {
+    const table = customIdOf(state.kind);
+    const title = state.view.customTable?.title ?? "your table";
+    const last = state.view.customTable?.rows.length ?? 0;
+    const rows = [...new Set(ys.map((y) => customRowIndex(state.ids[y] ?? "")).filter((row): row is number => row !== null))];
+    if (insert) {
+      const first = rows[0];
+      if (first === undefined || first >= last) return;
+      state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, insertRows: { at: first, count: rows.length }, what: `Put ${rows.length === 1 ? "a row" : `${rows.length} rows`} in ${title}` }]);
+      return;
+    }
+    const real = rows.filter((row) => row < last);
+    if (real.length === 0) return;
+    state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }]);
+    return;
+  }
+  if (state.kind === "bom") {
+    const ids = ys.map((y) => state.ids[y] ?? "").filter((id) => id.startsWith(BOM_ITEM_ROW) && id !== `${BOM_ITEM_ROW}new`).map((id) => id.slice(BOM_ITEM_ROW.length));
+    if (insert) state.handlers.onError("Type a new item in the blank Other Items row at the foot.");
+    else if (ids.length === 0) state.handlers.onError("Plot counts these rows from the plan, the Typicals and the cables. Only Other Items rows come out here.");
+    else state.handlers.onTableActions?.(state.kind, [{ type: "deleteBomItems", ids }]);
+    return;
+  }
+  state.handlers.onError(insert ? "Each row here is a Device: add one on the plan." : "Each row here is a Device: delete it on the plan.");
 }
 
 /** The table rows a right-click acts on: every picked row when the click is inside the pick, else the row clicked. */

@@ -86,6 +86,10 @@ export const KEYMAP = {
   // Excel's Find and Replace in a schedule (Control+H on Windows and Mac), and Shift+F4 to find again.
   "grid-replace": { label: "Find and Replace", keys: ["Control+h"] },
   "grid-find-next": { label: "Find the next match", keys: ["Shift+F4"] },
+  // Excel's Ctrl+Minus (Delete) and Ctrl+Shift+Plus (Insert) on the picked rows of a table whose rows
+  // are his own (Microsoft, "Keyboard shortcuts in Excel"). After a press on the plan they stay zoom.
+  "grid-delete-rows": { label: "Delete the picked rows", keys: ["Control+Minus"] },
+  "grid-insert-rows": { label: "Insert rows above", keys: ["Control+Shift+Equal"] },
   // Excel's Paste Special in a schedule.
   "grid-paste-special": { label: "Paste Special", keys: ["Control+Alt+KeyV"] },
   // Excel's Go To (Special) and Alt+; Select visible cells only, in a schedule.
