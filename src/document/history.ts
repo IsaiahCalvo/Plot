@@ -254,6 +254,7 @@ const LABELS: Record<string, string | null> = {
   setPrintPaper: "Change paper size",
   setBomItems: "Change an item on the Bill of Materials",
   deleteBomItems: "Take items off the Bill of Materials",
+  setCellNote: "Edit a note",
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",
   createSheet: "Add Sheet",

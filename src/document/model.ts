@@ -297,6 +297,7 @@ import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
@@ -521,6 +522,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** Loose items he typed onto the Bill of Materials (bom-items.ts). Absent: none. */
   readonly bomItems?: readonly BomItem[];
+  /** Excel-style notes on schedule cells: never printed or exported (cell-notes.ts). */
+  readonly cellNotes?: readonly CellNote[];
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
   readonly overrides?: Overrides;
   /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
@@ -548,6 +551,7 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
   | { readonly type: "renameProject"; readonly name: string }
@@ -2043,6 +2047,11 @@ function sameExcept<T extends object>(a: T, b: T, skip: keyof T): boolean {
   return true;
 }
 
+function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): PlotDocument {
+  const { cellNotes: _was, ...rest } = document;
+  return notes.length > 0 ? { ...rest, cellNotes: notes } : rest;
+}
+
 /**
  * The set's schedule Sheets lay themselves out again whenever their rows may
  * have changed, before the detail Sheets take the numbers left in a Section
@@ -2276,11 +2285,19 @@ function applyActionCore(input: {
   }
   if (isCustomTableAction(action)) {
     try {
-      const changed = applyCustomTableAction(document, action);
+      const table = applyCustomTableAction(document, action);
+      // A custom table's notes ride with their rows when rows go out or come in.
+      const notes = action.type === "editCustomTable" && document.cellNotes ? shiftCustomNotes(document.cellNotes, `custom:${action.table}`, action) : document.cellNotes;
+      const changed = notes === document.cellNotes ? table : withCellNotes(table, notes ?? []);
       return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof CustomTableError ? error.message : "Plot can't change that table");
     }
+  }
+  if (isCellNoteAction(action)) {
+    const notes = applyCellNoteAction(document.cellNotes ?? [], action);
+    if (notes === (document.cellNotes ?? [])) return document;
+    return { ...withCellNotes(document, notes), project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
   if (isBomItemAction(action)) {
     try {
@@ -3780,6 +3797,7 @@ export function parsePlot(text: string): PlotDocument {
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
+    ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
