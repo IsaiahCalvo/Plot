@@ -91,7 +91,7 @@ Check a generated page: `page render`, read the picture, and `page show` to find
 
 ## Speed
 
-Each `plot` command starts Node and reads the whole PLT. `bin/plot.mjs` keeps Plot's TypeScript with its types stripped in the system temp folder (`plot-ts-cache-<node version>`), so a command takes about 0.7 s, not 1.8 s; the first run after an edit strips that file again (`PLOT_TS_CACHE=0` turns it off). Build a job in few commands: `device add` takes several `--at`, or `--from` a JSON list or CSV file, as one undo step, and `plot act` takes several actions in one step. A batch is far faster than single commands on a big job: the schedule and wall layout pages are laid out once at its end, not after each Device (Watchung, 40 adds over 500 Devices: about 4 s in one command, about 3 s for each single command).
+Each `plot` command starts Node and reads the whole PLT. `bin/plot.mjs` runs Plot from one bundled file in `src/.plot-cli/` with Node's compile cache (bin/cli-bundle.mjs), so `plot help` takes about 0.8 s and a write on a 500-Device job about 1.4 s; the first run after an edit builds the bundle again (about 4 s). `PLOT_BUNDLE=0` loads the TypeScript file by file instead (kept stripped in the system temp folder; `PLOT_TS_CACHE=0` turns that off). Build a job in few commands: `device add` takes several `--at`, or `--from` a JSON list or CSV file, as one undo step, and `plot act` takes several actions in one step. A batch is far faster than single commands on a big job: the schedule and wall layout pages are laid out once at its end, not after each Device (Watchung, 40 adds over 500 Devices: about 4 s in one command, about 3 s for each single command).
 
 ## Recipes
 

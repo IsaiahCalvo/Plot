@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolveJobsRoot } from "../document/jobs-root.ts";
 import { runCommand, type CommandReply } from "../agent/commands.ts";
+import { watchScheduleReads } from "../document/set-schedules/index.ts";
 
 /**
  * `plot`, the command line an agent (or a person) drives Plot with.
@@ -29,6 +30,8 @@ async function main(): Promise<void> {
   if (url && !rootFlag) {
     reply = await viaApi(url, words).catch((error: unknown) => ({ ok: false as const, error: `Plot is not answering at ${url}: ${error instanceof Error ? error.message : String(error)}. Start it with npm run dev, or unset PLOT_URL.` }));
   } else {
+    // One command, one layout: nothing asks again, so the schedules skip noting their reads.
+    watchScheduleReads(false);
     const root = rootFlag ?? resolveJobsRoot();
     mkdirSync(root, { recursive: true });
     reply = await runCommand(root, words);

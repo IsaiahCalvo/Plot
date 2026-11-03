@@ -149,8 +149,23 @@ export function compareTypicals(a: Typical, b: Typical): number {
   return a.family.localeCompare(b.family) || a.number - b.number;
 }
 
+/** Where each id sits, per Typicals list: schedules ask for every Device's Typical, many times over. */
+const typicalIndex = new WeakMap<readonly Typical[], Map<string, number>>();
+
 export function findTypical(typicals: readonly Typical[], id: string): Typical | undefined {
-  return typicals.find((item) => item.id === id);
+  if (typicals.length < 8) return typicals.find((item) => item.id === id);
+  let index = typicalIndex.get(typicals);
+  if (!index) {
+    index = new Map(typicals.map((item, i) => [item.id, i]));
+    typicalIndex.set(typicals, index);
+  }
+  const at = index.get(id);
+  const hit = at === undefined ? undefined : typicals[at];
+  // Checked against the list itself, so a list changed in place after it was indexed still answers true.
+  if (hit?.id === id) return hit;
+  const found = typicals.find((item) => item.id === id);
+  if (found) typicalIndex.delete(typicals);
+  return found;
 }
 
 export function typicalByCode(typicals: readonly Typical[], code: string): Typical | undefined {

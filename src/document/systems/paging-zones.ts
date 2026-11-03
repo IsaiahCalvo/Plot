@@ -108,7 +108,18 @@ export function pastChannelFeeds(host: FeedHost): Map<string, Device> {
   return feedsOf(host).past;
 }
 
+/** One answer per job: every closet's wall layout and every schedule asks (Watchung: 11 closets, 500 Devices). */
+const feedsMemo = new WeakMap<readonly Device[], { stencil: FeedHost["stencil"]; typicals: FeedHost["typicals"]; feeds: { fed: Map<string, Device>; past: Map<string, Device> } }>();
+
 function feedsOf(host: FeedHost): { fed: Map<string, Device>; past: Map<string, Device> } {
+  const known = feedsMemo.get(host.devices);
+  if (known && known.stencil === host.stencil && known.typicals === host.typicals) return known.feeds;
+  const feeds = feedsOfNow(host);
+  feedsMemo.set(host.devices, { stencil: host.stencil, typicals: host.typicals, feeds });
+  return feeds;
+}
+
+function feedsOfNow(host: FeedHost): { fed: Map<string, Device>; past: Map<string, Device> } {
   const amps = new Map<string, Device>();
   const pastAmps = new Map<string, Device>();
   for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
