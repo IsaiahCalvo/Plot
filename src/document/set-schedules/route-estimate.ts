@@ -5,6 +5,7 @@ import type { Point } from "../geom.ts";
 import { closetsOf, equipmentOf, type Closet } from "../links/types.ts";
 import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
 import type { Sheet } from "../sheet.ts";
+import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
 import type { SetScheduleHost } from "./table.ts";
 
 /**
@@ -79,7 +80,27 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
     const at = device?.placement;
     if (at?.kind === "placed" && at.sheetId === sheet.id) return { xIn: at.xIn, yIn: at.yIn };
   }
-  return null;
+  return onSamePlan(host, closet, sheet);
+}
+
+/**
+ * One floor split over several Sheets (sheet plan --at/--crop, South Amboy 6: B01-B03): the closet's tag on
+ * B01 is where it is on B02 too, off B02's frame, since both show the same page of the same PDF at the same
+ * scale. Its spot on the page carries over, so B02 and B03's cables measure to it.
+ */
+function onSamePlan(host: Host, closet: Closet, sheet: Sheet): Point | null {
+  const here = sheet.viewport.underlay;
+  const spot = closet.spot;
+  if (!here || !spot || spot.sheetId === sheet.id) return null;
+  const there = sheetById(host, spot.sheetId);
+  const plan = there?.viewport.underlay;
+  if (!there || !plan || !sameUnderlaySource(plan.source, here.source) || plan.source.page !== here.source.page) return null;
+  const sameScale = Math.abs(plan.placement.widthIn - here.placement.widthIn) <= here.placement.widthIn * 1e-6;
+  if (!sameScale) return null;
+  const shape = there.shapes.find((item) => item.id === spot.shapeId);
+  if (shape?.geom.kind !== "text") return null;
+  const at = { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
+  return underlayToViewport(viewportToUnderlay(at, plan.placement), here.placement);
 }
 
 const square = (a: Point, b: Point): number => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);

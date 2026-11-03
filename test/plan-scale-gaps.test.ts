@@ -123,3 +123,21 @@ describe("re-placing the same picture keeps its spot (Avon 11)", () => {
     expect(again.plan.drawingScale).toBe(`1/16" = 1'-0"`);
   });
 });
+
+describe("one floor over two Sheets (South Amboy 6)", () => {
+  it("measures a cable on B02 to the closet whose tag is on B01", async () => {
+    const file = await planPdf(path.join(root(), "plan.pdf"));
+    await ok("sheet", "plan", JOB, "B01", "--file", file, "--scale", `1/16" = 1'-0"`);
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "First Floor East", "--floor", "1");
+    const sheets = (await ok("sheet", "list", JOB)).filter((s: { kind: string }) => s.kind === "plan").map((s: { sheet: string }) => s.sheet);
+    const east = sheets.find((s: string) => s !== "B01" && s !== "B02")!;
+    const left = await ok("sheet", "plan", JOB, east, "--file", file, "--scale", `1/16" = 1'-0"`, "--at", "-8,0");
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
+    expect(left.plan.box.x).toBeCloseTo(-8, 3);
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", east, "--at", "10,8");
+    const issued = await ok("job", "issue", JOB);
+    const warnings: string[] = issued.warnings ?? [];
+    expect(warnings.filter((w) => /no length|its tag on/i.test(w))).toEqual([]);
+  });
+});
