@@ -2,6 +2,7 @@ import type { TypicalSpec } from "../types.ts";
 import { RC_P3 } from "./camera-rock-center.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { KEY_STEP, onP3Wall, P3_CORNER, P3_ITEMS, p3OneMount } from "./camera-p3-wall.ts";
+import { CAMERA_N1 } from "./camera-n1.ts";
 
 /**
  * The mounts EDC buys for its outdoor Verkada cameras on a wall (Davion plant
@@ -31,6 +32,20 @@ const N16_ONE = p3OneMount(N16_BASE, [0.06, -0.3]);
 export const EDC_N16 = onP3Wall({ ...N16_BASE, parts: N16_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.31, -0.6] }, N16_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
   sceneDrop: [54, 55, 59, ...N16_ONE.sceneDrop],
   sceneCopy: N16_ONE.sceneCopy,
+  notes: note(RC_P3, "Mount the camera on the L-bracket without its mount plate."),
+});
+
+/**
+ * N18: CD63-E on ACC-MNT-LBRAC-1, as N16 hangs the CD43-E (Noor-Ul-Iman gap 1). The CD63-E is the CD43-E's
+ * housing with the 4K sensor: the same Ø 6.10 x 4.39 in outline with its plate (both datasheets), so it hangs
+ * on the L-bracket's arm the same way, without its plate. EDC bought LBRAC-1 for the CD63-E on Maria Varisco
+ * (calc, 2026). One mount: the key reads 1 camera, 2 bracket, 3 junction box.
+ */
+const N18_BASE = withArt(swapDevices(RC_P3, "N18", "Verkada CD63-E Outdoor Dome – L-Bracket", { CAM: "CD63-E", MK2: "ACC-MNT-LBRAC-1" }), "CAM", "vkCD63Ebare");
+const N18_ONE = p3OneMount(N18_BASE, [0.06, -0.3]);
+export const EDC_N18 = onP3Wall({ ...N18_BASE, parts: N18_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.31, -0.6] }, N18_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
+  sceneDrop: [54, 55, 59, ...N18_ONE.sceneDrop],
+  sceneCopy: N18_ONE.sceneCopy,
   notes: note(RC_P3, "Mount the camera on the L-bracket without its mount plate."),
 });
 
@@ -84,5 +99,61 @@ export const EDC_R9 = onP3Wall(R9_BASE, ["MK2", "MK1", "CAM"], [
   { items: [57, 58], by: [0.1575, -0.33] },
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: note(R9_BASE, "The camera needs an 802.3bt (PoE++) switch port: 51 W in extended temperature.") });
 
+/**
+ * R13 and R14: the four-head multisensor on an outside corner, as EDC buys it
+ * (YMCA Camp Mason's survey and Varisco's calculator, 2026-11-03):
+ * ACC-MNT-CORNER-1, ACC-MNT-XLARM-1 on its face plate and ACC-MNT-HPEND-1 on
+ * the arm's 1.5 in NPT. Verkada's mount matrix lists XLARM-1 on CORNER-1 and
+ * HPEND-1 on XLARM-1 (help.verkada.com camera mount matrix, read 2026-11-03).
+ * Both cameras take 802.3bt Type 3 with IR, so the closet gets Verkada's 90 W
+ * injector for each (wall-fields/poe-injectors.ts).
+ */
+const BT_NOTE = "The camera needs an 802.3bt (PoE++) port: Verkada's ACC-POE-90W-NA injector in the closet feeds it.";
+const cornerArm = (code: string, title: string, camera: string): TypicalSpec =>
+  onP3Wall(
+    swapDevices(P3_CORNER, code, title, { CAM: camera, MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-CORNER-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-HPEND-1" }),
+    ["MK3", "MK2", "MK1", "CAM"],
+    [
+      { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+      { items: [57, 58], by: [-0.4845, -0.36] },
+      { items: [81, 82], by: [-0.4845, -0.15] },
+      { items: [83, 84], by: [-0.606, -0.05] },
+    ],
+    [1.1785, 0.972, 0.634, 0.6015],
+    { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0, 0], text: { 84: "5" } }], notes: note(P3_CORNER, BT_NOTE) },
+  );
+export const EDC_R13 = cornerArm("R13", "Verkada CH53-E Multisensor – Exterior Corner, Large Arm", "CH53-E");
+export const EDC_R14 = cornerArm("R14", "Verkada CH63-E Multisensor – Exterior Corner, Large Arm", "CH63-E");
+
+/**
+ * N21 and N19: a Verkada dome on ACC-MNT-CJBOX-1, the circle junction box,
+ * on a ceiling or an outdoor soffit (Varisco's gym and canopy domes). N1's
+ * surface view already hangs the dome under a junction box, so it is the
+ * drawing: the recessed view goes (the items Varisco's job dropped), the box
+ * is keyed 2, and N19's caption says soffit. Verkada lists CJBOX-1 for its
+ * Dome Series (camera mount matrix; CD53-E page, read 2026-11-03).
+ */
+const N1_RECESSED = [0, 1, 6, 7, 8, 9, 14, 15, 22, 23, 64, 71, 72, 73, 74, 79, 85, 86, 87, 88, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100];
+const onCjbox = (code: string, title: string, camera: string, caption?: string, box = "ACC-MNT-CJBOX-1"): TypicalSpec => {
+  const spec = swapDevices(CAMERA_N1, code, title, { CAM: camera, MK: box });
+  const view = { mount: "surface" as const, caption: caption ?? "Surface Ceiling Mounted - Interior", ...(caption ? { exterior: true } : {}) };
+  return {
+    ...spec,
+    context: { ...spec.context, caption: view.caption, views: [view] } as TypicalSpec["context"],
+    sceneSwap: ["CAM"],
+    // Bubble 2 takes the "Junction Box" words' place at the end of their leader: the box is the CJBOX-1.
+    sceneDrop: [...N1_RECESSED, 70, ...(caption ? [65] : [])],
+    sceneCopy: [{ items: [22, 23], by: [2.614, -0.563] }, ...(caption ? [{ items: [65], by: [0, 0] as [number, number], text: { 65: caption } }] : [])],
+  };
+};
+export const EDC_N21 = onCjbox("N21", "Verkada CD53 Fixed Dome – Junction Box, Surface Ceiling", "CD53");
+/**
+ * N22: the CM42 mini dome on its own junction box, ACC-MNT-MJBOX-1. Verkada's
+ * mount matrix lists MJBOX-1, not CJBOX-1 or SJBOX-1, for its Mini Series
+ * (read 2026-11-03), though Cape May's calculator bought CJBOX and SJBOX.
+ */
+export const EDC_N22 = onCjbox("N22", "Verkada CM42 Mini Dome – Junction Box, Surface Ceiling", "CM42", undefined, "ACC-MNT-MJBOX-1");
+export const EDC_N19 = onCjbox("N19", "Verkada CD53-E Outdoor Dome – Junction Box, Soffit", "CD53-E", "Surface Soffit Mounted - Exterior");
+
 /** The mount Typicals, in library order. */
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_R7, EDC_R8, EDC_R9];
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22];

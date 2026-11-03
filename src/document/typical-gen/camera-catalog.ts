@@ -68,6 +68,17 @@ export const CAMERAS: Record<string, Product> = {
   "CB63-E": cam("Verkada", "CB63-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "802.3at", true),
   "CH63-E": cam("Verkada", "CH63-E", "Multisensor Camera", "vkCH53E", 10.32, 4.61, "multiSensor", "802.3bt Type 3", true),
   "CY63-E": cam("Verkada", "CY63-E", "Dual-Sensor Camera", "vkCY53E", 9.96, 4.53, "dualLens", "802.3at", true),
+  // ClickUp rebuilds (2026-11-03): Saint James's CH52-E, YMCA Camp Mason's CB62-E and Varisco's CD53-E (verkada.com camera pages and
+  // datasheets, read 2026-11-03). CH52-E: Ø 275 x 118 mm with its mount plate, 802.3bt Type 3 with IR (27.7 W; 38.7 W in extended
+  // temperature), 802.3at without. CB62-E: L 254 mm, Ø 85 mm, 802.3at with IR (14.9 W), 802.3af without. CD53-E: the CD43-E's
+  // housing, Ø 155 x 111.4 mm with its mount plate, 802.3at with IR (16.8 W), 802.3af without.
+  "CH52-E": cam("Verkada", "CH52-E", "Multisensor Camera", "vkCH52E", 10.82, 4.65, "multiSensor", "802.3bt Type 3 (802.3at without IR)", true),
+  "CB62-E": cam("Verkada", "CB62-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
+  // CD52-E (Kent Place): the older 5 MP outdoor dome, 6.1 x 4.5 in, 802.3at (CDW's CD52-E-F page, Verkada's spec, read 2026-11-03).
+  "CD52-E": cam("Verkada", "CD52-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.5, "dome", "802.3at", true),
+  // CM41-E (Cape May): outdoor mini dome, Ø 121 x 72 mm, fixed 2.8 mm, 802.3af (CM41-E page, read 2026-11-03).
+  "CM41-E": cam("Verkada", "CM41-E", "Outdoor Mini Dome Camera", "vkCM41E", 4.78, 2.83, "miniDome", "802.3af", true),
+  "CD53-E": cam("Verkada", "CD53-E", "Outdoor Dome Camera", "vkCD43E", 6.1, 4.39, "dome", "802.3at (802.3af without IR)", true),
   // Pole, PTZ and LPR (docs/ui/build-v3/typical-gen/pole-ptz-lpr.md). Sizes and power: CP63-E datasheet p.2-3, CB63-TE datasheet p.2-3.
   "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
   "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),

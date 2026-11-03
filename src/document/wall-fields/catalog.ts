@@ -13,7 +13,7 @@ export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
-  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway"
+  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway" | "poeInjector"
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
   | "outdoorEnclosure" | "surge" | "dcSupply";
 
@@ -96,6 +96,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
   // A desk box with no rack ears: it hangs on the plywood with the other wall gear.
   GW: { id: "GW", kind: "gateway", label: "Gateway", maker: "Ubiquiti", description: "UniFi Gateway Lite, 2 GbE, USB-C 5 V 3 A adapter", partNumber: "UXG-Lite", size: { h: 3.9, w: 3.9, d: 1.2 }, amps: 0.03, drops: 1 },
+  // Verkada's PoE++ injectors (poe-injectors.ts). ACC-POE-90W data sheet: 802.3bt Type 4, 90 W out, 100-240 VAC 2.5 A in,
+  // 166 x 80 x 44 mm, wall mount only, one GbE PoE port; amps are its 90 W at 120 VAC. The 60 W high-surge one feeds the
+  // AC12 (Verkada's listing): no size is published, so it is drawn at the 90 W one's.
+  POE90: { id: "POE90", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "Indoor 90 W PoE++ Injector, 802.3bt", partNumber: "ACC-POE-90W-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.75 },
+  POE60HS: { id: "POE60HS", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, High Surge Protection, 802.3bt", partNumber: "ACC-POE-60WHS-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };

@@ -16,7 +16,9 @@ export function verkadaModelHint(document: Pick<PlotDocument, "stencil" | "typic
   if (findBlock(document.stencil, device.blockId)?.categoryId !== "cameras") return null;
   // "Verkada CB53", "cb53-e" and "CB53-E" all name the CB53-E (bughunt 6).
   const bare = (words: string): string => words.toUpperCase().replace(/^VERKADA\s+/, "").replace(/\s+/g, "").replace(/-E$/, "");
-  const match = VERKADA_CAMERA_BLOCK_IDS.find(([, name]) => bare(name) === bare(model));
+  // An exact name wins: "CD53-E" is the outdoor CD53-E, not the indoor CD53 its bare words also match.
+  const exact = (words: string): string => words.toUpperCase().replace(/^VERKADA\s+/, "").replace(/\s+/g, "");
+  const match = VERKADA_CAMERA_BLOCK_IDS.find(([, name]) => exact(name) === exact(model)) ?? VERKADA_CAMERA_BLOCK_IDS.find(([, name]) => bare(name) === bare(model));
   if (!match) return null;
   const [blockId, name, libraryId] = match;
   if (device.blockId === blockId) return null;
