@@ -1,7 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
 import { finding, fmt, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
-import { switchFor } from "../wall-fields/catalog.ts";
-import { closetChoiceOf } from "../wall-fields/closet-choices.ts";
+import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Equipment } from "../links/types.ts";
 
 /**
@@ -62,8 +61,9 @@ function rackSwitchWords(host: SystemHost, name: string): { words: string; model
   if (!item) return null;
   const own = item.model ?? "";
   if (wattsIn(own)) return { words: own, model: own };
-  if (item.model) return null;
-  const maker = item.closetId ? closetChoiceOf(doc as never, item.closetId)?.switchMaker : undefined;
-  const gear = switchFor(maker, 48);
-  return { words: gear.description, model: gear.partNumber };
+  if (item.model || !item.closetId || !("cableTypes" in doc)) return null;
+  // Only a switch the closet's rack draws under that tag: a name typed in Patching alone is no rack switch.
+  const gear = wallFieldPlan(doc as never).gear.find((one) => one.closet.key === item.closetId);
+  const drawn = gear?.rack?.items.find((one) => one.kind === "networkSwitch" && one.tag.toUpperCase() === name.toUpperCase());
+  return drawn ? { words: drawn.description, model: drawn.partNumber } : null;
 }

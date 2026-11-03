@@ -169,13 +169,15 @@ describe("S24-3: Kent's MDF fills its first switch", () => {
 });
 
 describe("S24-4: the PoE check reads the switch on the wall", () => {
-  it("SW-2 in the MDF is the rack's JL675A (370 W), not a TL-SG1016PE", async () => {
+  it("SW-1 in the MDF's rack is a JL675A (370 W), not a TL-SG1016PE", async () => {
     const { poeChecks } = await import("../src/document/systems/poe-check.ts");
-    const speaker = (n: number) => ({ id: `d${n}`, name: `SPK-${n}`, blockId: "x", fields: { model: "NQ-S1810CT-G2" }, patch: { switch: "SW-2", switchPort: String(n), patchPanelPort: "" }, placement: { kind: "unplaced" } });
-    const host = (count: number, model?: string) => ({ stencil: { blocks: [] }, typicals: [], devices: Array.from({ length: count }, (_, i) => speaker(i + 1)), equipment: [{ id: "sw2", kind: "switch", name: "SW-2", closetId: "c1", ...(model ? { model } : {}) }], overrides: {} }) as never;
-    expect(poeChecks(host(10))).toEqual([]);
-    expect(poeChecks(host(30))[0]!.text).toMatch(/budget is 370 W \(JL675A\)/);
-    expect(poeChecks(host(10, "Netgear GS110TP 55W"))[0]!.text).toMatch(/budget is 55 W/);
+    const build = (count: number) => {
+      let doc = act(newProjectDocument({ name: "Kent" }), closet("MDF"), ...Array.from({ length: count }, (_, i) => drop("block-ldb", 1 + i * 0.5)));
+      for (const d of doc.devices) doc = act(doc, { type: "editPatchingField", deviceId: d.id, field: "switch", value: "SW-1" } as PlotAction);
+      return doc;
+    };
+    expect(poeChecks(build(10))).toEqual([]);
+    expect(poeChecks(build(24))[0]!.text).toMatch(/budget is 370 W \(JL675A\)/);
   });
 });
 

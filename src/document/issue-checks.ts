@@ -177,7 +177,8 @@ export function setWarnings(host: Host): SetWarning[] {
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
     const over = notesOverPicture(sheet);
-    if (over) out.push({ kind: "notesOverPicture", sheetId: sheet.id, number: drawingNumber(sheet.id), ...over });
+    // Only when blank paper would hold the list: a picture filling the sheet leaves him nowhere better (the samples).
+    if (over?.room) out.push({ kind: "notesOverPicture", sheetId: sheet.id, number: drawingNumber(sheet.id), ...over });
     const under = devicesUnderNotes(printed, sheet);
     if (under.length) out.push({ kind: "devicesUnderNotes", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: under.map((device) => device.name), deviceId: under[0]!.id });
   }
