@@ -689,9 +689,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
       const deviceId = pick ?? rowId;
       // An enclosure or board row only finds its panel: deleting it must never delete the ACP.
-      // A row that counts many Devices (a Bill of Materials line) is no one Device to delete either.
-      const many = (rowId ? (state.view.targets?.get(rowId)?.deviceIds.length ?? 0) : 0) > 1;
-      const isDevice = !many && (!pick || Boolean(rowId && state.view.targets?.has(rowId)));
+      // A row that counts many Devices (a Bill of Materials line) is no one Device to delete, and
+      // a row that writes its own item (a Cable Type) is none at all: neither offers Delete Device.
+      const written = rowId ? state.view.targets?.get(rowId) : undefined;
+      const notOne = written !== undefined && written.deviceIds.length !== 1;
+      const isDevice = !notOne && (!pick || written !== undefined);
       const onDelete = isDevice ? (id: string) => state?.handlers.onDeleteDevice?.(id) : undefined;
       // A cell he set by hand (a door's port) offers Plot's value back, as the door's Port field does.
       const column = state.view.columns[Number(x)];
