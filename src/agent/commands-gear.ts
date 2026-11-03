@@ -44,6 +44,7 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "ups": return "Backs up the rack";
     case "pdu": return "Feeds the rack";
     case "nvr": return "Records the cameras that are not Verkada";
+    case "gateway": return "Routes the site's network to the internet";
     default: return lands ? `${lands} Devices land on it` : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }
 }

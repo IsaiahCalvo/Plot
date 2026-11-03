@@ -27,3 +27,31 @@ describe("the Ubiquiti 48-port PoE switch is in the catalog", () => {
     expect(addableGear().map((eq) => eq.id)).toContain("SW48U");
   });
 });
+
+describe("a gateway goes on the wall (Davion gap 12)", () => {
+  it("plot gear add takes GW or UXG-Lite, tags it GW-1, and the wall layout draws and lists it", async () => {
+    const { mkdirSync, mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const { saveNewPlot } = await import("../src/document/files.ts");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const { parsePlot } = await import("../src/document/model.ts");
+    const { wallFieldPlan, wallFieldSet } = await import("../src/document/wall-fields/columns.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-gw-"));
+    try {
+      mkdirSync(path.join(root, "School"));
+      saveNewPlot({ document: sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")), path: path.join(root, "School", "School.plt") });
+      const reply = await runCommand(root, ["gear", "add", "School", "MDF", "uxg-lite"]);
+      expect(reply.ok).toBe(true);
+      const doc = parsePlot(readFileSync(path.join(root, "School", "School.plt"), "utf8"));
+      const mdf = wallFieldPlan(doc).gear.find((g) => g.closet.key === "closet-mdf")!;
+      const gw = mdf.wall.find((g) => g.kind === "gateway")!;
+      expect([gw.tag, gw.partNumber, gw.label]).toEqual(["GW-1", "UXG-Lite", "Gateway"]);
+      const words = wallFieldSet(doc).columns.filter((c) => c.closetKey === "closet-mdf").flatMap((c) => c.column.drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : [])));
+      expect(words.some((s) => s.includes("UXG-Lite"))).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

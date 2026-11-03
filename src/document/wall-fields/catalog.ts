@@ -13,7 +13,7 @@ export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
-  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr"
+  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway"
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
   | "outdoorEnclosure" | "surge" | "dcSupply";
 
@@ -88,12 +88,16 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // Output ratings, APC data sheets: SMT1500RM2U 1440 VA / 1000 W, SMT3000RM2U 2880 VA / 2700 W, SMX2000LVUS 1920 VA / 1800 W.
   UPS1500: rackItem("UPS1500", "ups", "UPS", "APC", "Smart-UPS 1500VA LCD RM 2U 120V", "SMT1500RM2U", 2, { outputVa: 1440 }),
   UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2, { outputVa: 2880 }),
+  // The site's gateway/router (Davion gap 12: a UniFi Gateway Lite had to go in as a switch typed over). Ubiquiti's
+  // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
+  // A desk box with no rack ears: it hangs on the plywood with the other wall gear.
+  GW: { id: "GW", kind: "gateway", label: "Gateway", maker: "Ubiquiti", description: "UniFi Gateway Lite, 2 GbE, USB-C 5 V 3 A adapter", partNumber: "UXG-Lite", size: { h: 3.9, w: 3.9, d: 1.2 }, amps: 0.03, drops: 1 },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
 
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
-const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "alarmPanel", "lockPower"]);
+const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower"]);
 
 /** The boxes he can add to a closet, in catalog order. */
 export function addableGear(): Equipment[] {

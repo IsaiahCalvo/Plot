@@ -51,7 +51,7 @@ export type PartRef = { readonly id: string } | HandTyped;
 export const TYPED_PART_LIMITS = { part: 80, maker: 40, description: 60, minIn: 0.5, maxIn: 120, maxUnits: 12, maxAmps: 80 } as const;
 
 const PREFIX: Partial<Record<GearKind, string>> = {
-  rack: "RACK", patchPanel: "PP", networkSwitch: "SW", fiberEnclosure: "FE", pdu: "PDU", ups: "UPS", nvr: "NVR",
+  rack: "RACK", patchPanel: "PP", networkSwitch: "SW", fiberEnclosure: "FE", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW",
   controller: "ACP", lockPower: "LPS", alarmPanel: "AP", unified: "ACP", pagingHead: "PA", lensHead: "LENS", masterClock: "MC",
 };
 
