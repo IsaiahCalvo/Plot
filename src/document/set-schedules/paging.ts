@@ -1,3 +1,4 @@
+import { isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
@@ -86,6 +87,7 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
 /** What feeds a non-Nyquist amplifier: the paging interface its own Typical draws ("Algo 8301"), else a paging interface. */
 function ampInputText(host: SetScheduleHost, amp: Device): string {
   const part = typicalOfDevice(host as never, amp)?.wiring?.parts.find((p) => p.kind === "pagingInterface" && !p.byOthers);
+  if (!part && !isWork(amp)) return "Existing";
   return part ? part.productId.replace(/\s*\(.*\)\s*$/, "") : "Paging interface";
 }
 
@@ -94,6 +96,7 @@ function ampPowerText(host: SetScheduleHost, amp: Device): string {
   // An amplifier says "Wall cabinet UPS" only when its own Typical has one: the IDF amplifier cabinets of Watchung
   // had none, yet read so (gap 10). A head end's amplifier rides the head end cabinet's UPS.
   const parts = typicalOfDevice(host as never, amp)?.wiring?.parts ?? [];
+  if (!parts.length && !isWork(amp)) return "Existing";
   if (parts.some((p) => p.kind === "ups" && !p.byOthers)) return "Wall cabinet UPS";
   if (parts.some((p) => /power strip/i.test(`${p.label} ${p.keyText ?? ""}`))) return "Rack power strip";
   return "120 VAC";

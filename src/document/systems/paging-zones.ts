@@ -1,4 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
+import { isWork } from "../device-status.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
@@ -68,6 +69,8 @@ export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
 
 export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
   if (/^AMP$/i.test(seriesPrefix(host, device)) || productNamedIn(deviceField(device, "model"), isAmpProduct)) return true;
+  // The school's own PA head end, kept (Hazlet 1): new speakers tie into its zones, so it feeds the zones its Zone field lists.
+  if (!isWork(device) && /^PA$/i.test(seriesPrefix(host, device)) && ampZones(device).length > 0) return true;
   // A head end with its own amplifier (V17's NQ-A4060-G2) feeds the zones its Zone field lists, as an AMP does (bughunt 17).
   // A speaker's Typical draws the amplifier it hangs on as a far part: that is not the speaker's own.
   if (!host.typicals || ampZones(device).length === 0 || isPagingSpeaker(host as SystemHost, device)) return false;
@@ -164,6 +167,10 @@ export function ampProduct(device: Device, host?: AmpHost): SystemProduct | unde
     if (!text) continue;
     const known = productNamedIn(text, isAmpProduct);
     if (known) return known;
+  }
+  // An existing head end Plot knows nothing of: no rating to check against, one channel per zone it feeds.
+  if (!typed && !part && !isWork(device)) {
+    return { id: "amp:existing", system: "paging", maker: "", model: "Existing PA", description: "Existing paging amplifier", channels: Math.max(1, ampZones(device).length), source: "the school's existing head end" };
   }
   if (typed || part) {
     const words = `${typed} ${part?.keyText ?? ""} ${row?.description ?? ""}`;

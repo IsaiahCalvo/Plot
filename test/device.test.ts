@@ -76,6 +76,8 @@ describe("default Stencil", () => {
       "Table",
       "Sofa",
       "SPK",
+      "HRN",
+      "IPS",
       "AMP",
       "PA",
       "LENS IP",

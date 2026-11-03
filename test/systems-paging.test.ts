@@ -126,3 +126,28 @@ describe("the paging riser draws the job's own head end (Specialty Steel, S13)",
     expect(riser.links.find((l) => l.from.startsWith("z-"))!.to).toBe("head");
   });
 });
+
+describe("an existing PA head end feeds the zones its Zone field lists (Hazlet 1)", () => {
+  it("no 'Feed Zone' warning, no stand-in amplifier, nothing made up for it", async () => {
+    let doc = job([["block-pa", 1], ["block-spk", 2]]);
+    doc = zoneAll(doc, "SPK", "BS");
+    doc = set(doc, "PA-1-01", "zone", "BS");
+    const pa = doc.devices.find((d) => d.name === "PA-1-01")!;
+    doc = { ...doc, devices: doc.devices.map((d) => (d.id === pa.id ? { ...d, status: "existing", typical: null } : d)) as never };
+    const [z] = pagingZones(doc);
+    expect(z!.amp!.device.name).toBe("PA-1-01");
+    expect(pagingChecks(doc).filter((f) => /Feed Zone/.test(f.text))).toEqual([]);
+    const amps = setScheduleOf(doc as never, "amps").groups[0]!.rows[0]!.cells;
+    expect(amps[0]).toBe("PA-1-01 (Existing)");
+  });
+});
+
+describe("a paging-only job's riser title (Watchung 4, Hazlet 4)", () => {
+  it("reads Paging Riser; a security job keeps Security Systems Riser", async () => {
+    const { riserKindTitle } = await import("../src/document/riser/riser-pages.ts");
+    const g = (system: string) => ({ system }) as never;
+    expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("paging")] })).toBe("Paging Riser");
+    expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
+    expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Security Systems Riser");
+  });
+});

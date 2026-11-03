@@ -36,7 +36,10 @@ export function buildingName(name: string): string {
 }
 
 /** "Security Systems Riser" (SE-011 C01), or "Video Riser" when the filter leaves one system. */
-export function riserKindTitle(model: Pick<RiserModel, "hidden">): string {
+export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"] }): string {
+  // A paging-only job's riser is the "Paging Riser" (Watchung 4, Hazlet 4); a security job keeps Schneider's title.
+  const drawn = new Set((model.groups ?? []).map((group) => group.system));
+  if (drawn.size === 1 && drawn.has("paging") && !model.hidden.includes("paging")) return `${RISER_SYSTEM_LABELS.paging} Riser`;
   const shown = RISER_SYSTEMS.filter((system) => !model.hidden.includes(system));
   return shown.length === 1 ? `${RISER_SYSTEM_LABELS[shown[0]!]} Riser` : "Security Systems Riser";
 }

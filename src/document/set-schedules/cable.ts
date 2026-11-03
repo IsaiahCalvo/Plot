@@ -36,7 +36,8 @@ import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
 import { loopLinks, type LoopLink } from "./paging-loop.ts";
-import { typicalCodeOf } from "../systems/host.ts";
+import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
+import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
@@ -136,13 +137,13 @@ function onPagingHead(host: SetScheduleHost, device: Device, text: string): stri
 }
 
 /** Each host's paging zones, read once per layout pass. */
-const zoneCache = new WeakMap<readonly Device[], { sections: unknown; zones: Zone[] }>();
+const zoneCache = new WeakMap<readonly Device[], { sections: unknown; typicals: unknown; zones: Zone[] }>();
 
 /** "AMP-1-01, Ch 1": the amplifier channel feeding a 70 V speaker's zone; null for anything else. */
 function zonesOf(host: SetScheduleHost): Zone[] {
   let hit = zoneCache.get(host.devices);
-  if (!hit || hit.sections !== host.sections) {
-    hit = { sections: host.sections, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
+  if (!hit || hit.sections !== host.sections || hit.typicals !== host.typicals) {
+    hit = { sections: host.sections, typicals: host.typicals, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
     zoneCache.set(host.devices, hit);
   }
   return hit.zones;
@@ -163,7 +164,7 @@ function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): strin
   const zones = zonesOf(host);
   const key = fed.trim().split(/\s+/)[0]!.toLowerCase();
   const zone = zones.find((z) => z.number.toLowerCase() === key || z.key === fed.trim().toLowerCase());
-  const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => typicalCodeOf(host as never, x.device)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => { const t = typicalOfDevice(host as never, x.device); return t ? typicalCode(t) : ""; }).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   // A zone with no speakers drawn yet keeps the library's words.
   const list = codes.length > 1 ? `Types ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}` : `Type ${codes[0]}`;
   return codes.length ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : words;

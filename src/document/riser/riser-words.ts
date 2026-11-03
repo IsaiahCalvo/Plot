@@ -18,6 +18,8 @@ const PLURALS: Readonly<Record<string, string>> = {
   SP: "Speakers",
   SPK: "Speakers",
   HS: "Horn Speakers",
+  HRN: "Horn Speakers",
+  IPS: "IP Speakers",
   CS: "Call Switches",
   ACP: "Access Control Panels",
   SW: "Switches",

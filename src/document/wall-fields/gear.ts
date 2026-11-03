@@ -117,6 +117,9 @@ function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]):
 function othersNetwork(host: WallFieldHost, device: Device, code: string): boolean {
   const typed = device.patch.switch.trim();
   if (typed) return /\bby others\b|\bowner\b|\bschool network\b/i.test(typed);
+  // Only a school system's head end reads its Typical's words: a camera's "To PoE Switch (By Others)" is the
+  // library's wording, and its closet's own setting says who furnishes that switch.
+  if (!systemHead(host as unknown as HomeHost, device)) return false;
   return typicalOf(host, device)?.wiring?.cables.some((cable) => cable.code.toUpperCase() === code.toUpperCase() && /\(by others\)/i.test(cable.home ?? "") && /network|switch/i.test(cable.home ?? "")) ?? false;
 }
 

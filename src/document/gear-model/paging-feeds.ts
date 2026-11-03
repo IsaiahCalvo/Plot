@@ -57,6 +57,11 @@ const AMP_AC_A: Readonly<Record<string, number>> = { "NQ-A4060-G2": 4, "NQ-A4120
 export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   const product = ampProduct(amp, host);
   if (!product) return PAGING_AMP;
+  // The school's existing PA (Hazlet 1): drawn as it is, existing to remain, with nothing made up for it.
+  if (product.id === "amp:existing") {
+    const { amps: _guess, ...plain } = PAGING_AMP;
+    return { ...plain, id: "existing-pa", label: "Existing PA", maker: "", description: "Existing paging head end (existing to remain)", partNumber: "", power: "Existing" };
+  }
   // The amplifier its own Typical draws keeps that drawing's box and words (Specialty Steel gap 1: a TPU600-G2 head
   // end was drawn as an NQ-A4060-G2 cabinet).
   const part = host ? ampPartOf(host, amp) : undefined;
@@ -75,6 +80,7 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
  * Algo 8301), else Bogen's UTI1 telephone interface, as V10 draws.
  */
 export function ampInterface(amp: Device, host?: AmpHost): Equipment | null {
+  if (ampProduct(amp, host)?.id === "amp:existing") return null;
   if (isNyquistAmp(ampEquipment(amp, host).partNumber)) return null;
   const part = host ? typicalOfDevice(host, amp)?.wiring?.parts.find((p) => p.kind === "pagingInterface" && !p.byOthers && p.role !== "remote") : undefined;
   if (!part) return PAGING_INTERFACE;
