@@ -24,7 +24,7 @@ import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-li
 import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
-import { type BubbleLeader, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
+import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleOwnDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, tagsOnPlan, type BubbleHost } from "./tag-bubble.ts";
 
 /**
@@ -286,6 +286,61 @@ function tagBounds(sheet: Sheet, originX: number, originY: number): { left: numb
   const clip = frameOf(sheet);
   return { left: originX + clip.x, top: originY + clip.y, right: originX + clip.x + clip.w, bottom: originY + clip.y + clip.h };
 }
+
+/** A dragged tag's spot, from its Device's center in paper inches, and its leader there (none when it touches). */
+export type TagDrop = { readonly at: { readonly dxIn: number; readonly dyIn: number }; readonly leader?: BubbleLeader };
+
+/**
+ * Where a tag dragged to `at` lands. A leader shows once a tag stands clear of
+ * its symbol, so one let go just off it looked loose and kept a short leader
+ * (Isaiah, 2026-11-03: "when I move it back close, the leader line just
+ * stays"). Inside a pull of one bubble width (a name tag: two line heights) the
+ * tag sits back against its symbol at the usual gap and the leader goes, the
+ * way a Visio shape snaps to another within its snap strength. Further out it
+ * stays where it was let go, with its leader.
+ */
+/** How close a dragged tag must come to settle against its symbol: bubble widths, and name tag line heights. */
+export const TAG_SNAP_BUBBLES = 1;
+export const TAG_SNAP_LINES = 2;
+
+export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string, at: { dxIn: number; dyIn: number }): TagDrop | null {
+  const devices = shownDevices(document, sheet);
+  const device = devices.find((item) => item.id === deviceId);
+  if (!device) return null;
+  const { widthIn: w, heightIn: h } = device.placement;
+  const bubbleIn = sheetBubbleIn(document, devices);
+  if (bubbleIn) {
+    const r = bubbleIn / 2;
+    const { edge } = edgeOf(symbolHostOf(document), device);
+    let dist = Math.hypot(at.dxIn, at.dyIn);
+    // Let go right on the symbol: it goes back up, Schneider's first choice.
+    const cos = dist > 1e-6 ? at.dxIn / dist : 0;
+    const sin = dist > 1e-6 ? at.dyIn / dist : -1;
+    const outline = edge?.(cos, sin) ?? edgeReach(w, h, cos, sin);
+    if (dist - r - outline < TAG_SNAP_BUBBLES * bubbleIn) dist = outline + r + BUBBLE_GAP_IN;
+    const spot = { dxIn: round3(cos * dist), dyIn: round3(sin * dist) };
+    const leader = bubbleLeader(w, h, spot.dxIn, spot.dyIn, r, edge);
+    return { at: spot, ...(leader ? { leader } : {}) };
+  }
+  const tw = tagWidthIn(device.name, tagSizePt(document.tagSizePt));
+  const th = (tagSizePt(document.tagSizePt) / 72) * TAG_LINE_RATIO;
+  const gapX = Math.abs(at.dxIn) - tw / 2 - w / 2;
+  const gapY = Math.abs(at.dyIn) - th / 2 - h / 2;
+  let spot = { dxIn: at.dxIn, dyIn: at.dyIn };
+  if (Math.max(gapX, gapY) < TAG_SNAP_LINES * th) {
+    // Back against the side it is nearest, centered on that side's span as it was.
+    const sx = at.dxIn >= 0 ? 1 : -1;
+    const sy = at.dyIn >= 0 ? 1 : -1;
+    spot = gapX >= gapY
+      ? { dxIn: sx * (w / 2 + tw / 2 + BUBBLE_GAP_IN), dyIn: at.dyIn }
+      : { dxIn: at.dxIn, dyIn: sy * (h / 2 + th / 2 + BUBBLE_GAP_IN) };
+    spot = { dxIn: round3(spot.dxIn), dyIn: round3(spot.dyIn) };
+  }
+  const placed = pinnedTag({ device: { ...device, tagAt: spot }, cx: 0, cy: 0, sizePt: tagSizePt(document.tagSizePt), w: tw, h: th });
+  return { at: spot, ...(placed.leader ? { leader: placed.leader } : {}) };
+}
+
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
 const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; key: unknown[]; tags: Map<string, PaperTag> }>();
 

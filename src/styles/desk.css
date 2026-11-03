@@ -658,12 +658,19 @@
   pointer-events: none;
 }
 
-.desk.space-pan {
-  cursor: grab;
+/* Survey's hand: open while Space is held or Pan is armed, closed while it
+   drags. It wins over every cursor under it (a tag's move, a grip's resize),
+   since the press pans whatever it lands on (space-pan.ts). */
+.desk.space-pan,
+.desk.space-pan .paper-slot *,
+.desk[data-tool="pan"],
+.desk[data-tool="pan"] .paper-slot * {
+  cursor: grab !important;
 }
 
-.desk.is-panning {
-  cursor: grabbing;
+.desk.is-panning,
+.desk.is-panning .paper-slot * {
+  cursor: grabbing !important;
 }
 
 /* The desk's overlay scrollbars are the shared scroll area: scroll.css. */

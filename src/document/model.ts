@@ -637,7 +637,7 @@ export type PlotAction =
   | { readonly type: "ungroupSelection" }
   | { readonly type: "eraseAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode }
-  | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
+  | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number; /** The new center, when a corner drag holds the far corner. */ readonly xIn?: number; readonly yIn?: number }
   /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** A Device's coverage: circle or beam, reach, width, heading (range.ts). A null clears that setting. */
@@ -1472,6 +1472,7 @@ function resizeDeviceActionOn(input: {
   deviceId: string;
   widthIn: number;
   heightIn: number;
+  center?: { xIn: number; yIn: number };
   now?: Date;
 }): PlotDocument {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
@@ -1486,6 +1487,7 @@ function resizeDeviceActionOn(input: {
       deviceId: input.deviceId,
       widthIn: input.widthIn,
       heightIn: input.heightIn,
+      ...(input.center ? { center: input.center } : {}),
     }),
   );
   return withDevices(input.document, devices, input.now);
@@ -2764,6 +2766,7 @@ function applyActionCore(input: {
         deviceId: action.deviceId,
         widthIn: action.widthIn,
         heightIn: action.heightIn,
+        ...(Number.isFinite(action.xIn) && Number.isFinite(action.yIn) ? { center: { xIn: action.xIn!, yIn: action.yIn! } } : {}),
         now: input.now,
       });
     case "resizeBlockOnSheet":
