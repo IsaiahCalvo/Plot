@@ -22,7 +22,7 @@ const LINE_IN = 0.008;
 /** How the figure itself prints. */
 export function lookOf(device: Device): FigureLook {
   const status = statusOf(device);
-  if (status === "existing") return { screen: true };
+  if (status === "existing" || status === "future") return { screen: true };
   if (status === "remove") return { screen: true, dashed: true };
   return {};
 }

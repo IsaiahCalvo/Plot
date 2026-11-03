@@ -57,7 +57,7 @@ describe("device status", { timeout: 120000 }, () => {
   });
 
   it("refuses words it does not know, and --to without relocate", async () => {
-    expect(await refused("device", "status", JOB, "C-1-01", "gone")).toMatch(/new, existing, relocate or remove/);
+    expect(await refused("device", "status", JOB, "C-1-01", "gone")).toMatch(/new, existing, relocate, remove or future/);
     expect(await refused("device", "status", JOB, "C-1-03", "remove", "--to", "1,1")).toMatch(/relocate/);
   });
 
@@ -90,5 +90,24 @@ describe("device status", { timeout: 120000 }, () => {
   it("does not ask to land an existing Device's cable", async () => {
     const issues = issueWarnings(docOf()).join("\n");
     expect(issues).not.toMatch(/C-1-01's|C-1-04's/);
+  });
+
+  it("draws a later phase's Device for reference and lists it apart on the BOM", async () => {
+    await ok("device", "status", JOB, "C-1-03", "new");
+    await ok("device", "status", JOB, "C-1-03", "phase 2");
+    expect(byName("C-1-03").status).toBe("future");
+    expect(await cells("cable")).toEqual([]);
+    const shown = (await ok("schedule", "show", JOB, "bom")) as { groups: { heading: string; rows: { cells: Record<string, string> }[] }[]; total?: unknown };
+    const headings = shown.groups.map((g) => g.heading);
+    expect(headings).toContain("Future (Phase 2) Devices, not in this contract");
+    const own = shown.groups.filter((g) => !g.heading.startsWith("Future") && g.heading !== "Other Items");
+    expect(own.flatMap((g) => g.rows).some((r) => /\bCables?\b/.test(r.cells.Item ?? "") || r.cells.Where?.includes("C-1-03"))).toBe(false);
+    const later = shown.groups.find((g) => g.heading.startsWith("Future (Phase 2) Devices"))!;
+    expect(later.rows.map((r) => r.cells.Qty)).toEqual(["1"]);
+    const doc = docOf();
+    expect(patchingRowsOf(doc).map((r) => r.tag)).toEqual([]);
+    expect(buildRiserModel(doc as never).groups.flatMap((g) => g.deviceIds)).toEqual([]);
+    const cams = await cells("camera");
+    expect(cams.map((r) => r["Device Name"])).toContain("C-1-03 (Future)");
   });
 });

@@ -188,13 +188,13 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device status",
-    usage: "plot device status <job> <device...> new|existing|relocate|remove [--to x,y]",
-    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate or Remove, one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot.",
+    usage: "plot device status <job> <device...> new|existing|relocate|remove|future [--to x,y]",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const words = args.positional.slice(1);
         const status = words.length > 0 ? statusFromWords(words[words.length - 1]!) : null;
-        if (!status) throw new Error("Say the status last: new, existing, relocate or remove. Like: plot device status job C-1-01 C-1-02 existing");
+        if (!status) throw new Error("Say the status last: new, existing, relocate, remove or future. Like: plot device status job C-1-01 C-1-02 existing");
         const refs = words.slice(0, -1);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
         const ids = refs.map((ref) => findDeviceRef(doc, ref).id);
