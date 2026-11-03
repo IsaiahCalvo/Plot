@@ -203,6 +203,29 @@ export const MERCURY_MP1502: Board = {
 export const IPRO_LP1502: Board = { ...MERCURY_LP1502, maker: "i-PRO", model: "MC-LP1502" };
 export const IPRO_MP1502: Board = { ...MERCURY_MP1502, maker: "i-PRO", model: "MC-MP1502" };
 export const IPRO_MR52: Board = { ...MERCURY_MR52, maker: "i-PRO", model: "MC-MR52" };
+/**
+ * LP1501, Mercury's one-door PoE controller (EP1501/LP1501 data sheet, knowledge.blub0x.com, read 2026-11-03):
+ * 5.5 x 2.75 x 0.96 in bare; PoE 802.3af (12.95 W) or 12 VDC 900 mA; 12 VDC 650 mA out shared by the reader
+ * and AUX, a reader 180 mA at most; two TTL readers or one RS-485 bus; 2 inputs, 2 Form C relays 2 A at 30 VDC.
+ * It takes up to eight serial I/O boards (an MR16IN) downstream. Its own draw is not published apart from the
+ * 900 mA cap, so it carries none here.
+ */
+export const MERCURY_LP1501: Board = {
+  maker: "Mercury", description: "Intelligent Controller, 1 Door, PoE", model: "LP1501", h: 2.75, w: 5.5, d: 0.96,
+  doors: 1, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 180,
+};
+/**
+ * MR16IN, Mercury's 16-input serial I/O board (MR16IN data sheet, knowledge.blub0x.com, read 2026-11-03):
+ * 6 x 8 x 1 in, 12-24 VDC, 350 mA at most (about 300 mA at 12 VDC); 16 supervised inputs plus tamper and
+ * power; 2 Form C relays 5 A at 28 VDC; RS-485 to its controller, 4000 ft on shielded twisted pair (Belden 9841).
+ * Monitor-only points (a door-ajar contact with no reader) land on its inputs. It serves no door.
+ */
+export const MERCURY_MR16IN: Board = {
+  maker: "Mercury", description: "Input Monitor Module, 16 Inputs", model: "MR16IN", h: 8, w: 6, d: 1,
+  doors: 0, portWord: "Input", port: [], shared: [], readerMa: 0, selfMa: 300,
+};
+export const IPRO_LP1501: Board = { ...MERCURY_LP1501, maker: "i-PRO", model: "MC-LP1501" };
+export const IPRO_MR16IN: Board = { ...MERCURY_MR16IN, maker: "i-PRO", model: "MC-MR16IN" };
 /** A Mercury controller, the board that runs the panel (not an MR52 reader module). */
 export const MERCURY_CONTROLLER = /[LM]P1502/;
 
@@ -257,6 +280,34 @@ export const TROVE1_SUPPLY: Supply = {
   board: "eFlow4NB", voltageSetting: "12 VDC (VR6)",
   distribution: { model: "ACM4", description: "Access Power Controller, 4 Outputs", fai: true },
 };
+/**
+ * Trove2 kit for a Mercury panel, as i-PRO sells it for MonitorCast (EDC's South Amboy calculator buys
+ * T2MK7F8MC and T1MK1F4SQMC Troves, not LifeSafety Power). Altronix T2MK7F8 page (altronix.com, read
+ * 2026-11-03): Trove2 enclosure 27.25 x 21.75 x 6.5 in on a TM2 backplane (the Trove2M2's), an eFlow104NB
+ * 24 VDC 10 A supply, a VR6 regulator (12 VDC 6 A), an ACM8 (eight fused Form C lock outputs, 2.5 A) and a
+ * PDS8 (eight fused outputs, 3 A); "Mercury boards for up to eight (8) doors"; two 12 V 12 Ah batteries fit;
+ * 120 VAC, 4.5 A at most. Its backplate slots are the Trove2M2's.
+ */
+export const ALTRONIX_TROVE2_KIT: Enclosure = {
+  ...ALTRONIX_TROVE, description: "Trove2 Enclosure Kit with Mercury Backplate and Power", model: "T2MK7F8", inputWords: undefined,
+};
+export const IPRO_TROVE2_KIT: Enclosure = { ...ALTRONIX_TROVE2_KIT, maker: "i-PRO", model: "T2MK7F8MC" };
+/** The Trove2 kit's lock power: the eFlow104NB through its ACM8, 24 VDC. Bought with the kit. Board size not on Altronix's page. */
+export const TROVE2_LOCK_SUPPLY: Supply = {
+  maker: "Altronix", description: "Lock Power, in the Trove2 Kit (eFlow104NB, ACM8)", model: "eFlow104NB", h: 7, w: 5, d: 2,
+  // The kit's one 120 VAC input is the eFlow104NB's: 4.5 A at most (Altronix T2MK7F8 page).
+  amps: 10, outputs: 8, outputAmps: 2.5, outputWord: "Output", check: true, inputAmps: 4.5,
+  board: "eFlow104NB", voltageSetting: "24 VDC",
+  distribution: { model: "ACM8", description: "Access Power Controller, 8 Outputs", fai: true },
+};
+/** The Trove2 kit's board power: the VR6 off the eFlow104NB, through its PDS8, 12 VDC. Bought with the kit. */
+export const TROVE2_BOARD_SUPPLY: Supply = {
+  maker: "Altronix", description: "Board Power, in the Trove2 Kit (VR6, PDS8)", model: "VR6", h: 4, w: 3, d: 1.5,
+  // Fed from the eFlow104NB's 24 VDC, not from the building: no 120 VAC of its own.
+  amps: 6, outputs: 8, outputAmps: 3, outputWord: "Output", check: true, inputAmps: 0,
+  board: "VR6", voltageSetting: "12 VDC (VR6)",
+  distribution: { model: "PDS8", description: "Power Distribution, 8 Fused Outputs", fai: false },
+};
 /** E8M2 sheet P01-819_2 p. 1-3: 36 x 30 x 6.5 in, 8 Mercury slots. */
 export const LSP_E8M: Enclosure = {
   maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, d: 6.5, slots: 8, doorSlots: 0,
@@ -274,6 +325,8 @@ export const BATTERY_4AH: Battery = { maker: "Verkada", description: "Backup Bat
 export const BATTERY_18AH: Battery = { maker: "Verkada", description: "Backup Battery, 24 V 18 Ah", model: "ACC-BAT-18AH", h: 6.7, w: 7.3, volts: 24, ah: 18 };
 export const BATTERY_7AH: Battery = { maker: "", description: "Battery, 12 V 7 Ah, sealed lead acid", model: "", h: 2.6, w: 6, volts: 12, ah: 7 };
 /** The Trove1 kit's battery, as EDC buys it (Manchester HS calculator). */
+/** The Trove2 kit's pair, in series for the eFlow104NB's 24 VDC (Altronix T2MK7F8 page). */
+export const BATTERY_12AH: Battery = { maker: "", description: "Battery, 12 V 12 Ah, sealed lead acid", model: "", h: 3.9, w: 5.9, volts: 12, ah: 12 };
 export const BATTERY_6AH: Battery = { maker: "", description: "Battery, 12 V 6 Ah, sealed lead acid", model: "", h: 3.7, w: 5.9, volts: 12, ah: 6 };
 
 /** LENS parts: names only until EDC sends a build photo or BOM (panel-layouts.md, question 3). */

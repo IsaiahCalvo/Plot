@@ -1,7 +1,7 @@
 import { overridesOf, type OverrideHost } from "../overrides.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, IPRO_LP1502, IPRO_MP1502, IPRO_MR52,
-  LSP_FPO150, LSP_FPO250, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR52, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, IPRO_LP1501, IPRO_LP1502, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52,
+  LSP_FPO150, LSP_FPO250, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Board, type PanelFamily, type Supply,
 } from "./catalog.ts";
 
@@ -110,8 +110,8 @@ export function supplyByModel(model: string): Supply | null {
 /** The boards a panel of this family can take. */
 export function boardChoices(family: PanelFamily): readonly Board[] {
   if (family === "verkada") return [VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62];
-  if (family === "mercury") return [MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR52];
-  if (family === "ipro") return [IPRO_LP1502, IPRO_MP1502, IPRO_MR52];
+  if (family === "mercury") return [MERCURY_LP1502, MERCURY_MP1502, MERCURY_LP1501, MERCURY_MR52, MERCURY_MR16IN];
+  if (family === "ipro") return [IPRO_LP1502, IPRO_MP1502, IPRO_LP1501, IPRO_MR52, IPRO_MR16IN];
   if (family === "amag") return [AMAG_4DBC, AMAG_8DBC, AMAG_4DC, AMAG_8DC, AMAG_AC84];
   return [];
 }
