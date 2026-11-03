@@ -11,6 +11,19 @@ Pulled read-only from copies of `Visio\Eastern DataComm Standard Visio Template.
 
 The Line set now draws these for the card reader (square cut in four), push button, wireless lock (square with a low dot), intercom (IC box) and door contact (two contacts in a ring).
 
+## Wireless lock: EDC's shape, Schneider's online letter
+
+EDC's Visio draws a wireless lock as its own symbol, a square with a low dot. Schneider has no separate symbol: a wireless lock is a card reader marked W at the bottom right, with N (online) or F (offline) at the top right. Schneider's reason is that the lock is the reader at that door, so it stays in the reader family and the letter says how it talks to the system.
+
+Plot keeps EDC's shape. It reads apart from a card reader at a glance and does not lean on a small letter that can get lost at plan scale. It also keeps Schneider's useful part, the N or F online/offline letter, when the Typical says so. See `docs/ui/build-v4/plan-symbols/wireless-lock-compare.png`.
+
+## Two sets, every device
+
+- **EDC color** (default): EDC's colored symbols, for aerials and EDC's own drawings.
+- **Line** (black and white): for architectural sheets.
+
+Both sets draw every device. Motion, alarm hub and the electronic lock had only the black-and-white drawing; they now have color ones too. `test/plan-symbols.test.ts` fails if a new kind lands in only one set. Pick the set per job (Project settings, Symbol set) or per Block.
+
 ## Schneider's legend (SE-011, SEC-A02)
 
 `references/schneider/Rockefeller Center Hotel/SE-011 ...pdf`, page 2. EDC had no shape for these, so Plot redraws them after Schneider: motion detector (diamond with two lenses), wireless lock gateway (Wi-Fi in a ring), loudspeaker (driver box and cone), and the lettered head-end boxes (ACP, SW, NVR, RACK, UPS: the Block's code).

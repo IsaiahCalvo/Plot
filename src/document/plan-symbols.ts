@@ -91,6 +91,9 @@ export function cornerMarks(id: PlanSymbolId, words: string): CornerMarks {
         t1: has(/\bonline\b/i) ? "N" : has(/\boffline\b/i) ? "F" : "",
         t2: id === "keypad" ? "K" : has(/long[- ]range/i) ? "LR" : has(/mullion/i) ? "M" : has(/wireless/i) ? "W" : "",
       };
+    case "wirelessLock":
+      // EDC's own wireless lock needs no "W"; Schneider's online or offline letter still says how it talks.
+      return { t1: has(/\bonline\b/i) ? "N" : has(/\boffline\b/i) ? "F" : "", t2: "" };
     case "button":
       return { t1: "", t2: has(/door release|remote release/i) ? "R" : "" };
     case "lockdown":
