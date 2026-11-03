@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS } from "./typical-gen/presets/camera-mounts.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -76,6 +76,7 @@ export const IPRO_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly m
   { blockId: "block-ip-s35402", model: "WV-S35402-F2L", spec: EDC_N10 },
   { blockId: "block-ip-s4556", model: "WV-S4556L", spec: EDC_P2 },
   { blockId: "block-ip-s15500", model: "WV-S15500-V3LN", spec: EDC_Q2 },
+  { blockId: "block-ip-s4176a", model: "WV-S4176A", spec: EDC_P3 },
   { blockId: "block-ip-s8543", model: "WV-S8543", spec: EDC_R10 },
   { blockId: "block-ip-s8544", model: "WV-S8544L", spec: EDC_R3 },
 ];

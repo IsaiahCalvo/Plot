@@ -446,6 +446,7 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s35402", "WV-S35402-F2L", "lib-camera-ip-n10"],
   ["block-ip-s4556", "WV-S4556L", "lib-camera-ip-p2"],
   ["block-ip-s15500", "WV-S15500-V3LN", "lib-camera-ip-q2"],
+  ["block-ip-s4176a", "WV-S4176A", "lib-camera-ip-p3"],
   ["block-ip-s8543", "WV-S8543", "lib-camera-ip-r10"],
   ["block-ip-s8544", "WV-S8544L", "lib-camera-ip-r3"],
 ];

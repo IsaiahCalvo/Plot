@@ -82,6 +82,8 @@ export const CAMERAS: Record<string, Product> = {
   // the S8543 is the three-head S85 multi-sensor, Ø 300 x 90 mm with its attachment plate, 802.3at Class 4, 17.3 W (i-PRO product pages, read 2026-11-03).
   "WV-S22500-F3L": cam("i-PRO", "WV-S22500-F3L", "Indoor Dome Camera", "iproS22500F", 5.1, 4.04, "dome", "802.3af Class 0, 10.6 W"),
   "WV-S8543": cam("i-PRO", "WV-S8543", "Multi-Sensor Camera", "iproS8543", 11.81, 3.54, "multiSensor", "802.3at Class 4, 17.3 W", true),
+  // Calvary Old Bridge: the indoor 12MP fisheye, Ø 150 x 49.5 mm, 802.3af Class 0, 8.6 W (WV-S4176A datasheet, read 2026-11-03).
+  "WV-S4176A": cam("i-PRO", "WV-S4176A", "12MP Indoor 360 degree Fisheye Camera", "iproS4176A", 5.91, 1.95, "fisheye", "802.3af Class 0, 8.6 W"),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),

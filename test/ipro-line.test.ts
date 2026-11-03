@@ -25,13 +25,13 @@ describe("the i-PRO camera line", () => {
   });
 
   it("gives a dropped i-PRO camera its own Typical", () => {
-    const doc = act(newProjectDocument({ name: "i-PRO" }), drop("block-ip-s8543", 3), drop("block-ip-s22500-f3l", 6));
+    const doc = act(newProjectDocument({ name: "i-PRO" }), drop("block-ip-s8543", 3), drop("block-ip-s22500-f3l", 6), drop("block-ip-s4176a", 9));
     const codes = doc.devices.map((d) => {
       const link = d.typical;
       const typical = link?.kind === "ref" ? doc.typicals.find((t) => t.id === link.typicalId) : undefined;
       return typical ? typicalCode(typical) : "";
     });
-    expect(codes).toEqual(["R10", "N17"]);
+    expect(codes).toEqual(["R10", "N17", "P3"]);
   });
 
   it("points a C camera typed WV-S8543 at the i-PRO Block", () => {
@@ -45,6 +45,8 @@ describe("the i-PRO camera line", () => {
     expect(lensForProduct("i-PRO WV-S8543")?.sensors).toBe(3);
     expect(lensForProduct("i-PRO WV-S22500-F3L")?.hfovDeg).toBe(95);
     expect(MOUNTS["WV-QSR503-W"]!.what).toBe("Shroud Mount Bracket");
+    expect(lensForProduct("i-PRO WV-S4176A")).toMatchObject({ layout: "fisheye", hfovDeg: 183, hPixels: 2992 });
+    expect(CAMERAS["WV-S4176A"]!.exterior).toBeFalsy();
     expect(GEAR.NVRSFL!.partNumber).toBe("NVR-SFL-1-20TB-V8");
   });
 });

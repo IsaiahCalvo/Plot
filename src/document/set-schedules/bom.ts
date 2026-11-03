@@ -113,12 +113,37 @@ function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
 }
 
-/** The Devices by the model they buy: "" for the Typical's own part number, else each typed model. */
-function byTypedModel(devices: readonly Device[], own: string): [string, Device[]][] {
+/**
+ * The row a typed Model stands for: the part that names the Device, and only a camera or an intercom (Somerset: a
+ * door whose lead fell to key 1, its door contact, bought the TD53 typed on it). Null: a typed Model buys nothing.
+ */
+function modelRow(typical: Typical): Typical["parts"][number] | undefined {
+  if (!typical.wiring) return typical.kind === "camera" ? typical.parts.find((part) => part.key === 1) : undefined;
+  const lead = leadPart(typical);
+  if (!lead) return undefined;
+  const keys = keyNumbers(typical.wiring);
+  const named = `${lead.maker} ${lead.partNumber}`.trim();
+  const part = typical.wiring.parts.find((p) => keys.get(p.id) === lead.key) ?? typical.wiring.parts.find((p) => !!named && p.productId === named);
+  return part && (part.kind === "camera" || part.kind === "intercom") ? lead : undefined;
+}
+
+/**
+ * The model a Device buys in place of its row's part number: its typed Model, unless that is the row's own, or
+ * the row's part number is the fuller SKU of it (Camden: CD63-E typed on CD63-512E-HW keeps the storage size).
+ */
+function boughtModel(device: Device, row: Typical["parts"][number] | undefined): string {
+  const typed = typedModel(device);
+  const own = (row?.partNumber ?? "").trim();
+  if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
+  const base = typed.toUpperCase().split("-")[0]!;
+  return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
+}
+
+/** The Devices by the model they buy: "" for the row's own part number, else each typed model. */
+function byTypedModel(devices: readonly Device[], row: Typical["parts"][number]): [string, Device[]][] {
   const groups = new Map<string, Device[]>();
   for (const device of devices) {
-    const model = typedModel(device);
-    const key = model && model.toLowerCase() !== own.trim().toLowerCase() ? model : "";
+    const key = boughtModel(device, row);
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
   return [...groups.entries()];
@@ -132,8 +157,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
     // A Model typed the same as the Typical's own part number is no different Device.
-    const own = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1))?.partNumber.trim().toLowerCase() ?? "" : "";
-    const model = typedModel(device).toLowerCase() === own ? "" : typedModel(device);
+    const model = typical ? boughtModel(device, modelRow(typical)) : "";
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}`;
     const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, devices: [] };
     bucket.devices.push(device);
@@ -169,9 +193,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; pole: boolean }>();
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
-    const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
+    const lead = modelRow(typical);
     // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
-    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const) : [[part, allUsers] as const]));
+    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part).map(([model, users]) => [model ? { ...part, partNumber: model } : part, users] as const) : [[part, allUsers] as const]));
     for (const [part, partUsers] of rows) {
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;

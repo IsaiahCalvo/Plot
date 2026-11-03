@@ -84,6 +84,7 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S4556L": fisheye(186, 2192),
   "i-PRO WV-S8544L": heads(4, [100, 43], 2688),
   "i-PRO WV-S22500-F3L": fixed(95, 3072),
+  "i-PRO WV-S4176A": fisheye(183, 2992),
   "i-PRO WV-S8543": heads(3, [100, 43], 2688),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),

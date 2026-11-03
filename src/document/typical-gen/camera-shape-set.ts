@@ -95,6 +95,7 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   iproS15500: bullet(`${IPRO}: WV-S15500-V3LN bullet, Ø 133 x 383 mm`, 15.08, 5.24, 5.24),
   iproS4556: fisheye(`${IPRO}: WV-S4556L fisheye, Ø 154 x 60.3 mm with attachment plate`, 6.06, 2.37),
   iproS8544: multiSensor(`${IPRO}: WV-S8544L multi-sensor, Ø 300 x 90 mm with attachment plate`, 11.81, 3.54, 3),
+  iproS4176A: fisheye(`${IPRO}: WV-S4176A indoor fisheye, Ø 150 x 49.5 mm`, 5.91, 1.95),
   iproS22500F: dome(`${IPRO}: WV-S22500-F3L dome, Ø 129.5 x 102.5 mm`, 5.1, 4.04),
   iproS8543: multiSensor(`${IPRO}: WV-S8543 multi-sensor, Ø 300 x 90 mm with attachment plate`, 11.81, 3.54, 3),
   iproWallQWL501: wallArm(`${IPRO}: WV-QWL501-W wall mount bracket (no dimension drawing read; drawn to the camera's size)`, 8.0, 2.8, 5.0),
