@@ -54,6 +54,8 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
 const SERIES_WORD: Readonly<Record<string, string>> = {
   AMP: "Amplifier",
+  HRN: "Horn",
+  IPS: "IP speaker",
   PA: "Paging adapter",
   // LENS: two strobes share one figure, so each reads by its job.
   "ST-E": "Exterior strobe",

@@ -33,6 +33,10 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-e7020", system: "paging", maker: "Bogen", model: "NQ-E7020-G2", description: "Nyquist Digital Call Switch (CAN Bus)", source: "Bogen NQ-E7020 manual" },
   { id: "ca15c", system: "paging", maker: "Bogen", model: "CA15C", description: "Analog Call-In Switch", source: "paging-design.md 0.6" },
   { id: "s86t725", system: "paging", maker: "Bogen", model: "S86T725PG8WBR", description: "8 in Ceiling Speaker, 25/70 V Transformer", source: "bogen.md tap table" },
+  { id: "spt15a", system: "paging", maker: "Bogen", model: "SPT15A", description: "Reentrant Horn, 15 W, 25/70 V", source: "Bogen SPT15A tap sheet" },
+  { id: "bdt30a", system: "paging", maker: "Bogen", model: "BDT30A", description: "Bi-Directional Reentrant Horn, 30 W, 25/70 V", source: "Bogen BDT30A spec sheet (taps 30/15/7.5/3.7/1.8 W at 70 V)" },
+  { id: "csd2x2vru", system: "paging", maker: "Bogen", model: "CSD2X2VRU", description: "2' x 2' Drop-In Ceiling Speaker with Volume Control, 25/70 V", source: "Bogen CSD2X2 spec sheet (taps 4/2/1/0.5/0.25 W)" },
+  { id: "algo8180", system: "paging", maker: "Algo", model: "8180", description: "PoE IP Speaker and Audio Alerter", poeW: 12.95, source: "Algo 8180 guide (802.3af Class 0)" },
 ];
 
 /**

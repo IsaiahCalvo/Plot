@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -42,6 +42,27 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v18-nyquist-amplifier",
     title: "Paging Type V18 (Bogen NQ-A4060-G2 amplifier on its own, 10U wall cabinet)",
     changed: "New, for the AMP Block, which had no Typical. V17's amplifier on its own in a 10U wall cabinet: CAT6 (A1) to the paging switch, CH 1 and CH 2 bridged on two existing 70 V zones (U1, Type V11), the line cord to a UPS.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v19",
+    name: "lib-v19-bdt30a-horn",
+    title: "Paging Type V19 (Bogen BDT30A bi-directional horn)",
+    changed: "New (Specialty Steel gap 9). The BDT30A at Bogen's size (9-5/8 in horns, 12-1/8 in deep) on a wall or column at 12 ft, taps 30 to 1.8 W at 70 V, the line looped under its TCSPT1 terminal cover.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v20",
+    name: "lib-v20-csd2x2-drop-in",
+    title: "Paging Type V20 (Bogen CSD2X2VRU 2' x 2' drop-in speaker)",
+    changed: "New (Fort Lee gap 2). Bogen's 24 x 24 x 4-7/8 in drop-in in place of a tile, rotary taps 4 to 0.25 W, Red 70 V and Black COM leads in its own box, Yellow 25 V capped, seismic tabs wired to structure.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v21",
+    name: "lib-v21-algo-8180",
+    title: "Paging Type V21 (Algo 8180 PoE IP speaker)",
+    changed: "New (CPC High Point gap 1), for the IPS Block. The 8180 on its wall bracket over a single gang box, CAT6 (A1) to a PoE switch, 802.3af Class 0 at 12.95 W.",
     justified: [NO_SCHNEIDER],
   },
 ];
