@@ -1,3 +1,4 @@
+import { writeSheetCss } from "./write-sheet-css.ts";
 /**
  * A closet box or a backbone on a riser picks as a Visio shape does: one
  * click outlines it ("Select, move, resize, and rotate shapes": a click on a
@@ -29,12 +30,12 @@ function paint(): void {
     }
   }
   if (!pick) {
-    sheet.replaceSync("");
+    writeSheetCss(sheet, "");
     return;
   }
   const id = CSS.escape(pick.id);
   // A backbone: its lines, as a picked group's are drawn. A closet's outline is its own mark (pickMarkSvg).
-  sheet.replaceSync(pick.kind === "backbone"
+  writeSheetCss(sheet, pick.kind === "backbone"
     ? `.riser-sheet :is(line, path).rs-line[data-riser-backbone="${id}"] { stroke: var(--accent) !important; stroke-width: 2px !important; vector-effect: non-scaling-stroke; }`
     : "");
 }

@@ -5,6 +5,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices } from "../shell/show-on.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { paperPressOn, startAreaSelect, touchesArea } from "./area-select.ts";
+import { writeSheetCss } from "./write-sheet-css.ts";
 
 /**
  * A Typical's detail on an L, O or T Sheet is one shape, as a Visio shape is:
@@ -36,7 +37,7 @@ function paint(): void {
     }
   }
   const hits = picked.map((id) => `svg.detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"]`).join(", ");
-  pickSheet.replaceSync(hits ? `:is(${hits}) { fill: var(--accent-wash); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+  writeSheetCss(pickSheet, hits ? `:is(${hits}) { fill: var(--accent-wash); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
 }
 
 /** Pick these details by their Typicals' ids; none lets go. */

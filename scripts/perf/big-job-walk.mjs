@@ -23,17 +23,27 @@ async function watch(page) {
   });
 }
 
-async function step(page, label, run, settle = 700) {
+/**
+ * "ms": Event Timing, input to the frame on screen (reads high here: headless composites in software).
+ * "frame": input to the end of the main thread's work on the frame that shows it, from a Chrome trace:
+ * what Plot controls (scripts/perf/item4-measure.mjs).
+ */
+async function step(page, label, run, settle = 700, kind = "click") {
   await page.evaluate(() => { window.__ev = []; window.__p0 = { ...(globalThis.__plotPaints ?? {}) }; });
-  const t0 = Date.now();
+  const browser = page.context().browser();
+  await browser.startTracing(page, { categories: ["devtools.timeline", "cc", "benchmark"] });
   await run();
-  const wall = Date.now() - t0;
   await page.waitForTimeout(settle);
-  return page.evaluate(({ label, wall }) => {
+  const events = JSON.parse((await browser.stopTracing()).toString()).traceEvents;
+  const input = events.filter((e) => e.ph === "X" && e.name === "EventDispatch" && e.args?.data?.type === kind).at(-1);
+  const main = input ? events.filter((e) => e.pid === input.pid && e.tid === input.tid && e.ph === "X") : [];
+  const after = input ? main.filter((e) => e.name === "ProxyMain::BeginMainFrame" && e.ts >= input.ts + input.dur).sort((a, b) => a.ts - b.ts)[0] : null;
+  const frame = input && after ? Math.round((after.ts + after.dur - input.ts) / 1000) : 0;
+  return page.evaluate(({ label, frame }) => {
     const worst = window.__ev.filter((e) => /click|pointer|key|mouse/.test(e.name)).sort((a, b) => b.dur - a.dur)[0];
     const p = globalThis.__plotPaints ?? {};
-    return { label, ms: worst ? Math.round(worst.dur) : 0, wall, full: (p.full ?? 0) - (window.__p0.full ?? 0), why: (globalThis.__plotPaintWhy ?? []).at(-1) ?? null };
-  }, { label, wall });
+    return { label, ms: worst ? Math.round(worst.dur) : 0, frame, full: (p.full ?? 0) - (window.__p0.full ?? 0), why: (globalThis.__plotPaintWhy ?? []).at(-1) ?? null };
+  }, { label, frame });
 }
 
 const all = [];
@@ -58,8 +68,8 @@ for (let run = 0; run < RUNS; run += 1) {
   });
   if (dev) {
     rows.push(await step(page, "click a Device", () => page.mouse.click(dev.x, dev.y)));
-    rows.push(await step(page, "drag it", () => P.drag(page, dev, { x: dev.x + 60, y: dev.y + 30 }, 20), 1200));
-    rows.push(await step(page, "undo", () => page.keyboard.press("Control+z"), 1200));
+    rows.push(await step(page, "drag it (release)", () => P.drag(page, dev, { x: dev.x + 60, y: dev.y + 30 }, 20), 1200, "pointerup"));
+    rows.push(await step(page, "undo", () => page.keyboard.press("Control+z"), 1200, "keydown"));
     rows.push(await step(page, "click empty paper", () => page.mouse.click(dev.x + 140, dev.y + 90)));
   }
   rows.push({ label: "errors", ms: errors.length, why: errors.slice(0, 3).join(" | ") || null });
@@ -69,6 +79,7 @@ for (let run = 0; run < RUNS; run += 1) {
 for (let i = 0; i < all[0].length; i += 1) {
   const r = all[0][i];
   const ms = all.map((rows) => rows[i]?.ms ?? 0);
+  const frame = all.map((rows) => rows[i]?.frame ?? 0);
   const full = all.some((rows) => rows[i]?.full);
-  console.log(`${String(Math.max(...ms)).padStart(6)} ms  [${ms.join(", ")}]  ${full ? "FULL " : ""}${r.label}${full && r.why ? `  why: ${String(r.why).slice(0, 140)}` : ""}${r.label === "errors" && r.why ? `  ${r.why}` : ""}`);
+  console.log(`frame ${String(Math.max(...frame)).padStart(5)} ms [${frame.join(", ")}]  shown ${String(Math.max(...ms)).padStart(5)} ms [${ms.join(", ")}]  ${full ? "FULL " : ""}${r.label}${full && r.why ? `  why: ${String(r.why).slice(0, 140)}` : ""}${r.label === "errors" && r.why ? `  ${r.why}` : ""}`);
 }
