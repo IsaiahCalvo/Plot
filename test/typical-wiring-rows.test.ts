@@ -76,3 +76,19 @@ describe("a parts patch that moves a drawn part to another key", () => {
     expect(String((reply as { error?: string }).error)).toMatch(/Key numbers follow the wiring's part order/);
   });
 });
+
+describe("typical wiring brings the file's words", () => {
+  it("takes the new spec's notes and operation when nobody typed over the old ones", async () => {
+    const file = path.join(root, "b4.json");
+    await ok("spec", "preset", "Door B4", "--out", file);
+    const made = await ok("typical", "new", JOB, "--kind", "door", "--wiring", file);
+    const spec = JSON.parse(readFileSync(file, "utf8"));
+    spec.notes = { heading: "Door Operation", paragraphs: ["Ingress: New words in.", "Egress: New words out.", "Pull a spare pair."] };
+    writeFileSync(file, JSON.stringify(spec));
+    await ok("typical", "wiring", JOB, "B4", "--wiring", file);
+    const doc = parsePlot(readFileSync(path.join(root, made.job), "utf8"));
+    const typical = doc.typicals.find((t) => typicalCode(t) === "B4")!;
+    expect(typical.operation.ingress).toBe("New words in.");
+    expect(typical.notes).toEqual(["Pull a spare pair."]);
+  });
+});

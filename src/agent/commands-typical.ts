@@ -80,6 +80,23 @@ function refuseMovedKeys(typical: Typical, wiring: TypicalSpec, rows: readonly T
 }
 
 /**
+ * The notes and Door Operation words for a Typical taking new wiring: the new
+ * file's, unless the user typed over what the old wiring gave (ClickUp
+ * rebuilds, Manchester 10: the spec's notes were dropped silently).
+ */
+function wordsAfterWiring(typical: Typical, wiring: TypicalSpec, document: PlotDocument): TypicalPatch {
+  const said = wordsFromWiring(wiring, document);
+  const before = typical.wiring ? wordsFromWiring(typical.wiring, document) : {};
+  const blankOp = { ingress: "", egress: "", fireAlarm: "" };
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const out: Record<string, unknown> = {};
+  if (said.notes && (typical.notes.length === 0 || same(typical.notes, before.notes ?? []))) out.notes = said.notes;
+  const op = { ...blankOp, ...typical.operation };
+  if (said.operation && (same(op, blankOp) || same(op, { ...blankOp, ...before.operation }))) out.operation = said.operation;
+  return out as TypicalPatch;
+}
+
+/**
  * The rows for a Typical taking new wiring. A row the user typed over (it no
  * longer reads what the old wiring gave it) stays while the same part keeps
  * its key; every other row follows the new wiring (Noor-Ul-Iman: `typical
@@ -235,6 +252,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const steps: PlotAction[] = [{ type: "setTypicalWiring", typicalId: typical.id, wiring }];
         if (!flag(args, "keep-parts")) steps.push({ type: "editTypical", typicalId: typical.id, patch: { parts: rowsAfterWiring(typical, wiring) } });
+        const words = wordsAfterWiring(typical, wiring, doc);
+        if (Object.keys(words).length) steps.push({ type: "editTypical", typicalId: typical.id, patch: words });
         return steps;
       });
     },
