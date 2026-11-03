@@ -162,3 +162,13 @@ describe("I01 lists a wireless door under its gateway's panel", () => {
     expect(row.cells[5]).toBe(gateway);
   });
 });
+
+describe("every gateway shows its own reach", () => {
+  it("library M4 (words only in its key row) reaches 200 ft, M10 30 ft", async () => {
+    const { deviceCoverage } = await import("../src/document/range-resolve.ts");
+    const doc = doorJob("LP1502", [["block-cr", 10, "M4"], ["block-cr", 12, "M10"]]);
+    const of = (id: string) => deviceCoverage(doc as never, doc.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === id)!)!;
+    expect([of("job-M4").reachFt, of("job-M4").base?.source]).toEqual([200, "Schlage data sheet 104447: 200 ft through normal walls"]);
+    expect(of("job-M10").reachFt).toBe(30);
+  });
+});
