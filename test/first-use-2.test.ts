@@ -25,7 +25,7 @@ const g02Others = (doc: PlotDocument): boolean => {
   const rack = closetGear(doc, closets[0]!, closets.length, closets).rack;
   return (rack?.items ?? []).filter((item) => item.kind === "networkSwitch").every((item) => item.byOthers);
 };
-const bomSwitch = (doc: PlotDocument): string => bomSchedule(doc).groups.flatMap((group) => group.rows).map((row) => row.cells[2]).find((cell) => /Network Switch/.test(cell ?? "")) ?? "";
+const bomSwitch = (doc: PlotDocument): string => bomSchedule(doc).groups.flatMap((group) => group.rows).map((row) => row.cells[2]).find((cell) => /Switch/.test(cell ?? "")) ?? "";
 
 describe("one setting says who furnishes a closet's switch", () => {
   it("reads the riser's words: SW (By Others) or SW (By EDC)", () => {
@@ -57,7 +57,7 @@ describe("one setting says who furnishes a closet's switch", () => {
     const { insideWords } = await import("../src/sheet/closets-pane.ts");
     expect(insideWords(mdf(doc).contents!)).toBe("The riser shows: Patch panel on C6 cable; Switch by EDC.");
     expect(g02Others(doc)).toBe(false);
-    expect(bomSwitch(doc)).toMatch(/^Network Switch/);
+    expect(bomSwitch(doc)).toMatch(/Switch$/);
     expect(bomSwitch(doc)).not.toMatch(/by others/);
   });
 

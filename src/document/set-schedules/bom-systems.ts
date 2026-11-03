@@ -38,6 +38,8 @@ const BY_CATEGORY: Readonly<Record<string, BomSystem>> = {
   clocks: "Clocks",
   switches: "Network",
   waps: "Network",
+  network: "Network",
+  "wireless-locks": "Access Control",
   data: "Network",
 };
 

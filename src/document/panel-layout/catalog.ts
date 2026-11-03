@@ -240,7 +240,7 @@ export interface Battery extends Product {
 
 export const BATTERY_4AH: Battery = { maker: "Verkada", description: "Backup Battery, 12 V 4.5 Ah", model: "ACC-BAT-4AH", h: 3.5, w: 3.9, volts: 12, ah: 4.5 };
 export const BATTERY_18AH: Battery = { maker: "Verkada", description: "Backup Battery, 24 V 18 Ah", model: "ACC-BAT-18AH", h: 6.7, w: 7.3, volts: 24, ah: 18 };
-export const BATTERY_7AH: Battery = { maker: "", description: "Battery, 12 V 7 Ah, sealed lead acid", model: "", h: 2.6, w: 6, volts: 12, ah: 7 };
+export const BATTERY_7AH: Battery = { maker: "Altronix", description: "Battery, 12 V 7 Ah, sealed lead acid", model: "BT126", h: 2.6, w: 6, volts: 12, ah: 7 };
 
 /** LENS parts: names only until EDC sends a build photo or BOM (panel-layouts.md, question 3). */
 export const LENS_PARTS: readonly Product[] = [
