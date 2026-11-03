@@ -229,7 +229,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `zone` is a paging Device's zone ("3 Halls"); on an amplifier, the zones its
  * channels feed in channel order ("1, 2"). docs/reference/paging-design.md 5b.
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "oldTag"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 

@@ -33,6 +33,8 @@ type Device = PlotDocument["devices"][number];
 
 const FIELDS: readonly { key: string; label: string; read: (device: Device, room: string) => string }[] = [
   { key: "description", label: "Description", read: (device) => device.description },
+  // The tag on the drawings he rebuilt from (Davion gap 21): IPC-1-1 finds the camera it became.
+  { key: "oldTag", label: "Old tag", read: (device) => deviceField(device, "oldTag") },
   // A blank Location reads the room the Schedule grid shows for it (critique 7).
   { key: "location", label: "Location", read: (device, room) => deviceField(device, "location") || room },
   { key: "model", label: "Model", read: (device) => deviceField(device, "model") },
