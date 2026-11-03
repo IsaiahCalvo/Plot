@@ -104,3 +104,20 @@ describe("S21-2: a Block's library default when the job's own Typical took its c
     expect(pendingTypicalCode(libraryId, doc.typicals)).toMatch(/^N\d+$/);
   });
 });
+
+describe("S21-10: a cover for a campus with several addresses", () => {
+  it("prints the site once, then every address", async () => {
+    const { coverFacts } = await import("../src/document/front-data.ts");
+    const { coverLines } = await import("../src/document/front-layout-cover.ts");
+    let doc = newProjectDocument({ name: "Varisco" });
+    for (const [field, value] of [["projectName", "Varisco School"], ["site", "Varisco School"], ["address", "233 Woodside Ave."]] as const) {
+      doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field, value } } as PlotAction);
+    }
+    doc = act(doc, { type: "editFront", edit: { field: "addresses", value: "231 Woodside Ave.; 233 woodside ave ; 381 Woodside Ave." } } as PlotAction);
+    doc = parsePlot(serializePlot(doc));
+    const words = coverLines(coverFacts(doc as never)).map((line) => line.value);
+    expect(words.slice(0, 4)).toEqual(["Varisco School", "233 Woodside Ave.", "231 Woodside Ave.", "381 Woodside Ave."]);
+    doc = act(doc, { type: "editFront", edit: { field: "addresses", value: "" } } as PlotAction);
+    expect(coverFacts(doc as never).moreAddresses).toEqual([]);
+  });
+});
