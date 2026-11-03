@@ -58,7 +58,7 @@ const CANVAS_PER_PRINTED_11X17 = 24 / 11;
 
 /** The printed scale on a paper (paper inches per real inch) for a canvas scale. */
 export function printedScaleOn(paperInPerWorldIn: number, paper: "half" | "arch-d" = "half"): number {
-  return paper === "half" ? paperInPerWorldIn / CANVAS_PER_PRINTED_11X17 : paperInPerWorldIn;
+  return paperInPerWorldIn / canvasPerPrinted(paper);
 }
 
 /** The Drawing Scale's words for the paper the set prints on: true on that paper. */
@@ -98,9 +98,9 @@ export const SNAP_TOLERANCE = 0.12;
 
 export type StandardScale = { readonly label: string; readonly paperInPerWorldIn: number };
 
-/** Canvas inches per printed inch on a paper: 24/11 on 11x17, 1 on Arch D (it prints the canvas 1:1). */
+/** Canvas inches per printed inch on a paper: 24/11 on 11x17, 12/11 on Arch D (twice 11x17, S27). */
 function canvasPerPrinted(paper: "half" | "arch-d"): number {
-  return paper === "half" ? CANVAS_PER_PRINTED_11X17 : 1;
+  return paper === "half" ? CANVAS_PER_PRINTED_11X17 : CANVAS_PER_PRINTED_11X17 / 2;
 }
 
 /**

@@ -55,6 +55,7 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCD43Ebare: dome(`${VK}: CD43-E outdoor dome without its mount plate, Ø 6.10 in, H 4.11 in (CD43-E datasheet p.3)`, 6.1, 4.11),
   // CY53-E end on, turned onto a wall box: 5.63 in across, 4.53 in out with the box's mounting ring in place of the plate.
   vkCY53Ewall: onWall(sideArt(`${VK}: CY53-E two-camera multisensor end view, W 5.63 in, H 4.53 in (CY53-E datasheet p.3); Verkada's A&E end view (vector, 1:2), turned onto the wall`, ...ae(dropSideRules(CY53.views.end!), 4.53, 5.63))),
+  vkCD63Ebare: dome(`${VK}: CD63-E outdoor dome without its mount plate, Ø 6.10 in, H 4.11 in (the CD43-E's housing: CD43-E datasheet p.3)`, 6.1, 4.11),
   vkCD63E: dome(`${VK}: CD63-E dome, Ø 6.10 in, H 4.39 in with mount plate`, 6.1, 4.39),
   vkCM42: dome(`${VK}: CM42 mini dome, Ø 4.90 in, H 2.80 in (CM42 datasheet drawing)`, 4.9, 2.8),
   vkCF83E: sideArt(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate; Verkada's A&E side view (vector, 1:4)`, ...ae(CF83.views.side, 3.0, 6.1)),

@@ -100,7 +100,7 @@ function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: strin
   const left = (vp.frame.widthIn * px - w) / 2;
   const top = (vp.frame.heightIn * px - h) / 2;
   const turn = vp.rotationDeg ? `;transform:rotate(${vp.rotationDeg}deg)` : "";
-  const world = `width:${mainSize.w * px}px;height:${mainSize.h * px}px;transform:scale(${vp.k}) translate(${-crop.xIn * px}px, ${-crop.yIn * px}px)`;
+  const world = `--view-k:${vp.k};width:${mainSize.w * px}px;height:${mainSize.h * px}px;transform:scale(${vp.k}) translate(${-crop.xIn * px}px, ${-crop.yIn * px}px)`;
   const tone = underlayDisplayOf(sheet.viewport.underlay).tone;
   return `<div class="enlarged-plan-view" data-tone="${tone}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px${turn}">
       <div class="enlarged-plan-crop" data-enlarged-crop></div>

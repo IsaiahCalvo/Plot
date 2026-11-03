@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { zlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { JOB, useJob } from "./agent-cli-kit.ts";
 import { scaleOfLabel, standardScales } from "../src/document/scale.ts";
@@ -21,22 +22,61 @@ async function planPdf(file: string): Promise<string> {
   return file;
 }
 
+/** A white RGB PNG, written by hand (no image library in the repo). */
+function whitePng(width: number, height: number): Uint8Array {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (bytes: Uint8Array): number => {
+    let c = 0xffffffff;
+    for (const b of bytes) c = crcTable[(c ^ b) & 255]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(12 + data.length);
+    const view = new DataView(out.buffer);
+    view.setUint32(0, data.length);
+    out.set(new TextEncoder().encode(type), 4);
+    out.set(data, 8);
+    view.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  const ihdr = new Uint8Array(13);
+  new DataView(ihdr.buffer).setUint32(0, width);
+  new DataView(ihdr.buffer).setUint32(4, height);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const raw = new Uint8Array((width * 3 + 1) * height).fill(255);
+  for (let y = 0; y < height; y += 1) raw[y * (width * 3 + 1)] = 0;
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlibSync(raw)), chunk("IEND", new Uint8Array())];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
 const { ok, root } = useJob();
 
 describe("standard scales on Arch D (S11)", () => {
   it("reads a label true on the paper it names", () => {
-    expect(scaleOfLabel(`1/8" = 1'-0"`, "arch-d")).toBeCloseTo(1 / 96, 12);
+    // Arch D prints twice 11x17 (S27): 1/8" on Arch D is 1/16" on 11x17, in canvas inches 24/11 that.
+    expect(scaleOfLabel(`1/8" = 1'-0"`, "arch-d")).toBeCloseTo((1 / 96) * (12 / 11), 12);
+    expect(scaleOfLabel(`1/8" = 1'-0"`, "arch-d")).toBeCloseTo(scaleOfLabel(`1/16" = 1'-0"`)!, 12);
     expect(scaleOfLabel(`1/8" = 1'-0"`)).toBeCloseTo((1 / 96) * (24 / 11), 12);
-    expect(standardScales("engineering", "arch-d").find((s) => s.label === `1" = 20'-0"`)!.paperInPerWorldIn).toBeCloseTo(1 / 240, 12);
+    expect(standardScales("engineering", "arch-d").find((s) => s.label === `1" = 20'-0"`)!.paperInPerWorldIn).toBeCloseTo((1 / 240) * (12 / 11), 12);
   });
 
   it("places and snaps an Arch D set's plan at a scale true on Arch D", async () => {
     await ok("act", JOB, "--action", JSON.stringify({ type: "setPrintPaper", paper: "archD" }));
     const file = await planPdf(path.join(root(), "plan.pdf"));
     const placed = await ok("sheet", "plan", JOB, "B01", "--file", file);
-    // The 30 x 20 in plan at 1/8" fits Arch D's frame at 3/32" = 1'-0", Arch D's own scale.
+    // The 30 x 20 in plan at 1/8" fits the frame at 3/64" on 11x17, which reads 3/32" = 1'-0" on Arch D.
     expect(placed.plan.drawingScale).toBe(`3/32" = 1'-0"`);
-    expect(placed.plan.pointIn * 9).toBeCloseTo(3 / 32, 4);
+    expect(placed.plan.pointIn * 9).toBeCloseTo((3 / 32) * (12 / 11), 4);
     const typed = await ok("sheet", "plan", JOB, "B01", "--file", file, "--scale", `1/16" = 1'-0"`);
     expect(typed.plan.drawingScale).toBe(`1/16" = 1'-0"`);
     const x0 = typed.plan.box.x + 216 * typed.plan.pointIn;
@@ -67,5 +107,19 @@ describe("sheet scale --snap takes the plan's contents along (S3)", () => {
     // 1/8" on 11x17 makes the plan far bigger than the frame: the reply says so.
     const big = await ok("sheet", "scale", JOB, "B01", "--from", `${left},${top}`, "--to", `${corner.x},${corner.y}`, "--length", "240'", "--snap", `1/4" = 1'-0"`);
     expect(big.warning).toContain("prints off the sheet");
+  });
+});
+
+describe("re-placing the same picture keeps its spot (Avon 11)", () => {
+  it("keeps the snapped plan where it is, under its Devices", async () => {
+    const file = path.join(root(), "plan.png");
+    writeFileSync(file, whitePng(400, 300));
+    const fit = await ok("sheet", "plan", JOB, "B01", "--file", file, "--fit");
+    const box = fit.plan.box;
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${box.x + 2},${box.y + 2}`);
+    const snapped = await ok("sheet", "scale", JOB, "B01", "--from", `${box.x + 1},${box.y + 1}`, "--to", `${box.x + 5},${box.y + 1}`, "--length", "40'", "--snap", `1/16" = 1'-0"`);
+    const again = await ok("sheet", "plan", JOB, "B01", "--file", file);
+    expect(again.plan.box).toEqual(snapped.plan.box);
+    expect(again.plan.drawingScale).toBe(`1/16" = 1'-0"`);
   });
 });
