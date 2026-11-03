@@ -3,6 +3,7 @@ import { buildPanel, familyOfDoors } from "../panel-layout/build.ts";
 import { type JobDoor, type JobPanel, type PanelHost } from "../panel-layout/doors.ts";
 import { panelJob } from "../panel-layout/index.ts";
 import { isWirelessDoor } from "../panel-layout/wireless.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { accessBoxes, type AccessBox } from "./access.ts";
 
@@ -49,7 +50,8 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     if (noGateway(door)) continue;
     const at = landedOn.get(door.id);
     if (at === undefined) leftover.push(door);
-    else if (!heads.has(at)) {
+    // A door whose AC12 hangs over it lands at the door, not in a closet (S21-3).
+    else if (!heads.has(at) && !job.builds.some((b) => b.panel.device.id === at && panelAtDoor(b.panel.device))) {
       const tag = job.builds.find((b) => b.panel.device.id === at)!.panel.tag;
       warnings.push(`${door.name} is homed to ${closet.name}, but it lands on ${tag}, which is not in this closet.`);
     }

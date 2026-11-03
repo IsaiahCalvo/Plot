@@ -29,6 +29,7 @@ import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
+import { panelAtDoor } from "./panel-at-door.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
@@ -51,6 +52,8 @@ export type SetWarning =
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
+  /** An AC12 hung at its door with no data cable: nothing carries it home to a switch (S21-3). */
+  | { readonly kind: "doorPanelNoCable"; readonly deviceId: string; readonly tag: string }
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
   /** The Notes list prints over a picture plan (an aerial): its white backing hides part of the picture (Varisco B01, S21-11). */
@@ -167,6 +170,10 @@ export function setWarnings(host: Host): SetWarning[] {
     if (kept.length > 0) out.push({ kind: "isolated", sheetId: sheet.id, number: drawingNumber(sheet.id), kept: kept.map((id) => layers.find((layer) => layer.id === id)?.name ?? id) });
   }
   out.push(...offPlan(host.devices, sheets, layers));
+  for (const device of printed) {
+    const cable = device.cable;
+    if (panelAtDoor(device) && (!cable || cable.kind === "blank" || cable.kind === "none" || (cable.kind === "list" && cable.items.length === 0))) out.push({ kind: "doorPanelNoCable", deviceId: device.id, tag: device.name });
+  }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
     const over = notesOverPicture(sheet);
@@ -461,6 +468,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "devicesUnderNotes":
       return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
+    case "doorPanelNoCable":
+      return `${warning.tag} is an AC12 at its door, but no cable takes it home: give it its CAT6, plot device set <job> ${warning.tag} --cable A1, and land it on the closet's switch.`;
     case "notesOverPicture":
       return `The Notes list on ${warning.number} prints over about ${warning.squareIn} sq in of the picture plan, on white, so that part of the plan is hidden. ${warning.room ? "There is blank paper beside the plan: drag the list there." : "Crop the plan (plot sheet plan <job> " + warning.number + " --crop ...) or place it at a smaller scale to leave the list room, or drag the list over a part nobody needs."}`;
     case "matchOverNotes":

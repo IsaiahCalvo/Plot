@@ -121,3 +121,14 @@ describe("S21-10: a cover for a campus with several addresses", () => {
     expect(coverFacts(doc as never).moreAddresses).toEqual([]);
   });
 });
+
+describe("S21-3: an AC12 hangs at its door", () => {
+  it("counts as at the door only when placed on a plan with Model AC12", async () => {
+    const { panelAtDoor } = await import("../src/document/panel-at-door.ts");
+    const placed = { kind: "placed", sheetId: "B1", xIn: 1, yIn: 1, widthIn: 0.3, heightIn: 0.3, rotationDeg: 0 } as never;
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12" } } as never)).toBe(true);
+    expect(panelAtDoor({ placement: placed, fields: { model: "Verkada AC-12" } } as never)).toBe(true);
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC42" } } as never)).toBe(false);
+    expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12" } } as never)).toBe(false);
+  });
+});

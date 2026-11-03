@@ -26,6 +26,13 @@ export type ClosetTagAway = {
   readonly sheetBuilding?: string;
 };
 
+/** Whether a closet's tag on this plan Sheet sits on another floor or building than the closet (a site plan never does). */
+export function tagIsAway(closet: Pick<Closet, "building" | "buildingFloor" | "kind">, sheet: Sheet): boolean {
+  if (isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return false;
+  const otherBuilding = !!closet.building?.trim() && !!sheet.building?.trim() && !sameBuilding(closet.building, sheet.building);
+  return otherBuilding || closet.buildingFloor !== sheet.buildingFloor;
+}
+
 export function closetTagsAway(host: { readonly closets?: readonly Closet[] }, sheets: readonly Sheet[]): ClosetTagAway[] {
   const closets = closetsOf(host);
   return closets.flatMap((closet) => closetSpotsOf(closet).flatMap((spot) => {

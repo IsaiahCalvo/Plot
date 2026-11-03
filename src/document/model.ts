@@ -258,6 +258,7 @@ import { normalRotation, parsePin, parseTagAt, requireViewportPoint, type Device
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
+import { tagIsAway } from "./closet-tag-floor.ts";
 import { closetSpotsOf, closetsOf, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
@@ -994,15 +995,16 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
 /** Turn a plan's north arrow (degrees clockwise from up), or hide or show it. */
 /**
  * A closet's tag on a plan. A Sheet that has its tag gets it moved; another Sheet gets a tag of its own
- * beside the ones it has (the site aerial and the building's plan both show it, S21-7). `only`: the tag
- * moves here from every other Sheet, as before.
+ * beside the ones it has (the site aerial and the building's plan both show it, S21-7), unless that tag sits
+ * on a plan of another floor or building, which it leaves. `only`: the tag moves here from every other Sheet.
  */
 function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, now?: Date): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
-  const gone = spots.filter((spot) => only || spot.sheetId === sheetId);
+  // A tag left on a plan of another floor or building (the closet moved) moves with this one, as before.
+  const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId)));
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
   const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, at, closetSpotPt(doc)));
   doc = updateSheet(doc, sheetId, drawn.sheet, now);
