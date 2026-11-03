@@ -233,12 +233,25 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   return { heading: "Cables", rows: bySystem(rows, 1) };
 }
 
-/** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
+/**
+ * Bulk cable comes in 1,000 ft boxes and reels, and EDC orders it that way:
+ * Davion's alarms calculator buys "18/4 Shielded RS-485 Sensor + Power Wire
+ * 1000'" x4 for runs Plot measures at 3,120 ft (Davion check, Nov 3).
+ */
+const BOX_FT = 1000;
+
+/**
+ * "12 runs, 840 ft, 1 box": Qty stays in runs; the feet off the drawn routes,
+ * how many they measure when not all, and the 1,000 ft boxes those feet take
+ * ("11+ boxes" when some runs have no length yet).
+ */
 function runsText(entry: { runs: number; feet: number; measured: number }): string {
   const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}`;
   if (entry.measured === 0) return runs;
   const feet = `${entry.feet.toLocaleString("en-US")} ft`;
-  return entry.measured === entry.runs ? `${runs}, ${feet}` : `${runs}, ${entry.measured} measured: ${feet}`;
+  const count = Math.max(1, Math.ceil(entry.feet / BOX_FT));
+  const boxes = `${count}${entry.measured === entry.runs ? "" : "+"} box${count === 1 ? "" : "es"}`;
+  return entry.measured === entry.runs ? `${runs}, ${feet}, ${boxes}` : `${runs}, ${entry.measured} measured: ${feet}, ${boxes}`;
 }
 
 /**
