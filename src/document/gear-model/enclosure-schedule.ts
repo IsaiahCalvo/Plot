@@ -31,6 +31,8 @@ const ACCESS = new Set(["controller", "unified", "lockPower", "alarmPanel", "len
 
 /** Schneider's words for the box, then the maker's. */
 function describe(g: GearItem): string {
+  // A part he typed over the box is his words, not the slot's (River Edge gap 23: a ButterflyMX adapter on an AL600 slot).
+  if (g.typed) return [g.typed.maker, g.typed.description].filter(Boolean).join(" ") || g.typed.partNumber;
   if (g.kind === "lockPower") return g.label === "Board Power" ? "Device Power Enclosure" : "Lock Power Enclosure";
   if (g.kind === "alarmPanel") return "Alarm Panel Enclosure";
   if (g.kind === "lensHead") return g.label === "EXP" ? "LENS Expansion Enclosure" : g.description;
