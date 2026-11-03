@@ -1,5 +1,6 @@
 // Excel's Ctrl+Minus (Delete rows) and Ctrl+Shift+Plus (Insert rows) on whole picked rows
-// (Microsoft, "Keyboard shortcuts in Excel"), in a table of his own and the BOM's Other Items.
+// (Microsoft, "Keyboard shortcuts in Excel"), in a table of his own and the BOM's Other Items;
+// with whole columns picked (Ctrl+Space) a custom table takes or adds columns.
 // The job needs custom table t1 with rows OE-1..OE-4 and a "Reader back plate" loose item:
 //   plot table add <job> --title "Owner Equipment" --columns "Tag,Description"
 //   plot table rows <job> t1 --add '[["OE-1","a"],["OE-2","b"],["OE-3","c"],["OE-4","d"]]'
@@ -37,6 +38,22 @@ await page.keyboard.press("Control+Shift+Equal"); await wait(600);
 const afterIns = await col0();
 check("Ctrl+Shift+Plus puts two blank rows above the pick", afterIns.slice(0, 6).join() === "OE-1,,,OE-2,OE-3,OE-4", afterIns);
 await page.keyboard.press("Control+z"); await wait(600);
+// Whole columns (Ctrl+Space): Ctrl+Shift+Plus puts a column in to the left, Ctrl+Minus takes it out.
+const heads = () => page.locator(`${G} thead td[data-x]`).allInnerTexts().then((all) => all.map((t) => t.trim()).filter(Boolean));
+const headsBefore = await heads();
+await page.locator(`${G} tbody td[data-x="1"][data-y="0"]`).click();
+await page.keyboard.press("Control+Space"); await wait(200);
+await page.keyboard.press("Control+Shift+Equal"); await wait(700);
+const headsIn = await heads();
+check("Ctrl+Space then Ctrl+Shift+Plus puts a blank column in to its left", headsIn.length === headsBefore.length + 1 && headsIn[0] === headsBefore[0] && headsIn[2] === headsBefore[1] && (await col0()).slice(0, 1).join() === "OE-1", [headsBefore, headsIn]);
+await page.locator(`${G} tbody td[data-x="1"][data-y="0"]`).click();
+await page.keyboard.press("Control+Space"); await wait(200);
+await page.keyboard.press("Control+Minus"); await wait(700);
+check("Ctrl+Space then Ctrl+Minus takes that column out again", (await heads()).join() === headsBefore.join(), await heads());
+await page.locator(`${G} tbody td[data-x="0"][data-y="0"]`).click();
+await page.keyboard.press("Control+Shift+Space"); await wait(200);
+await page.keyboard.press("Control+Minus"); await wait(500);
+check("taking every column out says a table keeps one", /at least one column/.test(await toast()) && (await heads()).join() === headsBefore.join(), [await toast(), await heads()]);
 // BOM
 await openSchedule(page, "bom");
 const B = '[data-schedule="bom"] [data-schedule-grid]';

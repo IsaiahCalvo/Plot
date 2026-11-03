@@ -29,6 +29,9 @@ import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-specia
 import { NOT_FOUND, nextMatch, openFindBox, replaceIn, replacedWords, type FindCell, type FindHow } from "./schedule-grid-find.ts";
 import { NONE_TEXT, TBD_TEXT } from "../document/device-links.ts";
 import { BOM_ITEM_ROW } from "../document/set-schedules/bom.ts";
+import type { CustomColumn } from "../document/tables/custom.ts";
+import { nextColumnKey } from "../document/tables/custom-actions.ts";
+import { newColumnName } from "./custom-table-ui.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -2841,7 +2844,7 @@ function pickedRows(state: Live): number[] {
 }
 
 /**
- * Excel's Ctrl+Minus and Ctrl+Shift+Plus on whole rows: take the picked rows
+ * Excel's Ctrl+Minus and Ctrl+Shift+Plus on whole rows (or whole columns, in a custom table): take the picked rows
  * out, or put as many blank rows in above them. Only a table whose rows are
  * his own takes them: a custom table, and the Bill of Materials' Other Items
  * (which grow at their blank row, so they take no Insert). A Device's row
@@ -2852,6 +2855,34 @@ function rowsByKey(state: Live, insert: boolean): void {
   if (isCustomKind(state.kind)) {
     const table = customIdOf(state.kind);
     const title = state.view.customTable?.title ?? "your table";
+    const found = state.view.customTable;
+    const boxes = boxesOf(state);
+    const whole = boxes.length > 0 && boxes.every((box) => box.y1 === 0 && box.y2 >= state.ids.length - 1);
+    if (whole && found) {
+      // Whole columns picked (Ctrl+Space): Excel takes the columns out, or puts as many in to their left.
+      const xs = [...new Set(boxes.flatMap((box) => Array.from({ length: box.x2 - box.x1 + 1 }, (_, i) => box.x1 + i)))].sort((a, b) => a - b);
+      const keys = xs.map((x) => state.view.customKeys?.[x]).filter((key): key is string => Boolean(key));
+      if (keys.length === 0) return;
+      let columns = [...found.columns];
+      if (insert) {
+        const at = columns.findIndex((column) => column.key === keys[0]);
+        const added: CustomColumn[] = [];
+        for (let n = 0; n < keys.length; n += 1) {
+          const header = newColumnName([...columns, ...added]);
+          added.push({ key: nextColumnKey([...columns, ...added]), header, weight: 1 });
+        }
+        columns.splice(at, 0, ...added);
+      } else {
+        columns = columns.filter((column) => !keys.includes(column.key));
+        if (columns.length === 0) {
+          state.handlers.onError("A table keeps at least one column.");
+          return;
+        }
+      }
+      const n = keys.length === 1 ? "a column" : `${keys.length} columns`;
+      state.handlers.onTableActions?.(state.kind, [{ type: "editCustomTable", table, columns, what: insert ? `Put ${n} in ${title}` : `Take ${n} out of ${title}` }]);
+      return;
+    }
     const last = state.view.customTable?.rows.length ?? 0;
     const rows = [...new Set(ys.map((y) => customRowIndex(state.ids[y] ?? "")).filter((row): row is number => row !== null))];
     if (insert) {
