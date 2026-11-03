@@ -271,10 +271,12 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       // "Port or Zone": a landed port wins (V17's uplink on switch port 6 is PA-01-06).
       // Words that are no port ("By school IT", which Issue flags) never go into a cable's tag (Fort Lee gap 9).
       const port = [far.patchPanelPort, far.switchPort].find((value) => value && isSwitchPort(value)) ?? "";
-      if (/port/.test(what) && port) return /^\d+$/.test(port) ? two(Number(port)) : port;
       // An amplifier's own uplink ("AMP-yy-zz", zz "Port or Zone") is no zone line: it takes the amplifier's number,
       // so AMP-1-03 on zone 4 and AMP-1-04 on zones "5, 13" no longer both print AMP-01-04 (Watchung gap 6).
+      // It wins over a landed port too: distributed amps each land on port 1 of their own IDF switch, and the
+      // port would print AMP-01-01 for all of them (Watchung after Land all).
       if (/zone/.test(what) && isZoneAmp(device) && !/^ZN$/i.test(head)) return two(seq);
+      if (/port/.test(what) && port) return /^\d+$/.test(port) ? two(Number(port)) : port;
       if (/zone/.test(what)) return zoneNo ? two(Number(zoneNo)) : ph;
       if (/amp/.test(what)) return fedBy ? two(ampNumber(host.devices, fedBy.amp)) : ph;
       if (/device|pim/.test(what)) return two(seq);
