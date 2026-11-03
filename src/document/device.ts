@@ -181,6 +181,13 @@ export type Device = {
    */
   readonly tagAt?: DeviceTagAt;
   /**
+   * Where Plot last set this Device's bubble, and the glyph and bubble sizes it
+   * was set for (bubble-place.ts). The next layout keeps it there while the
+   * spot is still clear, so an edit moves only the tags it has to (Isaiah,
+   * 2026-11-03: nothing moves that he didn't touch). Written by the desk.
+   */
+  readonly tagKept?: DeviceTagKept;
+  /**
    * The symbol's turn, degrees clockwise, 0 to 359 (Isaiah, 2026-10-02:
    * Devices rotate, with a Rotation field). Absent means upright. The tag
    * does not turn.
@@ -205,6 +212,17 @@ export function normalRotation(value: unknown): number | null {
 }
 
 export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
+
+export type DeviceTagKept = { readonly dxIn: number; readonly dyIn: number; readonly wIn: number; readonly hIn: number; readonly rIn: number };
+
+/** A kept bubble spot, or none when any part is missing or absurd. */
+export function parseTagKept(value: unknown): DeviceTagKept | undefined {
+  const at = parseTagAt(value);
+  if (!at || !isRecord(value)) return undefined;
+  const { wIn, hIn, rIn } = value;
+  const size = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0 && n < 100;
+  return size(wIn) && size(hIn) && size(rIn) ? { ...at, wIn, hIn, rIn } : undefined;
+}
 
 /** A tag is held within this many paper inches of its Device. */
 export const TAG_AT_MAX_IN = 6;
@@ -1185,6 +1203,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
+    ...withParsedTagKept(value.tagKept),
     ...withParsedPin(value.pin),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
     ...parseStatus(value.status),
@@ -1195,6 +1214,11 @@ function parseDevice(value: unknown): Device {
 function withParsedTagAt(value: unknown): { tagAt?: DeviceTagAt } {
   const tagAt = parseTagAt(value);
   return tagAt ? { tagAt } : {};
+}
+
+function withParsedTagKept(value: unknown): { tagKept?: DeviceTagKept } {
+  const tagKept = parseTagKept(value);
+  return tagKept ? { tagKept } : {};
 }
 
 function withParsedRange(value: unknown): { range?: DeviceRange } {

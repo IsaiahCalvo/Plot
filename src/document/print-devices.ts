@@ -1,7 +1,7 @@
 import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
-import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
+import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type DeviceTagKept, type Stencil } from "./device.ts";
 import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
@@ -243,7 +243,7 @@ function printedBubbles(
 ): PrintedTag[] {
   // item.w is the bubble's own diameter: the Sheet's, or a long tag's larger one.
   const places = placeBubbles(
-    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
+    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
@@ -262,6 +262,39 @@ function printedBubbles(
       ...(place.leader ? { leader: place.leader } : {}),
     };
   });
+}
+
+/** Rounding for a kept spot: a ten-thousandth of an inch, so the next layout lands on it exactly. */
+const KEPT_IN = 1e4;
+
+/** The spot the last layout kept, while the glyph and bubble are still the sizes it was set for. */
+function keptOf(item: TagItem): { kept?: { dxIn: number; dyIn: number } } {
+  const kept = item.device.tagKept;
+  if (!kept) return {};
+  const p = item.device.placement;
+  const same = (a: number, b: number): boolean => Math.abs(a - b) < 1 / KEPT_IN;
+  return same(kept.wIn, p.widthIn) && same(kept.hIn, p.heightIn) && same(kept.rIn, item.w / 2) ? { kept: { dxIn: kept.dxIn, dyIn: kept.dyIn } } : {};
+}
+
+/**
+ * The bubble spots to keep for next time: each split bubble on the Sheet whose
+ * kept spot is missing or differs from where it is laid now. Hand-set tags
+ * are his (tagAt) and are left out. Empty for name tags.
+ */
+export function tagSpotsToKeep(document: TagDocument, sheet: Sheet, planText?: readonly PlanTextBox[]): Map<string, DeviceTagKept> {
+  const out = new Map<string, DeviceTagKept>();
+  const byId = new Map(document.devices.map((device) => [device.id, device]));
+  for (const [id, tag] of paperTagsFor(document, sheet, planText)) {
+    const device = byId.get(id);
+    if (!tag.bubbleIn || !device || device.tagAt || device.placement.kind !== "placed") continue;
+    const at = (n: number): number => Math.round(n * KEPT_IN) / KEPT_IN;
+    const r = (tag.box.right - tag.box.left) / 2;
+    const next: DeviceTagKept = { dxIn: at(tag.box.left + r), dyIn: at(tag.box.top + r), wIn: at(device.placement.widthIn), hIn: at(device.placement.heightIn), rIn: at(r) };
+    const was = device.tagKept;
+    if (was && was.dxIn === next.dxIn && was.dyIn === next.dyIn && was.wIn === next.wIn && was.hIn === next.hIn && was.rIn === next.rIn) continue;
+    out.set(id, next);
+  }
+  return out;
 }
 
 /** The symbol's printed outline, for a leader to end on (glyph-reach.ts). */

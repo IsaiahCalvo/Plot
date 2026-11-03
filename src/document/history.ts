@@ -60,6 +60,10 @@ export type PlotHistory = {
   reset(document: PlotDocument | null): void;
   /** Record a checkpoint for a document that has already been written. */
   checkpoint(input: { document: PlotDocument; label: string; policy?: CheckpointPolicy }): void;
+  /** The state the desk shows now, with no step of its own (null with nothing open). */
+  current(): PlotDocument | null;
+  /** Writes `document` over the current state without a step: facts Plot keeps for itself, never his edits. */
+  amendCurrent(document: PlotDocument): void;
   undo(): Checkpoint | null;
   redo(): Checkpoint | null;
   canUndo(): boolean;
@@ -109,6 +113,15 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
         past.shift();
       }
       announce();
+    },
+
+    current() {
+      return past[past.length - 1]?.document ?? null;
+    },
+
+    amendCurrent(document) {
+      const top = past[past.length - 1];
+      if (top) past[past.length - 1] = { ...top, document };
     },
 
     undo() {
