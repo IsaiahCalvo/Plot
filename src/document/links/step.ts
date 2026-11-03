@@ -30,7 +30,8 @@ function withoutGoneDevices<H extends SlotHost>(host: H): H {
   const list = host.equipment;
   if (!list?.some((item) => item.deviceId)) return host;
   const ids = new Set(host.devices.map((device) => device.id));
-  const gone = new Set(list.filter((item) => item.deviceId && !ids.has(item.deviceId)).map((item) => item.id));
+  // Closet gear (a closet's switch) keeps its row and goes back to its closet name (bughunt 6).
+  const gone = new Set(list.filter((item) => item.deviceId && !item.closetId && !ids.has(item.deviceId)).map((item) => item.id));
   if (gone.size === 0) return host;
   const loose = (end: RunEnd): RunEnd => ((end.kind === "port" || end.kind === "equipment") && gone.has(end.equipmentId) ? { kind: "open" } : end);
   const cableRuns = host.cableRuns?.map((run) => {

@@ -1,7 +1,7 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1502, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
-  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
@@ -77,6 +77,8 @@ export interface Landing {
   readonly kept?: true;
   /** The board's 12 V AUX is full, so the motion sensor takes 12 V from AUX2 or its own reader port (rex-power.ts). */
   readonly rexPower?: RexPower;
+  /** A door monitor point (E1): `port` is its input on an MR16IN, not a door port. */
+  readonly input?: true;
 }
 
 /** Where a landing sits on its board: "Door 2", or "AUX" for an M4 gateway on an AC41. */
@@ -137,6 +139,23 @@ export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
   if (!spec) return family !== "verkada";
   return spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""));
 }
+
+/** Reader, lock and other door gear: a door with none of them and a door contact is a monitor point. */
+const CONTROLLED = new Set(["cardReader", "lock", "strike", "maglock", "intercom", "exitDevice", "turnstile", "doorOperator", "rex", "pushButton"]);
+
+/**
+ * A door-ajar point (E1, South Amboy gap 5): a door contact home run with no reader, lock or REX. On a
+ * Mercury or i-PRO panel it lands on an input of an MR16IN input monitor module, not on a reader port.
+ */
+export function isMonitorDoor(door: JobDoor): boolean {
+  const spec = door.wiring;
+  if (!spec || door.gateway || hasGateway(spec)) return false;
+  return spec.parts.some((part) => part.kind === "doorContact") && !spec.parts.some((part) => CONTROLLED.has(part.kind)) && spec.cables.some((cable) => cable.home);
+}
+
+/** The MR16IN's 16 inputs (Mercury MR16IN installation manual: "Inputs 1 to 16"). */
+export const MR16IN_INPUTS = 16;
+const isInputBoard = (board: PlacedBoard): boolean => /MR16IN$/.test(board.product.model);
 
 /** His Model words pick LifeSafety Power for lock power ("LP1502 FPO", "LifeSafety"). */
 export function lifeSafetyPower(model: string): boolean {
@@ -324,16 +343,20 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const access = family !== "lens";
   const pims = doors.filter((door) => door.gateway || hasGateway(door.wiring)).length;
   const mercuryBus = (family === "mercury" || family === "ipro") && pims > 0;
+  // Door-ajar points ride MR16IN inputs on a Mercury or i-PRO panel, sixteen to a module, and take no reader port.
+  const monitors = family === "mercury" || family === "ipro" ? doors.filter(isMonitorDoor) : [];
   // Mercury: the gateways share one reader port, so they count as one door when Plot sizes the boards.
-  const portCount = mercuryBus ? doors.length - pims + 1 : doors.length;
+  const portCount = (mercuryBus ? doors.length - pims + 1 : doors.length) - monitors.length;
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
   const intercomDry = access ? intercoms.filter((door) => !!door.wiring && hasDryLock(door, family)) : [];
   // Every door a gateway (or a C2 door, its PIM drawn in) and no lock to power: a Trove1 kit, not a
   // Trove2M2 with a lock supply and a board supply beside it (Manchester HS, gap 5).
-  const wirelessOnly = mercuryBus && !lsp && pims === doors.length && dry.length === 0 && intercomDry.length === 0;
+  // Door-ajar points alone (South Amboy Elementary: LP1501 and MR16IN in a Trove1) draw no lock power either.
+  const wirelessOnly = (mercuryBus || monitors.length > 0) && !lsp && pims + monitors.length === doors.length && dry.length === 0 && intercomDry.length === 0;
   const pick = (count: number) => {
     const amag = family === "amag" ? amagBuild(count) : null;
-    const boardsFor = family === "verkada" ? null : amag ? amag.boards : access ? mercuryBoards(family, count, panel.model) : [];
+    const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : MERCURY_MR16IN));
+    const boardsFor = family === "verkada" ? null : amag ? amag.boards : access ? [...mercuryBoards(family, count, panel.model), ...inputs] : [];
     const kit = wirelessOnly && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
     const enclosure = family === "verkada" ? null : amag ? amag.cabinet : kit ? (family === "ipro" ? IPRO_TROVE1_KIT : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
@@ -398,7 +421,11 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // An M4 gateway on an AC41 lands on the AUX cassette and takes no door port (decisions audit 5, item 2).
   const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
-  const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door));
+  const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door) && !monitors.includes(door));
+  // Each monitor point takes the next free input, module by module; past the last one it has none.
+  const inputSlots = boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
+  const inputOf = new Map(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
+  for (const [door, slot] of inputOf) if (!slot) notes.push({ door: door.name, text: `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
   const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
   const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
   notes.push(...ports.notes);
@@ -411,6 +438,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     if (bus) {
       const lockOutput = null;
       return { door, board: bus.board, port: 1, lockOutput, dryLock: false, pimBus: bus.place };
+    }
+    if (inputOf.has(door)) {
+      const slot = inputOf.get(door);
+      return { door, board: slot?.board ?? null, port: slot?.port ?? 0, lockOutput: null, dryLock: false, input: true as const };
     }
     const chain = auxPlace.get(door);
     if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };

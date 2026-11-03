@@ -265,12 +265,14 @@ export const ALTRONIX_TROVE: Enclosure = {
  * MC-T1MK1F4SMC and one 12 V 6 Ah battery). Altronix T1MK1F4 page (altronix.com, read 2026-11-03): Trove1
  * enclosure 14.5 W x 18 H x 4.62 D in with a TM1 Mercury backplane, an eFlow4NB supply (12/24 VDC 4 A), a VR6
  * 12 VDC regulator and an ACM4 (four 2.5 A outputs); "Mercury boards for up to four (4) doors"; two 12 V 7 Ah
- * batteries fit. Plot puts one board on the TM1 beside the kit's supply (a 14.5 in box holds no more side by side);
- * Plot only picks the kit for a wireless-only panel, whose gateways take one reader port, so one board does.
+ * batteries fit. The TM1 page lists the LP1501, LP1502, MR50, MR51e, MR52, MR16IN and MR16OUT. Two boards, so
+ * up to four doors: EDC's calculator buys a Trove1 with an LP1501 and an MR16IN (South Amboy Elementary) and one
+ * with two MP1502s (South Amboy MS/HS). Plot picks the kit for a panel with no wired locks (gateways and door
+ * monitor points only) and draws its boards in one column beside the kit's supply (a 14.5 in box holds no two side by side).
  * The eFlow4NB's AC input current is not on Altronix's page (120 VAC, 5 A fuse).
  */
 export const ALTRONIX_TROVE1_KIT: Enclosure = {
-  maker: "Altronix", description: "Trove1 Enclosure Kit with Mercury Backplate and Power Supply", model: "T1MK1F4", h: 18, w: 14.5, d: 4.62, slots: 1, doorSlots: 0, inputWords: "120 VAC (not published)", check: true,
+  maker: "Altronix", description: "Trove1 Enclosure Kit with Mercury Backplate and Power Supply", model: "T1MK1F4", h: 18, w: 14.5, d: 4.62, slots: 2, doorSlots: 0, inputWords: "120 VAC (not published)", check: true,
 };
 export const IPRO_TROVE1_KIT: Enclosure = { ...ALTRONIX_TROVE1_KIT, maker: "i-PRO", model: "MC-T1MK1F4SMC" };
 /** The Trove1 kit's own supply: bought with the kit, so the Bill of Materials does not buy it again. */

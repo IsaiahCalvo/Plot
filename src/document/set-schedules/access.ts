@@ -163,7 +163,7 @@ function landedBoardText(landing: Landing): string {
       const head = (cable.label ?? "").split("-")[0] || cable.code;
       // A Mercury input's two screws (H02's "IN1 (1st)", "IN1 (2nd)") are one input here: "DC(L3)-Reader 1 IN1".
       const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)?.replace(/ \((1st|2nd)\)$/, "")).filter((t): t is string => Boolean(t)))];
-      const own = terms.filter((t) => !RETURN.test(t)).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
+      const own = terms.filter((t) => !RETURN.test(t) && t !== port).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
       const where = READER_CODES.test(cable.code) || own.length === 0 ? port : `${port} ${own.join("/")}`.trim();
       return where ? `${head}(${cable.code})-${where}` : `${head}(${cable.code})`;
     })
