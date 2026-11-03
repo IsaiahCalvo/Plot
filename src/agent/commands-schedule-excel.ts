@@ -66,6 +66,34 @@ export function scheduleSet(ctx: Ctx, args: Args) {
   return alsoChanged.length > 0 ? { ...step, alsoChanged, message: `It also changed ${alsoChanged.join("; ")}.` } : step;
 }
 
+/** Excel's Notes: one note on one cell, by the row's key and the column's header; never printed (cell-notes.ts). */
+export function scheduleNote(ctx: Ctx, args: Args) {
+  const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+  const id = tableOf(args);
+  const spec = tableSpec(id);
+  const data = tableData(job.document, id);
+  const notes = (job.document.cellNotes ?? []).filter((note) => note.kind === id);
+  const headerOf = (key: string) => data.columns.find((column) => column.key === key)?.header ?? key;
+  const key = Math.max(data.columns.findIndex((item) => fold(item.header) === fold(spec.matchBy)), 0);
+  const nameOf = (rowKey: string) => data.rows.find((row) => row.key === rowKey)?.cells[key] || rowKey;
+  if (flag(args, "row") === undefined && flag(args, "col") === undefined) {
+    return { job: job.relative, notes: notes.map((note) => ({ row: nameOf(note.row), col: headerOf(note.col), text: note.text })) };
+  }
+  const wantCol = need(args, "col", "the column, by its header");
+  const column = data.columns.find((item) => fold(item.header) === fold(wantCol) || fold(item.key) === fold(wantCol));
+  if (!column) throw new ArgsError(`The ${spec.title} has no column "${wantCol}". It has: ${data.columns.map((item) => item.header).join(", ")}.`);
+  const wantRow = need(args, "row", `the row, by its ${spec.matchBy}`);
+  const rows = data.rows.filter((row) => fold(row.cells[key] ?? "") === fold(wantRow) || row.key === wantRow);
+  if (rows.length === 0) throw new ArgsError(`No row in the ${spec.title} has the ${spec.matchBy} "${wantRow}". plot schedule show lists them.`);
+  if (rows.length > 1) throw new ArgsError(`${rows.length} rows in the ${spec.title} have the ${spec.matchBy} "${wantRow}". Give the row's id instead: ${rows.map((row) => row.key).join(", ")}.`);
+  const row = rows[0]!;
+  const text = bool(args, "delete") ? "" : flag(args, "text");
+  const now = notes.find((note) => note.row === row.key && note.col === column.key)?.text ?? "";
+  if (text === undefined) return { job: job.relative, row: wantRow, col: column.header, text: now };
+  if (text.trim() === now) return { job: job.relative, changed: false, message: now ? `${column.header} on ${wantRow} already has that note.` : `${column.header} on ${wantRow} has no note.` };
+  return applySteps(job, [{ type: "setCellNote", kind: id, row: row.key, col: column.key, text } as PlotAction], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+}
+
 /** The file's rows as text: a workbook's first tab, or CSV and TSV (the delimiter told from the text). */
 async function fileRows(file: string): Promise<string[][]> {
   const bytes = new Uint8Array(readFileSync(file));
@@ -146,6 +174,12 @@ export const SCHEDULE_EXCEL_COMMANDS: Command[] = [
     usage: 'plot schedule set <job> <schedule> --row C-1-01 --col Location --value "Corridor 104" | --reset',
     summary: "Type one white cell, as the grid does: the row by its key (Cable Tag, Tag, Device Name, Point Name), the column by its header. --reset clears it (a Location goes back to the plan's room). A gray cell says why it takes no typing.",
     run: (ctx, args) => scheduleSet(ctx, args),
+  },
+  {
+    name: "schedule note",
+    usage: 'plot schedule note <job> <schedule> [--row C-1-01 --col Location [--text "Verify with the PM" | --delete]]',
+    summary: "Excel's Notes on a schedule's cells: with no --row and --col it lists them; with them it says the cell's note, --text writes it and --delete (or a blank --text) takes it off. Notes never print or go to Excel. One undo step.",
+    run: (ctx, args) => scheduleNote(ctx, args),
   },
   {
     name: "schedule import",

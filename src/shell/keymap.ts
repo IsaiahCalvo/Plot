@@ -100,6 +100,8 @@ export const KEYMAP = {
   "grid-visible-cells": { label: "Select visible cells only", keys: ["Alt+Semicolon"] },
   // Excel's Reapply: the filter tests every row again.
   "grid-reapply": { label: "Reapply the filter", keys: ["Control+Alt+KeyL"] },
+  // Excel's New Note / Edit Note on the picked cell.
+  "grid-note": { label: "New or edit the cell's note", keys: ["Shift+F2"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },
