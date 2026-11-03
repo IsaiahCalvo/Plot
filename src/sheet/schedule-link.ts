@@ -176,6 +176,28 @@ export function revealShown(selector: string, behavior: ScrollBehavior = "auto")
 }
 
 /** The rows in the order a header sort asks for; the Device ids follow their cells. */
+/**
+ * The rows in the order the grid already shows them. Excel sorts once, on the
+ * command: typing a new value into a sorted column leaves its row where it is
+ * until the next sort, so a row never jumps away from the cell just typed in.
+ * `fresh` is the order a sort (or the plain list) gives now: a row the grid
+ * has not shown yet (a Device just placed) goes in after the row it follows
+ * there, and a row that is gone drops out.
+ */
+export function keptRows(fresh: { readonly ids: readonly string[]; readonly cells: readonly (readonly string[])[] }, shown: readonly string[]): { ids: string[]; cells: string[][] } {
+  const cellsOf = new Map<string, string[]>(fresh.ids.map((id, index) => [id, [...(fresh.cells[index] ?? [])]]));
+  const ids = shown.filter((id) => cellsOf.has(id));
+  const placed = new Set(ids);
+  fresh.ids.forEach((id, index) => {
+    if (placed.has(id)) return;
+    const before = index > 0 ? fresh.ids[index - 1]! : null;
+    const at = before === null ? 0 : ids.indexOf(before) + 1;
+    ids.splice(at, 0, id);
+    placed.add(id);
+  });
+  return { ids, cells: ids.map((id) => cellsOf.get(id)!) };
+}
+
 export function orderedRows(
   view: Pick<GridView, "ids" | "cells">,
   sort: { readonly col: number; readonly dir: 0 | 1 } | readonly { readonly col: number; readonly dir: 0 | 1 }[] | null,

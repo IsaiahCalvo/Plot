@@ -13,7 +13,7 @@ import { icon } from "../shell/icons.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
-import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
+import { duplicateCells, invalidCells, keptRows, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
@@ -74,6 +74,8 @@ type Live = {
   ids: string[];
   /** One header sort, or the Sort box's levels ("Sort by", then "Then by"). */
   sort: Sort | readonly Sort[] | null;
+  /** The rows' order on screen since the last sort, kept across edits (keptRows); null to sort afresh. */
+  shownOrder: string[] | null;
   syncing: boolean;
   focused: boolean;
   handlers: GridHandlers;
@@ -241,8 +243,10 @@ function sync(state: Live, view: GridView): void {
     const column = options.columns?.[index];
     if (pick && column) column.source = pickSource(view, index, pick);
   });
-  const next = orderedRows(view, state.sort);
+  const fresh = orderedRows(view, state.sort);
+  const next = state.shownOrder ? keptRows(fresh, state.shownOrder) : fresh;
   state.ids = next.ids;
+  state.shownOrder = next.ids;
   if (sameCells(state.sheet.getData(), next.cells)) {
     markRows(state);
     return;
@@ -743,6 +747,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         return;
       }
       state.sort = { col, dir };
+      state.shownOrder = null;
       const target = state;
       window.setTimeout(() => sync(target, target.view), 0);
     },
@@ -831,7 +836,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, shownOrder: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -1335,6 +1340,7 @@ function openSortBox(state: Live, from: number): void {
     levels: now.length > 0 ? now : [{ col: Number.isInteger(from) && from >= 0 ? from : 0, dir: 0 }],
     onOk: (levels) => {
       state.sort = levels.length === 0 ? null : levels.length === 1 ? levels[0]! : levels;
+      state.shownOrder = null;
       state.host.querySelectorAll("thead td.arrow-up, thead td.arrow-down").forEach((td) => td.classList.remove("arrow-up", "arrow-down"));
       const first = levels[0];
       if (first) state.host.querySelector(`thead td[data-x="${first.col}"]`)?.classList.add(first.dir === 0 ? "arrow-down" : "arrow-up");

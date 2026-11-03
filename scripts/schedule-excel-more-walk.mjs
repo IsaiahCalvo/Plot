@@ -469,6 +469,17 @@ await cell(0, 3).click({ button: "right" }); await settle(250);
 await page.locator(".canvas-menu .menu-item", { hasText: "Sort Z to A" }).click(); await settle(500);
 const tagsDown = await Promise.all([0, 1, 2].map((y) => text(0, y)));
 check("right-click Sort Z to A sorts by that column", tagsDown[0].localeCompare(tagsDown[1], undefined, { numeric: true }) > 0 && tagsDown[1].localeCompare(tagsDown[2], undefined, { numeric: true }) > 0, tagsDown);
+// Excel sorts once: typing into the sorted column leaves the row where it is until the next sort.
+await cell(3, 0).click({ button: "right" }); await settle(250);
+await page.locator(".canvas-menu .menu-item", { hasText: "Sort A to Z" }).click(); await settle(500);
+const firstTag = await text(0, 0);
+await type(3, 0, "Zzz room");
+check("an edit in a sorted column leaves its row in place", (await text(0, 0)) === firstTag && (await text(3, 0)) === "Zzz room" && (await picked()) === "3,1:3,1", [firstTag, await text(0, 0), await text(3, 0), await picked()]);
+await cell(3, 0).click({ button: "right" }); await settle(250);
+await page.locator(".canvas-menu .menu-item", { hasText: "Sort A to Z" }).click(); await settle(500);
+const lastShown = await page.evaluate((G) => [...document.querySelectorAll(`${G} tbody td[data-x="3"]`)].map((t) => t.textContent).filter(Boolean).pop(), G);
+check("the next sort puts it in its place", lastShown === "Zzz room" && (await text(0, 0)) !== firstTag, [lastShown, await text(0, 0)]);
+await page.keyboard.press("Control+z"); await settle(600);
 await cell(2, 0).click({ button: "right" }); await settle(250);
 const menuWords = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim()));
 await page.keyboard.press("Escape"); await settle(150);

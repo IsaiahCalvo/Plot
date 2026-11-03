@@ -186,3 +186,17 @@ describe("Excel's Sort box", () => {
     expect(cleanLevels([{ col: 0, dir: 0 }, { col: 0, dir: 1 }, { col: 2, dir: 1 }])).toEqual([{ col: 0, dir: 0 }, { col: 2, dir: 1 }]);
   });
 });
+
+import { keptRows } from "../src/sheet/schedule-link.ts";
+
+describe("keptRows: a sort holds until the next sort, as Excel's does", () => {
+  it("keeps the rows where they show after an edit, drops gone rows and slots in new ones after their neighbor", () => {
+    const fresh = { ids: ["b", "c", "a", "n"], cells: [["B"], ["C"], ["Z"], ["N"]] };
+    const kept = keptRows(fresh, ["a", "b", "c", "gone"]);
+    // n follows a in the fresh order, so it goes in after a.
+    expect(kept.ids).toEqual(["a", "n", "b", "c"]);
+    expect(kept.cells).toEqual([["Z"], ["N"], ["B"], ["C"]]);
+    expect(keptRows({ ids: ["x", "a"], cells: [["X"], ["A"]] }, ["a"]).ids).toEqual(["x", "a"]);
+  });
+});
+
