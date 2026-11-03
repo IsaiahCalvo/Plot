@@ -83,13 +83,39 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
     const page = pages[Number(/^riser:(\d+)$/.exec(want.key)?.[1] ?? 0) - 1];
     return page?.kind === "building" ? page.building : undefined;
   };
-  const sheets = reconcilePages(section, {
+  const sheets = reconcilePages(byWhatTheyShowed(section, wants), {
     wants,
     owns: isRiserSheet,
     make: (want, id, existing) => withBuildingSite(host.sections, buildingOf(want), existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeRiserSheet(id, want.title, host.project.name, titleFrom), generated: want }),
   });
   if (!sheets) return host.sections;
   return host.sections.map((item) => (item === section ? ({ ...item, sheets } as S) : item));
+}
+
+/**
+ * Riser pages are keyed by place ("riser:3"), so a page gone from the front (the Campus Backbone Riser once the
+ * backbones go) shifted every later page's key: a title he typed on Glenbrook's page went to Mackay Park's, and the
+ * last page was left over, blank (Englewood, shared.md S36). Before matching, a page Plot titled for what it showed
+ * takes the key of the page that shows that now; a page whose old key another page took gets a key nothing wants.
+ */
+function byWhatTheyShowed<S extends SectionLike>(section: S, wants: readonly PageWant[]): S {
+  const old = section.sheets.filter((sheet) => isRiserSheet(sheet) && sheet.generated?.recipe === "riser");
+  const keyOf = new Map<Sheet, string>();
+  for (const want of wants) {
+    const hit = old.find((sheet) => !keyOf.has(sheet) && sheet.generated!.title === want.title);
+    if (hit) keyOf.set(hit, want.key);
+  }
+  if (keyOf.size === 0) return section;
+  const taken = new Set(keyOf.values());
+  let changed = false;
+  const sheets = section.sheets.map((sheet) => {
+    if (!old.includes(sheet)) return sheet;
+    const key = keyOf.get(sheet) ?? (taken.has(sheet.generated!.key) ? `riser:gone:${sheet.id}` : sheet.generated!.key);
+    if (key === sheet.generated!.key) return sheet;
+    changed = true;
+    return { ...sheet, generated: { ...sheet.generated!, key } };
+  });
+  return changed ? { ...section, sheets } : section;
 }
 
 /**

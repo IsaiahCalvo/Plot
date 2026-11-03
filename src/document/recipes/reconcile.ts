@@ -87,7 +87,12 @@ export function reconcilePages(section: SectionLike, input: ReconcileInput): She
   for (let index = 0; index < matched.length; index += 1) if (!matched[index]) matched[index] = legacy.shift();
   const used = new Set(matched.filter(Boolean));
   const others: Sheet[] = section.sheets.filter((sheet) => !input.owns(sheet));
-  for (const sheet of old) if (!used.has(sheet) && handWorkOf(sheet)) others.push(plainPage(sheet));
+  // A page kept only for his typed title has nothing to print: it stays in the job as a draft, off the issued set
+  // (Englewood's C07 printed a blank page once the campus riser left, shared.md S36).
+  for (const sheet of old) {
+    const work = used.has(sheet) ? null : handWorkOf(sheet);
+    if (work) others.push(work === "title" ? { ...plainPage(sheet), inSet: false } : plainPage(sheet));
+  }
   const reserved = new Set(others.filter((sheet) => recipeOf(sheet, letter) === null).map((sheet) => sheetNumber(sheet.id)));
   const peers = others.filter((sheet) => recipeOf(sheet, letter) !== null);
   const entries = [

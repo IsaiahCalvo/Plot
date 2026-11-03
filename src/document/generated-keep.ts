@@ -41,15 +41,19 @@ export function keepHandWork(before: PlotDocument, after: PlotDocument, spare: R
   if (before === after || before.sections === after.sections) return after;
   const left = new Set(after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id)));
   const marks = new Set(after.sections.flatMap((section) => section.sheets.map((sheet) => markOf(section.letter, sheet)).filter(Boolean)));
+  // A riser page whose key moved with what it shows (riser-sheets.ts byWhatTheyShowed) carries his title to its new key.
+  const moved = new Set(after.sections.flatMap((section) => section.sheets.map((sheet) => (sheet.generated ? `${section.letter}|${sheet.generated.recipe}|${sheet.generated.title}|${sheet.titleBlock.drawingTitle}` : "")).filter(Boolean)));
   let sections = after.sections;
   for (const section of before.sections) {
     for (const sheet of section.sheets) {
       if (left.has(sheet.id) || spare.has(sheet.id) || !isGeneratedSheet(sheet) || !handWorkOf(sheet)) continue;
       // A page that only moved to a new number (its key still drawn) is not dropped.
       if (marks.has(markOf(section.letter, sheet))) continue;
+      if (sheet.generated && moved.has(`${section.letter}|${sheet.generated.recipe}|${sheet.generated.title}|${sheet.titleBlock.drawingTitle}`)) continue;
       // Its id is free: a Sheet is dropped only when no Sheet in `after` has its id.
       const id = sheet.id;
-      const kept = plainPage(sheet, id);
+      // Only a typed title on it: nothing else to print, so it waits off the issued set.
+      const kept = handWorkOf(sheet) === "title" ? { ...plainPage(sheet, id), inSet: false as const } : plainPage(sheet, id);
       left.add(id);
       const has = sections.some((one) => one.letter === section.letter);
       sections = has
@@ -113,5 +117,6 @@ export function keptWords(before: PlotDocument, after: PlotDocument): string | n
   const pages = list(kept.map((item) => drawingNumber(item.was)));
   const what = kept.some((item) => item.work === "notes") ? "your notes" : one ? "your title" : "your titles";
   const why = gone.length === 0 ? `Plot no longer draws ${pages}. ${one ? "It" : "They"} had ${what}` : `${pages} had ${what}`;
-  return `${lead}${why}, so Plot kept ${one ? "it as a plain Sheet" : "them as plain Sheets"}.`;
+  const draft = kept.every((item) => item.work === "title") ? `, off the issued set, as ${one ? "it has" : "they have"} nothing else to print` : "";
+  return `${lead}${why}, so Plot kept ${one ? "it as a plain Sheet" : "them as plain Sheets"}${draft}.`;
 }
