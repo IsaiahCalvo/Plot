@@ -158,10 +158,12 @@ export function keyList(spec: TypicalSpec, x: number, y: number, width = pt(78),
   const keys = keyNumbers(spec);
   const out: Prim[] = [];
   let cy = y;
-  for (const p of spec.parts) {
-    const n = keys.get(p.id);
-    if (!n) continue;
-    const words = [p.keyText ?? p.label, p.byOthers ? "(by others)" : ""].filter(Boolean).join(" ");
+  const rows = [
+    ...spec.parts.flatMap((p) => (keys.has(p.id) ? [{ n: keys.get(p.id)!, text: p.keyText ?? p.label, byOthers: p.byOthers }] : [])),
+    ...(spec.keyExtras ?? []).map((e) => ({ n: e.key, text: e.text, byOthers: e.byOthers })),
+  ];
+  for (const { n, text, byOthers } of rows) {
+    const words = [text, byOthers ? "(by others)" : ""].filter(Boolean).join(" ");
     // A "\n" in the words is a break the drawing makes on purpose (Galaxy B3: "...REX Switch" / "(by others)").
     const lines = words.includes("\n") ? words.split("\n").flatMap((w) => wrap(w.trim(), TEXT.body, width)) : wrap(words, TEXT.body, width);
     out.push(...placeSymbol("keyBubble", x, cy, { tag: "keyList", scale: keyBubbleScale(n) }));

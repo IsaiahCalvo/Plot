@@ -1,5 +1,6 @@
+import { deviceTapWatts, tapWords } from "../systems/paging-zones.ts";
 import { floorLabel } from "../floor-label.ts";
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
@@ -34,7 +35,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "type", header: "Type", weight: 0.7, edit: { kind: "link", field: "typical" }, align: "center" },
   { key: "maker", header: "Manufacturer", weight: 1, align: "center" },
   { key: "model", header: "Model Number", weight: 1.3, align: "center" },
-  { key: "tap", header: "Tap", weight: 0.9, align: "center" },
+  { key: "zone", header: "Zone", weight: 0.6, edit: { kind: "field", field: "zone" }, align: "center" },
+  { key: "tap", header: "Tap", weight: 0.9, edit: { kind: "field", field: "tap" }, align: "center" },
   { key: "line", header: "Cable Tag", weight: 1.1, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
@@ -72,28 +74,38 @@ function mainPart(host: SetScheduleHost, device: Device) {
 }
 
 function tapWattsOf(host: SetScheduleHost, device: Device): number {
-  return mainPart(host, device)?.tapWatts ?? 0;
+  return deviceTapWatts(device) ?? mainPart(host, device)?.tapWatts ?? 0;
 }
 
 function tapText(host: SetScheduleHost, device: Device): string {
   const part = mainPart(host, device);
   if (!part) return "";
+  // His tap on this one speaker (Saddle River 6), on the line its Typical says.
+  const own = deviceTapWatts(device);
+  if (own !== null) return `${tapWords(own)} W @ ${/@\s*25\s*V/i.test(part.tapText ?? "") ? 25 : 70} V`;
   if (part.tapText) return part.tapText.replace(/^Tap:\s*/i, "");
   return part.tapWatts ? `${part.tapWatts} W` : "";
 }
 
 function whatText(host: SetScheduleHost, device: Device): { device: string; maker: string; model: string } {
   const typical = typicalOf(host, device);
-  const part = mainPart(host, device);
-  // The intercom's own keyed row, not key 1: library A9 lists the door contact first, and the
-  // schedule printed "GRI 4460A" as the intercom (Somerset gap 8). Key 1 only when no part leads.
+  // A head end names its lead part (V17's NQ-SYSCTRL), as the BOM does, not its cabinet (key 1) or the first AV part
+  // it holds (the NQ-E7010 I/O controller; Fort Lee gap 10).
   const wiring = typical?.wiring;
-  const own = part && wiring ? keyNumbers(wiring).get(part.id) : undefined;
-  const key = part ? (own === undefined ? undefined : typical?.parts.find((row) => row.key === own)) : [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
-  const product = part?.productId ?? "";
+  const lead = wiring?.leadPart ? wiring.parts.find((one) => one.id === wiring.leadPart) : undefined;
+  const part = lead ?? mainPart(host, device);
+  // The part's own keyed row, not key 1: library A9 lists the door contact first, and the
+  // schedule printed "GRI 4460A" as the intercom (Somerset gap 8). Key 1 only when no part leads.
+  const ownKey = part && wiring ? keyNumbers(wiring).get(part.id) : undefined;
+  const key = part ? (ownKey === undefined ? undefined : typical?.parts.find((row) => row.key === ownKey)) : [...(typical?.parts ?? [])].sort((x, y) => x.key - y.key)[0];
+  const product = (part ?? typical?.wiring?.parts.find((one) => !one.byOthers && one.role !== "remote" && one.kind !== "mountKit"))?.productId ?? "";
   const maker = key?.maker || product.split(/[ ,]+/)[0] || "";
   const model = key?.partNumber || (maker && product.startsWith(maker) ? product.slice(maker.length).replace(/^[ ,]+/, "") : product);
-  return { device: part?.label || typical?.title || device.description, maker, model };
+  // A Typical whose own part is no AV kind (a voice-activated strobe drawn as "other") still names that part, never
+  // its sheet title "Detail" (Specialty Steel gap 8).
+  const own = part ?? typical?.wiring?.parts.find((one) => !one.byOthers && one.role !== "remote" && one.kind !== "mountKit");
+  const title = typical?.title && !/^detail$/i.test(typical.title.trim()) ? typical.title : typical?.subtitle;
+  return { device: own?.label || title || device.description, maker, model };
 }
 
 export function avSchedule(host: SetScheduleHost): SetTable {
@@ -103,10 +115,10 @@ export function avSchedule(host: SetScheduleHost): SetTable {
   const rows = [...avDevices(host)].sort(byFloorThenTag).map((device) => {
     const what = whatText(host, device);
     const own = runs.get(device.id) ?? [];
-    const home = [...new Set(own.map((run) => run.to).filter(Boolean))].join(", ");
+    const home = [...new Set(own.map((run) => run.feed?.to ?? run.to).filter(Boolean))].join(", ");
     // The closet, as SE-011's intercom schedule prints it ("IT/FA 15-11"); else the switch, else the home.
     const landing = boardPortOf(host, device, own);
-    const closet = own.map((run) => run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!, closetsOf(host)) : "");
+    const closet = own.map((run) => run.feed?.closet ?? run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!, closetsOf(host)) : "");
     return {
       deviceIds: [device.id],
       cells: [
@@ -121,6 +133,8 @@ export function avSchedule(host: SetScheduleHost): SetTable {
         typicalText(host, device),
         what.maker,
         what.model,
+        // Which zone a speaker rides, so a page says it (Watchung gap 2).
+        deviceField(device, "zone").trim(),
         tapText(host, device),
         own.map((run) => run.tag).filter(Boolean).join(", "),
         device.patch.ip,
@@ -128,7 +142,11 @@ export function avSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  return { title: avScheduleTitle(host), columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  // An intercom list (SE-011 K01) or a job with no zones typed prints no empty Zone column.
+  const zoneAt = COLUMNS.findIndex((column) => column.key === "zone");
+  if (rows.some((row) => row.cells[zoneAt])) return { title: avScheduleTitle(host), columns: COLUMNS, groups: [{ heading: "", rows }], deviceList: true };
+  const keep = (_: unknown, index: number) => index !== zoneAt;
+  return { title: avScheduleTitle(host), columns: COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], deviceList: true };
 }
 
 /**
@@ -144,7 +162,7 @@ function boardPortOf(host: SetScheduleHost, device: Device, own: readonly CableR
     return { board: name, port: end.kind === "port" ? end.port : end.terminal ?? "" };
   }
   // Else the run's own "To": "SW1 port 12" for an IP Device, "Amplifier, 70 V Zone Output" for a speaker line.
-  const to = own.map((run) => run.to).find(Boolean) ?? "";
+  const to = own.map((run) => run.feed?.to ?? run.to).find(Boolean) ?? "";
   const port = /^(.+) port (.+)$/.exec(to);
   if (port) return { board: port[1]!, port: port[2]! };
   const [board, ...rest] = to.split(",").map((word) => word.trim());

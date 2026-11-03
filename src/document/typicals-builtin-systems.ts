@@ -44,7 +44,7 @@ function keyedPart(key: number, p: PartSpec, makers?: readonly string[]): Typica
   const maker = words.length >= 3 && (!makers || makers.includes(words[0]!)) ? words[0]! : "";
   const partNumber = maker ? words[words.length - 1]! : "";
   const description = maker ? words.slice(1, -1).join(", ") : words.join(", ");
-  return { key, description, maker, partNumber, byOthers: !!p.byOthers };
+  return { key, description, maker, partNumber, byOthers: !!p.byOthers, ...(p.qty && p.qty >= 2 ? { qty: p.qty } : {}) };
 }
 
 export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: string, makers?: readonly string[]): Typical {

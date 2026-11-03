@@ -5,7 +5,7 @@ import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
 import { KEY_STEP, onP3Wall, P3_CORNER } from "./camera-p3-wall.ts";
-import { EDC_MOUNT_CAMERAS } from "./camera-mounts.ts";
+import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./camera-mounts.ts";
 
 /**
  * EDC's camera typical library: the lines EDC sells (Verkada, i-PRO, Hanwha)
@@ -103,6 +103,33 @@ export const EDC_R3 = onO2Pole(swapDevices(COL_O2, "R3", "i-PRO Multi-Sensor –
   { items: [448, 449], by: [0.093, 0] },
   { items: [245, 246], by: [-0.053, 0.213] },
 ], { sceneSwap: ["CAM", "MK1", "MK2", "MK3"], sceneDrop: [...O2_DROP, 275] });
+/**
+ * The S85 multi-sensor on a wall and on an outside corner (Calvary Old Bridge, 2026-11-03): the
+ * QWL501 wall bracket, the camera's 4-screw shroud bracket on its end, and on a corner the QCN500
+ * under both (QCN500 operating instructions, method A). Laid out as R2 and N5, the Verkada wall
+ * arm and corner, with i-PRO's parts in their places.
+ */
+export const EDC_R10 = onP3Wall(swapDevices(RC_P3, "R10", "i-PRO Multi-Sensor – Wall", { CAM: "WV-S8543", MK1: "WV-QSR503-W", MK2: "WV-QWL501-W" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.533] },
+  { items: [81, 82], by: [0.257, -0.213] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+export const EDC_R11 = onP3Wall(
+  swapDevices(P3_CORNER, "R11", "i-PRO Multi-Sensor – Corner", { CAM: "WV-S8543", MK1: "WV-QSR503-W", MK2: "WV-QWL501-W", MK3: "WV-QCN500-W" }),
+  ["MK3", "MK2", "MK1", "CAM"],
+  [
+    { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+    { items: [57, 58], by: [-0.4845, -0.315] },
+    { items: [81, 82], by: [-0.4845, -0.132] },
+    { items: [83, 84], by: [-0.606, -0.05] },
+  ],
+  // The QCN500 is narrow (3 x 7 in): its box keeps N5's height and right edge on the wall, so it sits on the corner.
+  [1.5547, 0.972, 0.258, 0.6015],
+  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0.3, -0.05], text: { 84: "5" } }] },
+);
+// The F3L dome sits on the ceiling on its own base, as Hanwha's N11 (no mount bought; Calvary's calculator).
+export const EDC_P3 = swapDevices(RC_R1, "P3", "i-PRO 12MP Fisheye – Surface Ceiling", { CAM: "WV-S4176A" });
+export const EDC_N17 = swapDevices(RC_R1, "N17", "i-PRO Indoor Dome – Surface Ceiling", { CAM: "WV-S22500-F3L" });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
 // The rest of EDC's Verkada line, one Typical per camera Block (2026-10-03): each is its sibling's detail with the camera swapped.
@@ -116,5 +143,26 @@ export const EDC_R6 = onP3Wall(swapDevices(RC_P3, "R6", "Verkada CY63-E Dual-Sen
   { items: [83, 84], by: [0.127, -0.09] },
 ]);
 
+/**
+ * Older and newer Verkada cameras the ClickUp rebuilds met with no Block (2026-11-03). The CB62-E is the
+ * CB63-E's wall bullet (Camp Mason). The CH52-E hangs on the large arm by Verkada's dome pendant cap,
+ * ACC-MNT-PEND-1, not the CH53-E's HPEND-1 (Verkada camera mount matrix and CH52-E page, read 2026-11-03),
+ * on the wall as R9 hangs the CH53-E (Saint James built its five that way).
+ */
+/** N20: Kent Place's 21 CD52-E on ACC-MNT-ARM-1 with the pendant cap, as N4 hangs the CD63-E. */
+export const EDC_N20 = onP3Wall(swapDevices(RC_P3, "N20", "Verkada CD52-E Outdoor Dome – Wall Arm", { CAM: "CD52-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.45] },
+  { items: [81, 82], by: [0.257, -0.233] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+/** N23: Cape May's outdoor mini dome, on the ceiling as N7 hangs the CM42. */
+export const EDC_N23 = swapDevices(COL_N2, "N23", "Verkada CM41-E Mini Dome – Surface Ceiling", { CAM: "CM41-E" });
+export const EDC_Q5 = swapDevices(RC_Q2, "Q5", "Verkada CB62-E Bullet – Exterior Wall", { CAM: "CB62-E" });
+export const EDC_R12 = onP3Wall(swapDevices(RC_P3, "R12", "Verkada CH52-E Multisensor – Exterior Large Arm", { CAM: "CH52-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-XLARM-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [83, 84], by: [0.044, -0.162] },
+  { items: [81, 82], by: [0.1575, -0.2] },
+  { items: [57, 58], by: [0.1575, -0.33] },
+], [0.85, 0.9807, 0.9625, 0.5837], { notes: { heading: RC_P3.notes!.heading, paragraphs: [...RC_P3.notes!.paragraphs, "3. With IR on, the camera needs an 802.3bt (PoE++) port: 27.7 W, 38.7 W in extended temperature."] } });
+
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_N17, EDC_P3, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23];

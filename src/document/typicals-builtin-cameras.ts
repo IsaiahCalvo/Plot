@@ -1,6 +1,9 @@
-import { EDC_N1, EDC_N7, EDC_N14, EDC_N15, EDC_P1, EDC_Q1, EDC_Q4, EDC_R1, EDC_R2, EDC_R5, EDC_R6 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
-import { EDC_MOUNT_CAMERAS } from "./typical-gen/presets/camera-mounts.ts";
+import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
+
+/** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
+const mountTypical = (code: string): TypicalSpec => EDC_MOUNT_CAMERAS.find((spec) => spec.code === code)!;
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
@@ -18,9 +21,19 @@ export const VERKADA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonl
   { blockId: "block-vk-cd43", model: "CD43", spec: EDC_N1 },
   { blockId: "block-vk-cd53", model: "CD53", spec: EDC_N14 },
   { blockId: "block-vk-cd63", model: "CD63", spec: EDC_N15 },
+  // Outdoor domes on a wall (Englewood Parks, Kent Place, 2026-11-03): the CD43-E on its L-bracket (N16, as Davion), the
+  // CD63-E on it too (N18, Cape May's calculators), the older CD52-E on the arm with the pendant cap (N20, Kent Place's order),
+  // the CD53-E on its junction box (N19, as Varisco).
+  { blockId: "block-vk-cd43e", model: "CD43-E", spec: mountTypical("N16") },
+  { blockId: "block-vk-cd52e", model: "CD52-E", spec: EDC_N20 },
+  { blockId: "block-vk-cd53e", model: "CD53-E", spec: EDC_N19 },
+  { blockId: "block-vk-cd63e", model: "CD63-E", spec: mountTypical("N18") },
   { blockId: "block-vk-cm42", model: "CM42", spec: EDC_N7 },
+  { blockId: "block-vk-cm41e", model: "CM41-E", spec: EDC_N23 },
   { blockId: "block-vk-cb53", model: "CB53-E", spec: EDC_Q1 },
+  { blockId: "block-vk-cb62", model: "CB62-E", spec: EDC_Q5 },
   { blockId: "block-vk-cb63", model: "CB63-E", spec: EDC_Q4 },
+  { blockId: "block-vk-ch52", model: "CH52-E", spec: EDC_R12 },
   { blockId: "block-vk-ch53", model: "CH53-E", spec: EDC_R1 },
   { blockId: "block-vk-ch63", model: "CH63-E", spec: EDC_R5 },
   { blockId: "block-vk-cy53", model: "CY53-E", spec: EDC_R2 },
@@ -54,10 +67,44 @@ const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
 
 /**
  * The wall, corner and junction box mounts EDC buys for its outdoor Verkada
- * cameras (Davion plant, 2026-11-02): N16 CD43-E on the L-bracket, R7 CY53-E on
+ * cameras (Davion plant, 2026-11-02): N16 CD43-E and N18 CD63-E on the L-bracket, R7 CY53-E on
  * its junction box, R8 CY53-E on a corner, R9 CH53-E on the large arm. No
  * Block takes them by default; a Device takes one by `--typical`.
  */
 const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
 
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...VERKADA_CAMERA_BLOCKS.map((item) => item.spec), ...POLE_CAMERAS, ...MOUNT_CAMERAS].map(cameraTypical);
+// A mount Typical a Block also takes (N16 for the CD43-E) ships once, as the mount list has it (its home-run words).
+const blockSpecs = VERKADA_CAMERA_BLOCKS.map((item) => MOUNT_CAMERAS.find((mount) => mount.code === item.spec.code) ?? item.spec);
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS])].map(cameraTypical);
+
+/**
+ * EDC's i-PRO cameras (Sakura Elite Partner), one per i-PRO camera Block, as
+ * the Verkada line (Calvary Old Bridge, 2026-11-03: a whole job of i-PRO had
+ * only the stock C Block). The S8543 multi-sensor's Block takes its wall
+ * bracket (R10); R11, the same on an outside corner, is a Device's by
+ * `--typical`, as the Verkada mounts.
+ */
+export const IPRO_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly model: string; readonly spec: TypicalSpec }[] = [
+  { blockId: "block-ip-s22500-f3l", model: "WV-S22500-F3L", spec: EDC_N17 },
+  { blockId: "block-ip-s22500-v3l", model: "WV-S22500-V3L", spec: EDC_N8 },
+  { blockId: "block-ip-s25500", model: "WV-S25500-V3LN", spec: EDC_N9 },
+  { blockId: "block-ip-s35402", model: "WV-S35402-F2L", spec: EDC_N10 },
+  { blockId: "block-ip-s4556", model: "WV-S4556L", spec: EDC_P2 },
+  { blockId: "block-ip-s15500", model: "WV-S15500-V3LN", spec: EDC_Q2 },
+  { blockId: "block-ip-s4176a", model: "WV-S4176A", spec: EDC_P3 },
+  { blockId: "block-ip-s8543", model: "WV-S8543", spec: EDC_R10 },
+  { blockId: "block-ip-s8544", model: "WV-S8544L", spec: EDC_R3 },
+];
+
+export function iproCameraLibraryId(spec: Pick<TypicalSpec, "code">): string {
+  return `lib-camera-ip-${spec.code.toLowerCase()}`;
+}
+
+function iproTypical(spec: TypicalSpec): Typical {
+  const base = cameraTypical(spec);
+  const id = iproCameraLibraryId(spec);
+  const keyed = systemTypical(spec, "camera", "", ["i-PRO", "Ditek", "Altronix"]).parts;
+  return { ...base, id, library: { id, version: 1 }, parts: keyed };
+}
+
+export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11].map(iproTypical);

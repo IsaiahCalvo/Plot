@@ -2,7 +2,10 @@ import type { Device } from "../device.ts";
 import type { CableRun } from "../links/types.ts";
 import type { Equipment } from "./catalog.ts";
 import { homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./closets.ts";
-import type { ClosetGear, GearItem, Landing } from "./gear.ts";
+import { applyEdits, type ClosetGear, type GearItem, type Landing } from "./gear.ts";
+import type { OverrideHost } from "../overrides.ts";
+import { closetEdits } from "./gear-overrides.ts";
+import { addedItems } from "./gear-edit.ts";
 import { NETWAY_PORTS, poleSwitches } from "../pole-switch.ts";
 
 /**
@@ -98,8 +101,16 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
     wall.push(item(SWITCH_SUPPLY, "supply", `PS-${closet.name.split(" (")[0]}`));
   }
   wall.push(...surge);
+  // His changes to single boxes, as in a closet (Englewood, shared.md S25-1): gear set swaps or types a model, gear hide takes one off.
+  const edits = closetEdits(host as OverrideHost, closet.key);
+  const hidden: GearItem[] = [];
+  if (edits.size > 0) {
+    const kept = applyEdits(wall, edits, hidden, true);
+    wall.length = 0;
+    wall.push(...kept, ...addedItems(edits, new Set(kept.map((g) => g.tag)), false));
+  }
   if (cables.length === 0) warnings.push(`No camera runs to ${closet.name} yet. Send cameras here from their card, or with plot device set --closet.`);
   const runs = new Map<string, number>();
   for (const cable of cables) runs.set(cable.code, (runs.get(cable.code) ?? 0) + 1);
-  return { closet, wall, rack: null, runs: [...runs].map(([code, count]) => ({ code, count })), warnings };
+  return { closet, wall, rack: null, ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })), warnings };
 }

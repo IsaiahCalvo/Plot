@@ -844,7 +844,9 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `<path class="zone-divider" d="${d}" />`;
   }
   const handles = selected && withHandles ? svgForHandles(shape, px, zoom) : "";
-  return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}${handles}</g>`;
+  // A Wipeout's outline never prints; the desk shows it dashed and faint (wipeout.ts, desk.css).
+  const wipe = shape.wipeout ? " data-wipeout" : "";
+  return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}"${wipe}>${extras}${visible}${handles}</g>`;
 }
 
 /**
@@ -951,13 +953,15 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number): string {
       if (shape.geom.kind === "symbol") {
         return symbolCasingSvg(shape, px, width);
       }
-      const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*">/, "<g>");
+      const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
       return `<g class="plan-casing" style="--cw:${width}px">${mark}</g>`;
     })
     .join("");
 }
 
 function casedShape(shape: Shape): boolean {
+  // A Wipeout is the plan's own color: a white casing round it would draw the frame it hides.
+  if (shape.wipeout) return false;
   const kind = shape.geom.kind;
   return kind !== "wall" && kind !== "zone" && kind !== "dimension" && kind !== "divider";
 }
@@ -991,16 +995,29 @@ export function renderShapeLayerHtml(input: {
   const cased = planNeedsCasing(input.sheet);
   const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
-  const marks = input.sheet.shapes
-    .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) =>
-      shape.geom.kind === "dimension"
-        ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom }) +
-          (single && selected.has(shape.id) ? svgForHandles(shape, input.pxPerIn, zoom) : "")
-        : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
-    )
-    .join("");
+  // Wipeouts paint in their own layer right over the plan (renderWipeoutLayerHtml), under everything Plot draws.
+  const shown = input.sheet.shapes.filter((shape) => !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId));
+  const markOf = (shape: Shape): string =>
+    shape.geom.kind === "dimension"
+      ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom }) + (single && selected.has(shape.id) ? svgForHandles(shape, input.pxPerIn, zoom) : "")
+      : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single);
+  const marks = shown.map(markOf).join("");
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+}
+
+/**
+ * The Wipeouts (document/wipeout.ts) in their own layer, right over the plan:
+ * they hide the picture and nothing Plot draws, so camera cones, runs, walls,
+ * Shapes and Devices all show over them, as the PDF prints them.
+ */
+export function renderWipeoutLayerHtml(input: { sheet: Sheet; selection: PlotSelection; pxPerIn: number; zoom?: number }): string {
+  const wipeouts = input.sheet.shapes.filter((shape) => shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId));
+  if (wipeouts.length === 0) return "";
+  const picked = selectionItems(input.selection);
+  const selected = new Set(picked.filter((item) => item.kind === "shape").map((item) => item.id));
+  const view = viewportBoxInches(input.sheet);
+  const marks = wipeouts.map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), input.zoom ?? 1, picked.length === 1)).join("");
+  return `<svg class="shape-layer wipeout-layer" data-wipeout-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
 
 export function renderTextLayerHtml(input: {
@@ -1030,7 +1047,7 @@ export function renderTextLayerHtml(input: {
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

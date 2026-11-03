@@ -1,6 +1,7 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
-import { BK22, BR11, BZ32, EOL_OHMS, GRI_4460A, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { BK22, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { backBox, cat6 } from "./av-parts.ts";
 
 /**
  * The Verkada alarm's field devices (I3 to I6), each drawn with the panel or
@@ -81,4 +82,34 @@ export const ALARM_I6: TypicalSpec = landed({
   ] },
 });
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6];
+/** The WH52 on PoE: its CAT6 home run lands on a telecom outlet in a 4 in square box behind the hub's mount plate. */
+export const ALARM_I7: TypicalSpec = {
+  ...base("I7"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "High Wall Mount - Elevation", widthIn: 36 }], cableCallout: ["CAT6 Cable (A1)", "thru J-hooks or 3/4\" conduit"] },
+  parts: [WH52, backBox("BOX", "4 in Square Box", 96)],
+  cables: [cat6("A1", "To PoE Switch (By Others)", "WH-xx-yy", "WH")],
+  avLines: [{ cable: "A1", drops: [{ part: "WH", lands: ["ETHERNET"] }], outlet: true }],
+  operation: { heading: "Wireless Hub", paragraphs: ["The WH52 pairs the site's Verkada wireless sensors and panic buttons (up to 160) with the BP52 over the network, and its own battery keeps it up for up to 12 hours in an outage."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. CAT6 (A1) to a PoE switch port, 802.3af, 14 W at most. Put the hub on the same network and subnet as the site's BP52 in Command.",
+    "2. Mount high and central to the wireless devices it serves, within 300 ft line of sight of each, clear of metal ducts, panels and racks; never inside a metal enclosure.",
+    "3. Hub shall be mounted {WH} AFF to center, or on the ceiling, unless otherwise noted.",
+  ] },
+};
+
+/** The BR33: battery, no cable, paired in Command to the nearest WH52. */
+export const ALARM_I8: TypicalSpec = {
+  ...base("I8"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Wall Mount - Elevation (or Under the Desk)", widthIn: 36 }] },
+  parts: [BR33],
+  cables: [], avLines: [],
+  operation: { heading: "Wireless Panic Button", paragraphs: ["Pressing the button sends a silent duress alarm through its WH52 hub to the BP52 and Verkada Command. Battery: no cable."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. One CR123A battery, up to 5 years. Pair the button to the site's BP52 in Command, on a 24-hour partition so it alarms whether the site is armed or not.",
+    "2. Within 300 ft line of sight of a WH52 hub; keep it off metal desks and away from metal cabinets.",
+    "3. Mount on its plate with the captive T10 security screw (or VHB tape) under the desk or counter edge, out of sight and in reach of the seated user.",
+    "4. Panic button shall be mounted {DB} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8];

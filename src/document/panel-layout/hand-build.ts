@@ -66,7 +66,7 @@ export function assignPorts<B extends BoardLike>(
     }
     if (!board) lost.push({ door, why: (where) => `Board gone: you put ${who} on board ${pin.board}, and ${tag} has no board ${pin.board} now. It goes to ${where}.` });
     else if (holder) lost.push({ door, why: (where) => `Port taken: ${portOnBoard(board, pin.port)} already has ${doorWords(holder)}, so ${who} goes to ${where}. Pick a free port for ${door.lead.name}.` });
-    else if (pin.port === 1 && reservedOn.has(board)) lost.push({ door, why: (where) => `PIM chain: ${board.product.portWord} 1 on board ${board.position} carries the PIM400-485 chain, so ${who} goes to ${where}.` });
+    else if (pin.port === 1 && reservedOn.has(board)) lost.push({ door, why: (where) => `Gateway chain: ${board.product.portWord} 1 on board ${board.position} carries the wireless lock gateway chain, so ${who} goes to ${where}.` });
     else lost.push({ door, why: (where) => `No such port: board ${board.position} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model} with ${portsOf(board, reservedOn.has(board))}, so ${who} goes to ${where}.` });
   }
   // After an issue, a door keeps the port it went out on while that port is free (bughunt 38). His

@@ -36,7 +36,10 @@ export function buildingName(name: string): string {
 }
 
 /** "Security Systems Riser" (SE-011 C01), or "Video Riser" when the filter leaves one system. */
-export function riserKindTitle(model: Pick<RiserModel, "hidden">): string {
+export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"] }): string {
+  // A paging-only job's riser is the "Paging Riser" (Watchung 4, Hazlet 4); a security job keeps Schneider's title.
+  const drawn = new Set((model.groups ?? []).map((group) => group.system));
+  if (drawn.size === 1 && drawn.has("paging") && !model.hidden.includes("paging")) return `${RISER_SYSTEM_LABELS.paging} Riser`;
   const shown = RISER_SYSTEMS.filter((system) => !model.hidden.includes(system));
   return shown.length === 1 ? `${RISER_SYSTEM_LABELS[shown[0]!]} Riser` : "Security Systems Riser";
 }
@@ -108,7 +111,8 @@ export function shareHeight(bands: readonly Band[], budget: number): Band[] {
 export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const base = riserKindTitle(model);
   const campus = model.buildings.length > 1;
-  const pages: RiserPage[] = campus ? [{ kind: "campus", title: "Campus Backbone Riser" }] : [];
+  // With no backbone between the buildings the campus page would be loose boxes: each building's own page says it all (S27).
+  const pages: RiserPage[] = campus && model.backbones.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser" }] : [];
   const widthUnits = units.w / units.k;
   const budget = units.h / units.k - FOOT_U;
   for (const building of model.buildings) {

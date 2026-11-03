@@ -1,3 +1,4 @@
+import { isExisting } from "../device-status.ts";
 import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -162,7 +163,7 @@ function landedBoardText(landing: Landing): string {
       const head = (cable.label ?? "").split("-")[0] || cable.code;
       // A Mercury input's two screws (H02's "IN1 (1st)", "IN1 (2nd)") are one input here: "DC(L3)-Reader 1 IN1".
       const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)?.replace(/ \((1st|2nd)\)$/, "")).filter((t): t is string => Boolean(t)))];
-      const own = terms.filter((t) => !RETURN.test(t)).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
+      const own = terms.filter((t) => !RETURN.test(t) && t !== port).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
       const where = READER_CODES.test(cable.code) || own.length === 0 ? port : `${port} ${own.join("/")}`.trim();
       return where ? `${head}(${cable.code})-${where}` : `${head}(${cable.code})`;
     })
@@ -175,11 +176,12 @@ function landedBoardText(landing: Landing): string {
  * as Schneider's I02 prints "GW-C-01" there (bughunt 27: Plot left it blank).
  */
 function gatewayOf(host: SetScheduleHost, door: AccessDoor): string {
-  for (const build of panelJob(host as unknown as PanelHost).builds) {
+  const job = panelJob(host as unknown as PanelHost);
+  for (const build of job.builds) {
     const hit = build.wireless.find((item) => item.door.members.some((member) => member.id === door.lead.id));
     if (hit) return hit.gateway.name;
   }
-  return "";
+  return job.ownGateway?.find((item) => item.door.members.some((member) => member.id === door.lead.id))?.gateway.name ?? "";
 }
 
 function boardName(landing: Landing | null): string {
@@ -364,9 +366,17 @@ function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device 
   return panel ? locationOf(panel, host) || floorText(panel.buildingFloor) : "";
 }
 
+/** A door on an existing panel says so: Plot drew no board for it (River Edge gap 2). */
+function existingPanelNote(notes: string, panel: Device | null): string {
+  if (!panel || !isExisting(panel)) return notes;
+  const note = `Lands on existing ${panel.name}: field verify a free port and lock power.`;
+  return notes ? `${notes} ${note}` : note;
+}
+
 /** The cells of one door's row; the first two name its panel. */
 function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<string, AccessDoor | null>): SetRow {
-  if (door.own) return ownControllerRow(host, door);
+  // A Verkada intercom door (A2, A9) on the plan's door rows is still its own controller: no ACP (Hillsdale 9).
+  if (door.own || onOwnController(host, door)) return ownControllerRow(host, door);
   const panel = panelFor(host, door.lead);
   const cables = doorCables(host, door);
   const parts = lockParts(host, door);
@@ -379,7 +389,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       door.door,
       floorLabel(door.lead.buildingFloor),
       room,
-      boardName(landingOf(host, door)) || gatewayOf(host, door),
+      boardName(landingOf(host, door)) || gatewayOf(host, door) || (panel && isExisting(panel) ? "Existing, field verify" : ""),
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),
@@ -388,7 +398,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
-      withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))),
+      existingPanelNote(withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))), panel),
     ],
   };
 }
@@ -410,6 +420,11 @@ function partnerBoardText(host: SetScheduleHost, text: string, partner: AccessDo
   const landing = landingOf(host, partner);
   const port = landing?.board ? `${landing.board.product.portWord} ${landing.port}` : "";
   return pairedBoardText(text, port, partner.door);
+}
+
+function onOwnController(host: SetScheduleHost, door: AccessDoor): boolean {
+  const ids = new Set(door.members.map((device) => device.id));
+  return panelJob(host as unknown as PanelHost).builds.some((build) => build.ownController.some((own) => own.members.some((member) => ids.has(member.id))));
 }
 
 /** An intercom door: it lands on its own intercom, so the Enclosure is the intercom and the board says so. */

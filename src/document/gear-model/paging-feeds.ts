@@ -2,7 +2,10 @@ import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceHome, systemHead, type HomeHost } from "../closet-homes.ts";
-import { zoneFeeds, pastChannelFeeds, ampProduct } from "../systems/paging-zones.ts";
+import { zoneFeeds, pastChannelFeeds, ampProduct, ampPartOf, deviceTapWatts } from "../systems/paging-zones.ts";
+import { typicalOfDevice, type SystemHost } from "../systems/host.ts";
+
+type AmpHost = Pick<SystemHost, "stencil" | "typicals">;
 import { homeRunsOf, type Closet, type WallFieldHost } from "../wall-fields/closets.ts";
 import { DEFAULT_TAP_W, PAGING_AMP, PAGING_INTERFACE, headEnds, tapOf, type HeadEndBox } from "./head-ends.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
@@ -45,14 +48,54 @@ export function ampCloset(host: WallFieldHost, closets: readonly Closet[], amp: 
  * drew every AMP as a TPU60B while its Typical and the zones check said
  * NQ-A4060-G2).
  */
-export function ampEquipment(amp: Device): Equipment {
-  const product = ampProduct(amp);
+/**
+ * Most AC current each amplifier takes, amps: Bogen spec sheets 740-00153C (NQ-A G2: 4, 6, 12 A) and TPU600-G2
+ * (100-240 VAC, 6.0 A). Watchung gap 10: the wall layouts read 0.00 A for every NQ-A4060-G2.
+ */
+const AMP_AC_A: Readonly<Record<string, number>> = { "NQ-A4060-G2": 4, "NQ-A4120-G2": 6, "NQ-A4300-G2": 12, "TPU600-G2": 6 };
+
+export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
+  const product = ampProduct(amp, host);
   if (!product) return PAGING_AMP;
-  const base = { ...PAGING_AMP, maker: product.maker, description: product.description, partNumber: product.model };
-  if (!isNyquistAmp(product.model)) return base;
+  // The school's existing PA (Hazlet 1): drawn as it is, existing to remain, with nothing made up for it.
+  if (product.id === "amp:existing") {
+    const { amps: _guess, ...plain } = PAGING_AMP;
+    return { ...plain, id: "existing-pa", label: "Existing PA", maker: "", description: "Existing paging head end (existing to remain)", partNumber: "", power: "Existing" };
+  }
+  // The amplifier its own Typical draws keeps that drawing's box and words (Specialty Steel gap 1: a TPU600-G2 head
+  // end was drawn as an NQ-A4060-G2 cabinet).
+  const part = host ? ampPartOf(host, amp) : undefined;
+  const size = part?.size ? { h: part.size.h, w: part.size.w, d: part.size.d ?? 0 } : PAGING_AMP.size;
+  const acA = AMP_AC_A[product.model];
+  const base = { ...PAGING_AMP, ...(acA !== undefined ? { amps: acA } : {}), id: product.model, label: part?.label ?? PAGING_AMP.label, maker: product.maker, description: product.description, partNumber: product.model, size };
+  // A Nyquist rack amplifier hangs in V18's 10U cabinet; an NQ-GA PoE amplifier mounts on its own (Kent Place gap 7).
+  if (!/^NQ-A\d/i.test(product.model)) return base;
   const { w, h, d } = NQ_RACK.size;
   const { amps: _legacyAmps, ...rest } = base;
-  return { ...rest, id: `NQ-CAB-${product.model}`, label: "Amplifier Cabinet", description: `${product.description}, in a 10U Wall Cabinet`, size: { h, w, d: d ?? 0 }, power: "Per model" };
+  return { ...rest, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), id: `NQ-CAB-${product.model}`, label: "Amplifier Cabinet", description: `${product.description}, in a 10U Wall Cabinet`, size: { h, w, d: d ?? 0 } };
+}
+
+/**
+ * What feeds a non-Nyquist amplifier its audio: the paging interface its own Typical draws (Specialty Steel's
+ * Algo 8301), else Bogen's UTI1 telephone interface, as V10 draws.
+ */
+export function ampInterface(amp: Device, host?: AmpHost): Equipment | null {
+  if (ampProduct(amp, host)?.id === "amp:existing") return null;
+  if (isNyquistAmp(ampEquipment(amp, host).partNumber)) return null;
+  const part = host ? typicalOfDevice(host, amp)?.wiring?.parts.find((p) => p.kind === "pagingInterface" && !p.byOthers && p.role !== "remote") : undefined;
+  if (!part) return PAGING_INTERFACE;
+  const [maker = "", ...rest] = part.productId.split(/\s+/);
+  const size = part.size ? { h: part.size.h, w: part.size.w, d: part.size.d ?? 0 } : PAGING_INTERFACE.size;
+  const { amps: _uti, ...plain } = PAGING_INTERFACE;
+  return { ...plain, id: part.productId, label: part.label, maker, description: part.label, partNumber: rest.join(" ") || part.productId, size, power: part.poe ? "PoE" : "Per model" };
+}
+
+/** The first "PA-1-NN" no Device on the plan has. */
+function freeTag(head: string, taken: ReadonlySet<string>): string {
+  for (let n = 1; ; n += 1) {
+    const tag = `${head}-${String(n).padStart(2, "0")}`;
+    if (!taken.has(tag)) return tag;
+  }
 }
 
 /** A Nyquist amplifier takes its audio over the network; only a legacy TPU needs the UTI1 telephone interface. */
@@ -90,10 +133,13 @@ export function pagingPlan(
   const fed = host.devices.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
   const arriving = fed.filter((d) => !local.some((l) => l.id === d.id));
   const amps = [...new Set(fed.map((d) => feeds.get(d.id)!))];
-  if (amps.some((amp) => !isNyquistAmp(ampEquipment(amp).partNumber)) && !boxes.some((b) => b.equipment.id === PAGING_INTERFACE.id)) boxes.unshift({ equipment: PAGING_INTERFACE, tag: `UTI-${floorLabel(closet.floor)}-01`, lands: [] });
   for (const amp of amps) {
-    const lands = fed.filter((d) => feeds.get(d.id) === amp).map((d) => ({ deviceId: d.id, tag: d.name, at: `70 V (${tapOf(typicalOf(d)) ?? DEFAULT_TAP_W} W)` }));
-    boxes.push({ equipment: ampEquipment(amp), tag: amp.name, deviceId: amp.id, lands });
+    const input = ampInterface(amp, host as unknown as AmpHost);
+    if (input && !boxes.some((b) => b.equipment.id === input.id)) boxes.unshift({ equipment: input, tag: input === PAGING_INTERFACE ? `UTI-${floorLabel(closet.floor)}-01` : freeTag(`PA-${floorLabel(closet.floor)}`, taken), lands: [] });
+  }
+  for (const amp of amps) {
+    const lands = fed.filter((d) => feeds.get(d.id) === amp).map((d) => ({ deviceId: d.id, tag: d.name, at: `70 V (${deviceTapWatts(d) ?? tapOf(typicalOf(d)) ?? DEFAULT_TAP_W} W)` }));
+    boxes.push({ equipment: ampEquipment(amp, host as unknown as AmpHost), tag: amp.name, deviceId: amp.id, lands });
   }
   return { leaving, arriving, boxes, noChannel };
 }

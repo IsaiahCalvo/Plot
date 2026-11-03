@@ -31,3 +31,24 @@ describe("Bill of Materials with a Model typed on a Device", () => {
     expect(rows(doc, "Devices").filter((cells) => cells[4] === own).map((cells) => cells[5])).toEqual(["3"]);
   });
 });
+
+describe("Bill of Materials typed Model, the rows it never takes (Camden, Somerset)", () => {
+  it("keeps the part's fuller SKU when the typed Model is its short name", () => {
+    let doc = act(newProjectDocument({ name: "Sku" }), drop("block-vk-cd63", 3));
+    const link = doc.devices[0]!.typical;
+    const typical = doc.typicals.find((t) => link?.kind === "ref" && t.id === link.typicalId)!;
+    const parts = typical.parts.map((p) => (p.partNumber === "CD63" ? { ...p, partNumber: "CD63-512E-HW" } : p));
+    doc = act(doc, { type: "editTypical", typicalId: typical.id, patch: { parts } } as PlotAction);
+    doc = model(doc, 0, "CD63-E");
+    expect(rows(doc, "Devices").map((cells) => cells[4])).toContain("CD63-512E-HW");
+    expect(rows(doc, "Parts").map((cells) => cells[4])).toContain("CD63-512E-HW");
+    expect(rows(doc, "Parts").map((cells) => cells[4])).not.toContain("CD63-E");
+  });
+
+  it("never puts a typed Model on a door's door contact", () => {
+    let doc = act(newProjectDocument({ name: "Door" }), drop("block-cr", 3));
+    const before = rows(doc, "Parts").map((cells) => cells[4]);
+    doc = model(doc, 0, "TD53");
+    expect(rows(doc, "Parts").map((cells) => cells[4])).toEqual(before);
+  });
+});

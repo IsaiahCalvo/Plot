@@ -1,6 +1,6 @@
 import { closetNameIn } from "../closets.ts";
 import { isWork } from "../device-status.ts";
-import { findCableType } from "../cable-types.ts";
+import { findCableType, isExistingCable } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
@@ -18,7 +18,8 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   door: ["door", "intercom"],
   contact: ["door"],
   motion: ["door", "misc"],
-  button: ["door", "misc", "av"],
+  // A wireless panic button is an alarm detail (Type I8, Verkada BR33; Cape May gap 8).
+  button: ["door", "misc", "av", "alarm"],
   acp: ["door", "misc"],
   intercom: ["intercom", "door"],
   switch: ["network", "misc"],
@@ -85,6 +86,8 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
     // An existing or demolished Device's cable is not EDC's to land (device-status.ts).
     if (device && !isWork(device)) continue;
+    // Cable the job reuses lands where it always has, on gear Plot may not see: nothing to land (Englewood gap 3).
+    if (run.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) continue;
     const at = { runId: run.id, ...(device ? { deviceId: device.id } : {}) };
     for (const end of [run.a, run.b]) {
       const key = landedOn(end);
@@ -161,7 +164,7 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
     out.push({ ...finding("Cable differs", `cable:${device.id}`, `${device.name} is set to ${mine} by hand; Typical ${typicalCode(typical)} calls for ${theirs}.`, at), level: "note" });
   }
   for (const run of runs) {
-    if (!run.slot || !run.cableTypeId) continue;
+    if (!run.slot || !run.cableTypeId || isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) continue;
     const landed = wiringCablesOf(host, run, typical);
     if (landed && landed.length === 0) {
       const code = findCableType(host.cableTypes, run.cableTypeId)?.code ?? "this";

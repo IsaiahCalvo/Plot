@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
-import { arg, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
+import { arg, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -83,7 +83,7 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
   return hit ? typicalCode(hit) : text;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
 function addOneSteps(root: string, args: Args): Step[] {
@@ -188,13 +188,13 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device status",
-    usage: "plot device status <job> <device...> new|existing|relocate|remove [--to x,y]",
-    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate or Remove, one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot.",
+    usage: "plot device status <job> <device...> new|existing|relocate|remove|future [--to x,y]",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const words = args.positional.slice(1);
         const status = words.length > 0 ? statusFromWords(words[words.length - 1]!) : null;
-        if (!status) throw new Error("Say the status last: new, existing, relocate or remove. Like: plot device status job C-1-01 C-1-02 existing");
+        if (!status) throw new Error("Say the status last: new, existing, relocate, remove or future. Like: plot device status job C-1-01 C-1-02 existing");
         const refs = words.slice(0, -1);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
         const ids = refs.map((ref) => findDeviceRef(doc, ref).id);
@@ -213,21 +213,37 @@ export const DEVICE_COMMANDS: Command[] = [
   { name: "cable list", usage: "plot cable list <job>", summary: "The job's Cable Types (codes printed in the bubbles and the Legend).", run: (ctx, args) => read(ctx, args, cableTypeList) },
   {
     name: "cable add",
-    usage: 'plot cable add <job> --code L6 --description "18AWG 2C" --application "Lock power" [--installation "Plenum, Indoor"] [--maker M] [--partNumber P]',
+    usage: 'plot cable add <job> --code L6 --description "18AWG 2C" --application "Lock power" [--installation "Plenum, Indoor"] [--maker M] [--partNumber P] [--existing] [--by others]',
     summary: "Add a Cable Type.",
     run: (ctx, args) =>
       write(ctx, args, [
-        { type: "addCableType", cableType: { code: need(args, "code", "the cable code"), description: flag(args, "description") ?? "", application: flag(args, "application") ?? "", installation: flag(args, "installation") ?? "", maker: flag(args, "maker") ?? "", partNumber: flag(args, "partNumber") ?? "" } },
+        { type: "addCableType", cableType: { code: need(args, "code", "the cable code"), description: flag(args, "description") ?? "", application: flag(args, "application") ?? "", installation: flag(args, "installation") ?? "", maker: flag(args, "maker") ?? "", partNumber: flag(args, "partNumber") ?? "", ...(bool(args, "existing") ? { existing: true } : {}), ...(flag(args, "by") === "others" ? { byOthers: true } : {}) } },
       ]),
   },
   {
     name: "cable edit",
-    usage: "plot cable edit <job> <code> [--code --description --application --installation --maker --partNumber]",
-    summary: "Change a Cable Type.",
+    usage: "plot cable edit <job> <code|all> [--code --description --application --installation --maker --partNumber] [--existing yes|no] [--by others|edc]",
+    summary: "Change a Cable Type. --existing yes: cable the job reuses (no BOM line, nothing to land). --by others: another trade furnishes and pulls it (off the BOM, still landed). all: every Cable Type, as for a job whose cabling is all by others.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
-        const type = findCableTypeRef(doc, arg(args, 1, "the cable code"));
-        const patch = Object.fromEntries(["code", "description", "application", "installation", "maker", "partNumber"].flatMap((key) => (flag(args, key) === undefined ? [] : [[key, flag(args, key)!]])));
+        const ref = arg(args, 1, "the cable code");
+        const by = flag(args, "by");
+        if (by !== undefined && by !== "others" && by !== "edc") throw new Error("--by takes others or edc.");
+        const byPatch = by === undefined ? {} : { byOthers: by === "others" ? true : undefined };
+        if (ref.toLowerCase() === "all") {
+          const keys = ["code", "description", "application", "installation", "maker", "partNumber", "existing"].filter((key) => flag(args, key) !== undefined);
+          if (keys.length > 0 || by === undefined) throw new Error("cable edit all takes only --by others|edc.");
+          return doc.cableTypes.map((type) => ({ type: "editCableType" as const, cableTypeId: type.id, patch: byPatch }));
+        }
+        const type = findCableTypeRef(doc, ref);
+        const patch: Record<string, unknown> = Object.fromEntries(["code", "description", "application", "installation", "maker", "partNumber"].flatMap((key) => (flag(args, key) === undefined ? [] : [[key, flag(args, key)!]])));
+        // Existing cable the job reuses: no BOM line, no landing asked of it (Englewood gap 3).
+        const existing = flag(args, "existing");
+        if (existing !== undefined) {
+          if (!/^(true|yes|no)$/i.test(existing)) throw new Error("--existing takes yes or no.");
+          patch.existing = /^(true|yes)$/i.test(existing) ? true : undefined;
+        }
+        Object.assign(patch, byPatch);
         return [{ type: "editCableType", cableTypeId: type.id, patch }];
       }),
   },

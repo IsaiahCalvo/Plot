@@ -36,9 +36,9 @@ export function parseRiserData(value: unknown, closetIds: ReadonlySet<string>, c
     const to = text(item.toClosetId);
     if (!closetIds.has(from) || !closetIds.has(to) || from === to) return [];
     const lengthFt = typeof item.lengthFt === "number" && Number.isFinite(item.lengthFt) && item.lengthFt > 0 ? item.lengthFt : undefined;
-    return [{ id: text(item.id), fromClosetId: from, toClosetId: to, cables: parseCables(item.cables, cableIds), ...(lengthFt ? { lengthFt } : {}) }];
+    return [{ id: text(item.id), fromClosetId: from, toClosetId: to, cables: parseCables(item.cables, cableIds), ...(lengthFt ? { lengthFt } : {}), ...(item.existing === true ? { existing: true as const } : {}) }];
   });
   const hiddenSystems = [...new Set(list(value.hiddenSystems).filter(isRiserSystem))];
   // A PLT from before kept the dragged labels here as `labelOffsets`; they move to the overrides store (overrides.ts).
-  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems };
+  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems, ...(value.separateSites === true ? { separateSites: true as const } : {}) };
 }

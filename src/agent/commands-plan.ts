@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
-import { formatDrawingScale, formatPhysicalScale, physicalScaleOfLabel, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { formatPhysicalScale, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
@@ -11,7 +11,7 @@ import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "
 import { findSheetRef } from "./refs.ts";
 import { write, type Command, type Ctx } from "./command-types.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { planView } from "./describe.ts";
+import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
 
@@ -29,7 +29,26 @@ const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 
 type Inspected = { input: PlaceUnderlayInput; printed: number | null };
 
-async function inspectPdf(file: string, bytes: Uint8Array, page: number): Promise<Inspected> {
+/**
+ * The one page a Sheet shows, as its own PDF (Kent Place: a 44-page set stored
+ * whole for each Sheet). Null when pdf-lib can't copy it (an encrypted set):
+ * the whole file goes in then, as before.
+ */
+async function onlyPage(bytes: Uint8Array, page: number): Promise<Uint8Array | null> {
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    const from = await PDFDocument.load(bytes, { updateMetadata: false });
+    const to = await PDFDocument.create({ updateMetadata: false });
+    const [copied] = await to.copyPages(from, [page - 1]);
+    to.addPage(copied!);
+    const out = await to.save();
+    return out.length < bytes.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole = false): Promise<Inspected> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
   let pdf: PdfFile;
   try {
@@ -42,8 +61,11 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number): Promis
     const one = await pdf.getPage(page);
     const view = one.getViewport({ scale: 1 });
     const text = (await one.getTextContent()).items.map((item) => item.str ?? "").join(" ");
+    const single = pdf.numPages > 1 && !whole ? await onlyPage(bytes, page) : null;
     return {
-      input: { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
+      input: single
+        ? { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(single), page: 1, pageCount: 1, sourceWidth: view.width, sourceHeight: view.height }
+        : { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
       printed: printedScalesIn(text)[0] ?? null,
     };
   } finally {
@@ -68,24 +90,29 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
   return null;
 }
 
-async function inspectFile(file: string, page: number): Promise<Inspected> {
+async function inspectFile(file: string, page: number, whole = false): Promise<Inspected> {
   if (!existsSync(file)) throw new ArgsError(`There is no file ${file}. Give the floor plan's full path.`);
   const bytes = new Uint8Array(readFileSync(file));
   if (bytes.length === 0) throw new ArgsError(`${path.basename(file)} is empty.`);
   const ext = path.extname(file).toLowerCase();
   const mimeType = ext === ".pdf" ? "application/pdf" : ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "";
   if (!mimeType) throw new ArgsError("A floor plan is a PDF, PNG or JPEG file.");
-  if (classifyUnderlay({ fileName: file, mimeType }) === "pdf") return inspectPdf(file, bytes, page);
+  if (classifyUnderlay({ fileName: file, mimeType }) === "pdf") return inspectPdf(file, bytes, page, whole);
   if (page !== 1) throw new ArgsError("An image has one page. Leave out --page.");
   const size = imageSize(bytes);
   if (!size) throw new Error(`Plot can't read ${path.basename(file)} as an image.`);
   return { input: { fileName: path.basename(file), mimeType, bytesBase64: encodeUnderlayBytes(bytes), page: 1, sourceWidth: size.width, sourceHeight: size.height }, printed: null };
 }
 
-function scaleArg(args: Args, name: string): number | undefined {
+/** The paper a job's set prints on, so a typed or picked scale reads true there (S11: Arch D). */
+function paperOf(doc: PlotDocument): "half" | "arch-d" {
+  return doc.printPaper === "ansiB" ? "half" : "arch-d";
+}
+
+function scaleArg(args: Args, name: string, paper: "half" | "arch-d"): number | undefined {
   const label = flag(args, name);
   if (label === undefined) return undefined;
-  const value = scaleOfLabel(label.replace(/[”″]/g, '"').replace(/[’′]/g, "'"));
+  const value = scaleOfLabel(label.replace(/[”″]/g, '"').replace(/[’′]/g, "'"), paper);
   if (value === null) throw new ArgsError(`--${name} takes a scale like 1/8" = 1'-0" or 1" = 20'-0", not "${label}".`);
   return value;
 }
@@ -99,7 +126,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
 function cropArg(args: Args): UnderlayClip | undefined {
@@ -118,7 +145,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
@@ -126,10 +153,12 @@ export const PLAN_COMMANDS: Command[] = [
       const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
-      const seen = await inspectFile(file, page);
+      const seen = await inspectFile(file, page, bool(args, "whole-file"));
       const native = physicalScaleArg(args, "printed") ?? seen.printed;
-      const wanted = scaleArg(args, "scale");
+      scaleArg(args, "scale", "half");
       const steps = (doc: PlotDocument): PlotAction[] => {
+        const paper = paperOf(doc);
+        const wanted = scaleArg(args, "scale", paper);
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (sheet.kind !== "plan") throw new ArgsError(`${arg(args, 1, "")} is not a plan Sheet. A floor plan goes on a Section B Sheet.`);
         let input: PlaceUnderlayInput = native !== null ? { ...seen.input, printed: native } : seen.input;
@@ -146,8 +175,8 @@ export const PLAN_COMMANDS: Command[] = [
           if (native !== null) {
             const view = viewportBoxInches(sheet);
             const target = wanted !== undefined
-              ? { label: formatDrawingScale(wanted), paperInPerWorldIn: wanted }
-              : largestFittingScale({ pageWidthIn: keptW / 72, pageHeightIn: keptH / 72, native, view });
+              ? { label: scaleLabelOnPaper(wanted, paper), paperInPerWorldIn: wanted }
+              : largestFittingScale({ pageWidthIn: keptW / 72, pageHeightIn: keptH / 72, native, view, paper });
             // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13); so does a new crop.
             if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label }, ...(wanted !== undefined || kept ? { keepScale: false } : {}) };
           }
@@ -162,7 +191,8 @@ export const PLAN_COMMANDS: Command[] = [
       // The desk asks about the scale when the new page is another size; here the reply says it is gone (bughunt 10).
       const lost = before?.drawingScale && job && !job.drawingScale;
       const note = lost ? `The new plan is another size, so ${drawingNumberOf(arg(args, 1, ""))} has no Drawing Scale now. Set one with plot sheet scale.` : undefined;
-      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}) };
+      const past = pastAfter(ctx, args, steps);
+      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}), ...(past ? { warning: past } : {}) };
     },
   },
   {
@@ -190,19 +220,23 @@ export const PLAN_COMMANDS: Command[] = [
       const a = parsePairArg(args, "from", "the first point, x,y");
       const b = parsePairArg(args, "to", "the second point, x,y");
       const length = need(args, "length", "the real length between the points, like 40' or 12'-6\"");
-      const snap = scaleArg(args, "snap");
-      if (snap !== undefined && !standardScales("architectural").concat(standardScales("engineering")).some((s) => Math.abs(s.paperInPerWorldIn - snap) < 1e-9)) {
-        throw new ArgsError("--snap takes a standard scale, like 1/8\" = 1'-0\" or 1\" = 20'-0\".");
-      }
+      scaleArg(args, "snap", "half");
       const pages = flag(args, "pages") ?? "this";
       if (pages !== "this" && pages !== "all") throw new ArgsError("--pages takes this or all.");
       const steps = (doc: PlotDocument): PlotAction[] => {
+        // --snap reads true on the paper the set prints on: 1/8" = 1'-0" on Arch D is Arch D's 1/8" (S11).
+        const paper = paperOf(doc);
+        const snap = scaleArg(args, "snap", paper);
+        if (snap !== undefined && !standardScales("architectural", paper).concat(standardScales("engineering", paper)).some((s) => Math.abs(s.paperInPerWorldIn - snap) < 1e-9)) {
+          throw new ArgsError("--snap takes a standard scale, like 1/8\" = 1'-0\" or 1\" = 20'-0\".");
+        }
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first: plot sheet plan.`);
         return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
       };
       const result = write(ctx, args, steps, "Set Drawing Scale");
-      return { ...result, plan: planAfter(ctx, args, steps) };
+      const past = pastAfter(ctx, args, steps);
+      return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
     },
   },
 ];
@@ -326,16 +360,20 @@ function drawingNumberOf(ref: string): string {
   return ref.trim().toUpperCase();
 }
 
-/** The plan after the step: read back from disk, or on a dry run (which writes nothing) worked out from the steps. */
-function planAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]) {
-  if (!bool(args, "dry-run")) return findSheetRefAfter(ctx.root, args);
+/** The job after the step: read back from disk, or on a dry run (which writes nothing) worked out from the steps. */
+function docAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): PlotDocument {
   const job = openJob(ctx.root, arg(args, 0, "the job"));
-  const next = steps(job.document).reduce((document, action) => applyAction({ document, action }), job.document);
-  return planView(findSheetRef(next, arg(args, 1, "the Sheet")));
+  if (!bool(args, "dry-run")) return job.document;
+  return steps(job.document).reduce((document, action) => applyAction({ document, action }), job.document);
 }
 
-/** The Sheet's plan box read back after the write (planOf in describe.ts). */
-function findSheetRefAfter(root: string, args: Args) {
-  const job = openJob(root, arg(args, 0, "the job"));
-  return planView(findSheetRef(job.document, arg(args, 1, "the Sheet")));
+/** The plan after the step (planOf in describe.ts), its scale in the words of the set's paper. */
+function planAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]) {
+  const doc = docAfter(ctx, args, steps);
+  return planView(findSheetRef(doc, arg(args, 1, "the Sheet")), paperOf(doc));
+}
+
+/** Words when the plan now runs past the Viewport, or null. */
+function pastAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): string | null {
+  return planPastViewport(findSheetRef(docAfter(ctx, args, steps), arg(args, 1, "the Sheet")));
 }

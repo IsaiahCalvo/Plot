@@ -1,4 +1,5 @@
 import type { BomItemField } from "../bom-items.ts";
+import { isWork } from "../device-status.ts";
 import { floorText as floorWords } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -41,7 +42,7 @@ export type SetScheduleHost = LinkLists & {
  * the column is read off the model and takes no typing.
  */
 export type SetCellEdit =
-  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" }
+  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" | "tap" }
   | { readonly kind: "link"; readonly field: "cable" | "typical" }
   | { readonly kind: "patch"; readonly field: "ip" }
   | { readonly kind: "runLabel" }
@@ -137,7 +138,12 @@ export function typicalText(host: SetScheduleHost, device: Device): string {
 /** The cable the bubble shows: his choice, else his Typical's default. */
 export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
   if (device.cable) return device.cable;
-  return typicalOf(host, device)?.defaultCable ?? { kind: "blank" };
+  const own = typicalOf(host, device)?.defaultCable;
+  if (own) return own;
+  // A panel on the plan runs its own network cable to the closet switch, as its wall box counts a drop
+  // (St Leos gap 2: only a typed A1 put it on the Cable Schedule and the BOM). An existing panel's is there.
+  const network = blockOf(host, device)?.figure === "acp" && isWork(device) ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
+  return network ? { kind: "list", items: [{ cableTypeId: network.id, count: 1 }] } : { kind: "blank" };
 }
 
 /**
@@ -288,6 +294,13 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
   if (door && build) return build.panel.device;
+  const kept = door ? job.existing.find((item) => item.doors.some((one) => one.id === door.id)) : undefined;
+  if (kept) return kept.panel.device;
+  // A wireless lock lands on the panel its gateway lands on, never the nearest ACP (Hillsdale GGW, gap 9).
+  const radio = job.builds.find((item) => item.wireless.some((w) => w.door.members.some((member) => member.id === device.id)));
+  if (radio) return radio.panel.device;
+  // A lock on a gateway that is its own controller (PIM400-1501) has no panel.
+  if (job.ownGateway?.some((w) => w.door.members.some((member) => member.id === device.id))) return null;
   // Next, a panel in the door's own closet (the closet and panel model): the
   // ACP whose equipment record sits in the room the door's cables run to.
   const closet = homeClosetOf(host, device);

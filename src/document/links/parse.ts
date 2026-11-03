@@ -49,8 +49,13 @@ export function parseCloset(raw: Record<string, unknown>): Closet {
   const contents = Array.isArray(raw.contents) ? raw.contents.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim()) : undefined;
   const spotRaw = raw.spot && typeof raw.spot === "object" ? (raw.spot as Record<string, unknown>) : null;
   const spot = spotRaw && typeof spotRaw.sheetId === "string" && typeof spotRaw.shapeId === "string" ? { sheetId: spotRaw.sheetId, shapeId: spotRaw.shapeId } : null;
+  const moreSpots = (Array.isArray(raw.moreSpots) ? raw.moreSpots : []).flatMap((item): { sheetId: string; shapeId: string }[] =>
+    item && typeof item === "object" && typeof (item as Record<string, unknown>).sheetId === "string" && typeof (item as Record<string, unknown>).shapeId === "string"
+      ? [{ sheetId: (item as { sheetId: string }).sheetId, shapeId: (item as { shapeId: string }).shapeId }]
+      : [],
+  );
   const kind = raw.kind === "pole" || raw.kind === "outdoor" ? { kind: raw.kind as "pole" | "outdoor" } : {};
-  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...kind, ...(building ? { building } : {}), ...(contents ? { contents } : {}), ...(spot ? { spot } : {}) };
+  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...kind, ...(building ? { building } : {}), ...(contents ? { contents } : {}), ...(spot ? { spot } : {}), ...(spot && moreSpots.length > 0 ? { moreSpots } : {}) };
 }
 
 function isEquipmentKind(value: unknown): value is EquipmentKind {

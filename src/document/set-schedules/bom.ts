@@ -1,10 +1,12 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
-import { isWork, statusOf } from "../device-status.ts";
+import { isFuture, isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
+import { productNamedIn, systemProduct } from "../systems/products.ts";
+import { pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
-import { cablePartText } from "../cable-types.ts";
+import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -23,7 +25,7 @@ import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
 import type { BomItem } from "../bom-items.ts";
-import { blockOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
+import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * Device count and bill of materials. Three groups, read straight off the
@@ -132,12 +134,44 @@ function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   return byKey((id ? keys.get(id) : undefined) ?? 1);
 }
 
+const LOCK_KINDS: ReadonlySet<string> = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/** The parts row of a door Typical's lock: the keyed wiring part that is a lock, strike, maglock or exit device. */
+export function lockPart(typical: Typical): Typical["parts"][number] | undefined {
+  if (typical.kind !== "door" || !typical.wiring) return undefined;
+  const keys = keyNumbers(typical.wiring);
+  const lock = typical.wiring.parts.find((part) => LOCK_KINDS.has(part.kind) && keys.has(part.id));
+  return lock ? typical.parts.find((part) => part.key === keys.get(lock.id)) : undefined;
+}
+
+/**
+ * The doors by the lock each buys: its Typical's row, or the Lock Model typed
+ * on the door ("HES 9400-630": maker, then part number). One door type then covers doors whose strikes differ
+ * (St Leos, gap S30-15). Who furnishes it stays as the row says.
+ */
+function byLockModel(devices: readonly Device[], part: Typical["parts"][number]): [Typical["parts"][number] | null, Device[]][] {
+  const groups = new Map<string, Device[]>();
+  for (const device of devices) {
+    const typed = deviceField(device, "lockModel").trim();
+    const same = !typed || typed.toLowerCase() === `${part.maker} ${part.partNumber}`.trim().toLowerCase() || typed.toLowerCase() === part.partNumber.trim().toLowerCase();
+    const key = same ? "" : typed;
+    groups.set(key, [...(groups.get(key) ?? []), device]);
+  }
+  return [...groups.entries()].map(([typed, users]) => {
+    if (!typed) return [null, users];
+    // "Von Duprin 6400-32D": the words before the first one with a digit are the maker.
+    const words = typed.split(/\s+/);
+    const at = words.findIndex((word) => /\d/.test(word));
+    const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [part.maker, typed];
+    return [{ ...part, maker, partNumber }, users];
+  });
+}
+
 /** The Model typed on the Device, if any: it wins over its Typical's part number, as on the Camera Schedule. */
 function typedModel(device: Device): string {
   return deviceField(device, "model").trim();
 }
 
-/** The Devices by the model they buy: "" for the Typical's own part number, else each typed model. */
 /** Every maker the job's Typicals name, longest first, to read a typed "Ubiquiti NS-5AC" as maker and part. */
 function jobMakers(host: SetScheduleHost, devices: readonly Device[]): string[] {
   const makers = new Set<string>();
@@ -161,11 +195,48 @@ const DESK_IPAD = { maker: "Apple", part: "ACCX-TBL-3", description: "Apple 11-i
 const DESK_STAND = { maker: "Apple", part: "ACCX-TBL-STD-1", description: "Apple iPad Stand" };
 const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation";
 
-function byTypedModel(devices: readonly Device[], own: string): [string, Device[]][] {
+/**
+ * The row a typed Model stands for: the part that names the Device, and only a camera or an intercom (Somerset: a
+ * door whose lead fell to key 1, its door contact, bought the TD53 typed on it). Null: a typed Model buys nothing.
+ */
+function modelRow(typical: Typical): Typical["parts"][number] | undefined {
+  if (!typical.wiring) return typical.kind === "camera" ? typical.parts.find((part) => part.key === 1) : undefined;
+  const lead = leadPart(typical);
+  if (!lead) return undefined;
+  const keys = keyNumbers(typical.wiring);
+  const named = `${lead.maker} ${lead.partNumber}`.trim();
+  const part = typical.wiring.parts.find((p) => keys.get(p.id) === lead.key) ?? typical.wiring.parts.find((p) => !!named && p.productId === named);
+  // A point-to-point radio's typed Model is the radio bought (Englewood 19: Ubiquiti NS-5AC on M1).
+  const radio = typical.kind === "misc" && /\bradio\b/i.test(lead.description);
+  return part && (part.kind === "camera" || part.kind === "intercom" || radio) ? lead : undefined;
+}
+
+/**
+ * The model a Device buys in place of its row's part number: its typed Model, unless that is the row's own, or
+ * the row's part number is the fuller SKU of it (Camden: CD63-E typed on CD63-512E-HW keeps the storage size).
+ */
+function boughtModel(device: Device, row: Typical["parts"][number] | undefined): string {
+  const typed = typedModel(device);
+  const own = (row?.partNumber ?? "").trim();
+  if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
+  const base = typed.toUpperCase().split("-")[0]!;
+  return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
+}
+
+/**
+ * The lead part bought as a typed model: a model Plot knows takes its own maker and words, so an NQ-GA40P3 typed on
+ * a V18 AMP no longer reads "Nyquist Amplifier, 2 x 120 W at 70 V" (Kent Place gap 7). Any other keeps the row's words.
+ */
+function typedPart(part: Typical["parts"][number], model: string): Typical["parts"][number] {
+  const known = productNamedIn(model);
+  return known ? { ...part, partNumber: model, maker: known.maker, description: known.description } : { ...part, partNumber: model };
+}
+
+/** The Devices by the model they buy: "" for the row's own part number, else each typed model. */
+function byTypedModel(devices: readonly Device[], row: Typical["parts"][number]): [string, Device[]][] {
   const groups = new Map<string, Device[]>();
   for (const device of devices) {
-    const model = typedModel(device);
-    const key = model && model.toLowerCase() !== own.trim().toLowerCase() ? model : "";
+    const key = boughtModel(device, row);
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
   return [...groups.entries()];
@@ -179,8 +250,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
     // A Model typed the same as the Typical's own part number is no different Device.
-    const own = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1))?.partNumber.trim().toLowerCase() ?? "" : "";
-    const model = typedModel(device).toLowerCase() === own ? "" : typedModel(device);
+    const model = typical ? boughtModel(device, modelRow(typical)) : "";
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}`;
     const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, devices: [] };
     bucket.devices.push(device);
@@ -225,15 +295,23 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurgeParts = new Set(boxSurge.map((item) => item.partNumber.trim().toUpperCase()));
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
   const makers = jobMakers(host, devices);
-  const typedPart = (maker: string, model: string, names: readonly string[]) => {
-    const [m, p] = splitMaker(maker, model, names);
-    return { maker: m, partNumber: p };
+  // A typed "Ubiquiti NS-5AC" on a row with no maker reads as maker and part (Englewood 19).
+  const splitTyped = (part: Typical["parts"][number]): Typical["parts"][number] => {
+    const [maker, partNumber] = splitMaker(part.maker, part.partNumber, makers);
+    return { ...part, maker, partNumber };
   };
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
-    const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
+    const lead = modelRow(typical);
     // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
-    const rows = typical.parts.flatMap((part) => (part === lead ? byTypedModel(allUsers, part.partNumber).map(([model, users]) => [model ? { ...part, ...typedPart(part.maker, model, makers) } : part, users] as const) : [[part, allUsers] as const]));
+    const lock = lockPart(typical);
+    const rows = typical.parts.flatMap((part) =>
+      part === lead
+        ? byTypedModel(allUsers, part).map(([model, users]) => [model ? splitTyped(typedPart(part, model)) : part, users] as const)
+        : part === lock
+          ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
+          : [[part, allUsers] as const],
+    );
     for (const [part, partUsers] of rows) {
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
@@ -262,6 +340,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const block = blockOf(host, desks[0]!)?.name ?? "DS";
     parts.set("\u0000desk-stand", { maker: DESK_STAND.maker, part: DESK_STAND.part, description: DESK_STAND.description, qty: desks.length, codes: new Set([block]), ids: new Set(desks.map((device) => device.id)), systems: new Set(desks.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
+  // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
+  const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);
+  if (controller && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
+    const zones = pagingZones(host as never).length;
+    const bundle = systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");
+    parts.set("bogen\u0000c4000", { ...controller, part: bundle.model, description: `${bundle.description} (${zones} zone${zones === 1 ? "" : "s"} on the job)`, codes: new Set(controller.codes), ids: new Set(controller.ids), systems: new Set(controller.systems), pole: false });
+  }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({
@@ -282,6 +368,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   for (const run of cableRunsOf(host)) {
     // A cable the customer furnishes and pulls is not EDC's to buy (River Edge gap 5).
     if (!ids.has(run.deviceId) || !run.composite || run.byOthers || ownZoneLine(host, run)) continue;
+    // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
+    if (isUnboughtCable(cableTypeOf(host, run.code)) || isUnboughtCable(cableTypeOf(host, run.composite))) continue;
     const key = `${run.deviceId}\u0000${run.composite}`;
     const pull = pulls.get(key) ?? { code: run.composite, deviceId: run.deviceId, parts: new Map() };
     const part = pull.parts.get(run.code) ?? { count: 0, feet: 0, measured: 0 };
@@ -310,6 +398,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   }
   for (const run of cableRunsOf(host)) {
     if (!ids.has(run.deviceId) || !run.code || run.composite || run.byOthers || ownZoneLine(host, run)) continue;
+    // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
+    if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
@@ -323,6 +413,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   // The backbones' cables are pulled too: the riser prints "(2) N1", so the Bill of Materials buys them (bughunt 20).
   const backbone = new Map<string, number>();
   for (const line of closetPlanOf(host as unknown as ClosetSource).backbones) {
+    // The owner's backbone already in place: nothing to buy (S21-6).
+    if (line.existing) continue;
     for (const item of line.cables) {
       const code = host.cableTypes.find((type) => type.id === item.cableTypeId)?.code;
       if (!code || item.count <= 0) continue;
@@ -434,7 +526,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
-    for (const supply of build.supplies) add("Supply", mark(supply.product), tag, id);
+    // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
+    for (const supply of build.supplies) if (!supply.inKit) add("Supply", mark(supply.product), tag, id);
     for (const battery of build.batteries) add("Battery", mark(battery), tag, id);
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
@@ -443,6 +536,11 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   for (const g of enclosureGearOf(host)) {
     enclosureClosets.add(g.closet.key);
     for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId, box.deviceId ? "" : "Network");
+  }
+  // An 802.3bt camera's PoE++ injector on its closet wall (wall-fields/poe-injectors.ts): bought with the camera it feeds.
+  for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
+    if (g.closet.enclosure) continue;
+    for (const box of g.wall) if (box.kind === "poeInjector" && !box.byOthers) add("Injector", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.lands[0]?.deviceId);
   }
   // Classroom stations need their NQ-E7030 bridges: one per bridge the Station Schedule numbers, 24 stations each (bughunt 18).
   const stations = stationScheduleDevices(host).filter(isWork);
@@ -544,13 +642,35 @@ function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGro
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }
 
+/**
+ * A later phase's Devices (Future, device-status.ts) are not this contract's
+ * to buy, so they stay out of every group above and the Total. They list
+ * apart at the foot, Devices, Parts and Licenses, as a Phase 2 order to
+ * price later (Somerset rebuild, gap 7-4). Their cable and head end are
+ * not laid out yet, so neither is counted.
+ */
+const FUTURE = "Future (Phase 2)";
+
+function futureGroups(host: SetScheduleHost, riding: ReadonlySet<string>): SetGroup[] {
+  const later = host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isFuture(device));
+  if (later.length === 0) return [];
+  const devices = deviceGroup(host, later.filter((device) => !riding.has(device.id)));
+  // A Phase 2 panel has no H Sheet yet: its boards are not built until that phase.
+  const rows = devices.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => cell.replace(/, see Head End( and the H Sheets)?$/, ", boards laid out in Phase 2")) }));
+  return [
+    { heading: `${FUTURE} Devices, not in this contract`, rows },
+    { ...partGroup(host, later), heading: `${FUTURE} Parts` },
+    { ...licenseGroup(host, later), heading: `${FUTURE} Licenses` },
+  ];
+}
+
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
   const riding = doorHardwareIds(host);
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const plotGroups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",

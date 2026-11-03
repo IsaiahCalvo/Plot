@@ -37,6 +37,8 @@ beforeAll(async () => {
   const doc = sampleSchool(readFileSync(plan), readFileSync("scripts/demo/demo-aerial.png"));
   mkdirSync(path.join(root, JOB));
   saveNewPlot({ document: doc, path: path.join(root, JOB, `${JOB}.plt`) });
+  // Cones on (the first camera turns them on) push C-1-17's tag off its Device; this reads the tag's spot, so hide them.
+  for (const sheet of ["B01", "B02"]) await ok("sheet", "layer", JOB, sheet, "View cones", "--hide");
   const issued = await ok("job", "issue", JOB);
   pdf = path.join(root, issued.pdf);
 }, 180000);

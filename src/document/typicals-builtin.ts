@@ -7,15 +7,19 @@ import { DOOR_A1 } from "./typical-gen/presets/door-a1.ts";
 import { CAMERA_N1 } from "./typical-gen/presets/camera-n1.ts";
 import { BUILTIN_AV } from "./typicals-builtin-av.ts";
 import { BUILTIN_VERKADA_DOORS } from "./typicals-builtin-verkada.ts";
-import { BUILTIN_VERKADA_CAMERAS } from "./typicals-builtin-cameras.ts";
+import { BUILTIN_IPRO_CAMERAS, BUILTIN_VERKADA_CAMERAS } from "./typicals-builtin-cameras.ts";
 import { BUILTIN_NETWORK } from "./typicals-builtin-network.ts";
 import { BUILTIN_SENSORS } from "./typicals-builtin-sensors.ts";
 import { BUILTIN_ALARM_CELLULAR } from "./typicals-builtin-alarm.ts";
 import { BUILTIN_RADIOS } from "./typicals-builtin-radio.ts";
+import { BUILTIN_SOLAR } from "./typicals-builtin-solar.ts";
 import { BUILTIN_CLOCK, BUILTIN_LENS, systemTypical } from "./typicals-builtin-systems.ts";
 import { BUILTIN_INTRUSION } from "./typicals-builtin-intrusion.ts";
 import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
 import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
+import { GATEWAY_M10 } from "./typical-gen/presets/gateway-gwe.ts";
+import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
+import { DOOR_MONITOR_E1 } from "./typical-gen/presets/door-monitor-e1.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
@@ -114,11 +118,63 @@ const BUILTIN_C1: Typical = {
 /** M4: the wireless lock gateway, a Schlage PIM400-485 on the wall near the panel, one L6 to the panel. */
 const BUILTIN_M4: Typical = systemTypical(GATEWAY_M4, "misc", "Wireless Lock Gateway (Schlage PIM400-485)", ["Schlage"]);
 
+/** C3: the Schlage LE wireless mortise lock alone at the door, linked by Bluetooth to its ENGAGE gateway (M10). No cable. */
+const BUILTIN_C3: Typical = {
+  id: "lib-door-c3",
+  kind: "door",
+  family: "C",
+  number: 3,
+  title: "Layout and Wiring",
+  subtitle: "Wireless Lock on its Gateway (Schlage LE ENGAGE, Type M10)",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [
+    part(1, "Door Position Sensor, built into the LE lock"),
+    part(2, "Wireless Lock, LE Mortise with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Trim per Door Hardware Schedule)", "Schlage", "LE Series", true),
+  ],
+  operation: {
+    ingress: "The lock reads the card and sends it by Bluetooth to its gateway (Schlage GWE, Type M10), which passes it to the access control panel over RS-485. A valid card unlocks the outside lever.",
+    egress: "Free egress at all times by the inside lever. The lock's built-in REX switch and door position sensor report through the gateway.",
+    fireAlarm: "Battery lock, no wire to cut. It stays as it is (fail as-is); the inside lever always lets people out.",
+  },
+  notes: DOOR_WIRELESS_C3.notes?.paragraphs.slice(3) ?? [],
+  defaultCable: { kind: "none" },
+  cableLabelRule: "",
+  pinned: false,
+  library: { id: "lib-door-c3", version: 1 },
+  wiring: DOOR_WIRELESS_C3,
+};
+
+/** M10: the ENGAGE gateway, a Schlage GWE near the locks, one L6 on the panel's RS-485 gateway bus. */
+const BUILTIN_M10: Typical = systemTypical(GATEWAY_M10, "misc", "Wireless Lock Gateway (Schlage ENGAGE GWE)", ["Schlage"]);
+
+/** E1: a door-ajar (monitor-only) point, its contact home run to an MR16IN input. No reader, no lock. */
+const BUILTIN_E1: Typical = {
+  id: "lib-door-e1",
+  kind: "door",
+  family: "E",
+  number: 1,
+  title: "Layout and Wiring",
+  subtitle: "Door Monitor Point, Door Contact on an Input Monitor Module (Mercury MR16IN)",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [part(1, "Door Contact"), part(2, "Junction Box", "", "", true)],
+  operation: {
+    ingress: "No card reader: the door is not access controlled.",
+    egress: "Free egress at all times. The door contact reports door open, held open and forced open to the access control system.",
+    fireAlarm: "No lock; a fire alarm changes nothing at this door.",
+  },
+  notes: [...(DOOR_MONITOR_E1.notes?.paragraphs.slice(1, 3) ?? []), "Cable Label: xx-Floor Number, yy-Device Number."],
+  defaultCable: cables("L3"),
+  cableLabelRule: "DC-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-e1", version: 1 },
+  wiring: DOOR_MONITOR_E1,
+};
+
 export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_M4, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",

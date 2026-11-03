@@ -21,6 +21,11 @@ export type Occupancy = {
   readonly cols: number;
   readonly rows: number;
   readonly busy: Float32Array;
+  /**
+   * Cells Plot's own boxes sit on (key plan, north arrow, views, a placed table): a box may cover the
+   * architect's lines when the plan fills the Sheet, never these (Watchung S29-3: the notes landed on the key plan).
+   */
+  hard?: Uint8Array;
 };
 
 /**
@@ -61,6 +66,32 @@ export function markBusy(grid: Occupancy, box: Box, amount = 1): void {
   }
 }
 
+/** Mark a box as one of Plot's own: covered, and never to be covered by a box placed later. */
+export function markHard(grid: Occupancy, box: Box): void {
+  markBusy(grid, box, 1);
+  const hard = (grid.hard ??= new Uint8Array(grid.cols * grid.rows));
+  const c0 = Math.max(0, Math.floor((box.xIn - grid.area.xIn) / grid.cellIn));
+  const r0 = Math.max(0, Math.floor((box.yIn - grid.area.yIn) / grid.cellIn));
+  const c1 = Math.min(grid.cols, Math.ceil((box.xIn + box.widthIn - grid.area.xIn) / grid.cellIn));
+  const r1 = Math.min(grid.rows, Math.ceil((box.yIn + box.heightIn - grid.area.yIn) / grid.cellIn));
+  for (let r = r0; r < r1; r += 1) for (let c = c0; c < c1; c += 1) hard[r * grid.cols + c] = 1;
+}
+
+/** Summed-area table of the hard cells, or null when there are none. */
+function summedHard(grid: Occupancy): Float64Array | null {
+  if (!grid.hard) return null;
+  const w = grid.cols + 1;
+  const sat = new Float64Array(w * (grid.rows + 1));
+  for (let r = 0; r < grid.rows; r += 1) {
+    let run = 0;
+    for (let c = 0; c < grid.cols; c += 1) {
+      run += grid.hard[r * grid.cols + c]!;
+      sat[(r + 1) * w + c + 1] = sat[r * w + c + 1]! + run;
+    }
+  }
+  return sat;
+}
+
 /** Summed-area table, so any block's ink is four reads. */
 function summed(grid: Occupancy): Float64Array {
   const w = grid.cols + 1;
@@ -88,8 +119,10 @@ function candidates(grid: Occupancy, sat: Float64Array, size: { widthIn: number;
   const hc = Math.ceil(size.heightIn / grid.cellIn);
   const out: Candidate[] = [];
   if (wc > grid.cols || hc > grid.rows) return out;
+  const hard = summedHard(grid);
   for (let r = 0; r + hc <= grid.rows; r += 1) {
     for (let c = 0; c + wc <= grid.cols; c += 1) {
+      if (hard && blockSum(hard, grid.cols, c, r, c + wc, r + hc) > 0) continue;
       // The air around the block counts, except where the block meets the drawing area's own edge.
       const a0 = Math.max(0, c - AIR_CELLS);
       const b0 = Math.max(0, r - AIR_CELLS);
@@ -214,7 +247,7 @@ function inkIn(grid: Occupancy, box: Box): number {
  * nearest the title block (a band beside the plan); with none, the least
  * drawn-on spot.
  */
-export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heightIn: number }): { box: Box; corner: NotesCorner | null } {
+export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heightIn: number }): { box: Box; corner: NotesCorner | null; crowded?: true } {
   const fit = { widthIn: Math.min(size.widthIn, grid.area.widthIn), heightIn: Math.min(size.heightIn, grid.area.heightIn) };
   let best: { corner: NotesCorner; blank: number } | null = null;
   for (const corner of NOTES_CORNERS) {
@@ -224,5 +257,27 @@ export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heig
     if (!best || blank > best.blank + grid.cellIn * fit.widthIn) best = { corner, blank };
   }
   if (best) return { box: boxAtCorner(grid, best.corner, fit), corner: best.corner };
-  return { box: chooseClearSpot(grid, fit), corner: null };
+  // A corner where the list only grazes ink at its very edge (the air cell, or the
+  // quarter-inch cell a line ends in) still beats a spot out on the plan: River Edge's
+  // notes fit beside the enlarged view to a hundredth, and the desk set them on the
+  // parking stalls while the Issue printed them in the corner (shared gap S15-16).
+  for (const corner of NOTES_CORNERS) {
+    if (inkWithin(grid, boxAtCorner(grid, corner, fit)) <= CLEAR) return { box: boxAtCorner(grid, corner, fit), corner };
+  }
+  const clear = clearSpotOnly(grid, fit);
+  // `crowded`: no clear paper anywhere (an aerial photo edge to edge). The least-drawn spot
+  // is then only a guess, and on Avon's aerial it was the building's pale roof.
+  return clear ? { box: clear, corner: null } : { box: chooseClearSpot(grid, fit), corner: null, crowded: true };
+}
+
+/** How drawn-on a box is with no air round it and a cell's slack at each edge, 0 to 1. */
+function inkWithin(grid: Occupancy, box: Box): number {
+  const c0 = Math.max(0, Math.floor((box.xIn - grid.area.xIn) / grid.cellIn) + 1);
+  const r0 = Math.max(0, Math.floor((box.yIn - grid.area.yIn) / grid.cellIn) + 1);
+  const c1 = Math.min(grid.cols, Math.ceil((box.xIn + box.widthIn - grid.area.xIn) / grid.cellIn) - 1);
+  const r1 = Math.min(grid.rows, Math.ceil((box.yIn + box.heightIn - grid.area.yIn) / grid.cellIn) - 1);
+  if (c1 <= c0 || r1 <= r0) return 1;
+  let sum = 0;
+  for (let r = r0; r < r1; r += 1) for (let c = c0; c < c1; c += 1) sum += grid.busy[r * grid.cols + c]!;
+  return sum / ((c1 - c0) * (r1 - r0));
 }

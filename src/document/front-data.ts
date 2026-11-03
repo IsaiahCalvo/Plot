@@ -4,7 +4,7 @@ import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
-import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
+import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
@@ -12,7 +12,7 @@ import { setPrintedWords } from "./set-printed-words.ts";
 import { artGeneration } from "./typical-gen/art.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
-import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
+import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
 import { legendLineWords, legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
 
@@ -46,6 +46,11 @@ export type CoverFacts = {
   readonly projectName: string;
   readonly site: string;
   readonly address: string;
+  /**
+   * Every other site address the set covers: his typed list (`front set --addresses`), then each own-site
+   * Sheet's (a campus building's plan with its own address). The cover prints one per line (S21-10).
+   */
+  readonly moreAddresses: readonly string[];
   readonly submittal: string;
   readonly systems: string;
   readonly date: string;
@@ -54,6 +59,8 @@ export type CoverFacts = {
   readonly basis: string;
   readonly status: string;
   readonly company: { readonly address: string; readonly phone: string; readonly site: string };
+  /** The picture under the title stack, when he gave the cover one. */
+  readonly picture?: TypicalImage;
 };
 
 /** The cover Sheet's own value first, then the first Sheet in the set that has one. */
@@ -67,16 +74,24 @@ export function newestIssue(host: Pick<FrontHost, "issues">): SetIssue | null {
   return host.issues && host.issues.length > 0 ? host.issues[host.issues.length - 1]! : null;
 }
 
+/** "233 Woodside Ave., Newark" and "233 woodside ave newark" are one address. */
+const plainAddress = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 export function coverFacts(host: FrontHost): CoverFacts {
   const front = frontOf(host);
   const issue = newestIssue(host);
   // Before the first recorded issue, the newest title block row stands in.
   const cover = frontSheetOf(host.sections, "cover");
   const row = cover ? sheetRevisions(cover, host.issues).at(-1)?.row : undefined;
+  const address = shared(host, (sheet) => sheet.titleBlock.address);
+  const seen = new Set([plainAddress(address)]);
+  const own = authoredSheets(host).filter((sheet) => sheet.ownSite).map((sheet) => sheet.titleBlock.address.trim());
+  const moreAddresses = [...(front.addresses ?? []), ...own].filter((line) => line && !seen.has(plainAddress(line)) && seen.add(plainAddress(line)));
   return {
     projectName: shared(host, (sheet) => sheet.titleBlock.projectName) || host.project.name,
     site: shared(host, (sheet) => sheet.titleBlock.site),
-    address: shared(host, (sheet) => sheet.titleBlock.address),
+    address,
+    moreAddresses,
     submittal: front.submittalNumber.trim(),
     systems: shared(host, (sheet) => sheet.titleBlock.systemsDescription),
     date: issue?.date ?? row?.date ?? "",
@@ -89,6 +104,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
       phone: shared(host, (sheet) => sheet.titleBlock.companyPhone),
       site: shared(host, (sheet) => sheet.titleBlock.companySite),
     },
+    ...(front.coverPicture ? { picture: front.coverPicture } : {}),
   };
 }
 
@@ -139,7 +155,7 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
     const shown = !(legendRowHidden(host, block.id) ?? placed === 0);
     const code = isBlockCode(block.name) ? block.name.trim() : "";
     const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
-    const name = blockPlainName(block, series);
+    const name = series === "PA" && paHeadEnds(host) ? "Paging head end" : blockPlainName(block, series);
     const words = legendRowWords(host, block.id);
     const order = legendRowOrder(host, block.id);
     return { blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
@@ -187,13 +203,17 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
     const models = new Map<SymbolKey, string[]>();
     const words = (key: SymbolKey): string => {
       const named = models.get(key) ?? [];
-      return parseSymbolKey(key).model || named.length === 0 ? symbolWords(key) : `${symbolWords(key)} (${named.join(", ")})`;
+      const said = horns.get(key) ? symbolWords(key).replace(/^Speaker\b/, "Horn") : symbolWords(key);
+      return parseSymbolKey(key).model || named.length === 0 ? said : `${said} (${named.join(", ")})`;
     };
+    // Whether each printed key's Devices are all horns (Fort Lee gap 6, Specialty Steel gap 9): "Horn", not "Speaker".
+    const horns = new Map<SymbolKey, boolean>();
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
       const raw = deviceSymbol(host, device, block);
       const key = styleKey(raw, symbolStyleOf(host, block.id));
       keys.set(key, (keys.get(key) ?? 0) + 1);
+      if (parseSymbolKey(key).id === "speaker") horns.set(key, (horns.get(key) ?? true) && isHornDevice(host, device));
       if (!full.has(key)) full.set(key, raw);
       const model = parseSymbolKey(raw).model;
       if (model) models.set(key, [...new Set([...(models.get(key) ?? []), model])]);
@@ -209,7 +229,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
       if (/^camera/.test(parts.id)) return words(key);
-      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName));
+      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName)) && !horns.get(key);
       if (!plain) return words(key);
       return row.code && row.plotName === row.code ? SYMBOL_WORDS[parts.id] : row.plotName;
     };
@@ -230,6 +250,17 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
   });
   // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.
   return { rows: merge ? sameSymbolOnce(rows) : rows, style };
+}
+
+/** Whether the job's PA Devices are paging head ends (their Typical leads with a controller, as V17's NQ-SYSCTRL), not adapters. */
+function paHeadEnds(host: FrontHost): boolean {
+  const pa = new Set(host.stencil.series.filter((item) => item.name === "PA").map((item) => item.id));
+  const typicals = host.typicals ?? [];
+  const devices = host.devices.filter((device) => pa.has(device.seriesId));
+  return devices.length > 0 && devices.every((device) => {
+    const typical = device.typical?.kind === "ref" ? typicals.find((item) => item.id === (device.typical as { typicalId: string }).typicalId) : undefined;
+    return !!typical && (!!typical.wiring?.leadPart || /head end/i.test(`${typical.title} ${typical.subtitle}`));
+  });
 }
 
 /** The symbol a Block draws before any of its Devices is placed: its default Typical's, as a new Device would. */
@@ -363,7 +394,10 @@ function abbreviationsOf(host: FrontHost): Abbreviation[] {
     .filter((row) => row.code && row.name !== row.code && !have.has(row.code) && !hidden.has(row.code))
     .map((row) => ({ code: row.code, meaning: row.name }));
   const unique = extra.filter((item, i) => extra.findIndex((other) => other.code === item.code) === i);
-  return orderAbbreviations([...listed, ...unique], front.abbreviationOrder);
+  // A PA that is the paging head end (V17) is no paging adapter (Fort Lee gap 6, Watchung gap 8). His own words stay.
+  const head = paHeadEnds(host);
+  const worded = listed.map((item) => (head && item.code.toUpperCase() === "PA" && /paging adapter/i.test(item.meaning) ? { ...item, meaning: "Paging Head End" } : item));
+  return orderAbbreviations([...worded, ...unique], front.abbreviationOrder);
 }
 
 /** One Drawing List row: a Sheet, or an outside document marked Attached (`attached`), which has no Drawing Number and no X. */

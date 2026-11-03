@@ -3,6 +3,8 @@ import path from "node:path";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { attachmentsOf, frontOf, type Attachment, type AttachmentFile } from "../document/front-matter.ts";
 import { readAttachmentFile } from "../document/print-attachments.ts";
+import type { TypicalImage } from "../document/typicals.ts";
+import { imageSize } from "./commands-plan.ts";
 import { ArgsError, arg, flag, type Args } from "./args.ts";
 import { AgentError } from "./session.ts";
 import { write, type Command } from "./command-types.ts";
@@ -44,7 +46,32 @@ function rowOf(list: readonly Attachment[], args: Args): number {
 
 const step = (index: number, attachment: Attachment | null): PlotAction => ({ type: "editFront", edit: { field: "attachment", index, attachment } });
 
+/** The cover's picture from a PNG or JPEG file (Calvary gap 15). */
+function pictureOf(file: string): TypicalImage {
+  const full = path.resolve(file);
+  if (!existsSync(full)) throw new ArgsError(`There is no file at ${full}`);
+  const bytes = new Uint8Array(readFileSync(full));
+  const size = imageSize(bytes);
+  const mimeType = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : null;
+  if (!size || !mimeType) throw new ArgsError(`${path.basename(full)} is not a PNG or JPEG picture`);
+  return { kind: "image", mimeType, bytesBase64: Buffer.from(bytes).toString("base64"), widthPx: size.width, heightPx: size.height, source: path.basename(full) };
+}
+
 export const ATTACHMENT_COMMANDS: Command[] = [
+  {
+    name: "front cover-picture",
+    usage: "plot front cover-picture <job> --file /full/path/aerial.png | --remove",
+    summary: "Put a picture (PNG or JPEG, like the campus aerial key) on the cover under the title stack, fitted to the space above the cover's Notes. --remove takes it off.",
+    run: async (ctx, args) => {
+      if (flag(args, "remove") !== undefined) {
+        return write(ctx, args, () => [{ type: "editFront", edit: { field: "coverPicture", picture: null } }], "Remove cover picture");
+      }
+      const file = flag(args, "file");
+      if (file === undefined || file === "true" || !file.trim()) throw new ArgsError("Give --file /full/path/aerial.png, or --remove");
+      const picture = pictureOf(file);
+      return write(ctx, args, () => [{ type: "editFront", edit: { field: "coverPicture", picture } }], "Set cover picture");
+    },
+  },
   {
     name: "front attachment add",
     usage: 'plot front attachment add <job> --title "Manufacturer cut sheets" [--file /full/path/cut-sheets.pdf]',

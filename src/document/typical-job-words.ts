@@ -36,8 +36,8 @@ function facts(host: Host): { head: boolean; existing: boolean } {
   for (const device of host.devices) {
     const library = libraryOf(host, device);
     if (!library?.startsWith("lib-av-")) continue;
-    if (library === V17 && statusOf(device) !== "remove") head = true;
-    if (statusOf(device) !== "new") existing = true;
+    if (library === V17 && statusOf(device) !== "remove" && statusOf(device) !== "future") head = true;
+    if (statusOf(device) !== "new" && statusOf(device) !== "future") existing = true;
   }
   return { head, existing: existing || head };
 }

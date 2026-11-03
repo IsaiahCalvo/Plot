@@ -1,5 +1,5 @@
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
-import type { Closet as LinkCloset } from "./links/types.ts";
+import { closetSpotOn, type Closet as LinkCloset } from "./links/types.ts";
 import { findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
@@ -117,8 +117,9 @@ function wordsName(raw: Pick<LinkCloset, "name" | "room">, label: string | undef
 /** Where a room closet shows on this Sheet: its tag, else the end of a home run that names it (Viewport inches). */
 function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
   if (!raw || (raw.kind && raw.kind !== "room")) return null;
-  if (raw.spot?.sheetId === sheet.id) {
-    const shape = sheet.shapes.find((item) => item.id === raw.spot!.shapeId);
+  const spot = closetSpotOn(raw, sheet.id);
+  if (spot) {
+    const shape = sheet.shapes.find((item) => item.id === spot.shapeId);
     if (shape?.geom.kind === "text") return { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2, tag: true };
   }
   const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && wordsName(raw, item.toLabel));
@@ -195,7 +196,8 @@ const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {
 export function systemFromWords(words: string): RiserSystem | null {
   const text = words.toLowerCase();
   if (/furniture|chair|table|sofa/.test(text)) return null;
-  if (/camera|cctv|video|nvr|lpr/.test(text)) return "video";
+  // A solar power and LTE unit on a camera pole powers and carries the cameras (Camden gap 1).
+  if (/camera|cctv|video|nvr|lpr|solar|gridless|sentry/.test(text)) return "video";
   if (/intercom|call station|aor/.test(text)) return "intercom";
   if (/\blens\b|lockdown|strobe|\bldb\b|\bats\b/.test(text)) return "lens";
   if (/clock/.test(text)) return "clock";

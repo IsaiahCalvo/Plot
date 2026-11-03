@@ -7,8 +7,8 @@ import { ARCH_D_HEIGHT_PT, ARCH_D_WIDTH_PT, n, PT_PER_IN } from "./pdf-write.ts"
  * 11x17 (`paper-tokens.ts`); Arch D prints the same page scaled up by 24/11.
  *
  * Inside, a Sheet is a 36 x 24 in drawing canvas. On 11x17 it prints at 11/24,
- * centered (`halfSizeTransform`); on Arch D it prints 1:1, which is the 11x17
- * page scaled up with the empty quarter-inch strips at its sides trimmed.
+ * centered (`halfSizeTransform`); on Arch D it prints at exactly twice the 11x17
+ * page (`archDTransform`, S27), so a standard scale stays standard.
  * A plan's Drawing Scale is stated for the paper it prints on
  * (`printedScaleLabel` in scale.ts): the scale he picks reads true on 11x17,
  * and on Arch D the title block says the true scale of the bigger print.
@@ -43,9 +43,16 @@ export function sheetCountOnPaper(count: number, paper: PrintPaper | undefined):
   return paper === "half" ? `${count} ${sheets} on 11x17` : `${count} ${sheets} on Arch D`;
 }
 
-/** How much bigger the page prints on this paper than on 11x17: 1, or 24/11 on Arch D. */
+/**
+ * How much bigger the page prints on this paper than on 11x17: 1, or exactly 2 on Arch D (Cape May S27,
+ * Saddle River S11, Kent Place: the third report). It used to fill Arch D, 24/11 larger, so a plan at
+ * 1/8" = 1'-0" on 11x17 printed 1" = 3'-8" on Arch D. Twice the size keeps every standard scale standard:
+ * 1/8" on 11x17 is 1/4" on Arch D, as a half-size set and its full-size set read.
+ */
+export const ARCH_D_FROM_11X17 = 2;
+
 export function paperScaleFrom11x17(paper: PrintPaper | undefined): number {
-  return paper === "half" ? 1 : ARCH_D_HEIGHT_PT / HALF_HEIGHT_PT;
+  return paper === "half" ? 1 : ARCH_D_FROM_11X17;
 }
 
 /** Reads a paper size from the dialog or the local API; anything else is 11x17. */
@@ -83,14 +90,32 @@ function streamText(doc: PDFDocument, ref: PDFObject | undefined): string {
 }
 
 /**
+ * Uniform scale and offset (points) for Arch D: the 11x17 page at exactly twice its size, 33 x 22 in,
+ * centered on the 36 x 24 sheet, so scales stay standard (S27).
+ */
+export function archDTransform(): { readonly scale: number; readonly tx: number; readonly ty: number } {
+  const scale = halfSizeTransform().scale * ARCH_D_FROM_11X17;
+  return { scale, tx: (ARCH_D_WIDTH_PT - ARCH_D_WIDTH_PT * scale) / 2, ty: (ARCH_D_HEIGHT_PT - ARCH_D_HEIGHT_PT * scale) / 2 };
+}
+
+/**
  * The Issue PDF at half size: one transform per page at write time, so no
  * drawer changes. Each page's content is wrapped in `q s 0 0 s tx ty cm … Q`
  * and kept as a single uncompressed stream, so `inspectIssuePdf` still reads
  * its words; the MediaBox becomes 11x17 landscape.
  */
 export async function toHalfSize(bytes: Uint8Array): Promise<Uint8Array> {
+  return transformPages(bytes, halfSizeTransform(), HALF_WIDTH_PT, HALF_HEIGHT_PT);
+}
+
+/** The Issue PDF on Arch D: the 11x17 page at twice its size, centered (S27). */
+export async function toArchD(bytes: Uint8Array): Promise<Uint8Array> {
+  return transformPages(bytes, archDTransform(), ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT);
+}
+
+async function transformPages(bytes: Uint8Array, at: { scale: number; tx: number; ty: number }, widthPt: number, heightPt: number): Promise<Uint8Array> {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  const { scale, tx, ty } = halfSizeTransform();
+  const { scale, tx, ty } = at;
   const s = Number(scale.toFixed(6)).toString();
   const head = `q ${s} 0 0 ${s} ${n(tx)} ${n(ty)} cm\n`;
   for (const page of doc.getPages()) {
@@ -106,13 +131,13 @@ export async function toHalfSize(bytes: Uint8Array): Promise<Uint8Array> {
       page.node.set(PDFName.of("Contents"), doc.context.register(stream));
       for (const ref of refs) doc.context.delete(ref);
     }
-    page.setMediaBox(0, 0, HALF_WIDTH_PT, HALF_HEIGHT_PT);
+    page.setMediaBox(0, 0, widthPt, heightPt);
     if (page.node.get(PDFName.of("CropBox"))) page.node.delete(PDFName.of("CropBox"));
   }
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 
-/** The set on the paper he picked. Arch D comes back untouched. */
+/** The set on the paper he picked: 11x17, or Arch D at twice 11x17. */
 export function onPaper(bytes: Uint8Array, paper: PrintPaper | undefined): Promise<Uint8Array> {
-  return paper === "half" ? toHalfSize(bytes) : Promise.resolve(bytes);
+  return paper === "half" ? toHalfSize(bytes) : toArchD(bytes);
 }

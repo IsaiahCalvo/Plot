@@ -32,11 +32,16 @@ export function longDate(value: string): string {
   return short ? `${short[1]}/${short[2]}/20${short[3]}` : value.trim();
 }
 
+const sameWords = (a: string, b: string): boolean => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+
 export function coverLines(facts: CoverFacts): Line[] {
   const lines: Line[] = [
     { value: facts.projectName, sizePt: BIG },
-    { value: facts.site, sizePt: BODY, pitchIn: NAME_GAP },
+    // The site line says the project name again on most jobs (Varisco): print it once (S21-10).
+    { value: sameWords(facts.site, facts.projectName) ? "" : facts.site, sizePt: BODY, pitchIn: NAME_GAP },
     { value: facts.address, sizePt: BODY },
+    // A campus: every building's address under the first, each its own line.
+    ...(facts.moreAddresses ?? []).map((value) => ({ value, sizePt: BODY, pitchIn: TIGHT })),
     { value: facts.submittal ? `Submittal Number: ${facts.submittal}` : "", sizePt: BODY },
     { value: facts.systems, sizePt: BODY, pitchIn: TIGHT },
     { value: longDate(facts.date), sizePt: BODY, pitchIn: TIGHT },
@@ -87,6 +92,20 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
       out.push(text(cx, y, piece, size, true, "middle"));
     });
   });
+  if (facts.picture) {
+    // Under the title stack, as Calvary's original set its aerial key: centered on the stack, clear of the
+    // bottom of the frame where the cover's Notes go.
+    const top = y + 1.2;
+    // Centered on the stack and clear of the company block on the right.
+    const box = { w: 2 * Math.max(0, Math.min(cx - 0.6, companyX - 0.5 - cx)), h: h - 3 - top };
+    const image = facts.picture;
+    const scale = Math.min(box.w / image.widthPx, box.h / image.heightPx);
+    if (scale > 0) {
+      const pw = image.widthPx * scale;
+      const ph = image.heightPx * scale;
+      out.push({ kind: "picture", x: cx - pw / 2, y: top, w: pw, h: ph, image });
+    }
+  }
   if (lines.length <= 1) {
     out.push({ kind: "hint", x: cx - stackW / 2, y: y + 1.6, text: "Type the site, address and Systems in any title block. The cover fills in from there.", sizePt: 20 });
   }

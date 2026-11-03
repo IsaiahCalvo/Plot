@@ -63,11 +63,23 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
     if (g.amps !== undefined) { rows.push([name, amps(g.amps)]); total += g.amps; }
     else if (g.power) rows.push([name, g.power]);
   };
-  for (const g of gear.wall) if (g.kind !== "rack") add(g, `${g.tag}, ${g.partNumber || g.label}`);
+  // A closet's PoE++ injectors, one per camera, take one row together, so a few cameras never crowd the table.
+  // With a UPS in the rack they plug into it instead, and its row carries them.
+  const onUps = injectorsOnUps(gear);
+  const injectors = injectorGroups(gear.wall);
+  for (const g of gear.wall) {
+    if (g.kind === "rack" || onUps.includes(g) || (g.kind === "poeInjector" && injectors.get(g.partNumber)!.length > 1 && injectors.get(g.partNumber)![0] !== g)) continue;
+    const group = g.kind === "poeInjector" ? injectors.get(g.partNumber)! : [g];
+    if (group.length > 1) {
+      const sum = group.reduce((t, i) => t + (i.amps ?? 0), 0);
+      rows.push([`${tagRanges(group.map((i) => i.tag))}, ${g.partNumber} (${group.length})`, amps(sum)]);
+      total += sum;
+    } else add(g, `${g.tag}, ${g.partNumber || g.label}`);
+  }
   // The UPS takes what the rack behind it draws, not its own 16 A nameplate.
   const ups = gear.rack?.items.find((g) => g.kind === "ups");
   if (ups) {
-    const load = gear.rack!.items.filter((g) => g.kind !== "ups").reduce((s, g) => s + (g.amps ?? 0), 0);
+    const load = [...gear.rack!.items.filter((g) => g.kind !== "ups"), ...onUps].reduce((s, g) => s + (g.amps ?? 0), 0);
     rows.push([`${ups.tag}, ${ups.partNumber} (feeds the rack)`, amps(load)]);
     total += load;
   }
@@ -87,8 +99,41 @@ export function tagRanges(tags: readonly string[]): string {
   return out.join(", ");
 }
 
+/**
+ * The wall's PoE++ injectors that plug into the rack's UPS: all of them when the rack has one. Each stands in for
+ * the 802.3bt switch port its camera needs, and the switch is on the UPS, so the injector goes on it too and the
+ * camera stays up with the switch. The Rack Power table lists them and the UPS check counts them.
+ */
+export function injectorsOnUps(gear: { wall: readonly GearItem[]; rack?: { items: readonly GearItem[] } | null }): GearItem[] {
+  return gear.rack?.items.some((g) => g.kind === "ups") ? gear.wall.filter((g) => g.kind === "poeInjector") : [];
+}
+
+/** Rack Power rows for the injectors on the UPS: one row per part number, naming the cameras they feed. */
+export function injectorPowerRows(items: readonly GearItem[]): { row: [string, string]; amps: number }[] {
+  return [...injectorGroups(items).values()].map((group) => {
+    const sum = group.reduce((t, i) => t + (i.amps ?? 0), 0);
+    const first = group[0]!;
+    const name = group.length > 1 ? `${tagRanges(group.map((i) => i.tag))}, ${first.partNumber} (${group.length})` : `${first.tag}, ${first.partNumber}`;
+    const cameras = tagRanges([...new Set(group.flatMap((i) => i.lands.map((l) => l.tag)))]);
+    return { row: [cameras ? `${name}, for ${cameras}` : name, amps(sum)], amps: sum };
+  });
+}
+
+/** The PoE++ injectors on a wall, by part number, in wall order. */
+function injectorGroups(items: readonly GearItem[]): Map<string, GearItem[]> {
+  const out = new Map<string, GearItem[]>();
+  for (const g of items) if (g.kind === "poeInjector") out.set(g.partNumber, [...(out.get(g.partNumber) ?? []), g]);
+  return out;
+}
+
 export function terminationRows(items: readonly GearItem[]): [string, string][] {
-  return items.filter((g) => g.lands.length > 0).map((g) => {
+  const injectors = injectorGroups(items);
+  return items.filter((g) => g.lands.length > 0 && (g.kind !== "poeInjector" || injectors.get(g.partNumber)![0] === g)).map((g) => {
+    const group = g.kind === "poeInjector" ? injectors.get(g.partNumber)! : [g];
+    if (group.length > 1) {
+      const lands = group.flatMap((i) => i.lands);
+      return [`${tagRanges(group.map((i) => i.tag))} (${g.partNumber}): ${tagRanges([...new Set(lands.map((l) => l.tag))])}`, String(lands.length)];
+    }
     const names = [...new Set(g.lands.map((l) => l.tag))];
     const name = g.tag ? `${g.tag} (${g.partNumber || g.label})` : g.label;
     return [`${name}: ${tagRanges(names)}`, String(g.lands.length)];

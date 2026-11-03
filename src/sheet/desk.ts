@@ -51,7 +51,7 @@ import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
-import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
+import { calibrate, calibratePaper, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
 import { bindWallGestures } from "./wall-gestures.ts";
@@ -103,6 +103,7 @@ import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
+import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
@@ -155,6 +156,7 @@ import { clearFramePick } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
+import { layoutViewTags, viewDevicesHtml } from "./view-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
@@ -432,7 +434,8 @@ function viewPlanHtml(document: PlotDocument, sheet: Sheet): string {
   const still = { ...document, selection: { kind: "none" } } as PlotDocument;
   const none = still.selection;
   return passivePlanHtml(
-    renderShapeLayerHtml({ sheet, selection: none, devices: document.devices, pxPerIn: PX_PER_IN }) +
+    renderWipeoutLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }) +
+      renderShapeLayerHtml({ sheet, selection: none, devices: document.devices, pxPerIn: PX_PER_IN }) +
       renderPathwayLayerHtml({ document: still, sheet, pxPerIn: PX_PER_IN }) +
       renderTextLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }),
   );
@@ -608,6 +611,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
               <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
+              ${slot("wipeouts", renderWipeoutLayerHtml({ sheet: seen, selection: input.document.selection, pxPerIn: PX_PER_IN, zoom }))}
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -691,7 +695,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
-            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices, viewDevicesHtml: (vp) => viewDevicesHtml(input.document, sheet, vp, PX_PER_IN) })}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}
@@ -770,11 +774,15 @@ export function viewportInchesFromClient(
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
   const zoom = layerZoomFor(sheet.id);
-  markSlotDirty("shapes", "text");
+  markSlotDirty("shapes", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
   }
+  // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
+  const wipeouts = root.querySelector("[data-wipeout-layer]");
+  const nextWipeouts = renderWipeoutLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+  if (wipeouts) wipeouts.outerHTML = nextWipeouts || "<!-- -->";
   const text = root.querySelector("[data-text-layer]");
   if (text) {
     text.outerHTML = renderTextLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN });
@@ -1008,7 +1016,10 @@ export function bindDesk(input: {
       repaintShapeLayers(live.sheet, doc.selection, desk);
       paintResizeLayer(doc, zoom);
     }
-    if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+    if (live.document) {
+      layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+      layoutViewTags(desk, live.document, live.sheet);
+    }
     syncHandleZoom();
   };
   pickFrameRepaint = (now, doc, only) => {
@@ -1016,6 +1027,7 @@ export function bindDesk(input: {
     updateDeskLive(now, doc);
     paintResizeLayer(doc, layerZoomFor(sheet.id));
     layoutDeviceTags(desk, paperTagsFor(doc, now, planTextNow(now)), planTextPending(now), only);
+    layoutViewTags(desk, doc, now);
     syncHandleZoom();
   };
   /** The resize layer (a lone Device's frame and grips, or the pick's box), painted again in place. */
@@ -1767,7 +1779,7 @@ export function bindDesk(input: {
         api.apply("fit-sheet");
         return true;
       }
-      const marks = viewportEl.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-text-layer] [data-text-shape], [data-device-layer] .device-mark, [data-pathway-id]");
+      const marks = viewportEl.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-wipeout-layer] [data-shape-id], [data-text-layer] [data-text-shape], [data-device-layer] .device-mark, [data-pathway-id]");
       let box: { left: number; top: number; right: number; bottom: number } | null = null;
       for (const mark of marks) {
         const r = mark.getBoundingClientRect();
@@ -1947,8 +1959,9 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts && (!fontsLanded || document.fonts.status === "loading")) {
     void document.fonts.ready.then(() => {
       fontsLanded = true;
-      if (desk.isConnected) {
-        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+      if (desk.isConnected && live.document) {
+        layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+        layoutViewTags(desk, live.document, live.sheet);
       }
     });
   }
@@ -2156,6 +2169,7 @@ export function bindDesk(input: {
   // Isaiah does not want the pointer's position shown (2026-10-02).
   // Inside an added view it names that view's scale.
   statusFacts.set({ ...statusFacts.get(), scaleLabel: deskScaleLabel(sheet, input.document?.printPaper, input.focus === "viewport") });
+  calibratePaper.paper = input.document?.printPaper === "ansiB" ? "half" : "arch-d";
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {

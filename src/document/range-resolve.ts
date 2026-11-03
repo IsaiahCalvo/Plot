@@ -43,6 +43,12 @@ function typicalGear(typical: Typical): { role: RadioRole; product: string; base
     const role = partRole(row.description);
     if (!found && (role === "gateway" || role === "radio")) found = { role, product: row.partNumber ? product : "", base: GENERIC_REACH[role] };
   }
+  // A key row with words only (library M4: no maker, no part) still names its product in the wiring:
+  // the PIM400-485 reaches 200 ft, not Plot's 30 ft starting figure (Hillsdale GGW, gap 18).
+  for (const part of typical.wiring?.parts ?? []) {
+    const known = reachForProduct(part.productId);
+    if (known && (!found || found.role === known.role)) return { role: known.role, product: part.productId.trim(), base: known };
+  }
   if (found) return found;
   const role = partRole(typical.subtitle);
   return role === "gateway" || role === "radio" ? { role, product: "", base: GENERIC_REACH[role] } : null;

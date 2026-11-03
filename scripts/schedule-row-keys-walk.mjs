@@ -1,4 +1,5 @@
 // Excel's Ctrl+Minus (Delete rows) and Ctrl+Shift+Plus (Insert rows) on whole picked rows
+// (with whole rows copied, Ctrl+Shift+Plus is Insert Copied Cells: excelribbon.tips.net T010917)
 // (Microsoft, "Keyboard shortcuts in Excel"), in a table of his own and the BOM's Other Items;
 // with whole columns picked (Ctrl+Space) a custom table takes or adds columns.
 // The job needs custom table t1 with rows OE-1..OE-4 and a "Reader back plate" loose item:
@@ -38,6 +39,40 @@ await page.keyboard.press("Control+Shift+Equal"); await wait(600);
 const afterIns = await col0();
 check("Ctrl+Shift+Plus puts two blank rows above the pick", afterIns.slice(0, 6).join() === "OE-1,,,OE-2,OE-3,OE-4", afterIns);
 await page.keyboard.press("Control+z"); await wait(600);
+// Insert Copied Cells (Excel: with rows copied, Ctrl+Shift+Plus puts the copies in above the pick).
+await page.locator(`${G} tbody td[data-x="0"][data-y="0"]`).click();
+await page.keyboard.press("Shift+Space"); await wait(150);
+await page.keyboard.press("Control+c"); await wait(200);
+await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click();
+const copyMenu = await (async () => { await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click({ button: "right" }); await wait(300); const w = await page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].map((m) => m.textContent.trim().replace(/\s+/g, " "))); await page.keyboard.press("Escape"); await wait(150); return w; })();
+await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click();
+await page.keyboard.press("Control+Shift+Equal"); await wait(700);
+const withCopy = await col0();
+check("with a row copied, Ctrl+Shift+Plus inserts the copy above the pick", withCopy.slice(0, 5).join() === "OE-1,OE-2,OE-1,OE-3,OE-4" && copyMenu.some((w) => w.startsWith("Insert the copied row above")), [withCopy, copyMenu]);
+await page.keyboard.press("Control+z"); await wait(700);
+check("one Ctrl+Z takes the copy out", (await col0()).slice(0, 4).join() === "OE-1,OE-2,OE-3,OE-4", await col0());
+// Remove Duplicates (Microsoft, "Filter for unique values or remove duplicate values"): first one kept, Excel's reply.
+await page.locator(`${G} tbody td[data-x="0"][data-y="0"]`).click();
+await page.keyboard.press("Shift+Space"); await wait(150);
+await page.keyboard.press("Control+c"); await wait(200);
+await page.locator(`${G} tbody td[data-x="0"][data-y="3"]`).click();
+await page.keyboard.press("Control+Shift+Equal"); await wait(700);
+await page.locator(`${G} tbody td[data-x="0"][data-y="1"]`).click({ button: "right" }); await wait(300);
+await page.locator(".canvas-menu .menu-item", { hasText: "Remove Duplicates" }).click(); await wait(300);
+const dupeCols = await page.locator("[data-grid-dupes] input[name=dupes-col]:checked").count();
+await page.locator("[data-dupes-none]").click();
+const offWhenNone = await page.locator("[data-dupes-ok]").isDisabled();
+await page.locator("[data-dupes-all]").click();
+await page.locator("[data-dupes-ok]").click(); await wait(700);
+const said = await toast();
+check("Remove Duplicates ticks every column, takes the later copy out and says so in Excel's words", dupeCols === 2 && offWhenNone && (await col0()).slice(0, 4).join() === "OE-1,OE-2,OE-3,OE-4" && /1 duplicate value found and removed; 4 unique values remain\./.test(said), [dupeCols, offWhenNone, await col0(), said]);
+await page.keyboard.press("Control+z"); await wait(700);
+await page.keyboard.press("Control+z"); await wait(700);
+check("Ctrl+Z twice takes back the removal and the insert", (await col0()).slice(0, 5).join() === "OE-1,OE-2,OE-3,OE-4,", await col0());
+await page.locator(`${G} tbody td[data-x="0"][data-y="1"]`).click({ button: "right" }); await wait(300);
+await page.locator(".canvas-menu .menu-item", { hasText: "Remove Duplicates" }).click(); await wait(300);
+await page.locator("[data-dupes-ok]").click(); await wait(500);
+check("with none, Remove Duplicates says No duplicate values found.", /No duplicate values found\./.test(await toast()), await toast());
 // Whole columns (Ctrl+Space): Ctrl+Shift+Plus puts a column in to the left, Ctrl+Minus takes it out.
 const heads = () => page.locator(`${G} thead td[data-x]`).allInnerTexts().then((all) => all.map((t) => t.trim()).filter(Boolean));
 const headsBefore = await heads();
@@ -85,6 +120,20 @@ await page.locator(`${G} tbody td[data-x="0"][data-y="1"]`).click();
 await page.locator(`${G} tbody td[data-x="0"][data-y="2"]`).click({ modifiers: ["Shift"] });
 const rowMenu = await menuAt(`${G} tbody td[data-x="0"][data-y="1"]`);
 check("a custom table's row menu names Excel's keys and counts the pick", rowMenu.some((w) => w.startsWith("Put 2 rows in above")) && rowMenu.some((w) => w.startsWith("Take these 2 rows out")), rowMenu);
+// A BOM line counts many Devices: picking it, or its Show on plan, picks them all, not just the first.
+await openSchedule(page, "bom");
+const bar = () => page.evaluate(() => document.querySelector("[data-selection-bar]")?.textContent.replace(/\s+/g, " ").trim() ?? "");
+await page.locator(`${B} tbody td[data-x="3"][data-y="3"]`).click(); await wait(800);
+const lineBar = await bar();
+await page.locator(`${B} tbody td[data-x="3"][data-y="2"]`).click(); await wait(800);
+const oneBar = await bar();
+check("a click on a BOM line picks all of its Devices (N1 x10), a one-Device line picks that one", /Selecting 10 Devices/.test(lineBar) && /Selecting IC-1-01/.test(oneBar), [lineBar, oneBar]);
+await page.locator(`${B} tbody td[data-x="3"][data-y="3"]`).click({ button: "right" }); await wait(300);
+await page.locator(".canvas-menu .menu-item", { hasText: "Show on plan" }).click(); await wait(1000);
+check("Show on plan from a BOM line shows all of them", /Selecting 10 Devices/.test(await bar()), await bar());
+await openSchedule(page, "cableTypes");
+const typeMenu = await menuAt('[data-schedule="cableTypes"] [data-schedule-grid] tbody td[data-x="1"][data-y="0"]');
+check("a Cable Type row offers no Delete Device (it did nothing)", !typeMenu.some((w) => w.startsWith("Delete Device")), typeMenu);
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 process.exit(bad ? 1 : 0);

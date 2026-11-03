@@ -31,7 +31,22 @@ export type Closet = {
   readonly contents?: readonly string[];
   /** Its tag on a plan Sheet, a Text box that shows where home runs go (closet-spot.ts). Absent: not on a plan. */
   readonly spot?: { readonly sheetId: string; readonly shapeId: string };
+  /**
+   * Its tag on more plans, one per Sheet: a closet on the site aerial and on its own building's plan
+   * (Varisco's IDF 1 on B01 and B02, S21-7), so cables on each plan measure to it.
+   */
+  readonly moreSpots?: readonly { readonly sheetId: string; readonly shapeId: string }[];
 };
+
+/** Every tag a closet has on the plans, the first one first. */
+export function closetSpotsOf(closet: Pick<Closet, "spot" | "moreSpots">): { readonly sheetId: string; readonly shapeId: string }[] {
+  return [...(closet.spot ? [closet.spot] : []), ...(closet.moreSpots ?? [])];
+}
+
+/** The closet's tag on this Sheet, if it has one there. */
+export function closetSpotOn(closet: Pick<Closet, "spot" | "moreSpots">, sheetId: string): { readonly sheetId: string; readonly shapeId: string } | undefined {
+  return closetSpotsOf(closet).find((spot) => spot.sheetId === sheetId);
+}
 
 /** An amplifier is closet equipment too (Isaiah, 2026-10-02): speaker lines land on its zones. */
 export const EQUIPMENT_KINDS = ["switch", "patchPanel", "panel", "power", "amplifier", "other"] as const;

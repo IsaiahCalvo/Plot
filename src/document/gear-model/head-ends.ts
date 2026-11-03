@@ -1,3 +1,4 @@
+import { deviceTapWatts } from "../systems/paging-zones.ts";
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
@@ -49,7 +50,7 @@ export function headEnds(input: HeadEndInput, warnings: string[]): HeadEndBox[] 
   const out: HeadEndBox[] = [];
   const floor = floorLabel(input.floor);
   if (input.speakers.length > 0) {
-    const taps = input.speakers.map((s) => ({ s, w: tapOf(s.typical) }));
+    const taps = input.speakers.map((s) => ({ s, w: deviceTapWatts(s.device) ?? tapOf(s.typical) }));
     const guessed = taps.filter((t) => t.w === null).length;
     const load = taps.reduce((sum, t) => sum + (t.w ?? DEFAULT_TAP_W), 0);
     const amps = Math.max(1, Math.ceil(load / (AMP_WATTS * AMP_LOAD)));

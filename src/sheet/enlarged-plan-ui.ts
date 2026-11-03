@@ -100,7 +100,7 @@ function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: strin
   const left = (vp.frame.widthIn * px - w) / 2;
   const top = (vp.frame.heightIn * px - h) / 2;
   const turn = vp.rotationDeg ? `;transform:rotate(${vp.rotationDeg}deg)` : "";
-  const world = `width:${mainSize.w * px}px;height:${mainSize.h * px}px;transform:scale(${vp.k}) translate(${-crop.xIn * px}px, ${-crop.yIn * px}px)`;
+  const world = `--view-k:${vp.k};width:${mainSize.w * px}px;height:${mainSize.h * px}px;transform:scale(${vp.k}) translate(${-crop.xIn * px}px, ${-crop.yIn * px}px)`;
   const tone = underlayDisplayOf(sheet.viewport.underlay).tone;
   return `<div class="enlarged-plan-view" data-tone="${tone}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px${turn}">
       <div class="enlarged-plan-crop" data-enlarged-crop></div>
@@ -186,6 +186,8 @@ export function renderEnlargedPlansHtml(input: {
   planHtml?: string;
   /** The main view's Devices as the plan draws them (stillDeviceLayerHtml), while an added view is live. */
   mainDevicesHtml?: string;
+  /** An added view's Devices as the Issue prints them, full tag bubbles and all (view-tags.ts). */
+  viewDevicesHtml?: (vp: PlotViewport) => string;
 }): string {
   const px = input.pxPerIn;
   const views = sheetViewports(input.sheet);
@@ -209,7 +211,7 @@ export function renderEnlargedPlansHtml(input: {
       return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}${shaped ? " is-shaped" : ""}" data-enlarged-plan="${esc(vp.id)}" data-kit-box style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px${shaped ? `;--view-clip:${shapeClipCss(vp)}` : ""}">
         ${shaped ? `<div class="enlarged-plan-hitshape"></div>` : ""}
         <div class="enlarged-plan-clip">${viewBoxHtml(input.sheet, vp, px, planHtml, size)}</div>
-        <div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, vp, px)}</div>
+        <div class="enlarged-plan-devices">${input.viewDevicesHtml ? input.viewDevicesHtml(vp) : devicesHtml(input.host, input.sheet, vp, px)}</div>
         ${shapeHtml(vp, px, picked)}
         ${titleHtml(vp, input.sheet, px)}
         ${vp.locked ? "" : kitHandlesHtml((handle) => `data-enlarged-resize="${handle}"`, "enlarged-kit-handle")}

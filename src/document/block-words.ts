@@ -54,10 +54,14 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
 const SERIES_WORD: Readonly<Record<string, string>> = {
   AMP: "Amplifier",
+  HRN: "Horn",
+  IPS: "IP speaker",
   PA: "Paging adapter",
   // LENS: two strobes share one figure, so each reads by its job.
   "ST-E": "Exterior strobe",
   "ST-I": "Interior strobe",
+  // The wireless panic button draws as a button, read by its job (Cape May, Verkada BR33).
+  DB: "Wireless panic button",
   EXP: "LENS expansion",
   LDB: "Lockdown button",
   LDS: "Lockdown station",

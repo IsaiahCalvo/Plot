@@ -7,6 +7,9 @@ import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
 import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
 import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
+import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
+import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
+import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
 
@@ -152,4 +155,44 @@ export const BUILTIN_C2: Typical = {
   cableLabelRule: "PIM-xx-yy",
 };
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+/**
+ * A door whose controller is a Verkada TD33 slim mullion intercom, its built-in reader the door's
+ * reader: the A9 wiring for the narrow stile, with no REX (St Leos, gap S30-4). The strike is the
+ * hardware installer's; type its model on the Typical's parts row.
+ */
+export const BUILTIN_A11: Typical = {
+  ...verkadaDoor(
+    "lib-door-a11", "A", 11, "Verkada TD33 Slim Intercom Door, Electric Strike, No REX",
+    [
+      part(1, "Door Position Contact, recessed", "GRI", "4460A"),
+      part(2, "Slim Mullion Video Intercom with Built-in Card Reader, on its surface mount plate on the mullion", "Verkada", "TD33"),
+      part(3, "Electric Strike, fail-secure, 12/24 VDC", "", "", true),
+      part(4, "Junction Box", "", "", true),
+    ],
+    DOOR_VERKADA_TD33, cables("E1", "A1", "L3", "L4"),
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
+/** A ButterflyMX video intercom whose dry relay opens the door through the access control panel's REX input (River Edge, gap S6). */
+export const BUILTIN_A12: Typical = {
+  ...verkadaDoor(
+    "lib-door-a12", "A", 12, "ButterflyMX Video Intercom, Relay to the Access Control Panel",
+    [
+      part(1, "Video Intercom, 8 in. Surface", "ButterflyMX", "8-inch Surface Video Intercom"),
+      part(2, "Junction Box", "", "", true),
+      part(3, "45-degree Angle Wall Mount", "ButterflyMX", "XBUT-HG003S"),
+    ],
+    DOOR_BUTTERFLYMX, { kind: "list", items: [{ cableTypeId: cableTypeIdFor("A1"), count: 1 }, { cableTypeId: cableTypeIdFor("F1"), count: 2 }] },
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
+/** A Verkada reader with no lock and no door contact: an elevator cab, a pedestal or a time clock (Somerset, Cape May, gap S27). */
+export const BUILTIN_A13 = verkadaDoor(
+  "lib-door-a13", "A", 13, "Verkada Card Reader Only, No Lock (Elevator Cab, Pedestal or Time Clock)",
+  [READER(1), part(2, "Junction Box", "", "", true)],
+  READER_ONLY, cables("L1"),
+);
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

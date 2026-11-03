@@ -1,10 +1,11 @@
 import { closetsOf } from "../links/types.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { estimateFeet } from "./route-estimate.ts";
+import { deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
 import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
+import type { Typical } from "../typicals.ts";
 import {
   blockOf,
   bubbleCable,
@@ -24,19 +25,25 @@ import {
   type SetScheduleHost,
   type SetTable,
 } from "./table.ts";
-import { findCableType } from "../cable-types.ts";
+import { findCableType, isExistingCable } from "../cable-types.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
-import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runDeviceEndOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
-import { typicalCodeOf } from "../systems/host.ts";
+import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
+import { intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { planScaleOf } from "../pathways.ts";
+import { loopLinks, type LoopLink } from "./paging-loop.ts";
+import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
+import { speakerHead } from "../links/resolve.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -78,6 +85,11 @@ export type CableRun = {
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
   readonly byOthers?: true;
+  /**
+   * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
+   * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
+   */
+  readonly feed?: { readonly to: string; readonly closet: string };
 };
 
 /** What a row adds once its run and closet are known. */
@@ -102,11 +114,11 @@ export function bubbleCodes(host: SetScheduleHost, device: Device): { code: stri
 }
 
 /** The label rule's tail on the wiring's own label head, as the detail prints it (typical-gen-input.ts). */
-function labelOf(cable: WiringCable, rule: string): string {
+function labelOf(cable: WiringCable, rule: string, device?: Device): string {
   const label = cable.label ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
   if (!label || !tail) return label;
-  const head = label.split("-")[0] ?? "";
+  const head = (device ? speakerHead(device, label.split("-")[0]) : label.split("-")[0]) ?? "";
   // Schneider's camera drawings carry their own job's building number ("310-Fyy-Czz"):
   // a number is not a kind of cable, so the Typical's rule names it (C-01-14, not 310-01-14).
   if (!/[A-Za-z]/.test(head)) return rule.trim();
@@ -131,17 +143,41 @@ function onPagingHead(host: SetScheduleHost, device: Device, text: string): stri
 }
 
 /** Each host's paging zones, read once per layout pass. */
-const zoneCache = new WeakMap<readonly Device[], { sections: unknown; zones: Zone[] }>();
+const zoneCache = new WeakMap<readonly Device[], { sections: unknown; typicals: unknown; zones: Zone[] }>();
 
 /** "AMP-1-01, Ch 1": the amplifier channel feeding a 70 V speaker's zone; null for anything else. */
-function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+function zonesOf(host: SetScheduleHost): Zone[] {
   let hit = zoneCache.get(host.devices);
-  if (!hit || hit.sections !== host.sections) {
-    hit = { sections: host.sections, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
+  if (!hit || hit.sections !== host.sections || hit.typicals !== host.typicals) {
+    hit = { sections: host.sections, typicals: host.typicals, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
     zoneCache.set(host.devices, hit);
   }
-  const zone = hit.zones.find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
+  return hit.zones;
+}
+
+function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+  const zone = zonesOf(host).find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
+/**
+ * "Zone 3 Speakers (Type V11)" names the library's speaker Typical, which on a job may be another number or another
+ * Typical altogether (Fort Lee gap 4: V15 was the wall cabinet). Name the Typicals the zone's speakers really have
+ * ("(Type V1, V3)").
+ */
+function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): string {
+  // V17 and V18 say "To Zone 1 Speakers" (Saddle River 8: a fixed "(Type V11)" named the wrong speakers); an older
+  // job's words may still carry a code, which is replaced the same way.
+  const coded = /\(Type [A-Z]{1,3}\d{1,3}\)/.test(words);
+  if (!coded && !/Speakers\s*$/.test(words)) return words;
+  const zones = zonesOf(host);
+  const key = fed.trim().split(/\s+/)[0]!.toLowerCase();
+  const zone = zones.find((z) => z.number.toLowerCase() === key || z.key === fed.trim().toLowerCase());
+  const codes = [...new Set((zone?.speakers ?? []).filter((x) => !x.onLine).map((x) => { const t = typicalOfDevice(host as never, x.device); return t ? typicalCode(t) : ""; }).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  // A zone with no speakers drawn yet keeps the library's words.
+  const list = codes.length > 1 ? `Types ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}` : `Type ${codes[0]}`;
+  if (!codes.length) return words;
+  return coded ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : `${words.trimEnd()} (${list})`;
 }
 
 /** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */
@@ -157,6 +193,9 @@ function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
 }
 
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
+  // A Verkada alarm zone or bus run ends on its board's zone, or on the expander before it (Mountainside gap 4).
+  const hop = alarmHopOf(host, device);
+  if (hop) return `${hop.device.name} ${hop.terminal}`;
   // A LENS strobe lands on its cabinet, the head end or an expansion (decisions audit 3).
   const lens = lensLanding(host, device);
   if (lens) return lens.supply;
@@ -176,21 +215,28 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   if (channel) {
     const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
     const fed = zones[Number(channel[1]) - 1];
-    if (fed) return words.replace(/^Zone \d+/i, `Zone ${fed}`);
+    if (fed) return zoneTypeWords(host, words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
   }
   // An amplifier home: the amplifier in the Device's closet, then the zone words.
   if (/amplifier/i.test(words)) {
     const amp = amplifierOf(host, device);
     return amp ? words.replace(/^amplifier\b/i, amp) : words;
   }
-  // A switch home: the switch the Patching Schedule or the closet names.
-  if (/switch|poe/i.test(words)) {
+  // A switch home: the switch the Patching Schedule or the closet names. A panel's own network cable
+  // (no Typical to name its home) goes to its closet's switch too (St Leos gap 2).
+  if (/switch|poe/i.test(words) || (!words && blockOf(host, device)?.figure === "acp")) {
     const found = switchOf(host, device);
-    return found ? switchText(found) : words;
+    if (found) return switchText(found);
+    // An amplifier out in an IDF patches to that closet's switch, not to the head end's across the building
+    // (Watchung gap 5; land-all.ts pagingHeadFor).
+    const closet = /head end/i.test(words) && !pagingHeadFor(host as unknown as LandHost, device) ? homeClosetOf(host, device) : null;
+    return closet ? `Network Switch, ${closet.name}` : words;
   }
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
   const panel = panelFor(host, device);
   if (!panel) return words;
+  // An existing panel: Plot knows none of its boards or supplies, so the cable lands on it, field verified (River Edge gap 2).
+  if (isExisting(panel)) return `${panel.name} (existing), field verify`;
   // Name the board and supply too, as Section H does, so two doors on
   // "Reader 1" of two boards read apart (round 2 audit).
   const landing = landingOfDevice(host, device);
@@ -238,14 +284,102 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
   return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
 }
 
-function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
-  // Landed on a Device out on the plan: it terminates there, not in the closet the Device would home to.
-  const onDevice = run ? runDeviceEndOf(host, run) : null;
-  if (run && onDevice) {
-    const location = deviceField(onDevice, "location").trim();
-    const length = run.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt } : { length: "", feet: null };
-    return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length, pathway: run.pathway ? "Drawn route" : "" };
+/** Each host's alarm points, read once per layout pass. */
+const alarmCache = new WeakMap<readonly Device[], { typicals: unknown; points: Map<string, IntrusionPoint> }>();
+
+/**
+ * Where a Verkada alarm Device's own cable starts on the panel side (Mountainside gap 4): a door
+ * contact or motion to the zone on its board, an expander, keypad or strobe to the one before it on
+ * its RS-485 chain, or to the panel's port. Null for anything else, or a point that landed nowhere.
+ */
+function alarmHopOf(host: SetScheduleHost, device: Device): NonNullable<IntrusionPoint["from"]> | null {
+  let hit = alarmCache.get(host.devices);
+  if (!hit || hit.typicals !== host.typicals) {
+    hit = { typicals: host.typicals, points: new Map(intrusionPoints(host as never).map((p) => [p.device.id, p])) };
+    alarmCache.set(host.devices, hit);
   }
+  return hit.points.get(device.id)?.from ?? null;
+}
+
+const square = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
+
+/**
+ * A zone or bus run that ends on a board out in the field: "BE-1-03, Corridor 104", measured square
+ * across to it on the plan. One that ends on the panel goes home to the panel's closet as before.
+ */
+function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<IntrusionPoint["from"]>): Where | null {
+  const head = hop.device;
+  if (hop.panel) {
+    const route = runRoute(host, device, null, homeClosetOf(host, head));
+    const closet = homeClosetOf(host, head);
+    return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
+  }
+  const location = deviceField(head, "location").trim();
+  const closet = location ? `${head.name}, ${location}` : head.name;
+  const a = device.placement;
+  const b = head.placement;
+  const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
+  const scale = sheet ? planScaleOf(sheet) : null;
+  if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
+  const feet = estimateFeet(square(a, b) / scale / 12);
+  return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, to ${head.name}` };
+}
+
+/**
+ * A cable with no home words never leaves the door: a maglock door's push button (D1) and the motion
+ * sensor's lock relay (E1) splice in the junction box above the door (St Leos gap 9).
+ */
+function boxAtTheDoor(typical: Typical | null | undefined, cable: WiringCable | undefined): string {
+  if (!cable || cable.home) return "";
+  const box = typical?.wiring?.parts.find((part) => part.kind === "junctionBox");
+  return box ? box.label : "";
+}
+
+/** Where a cable that stays in the door's junction box terminates: at the Device, a few feet of slack. */
+function inTheDoorBox(device: Device, typical: Typical | null | undefined, cable: WiringCable | undefined): Where | null {
+  if (!boxAtTheDoor(typical, cable)) return null;
+  const location = deviceField(device, "location").trim();
+  const feet = estimateFeet(0);
+  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+}
+
+/**
+ * A door cable whose panel hangs over the door (an AC12, S21-3): it runs to the panel, measured on the
+ * plan from the Device to the panel with slack, not back to the panel's closet. Null for any other cable.
+ */
+function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | null): Where | null {
+  if (device.placement.kind !== "placed" || panelAtDoor(device)) return null;
+  if (run && runClosetOf(host, run)) return null;
+  if (deviceSystem(host as unknown as HomeHost, device) !== "access" && landingOfDevice(host, device) === null) return null;
+  const panel = panelFor(host, device);
+  if (!panel || !panelAtDoor(panel) || panel.placement.kind !== "placed" || panel.placement.sheetId !== device.placement.sheetId) return null;
+  const sheetId = device.placement.sheetId;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  const location = deviceField(panel, "location").trim();
+  const closet = location ? `${panel.name}, ${location}` : panel.name;
+  if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
+  const a = device.placement;
+  const b = panel.placement;
+  const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
+  return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
+}
+
+function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
+  // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
+  // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
+  const onDevice = homeDeviceOf(host, device, run);
+  if (onDevice) {
+    const location = deviceField(onDevice, "location").trim();
+    const measured = run?.lengthFt === undefined ? deviceHomeFeet(host, device, onDevice) : null;
+    const length = run?.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt, pathway: run.pathway ? "Drawn route" : "" } : measured?.feet != null ? { length: `${measured.feet} ft`, feet: measured.feet, pathway: measured.pathway } : { length: "", feet: null, pathway: run?.pathway ? "Drawn route" : "" };
+    return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length };
+  }
+  const door = atTheDoorPanel(host, device, run);
+  if (door) return door;
+  const hop = run && run.b.kind !== "open" ? null : alarmHopOf(host, device);
+  const alarm = hop ? alarmWhere(host, device, hop) : null;
+  if (alarm) return alarm;
   const closet = landingClosetOf(host, device, run);
   const route = runRoute(host, device, run, closet);
   return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
@@ -267,14 +401,14 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     const where = whereOf(host, device, run);
     return parts.map((code): CableRun => {
       const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase());
-      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : whole;
+      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
-        ...(atTheDevice(host, device, cable?.home) ?? where),
+        ...(atTheDevice(host, device, cable?.home) ?? inTheDoorBox(device, typical, cable) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home),
+        to: boxAtTheDoor(typical, cable) || (landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home)),
         terminations: terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
@@ -349,11 +483,11 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...atTheDevice(host, device, cable.home),
+    ...(atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
     code: cable.code,
     composite,
-    tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : "",
-    to: enclosureText(host, device, cable.home),
+    tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
+    to: boxAtTheDoor(typical, cable) || enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
     ...(cable.byOthers ? { byOthers: true as const } : {}),
@@ -397,7 +531,25 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
  * schedule each read them in one layout pass. Only EDC's work pulls cable: an
  * existing or demolished Device has none on the schedule (device-status.ts).
  */
-const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device)));
+const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
+  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
+  const links = loopLinks(host);
+  return links.size ? runs.map((run) => looped(host, run, links.get(run.deviceId))) : runs;
+});
+
+/**
+ * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
+ * amplifier (Specialty Steel gap 3): "To" names that Device, its length is the leg between them. A run he landed
+ * or measured himself stays his.
+ */
+function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | undefined): CableRun {
+  if (!link || !/^U1/.test(run.code) || run.part) return run;
+  const linked = run.runId ? linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId) : undefined;
+  if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
+  const where = deviceField(link.prev, "location").trim();
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: `Estimate: 70 V loop from ${link.prev.name}` } : {};
+  return { ...run, to: link.prev.name, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
+}
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
   return [...sharedRuns(host)];
@@ -421,7 +573,9 @@ const COLUMNS: readonly SetColumn[] = [
 
 export function cableTypeText(host: SetScheduleHost, code: string): string {
   const type = cableTypeOf(host, code);
-  return type ? `${type.application}, ${type.description}` : code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
+  if (!type) return code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
+  // Cable the job reuses says so on every row, so nobody pulls it new (Englewood gap 3).
+  return `${type.application}, ${type.description}${isExistingCable(type) ? " (existing, reused)" : type.byOthers ? " (by others)" : ""}`;
 }
 
 function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {

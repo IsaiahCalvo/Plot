@@ -1,6 +1,6 @@
 import { AgentError } from "./session.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, legendSymbols, typicalIndex } from "../document/front-data.ts";
+import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, legendSymbolRows, legendSymbols, typicalIndex } from "../document/front-data.ts";
 import { nextIssueNumber } from "../document/front-actions.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, rfisOf, type FrontEdit } from "../document/front-matter.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
@@ -25,7 +25,7 @@ export function frontView(document: PlotDocument) {
     cover: coverFacts(document),
     fields: { jobNumber: front.jobNumber, submittalNumber: front.submittalNumber, basisLine: front.basisLine, status: front.status, customStatus: front.customStatus, combine: front.combineLegendAndList },
     legend: legendRows(document).map((row) => ({ block: row.plotName, code: row.code, placed: row.placed, hidden: row.hidden, ...(row.reworded ? { words: row.name } : {}), ...(row.order !== undefined ? { moved: true } : {}) })),
-    legendPrints: legendSymbols(document).map((row) => row.name),
+    legendPrints: legendSymbolRows(document as never).rows.map((row) => row.name),
     abbreviations: abbreviationsFor(document),
     ownAbbreviations: front.abbreviations,
     hiddenAbbreviations: front.abbreviationsHidden,
@@ -71,7 +71,7 @@ function revisionEdits(doc: PlotDocument, args: Args): PlotAction[] {
   return actions;
 }
 
-const TEXT_FIELDS = ["jobNumber", "submittalNumber", "basisLine", "customStatus"] as const;
+const TEXT_FIELDS = ["jobNumber", "submittalNumber", "basisLine", "customStatus", "addresses"] as const;
 
 function frontEdits(args: Args): FrontEdit[] {
   const edits: FrontEdit[] = TEXT_FIELDS.flatMap((field) => (flag(args, field) === undefined ? [] : [{ field, value: flag(args, field)! }]));
@@ -95,12 +95,12 @@ export const FRONT_COMMANDS: Command[] = [
       }) },
   {
     name: "front set",
-    usage: `plot front set <job> [--jobNumber 24-118] [--submittalNumber SE-011] [--basisLine "Up to Bulletin 8"] [--status "${ISSUE_STATUSES.join('"|"')}"] [--customStatus "For Bid"]`,
-    summary: "Change the cover's own facts. The status sets the For Record stamp on every Sheet.",
+    usage: `plot front set <job> [--jobNumber 24-118] [--submittalNumber SE-011] [--basisLine "Up to Bulletin 8"] [--status "${ISSUE_STATUSES.join('"|"')}"] [--customStatus "For Bid"] [--addresses "231 Woodside Ave.; 381 Woodside Ave."]`,
+    summary: "Change the cover's own facts. The status sets the For Record stamp on every Sheet. --addresses: more site addresses the cover prints under the title block's, split at \";\" (a blank value takes them off); an own-site Sheet's address prints there by itself.",
     run: (ctx, args) =>
       write(ctx, args, () => {
         const edits = frontEdits(args);
-        if (!edits.length) throw new ArgsError("Say what to change: --jobNumber, --submittalNumber, --basisLine, --status or --customStatus");
+        if (!edits.length) throw new ArgsError("Say what to change: --jobNumber, --submittalNumber, --basisLine, --status, --customStatus or --addresses");
         return edits.map((edit): PlotAction => ({ type: "editFront", edit }));
       }),
   },

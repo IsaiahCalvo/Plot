@@ -38,7 +38,7 @@ import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
-import { movePlanContents } from "./move-plan.ts";
+import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
@@ -133,6 +133,7 @@ import {
   parseSheetLayerStates,
   requireLayer,
   setLayerStateOn,
+  LAYER_VIEW_CONES,
   type Layer,
   type SheetLayerState,
 } from "./layers.ts";
@@ -192,6 +193,7 @@ import {
   drawPolygonOn,
   drawPolylineOn,
   drawRectangleOn,
+  drawPictureOn,
   drawTextOn,
   editShapeTextOn,
   partialEraseOn,
@@ -199,6 +201,7 @@ import {
   setCloudRevisionOn,
   trimShapeOn,
 } from "./draw.ts";
+import { makeWipeoutsOn } from "./wipeout.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
@@ -260,7 +263,8 @@ import { normalRotation, parsePin, parseTagAt, requireViewportPoint, type Device
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
-import { closetsOf, equipmentOf } from "./links/types.ts";
+import { tagIsAway } from "./closet-tag-floor.ts";
+import { closetSpotsOf, closetsOf, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import { renameClosetWords } from "./closet-rename.ts";
@@ -299,6 +303,7 @@ import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
@@ -525,6 +530,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** Loose items he typed onto the Bill of Materials (bom-items.ts). Absent: none. */
   readonly bomItems?: readonly BomItem[];
+  /** Excel-style notes on schedule cells: never printed or exported (cell-notes.ts). */
+  readonly cellNotes?: readonly CellNote[];
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
   readonly overrides?: Overrides;
   /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
@@ -552,6 +559,7 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
   | { readonly type: "renameProject"; readonly name: string }
@@ -586,7 +594,7 @@ export type PlotAction =
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
-  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint }
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
   | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
@@ -708,6 +716,11 @@ export type PlotAction =
   | { readonly type: "setShapeFill"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly fill: PolylineFill | "none" }
   /** Fill (None, Solid or a Hatch, each with its color) and the outline's color, weight and dash on many Shapes, one step (fill-style-actions.ts). */
   | { readonly type: "setShapeStyle"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly style: ShapeStyleEdit }
+  /** Turn closed Shapes into Wipeouts (wipeout.ts): one color for all, or a color per Shape id. */
+  | { readonly type: "drawPicture"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly id?: string }
+  | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
+  /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
+  | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
   | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -956,7 +969,9 @@ function editTitleBlockOn(input: {
   const follow = (sheet: Sheet): Sheet => {
     if (!wide || (isSiteField(wide) && sheet.ownSite)) return sheet;
     const own = sheet.titleBlock[wide];
-    const same = own === was && (sheet.building ?? "") === building;
+    // Only the site and address belong to a building; Systems and the company lines read the same across a
+    // campus's buildings (Hazlet gap 5: Systems typed on B01 changed only B01 on a four-school job).
+    const same = own === was && (!isSiteField(wide) || (sheet.building ?? "") === building);
     if (!same && own.trim() !== "") return sheet;
     return { ...sheet, titleBlock: { ...sheet.titleBlock, [wide]: titleBlock[wide] } };
   };
@@ -997,17 +1012,30 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
 }
 
 /** Turn a plan's north arrow (degrees clockwise from up), or hide or show it. */
-function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, now?: Date): PlotDocument {
+/**
+ * A closet's tag on a plan. A Sheet that has its tag gets it moved; another Sheet gets a tag of its own
+ * beside the ones it has (the site aerial and the building's plan both show it, S21-7), unless that tag sits
+ * on a plan of another floor or building, which it leaves. `only`: the tag moves here from every other Sheet.
+ */
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, now?: Date): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
-  if (closet.spot && allSheets(doc).some((sheet) => sheet.id === closet.spot!.sheetId)) {
-    const old = requireSheet(doc, closet.spot.sheetId);
-    doc = updateSheet(doc, old.id, withoutShape(old, closet.spot.shapeId), now);
-  }
+  const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
+  // A tag left on a plan of another floor or building (the closet moved) moves with this one, as before.
+  const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId)));
+  for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
   const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, at, closetSpotPt(doc)));
   doc = updateSheet(doc, sheetId, drawn.sheet, now);
-  const closets = (doc.closets ?? []).map((item) => (item.id === closetId ? { ...item, spot: { sheetId, shapeId: drawn.shapeId } } : item));
+  // The first tag stays first: the Closets card and Search go to it.
+  const kept = spots.filter((spot) => !gone.includes(spot));
+  const fresh = { sheetId, shapeId: drawn.shapeId };
+  const placed = spots[0] && !gone.includes(spots[0]) ? [...kept, fresh] : spots[0]?.sheetId === sheetId ? [fresh, ...kept] : [...kept, fresh];
+  const closets = (doc.closets ?? []).map((item) => {
+    if (item.id !== closetId) return item;
+    const { moreSpots: _more, ...rest } = item;
+    return { ...rest, spot: placed[0]!, ...(placed.length > 1 ? { moreSpots: placed.slice(1) } : {}) };
+  });
   return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
 }
 
@@ -1156,11 +1184,22 @@ function calibrateDrawingScaleOn(input: {
   }
 
   const appliesHere = calibrated.pages.includes(current.viewport.underlay.source.page);
+  // A snap resizes the plan; every Device, run, Marker and Shape on it goes with it (S3).
+  const k = calibrated.underlay.placement.widthIn / current.viewport.underlay.placement.widthIn;
+  const snapped =
+    input.calibration.snapTo !== undefined && Number.isFinite(k) && Math.abs(k - 1) > 1e-9
+      ? scalePlanContents({
+          sheet: current,
+          devices: input.document.devices,
+          k,
+          pivot: { xIn: (input.calibration.a.xIn + input.calibration.b.xIn) / 2, yIn: (input.calibration.a.yIn + input.calibration.b.yIn) / 2 },
+        })
+      : { sheet: current, devices: null };
   let next = updateSheet(
-    input.document,
+    snapped.devices ? withDevices(input.document, snapped.devices, input.now) : input.document,
     input.sheetId,
     {
-      ...current,
+      ...snapped.sheet,
       viewport: {
         drawingScale: appliesHere ? calibrated.label : current.viewport.drawingScale,
         underlay: calibrated.underlay,
@@ -1882,11 +1921,86 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  const synced = customPagesInStep(input.document, closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, reglueLines(input.document, followWalls(input.document, held))))))))))))));
-  const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
-  // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
-  return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, issuesFollowPages(input.document, kept));
+  return syncStep(input.document, held, input.action);
 }
+
+/** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
+function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
+  const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held))))))))))))));
+  const kept = keptInStep(before, numberedInStep(before, synced), action);
+  // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
+  if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
+  const paged = issuesFollowPages(before, kept);
+  // Ends glued to a box the anchors just carried follow it (Visio: a glued connector stays on its shape).
+  return conesWithFirstCamera(before, reglueLines(paged, followAnchors(before, paged), true));
+}
+
+/**
+ * The first camera put on a plan Sheet turns its View cones Layer on (Noor-Ul-Iman 7: the Layer
+ * starts hidden, so a camera job issued with no cones though its notes and the survey show them).
+ * Only the first: a Sheet that already had cameras, or one he set the Layer on, keeps what it shows,
+ * so no old drawing changes, and hiding the Layer stays his call.
+ */
+function conesWithFirstCamera(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices) return after;
+  const cameraBlocks = new Set(after.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+  if (cameraBlocks.size === 0) return after;
+  const camerasOn = (document: PlotDocument): Map<string, number> => {
+    const counts = new Map<string, number>();
+    for (const device of document.devices) {
+      if (device.placement.kind === "placed" && cameraBlocks.has(device.blockId)) counts.set(device.placement.sheetId, (counts.get(device.placement.sheetId) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const was = camerasOn(before);
+  const now = camerasOn(after);
+  let next = after;
+  for (const [sheetId, count] of now) {
+    if (count === 0 || (was.get(sheetId) ?? 0) > 0) continue;
+    const sheet = findSheet(next, sheetId);
+    if (!sheet || sheet.kind !== "plan" || sheet.layerStates?.some((state) => state.layerId === LAYER_VIEW_CONES)) continue;
+    next = updateSheetQuiet(next, sheetId, { ...sheet, layerStates: setLayerStateOn(sheet.layerStates, LAYER_VIEW_CONES, { hidden: false }) });
+  }
+  return next;
+}
+
+function updateSheetQuiet(document: PlotDocument, sheetId: string, next: Sheet): PlotDocument {
+  return {
+    ...document,
+    sections: document.sections.map((section) => (section.sheets.some((sheet) => sheet.id === sheetId) ? { ...section, sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)) } : section)),
+  };
+}
+
+/**
+ * Many actions as one step with the set's schedule and wall layout pages laid
+ * out once, at the end, not after each action (Watchung: 40 Devices took 21 s,
+ * each add laying every schedule and closet wall out again over 500 Devices). The steps in between
+ * see those pages as they were; then they are laid out from the last
+ * document's data, as one more sync after the last action.
+ */
+export function applyActionsHoldingSchedules(document: PlotDocument, run: (apply: (current: PlotDocument, action: PlotAction, now?: Date) => PlotDocument) => PlotDocument): PlotDocument {
+  let ran = false;
+  let after: PlotDocument;
+  pagesHeld += 1;
+  try {
+    after = run((current, action, now) => {
+      ran = true;
+      return applyAction({ document: current, action, now });
+    });
+  } finally {
+    pagesHeld -= 1;
+  }
+  if (!ran || after === document) return after;
+  // The schedule pages catch up as their own sync: every pass that follows pages (numbers, issues,
+  // hand work, anchors) sees only that change, so nothing the actions already moved moves twice.
+  const scheduled = withSetScheduleSheets(after);
+  const laid = { ...after, sections: scheduled as PlotDocument["sections"] };
+  const walled = withWallFieldSheets(laid);
+  const sections = walled === laid.sections ? scheduled : walled;
+  return sections === after.sections ? after : syncStep(after, { ...after, sections: sections as PlotDocument["sections"] }, { type: "clearSelection" });
+}
+
+let pagesHeld = 0;
 
 /**
  * An issue's Sheets follow Plot's pages when a new page pushes them to new numbers (bughunt 29):
@@ -1990,7 +2104,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withWallFieldSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2048,13 +2162,18 @@ function sameExcept<T extends object>(a: T, b: T, skip: keyof T): boolean {
   return true;
 }
 
+function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): PlotDocument {
+  const { cellNotes: _was, ...rest } = document;
+  return notes.length > 0 ? { ...rest, cellNotes: notes } : rest;
+}
+
 /**
  * The set's schedule Sheets lay themselves out again whenever their rows may
  * have changed, before the detail Sheets take the numbers left in a Section
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
   const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2281,11 +2400,19 @@ function applyActionCore(input: {
   }
   if (isCustomTableAction(action)) {
     try {
-      const changed = applyCustomTableAction(document, action);
+      const table = applyCustomTableAction(document, action);
+      // A custom table's notes ride with their rows when rows go out or come in.
+      const notes = action.type === "editCustomTable" && document.cellNotes ? shiftCustomNotes(document.cellNotes, `custom:${action.table}`, action) : document.cellNotes;
+      const changed = notes === document.cellNotes ? table : withCellNotes(table, notes ?? []);
       return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof CustomTableError ? error.message : "Plot can't change that table");
     }
+  }
+  if (isCellNoteAction(action)) {
+    const notes = applyCellNoteAction(document.cellNotes ?? [], action);
+    if (notes === (document.cellNotes ?? [])) return document;
+    return { ...withCellNotes(document, notes), project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
   if (isBomItemAction(action)) {
     try {
@@ -2437,7 +2564,7 @@ function applyActionCore(input: {
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, input.now);
     case "placeClosetSpot":
-      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, input.now);
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, input.now);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
@@ -2468,6 +2595,24 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "makeWipeout":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => makeWipeoutsOn(sheet, action.shapeIds, action.colors)),
+      }));
+    case "drawPicture":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawPictureOn(sheet, action)),
+      }));
+    case "drawWipeout":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => {
+          const drawn = action.points ? drawPolygonOn(sheet, { points: action.points }) : action.a && action.b ? drawRectangleOn(sheet, { a: action.a, b: action.b }) : null;
+          if (!drawn) throw new Error("A Wipeout needs two corners or three points or more.");
+          const added = drawn.shapes.at(-1)!;
+          const named = action.id ? { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...added, id: action.id }] } : drawn;
+          return makeWipeoutsOn(named, [action.id ?? added.id], action.color);
+        }),
+      }));
     case "setShapeStyle": {
       const current = requireSheet(document, action.sheetId);
       return updateSheet(document, action.sheetId, withShapeStyle(current, action.shapeIds, action.style), input.now);
@@ -3724,7 +3869,9 @@ export function parsePlot(text: string): PlotDocument {
   if (raw.kind !== PLOT_KIND) {
     throw new PlotDocumentError("This is not a Plot job file.");
   }
-  if (raw.version !== PLOT_VERSION) {
+  if (raw.version === PLOT_SHARED_FILES_VERSION) {
+    withSharedFiles(raw);
+  } else if (raw.version !== PLOT_VERSION) {
     throw new PlotDocumentError(`A newer Plot saved this file (file version ${String(raw.version)}).`);
   }
   if (!isRecord(raw.project)) {
@@ -3796,6 +3943,7 @@ export function parsePlot(text: string): PlotDocument {
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
+    ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
@@ -3943,8 +4091,60 @@ function frontParts(raw: Record<string, unknown>): { front?: FrontMatter; issues
   return { ...(front ? { front } : {}), ...(issues ? { issues } : {}) };
 }
 
+/**
+ * A file that keeps each plan or picture once (Kent Place: one 5.4 MB plan PDF
+ * was stored again on every Sheet that showed a page of it). Its bytes sit in
+ * the top-level `files` table and each use names one as `plot-file:<id>`.
+ * Older Plots refuse version 2 as "newer" instead of reading the names as bytes.
+ */
+export const PLOT_SHARED_FILES_VERSION = 2 as const;
+const SHARED_FILE_REF = "plot-file:";
+const SHARED_FILE_MIN = 1024;
+
 export function serializePlot(document: PlotDocument): string {
-  return `${JSON.stringify(document, null, 2)}\n`;
+  const ids = new Map<string, string>();
+  const text = JSON.stringify(
+    document,
+    (key, value: unknown) => {
+      if (key !== "bytesBase64" || typeof value !== "string" || value.length < SHARED_FILE_MIN) return value;
+      let id = ids.get(value);
+      if (id === undefined) {
+        id = `f${ids.size + 1}`;
+        ids.set(value, id);
+      }
+      return `${SHARED_FILE_REF}${id}`;
+    },
+    2,
+  );
+  if (ids.size === 0) return `${text}\n`;
+  const files: Record<string, string> = {};
+  for (const [bytes, id] of ids) files[id] = bytes;
+  // Top-level keys are the only ones indented by exactly two spaces.
+  const versioned = text.replace(/\n {2}"version": 1,\n/, `\n  "version": ${PLOT_SHARED_FILES_VERSION},\n`);
+  return `${versioned.slice(0, versioned.lastIndexOf("}")).trimEnd()},\n  "files": ${JSON.stringify(files)}\n}\n`;
+}
+
+/** Put each `plot-file:<id>` name back as the bytes it names (one shared string per file). */
+function withSharedFiles(raw: Record<string, unknown>): void {
+  const files = raw.files;
+  delete raw.files;
+  if (!isRecord(files)) throw new PlotDocumentError("The file is damaged: its plan files are missing.");
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    if (!isRecord(value)) return;
+    for (const key of Object.keys(value)) {
+      const item = value[key];
+      if (key === "bytesBase64" && typeof item === "string" && item.startsWith(SHARED_FILE_REF)) {
+        const bytes = files[item.slice(SHARED_FILE_REF.length)];
+        if (typeof bytes !== "string") throw new PlotDocumentError("The file is damaged: a plan file it names is missing.");
+        value[key] = bytes;
+      } else if (typeof item === "object" && item !== null) walk(item);
+    }
+  };
+  walk(raw);
 }
 
 export function sectionLettersOf(document: PlotDocument): SectionLetter[] {

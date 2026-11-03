@@ -73,6 +73,12 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Verkada CB63-E": zoom(110, 50, 3840),
   "Verkada CH63-E": heads(4, [112, 42], 3856),
   "Verkada CY63-E": heads(2, [115, 44], 3856),
+  // Read 2026-11-03 (CH52-E page and datasheet, CB62-E datasheet, CD53-E page): lens angle before LDC.
+  "Verkada CH52-E": heads(4, [89, 37], 2688),
+  "Verkada CB62-E": zoom(107, 43, 3840),
+  "Verkada CD53-E": zoom(109, 39, 2688),
+  "Verkada CD52-E": zoom(105, 38, 2688),
+  "Verkada CM41-E": fixed(97, 2688),
   // CP63-E datasheet p.2 (32x zoom, 6.5-212 mm); CB63-TE datasheet p.2 (15-50 mm telephoto, LPR).
   "Verkada CP63-E": zoom(64, 2, 3840),
   "Verkada CB63-TE": zoom(48, 13, 3840),
@@ -83,6 +89,9 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S15500-V3LN": zoom(106, 34, 3072),
   "i-PRO WV-S4556L": fisheye(186, 2192),
   "i-PRO WV-S8544L": heads(4, [100, 43], 2688),
+  "i-PRO WV-S22500-F3L": fixed(95, 3072),
+  "i-PRO WV-S4176A": fisheye(183, 2992),
+  "i-PRO WV-S8543": heads(3, [100, 43], 2688),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),

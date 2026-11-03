@@ -39,12 +39,23 @@ export function riserView(document: PlotDocument) {
     main: plan.mainId ? name(plan.mainId) : null,
     sheets: allSheets(document).filter(isRiserSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
     hidden: plan.hiddenSystems,
+    sites: document.riser?.separateSites ? "separate" : "campus",
     systems: RISER_SYSTEMS,
     buildings: model.buildings,
     closets: model.closets.map((info) => ({ closet: name(info.closet.id), floor: info.closet.buildingFloor, main: info.main, headEnd: info.headEnd, left: cablesText(document, info.bundles.left), right: cablesText(document, info.bundles.right) })),
-    backbones: plan.backbones.map((backbone) => ({ backbone: backboneName(document, backbone), id: backbone.id, from: name(backbone.fromClosetId), to: name(backbone.toClosetId), cables: cablesText(document, backbone.cables) })),
+    backbones: plan.backbones.map((backbone) => ({ backbone: backboneName(document, backbone), id: backbone.id, from: name(backbone.fromClosetId), to: name(backbone.toClosetId), cables: cablesText(document, backbone.cables), ...(backbone.existing ? { existing: true } : {}) })),
     groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id) })),
   };
+}
+
+/** --existing on|off: the owner's cable already in place, none to buy (S21-6). */
+function existingArg(args: Args): boolean | undefined {
+  const value = flag(args, "existing");
+  if (value === undefined) return undefined;
+  const word = value.trim().toLowerCase();
+  if (word === "" || word === "on" || word === "yes" || word === "true") return true;
+  if (word === "off" || word === "no" || word === "false") return false;
+  throw new ArgsError('Say --existing on or --existing off');
 }
 
 function cablesArg(document: PlotDocument, args: Args): CableItem[] | undefined {
@@ -83,30 +94,32 @@ export const RISER_COMMANDS: Command[] = [
   },
   {
     name: "riser backbone add",
-    usage: 'plot riser backbone add <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"]',
-    summary: "Add a backbone between two closets. With no --cables it is one CAT6 (A1) in a building and 6-strand OM3 fiber (N1) between buildings.",
+    usage: 'plot riser backbone add <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"] [--existing on]',
+    summary: "Add a backbone between two closets. With no --cables it is one CAT6 (A1) in a building and 6-strand OM3 fiber (N1) between buildings. --existing on: the owner's cable is already there (the riser says Existing (By Others), the Bill of Materials buys none).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const from = findClosetRef(doc, need(args, "from", "the closet it leaves")).id;
         const to = findClosetRef(doc, need(args, "to", "the closet it runs to")).id;
         if (from === to) throw new ArgsError("A backbone runs between two different closets");
         const cables = cablesArg(doc, args);
-        return [{ type: "addBackbone", fromClosetId: from, toClosetId: to, ...(cables ? { cables } : {}) }];
+        const existing = existingArg(args);
+        return [{ type: "addBackbone", fromClosetId: from, toClosetId: to, ...(cables ? { cables } : {}), ...(existing ? { existing } : {}) }];
       }),
   },
   {
     name: "riser backbone edit",
-    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none]',
-    summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it.",
+    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none] [--existing on|off]',
+    summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it. --existing on marks the owner's cable already in place: the riser draws it and says Existing (By Others), the Bill of Materials buys none; off makes it EDC's again.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const backbone = findBackbone(doc, args);
         const cables = cablesArg(doc, args);
         const newTo = flag(args, "new-to");
         const lengthText = flag(args, "length");
-        if (cables === undefined && newTo === undefined && lengthText === undefined) throw new ArgsError("Say what to change: --cables, --new-to or --length");
+        const existing = existingArg(args);
+        if (cables === undefined && newTo === undefined && lengthText === undefined && existing === undefined) throw new ArgsError("Say what to change: --cables, --new-to, --length or --existing");
         const lengthFt = lengthText === undefined ? undefined : backboneLengthArg(lengthText);
-        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}), ...(lengthFt !== undefined ? { lengthFt } : {}) };
+        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}), ...(lengthFt !== undefined ? { lengthFt } : {}), ...(existing !== undefined ? { existing } : {}) };
         return [action];
       }),
   },
@@ -115,6 +128,17 @@ export const RISER_COMMANDS: Command[] = [
     usage: 'plot riser backbone remove <job> --from "IDF 1" [--to MDF] [--number 2]',
     summary: "Take a backbone off the riser.",
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteBackbone", backboneId: findBackbone(doc, args).id }]),
+  },
+  {
+    name: "riser sites",
+    usage: "plot riser sites <job> separate|campus",
+    summary: "separate: each building is its own site with its own network (several schools under one job): no backbone runs between buildings, each building's first closet is its main one, and no Campus Backbone Riser. campus (the default) puts every building on one network, backbones to the MDF.",
+    run: (ctx, args) =>
+      write(ctx, args, () => {
+        const word = arg(args, 1, "separate or campus").toLowerCase();
+        if (word !== "separate" && word !== "campus") throw new ArgsError(`Say separate or campus, not "${word}"`);
+        return [{ type: "setSeparateSites", on: word === "separate" }];
+      }),
   },
   {
     name: "riser systems",

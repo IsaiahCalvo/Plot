@@ -35,7 +35,7 @@ const patch = (id: string, port: string, to: string): { cable: CableSpec; line: 
   line: { cable: id, from: { part: "SW", lands: [port] }, drops: [{ part: to, lands: ["ETH"] }] },
 });
 const PATCHES = [patch("PC1", "P1", "CTRL"), patch("PC2", "P2", "PRE"), patch("PC3", "P3", "IO"), patch("PC4", "P4", "AMP"), patch("PC5", "P5", "ATA")];
-const zone = (n: 1 | 2): CableSpec => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers (Type V11)`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
+const zone = (n: 1 | 2): CableSpec => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
 
 /**
  * The 10U cabinet top to bottom, one rack space (1.75 in) per row: the switch,
@@ -64,7 +64,7 @@ export const NQ_HEAD_V17: TypicalSpec = {
     ...PATCHES.map((p) => p.cable),
     { id: "UP", code: "A1", label: "PA-yy-zz", home: "To School Network Switch (By Others)", plugTo: "SW", conductors: [] },
     zone(1), zone(2),
-    { id: "LN", code: "U3", label: "PA-yy-zz", home: "From LENS Relay (Type V15)", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
+    { id: "LN", code: "U3", label: "PA-yy-zz", home: "From LENS Relay", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
     { id: "TEL", code: "", tickText: "RJ11 Line Cord", home: "From Phone System Paging Port or Trunk (By Others)", plugTo: "ATA", conductors: [] },
   ],
   avLines: [
@@ -83,7 +83,7 @@ export const NQ_HEAD_V17: TypicalSpec = {
       "1. C4000 bundle by zone count: B1 up to 3 zones, B2 up to 9, B3 up to 24.",
       "2. One bridged amplifier channel per 70 V zone; add NQ-A4060-G2 (2 x 120 W) or NQ-A4120-G2 (2 x 240 W) amplifiers by zone watts, each at 80% or less.",
       "3. Phone page code: all-call by default. Zone paging needs a Nyquist phone or a dialed zone code.",
-      "4. LENS lands on NQ-E7010 input 1 as an emergency all-call routine (Type V15).",
+      "4. LENS lands on NQ-E7010 input 1 as an emergency all-call routine.",
       "5. Bells: Nyquist runs the bell schedule; clocks and paging share the school's NTP server.",
       "6. The Bogen DDU250 desk mic at the office plugs into the NQ-P0100's MIC IN 1 on its own cable.",
       "7. Plug every line cord into the UPS. Keep 70 V lines out of any cable or sheath with phone or data pairs.",

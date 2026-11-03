@@ -27,6 +27,18 @@ describe("landing cables by hand", () => {
     expect(equipmentOf(doc).filter((item) => item.deviceId === acp!.id)).toHaveLength(1);
   });
 
+  it("drops the panel row with its deleted ACP Device, and the door cable comes loose (River Edge gap 22)", () => {
+    let doc = drop(drop(job(), "block-cr"), "block-acp", 8);
+    const [reader, acp] = doc.devices;
+    doc = act(doc, { type: "setDeviceCable", deviceIds: [reader!.id], value: a1(doc) });
+    doc = act(doc, { type: "landRun", runId: runsOfDevice(doc, reader!.id)[0]!.id, on: { deviceId: acp!.id } });
+    expect(equipmentOf(doc).some((item) => item.deviceId === acp!.id)).toBe(true);
+    doc = act(doc, { type: "deleteDevice", deviceId: acp!.id });
+    expect(equipmentOf(doc).some((item) => item.deviceId === acp!.id)).toBe(false);
+    expect(runsOfDevice(doc, reader!.id)[0]!.b).toEqual({ kind: "open" });
+    expect(texts(doc).filter((text) => /gone/.test(text))).toEqual([]);
+  });
+
   it("asks for a port when a cable lands on a switch, then takes it", () => {
     let doc = drop(job(), "block-c");
     const cam = doc.devices[0]!;

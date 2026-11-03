@@ -44,16 +44,26 @@ describe("a new Project", () => {
       C: "lib-camera-n1", CR: "lib-door-a6",
       // Verkada's cameras (first-use ruling 2026-10-03), each with its own detail.
       "Verkada CD43": "lib-camera-vk-n1", "Verkada CD53": "lib-camera-vk-n14", "Verkada CD63": "lib-camera-vk-n15", "Verkada CM42": "lib-camera-vk-n7",
+      "Verkada CD43-E": "lib-camera-vk-n16", "Verkada CD52-E": "lib-camera-vk-n20", "Verkada CD53-E": "lib-camera-vk-n19", "Verkada CD63-E": "lib-camera-vk-n18",
+      "Verkada CM41-E": "lib-camera-vk-n23", "Verkada CB62-E": "lib-camera-vk-q5", "Verkada CH52-E": "lib-camera-vk-r12",
       "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
-      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", IC: "lib-door-a9", WAP: "lib-net-w1",
+      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", "Verkada CR63-E": "lib-camera-q9", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
       LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6", ATS: "lib-lens-x8",
       PA: "lib-av-v17", SPK: "lib-av-v11",
+      // Horns and PoE IP speakers (ClickUp rebuilds, 2026-11-03).
+      HRN: "lib-av-v3", IPS: "lib-av-v21",
       // An amplifier on its own (2026-10-03).
       AMP: "lib-av-v18",
       "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", CWD: "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",
       // The Verkada intrusion alarm (Davion, 2026-11-02).
-      BP: "lib-alarm-i1", BE: "lib-alarm-i2", KP: "lib-alarm-i3", MS: "lib-alarm-i4", SS: "lib-alarm-i5", DPC: "lib-alarm-i6",
+      BP: "lib-alarm-i1", BE: "lib-alarm-i2", KP: "lib-alarm-i3", MS: "lib-alarm-i4", SS: "lib-alarm-i5", DPC: "lib-alarm-i6", WH: "lib-alarm-i7", DB: "lib-alarm-i8",
+      // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
+      "i-PRO WV-S15500-V3LN": "lib-camera-ip-q2", "i-PRO WV-S22500-F3L": "lib-camera-ip-n17", "i-PRO WV-S22500-V3L": "lib-camera-ip-n8",
+      "i-PRO WV-S25500-V3LN": "lib-camera-ip-n9", "i-PRO WV-S35402-F2L": "lib-camera-ip-n10", "i-PRO WV-S4176A": "lib-camera-ip-p3",
+      "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
+      // The off-grid camera pole's solar and LTE unit (Camden gap 1).
+      SOL: "lib-misc-m11",
     });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.

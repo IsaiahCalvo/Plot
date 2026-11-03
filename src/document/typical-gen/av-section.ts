@@ -58,7 +58,11 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   const keyed: { id: string; x: number; y: number; dx?: number; dy?: number }[] = [];
   const callouts: SectionCallout[] = [];
   // Ceiling board, cut for the speaker; lay-in tile breaks at the T-bars 12 in each side.
-  const cuts: [number, number][] = tile ? [[x0, X(-12.5)], [X(-11.5), X(-6.25)], [X(6.25), X(11.5)], [X(12.5), x0 + SECTION_W]] : [[x0, X(-6.25)], [X(6.25), x0 + SECTION_W]];
+  // A 2x2 drop-in speaker takes the whole tile's place (Bogen CSD2X2), so no tile is left in its cell.
+  const dropIn = tile && (find((p) => p.kind === "speaker")?.size.w ?? 0) >= 23;
+  const cuts: [number, number][] = dropIn
+    ? [[x0, X(-12.5)], [X(12.5), x0 + SECTION_W]]
+    : tile ? [[x0, X(-12.5)], [X(-11.5), X(-6.25)], [X(6.25), X(11.5)], [X(12.5), x0 + SECTION_W]] : [[x0, X(-6.25)], [X(6.25), x0 + SECTION_W]];
   for (const [a, b] of cuts) out.push(rect(a, lidTop, b - a, lidT, tile ? "tile" : "gypsum", WEIGHT.thin, fill));
   out.push({ t: "text", x: x0, y: lidTop - pt(2.5), s: "Finished Ceiling", size: TEXT.body, ...bi, tag: "ceilingLabel" });
   let seat = lidTop; // what the can's bottom sits on
@@ -178,7 +182,9 @@ function cable(out: Prim[], callouts: SectionCallout[], ctx: AvContext, spk: Par
   callouts.push(tile
     ? { lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(10) }
     : { lines: ["Cable", "Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(26), knee: pt(1.5), bay: true });
+  // A 2x2 drop-in has leads, spliced with wire nuts in the speaker's own electrical box (Bogen CSD2X2), not a strip.
+  const leads = (spk?.size.w ?? 0) >= 23;
   callouts.push(tile
-    ? { lines: ["Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: pt(2) }
+    ? { lines: [leads ? "Electrical Box, Wire-Nut Splices" : "Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: leads ? -pt(1) : pt(2) }
     : { lines: ["Speaker", "Terminal", "Strip"], target: [X(-5.2), canTop + 1.4 * S], side: -1, end: "arrow", dy: -pt(17), knee: pt(1.5), bay: true });
 }

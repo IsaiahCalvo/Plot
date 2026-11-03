@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -42,6 +42,62 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v18-nyquist-amplifier",
     title: "Paging Type V18 (Bogen NQ-A4060-G2 amplifier on its own, 10U wall cabinet)",
     changed: "New, for the AMP Block, which had no Typical. V17's amplifier on its own in a 10U wall cabinet: CAT6 (A1) to the paging switch, CH 1 and CH 2 bridged on two existing 70 V zones (U1, Type V11), the line cord to a UPS.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v19",
+    name: "lib-v19-bdt30a-horn",
+    title: "Paging Type V19 (Bogen BDT30A bi-directional horn)",
+    changed: "New (Specialty Steel gap 9). The BDT30A at Bogen's size (9-5/8 in horns, 12-1/8 in deep) on a wall or column at 12 ft, taps 30 to 1.8 W at 70 V, the line looped under its TCSPT1 terminal cover.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v20",
+    name: "lib-v20-csd2x2-drop-in",
+    title: "Paging Type V20 (Bogen CSD2X2VRU 2' x 2' drop-in speaker)",
+    changed: "New (Fort Lee gap 2, Hazlet 7). Bogen's 24 x 24 x 4-7/8 in drop-in in place of a whole tile with its own back can, rotary taps 4 to 1/4 W, Red 70 V and Black COM leads spliced with wire nuts in its own box, seismic points wired to structure.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v21",
+    name: "lib-v21-algo-8180",
+    title: "Paging Type V21 (Algo 8180 PoE IP speaker)",
+    changed: "New (CPC High Point gap 1), for the IPS Block. The 8180 on its wall bracket over a single gang box, CAT6 (A1) to a PoE switch, 802.3af Class 0 at 12.95 W.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v22",
+    name: "lib-v22-mb8tslvr-metal-box",
+    title: "Paging Type V22 (Bogen MB8TSLVR angled metal box wall speaker)",
+    changed: "New (Hazlet 7, Saddle River S19-4). Bogen's 11-5/8 in square metal box, 5-3/8 in deep at the top, face 12.5 degrees down, taps 4 to 1/8 W, surface on the wall over a single gang box.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v23",
+    name: "lib-v23-control-126wt",
+    title: "Paging Type V23 (JBL Control 126WT in-wall speaker)",
+    changed: "New (Saddle River S19-5). JBL's 8.5 x 11 in in-wall speaker, 4.1 in deep, 70 V taps 30/15/7.5/3.7 W (set 3.7 W), +/- terminals, single gang box below.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v24",
+    name: "lib-v24-shs-3t2",
+    title: "Paging Type V24 (AtlasIED SHS-3T2 hidden speaker)",
+    changed: "New (Saddle River S19-5). AtlasIED's 3.62 x 4.3 x 6.2 in surface speaker, sold in pairs, 70 V taps 4/2/1/0.5 W (set 1 W).",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v25",
+    name: "lib-v25-bogen-a6t",
+    title: "Paging Type V25 (Bogen A6T outdoor cabinet speaker)",
+    changed: "New (Saddle River S19-5). Bogen's 7-1/8 x 13-7/16 x 7-11/16 in outdoor cabinet speaker, 70 V taps 32/16/8 W (set 8 W), weatherproof box.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v26",
+    name: "lib-v26-bogen-a2t",
+    title: "Paging Type V26 (Bogen A2T outdoor cabinet speaker)",
+    changed: "New (Saddle River S19-5). Bogen's 9 x 8 x 8-1/4 in outdoor cabinet speaker, 70 V taps 16/8/4 W (set 4 W), weatherproof box.",
     justified: [NO_SCHNEIDER],
   },
 ];

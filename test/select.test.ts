@@ -327,7 +327,9 @@ describe("Layers", () => {
       action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_CAMERAS, hidden: true },
     });
     expect(document.devices[0]?.name).toBe("C-2-01");
+    // The first camera turned View cones on (Noor-Ul-Iman 7).
     expect(findSheet(document, "B1")?.layerStates).toEqual([
+      { layerId: "layer-view-cones", hidden: false, locked: false },
       { layerId: LAYER_CAMERAS, hidden: true, locked: false },
     ]);
     document = applyAction({
@@ -405,6 +407,7 @@ describe("save and open", () => {
     expect(opened.devices[0]?.placement).toMatchObject({ kind: "placed", widthIn: 2.4, heightIn: 1.8 });
     expect(opened.devices[0]?.name).toBe("C-2-01");
     expect(findSheet(opened, "B1")?.layerStates).toEqual([
+      { layerId: "layer-view-cones", hidden: false, locked: false },
       { layerId: LAYER_CAMERAS, hidden: true, locked: true },
     ]);
   });

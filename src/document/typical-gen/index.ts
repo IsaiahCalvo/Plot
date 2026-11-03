@@ -48,5 +48,7 @@ export { CLOCK_TYPICALS } from "./presets/clock.ts";
 export { CELLULAR_M7 } from "./presets/cellular.ts";
 export { DOOR_WIRELESS_C1 } from "./presets/door-wireless-c1.ts";
 export { GATEWAY_M4 } from "./presets/gateway-pim.ts";
+export { GATEWAY_M10, GWE } from "./presets/gateway-gwe.ts";
+export { DOOR_WIRELESS_C3, LE_LOCK } from "./presets/door-wireless-le.ts";
 export { RADIO_M8, RADIO_M9 } from "./presets/radio-ptp.ts";
 export { NQ_AMP_V18 } from "./presets/av-nyquist-amp.ts";

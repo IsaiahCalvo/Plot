@@ -1,3 +1,4 @@
+import type { TypicalImage } from "./typicals.ts";
 import { parsePortSnapshot, type PortSnapshot } from "./issued-ports.ts";
 /**
  * The front of the set's own facts (docs/spec/v2/front-of-set-decisions.md):
@@ -65,6 +66,13 @@ export type FrontMatter = {
   readonly rfis?: readonly PendingRfi[];
   /** Outside documents on the Drawing List as Attached rows. Missing on older jobs: none. */
   readonly attachments?: readonly Attachment[];
+  /** A picture on the cover under the title stack: the campus aerial key (Calvary gap 15). Missing: none. */
+  readonly coverPicture?: TypicalImage;
+  /**
+   * More site addresses the cover prints under the title block's own (Varisco's 231, 233, 243 and 381
+   * Woodside, S21-10). Missing: none, and the cover adds each own-site Sheet's address by itself.
+   */
+  readonly addresses?: readonly string[];
 };
 
 /** One issue of the whole set (decisions 4 to 6): the Drawing List's X column. */
@@ -171,6 +179,17 @@ export function rfisOf(front: FrontMatter): readonly PendingRfi[] {
 }
 
 /** Reads a saved front record; anything missing or wrong falls back to the default, never a refusal. */
+/** A saved cover picture, or nothing when it is missing or damaged. */
+function coverPictureOf(value: unknown): { coverPicture?: TypicalImage } {
+  if (typeof value !== "object" || value === null) return {};
+  const raw = value as Record<string, unknown>;
+  const widthPx = Number(raw.widthPx);
+  const heightPx = Number(raw.heightPx);
+  if (typeof raw.bytesBase64 !== "string" || !raw.bytesBase64 || !(widthPx > 0) || !(heightPx > 0)) return {};
+  const mimeType = raw.mimeType === "image/png" ? "image/png" : "image/jpeg";
+  return { coverPicture: { kind: "image", mimeType, bytesBase64: raw.bytesBase64, widthPx, heightPx, source: typeof raw.source === "string" ? raw.source.slice(0, 200) : "" } };
+}
+
 export function parseFrontMatter(value: unknown): FrontMatter | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const raw = value as Record<string, unknown>;
@@ -187,6 +206,8 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     combineLegendAndList: raw.combineLegendAndList === true,
     ...(Array.isArray(raw.rfis) ? { rfis: raw.rfis.flatMap((item) => parseRfi(item) ?? []) } : {}),
     ...(Array.isArray(raw.attachments) ? { attachments: raw.attachments.flatMap((item) => parseAttachment(item) ?? []) } : {}),
+    ...coverPictureOf(raw.coverPicture),
+    ...(Array.isArray(raw.addresses) && strings(raw.addresses).length > 0 ? { addresses: strings(raw.addresses).map((line) => line.slice(0, 120)).slice(0, 12) } : {}),
   };
 }
 
@@ -215,6 +236,8 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
 
 export type FrontEdit =
   | { readonly field: "jobNumber" | "submittalNumber" | "basisLine" | "customStatus"; readonly value: string }
+  /** The cover's more addresses, one per line (or split at ";"); blank takes them all off. */
+  | { readonly field: "addresses"; readonly value: string }
   | { readonly field: "status"; readonly value: IssueStatus }
   | { readonly field: "legendRow"; readonly blockId: string; readonly shown: boolean; readonly by?: "desk" | "cli" }
   /**
@@ -231,7 +254,9 @@ export type FrontEdit =
   /** One Pending RFI Log row: `index` past the end adds it; null, or all three blank, takes it out. */
   | { readonly field: "rfi"; readonly index: number; readonly rfi: PendingRfi | null }
   /** One Attached row: `index` at the end adds it; null takes it out. A blank name is refused. */
-  | { readonly field: "attachment"; readonly index: number; readonly attachment: Attachment | null };
+  | { readonly field: "attachment"; readonly index: number; readonly attachment: Attachment | null }
+  /** The cover's picture; null takes it off. */
+  | { readonly field: "coverPicture"; readonly picture: TypicalImage | null };
 
 function toggled(list: readonly string[], id: string, on: boolean): string[] {
   const rest = list.filter((item) => item !== id);
@@ -274,6 +299,15 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       else list.splice(edit.index, 1);
       return { ...front, rfis: list };
     }
+    case "coverPicture": {
+      if (!edit.picture) {
+        const { coverPicture: _gone, ...rest } = front;
+        return rest;
+      }
+      const picture = coverPictureOf(edit.picture).coverPicture;
+      if (!picture) throw new Error("Give the cover a PNG or JPEG picture");
+      return { ...front, coverPicture: picture };
+    }
     case "attachment": {
       const list = [...attachmentsOf(front)];
       const adding = edit.index === list.length && edit.attachment !== null;
@@ -288,6 +322,13 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       const file = edit.attachment.file;
       list[edit.index] = file ? { title, file } : { title };
       return { ...front, attachments: list };
+    }
+    case "addresses": {
+      const { addresses: _was, ...rest } = front;
+      const lines = edit.value.split(/[;\n]/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+      if (lines.length > 12) throw new Error("The cover holds up to 12 more addresses");
+      if (lines.some((line) => line.length > 120)) throw new Error("Keep each address to 120 characters");
+      return lines.length > 0 ? { ...rest, addresses: lines } : rest;
     }
     case "abbreviationOrder": {
       const { abbreviationOrder: _, ...rest } = front;

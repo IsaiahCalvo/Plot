@@ -25,7 +25,30 @@ export type CableType = {
    * (max-run.ts). 0 means no limit.
    */
   readonly maxRunFt?: number;
+  /**
+   * Cable already in the walls that the job reuses (Englewood gap 3: 52 of 61
+   * cameras on the owner's CAT5e/CAT6). Its runs stay on the Cable Schedule
+   * and the bubbles, marked existing, but EDC buys and pulls none of it, and
+   * Issue does not ask to land it on a port Plot cannot see.
+   */
+  readonly existing?: boolean;
+  /**
+   * Cable another trade buys and pulls (Hillsdale gap 12: JCT pulled every
+   * cable). Its runs stay on the Cable Schedule, marked by others, and off
+   * the Bill of Materials' buy list; EDC still lands them.
+   */
+  readonly byOthers?: boolean;
 };
+
+/** Cable EDC does not buy: the job reuses it, or another trade furnishes it. */
+export function isUnboughtCable(type: Pick<CableType, "existing" | "byOthers"> | undefined | null): boolean {
+  return type?.existing === true || type?.byOthers === true;
+}
+
+/** Cable the job reuses: nothing to buy or pull. */
+export function isExistingCable(type: Pick<CableType, "existing"> | undefined | null): boolean {
+  return type?.existing === true;
+}
 
 export class CableTypeError extends Error {
   readonly name = "CableTypeError";
@@ -80,6 +103,9 @@ const EDC_CABLES: readonly Seed[] = [
   ["S2", "22AWG – 4C", "LENS Lockdown Station (Contact and LED)", "", ""],
   ["S3", "22AWG – 6C", "LENS Button Box, Status Station", "", ""],
   ["S4", "24AWG – 25P (CAT 3)", "LENS-2 Board to Punch Block (Factory)", "", ""],
+  // Solar DC (Camden gap 1): a panel or two-panel adapter down the pole to the battery unit, MC4 at both ends.
+  // No part here: Gridless sells it as the GSX-024 extender pair, keyed on M11.
+  ["SL", "PV Wire – 2C, MC4 Ends", "Solar DC (Panel to Battery Unit)", "", "", "Outdoor, Sunlight Resistant"],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
@@ -187,6 +213,8 @@ export function parseCableType(value: unknown): CableType {
     maker: text(raw.maker),
     partNumber: text(raw.partNumber),
     ...maxRunField(raw.maxRunFt),
+    ...(raw.existing === true ? { existing: true } : {}),
+    ...(raw.byOthers === true ? { byOthers: true } : {}),
   };
 }
 

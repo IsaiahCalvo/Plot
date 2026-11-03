@@ -32,6 +32,18 @@ export type DeviceView = {
   /** The View angle: the horizontal angle within the lens range. Absent means the widest. */
   readonly zoomDeg?: number;
   readonly purpose?: ViewPurpose;
+  /**
+   * Reach he typed, feet on the floor: the cone stops there even when the lens reaches farther
+   * (Noor-Ul-Iman 6: a CM42's Observe reach filled the building). Absent: the lens's reach.
+   */
+  readonly reachFt?: number;
+  /**
+   * A multisensor's heads aimed one by one (YMCA Camp Mason 6: the survey aims each CH53-E sensor on its own):
+   * each head's turn from the camera's heading, one per head. Kept relative, so turning the camera or its plan
+   * turns every head with it. Absent: the heads spread evenly round the heading. Verkada's CH53-E sheet pans
+   * each head +/- 180 degrees, so any aim is one the camera can take.
+   */
+  readonly headOffsetsDeg?: readonly number[];
 };
 
 export type DeviceViewPatch = {
@@ -39,6 +51,10 @@ export type DeviceViewPatch = {
   /** The View angle in degrees, between the lens's tele and wide ends; null goes back to the widest. */
   readonly zoomDeg?: number | null;
   readonly purpose?: ViewPurpose | null;
+  /** Typed reach in feet; null goes back to the lens's reach. */
+  readonly reachFt?: number | null;
+  /** Each head's own heading, compass degrees like headingDeg, one per head; null spreads them evenly again. */
+  readonly headsDeg?: readonly number[] | null;
 };
 
 export function isViewPurpose(value: unknown): value is ViewPurpose {
@@ -59,16 +75,18 @@ export function normalizeHeading(deg: number): number {
 export function parseDeviceView(value: unknown): DeviceView | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const raw = value as Record<string, unknown>;
-  const out: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose } = {};
+  const out: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose; reachFt?: number; headOffsetsDeg?: number[] } = {};
   if (typeof raw.headingDeg === "number" && Number.isFinite(raw.headingDeg)) out.headingDeg = normalizeHeading(raw.headingDeg);
   if (typeof raw.zoomDeg === "number" && Number.isFinite(raw.zoomDeg) && raw.zoomDeg > 0 && raw.zoomDeg <= 360) out.zoomDeg = raw.zoomDeg;
   if (isViewPurpose(raw.purpose)) out.purpose = raw.purpose;
+  if (typeof raw.reachFt === "number" && Number.isFinite(raw.reachFt) && raw.reachFt > 0) out.reachFt = raw.reachFt;
+  if (Array.isArray(raw.headOffsetsDeg) && raw.headOffsetsDeg.length > 1 && raw.headOffsetsDeg.every((d) => typeof d === "number" && Number.isFinite(d))) out.headOffsetsDeg = raw.headOffsetsDeg.map((d) => normalizeHeading(d as number));
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** A view with a patch applied; a null clears that setting. Undefined when nothing is left. */
 export function patchDeviceView(view: DeviceView | undefined, patch: DeviceViewPatch): DeviceView | undefined {
-  const next: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose } = { ...(view ?? {}) };
+  const next: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose; reachFt?: number; headOffsetsDeg?: readonly number[] } = { ...(view ?? {}) };
   if (patch.headingDeg === null) delete next.headingDeg;
   else if (patch.headingDeg !== undefined) {
     if (!Number.isFinite(patch.headingDeg)) throw new Error("Type a heading in degrees");
@@ -84,7 +102,32 @@ export function patchDeviceView(view: DeviceView | undefined, patch: DeviceViewP
     if (!isViewPurpose(patch.purpose)) throw new Error("Pick Detect, Observe, Recognize or Identify");
     next.purpose = patch.purpose;
   }
+  if (patch.reachFt === null) delete next.reachFt;
+  else if (patch.reachFt !== undefined) {
+    if (!(patch.reachFt > 0 && patch.reachFt <= 2000)) throw new Error("Type a reach in feet, more than 0");
+    next.reachFt = Math.round(patch.reachFt * 10) / 10;
+  }
+  if (patch.headsDeg === null) delete next.headOffsetsDeg;
+  else if (patch.headsDeg !== undefined) {
+    if (patch.headsDeg.length < 2 || !patch.headsDeg.every(Number.isFinite)) throw new Error("Type a heading in degrees for each head");
+    // The first head is the camera's heading; the rest keep their turn from it.
+    const heading = normalizeHeading(patch.headsDeg[0]!);
+    next.headingDeg = Math.round(heading * 100) / 100;
+    next.headOffsetsDeg = patch.headsDeg.map((deg) => Math.round(normalizeHeading(deg - next.headingDeg!) * 100) / 100);
+  }
   return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * Where each head of the camera looks, compass degrees: one for a single lens, each multisensor head on its
+ * own aim when he set one (headOffsetsDeg, as many as the lens has heads), else spread evenly round the heading.
+ */
+export function headHeadingsDeg(lens: CameraLens, view: DeviceView | undefined): number[] {
+  const heading = view?.headingDeg ?? DEFAULT_HEADING_DEG;
+  const count = lens.layout === "heads" ? Math.max(1, lens.sensors ?? 1) : 1;
+  const own = view?.headOffsetsDeg;
+  const offsets = own && own.length === count ? own : Array.from({ length: count }, (_, k) => (360 * k) / count);
+  return offsets.map((offset) => normalizeHeading(heading + offset));
 }
 
 /** The angle the camera is set to: the stored zoom held inside the lens range, else the widest. */

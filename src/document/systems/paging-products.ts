@@ -14,11 +14,15 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-e7010", system: "paging", maker: "Bogen", model: "NQ-E7010", description: "Nyquist I/O Controller (8 Contact Inputs, 8 Outputs)", poeW: 15.4, source: "paging-demo-wall.md 2d" },
   { id: "nq-t1100", system: "paging", maker: "Bogen", model: "NQ-T1100", description: "Nyquist Admin Phone", poeW: 15.4, source: "paging-design.md 4a" },
   { id: "nq-p0100", system: "paging", maker: "Bogen", model: "NQ-P0100", description: "Nyquist 4-Channel Matrix Mixer Preamp", source: "paging-design.md 4a" },
-  { id: "nq-a4060", system: "paging", maker: "Bogen", model: "NQ-A4060-G2", description: "Nyquist Amplifier, 2 x 120 W at 70 V (Bridged)", rating: 120, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
-  { id: "nq-a4120", system: "paging", maker: "Bogen", model: "NQ-A4120-G2", description: "Nyquist Amplifier, 2 x 240 W at 70 V (Bridged)", rating: 240, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
-  { id: "nq-a4300", system: "paging", maker: "Bogen", model: "NQ-A4300-G2", description: "Nyquist Amplifier, 2 x 600 W at 70 V (Bridged)", rating: 600, estimate: "NQ-A4300-G2 600 W per bridged channel is read from the model name", source: "paging-design.md 1a" },
-  { id: "tpu100b", system: "paging", maker: "Bogen", model: "TPU-100B", description: "Paging Amplifier, 100 W (Legacy)", rating: 100, source: "paging-demo-wall.md 1" },
-  { id: "tpu60b", system: "paging", maker: "Bogen", model: "TPU60B", description: "Paging Amplifier, 60 W (Legacy)", rating: 60, source: "Bogen TPU manual" },
+  { id: "nq-a4060", system: "paging", maker: "Bogen", model: "NQ-A4060-G2", description: "Nyquist Amplifier, 2 x 120 W at 70 V (Bridged)", rating: 120, channels: 2, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
+  { id: "nq-a4120", system: "paging", maker: "Bogen", model: "NQ-A4120-G2", description: "Nyquist Amplifier, 2 x 240 W at 70 V (Bridged)", rating: 240, channels: 2, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
+  { id: "nq-a4300", system: "paging", maker: "Bogen", model: "NQ-A4300-G2", description: "Nyquist Amplifier, 2 x 600 W at 70 V (Bridged)", rating: 600, channels: 2, estimate: "NQ-A4300-G2 600 W per bridged channel is read from the model name", source: "paging-design.md 1a" },
+  { id: "nq-a2120", system: "paging", maker: "Bogen", model: "NQ-A2120-G2", description: "Nyquist Amplifier, 1 x 240 W at 70 V (Bridged)", rating: 240, channels: 1, estimate: "NQ-A2120-G2 at 70 V is its two 120 W channels bridged into one 240 W line, as the NQ-A4060-G2 bridges", source: "Bogen NQ-A2120-G2 listing (70 V 1 ch x 240 W, 25 V 2 ch x 120 W)" },
+  { id: "nq-ga20p2", system: "paging", maker: "Bogen", model: "NQ-GA20P2", description: "Nyquist PoE+ Amplifier, 20 W (70 V with NQ-GAXMR1)", rating: 20, channels: 1, source: "Bogen NQ-GA20P2 listing (20 W Class D, PoE+, NQ-GAXMR1 for 70/25 V)" },
+  { id: "nq-ga40p3", system: "paging", maker: "Bogen", model: "NQ-GA40P3", description: "Nyquist PoE++ Amplifier, 40 W (70 V with NQ-GAXMR1)", rating: 40, channels: 1, source: "Bogen NQ-GA40P3 listing (40 W, PoE++)" },
+  { id: "tpu600g2", system: "paging", maker: "Bogen", model: "TPU600-G2", description: "Telephone Paging Amplifier, 600 W, 70/25 V", rating: 600, channels: 1, source: "Bogen TPU600-G2 spec sheet (600 W RMS, 8 ohm/25 V/70 V, 8.00 x 3.43 x 13.48 in, 6.2 lb)" },
+  { id: "tpu100b", system: "paging", maker: "Bogen", model: "TPU-100B", description: "Paging Amplifier, 100 W (Legacy)", rating: 100, channels: 1, source: "paging-demo-wall.md 1" },
+  { id: "tpu60b", system: "paging", maker: "Bogen", model: "TPU60B", description: "Paging Amplifier, 60 W (Legacy)", rating: 60, channels: 1, source: "Bogen TPU manual" },
   { id: "nq-e7030", system: "paging", maker: "Bogen", model: "NQ-E7030", description: "Nyquist Analog Station Bridge, 24 Stations, 120 W, 25 V", rating: 120, source: "Bogen NQ-E7030 spec sheet (40 W a port, 120 W a bridge)" },
   { id: "algo8373", system: "paging", maker: "Algo", model: "8373", description: "IP Zone Paging Adapter, 3 Zones, 500 W at 70 V", rating: 500, poeW: 15.4, source: "Algo 8373 guide" },
   { id: "algo8301", system: "paging", maker: "Algo", model: "8301", description: "IP Paging Adapter and Scheduler", poeW: 15.4, source: "Algo 8301 sheet (Class 0)" },
@@ -29,6 +33,10 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-e7020", system: "paging", maker: "Bogen", model: "NQ-E7020-G2", description: "Nyquist Digital Call Switch (CAN Bus)", source: "Bogen NQ-E7020 manual" },
   { id: "ca15c", system: "paging", maker: "Bogen", model: "CA15C", description: "Analog Call-In Switch", source: "paging-design.md 0.6" },
   { id: "s86t725", system: "paging", maker: "Bogen", model: "S86T725PG8WBR", description: "8 in Ceiling Speaker, 25/70 V Transformer", source: "bogen.md tap table" },
+  { id: "spt15a", system: "paging", maker: "Bogen", model: "SPT15A", description: "Reentrant Horn, 15 W, 25/70 V", source: "Bogen SPT15A tap sheet" },
+  { id: "bdt30a", system: "paging", maker: "Bogen", model: "BDT30A", description: "Bi-Directional Reentrant Horn, 30 W, 25/70 V", source: "Bogen BDT30A spec sheet (taps 30/15/7.5/3.7/1.8 W at 70 V)" },
+  { id: "csd2x2vru", system: "paging", maker: "Bogen", model: "CSD2X2VRU", description: "2' x 2' Drop-In Ceiling Speaker with Volume Control, 25/70 V", source: "Bogen CSD2X2 spec sheet (taps 4/2/1/0.5/0.25 W)" },
+  { id: "algo8180", system: "paging", maker: "Algo", model: "8180", description: "PoE IP Speaker and Audio Alerter", poeW: 12.95, source: "Algo 8180 guide (802.3af Class 0)" },
 ];
 
 /**
@@ -50,6 +58,8 @@ export function maxRunFt(watts: number, gauge: number, lineV: 70 | 25 = 70): num
   const row = BOGEN_LOSS_FEET[gauge];
   if (!row) return null;
   const i = BOGEN_LOSS_WATTS.findIndex((w) => watts <= w);
-  const feet = i < 0 ? (row.at(-1)! * BOGEN_LOSS_WATTS.at(-1)!) / watts : row[i]!;
+  // Past the chart's last column the feet fall in step with the watts (half the run for twice the load), in whole feet:
+  // the Zone Schedule printed 104.59183673469387 for 391 W on 18 AWG (Specialty Steel gap 7).
+  const feet = i < 0 ? Math.floor((row.at(-1)! * BOGEN_LOSS_WATTS.at(-1)!) / watts) : row[i]!;
   return lineV === 25 ? Math.floor(feet / 8) : feet;
 }

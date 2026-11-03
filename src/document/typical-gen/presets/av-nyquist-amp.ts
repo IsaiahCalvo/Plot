@@ -26,7 +26,7 @@ const RACK_LAYOUT = [
   [{ words: "Space for a Second Amplifier", w: 19, h: 3.5 }],
 ];
 
-const zone = (n: 1 | 2) => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers (Type V11)`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
+const zone = (n: 1 | 2) => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
 
 export const NQ_AMP_V18: TypicalSpec = {
   code: "V18",

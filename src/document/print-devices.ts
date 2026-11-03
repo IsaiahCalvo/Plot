@@ -7,7 +7,8 @@ import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import { figureOperators } from "./print-figures.ts";
+import { figureOperators, screened } from "./print-figures.ts";
+import { isFuture } from "./device-status.ts";
 import { drawMovedFrom, drawStatusMark, lookOf } from "./print-device-status.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
@@ -37,6 +38,11 @@ export const PRINT_PX_PER_IN = 96;
 /** `.device-label` is 10 px type on a 12 px line, scaled to the tag size. */
 const TAG_LINE_RATIO = 1.2;
 export const TAG_COLOR = "#000000";
+
+/** A later phase's tag prints screened like its symbol (device-status.ts); every other tag in TAG_COLOR. */
+function tagInk(device: Device): string {
+  return isFuture(device) ? screened(TAG_COLOR) : TAG_COLOR;
+}
 const TAG_HALO = "#ffffff";
 
 /**
@@ -565,7 +571,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       yIn: tag.baselineIn,
       text: tag.device.name,
       sizePt: tag.sizePt,
-      color: TAG_COLOR,
+      color: tagInk(tag.device),
       halo: TAG_HALO,
       font: TAG_FONT,
       charSpacingPt: tagCharSpacingPt(tag.device.name, tag.sizePt),
@@ -582,8 +588,9 @@ export const LEADER_STROKE_IN = 0.006;
 function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX: number, originY: number, widthIn: number): void {
   const led = tags.filter((tag) => tag.leader);
   if (led.length === 0) return;
-  page.strokeRgb(TAG_COLOR).lineWidthIn(widthIn);
+  page.lineWidthIn(widthIn);
   for (const tag of led) {
+    page.strokeRgb(tagInk(tag.device));
     const p = tag.device.placement;
     // A leader bent round Plot's own words prints as its two pieces (bubble-place.ts).
     const pieces = leaderPieces(originX + p.xIn, originY + p.yIn, tag.leader!);
@@ -605,7 +612,8 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
   const text = bubbleWordsIn(bubbleWordsOf(document, tag.device), diameterIn, tag.sizePt);
   const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt, Boolean(text.nameOnly));
-  page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
+  const ink = tagInk(tag.device);
+  page.fillRgb(TAG_HALO).strokeRgb(ink).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   if (!text.nameOnly) {
     page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
     page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
@@ -617,7 +625,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
       yIn: centerY + at.dy + (at.sizePt / 72) * 0.36,
       text: value,
       sizePt: at.sizePt,
-      color: TAG_COLOR,
+      color: ink,
       font: BUBBLE_FONT,
       strokePt: BUBBLE_WORD_STROKE_PT,
     });

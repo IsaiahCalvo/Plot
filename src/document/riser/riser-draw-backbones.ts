@@ -26,8 +26,12 @@ export function onwardText(onward: RiserClosetInfo["onward"], input: Pick<DrawIn
 }
 
 export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTypes">): string {
+  if (backbone.existing) return backbone.cables.length > 0 ? `${cableCountText(backbone.cables, input.cableTypes)}, ${EXISTING_WORDS}` : EXISTING_WORDS;
   return backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : "Cable not set";
 }
+
+/** An owner's cable already in place: EDC pulls none of it (S21-6). */
+export const EXISTING_WORDS = "Existing (By Others)";
 
 /** `top`, `bottom`: one note per place the lane goes (a floor, another building), each its own lines. */
 type Lane = { x: number; ys: number[]; top: string[][]; bottom: string[][]; ids: Set<string> };
@@ -186,7 +190,10 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Door cables going on ride the first backbone only; a twin counts its own cables.
     const onwardOf = twin === 0 ? model.closets.find((info) => info.closet.id === closetId)?.onward : undefined;
     const onward = onwardText(onwardOf, input);
-    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
+    // The owner's cable already in place says so, and an empty one is not "Cable not set" (S21-6).
+    const existing = stub.backbones.every((backbone) => backbone.existing);
+    const cableWords = cables.length > 0 ? `${cableCountText(cables, input.cableTypes)}${existing ? `, ${EXISTING_WORDS}` : ""}` : existing ? EXISTING_WORDS : "Cable not set";
+    const words = `${cableWords}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper && !existing ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
     const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);
@@ -194,13 +201,13 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Door cables going on to their panel ride the same backbone: the tick counts them too, "(1) A1, (1) L".
     const riding = (onwardOf ?? []).reduce((sum, item) => addCables(sum, item.cables), cables);
     if (sends) {
-      const count = riding.length > 0 ? cableCountText(riding, input.cableTypes) : "Cable not set";
+      const count = riding.length > 0 ? cableCountText(riding, input.cableTypes) : existing ? EXISTING_WORDS : "Cable not set";
       // The nearest field trunk right of the lane whose span the words would cross.
       const wall = Math.min(...walls.filter((one) => one.col === box.col && one.side === "right" && one.x > lane.x && one.hi >= y - 12 && one.lo <= y).map((one) => one.x));
       // Past the closet's outermost twin lane, so no count crosses a redundant path's line.
       const textX = laneOf(box.col, outerTwin.get(closetId) ?? 0).x + 4;
       const lines = backboneCountLines(count, wall - textX - 3);
-      lines.forEach((one, k) => out.push(text(u.x(textX), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 })));
+      lines.forEach((one, k) => out.push(text(u.x(textX), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 && !existing })));
     }
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
@@ -210,7 +217,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     rowsUsed.set(closetId, before + said.length);
     extraLines.set(closetId, before + said.length - 1);
     const under: RiserTrace = { ...trace, under: closetId };
-    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + before + k)), one, { size: u.pt(U.textPt), trace: under, bold: cables.length === 0 })));
+    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + before + k)), one, { size: u.pt(U.textPt), trace: under, bold: cables.length === 0 && !existing })));
   }
   // A twin's stub crosses the inner lanes on its way out: it breaks 2.5 u each side where a lane runs past, crossed, not joined.
   const edgeAt = bottomEdgeU(placed);

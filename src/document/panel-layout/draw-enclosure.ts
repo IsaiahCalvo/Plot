@@ -21,9 +21,9 @@ const BATTERY_IN = 4;
 /** Sheet inches above a supply box for its tag. */
 const SUPPLY_TAG = 0.25;
 
-function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y: number, s: number): void {
-  const w = SLOT.w * s;
-  const h = SLOT.h * s;
+function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y: number, s: number, size: Size = SLOT): void {
+  const w = size.w * s;
+  const h = size.h * s;
   ink.rect(x, y, w, h, W.box);
   // The position letter in the top corner, the tag and model under its
   // baseline, then the balloon. On a door backplate the boards draw small,
@@ -40,8 +40,25 @@ export const LETTER_PT = 13;
 const LETTER_TOP = 0.06;
 export const LETTER_GAP = 0.08;
 
-/** Two columns of board slots from (x, y); returns nothing. */
-function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoard[], x: number, y: number, s: number): void {
+/**
+ * Two columns of board slots from (x, y). With `column` (a box too narrow for two, the Trove1 kit) the
+ * boards stack in one column at their own sizes, an LP1501 over an MR16IN, shrunk alike only when they
+ * would run past `column.h`.
+ */
+function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoard[], x: number, y: number, s: number, column?: { readonly w: number; readonly h: number }): void {
+  if (column && boards.length > 1) {
+    const sizes = boards.map((b) => ({ w: Math.min(b.product.w || SLOT.w, column.w), h: Math.min(b.product.h || SLOT.h, SLOT.h) }));
+    const need = sizes.reduce((sum, one) => sum + one.h, 0) + SLOT.gap * (boards.length - 1);
+    const k = Math.min(1, (column.h - SLOT.gap * (boards.length - 1)) / (need - SLOT.gap * (boards.length - 1)));
+    let by = y;
+    boards.forEach((b, i) => {
+      const size = { w: sizes[i]!.w, h: sizes[i]!.h * k };
+      boardBox(ink, key, b, boardName(build, b), x, by, s, size);
+      ink.hit(x, by, size.w * s, size.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`, boardShows(build, b));
+      by += (size.h + SLOT.gap) * s;
+    });
+    return;
+  }
   boards.forEach((b, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
@@ -147,7 +164,10 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   // Supplies (or LENS parts) stacked at the left.
   let sy = 1;
   const left = 0.5 + TROUGH + 0.5;
-  const colW = 7;
+  // A narrow box (the Trove1 kit, 14.5 in) fits its supply and one board side by side only with a narrower supply column.
+  const colGap = enc.w < 20 ? 0.5 : 1;
+  const roomFor = enc.w - 0.5 - TROUGH - 0.5 - left - colGap - SLOT.w;
+  const colW = Math.max(3, Math.min(7, roomFor));
   for (const supply of build.supplies.filter((one) => !one.outside)) {
     const h = Math.min(supply.product.h, 7);
     ink.rect(inX(left), inY(sy), colW * s, h * s, W.box);
@@ -169,8 +189,11 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   }
   // Boards in two columns, then the terminal strip.
   // Boards start past the supply column only when something is in it.
-  const bx = sy > 1 || build.others.length > 0 ? left + colW + 1 : left;
-  slots(ink, key, build, build.boards.filter((b) => b.where === "main"), inX(bx), inY(1), s);
+  const bx = sy > 1 || build.others.length > 0 ? left + colW + colGap : left;
+  // A box with room for one column of boards (the Trove1 kit) stacks them down to the Low Voltage band.
+  const across = enc.w - 0.5 - TROUGH - 0.5 - bx;
+  const oneColumn = across < SLOT.w * 2 + SLOT.gap ? { w: across, h: bottom - 1.6 - 0.5 - 1 } : undefined;
+  slots(ink, key, build, build.boards.filter((b) => b.where === "main"), inX(bx), inY(1), s, oneColumn);
   const tx = enc.w - 0.5 - TROUGH - 0.4 - 1.25;
   const th = bottom - 3;
   if (tx > bx + SLOT.w * 2 + SLOT.gap && build.family !== "lens") {
@@ -188,11 +211,15 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
     ink.rect(bz.x + bz.w / 2 - 1.45, bz.y + bz.h / 2 - 0.2, 2.9, 0.34, 0, { fill: "#ffffff" });
     ink.text(bz.x + bz.w / 2, bz.y + bz.h / 2 + 0.06, "Space Reserve for Batteries", PT.head, { anchor: "middle" });
-    ink.line(bz.x + bz.w + 0.12, bz.y, bz.x + bz.w + 0.12, bz.y + bz.h, W.thin);
-    ink.text(bz.x + bz.w + 0.2, bz.y + bz.h / 2 + 0.05, "4.00", PT.small);
+    // The 4 in dimension outside the enclosure's edge: inside it, "4.00" ran across the frame line.
+    const dimX = inX(enc.w) + 0.12;
+    ink.line(dimX, bz.y, dimX, bz.y + bz.h, W.thin);
+    ink.text(dimX + 0.08, bz.y + bz.h / 2 + 0.05, "4.00", PT.small);
   }
   ink.balloon(inX(0.5) + 0.18, inY(enc.h) - 0.18, encKey, PT.small);
   // Batteries in the enclosure only when a supply sits inside it; a supply in its own box keeps its own (drawn there).
-  if (insideCount > 0 && build.batteries.length > 0) key.of(build.batteries[0]!, ` (${insideCount * 2})`);
+  // A kit's supply takes the batteries the build gives it (the Trove1 kit's one); an Altronix or LifeSafety supply two.
+  const kitBatteries = build.supplies.every((one) => one.inKit) ? build.batteries.length : 0;
+  if (insideCount > 0 && build.batteries.length > 0) key.of(build.batteries[0]!, ` (${kitBatteries || insideCount * 2})`);
   return drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
 }

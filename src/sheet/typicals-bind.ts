@@ -153,6 +153,11 @@ function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: stri
     sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { maxRunFt: feet === undefined ? undefined : Math.round(feet) } }, "Cable Type saved", step);
     return;
   }
+  if (field.dataset.tyCable && (key === "existing" || key === "byOthers")) {
+    // Off is no flag at all, so a plain cable saves as it always did.
+    sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { [key]: value === "true" ? true : undefined } }, "Cable Type saved", step);
+    return;
+  }
   if (field.dataset.tyCable && key) {
     sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { [key]: value } }, "Cable Type saved", step);
     return;

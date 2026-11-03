@@ -1,4 +1,5 @@
 import type { SystemFinding, SystemHost } from "./host.ts";
+import { alarmChecks } from "./intrusion-points.ts";
 import { lensChecks } from "./lens-check.ts";
 import { pagingChecks } from "./paging-check.ts";
 import { poeChecks } from "./poe-check.ts";
@@ -10,10 +11,10 @@ import { clockChecks } from "./clock-check.ts";
  * Never a stop: Issue warns, he decides.
  */
 export function systemChecks(host: SystemHost): SystemFinding[] {
-  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host)];
+  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host), ...alarmChecks(host)];
 }
 
-export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks" } as const;
+export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks", alarm: "Intrusion alarm" } as const;
 
 /** One line for the Issue dialog: "LENS: Add a LENS expansion …". */
 export function systemFindingText(f: Pick<SystemFinding, "system" | "level" | "text">): string {

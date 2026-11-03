@@ -18,6 +18,8 @@ const PLURALS: Readonly<Record<string, string>> = {
   SP: "Speakers",
   SPK: "Speakers",
   HS: "Horn Speakers",
+  HRN: "Horn Speakers",
+  IPS: "IP Speakers",
   CS: "Call Switches",
   ACP: "Access Control Panels",
   SW: "Switches",
@@ -28,6 +30,15 @@ const PLURALS: Readonly<Record<string, string>> = {
   LDS: "Lockdown Buttons",
   "ST-E": "Exterior Strobes",
   "ST-I": "Interior Strobes",
+  // The Verkada alarm (Mountainside gap 13): "To Alarm Expanders (Typ. of 14)", not "To Intrusion".
+  BP: "Alarm Panels",
+  BE: "Alarm Expanders",
+  KP: "Alarm Keypads",
+  SS: "Siren Strobes",
+  DPC: "Door Contacts",
+  MS: "Motion Sensors",
+  WH: "Wireless Hubs",
+  DB: "Panic Buttons",
 };
 
 /**

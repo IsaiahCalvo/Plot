@@ -1,7 +1,7 @@
 import type { PlotDocument } from "./model.ts";
 import { buildPatchingScheduleOn, isPatchingSheet, patchingLinesOf, PATCHING_KEY_PREFIX, PATCHING_SECTION, PATCHING_TITLE, patchingSheetIndex } from "./patching.ts";
 import { numberSections } from "./recipes/reconcile.ts";
-import { isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
+import { isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleKept, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-schedules/index.ts";
 import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
@@ -47,7 +47,9 @@ function patchingSections(document: PlotDocument, on: boolean): PlotDocument["se
 export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolean): PlotDocument {
   if (isCustomKind(kind)) return customInSetOn(document, kind, on);
   if (kind !== "patching" && !isSetScheduleKind(kind)) throw new ScheduleActionError(`Plot has no printed schedule called "${kind}".`);
-  const next: PlotDocument = { ...document, schedulesOff: withScheduleOff(document.schedulesOff, kind, !on) };
+  const placed = withScheduleOff(document.schedulesOff, kind, !on);
+  const empty = on && kind !== "patching" && setScheduleRowCount(document, kind) === 0;
+  const next: PlotDocument = { ...document, schedulesOff: empty ? withScheduleKept(placed, kind, true) : placed };
   if (kind === "patching") return { ...next, sections: patchingSections(next, on) };
   const kinds = setSchedulesInSet(next);
   if (on) kinds.add(kind);

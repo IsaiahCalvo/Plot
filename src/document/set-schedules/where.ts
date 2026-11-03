@@ -61,6 +61,24 @@ export function runDeviceEndOf(host: SetScheduleHost, run: LinkRun): Device | nu
   return host.devices.find((device) => device.id === record.deviceId) ?? null;
 }
 
+/**
+ * The Device a cable goes home to when that Device is out on the plan, not in a closet (Camden gap 6):
+ * the cameras on a solar pole run a few feet to the Sentry's PoE ports on the same pole. Read from the
+ * run's landing first, else the Patching Schedule's Switch naming another Device by its tag
+ * ("SOL-1-01"). A switch Device that sits in a closet is closet gear, not a Device home. Null for any
+ * cable that goes to a closet.
+ */
+export function homeDeviceOf(host: SetScheduleHost, device: Device, run?: LinkRun | null): Device | null {
+  const landed = run ? runDeviceEndOf(host, run) : null;
+  if (landed) return landed;
+  const typed = device.patch.switch.trim().toLowerCase();
+  if (!typed) return null;
+  const named = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === typed);
+  if (!named) return null;
+  const inCloset = equipmentOf(host).some((item) => item.deviceId === named.id && findCloset(host, item.closetId));
+  return inCloset ? null : named;
+}
+
 /** The panel Devices (ACPs) whose equipment record sits in this closet. */
 export function panelsInCloset(host: SetScheduleHost, closet: Closet, isPanel: (device: Device) => boolean): Device[] {
   const ids = new Set(equipmentOf(host).filter((item) => item.closetId === closet.id && item.deviceId).map((item) => item.deviceId!));

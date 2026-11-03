@@ -82,7 +82,7 @@ describe("bughunt 6: deleting the closet's Switch Device", () => {
     const sw = equipmentOf(gone).filter((item) => item.kind === "switch");
     expect(sw.map((item) => [item.name, item.deviceId ?? null])).toEqual([["SW-MDF", null]]);
     expect(devicePortView(gone, idOf(gone, "C-1-01")).switch).toBe("SW-MDF");
-    expect(bomText(gone)).toContain("SW-MDF|Network|CX 6100 48G Class4 PoE 4SFP+ 370W Switch (by others)");
+    expect(bomText(gone)).toContain("SW-MDF|Network|CX 6100 24G Class4 PoE 4SFP+ 370W Switch (by others)");
   });
 
   it("hands the switch to the other Switch Device in that closet", () => {

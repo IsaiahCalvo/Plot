@@ -189,8 +189,14 @@ describe("bughunt 18: a three-story K-12 addition", { timeout: 240000 }, () => {
   }, 240000);
 
   it("lands a gym horn's line on its zone's amplifier channel", async () => {
-    const horn = (await cells(JOB, "cable")).find((row) => row.From === "SPK-1-02" && row.Cable === "U1")!;
-    expect(horn.To).toBe("AMP-1-01, Ch 2");
+    // The zone's line loops speaker to speaker (Specialty Steel gap 3): one run of the zone goes home to the channel,
+    // and the AV and Paging Schedule names that channel for every speaker on it.
+    const rows = await cells(JOB, "cable");
+    const horn = rows.find((row) => row.From === "SPK-1-02" && row.Cable === "U1")!;
+    expect(rows.some((row) => row.Cable === "U1" && row.To === "AMP-1-01, Ch 2")).toBe(true);
+    expect(horn.To === "AMP-1-01, Ch 2" || /^SPK-/.test(horn.To!)).toBe(true);
+    const av = (await cells(JOB, "av")).find((row) => row["Device Name"] === "SPK-1-02")!;
+    expect([av["Termination Board"], av["Termination Port"]]).toEqual(["AMP-1-01", "Ch 2"]);
   });
 
   it("runs a classroom station to its NQ-E7030 bridge port, never an amplifier channel", async () => {

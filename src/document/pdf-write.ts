@@ -31,7 +31,12 @@ export type PdfImage = {
   readonly filter: "DCTDecode" | "FlateDecode";
   /** A PDF `/Decode` array: per channel, the output at sample 0 and at sample 1. */
   readonly decode?: readonly number[];
+  /** The samples' colors: RGB unless a grayscale or CMYK JPEG says otherwise (Avon 9). */
+  readonly colorSpace?: ImageColorSpace;
 };
+
+export type ImageColorSpace = "DeviceRGB" | "DeviceGray" | "DeviceCMYK";
+const CHANNELS: Readonly<Record<ImageColorSpace, number>> = { DeviceRGB: 3, DeviceGray: 1, DeviceCMYK: 4 };
 
 export type PdfPageContent = {
   readonly operators: string;
@@ -284,7 +289,7 @@ export class PdfPageBuilder {
    * inside it fills by the even-odd rule (`f*` fill, `b*` fill and stroke) and
    * the room stays open to the Underlay. Each subpath is closed with `h`.
    */
-  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f*" | "b*" | "s" | "W* n"): this {
+  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f" | "f*" | "b*" | "s" | "W* n"): this {
     const p = (pt: PathPointIn): string => {
       const out = pageToPdf(pt.xIn, pt.yIn);
       return `${n(out.x)} ${n(out.y)}`;
@@ -464,6 +469,7 @@ export class PdfPageBuilder {
     bytes: Uint8Array;
     filter: "DCTDecode" | "FlateDecode";
     decode?: readonly number[];
+    colorSpace?: ImageColorSpace;
   }): this {
     this.imageIndex += 1;
     const name = `Im${this.imageIndex}`;
@@ -473,7 +479,9 @@ export class PdfPageBuilder {
       height: input.heightPx,
       bytes: input.bytes,
       filter: input.filter,
-      ...(input.decode ? { decode: input.decode } : {}),
+      ...(input.colorSpace && input.colorSpace !== "DeviceRGB" ? { colorSpace: input.colorSpace } : {}),
+      // A Decode array has two numbers per channel: a gray picture takes the first pair of an RGB one.
+      ...(input.decode ? { decode: input.decode.slice(0, 2 * CHANNELS[input.colorSpace ?? "DeviceRGB"]) } : {}),
     });
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
     this.chunks.push(
@@ -556,7 +564,14 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
   const bitDepth = ihdr[8];
   const colorType = ihdr[9];
   const interlace = ihdr[12];
-  if (bitDepth !== 8 || interlace !== 0 || (colorType !== 2 && colorType !== 6)) {
+  // RGB, RGBA, gray, gray with alpha at 8 bits, and a palette at 1 to 8 bits: a grayscale or palette plan
+  // printed as a blue "Underlay" box (Specialty Steel, S13).
+  const palette = colorType === 3;
+  if (interlace !== 0 || ![0, 2, 3, 4, 6].includes(colorType ?? -1) || (palette ? ![1, 2, 4, 8].includes(bitDepth ?? 0) : bitDepth !== 8)) {
+    return null;
+  }
+  const plte = palette ? chunks.find((chunk) => chunk.type === "PLTE")?.data : undefined;
+  if (palette && !plte) {
     return null;
   }
   const compressed = concat(chunks.filter((chunk) => chunk.type === "IDAT").map((chunk) => chunk.data));
@@ -566,8 +581,10 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
   } catch {
     return null;
   }
-  const bpp = colorType === 6 ? 4 : 3;
-  const stride = width * bpp;
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
+  // Bytes per pixel for the filters (at least one), and bytes per row (a palette packs pixels below 8 bits).
+  const bpp = palette ? 1 : channels;
+  const stride = palette ? Math.ceil((width * bitDepth!) / 8) : width * channels;
   if (inflated.length < (stride + 1) * height) {
     return null;
   }
@@ -601,10 +618,27 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
     src += stride;
   }
   const rgb = new Uint8Array(width * height * 3);
-  for (let i = 0; i < width * height; i += 1) {
-    rgb[i * 3] = recon[i * bpp]!;
-    rgb[i * 3 + 1] = recon[i * bpp + 1]!;
-    rgb[i * 3 + 2] = recon[i * bpp + 2]!;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = y * width + x;
+      if (palette) {
+        const bit = x * bitDepth!;
+        const byte = recon[y * stride + (bit >> 3)]!;
+        const index = (byte >> (8 - bitDepth! - (bit & 7))) & ((1 << bitDepth!) - 1);
+        rgb[i * 3] = plte![index * 3] ?? 0;
+        rgb[i * 3 + 1] = plte![index * 3 + 1] ?? 0;
+        rgb[i * 3 + 2] = plte![index * 3 + 2] ?? 0;
+      } else if (channels <= 2) {
+        const gray = recon[i * channels]!;
+        rgb[i * 3] = gray;
+        rgb[i * 3 + 1] = gray;
+        rgb[i * 3 + 2] = gray;
+      } else {
+        rgb[i * 3] = recon[i * channels]!;
+        rgb[i * 3 + 1] = recon[i * channels + 1]!;
+        rgb[i * 3 + 2] = recon[i * channels + 2]!;
+      }
+    }
   }
   return { width, height, rgb };
 }
@@ -614,6 +648,7 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
   height: number;
   bytes: Uint8Array;
   filter: "DCTDecode" | "FlateDecode";
+  colorSpace: ImageColorSpace;
 } | null {
   const mime = input.mimeType.toLowerCase();
   if (mime.includes("jpeg") || mime.includes("jpg")) {
@@ -622,16 +657,18 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
     }
     let width = 0;
     let height = 0;
+    let components = 3;
     let offset = 2;
-    while (offset + 8 < input.bytes.length) {
+    while (offset + 9 < input.bytes.length) {
       if (input.bytes[offset] !== 0xff) {
         break;
       }
       const marker = input.bytes[offset + 1] ?? 0;
       const size = (input.bytes[offset + 2]! << 8) + input.bytes[offset + 3]!;
-      if (marker === 0xc0 || marker === 0xc2) {
+      if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
         height = (input.bytes[offset + 5]! << 8) + input.bytes[offset + 6]!;
         width = (input.bytes[offset + 7]! << 8) + input.bytes[offset + 8]!;
+        components = input.bytes[offset + 9] ?? 3;
         break;
       }
       offset += 2 + size;
@@ -639,7 +676,9 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
     if (width <= 0 || height <= 0) {
       return null;
     }
-    return { width, height, bytes: input.bytes, filter: "DCTDecode" };
+    // A grayscale scan (one component) read as RGB printed black bands and three small copies (Avon 9).
+    const colorSpace: ImageColorSpace = components === 1 ? "DeviceGray" : components === 4 ? "DeviceCMYK" : "DeviceRGB";
+    return { width, height, bytes: input.bytes, filter: "DCTDecode", colorSpace };
   }
   const png = decodePngRgb(input.bytes);
   if (!png) {
@@ -650,6 +689,7 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
     height: png.height,
     bytes: zlibSync(png.rgb),
     filter: "FlateDecode",
+    colorSpace: "DeviceRGB",
   };
 }
 
@@ -750,7 +790,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
           Subtype: "Image",
           Width: image.width,
           Height: image.height,
-          ColorSpace: "DeviceRGB",
+          ColorSpace: image.colorSpace ?? "DeviceRGB",
           BitsPerComponent: 8,
           ...(image.decode ? { Decode: image.decode.map((value) => Number(n(value))) } : {}),
           Filter: image.filter,

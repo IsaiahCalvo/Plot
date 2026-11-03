@@ -1,8 +1,9 @@
 import { isSitePlanSheet } from "../plan-furniture.ts";
 import { isPlainFloor } from "../floor-label.ts";
-import { isRemoved, isWork } from "../device-status.ts";
+import { isOffJob, isWork } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
+import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
@@ -170,6 +171,9 @@ export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
 export function buildRiserModel(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
+  // Separate sites (S33-3): each building's first closet is that site's main one.
+  const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
+    closet.id === plan.mainId || ((host as { riser?: { separateSites?: true } }).riser?.separateSites === true && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
@@ -180,14 +184,20 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   };
   for (const closet of plan.closets) addFloor(closet.building, closet.buildingFloor);
   const stationHome = stationBridgeHome(host, new Map(), plan.closets);
+  // The Verkada alarm's wiring (Mountainside gap 13): an expander out in the building is a field Device on
+  // the riser, not closet gear, and only the first on each RS-485 chain runs back to the closet; a zone on
+  // an expander out there ends at that expander, so it draws no run to the closet at all.
+  const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be") ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
+  const chained = new Set<string>();
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
     const home = deviceHome(host, device);
     if (!home) continue;
-    // A demolished Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
-    if (isRemoved(device) || (!isWork(device) && !isHeadEnd(host, device))) continue;
-    if (isHeadEnd(host, device)) {
+    // A demolished or later-phase Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
+    if (isOffJob(device) || (!isWork(device) && !isHeadEnd(host, device))) continue;
+    const fieldExpander = systemHead(host, device) === "be" && !expanderInCloset(device, home.closet);
+    if (isHeadEnd(host, device) && !fieldExpander) {
       const system = systemHead(host, device);
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       continue;
@@ -202,11 +212,19 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // A site plan shows the grounds, so a Device on it homed to another building's closet (the guard shack's)
     // hangs under that building, not the site plan's (bughunt 21, Left 3).
     const away = !sameBuilding(home.closet.building, sheetBuilding) && onSitePlan(host, device);
-    const building = enclosure || away || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
+    // A Device on the schedules only has no plan, so no building: it hangs in its closet's (Cape May's Welcome
+    // Center cameras drew on the Police HQ riser, S27).
+    const unplaced = device.placement.kind !== "placed";
+    const building = enclosure || away || unplaced || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
     const floor = enclosure ? home.closet.buildingFloor : device.buildingFloor;
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
     if (device.cable?.kind === "none") continue;
+    const from = alarm.get(device.id)?.from;
+    if (from && !from.panel && !expanderInCloset(from.device, home.closet)) {
+      if (!fieldExpander) continue;
+      chained.add(device.id);
+    }
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device)) continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
@@ -229,7 +247,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   }
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => addCables(sum, homeBound(host, device, specItems(device.cable))), []);
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const head = groupHead(host, bucket.devices);
     const tags = tagRange(bucket.devices);
@@ -279,7 +297,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const shown = heads.filter((head) => !drawn.has(head.id));
     const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
-    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
+    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {
@@ -288,6 +306,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     });
     return list.length ? { onward: list } : {};
   }
+  const planSheets = ((host as { sections?: readonly { readonly sheets: readonly { readonly id: string; readonly kind: string; readonly building?: string }[] }[] }).sections ?? [])
+    .flatMap((section) => section.sheets)
+    .filter((sheet) => /^B\d+$/.test(sheet.id));
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {
       // A mezzanine and the roof draw only where they have something (bughunt 23); the plain floors fill between.
@@ -300,7 +321,14 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       const filled = plain.length ? Array.from({ length: high - low + 1 }, (_, index) => high - index).filter((floor) => floor !== 0) : [];
       return { name, floors: [...filled, ...named].sort((a, b) => b - a) };
     })
-    .sort((a, b) => Number(hasMain(b.name)) - Number(hasMain(a.name)) || a.name.localeCompare(b.name));
+    // In the floor plans' order, as a Schneider set runs C01.. alongside B01.. (Englewood: C02..C07 ran by
+    // closet list, not B01..B06; shared gap S25-13). A building with no plan of its own follows, main first.
+    .sort((a, b) => planOrder(a.name) - planOrder(b.name) || Number(hasMain(b.name)) - Number(hasMain(a.name)) || a.name.localeCompare(b.name));
+  function planOrder(name: string): number {
+    // A plan that names no building is the main one ("Main Building"), as deviceBuilding reads it.
+    const at = planSheets.findIndex((sheet) => sameBuilding(sheet.building ?? "", name));
+    return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+  }
   function hasMain(name: string): boolean {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
@@ -438,9 +466,16 @@ function stationBridgeHome(host: RiserHost, headHome: ReadonlyMap<string, string
   return closets.find((closet) => closet.id === id);
 }
 
-/** Riser decision 1: a job with more than one Closet gets a riser. */
-export function wantsRiser(host: Pick<RiserHost, "closets">): boolean {
-  return closetPlanOf(host).closets.length > 1;
+/**
+ * Riser decision 1: a job with more than one Closet gets a riser, and so does a
+ * one-Closet job with Devices on its plans. A Schneider set draws the system
+ * riser even for one AC42 and one intercom, and a one-closet building of three
+ * floors still shows its floors (shared gaps S13, S16-13, S27; Somerset, Cape May).
+ */
+export function wantsRiser(host: Pick<RiserHost, "closets" | "devices">): boolean {
+  const closets = closetPlanOf(host).closets.length;
+  if (closets > 1) return true;
+  return closets === 1 && (host.devices as readonly Device[]).some((device) => device.placement.kind === "placed");
 }
 
 /** True when the Device sits on a site plan (plan-furniture.ts isSitePlanSheet). */
