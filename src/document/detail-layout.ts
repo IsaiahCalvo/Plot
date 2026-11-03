@@ -176,6 +176,8 @@ export type DetailColumns = {
   readonly edges: readonly (readonly [number, number])[];
   /** One scale every generated drawing on the Sheet prints at; null when each fits its own column. */
   readonly scale: number | null;
+  /** Every detail prints stacked, none cut in two side by side. */
+  readonly stacked?: true;
 };
 
 /**
@@ -203,22 +205,35 @@ export function detailColumns(input: {
     const generated = generatedColumn(typical, input.heights);
     if (!generated?.ok) return null;
     const fit = fitColumn(generated.column, inner, tall, false);
-    return { own: fit.scale, ways: columnWays(generated.column, fit) };
+    return { own: fit.scale, ways: columnWays(generated.column, fit), stack: { w: generated.column.box.w, h: generated.column.box.h, fixed: 0 } };
   });
   if (fits.some((fit) => fit === null)) return equal;
-  const sure = fits as { own: number; ways: readonly ColumnWay[] }[];
+  const sure = fits as { own: number; ways: readonly ColumnWay[]; stack: ColumnWay }[];
   const owns = sure.map((fit) => fit.own);
   const least = Math.min(...owns);
   // Every way to set the columns, each stacked or cut in two side by side (UI audit 21): a tall door
   // detail cut in two and given the width it needs lets L01 print at 5.04 pt beside a narrow one.
-  const best = bestWays(sure.map((fit) => fit.ways), input.w - PAD_IN * 2 * count, tall);
+  const room = input.w - PAD_IN * 2 * count;
+  const best = bestWays(sure.map((fit) => fit.ways), room, tall);
+  // SE-011 stacks every detail, views over the wiring, on all eight L Sheets, sizing its columns to them.
+  // A cut detail beside stacked ones reads as another kind of drawing (L01's A2 beside A1, Schneider
+  // comparison 2026-11-03), so the row stays stacked unless cutting prints it a tenth larger or more.
+  const cuts = best.ways.some((way) => way.fixed > 0) || sure.some((fit) => fit.ways[0]!.fixed > 0);
+  if (cuts) {
+    const stacked = bestWays(sure.map((fit) => [fit.stack]), room, tall);
+    if (stacked.scale * SCALE_SPREAD >= best.scale) return { ...waysEdges(stacked, input.w, count), stacked: true };
+  }
   if (Math.max(...owns) / least < SCALE_SPREAD && best.scale <= least * 1.02) return equal;
   // The shared scale is the smallest column's own (a tall detail sets it): equal columns hold every
   // drawing at it, so the Sheet still prints one scale. L01 printed 11.3, 10.6 and 9.1 pt words (UI audit 3).
   if (best.scale <= least * 1.001) return { edges: equal.edges, scale: least };
+  return waysEdges(best, input.w, count);
+}
+
+/** Columns as wide as their drawings at the one scale; the paper left over goes to every column alike, so the drawings keep their gaps. */
+function waysEdges(best: { scale: number; ways: readonly ColumnWay[] }, w: number, count: number): DetailColumns {
   const scale = best.scale;
-  // The paper left over goes to every column alike, so the drawings keep their gaps.
-  const spare = (input.w - best.ways.reduce((sum, way) => sum + way.w * scale + way.fixed + PAD_IN * 2, 0)) / count;
+  const spare = (w - best.ways.reduce((sum, way) => sum + way.w * scale + way.fixed + PAD_IN * 2, 0)) / count;
   let x = 0;
   const edges = best.ways.map((way) => {
     const left = x;
@@ -302,8 +317,8 @@ export function detailItems(input: {
       // A tall stack beside its neighbours, or a thin strip alone: the mounting view beside the wiring (fitColumn).
       const fit = fitColumn(generated.column, inner, tall, input.typicals.length === 1 && input.columns === 1);
       // A column widened for its halves (detailColumns) stands them side by side at the Sheet's one scale.
-      const cut = !fit.halves && scale < shared * 0.999 ? splitColumn(generated.column) : null;
-      const halves = fit.halves ?? (cut && sideBySideScale(cut, inner, tall, MAX_DETAIL_SCALE) >= shared * 0.999 ? cut : null);
+      const cut = !layout.stacked && !fit.halves && scale < shared * 0.999 ? splitColumn(generated.column) : null;
+      const halves = layout.stacked ? null : (fit.halves ?? (cut && sideBySideScale(cut, inner, tall, MAX_DETAIL_SCALE) >= shared * 0.999 ? cut : null));
       if (halves) {
         const side = fit.halves ? Math.min(fit.scale, shared) : shared;
         const [a, b] = halves;

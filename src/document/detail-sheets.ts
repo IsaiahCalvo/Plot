@@ -83,14 +83,18 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
   return pages;
 }
 
-/** True when `page` prints at the guide's body size and adding `next` would take it under. */
+/**
+ * True when adding `next` would take `page` under the guide's body size, or
+ * further under it when the page already prints a little small: two stacked
+ * door details at 4.75 pt took a tall A3 too and fell to 4.00 pt (Schneider
+ * comparison 2026-11-03, once a row stays stacked; detail-layout.ts).
+ */
 function pullsUnder(page: readonly Typical[], next: Typical, columns: number): boolean {
   const view = (detailView ??= viewportBoxInches(makeDetailSheet("L1", "", "")));
   const body = SCHNEIDER_BODY_SCALE * 0.999;
   const now = detailSheetScale(page, Math.min(columns, page.length), view.w, view.h);
-  if (now < body) return false;
   const after = [...page, next];
-  return detailSheetScale(after, Math.min(columns, after.length), view.w, view.h) < body;
+  return detailSheetScale(after, Math.min(columns, after.length), view.w, view.h) < Math.min(now * 0.97, body);
 }
 
 /** Below this share of the size it would print across the whole Sheet, a column is too narrow for a drawing. */
