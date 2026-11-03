@@ -151,18 +151,19 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call moves it.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--only]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone.',
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
-        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id }];
+        const only = bool(args, "only") ? { only: true } : {};
+        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only }];
         const center = parsePair(where, "--at");
         const size = closetSpotSize(closet, closetSpotPt(doc));
         const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
-        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at }];
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only }];
       }),
   },
   {

@@ -2,7 +2,7 @@ import { floorsApart } from "../floor-label.ts";
 import { closetPlanOf } from "../closets.ts";
 import type { Device } from "../device.ts";
 import type { Point } from "../geom.ts";
-import { closetsOf, equipmentOf, type Closet } from "../links/types.ts";
+import { closetSpotOn, closetsOf, equipmentOf, type Closet } from "../links/types.ts";
 import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
 import type { Sheet } from "../sheet.ts";
 import type { SetScheduleHost } from "./table.ts";
@@ -67,8 +67,9 @@ function sheetById(host: Host, id: string): Sheet | null {
 
 /** Where the closet sits on this Sheet, Viewport inches, or null when the Sheet does not show it. */
 export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point | null {
-  if (closet.spot?.sheetId === sheet.id) {
-    const shape = sheet.shapes.find((item) => item.id === closet.spot!.shapeId);
+  const spot = closetSpotOn(closet, sheet.id);
+  if (spot) {
+    const shape = sheet.shapes.find((item) => item.id === spot.shapeId);
     if (shape?.geom.kind === "text") return { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
   }
   const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && namesCloset(item.toLabel, closet));

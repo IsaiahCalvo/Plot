@@ -1,7 +1,7 @@
 import { floorLabel, floorText } from "./floor-label.ts";
 import { closetNameIn, sameBuilding } from "./closets.ts";
 import { closetSpotText } from "./closet-spot.ts";
-import { closetsOf, type Closet } from "./links/types.ts";
+import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
 import { isSitePlanSheet } from "./plan-furniture.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 
@@ -28,8 +28,8 @@ export type ClosetTagAway = {
 
 export function closetTagsAway(host: { readonly closets?: readonly Closet[] }, sheets: readonly Sheet[]): ClosetTagAway[] {
   const closets = closetsOf(host);
-  return closets.flatMap((closet) => {
-    const sheet = closet.spot ? sheets.find((item) => item.id === closet.spot!.sheetId) : undefined;
+  return closets.flatMap((closet) => closetSpotsOf(closet).flatMap((spot) => {
+    const sheet = sheets.find((item) => item.id === spot.sheetId);
     // A pole or outdoor enclosure stands outside, beside any floor.
     if (!sheet || isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return [];
     // A building left blank on either side matches any: only two named buildings can differ.
@@ -38,11 +38,11 @@ export function closetTagsAway(host: { readonly closets?: readonly Closet[] }, s
     const label = closetSpotText(closet);
     const twin = closetNameIn(closet, closets) !== closet.name;
     return [{
-      sheetId: sheet.id, number: drawingNumber(sheet.id), shapeId: closet.spot!.shapeId, closet: twin ? `${label}, ${closet.building!.trim()}` : label, name: closet.name,
+      sheetId: sheet.id, number: drawingNumber(sheet.id), shapeId: spot.shapeId, closet: twin ? `${label}, ${closet.building!.trim()}` : label, name: closet.name,
       closetFloor: closet.buildingFloor, sheetFloor: sheet.buildingFloor,
       ...(otherBuilding ? { building: closet.building!.trim(), sheetBuilding: sheet.building!.trim() } : {}),
     }];
-  });
+  }));
 }
 
 /** "B02 shows the tag for IDF 1 (105), which is on Floor 1, not Floor 2. Cables on B02 measure to that tag, ..." */

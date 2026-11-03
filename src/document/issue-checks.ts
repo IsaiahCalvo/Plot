@@ -29,7 +29,7 @@ import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
-import { closetsOf } from "./links/types.ts";
+import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
@@ -342,7 +342,7 @@ function runEndsAway(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarnin
     if (!scale) continue;
     for (const run of sheet.pathways ?? []) {
       if (run.kind !== "homeRun" || run.points.length < 2) continue;
-      const closet = closetsOf(host).find((item) => item.spot?.sheetId === sheet.id && namesCloset(run.toLabel, item));
+      const closet = closetsOf(host).find((item) => closetSpotOn(item, sheet.id) && namesCloset(run.toLabel, item));
       const tag = closet ? closetPointOn(host, closet, sheet) : null;
       if (!closet || !tag) continue;
       const end = run.points.at(-1)!;
