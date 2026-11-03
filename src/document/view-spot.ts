@@ -1,7 +1,7 @@
 import type { Device } from "./device.ts";
 import { ENLARGED_CAPTION_IN, enlargedBounds } from "./enlarged-plans.ts";
 import { placedDeviceBox } from "./frame-hold.ts";
-import { chooseClearSpot, clearSpotOnly, emptyOccupancy, markBusy, type Box, type Occupancy } from "./notes-spot.ts";
+import { chooseClearSpot, clearSpotOnly, emptyOccupancy, markBusy, markHard, type Box, type Occupancy } from "./notes-spot.ts";
 import { planFurniture } from "./plan-furniture.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 
@@ -23,18 +23,19 @@ import { viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 const PAGE_BUSY = 0.5;
 
 /** Paper boxes on the Sheet a new view must not cover, with how much each counts. */
-export function viewObstacles(document: PlotLike & { readonly devices: readonly Device[] }, sheet: Sheet): { box: Box; amount: number }[] {
+export function viewObstacles(document: PlotLike & { readonly devices: readonly Device[] }, sheet: Sheet): { box: Box; amount: number; hard?: true }[] {
   const view = viewportBoxInches(sheet);
-  const out: { box: Box; amount: number }[] = [];
+  const out: { box: Box; amount: number; hard?: true }[] = [];
   const underlay = sheet.viewport.underlay;
   if (underlay) {
     const p = underlay.placement;
     out.push({ box: { xIn: view.x + p.xIn, yIn: view.y + p.yIn, widthIn: p.widthIn, heightIn: p.heightIn }, amount: PAGE_BUSY });
   }
-  if (sheet.notes) out.push({ box: sheet.notes, amount: 1 });
-  if (sheet.sheetTable) out.push({ box: sheet.sheetTable, amount: 1 });
-  for (const plan of sheet.enlargedPlans ?? []) out.push({ box: { ...plan, heightIn: plan.heightIn + ENLARGED_CAPTION_IN }, amount: 1 });
-  for (const one of sheet.views) out.push({ box: one, amount: 1 });
+  // Plot's own boxes are hard: a new one may cover plan lines on a full Sheet, never these.
+  if (sheet.notes) out.push({ box: sheet.notes, amount: 1, hard: true });
+  if (sheet.sheetTable) out.push({ box: sheet.sheetTable, amount: 1, hard: true });
+  for (const plan of sheet.enlargedPlans ?? []) out.push({ box: { ...plan, heightIn: plan.heightIn + ENLARGED_CAPTION_IN }, amount: 1, hard: true });
+  for (const one of sheet.views) out.push({ box: one, amount: 1, hard: true });
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
     const box = placedDeviceBox(device);
@@ -43,7 +44,7 @@ export function viewObstacles(document: PlotLike & { readonly devices: readonly 
   const furniture = planFurniture(document, sheet);
   if (furniture) {
     const b = furniture.column.box;
-    out.push({ box: { xIn: view.x + b.x, yIn: view.y + b.y, widthIn: b.w, heightIn: b.h }, amount: 1 });
+    out.push({ box: { xIn: view.x + b.x, yIn: view.y + b.y, widthIn: b.w, heightIn: b.h }, amount: 1, hard: true });
   }
   return out;
 }
@@ -69,6 +70,9 @@ export function clearViewSpot(grid: Occupancy, size: { widthIn: number; heightIn
 /** The model's spot for a new view of this size on the Sheet. */
 export function modelViewSpot(document: PlotLike & { readonly devices: readonly Device[] }, sheet: Sheet, size: { widthIn: number; heightIn: number }): { xIn: number; yIn: number } {
   const grid = viewSpotGrid(sheet);
-  for (const { box, amount } of viewObstacles(document, sheet)) markBusy(grid, box, amount);
+  for (const { box, amount, hard } of viewObstacles(document, sheet)) {
+    if (hard) markHard(grid, box);
+    else markBusy(grid, box, amount);
+  }
   return chooseViewSpot(grid, size);
 }

@@ -5,6 +5,7 @@ import { zlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { JOB, useJob } from "./agent-cli-kit.ts";
 import { scaleOfLabel, standardScales } from "../src/document/scale.ts";
+import { chooseNotesCorner, emptyOccupancy, markBusy, markHard } from "../src/document/notes-spot.ts";
 
 /**
  * Shared gaps from the ClickUp rebuilds: S11 (Saddle River, a set issued on Arch D got 11x17 scales
@@ -139,5 +140,28 @@ describe("one floor over two Sheets (South Amboy 6)", () => {
     const issued = await ok("job", "issue", JOB);
     const warnings: string[] = issued.warnings ?? [];
     expect(warnings.filter((w) => /no length|its tag on/i.test(w))).toEqual([]);
+  });
+});
+
+describe("notes on a Sheet the plan fills (Watchung 3)", () => {
+  const overlaps = (a: { xIn: number; yIn: number; widthIn: number; heightIn: number }, b: typeof a) =>
+    a.xIn < b.xIn + b.widthIn && b.xIn < a.xIn + a.widthIn && a.yIn < b.yIn + b.heightIn && b.yIn < a.yIn + a.heightIn;
+
+  it("may cover plan lines, never the key plan", () => {
+    const grid = emptyOccupancy({ xIn: 1, yIn: 1, widthIn: 32, heightIn: 22 });
+    markBusy(grid, grid.area, 1);
+    const keyPlan = { xIn: 29.3, yIn: 20.4, widthIn: 3.6, heightIn: 1.75 };
+    markHard(grid, keyPlan);
+    const { box } = chooseNotesCorner(grid, { widthIn: 6.4, heightIn: 4.7 });
+    expect(overlaps(box, keyPlan)).toBe(false);
+  });
+
+  it("still takes a clear corner when the plan leaves one", () => {
+    const grid = emptyOccupancy({ xIn: 1, yIn: 1, widthIn: 32, heightIn: 22 });
+    const keyPlan = { xIn: 29.3, yIn: 20.4, widthIn: 3.6, heightIn: 1.75 };
+    markHard(grid, keyPlan);
+    const pick = chooseNotesCorner(grid, { widthIn: 6.4, heightIn: 4.7 });
+    expect(pick.corner).not.toBeNull();
+    expect(overlaps(pick.box, keyPlan)).toBe(false);
   });
 });
