@@ -6,6 +6,7 @@ import type { PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 // One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
 import { onePanel } from "./sample-one-panel.ts";
+import { strikeMainEntry } from "./sample-strike-door.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { distributionRows } from "../src/document/panel-layout/schedules.ts";
 import { terminationRows } from "../src/document/panel-layout/terminals.ts";
@@ -34,14 +35,16 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 describe("UI audit 12", { timeout: 60000 }, () => {
   it("calls A1 fail safe on I01 and wires its lock on the ACM8's NC, and only its outputs drop on a fire alarm", () => {
     expect(specLockFail(DOOR_A1)).toBe("Fail Safe");
-    const table = tableRows(setScheduleOf(sample(), "access"));
+    // A fail-secure strike main entry beside the fail-safe A1 doors (the sample's main entry is A1 since 2026-11-03).
+    const strike = strikeMainEntry(sample());
+    const table = tableRows(setScheduleOf(strike, "access"));
     const lock = table[0]!.findIndex((cell) => cell.startsWith("Lock Type"));
     const fire = table[0]!.indexOf("Unlock on FA");
     const at = table[0]!.indexOf("Point Name");
     const row = (name: string) => table.find((r) => r[at] === name)!;
     expect([row("D-1-06")[lock], row("D-1-06")[fire]]).toEqual(["Fail Safe", "Yes"]);
     expect([row("Main Entry")[lock], row("Main Entry")[fire]]).toEqual(["Fail Secure", "No"]);
-    const build = acp(sample());
+    const build = acp(strike);
     const lockWire = (landing: (typeof build.landings)[number]) => terminationRows(landing).find((r) => r.cable === "L4" && r.color === "Red")?.panel;
     expect(lockWire(build.landings[0]!)).toMatch(/Output 1 NC$/);
     expect(lockWire(build.landings.find((l) => l.door.name === "Main Entry")!)).toMatch(/NO$/);

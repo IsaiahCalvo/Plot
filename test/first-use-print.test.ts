@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
-import { bubbleWordsOf } from "../src/document/tag-bubble.ts";
+import { tagsOnPlan } from "../src/document/tag-bubble.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
@@ -30,11 +30,12 @@ beforeAll(() => {
 }, 60_000);
 
 describe("door contacts and REX on a reader door", () => {
-  it("print See CR-x-xx in their bubble, not -- / --, and stay off the riser", () => {
+  it("print no tag of their own, as Schneider tags a door once at its reader, and stay off the riser", () => {
     const doc = sample();
-    expect(bubbleWordsOf(doc, named(doc, "DC-1-02"))).toEqual({ name: "DC-1-02", cable: "", typical: "", see: "See CR-1-02" });
-    // The main entry's REX motion names its door, so it rides the reader's cable too.
-    expect(bubbleWordsOf(doc, named(doc, "MD-1-01")).see).toBe("See CR-1-01");
+    expect(tagsOnPlan(doc, named(doc, "DC-1-02"))).toBe(false);
+    expect(tagsOnPlan(doc, named(doc, "CR-1-02"))).toBe(true);
+    // The main entry is a plain A1 door: reader, contact and lock, no REX motion (Isaiah, 2026-11-03).
+    expect(doc.devices.some((device) => device.blockId === "block-md")).toBe(false);
     const riser = buildRiserModel(doc);
     const onRiser = riser.groups.flatMap((group) => group.deviceIds ?? []);
     expect(onRiser).not.toContain(named(doc, "DC-1-02").id);
@@ -46,7 +47,8 @@ describe("door contacts and REX on a reader door", () => {
     expect(setWarnings(doc).map(setWarningText)).toContain("DC-1-01 has no cable: it is on no reader door. Move it by its door's reader, or give it a cable.");
     const paired = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-cr", xIn: 20.2, yIn: 5 } as PlotAction);
     expect(setWarnings(paired).map(setWarningText).join(" ")).not.toContain("on no reader door");
-    expect(bubbleWordsOf(paired, named(paired, "DC-1-01")).see).toBe("See CR-1-01");
+    expect(tagsOnPlan(doc, named(doc, "DC-1-01"))).toBe(true);
+    expect(tagsOnPlan(paired, named(paired, "DC-1-01"))).toBe(false);
   });
 });
 

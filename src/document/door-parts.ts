@@ -8,9 +8,9 @@ import { findTypical, type Typical } from "./typicals.ts";
 /**
  * A door contact, REX or motion on a reader door (first-use ruling
  * 2026-10-03): it is part of the door's Typical, and the door's composite
- * cable reaches it. So on the plan it has no split bubble of its own ("-- /
- * --" read as missing facts): its bubble says "See CR-1-03", the reader that
- * carries the cables, and the riser leaves it off. A contact or REX on no
+ * cable reaches it. So on the plan it prints as a bare symbol, as Schneider
+ * tags a door once at its reader (tag-bubble.ts tagsOnPlan), and the riser
+ * leaves it off. A contact or REX on no
  * reader door, with no cable of its own, is a gap that Issue names.
  */
 

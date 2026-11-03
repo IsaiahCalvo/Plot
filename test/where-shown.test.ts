@@ -51,7 +51,8 @@ describe("whereShown", () => {
     expect(by("H02").words).toBe("Board C, Reader 2");
     expect(by("I01")).toMatchObject({ title: "Access Control Point Schedule", words: "row 6", table: "access" });
     expect(by("G04")).toMatchObject({ title: "Cable Schedule", table: "cable" });
-    expect(by("L01").words).toMatch(/^A2, /);
+    // The main entry is a plain A1 door since 2026-11-03 (card reader, door contact, lock, no REX).
+    expect(by("L01").words).toMatch(/^A1, /);
     expect(places.at(-1)).toMatchObject({ kind: "table", title: "Door Schedule", table: "door", sheetId: null });
   });
 

@@ -6,7 +6,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
 import { drawnSymbol } from "../document/plan-symbols.ts";
 import { tileWords } from "./stencil.ts";
-import { sheetBubbleIn, tagSizePt } from "../document/print-devices.ts";
+import { sheetBubbleIn, tagSizePt, taggedDevices } from "../document/print-devices.ts";
 import { bubbleSvg, bubbleWordsIn, bubbleWordsOf } from "../document/tag-bubble.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { statusAttr, statusKey, statusMarksHtml } from "./device-status-marks.ts";
@@ -62,7 +62,9 @@ export function deviceMarkName(device: Device, block: Block | undefined, blockWo
   return [device.name, blockWord ?? block?.name, device.fields?.location].filter((word): word is string => Boolean(word && word.trim())).join(", ");
 }
 
-function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { html: string; key: string } {
+function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn, tagged: boolean): { html: string; key: string } {
+  // A door's contact or REX, or closet gear, prints as a bare symbol (tagsOnPlan).
+  if (!tagged) return { html: "", key: "bare" };
   if (!bubble) return { html: `<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`, key: "" };
   // Every ring the Sheet's size, as the PDF draws it: a long tag sets its words smaller (ownBubblesIn in
   // print-devices.ts, Isaiah 2026-10-20). The desk still grew DC-1-06's ring a third past its neighbours'.
@@ -70,12 +72,12 @@ function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { 
   const diameterIn = bubble.diameterIn;
   const text = bubbleWordsIn(words, diameterIn, bubble.sizePt);
   const drawn = bubbleSvg(text, diameterIn, bubble.sizePt);
-  const key = `${text.cable}|${text.typical}|${text.see ?? ""}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}`;
+  const key = `${text.cable}|${text.typical}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}`;
   return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
 }
 
-function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument, bubble: BubbleOn): Body {
-  const label = labelHtml(device, document, bubble);
+function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument, bubble: BubbleOn, tagged = true): Body {
+  const label = labelHtml(device, document, bubble, tagged);
   // The symbol its Typical picks, in the job's set, turned by its Rotation or camera heading (plan-symbols.ts).
   const drawn = block ? drawnSymbol(document, device) : null;
   const turn = drawn?.turnDeg ?? 0;
@@ -123,12 +125,13 @@ export function renderDeviceLayerHtml(input: {
     .filter((device): device is Placed => device.placement.kind === "placed" && device.placement.sheetId === input.sheetId)
     .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
     .map((device) => drawnAt(device, shifts));
-  const diameterIn = sheetBubbleIn(input.document, shown);
+  const tagged = new Set(taggedDevices(input.document, shown));
+  const diameterIn = sheetBubbleIn(input.document, [...tagged]);
   const bubble: BubbleOn = diameterIn ? { diameterIn, sizePt: tagSizePt(input.document.tagSizePt) } : null;
   const marks: MarkPart[] = shown
     .map((device) => ({
       id: device.id,
-      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble),
+      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble, tagged.has(device)),
       left: device.placement.xIn * input.pxPerIn,
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),

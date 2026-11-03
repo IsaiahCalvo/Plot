@@ -1,3 +1,4 @@
+import { strikeMainEntry } from "./sample-strike-door.ts";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
@@ -32,7 +33,8 @@ beforeAll(() => {
 
 /** The sample with Main Entry's door (A2, a fail-secure strike) typed "Unlock on FA: Yes". */
 function mainEntryTypedYes(): PlotDocument {
-  const doc = sample();
+  // A fail-secure strike main entry (the sample's main entry is A1 since 2026-11-03).
+  const doc = strikeMainEntry(sample());
   const door = accessDoors(doc as unknown as SetScheduleHost).find((d) => d.door === "Main Entry")!;
   return { ...doc, devices: doc.devices.map((device) => (device.id === door.lead.id ? withDeviceField(device, "fireRelease", "Yes") : device)) };
 }
@@ -52,7 +54,7 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect(setWarnings(sample()).filter((w) => w.kind === "fireTyped")).toEqual([]);
     const doc = mainEntryTypedYes();
     expect(setWarnings(doc).filter((w) => w.kind === "fireTyped").map(setWarningText)).toEqual([
-      "Main Entry says Unlock on FA: Yes, but its Typical A2 has a fail-secure lock, which stays locked when a fire alarm cuts its power. Lock Type prints Fail Safe for this door. Use a fail-safe lock, or set Unlock on FA to No.",
+      "Main Entry says Unlock on FA: Yes, but its Typical A5 has a fail-secure lock, which stays locked when a fire alarm cuts its power. Lock Type prints Fail Safe for this door. Use a fail-safe lock, or set Unlock on FA to No.",
     ]);
     const table = tableRows(setScheduleOf(doc, "access"));
     const lock = table[0]!.findIndex((cell) => cell.startsWith("Lock Type"));

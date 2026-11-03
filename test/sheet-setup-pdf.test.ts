@@ -28,18 +28,19 @@ beforeAll(() => {
 const sheet = (doc: PlotDocument, id: string) => allSheets(doc).find((one) => one.id === id)!;
 
 describe("the screen matches the issued PDF", () => {
-  it("draws every bubble on a floor plan the Sheet's one size, long door-contact tags too", () => {
+  it("draws every bubble on a floor plan the Sheet's one size, and no See bubble on a door contact or panel", () => {
     const html = renderDeviceLayerHtml({ document: school, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
     const sizes = new Set([...html.matchAll(/data-bubble-px="([\d.]+)"/g)].map((m) => m[1]));
-    expect(html).toContain("See CR-1-06");
+    expect(html).not.toContain("See ");
     expect(sizes.size).toBe(1);
   });
 
   it("lists each Typical on the Legend at the detail Sheet the PDF prints it on", () => {
-    expect(typicalSheetOf(school, school.typicals.find((t) => typicalCode(t) === "A3")?.id ?? "")).toBe("L02");
+    // The main entry is a plain A1 door since 2026-11-03, so the two door Typicals (A1, the A2 intercom) share L01.
+    expect(typicalSheetOf(school, school.typicals.find((t) => typicalCode(t) === "A2")?.id ?? "")).toBe("L01");
     const legend = renderFrontSheetSvg({ document: school, sheet: sheet(school, "A2") });
     const sheets = [...legend.matchAll(/>(L0\d)</g)].map((m) => m[1]);
-    expect(sheets).toEqual(["L01", "L01", "L02"]);
+    expect(sheets).toEqual(["L01", "L01"]);
   });
 
   it("fits a one-line title block field with room to spare, so the screen does not wrap what the PDF sets on one line", () => {
