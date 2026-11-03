@@ -30,17 +30,12 @@ function wallItems(id: string) {
 const textOf = (prims: readonly { t: string }[], tag: string) => prims.flatMap((p) => (p.t === "text" && (p as { tag?: string }).tag === tag ? [p as unknown as { x: number; y: number; s: string }] : []));
 
 describe("G02's wall words at Schneider's 6 pt", () => {
-  it("prints G02's wall near full size, its body words no smaller than 5.8 pt", () => {
+  it("prints G02's wall at full size, its body words at 6 pt", () => {
     const { cols, items } = wallItems("G2");
     expect(cols.map((c) => c.kind)).toEqual(["wall", "rack"]);
     const wall = items.find((i) => i.typicalId === cols[0]!.id)!;
-    const rack = items.find((i) => i.typicalId === cols[1]!.id)!;
-    // The MDF also hangs three ACC-POE-90W-NA injectors now (C-1-09, C-1-11 and C-1-12 are 802.3bt multisensors
-    // on an 802.3at switch): one more Current row and one more Terminations row make the column 0.24 in taller,
-    // so the wall prints at 97.6% (5.85 pt) while the rack stays at full size.
-    expect(wall.scale).toBeLessThanOrEqual(WALL_MAX_SCALE);
-    expect(pt11Of(TEXT.body * wall.scale)).toBeGreaterThanOrEqual(5.8);
-    expect(rack.scale).toBeCloseTo(WALL_MAX_SCALE, 6);
+    expect(wall.scale).toBeCloseTo(WALL_MAX_SCALE, 6);
+    expect(pt11Of(TEXT.body * wall.scale)).toBeCloseTo(6, 2);
   });
 
   it("sets the key on the left and the tables beside it, in order, under the wall", () => {

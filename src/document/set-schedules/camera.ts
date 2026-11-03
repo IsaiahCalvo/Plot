@@ -5,7 +5,7 @@ import type { Typical } from "../typicals.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import { lensRange } from "../typical-gen/camera-lens.ts";
-import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg } from "../view-cone.ts";
+import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
 import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -90,7 +90,10 @@ export function cameraView(host: SetScheduleHost, device: Device): { model: stri
     model: optics.product,
     lens: `${lens}${heads}`,
     angle: optics.lens.layout === "fisheye" ? "" : `${num(angle)}°`,
-    heading: `${num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG)}°`,
+    // Heads he aimed one by one print each heading, in head order (YMCA Camp Mason 6).
+    heading: device.view?.headOffsetsDeg && optics.lens.layout === "heads"
+      ? headHeadingsDeg(optics.lens, device.view).map((d) => `${num(Math.round(d))}°`).join(", ")
+      : `${num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG)}°`,
     purpose: purpose.label,
     reach: reachM > 0 ? `${Math.round(reachM * FT_PER_M)} ft` : "Too high",
     mount,

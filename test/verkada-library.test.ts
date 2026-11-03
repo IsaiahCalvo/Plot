@@ -87,6 +87,11 @@ describe("PoE++ injectors and the Camera Schedule", () => {
         return closetGear(d as never, closets[0]!, closets.length, closets);
       };
       expect(gear().wall.filter((g) => g.kind === "poeInjector").map((g) => [g.tag, g.partNumber, g.lands[0]?.tag])).toEqual([["INJ-1", "ACC-POE-90W-NA", "C-1-01"]]);
+      // The rack has a UPS, so the injector plugs into it: the UPS row carries its amps and the wall lists it no more.
+      const { currentRows, injectorsOnUps, injectorPowerRows } = await import("../src/document/wall-fields/draw-tables.ts");
+      expect(injectorsOnUps(gear()).map((g) => g.tag)).toEqual(["INJ-1"]);
+      expect(currentRows(gear()).rows.some(([name]) => /ACC-POE/.test(name))).toBe(false);
+      expect(injectorPowerRows(injectorsOnUps(gear())).map((i) => i.row)).toEqual([["INJ-1, ACC-POE-90W-NA, for C-1-01", "0.75 A"]]);
       const bom = bomSchedule(doc() as never);
       expect(bom.groups.flatMap((g) => g.rows).some((row) => row.cells.includes("ACC-POE-90W-NA"))).toBe(true);
       const schedule = cameraSchedule(doc() as never);
@@ -94,6 +99,10 @@ describe("PoE++ injectors and the Camera Schedule", () => {
       const [r14, n19] = schedule.groups[0]!.rows;
       expect(r14!.cells[col("part3")]).toBe("ACC-MNT-CORNER-1");
       expect(n19!.cells[col("surface")]).toBe("Ceiling");
+      // YMCA Camp Mason bought the older 60 W one: a swap carries to the wall and the BOM.
+      await run("gear", "set", "Vk", "MDF", "INJ-1", "--model", "ACC-POE-60W");
+      expect(gear().wall.filter((g) => g.kind === "poeInjector").map((g) => g.partNumber)).toEqual(["ACC-POE-60W"]);
+      expect(bomSchedule(doc() as never).groups.flatMap((g) => g.rows).some((row) => row.cells.includes("ACC-POE-60W"))).toBe(true);
       await run("gear", "hide", "Vk", "MDF", "INJ-1");
       expect(gear().warnings.some((w) => /C-1-01 needs 802\.3bt/.test(w))).toBe(true);
     } finally {

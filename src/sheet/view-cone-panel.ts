@@ -3,7 +3,7 @@ import { isLayerHidden, LAYER_VIEW_CONES } from "../document/layers.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
 import { lensRange, lensZooms } from "../document/typical-gen/camera-lens.ts";
-import { DEFAULT_HEADING_DEG, DORI_PURPOSES, isViewPurpose, purposeOf, viewAngleDeg } from "../document/view-cone.ts";
+import { DEFAULT_HEADING_DEG, DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg } from "../document/view-cone.ts";
 import { floorReachM } from "../document/view-cone-geometry.ts";
 import { cameraOptics, sheetPlanScale } from "../document/view-cone-resolve.ts";
 import { ppKit } from "../shell/selection-panel.ts";
@@ -62,9 +62,15 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   const reachRow = inline
     ? `<div class="pp-inline-actions">${reachValue}<button type="button" class="pp-btn pp-btn-inline" data-cone-show="${esc(sheet.id)}" title="Show the view cones on this plan">Show cones</button></div>`
     : reachValue;
+  // A multisensor's heads, each on its own aim (YMCA Camp Mason 6), typed in order like the survey marks them.
+  const heads = lens.layout === "heads" ? headHeadingsDeg(lens, device.view) : [];
+  const headsRow = heads.length > 1
+    ? row("Heads", input({ edit: "cone-heads", value: heads.map((d) => num(Math.round(d * 10) / 10)).join(", "), label: "Each head's heading", unit: "°", data: `${who} data-cone-heads="${heads.length}" title="Each head's heading in order, 0 up, 90 right. Empty spreads them evenly round the Heading."` }))
+    : "";
   const rows = `
     ${row("Camera", stat(optics.product))}
     ${row("Heading", input({ edit: "cone-heading", value: num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the sheet, 90 right"` }))}
+    ${headsRow}
     ${zoomRow}
     ${row("Purpose", purposeValue)}
     ${row("Reach", reachRow)}
@@ -80,6 +86,13 @@ export function viewConeFieldAction(field: HTMLInputElement): { action: PlotActi
   if (field.dataset.ppEdit === "cone-heading") {
     if (!Number.isFinite(value)) return "Type a heading in degrees";
     return { action: { type: "setDeviceView", deviceId, view: { headingDeg: value } }, done: "Camera turned" };
+  }
+  if (field.dataset.ppEdit === "cone-heads") {
+    const count = Number(field.dataset.coneHeads);
+    if (field.value.replace(/°\s*$/, "").trim() === "") return { action: { type: "setDeviceView", deviceId, view: { headsDeg: null } }, done: "Heads spread evenly" };
+    const list = field.value.split(",").map((part) => Number(part.replace(/°\s*$/, "").trim()));
+    if (list.length !== count || !list.every(Number.isFinite)) return `Type ${count} headings, one per head, like ${Array.from({ length: count }, (_, k) => (360 * k) / count).join(", ")}`;
+    return { action: { type: "setDeviceView", deviceId, view: { headsDeg: list } }, done: "Heads aimed" };
   }
   if (field.dataset.ppEdit === "cone-reach") {
     if (field.value.replace(/ft\s*$/i, "").trim() === "") return { action: { type: "setDeviceView", deviceId, view: { reachFt: null } }, done: "Cone reaches as far as the lens" };

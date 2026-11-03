@@ -1053,6 +1053,7 @@ function actionFor(field: PanelField): Edit | string | null {
   }
   switch (edit) {
     case "cone-heading":
+    case "cone-heads":
     case "cone-zoom":
     case "cone-reach":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;

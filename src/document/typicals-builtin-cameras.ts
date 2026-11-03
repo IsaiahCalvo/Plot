@@ -1,6 +1,9 @@
 import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
-import { EDC_MOUNT_CAMERAS, EDC_N16, EDC_N18, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
+import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
+
+/** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
+const mountTypical = (code: string): TypicalSpec => EDC_MOUNT_CAMERAS.find((spec) => spec.code === code)!;
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
@@ -21,10 +24,10 @@ export const VERKADA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonl
   // Outdoor domes on a wall (Englewood Parks, Kent Place, 2026-11-03): the CD43-E on its L-bracket (N16, as Davion), the
   // CD63-E on it too (N18, Cape May's calculators), the older CD52-E on the arm with the pendant cap (N20, Kent Place's order),
   // the CD53-E on its junction box (N19, as Varisco).
-  { blockId: "block-vk-cd43e", model: "CD43-E", spec: EDC_N16 },
+  { blockId: "block-vk-cd43e", model: "CD43-E", spec: mountTypical("N16") },
   { blockId: "block-vk-cd52e", model: "CD52-E", spec: EDC_N20 },
   { blockId: "block-vk-cd53e", model: "CD53-E", spec: EDC_N19 },
-  { blockId: "block-vk-cd63e", model: "CD63-E", spec: EDC_N18 },
+  { blockId: "block-vk-cd63e", model: "CD63-E", spec: mountTypical("N18") },
   { blockId: "block-vk-cm42", model: "CM42", spec: EDC_N7 },
   { blockId: "block-vk-cm41e", model: "CM41-E", spec: EDC_N23 },
   { blockId: "block-vk-cb53", model: "CB53-E", spec: EDC_Q1 },
