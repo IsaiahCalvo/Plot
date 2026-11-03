@@ -34,3 +34,14 @@ describe("the BOM's Head End follows the wall layout", () => {
     expect(rows.some((row) => /^Battery\|Access Control\|Battery, 12 V 7 Ah, sealed lead acid\|Altronix\|BT126\|2\|/.test(row))).toBe(true);
   });
 });
+
+describe("the iPad desk station (ClickUp rebuild S26-7)", () => {
+  it("buys the iPad, its stand and a Desk Station license", () => {
+    let doc = act(newProjectDocument({ name: "Riverside" }), { type: "dropDevice", sheetId: "B1", blockId: "block-ds", xIn: 3, yIn: 5 } as PlotAction);
+    doc = act(doc);
+    const rows = bomSchedule(doc).groups.flatMap((group) => group.rows.map((row) => `${group.heading}|${row.cells.join("|")}`));
+    expect(rows.some((row) => /^Devices\|DS\|Intercom\|.*\|Apple\|ACCX-TBL-3\|1\|/.test(row))).toBe(true);
+    expect(rows.some((row) => /^Parts\|DS\|Intercom\|Apple iPad Stand\|Apple\|ACCX-TBL-STD-1\|1\|/.test(row))).toBe(true);
+    expect(rows.some((row) => /^Licenses\|DS\|Intercom\|Verkada 3-Year Desk Station License, Capacity Increase\|Verkada\|LIC-TX-3Y-CAP\|1\|/.test(row))).toBe(true);
+  });
+});

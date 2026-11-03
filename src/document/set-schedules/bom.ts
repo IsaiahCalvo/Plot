@@ -152,6 +152,15 @@ function splitMaker(maker: string, part: string, makers: readonly string[]): [st
   return lead ? [lead, part.slice(lead.length).trim()] : [maker, part];
 }
 
+/**
+ * The intercom desk station is an iPad on its stand with Verkada's Desk Station app: no drawing, no cable
+ * (Wi-Fi). Hillsdale's calculator buys each one an ACCX-TBL-3 iPad, an ACCX-TBL-STD-1 stand and a LIC-TX
+ * license (ClickUp rebuild S26-7; the license in bom-licenses.ts).
+ */
+const DESK_IPAD = { maker: "Apple", part: "ACCX-TBL-3", description: "Apple 11-inch iPad, 128GB (intercom desk station)" };
+const DESK_STAND = { maker: "Apple", part: "ACCX-TBL-STD-1", description: "Apple iPad Stand" };
+const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation";
+
 function byTypedModel(devices: readonly Device[], own: string): [string, Device[]][] {
   const groups = new Map<string, Device[]>();
   for (const device of devices) {
@@ -188,6 +197,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the H Sheets"}` : `${bucket.category}, no Typical yet`;
+      if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
+        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${DESK_IPAD.description}`, DESK_IPAD.maker, DESK_IPAD.part, String(bucket.devices.length), floorsText(bucket.devices)] };
+      }
       const [maker, part] = splitMaker(first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
@@ -244,6 +256,11 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
   if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
+  const desks = devices.filter((device) => isDeskStation(host, device));
+  if (desks.length) {
+    const block = blockOf(host, desks[0]!)?.name ?? "DS";
+    parts.set("\u0000desk-stand", { maker: DESK_STAND.maker, part: DESK_STAND.part, description: DESK_STAND.description, qty: desks.length, codes: new Set([block]), ids: new Set(desks.map((device) => device.id)), systems: new Set(desks.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({

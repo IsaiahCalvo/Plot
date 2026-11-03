@@ -1,7 +1,7 @@
 import type { Device } from "../device.ts";
 import { typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
-import { typicalOf, type SetScheduleHost } from "./table.ts";
+import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 
 /**
@@ -13,7 +13,8 @@ import { panelJob, type PanelHost } from "../panel-layout/index.ts";
  * 4 CH53 four-sensor cameras LIC-CAM-MLT4-3Y-CAP, 11 card-reader doors
  * LIC-AC-3Y-CAP, the TD53 intercom door LIC-TD-3Y-CAP (Davion's calc bought no
  * door license for it; Hillsdale's scope does, and the rule follows it), the BP52 panel LIC-BX-MA-3Y-CAP, and its ACC-CEL-LTE-2 communicator
- * LIC-BX-CEL-3Y-CAP ("Cellular Backup License for BP32 or ACC-CEL-LTE-2").
+ * LIC-BX-CEL-3Y-CAP ("Cellular Backup License for BP32 or ACC-CEL-LTE-2"), and each
+ * iPad desk station LIC-TX-3Y-CAP (Hillsdale's calc buys LIC-TX-10Y-CAP).
  * EDC's usual term is three years, and a job can pick 5 or 10 (termOf); the names and descriptions are Verkada's.
  */
 type License = { readonly part: string; readonly description: string };
@@ -25,6 +26,7 @@ const LIC = {
   door: { part: "LIC-AC-3Y-CAP", description: "Verkada 3-Year Door License, Capacity Increase" },
   intercom: { part: "LIC-TD-3Y-CAP", description: "Verkada 3-Year Intercom License, Capacity Increase" },
   alarms: { part: "LIC-BX-MA-3Y-CAP", description: "Verkada 3-Year Advanced Video Alarms License" },
+  desk: { part: "LIC-TX-3Y-CAP", description: "Verkada 3-Year Desk Station License, Capacity Increase" },
   cellular: { part: "LIC-BX-CEL-3Y-CAP", description: "Verkada 3-Year Cellular Backup License for BP32 or ACC-CEL-LTE-2, Capacity Increase" },
 } as const satisfies Record<string, License>;
 
@@ -82,6 +84,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     const typical = typicalOf(host, device);
     if (!typical) {
       if (onVerkada.has(device.id)) add(LIC.door, device, "", "Access Control");
+      // The iPad desk station runs Verkada's Desk Station app, one license each (Hillsdale's calc, S26-7).
+      if (blockOf(host, device)?.figure === "deskStation") add(LIC.desk, device, blockOf(host, device)?.name ?? "DS", "Intercom");
       continue;
     }
     const code = typicalCode(typical);
