@@ -1880,7 +1880,10 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const synced = customPagesInStep(input.document, closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, reglueLines(input.document, followWalls(input.document, held))))))))))))));
   const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
-  return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, issuesFollowPages(input.document, kept));
+  if (input.action.type === "moveSheet" || input.action.type === "renumberSheets") return kept;
+  const paged = issuesFollowPages(input.document, kept);
+  // Ends glued to a box the anchors just carried follow it (Visio: a glued connector stays on its shape).
+  return reglueLines(paged, followAnchors(input.document, paged), true);
 }
 
 /**

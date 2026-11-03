@@ -7,6 +7,9 @@ import { isRiserSheet, riserItemsForSheet } from "../riser/riser-sheets.ts";
 import { WALL_FIELD_SECTION } from "../wall-fields/sheets.ts";
 import { PANEL_SECTION } from "../panel-sheets.ts";
 import { handWorkOf, typedTitle } from "./generated.ts";
+import { GLUE_REACH_IN, heldElsewhere } from "../line-glue.ts";
+import type { Point } from "../geom.ts";
+import type { ArrowGeom, LineGeom, LineGlue } from "../shapes.ts";
 
 /**
  * Anchored notes (BUILD-PLAN slice 7). A Shape or Text box he draws on a page
@@ -78,6 +81,64 @@ function anchored(shape: Shape, target: Target | null): Shape {
 
 type Located = { readonly letter: string; readonly sheet: Sheet };
 
+type Glued = LineGeom | ArrowGeom;
+
+function gluedGeom(shape: Shape): Glued | null {
+  return shape.geom.kind === "line" || shape.geom.kind === "arrow" ? shape.geom : null;
+}
+
+const samePoint = (a: Point, b: Point): boolean => Math.abs(a.xIn - b.xIn) < 1e-9 && Math.abs(a.yIn - b.yIn) < 1e-9;
+
+/** The closet box under a line's end, on its outline or inside it. */
+function closetUnder(targets: readonly Target[], point: Point): Target | null {
+  const r = GLUE_REACH_IN;
+  return targets.find((t) => t.key.startsWith("riser/") && point.xIn >= t.x - r && point.xIn <= t.x + t.w + r && point.yIn >= t.y - r && point.yIn <= t.y + t.h + r) ?? null;
+}
+
+/**
+ * A line's ends on a riser's closet boxes, Visio's connector glue (line-glue.ts
+ * holds the glue to his own boxes). A glued end follows its closet when the
+ * riser draws it somewhere else; an end he moved lets go, and glues again if
+ * it lands on a closet. Null when the line is not a line.
+ */
+function closetGlued(shape: Shape, before: Shape | undefined, targets: readonly Target[], find: (key: string) => Target | undefined, sheetId: string): Shape | null {
+  const geom = gluedGeom(shape);
+  if (!geom) return null;
+  const was = before ? gluedGeom(before) : null;
+  const end = (point: Point, glue: LineGlue | undefined, prior: Point | undefined): { point: Point; glue?: LineGlue } => {
+    if (glue && !heldElsewhere(glue)) return { point, glue };
+    const moved = prior === undefined || !samePoint(prior, point);
+    if (glue) {
+      const target = find(glue.shapeId);
+      const at = target && target.sheetId === sheetId ? { xIn: target.x + glue.dxIn, yIn: target.y + glue.dyIn } : null;
+      if (!moved) return at ? { point: at, glue } : { point };
+      if (at && samePoint(at, point)) return { point, glue };
+    }
+    if (!moved) return { point };
+    const under = closetUnder(targets, point);
+    return under ? { point, glue: { shapeId: under.key, dxIn: point.xIn - under.x, dyIn: point.yIn - under.y } } : { point };
+  };
+  const a = end(geom.a, geom.aGlue, was?.a);
+  const b = end(geom.b, geom.bGlue, was?.b);
+  if (samePoint(a.point, geom.a) && samePoint(b.point, geom.b) && a.glue === geom.aGlue && b.glue === geom.bGlue) return shape;
+  const { aGlue: _a, bGlue: _b, ...rest } = geom;
+  const moved = !samePoint(a.point, geom.a) || !samePoint(b.point, geom.b);
+  const next = { ...rest, a: a.point, b: b.point, mid: moved ? null : geom.mid, ...(a.glue ? { aGlue: a.glue } : {}), ...(b.glue ? { bGlue: b.glue } : {}) } as Glued;
+  return { ...shape, geom: next };
+}
+
+/** A line glued at either end hangs on its glue, not on an anchor. */
+function hasGlue(shape: Shape): boolean {
+  const geom = gluedGeom(shape);
+  return !!geom && !!(geom.aGlue || geom.bGlue);
+}
+
+function withoutAnchor(shape: Shape): Shape {
+  if (!shape.anchor) return shape;
+  const { anchor: _gone, ...rest } = shape;
+  return rest;
+}
+
 function sheetsOf(document: PlotDocument): Located[] {
   return document.sections.flatMap((section) => section.sheets.map((sheet) => ({ letter: section.letter, sheet })));
 }
@@ -92,7 +153,7 @@ export function followAnchors(before: PlotDocument, after: PlotDocument): PlotDo
   if (before === after) return after;
   // A detail page can show other Typicals with no Sheet changed (they print by place), so look at what pages draw from.
   const same = (key: keyof PlotDocument) => before[key] === after[key];
-  if (same("sections") && same("devices") && same("typicals") && same("closets") && same("closetFloorRules") && same("riser") && same("mountingHeights") && same("cableTypes") && same("stencil")) return after;
+  if (same("sections") && same("devices") && same("typicals") && same("closets") && same("closetFloorRules") && same("riser") && same("mountingHeights") && same("cableTypes") && same("stencil") && same("overrides")) return after;
   const was = new Map(sheetsOf(before).map((item) => [item.sheet.id, item] as const));
   const wasPage = (id: string) => {
     const item = was.get(id);
@@ -128,9 +189,24 @@ export function followAnchors(before: PlotDocument, after: PlotDocument): PlotDo
   for (const item of candidates) {
     const kept: Shape[] = [];
     for (const original of item.sheet.shapes) {
+      // A line on a riser glues by its ends to the closets they touch, and follows them.
+      const glued = isRiserSheet(item.sheet) ? closetGlued(original, old.get(original.id), on(item), find, item.sheet.id) : null;
+      if (glued && hasGlue(glued)) {
+        kept.push(withoutAnchor(glued));
+        continue;
+      }
+      if (glued && hasGlue(original)) {
+        // Every end let go this step: a loose line again, anchored as any Shape he draws.
+        kept.push(anchored(glued, targetUnder(on(item), glued)));
+        continue;
+      }
       if (old.get(original.id) !== original) {
         // Drawn, moved or edited in this step: it takes the item it now sits on.
         kept.push(anchorable(item.sheet, item.letter) ? anchored(original, targetUnder(on(item), original)) : original);
+        continue;
+      }
+      if (hasGlue(original)) {
+        kept.push(original);
         continue;
       }
       const shape = original.anchor ? original : anchorBefore(original);
