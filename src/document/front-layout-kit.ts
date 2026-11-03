@@ -1,3 +1,4 @@
+import type { TypicalImage } from "./typicals.ts";
 import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { CONTENT_LEFT_PT, sheetIn } from "./paper-tokens.ts";
@@ -20,7 +21,9 @@ export type FrontItem =
   /** A closed outline: a revision cloud's scallops or a delta's triangle. */
   | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
   | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number; readonly flip?: string }
-  | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+  /** The cover's picture (Calvary gap 15), fitted in its box. */
+  | { readonly kind: "picture"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly image: TypicalImage };
 
 export const THIN = 0.01;
 export const HEAVY = 0.025;

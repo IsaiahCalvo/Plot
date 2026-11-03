@@ -291,7 +291,7 @@ function lowest(items: readonly FrontItem[]): number {
     if (item.kind === "rule") return Math.max(item.y1, item.y2);
     if (item.kind === "circle") return item.cy + item.r;
     if (item.kind === "figure") return item.cy + item.size / 2;
-    if (item.kind === "box" || item.kind === "logo") return item.y + item.h;
+    if (item.kind === "box" || item.kind === "logo" || item.kind === "picture") return item.y + item.h;
     return Math.max(0, ...item.points.map((point) => point.y));
   }));
 }

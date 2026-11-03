@@ -87,6 +87,20 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
       out.push(text(cx, y, piece, size, true, "middle"));
     });
   });
+  if (facts.picture) {
+    // Under the title stack, as Calvary's original set its aerial key: centered on the stack, clear of the
+    // bottom of the frame where the cover's Notes go.
+    const top = y + 1.2;
+    // Centered on the stack and clear of the company block on the right.
+    const box = { w: 2 * Math.max(0, Math.min(cx - 0.6, companyX - 0.5 - cx)), h: h - 3 - top };
+    const image = facts.picture;
+    const scale = Math.min(box.w / image.widthPx, box.h / image.heightPx);
+    if (scale > 0) {
+      const pw = image.widthPx * scale;
+      const ph = image.heightPx * scale;
+      out.push({ kind: "picture", x: cx - pw / 2, y: top, w: pw, h: ph, image });
+    }
+  }
   if (lines.length <= 1) {
     out.push({ kind: "hint", x: cx - stackW / 2, y: y + 1.6, text: "Type the site, address and Systems in any title block. The cover fills in from there.", sizePt: 20 });
   }

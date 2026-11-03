@@ -3,7 +3,7 @@ import { reconcilePages } from "../recipes/reconcile.ts";
 import { emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, rowCount, setScheduleOf, type SetScheduleKind } from "./index.ts";
-import { applyTableView, isScheduleOff, type TableViews } from "../schedule-placement.ts";
+import { applyTableView, isScheduleKept, isScheduleOff, type TableViews } from "../schedule-placement.ts";
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { many } from "../tables/spec.ts";
@@ -109,7 +109,8 @@ export function setSchedulesInSet(host: ScheduleSheetHost & { readonly sections:
   }
   for (const kind of SET_SCHEDULE_KINDS) {
     if (isScheduleOff(host, kind)) continue;
-    if (onSheets.has(kind) || rowCount(tableOf(table, kind)) > 0) on.add(kind);
+    // A placed page whose last row went stays only if he put it in by hand while empty (Calvary gap 13).
+    if (rowCount(tableOf(table, kind)) > 0 || (onSheets.has(kind) && isScheduleKept(host, kind))) on.add(kind);
   }
   return on;
 }

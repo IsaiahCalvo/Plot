@@ -12,7 +12,7 @@ import { setPrintedWords } from "./set-printed-words.ts";
 import { artGeneration } from "./typical-gen/art.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
-import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
+import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
 import { legendLineWords, legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
 
@@ -54,6 +54,8 @@ export type CoverFacts = {
   readonly basis: string;
   readonly status: string;
   readonly company: { readonly address: string; readonly phone: string; readonly site: string };
+  /** The picture under the title stack, when he gave the cover one. */
+  readonly picture?: TypicalImage;
 };
 
 /** The cover Sheet's own value first, then the first Sheet in the set that has one. */
@@ -89,6 +91,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
       phone: shared(host, (sheet) => sheet.titleBlock.companyPhone),
       site: shared(host, (sheet) => sheet.titleBlock.companySite),
     },
+    ...(front.coverPicture ? { picture: front.coverPicture } : {}),
   };
 }
 

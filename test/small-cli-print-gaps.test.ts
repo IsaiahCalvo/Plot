@@ -7,8 +7,9 @@ import { swapCodeRefs } from "../src/document/typical-numbers.ts";
 import { keyLine } from "../src/document/wall-fields/draw-tables.ts";
 import { abbreviationsInSet } from "../src/document/abbreviations.ts";
 import { resolveHeights } from "../src/document/typical-gen/heights.ts";
-import { coverLines } from "../src/document/front-layout-cover.ts";
+import { coverItems, coverLines } from "../src/document/front-layout-cover.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
+import { floorAbove, floorsApart, floorText, floorTwo, LOWER_LEVEL, parseFloor } from "../src/document/floor-label.ts";
 
 const { ok, fails } = useJob();
 
@@ -95,5 +96,72 @@ describe("Cape May gaps 17 and 18", () => {
     expect(await rows()).toBeGreaterThan(0);
     await ok("device", "set", JOB, "C-1-01", "--closet", "none", "--cable", "TBD");
     expect(await rows()).toBe(0);
+  });
+});
+
+describe("St Leos gap 9", () => {
+  it("prints the junction box as the To of a maglock door's push button and REX relay cables", async () => {
+    await ok("closet", "add", JOB, "--floor", "1");
+    await ok("device", "add", JOB, "--block", "D", "--sheet", "B01", "--at", "5,5", "--typical", "B5");
+    const rows = (await ok("schedule", "show", JOB, "cable")).groups.flatMap((group: any) => group.rows.map((row: any) => row.cells));
+    for (const code of ["D1", "E1"]) {
+      const row = rows.find((cells: any) => cells.Cable === code);
+      expect(row.To, code).toBe("Junction Box");
+      expect(row["Termination Location"], code).toMatch(/^D-1-01/);
+    }
+    expect(rows.find((cells: any) => cells.Cable.startsWith("L1")).To).toBe("Access Control Panel");
+  });
+});
+
+describe("Lower Level (St Leos gap 13)", () => {
+  it("reads LL, prints Lower Level and tags LL, between P1 and 1", () => {
+    expect(parseFloor("LL")).toBe(LOWER_LEVEL);
+    expect(parseFloor("Lower Level")).toBe(LOWER_LEVEL);
+    expect(floorText(LOWER_LEVEL)).toBe("Lower Level");
+    expect(floorTwo(LOWER_LEVEL)).toBe("LL");
+    expect(floorsApart(LOWER_LEVEL, 1)).toBe(1);
+    expect(floorsApart(LOWER_LEVEL, -1)).toBe(1);
+    expect(floorsApart(-1, 2)).toBe(2);
+    expect(floorAbove(LOWER_LEVEL)).toBe(1);
+  });
+});
+
+describe("empty schedule page (Calvary gap 13)", () => {
+  it("drops the AV page when its last row goes, and keeps one he puts in by hand", async () => {
+    await ok("closet", "add", JOB, "--floor", "1");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,5");
+    const sheets = async () => (await ok("sheet", "list", JOB)).map((sheet: any) => sheet.sheet);
+    expect(await sheets()).toContain("K01");
+    await ok("device", "delete", JOB, "SPK-1-01");
+    expect(await sheets()).not.toContain("K01");
+    await ok("schedule", "sheets", JOB, "av");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "9,5");
+    expect(await sheets()).toContain("K01");
+  });
+});
+
+describe("cover picture (Calvary gap 15)", () => {
+  it("puts a picture under the title stack, clear of the company block, and takes it off", () => {
+    const picture = { kind: "image", mimeType: "image/png", bytesBase64: "AA==", widthPx: 400, heightPx: 300, source: "aerial.png" } as const;
+    const facts = { projectName: "Calvary", site: "Old Bridge", address: "", submittal: "", systems: "", date: "", jobNumber: "", revision: "", basis: "", status: "", company: { address: "", phone: "", site: "" }, picture } as never;
+    const items = coverItems(facts, 33, 21.5);
+    const shot = items.find((item) => item.kind === "picture")!;
+    const logo = items.find((item) => item.kind === "logo")!;
+    expect(shot).toBeTruthy();
+    if (shot.kind !== "picture" || logo.kind !== "logo") throw new Error("kinds");
+    expect(shot.x + shot.w).toBeLessThan(logo.x);
+    expect(shot.y + shot.h).toBeLessThanOrEqual(21.5 - 3);
+    expect(Math.abs(shot.w / shot.h - 4 / 3)).toBeLessThan(1e-9);
+  });
+
+  it("is set and removed from the command line", async () => {
+    const dir = await import("node:os").then((os) => os.tmpdir());
+    const file = `${dir}/plot-cover-${process.pid}.png`;
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    (await import("node:fs")).writeFileSync(file, png);
+    expect((await ok("front", "cover-picture", JOB, "--file", file)).label).toBe("Set cover picture");
+    expect((await fails("front", "cover-picture", JOB, "--file", "/nowhere.png")).error).toMatch(/no file/);
+    expect((await ok("front", "cover-picture", JOB, "--remove")).label).toBe("Remove cover picture");
   });
 });
