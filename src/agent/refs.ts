@@ -49,7 +49,11 @@ export function findBlockRef(document: PlotDocument, ref: string): Block {
   if (hit) return hit;
   // A camera Block by its model alone: CD53 is "Verkada CD53", CB53 and CB53-E are "Verkada CB53-E" (CLI-E2E-2).
   const model = (block: Block): string => norm(block.name).replace(/^VERKADA\s+/, "");
-  const byModel = blocks.filter((block) => model(block) === want.replace(/^VERKADA\s+/, "") || model(block) === `${want.replace(/^VERKADA\s+/, "")}-E`);
+  const bare = want.replace(/^VERKADA\s+/, "");
+  // The exact model wins: CD53 is the indoor CD53 even beside the CD53-E (Varisco, 2026-11-03).
+  const exact = blocks.filter((block) => model(block) === bare);
+  if (exact.length === 1) return exact[0]!;
+  const byModel = blocks.filter((block) => model(block) === bare || model(block) === `${bare}-E`);
   return byModel.length === 1 ? byModel[0]! : miss("Block", ref, blocks.map((block) => block.name));
 }
 

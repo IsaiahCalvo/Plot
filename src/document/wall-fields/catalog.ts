@@ -13,7 +13,7 @@ export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
-  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway"
+  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway" | "poeInjector"
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
   | "outdoorEnclosure" | "surge" | "dcSupply";
 
@@ -103,6 +103,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.
   NVRSFL: { id: "NVRSFL", kind: "nvr", label: "NVR on Shelf", maker: "i-PRO", description: "Video Insight SFL-1 Tower NVR, 20 TB, on a Wall Shelf", partNumber: "NVR-SFL-1-20TB-V8", size: { h: 13.4, w: 3.6, d: 11.7 }, amps: 2.2, drops: 1 },
+  // Verkada's PoE++ injectors (poe-injectors.ts). ACC-POE-90W data sheet: 802.3bt Type 4, 90 W out, 100-240 VAC 2.5 A in,
+  // 166 x 80 x 44 mm, wall mount only, one GbE PoE port; amps are its 90 W at 120 VAC. The 60 W high-surge one feeds the
+  // AC12 (Verkada's listing): no size is published, so it is drawn at the 90 W one's.
+  POE90: { id: "POE90", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "Indoor 90 W PoE++ Injector, 802.3bt", partNumber: "ACC-POE-90W-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.75 },
+  POE60HS: { id: "POE60HS", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, High Surge Protection, 802.3bt", partNumber: "ACC-POE-60WHS-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };

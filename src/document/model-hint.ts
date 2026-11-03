@@ -15,9 +15,13 @@ export function verkadaModelHint(document: Pick<PlotDocument, "stencil" | "typic
   if (!model) return null;
   if (findBlock(document.stencil, device.blockId)?.categoryId !== "cameras") return null;
   // "Verkada CB53", "cb53-e" and "CB53-E" all name the CB53-E (bughunt 6).
+  // "Verkada CB53", "cb53-e" and "CB53-E" all name the CB53-E (bughunt 6).
   // "i-PRO WV-S8543", "WV-S8543" and "S8543" all name i-PRO's (Calvary Old Bridge).
-  const bare = (words: string): string => words.toUpperCase().replace(/^(VERKADA|I-?PRO)\s+/, "").replace(/\s+/g, "").replace(/^WV-/, "").replace(/-E$/, "");
-  const match = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].find(([, name]) => bare(name) === bare(model));
+  const exact = (words: string): string => words.toUpperCase().replace(/^(VERKADA|I-?PRO)\s+/, "").replace(/\s+/g, "").replace(/^WV-/, "");
+  const bare = (words: string): string => exact(words).replace(/-E$/, "");
+  const blocks = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS];
+  // An exact name wins: "CD53-E" is the outdoor CD53-E, not the indoor CD53 its bare words also match.
+  const match = blocks.find(([, name]) => exact(name) === exact(model)) ?? blocks.find(([, name]) => bare(name) === bare(model));
   if (!match) return null;
   const [blockId, name, libraryId] = match;
   if (device.blockId === blockId) return null;

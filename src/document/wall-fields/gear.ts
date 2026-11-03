@@ -22,6 +22,7 @@ import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
+import { injectedCameras, poePlusPlusWarning } from "./poe-injectors.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -198,6 +199,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const landsOn = (tag: string) => points.filter((p) => p.board === tag && (!p.from || p.from.device.name === tag)).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
   alarmBoxes.forEach((box) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
+  // An 802.3bt camera's injector hangs beside the rack: its cable lands on it, then the switch (poe-injectors.ts).
+  injectedCameras(host, closet).forEach((d, n) => {
+    const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
+    wall.push(item(GEAR.POE90!, `poe:${d.id}`, `INJ-${n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]));
+  });
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
   const hidden: GearItem[] = [];
@@ -211,6 +217,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const wallNvrAt = nvr ? wall.findIndex((g) => g.kind === "nvr") : -1;
   if (wallNvrAt >= 0 && wall[wallNvrAt]!.added && !edits.get(wall[wallNvrAt]!.key)?.box?.tag?.trim()) wall[wallNvrAt] = { ...wall[wallNvrAt]!, tag: nvrTagFor(host, closet, all) };
   const rackNvr = nvr && wallNvrAt < 0;
+  for (const box of hidden) if (box.kind === "poeInjector" && box.key.startsWith("poe:")) {
+    const camera = closet.field.find((d) => d.id === box.lands[0]?.deviceId);
+    if (camera) warnings.push(poePlusPlusWarning(camera));
+  }
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;

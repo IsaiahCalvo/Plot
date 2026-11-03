@@ -63,7 +63,17 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
     if (g.amps !== undefined) { rows.push([name, amps(g.amps)]); total += g.amps; }
     else if (g.power) rows.push([name, g.power]);
   };
-  for (const g of gear.wall) if (g.kind !== "rack") add(g, `${g.tag}, ${g.partNumber || g.label}`);
+  // A closet's PoE++ injectors, one per camera, take one row together, so a few cameras never crowd the table.
+  const injectors = injectorGroups(gear.wall);
+  for (const g of gear.wall) {
+    if (g.kind === "rack" || (g.kind === "poeInjector" && injectors.get(g.partNumber)!.length > 1 && injectors.get(g.partNumber)![0] !== g)) continue;
+    const group = g.kind === "poeInjector" ? injectors.get(g.partNumber)! : [g];
+    if (group.length > 1) {
+      const sum = group.reduce((t, i) => t + (i.amps ?? 0), 0);
+      rows.push([`${tagRanges(group.map((i) => i.tag))}, ${g.partNumber} (${group.length})`, amps(sum)]);
+      total += sum;
+    } else add(g, `${g.tag}, ${g.partNumber || g.label}`);
+  }
   // The UPS takes what the rack behind it draws, not its own 16 A nameplate.
   const ups = gear.rack?.items.find((g) => g.kind === "ups");
   if (ups) {
@@ -87,8 +97,21 @@ export function tagRanges(tags: readonly string[]): string {
   return out.join(", ");
 }
 
+/** The PoE++ injectors on a wall, by part number, in wall order. */
+function injectorGroups(items: readonly GearItem[]): Map<string, GearItem[]> {
+  const out = new Map<string, GearItem[]>();
+  for (const g of items) if (g.kind === "poeInjector") out.set(g.partNumber, [...(out.get(g.partNumber) ?? []), g]);
+  return out;
+}
+
 export function terminationRows(items: readonly GearItem[]): [string, string][] {
-  return items.filter((g) => g.lands.length > 0).map((g) => {
+  const injectors = injectorGroups(items);
+  return items.filter((g) => g.lands.length > 0 && (g.kind !== "poeInjector" || injectors.get(g.partNumber)![0] === g)).map((g) => {
+    const group = g.kind === "poeInjector" ? injectors.get(g.partNumber)! : [g];
+    if (group.length > 1) {
+      const lands = group.flatMap((i) => i.lands);
+      return [`${tagRanges(group.map((i) => i.tag))} (${g.partNumber}): ${tagRanges([...new Set(lands.map((l) => l.tag))])}`, String(lands.length)];
+    }
     const names = [...new Set(g.lands.map((l) => l.tag))];
     const name = g.tag ? `${g.tag} (${g.partNumber || g.label})` : g.label;
     return [`${name}: ${tagRanges(names)}`, String(g.lands.length)];
