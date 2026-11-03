@@ -108,6 +108,9 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
     }
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
   }
+  // A door monitor point (E1) on an MR16IN input: each input is a pair of screws with no polarity, so
+  // each wire prints its own screw, as the Mercury board inputs do ("Input 3 (1st)", "Input 3 (2nd)").
+  if (landing.input && board) return `${port} ${/red|white/i.test(k.color) ? "(1st)" : "(2nd)"}`;
   const named = cable.homeTerminals?.[k.color];
   if (named && board?.product.model === "AC41") {
     const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));

@@ -19,6 +19,7 @@ import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
 import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
 import { GATEWAY_M10 } from "./typical-gen/presets/gateway-gwe.ts";
 import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
+import { DOOR_MONITOR_E1 } from "./typical-gen/presets/door-monitor-e1.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
@@ -146,11 +147,34 @@ const BUILTIN_C3: Typical = {
 /** M10: the ENGAGE gateway, a Schlage GWE near the locks, one L6 on the panel's RS-485 gateway bus. */
 const BUILTIN_M10: Typical = systemTypical(GATEWAY_M10, "misc", "Wireless Lock Gateway (Schlage ENGAGE GWE)", ["Schlage"]);
 
+/** E1: a door-ajar (monitor-only) point, its contact home run to an MR16IN input. No reader, no lock. */
+const BUILTIN_E1: Typical = {
+  id: "lib-door-e1",
+  kind: "door",
+  family: "E",
+  number: 1,
+  title: "Layout and Wiring",
+  subtitle: "Door Monitor Point, Door Contact on an Input Monitor Module (Mercury MR16IN)",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [part(1, "Door Contact"), part(2, "Junction Box", "", "", true)],
+  operation: {
+    ingress: "No card reader: the door is not access controlled.",
+    egress: "Free egress at all times. The door contact reports door open, held open and forced open to the access control system.",
+    fireAlarm: "No lock; a fire alarm changes nothing at this door.",
+  },
+  notes: [...(DOOR_MONITOR_E1.notes?.paragraphs.slice(1, 3) ?? []), "Cable Label: xx-Floor Number, yy-Device Number."],
+  defaultCable: cables("L3"),
+  cableLabelRule: "DC-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-e1", version: 1 },
+  wiring: DOOR_MONITOR_E1,
+};
+
 export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
