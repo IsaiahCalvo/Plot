@@ -32,7 +32,13 @@ function landsOn(p: IntrusionPoint): string {
   if (p.role === "bp") return "Network (WAN)";
   if (p.role === "wh") return "Network";
   if (!p.board) return p.role === "ms" || p.role === "dpc" ? "No free zone" : "No panel";
+  if (!p.input) return `${p.board}, no RS-485 chain free`;
   return `${p.board} ${p.input}${p.auto ? " (auto)" : ""}`;
+}
+
+/** RS-485 1 before 2: chains in port order, each in chain order (the sort keeps the chain order inside a port). */
+function portOf(p: IntrusionPoint): number {
+  return Number(/RS-485 (\d)/.exec(p.input)?.[1] ?? 9);
 }
 
 export function intrusionSchedule(host: SetScheduleHost): SetTable {
@@ -50,12 +56,21 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       typicalText(host, p.device),
     ],
   });
-  const zones = points.filter((p) => p.role === "ms" || p.role === "dpc").sort((a, b) => (a.zone || 1e6) - (b.zone || 1e6));
-  const bus = points.filter((p) => p.role === "be" || p.role === "kp" || p.role === "ss");
+  const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });
+  const zones = points.filter((p) => p.role === "ms" || p.role === "dpc").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
+  const bus = points.filter((p) => p.role === "be" || p.role === "kp" || p.role === "ss").sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
   const heads = points.filter((p) => p.role === "bp" || p.role === "wh");
+  // Two panels (two schools on one set): each panel's zones and RS-485 Devices under its own heading, as each is wired.
+  const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
+  const split = panels.length > 1;
+  const of = (list: IntrusionPoint[], panel: string) => (split ? list.filter((p) => p.panel === panel) : list);
   const groups = [
-    { heading: "Zones (Door Contacts and Motion Sensors)", rows: zones.map(row) },
-    { heading: "RS-485 Devices (Expanders, Keypads and Siren Strobes)", rows: bus.map(row) },
+    ...(split ? panels : [""]).flatMap((panel) => [
+      { heading: `${split ? `${panel}: ` : ""}Zones (Door Contacts and Motion Sensors)`, rows: of(zones, panel).map(row) },
+      { heading: `${split ? `${panel}: ` : ""}RS-485 Devices (Expanders, Keypads and Siren Strobes)`, rows: of(bus, panel).map(row) },
+    ]),
+    // A point that found no panel stays on the schedule, never dropped.
+    ...(split ? [{ heading: "No Panel", rows: [...zones, ...bus].filter((p) => !panels.includes(p.panel)).map(row) }] : []),
     { heading: "Alarm Panels", rows: heads.map(row) },
   ].filter((g) => g.rows.length > 0);
   return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };

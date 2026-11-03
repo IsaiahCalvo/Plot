@@ -9,7 +9,7 @@ import { CLOCK_PRODUCTS } from "./clock-products.ts";
  * Sources: docs/reference/lens-design.md, paging-design.md, clock-design.md.
  */
 
-export type SystemName = "lens" | "paging" | "clock";
+export type SystemName = "lens" | "paging" | "clock" | "alarm";
 
 export type SystemProduct = {
   readonly id: string;

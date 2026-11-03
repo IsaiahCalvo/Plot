@@ -1,3 +1,4 @@
+import { isExisting } from "../device-status.ts";
 import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -364,6 +365,13 @@ function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device 
   return panel ? locationOf(panel, host) || floorText(panel.buildingFloor) : "";
 }
 
+/** A door on an existing panel says so: Plot drew no board for it (River Edge gap 2). */
+function existingPanelNote(notes: string, panel: Device | null): string {
+  if (!panel || !isExisting(panel)) return notes;
+  const note = `Lands on existing ${panel.name}: field verify a free port and lock power.`;
+  return notes ? `${notes} ${note}` : note;
+}
+
 /** The cells of one door's row; the first two name its panel. */
 function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<string, AccessDoor | null>): SetRow {
   if (door.own) return ownControllerRow(host, door);
@@ -379,7 +387,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       door.door,
       floorLabel(door.lead.buildingFloor),
       room,
-      boardName(landingOf(host, door)) || gatewayOf(host, door),
+      boardName(landingOf(host, door)) || gatewayOf(host, door) || (panel && isExisting(panel) ? "Existing, field verify" : ""),
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),
@@ -388,7 +396,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
-      withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))),
+      existingPanelNote(withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))), panel),
     ],
   };
 }

@@ -1,5 +1,5 @@
 import { deviceField, findBlock, type Device } from "../device.ts";
-import { seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
+import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 
 /**
  * What each Device is in a Verkada wired intrusion alarm (Davion, 2026-11-02),
@@ -9,9 +9,10 @@ import { seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from ".
  * - BP52 panel: 32 zones, 4 RS-485 ports (install guide pp. 15-16).
  * - BE32 expander: 8 zones, rides RS-485, at most 4 on one chain (datasheet p. 3).
  * - Contacts and motions take a zone; keypads, strobes and expanders take a port.
- * Plot lands a zone on the nearest board on the same Sheet with a zone free,
- * an expander before the panel (Types I4 and I6 land on an expander), then
- * any board on the floor, then any. A typed Panel ("BE-1-02") picks the board.
+ * Plot lands a zone on the nearest board of its own panel on the same Sheet
+ * with a zone free, an expander before the panel (Types I4 and I6 land on an
+ * expander), then any of that panel's boards on the floor, then any of them.
+ * A typed Panel ("BE-1-02") picks the board.
  */
 export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh";
 
@@ -25,6 +26,8 @@ export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
 
 /** Zones each board has: BP52 32, BE32 8. */
 export const ZONES_ON: Readonly<Record<"bp" | "be", number>> = { bp: 32, be: 8 };
+/** Panel zones Type I1 keeps for the fire alarm tie-in: Z1. */
+export const FIRE_ZONES = 1;
 /** Expanders on one RS-485 chain (BE32 datasheet p. 3). */
 export const EXPANDERS_PER_CHAIN = 4;
 
@@ -41,22 +44,43 @@ export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, de
 export type IntrusionPoint = {
   readonly device: Device;
   readonly role: IntrusionRole;
-  /** The system zone number (panel zones 1-32, then each expander's 8 in tag order); 0 for a port or the panel. */
+  /** The zone number on its panel (panel zones 1-32, then each of that panel's expanders 8, in tag order); 0 for a port or the panel. */
   readonly zone: number;
   /** The board it lands on, by tag; "" for a panel. */
   readonly board: string;
-  /** The input on that board: "Z3", "RS-485 2"; "" for a panel. */
+  /** The input on that board: "Z3", "RS-485 2"; "" for a panel or when none is free. */
   readonly input: string;
   /** True when Plot picked the board (no typed Panel). */
   readonly auto: boolean;
+  /** The alarm panel this point belongs to, by tag ("" when the job has none). */
+  readonly panel: string;
+  /**
+   * Where its own cable runs from the panel side: a zone to its board, an
+   * RS-485 Device to the one before it on its chain (an expander's OUT) or to
+   * the panel's port. Null for a panel, a hub, or a point that landed nowhere.
+   */
+  readonly from: { readonly device: Device; readonly terminal: string; readonly panel: boolean } | null;
 };
 
 const byTag = (a: Device, b: Device) => a.name.localeCompare(b.name, undefined, { numeric: true });
 const byFloorTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || byTag(a, b);
 
-type Board = { device: Device; role: "bp" | "be"; first: number; used: number };
+type Board = { device: Device; role: "bp" | "be"; panel: string; first: number; used: number };
 
-/** Every intrusion Device with its zone or port, panels first, then expanders, then the field in floor and tag order. */
+/** The panel's RS-485 ports in the order expanders take them: 1 and 3 first (Type I1 draws the first chain on 1), then 2 and 4. */
+export const EXPANDER_PORTS = [1, 3, 2, 4] as const;
+/** Expanders one BP52 can take: four ports, four to a chain. */
+export const EXPANDERS_PER_PANEL = EXPANDER_PORTS.length * EXPANDERS_PER_CHAIN;
+
+/**
+ * Every intrusion Device with its zone or port, panels first, then expanders,
+ * then the field in floor and tag order. A job with two panels (Mountainside:
+ * two schools, one BP52 each) gives each panel its own expanders, keypads,
+ * strobes and zones, numbered from 1 on each panel. A Device's panel: the
+ * one its Panel field names (or the panel of the expander it names), else
+ * the nearest panel or expander on its Sheet, else the first panel on its
+ * floor, else the first panel.
+ */
 export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | "devices">): IntrusionPoint[] {
   const all = host.devices.flatMap((device) => {
     const role = intrusionRole(host, device);
@@ -64,41 +88,122 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   });
   const panels = all.filter((x) => x.role === "bp").map((x) => x.device).sort(byTag);
   const expanders = all.filter((x) => x.role === "be").map((x) => x.device).sort(byTag);
-  const panel = panels[0];
-  const out: IntrusionPoint[] = panels.map((device) => ({ device, role: "bp", zone: 0, board: "", input: "", auto: false }));
-  // Expanders chain on RS-485 1, four to a chain, then RS-485 3 (Type I1 draws the first chain on port 1).
+  const out: IntrusionPoint[] = panels.map((device) => ({ device, role: "bp", zone: 0, board: "", input: "", auto: false, panel: device.name, from: null }));
+  const byName = new Map(panels.map((p) => [p.name, p]));
+  // Expanders: each to its panel, then over that panel's ports, four to a chain.
+  const expanderPanel = new Map<string, string>();
+  for (const device of expanders) expanderPanel.set(device.id, typedBoard(device, panels) ?? nearestPanel(device, panels) ?? "");
   const boards: Board[] = [];
-  expanders.forEach((device, n) => {
-    boards.push({ device, role: "be", first: ZONES_ON.bp + n * ZONES_ON.be + 1, used: 0 });
-    const port = n < EXPANDERS_PER_CHAIN ? 1 : 3;
-    out.push({ device, role: "be", zone: 0, board: typedBoard(device, panels) ?? panel?.name ?? "", input: `RS-485 ${port}`, auto: !typedBoard(device, panels) });
-  });
-  if (panel) boards.push({ device: panel, role: "bp", first: 1, used: 0 });
-  const field = all.filter((x) => x.role !== "bp" && x.role !== "be").sort((a, b) => byFloorTag(a.device, b.device));
-  let bus = 0;
-  for (const { device, role } of field) {
-    if (role === "wh") {
-      out.push({ device, role, zone: 0, board: "", input: "Network", auto: false });
+  // chains.get(panel)[port] lists what rides that port, in chain order.
+  const chains = new Map<string, Map<number, Device[]>>();
+  const chainOf = (panel: string, port: number): Device[] => {
+    const ports = chains.get(panel) ?? new Map<number, Device[]>();
+    chains.set(panel, ports);
+    const list = ports.get(port) ?? [];
+    ports.set(port, list);
+    return list;
+  };
+  const counts = new Map<string, number>();
+  for (const device of expanders) {
+    const panel = expanderPanel.get(device.id) ?? "";
+    const n = counts.get(panel) ?? 0;
+    counts.set(panel, n + 1);
+    boards.push({ device, role: "be", panel, first: ZONES_ON.bp + n * ZONES_ON.be + 1, used: 0 });
+    const port = n < EXPANDERS_PER_PANEL ? EXPANDER_PORTS[Math.floor(n / EXPANDERS_PER_CHAIN)]! : 0;
+    const typed = typedBoard(device, panels);
+    if (!panel || !port) {
+      // Past sixteen expanders the panel has no chain left: say so, never stack a fifth on a chain.
+      out.push({ device, role: "be", zone: 0, board: panel, input: "", auto: !typed, panel, from: null });
       continue;
     }
+    const chain = chainOf(panel, port);
+    const before = chain.at(-1);
+    chain.push(device);
+    out.push({ device, role: "be", zone: 0, board: panel, input: `RS-485 ${port}`, auto: !typed, panel, from: hop(before, byName.get(panel)!, port) });
+  }
+  // Zone 1 of each panel is the fire alarm tie-in Type I1 draws (the FACP's common alarm relay): no
+  // contact or motion takes it (Mountainside gap 17).
+  for (const device of panels) boards.push({ device, role: "bp", panel: device.name, first: 1, used: FIRE_ZONES });
+  const boardPanel = new Map(boards.map((b) => [b.device.name.toUpperCase(), b.panel]));
+  const panelOf = (device: Device): string => {
+    const typed = deviceField(device, "panel").trim().toUpperCase();
+    if (typed) {
+      const named = [...boardPanel.keys()].find((name) => typed.startsWith(name));
+      if (named) return boardPanel.get(named)!;
+    }
+    const near = nearest(boards, device);
+    if (near) return near.panel;
+    return panels.find((p) => p.buildingFloor === device.buildingFloor)?.name ?? panels[0]?.name ?? "";
+  };
+  const field = all.filter((x) => x.role !== "bp" && x.role !== "be").sort((a, b) => byFloorTag(a.device, b.device));
+  const busTurn = new Map<string, number>();
+  for (const { device, role } of field) {
+    if (role === "wh") {
+      out.push({ device, role, zone: 0, board: "", input: "Network", auto: false, panel: "", from: null });
+      continue;
+    }
+    const panel = panelOf(device);
     if (role === "kp" || role === "ss") {
-      // Keypads and strobes share RS-485 2 and 4 (Types I3 and I5 draw port 2).
+      // Keypads and strobes share RS-485 2 and 4 of their own panel (Types I3 and I5 draw port 2).
       const typed = typedBoard(device, panels);
-      out.push({ device, role, zone: 0, board: typed ?? panel?.name ?? "", input: `RS-485 ${bus++ % 2 === 0 ? 2 : 4}`, auto: !typed });
+      const turn = busTurn.get(panel) ?? 0;
+      busTurn.set(panel, turn + 1);
+      const port = turn % 2 === 0 ? 2 : 4;
+      const head = byName.get(panel);
+      if (!head) {
+        out.push({ device, role, zone: 0, board: "", input: "", auto: true, panel: "", from: null });
+        continue;
+      }
+      // A keypad or strobe has one set of RS-485 screws, no OUT: its own run goes back to the panel's
+      // port, doubled on the port's screws with the chain's first expander when they share one.
+      chainOf(panel, port).push(device);
+      out.push({ device, role, zone: 0, board: panel, input: `RS-485 ${port}`, auto: !typed, panel, from: hop(undefined, head, port) });
       continue;
     }
     const typed = deviceField(device, "panel").trim().toUpperCase();
-    const pick = boards.find((b) => typed && typed.startsWith(b.device.name.toUpperCase()) && b.used < ZONES_ON[b.role])
-      ?? nearest(boards.filter((b) => b.used < ZONES_ON[b.role]), device)
-      ?? boards.find((b) => b.used < ZONES_ON[b.role] && b.device.buildingFloor === device.buildingFloor)
-      ?? boards.find((b) => b.used < ZONES_ON[b.role]);
+    const free = (b: Board) => b.used < ZONES_ON[b.role];
+    const own = boards.filter((b) => b.panel === panel && free(b));
+    const pick = boards.find((b) => typed && typed.startsWith(b.device.name.toUpperCase()) && free(b))
+      ?? nearest(own, device)
+      ?? own.find((b) => b.device.buildingFloor === device.buildingFloor)
+      ?? own[0];
     if (!pick) {
-      out.push({ device, role, zone: 0, board: "", input: "", auto: true });
+      out.push({ device, role, zone: 0, board: "", input: "", auto: true, panel, from: null });
       continue;
     }
     pick.used += 1;
-    out.push({ device, role, zone: pick.first + pick.used - 1, board: pick.device.name, input: `Z${pick.used}`, auto: !typed });
+    out.push({ device, role, zone: pick.first + pick.used - 1, board: pick.device.name, input: `Z${pick.used}`, auto: !typed, panel: pick.panel, from: { device: pick.device, terminal: `Z${pick.used}`, panel: pick.role === "bp" } });
   }
+  return out;
+}
+
+/** The Device a bus run comes from: the expander before it on the chain (its RS-485 OUT), else the panel's port. */
+function hop(before: Device | undefined, panel: Device, port: number): IntrusionPoint["from"] {
+  return before ? { device: before, terminal: "RS-485 OUT", panel: false } : { device: panel, terminal: `RS-485 ${port}`, panel: true };
+}
+
+/** The panel nearest the Device on its Sheet, else the first on its floor, else the first; null with no panel. */
+function nearestPanel(device: Device, panels: readonly Device[]): string | null {
+  const boards = panels.map((p): Board => ({ device: p, role: "bp", panel: p.name, first: 1, used: 0 }));
+  return nearest(boards, device)?.panel ?? panels.find((p) => p.buildingFloor === device.buildingFloor)?.name ?? panels[0]?.name ?? null;
+}
+
+/** What is wrong with the job's alarm panels: more expanders than a panel's chains take, zones with no free board. */
+export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "devices">): SystemFinding[] {
+  const points = intrusionPoints(host);
+  const out: SystemFinding[] = [];
+  const panels = [...new Set(points.filter((p) => p.role === "be").map((p) => p.panel))];
+  for (const panel of panels) {
+    const over = points.filter((p) => p.role === "be" && p.panel === panel && !p.input);
+    if (over.length === 0) continue;
+    const count = points.filter((p) => p.role === "be" && p.panel === panel).length;
+    const text = panel
+      ? `${panel} has ${count} expanders, and a BP52 takes ${EXPANDERS_PER_PANEL} (4 RS-485 ports, ${EXPANDERS_PER_CHAIN} to a chain). ${over.map((p) => p.device.name).join(", ")} land on no chain. Add a panel, or type another panel in their Panel field.`
+      : `No alarm panel: ${over.map((p) => p.device.name).join(", ")} have no BP52 to chain to. Place a BP52 (Type I1).`;
+    out.push(finding("alarm", "fail", `chains-${panel}`, text, over.map((p) => p.device)));
+  }
+  const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
+  if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
   return out;
 }
 
