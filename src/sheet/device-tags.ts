@@ -373,7 +373,7 @@ const round = (value: number): string => String(Math.round(value * 10) / 10);
 
 /** A thin line from the glyph's edge to its pushed-away tag, or none; in two pieces when bent. */
 function drawLeader(mark: HTMLElement, leader: TagLeader | undefined, bend?: { x: number; y: number }): void {
-  const lines = [...mark.querySelectorAll<HTMLElement>(":scope > .device-leader")];
+  const lines = [...mark.querySelectorAll<HTMLElement>(":scope > .device-leader:not(.tag-live-leader)")];
   const pieces = !leader ? [] : bend ? [{ x1: leader.x1, y1: leader.y1, x2: bend.x, y2: bend.y }, { x1: bend.x, y1: bend.y, x2: leader.x2, y2: leader.y2 }] : [leader];
   for (const extra of lines.splice(pieces.length)) extra.remove();
   pieces.forEach((piece, index) => {

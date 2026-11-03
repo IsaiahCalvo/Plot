@@ -89,7 +89,7 @@ function inView(aim: BubbleInput["aim"], degrees: number): boolean {
 }
 
 /** From the glyph's center to its edge along a direction. */
-function edgeReach(w: number, h: number, cos: number, sin: number): number {
+export function edgeReach(w: number, h: number, cos: number, sin: number): number {
   const x = Math.abs(cos) > 1e-9 ? w / 2 / Math.abs(cos) : Infinity;
   const y = Math.abs(sin) > 1e-9 ? h / 2 / Math.abs(sin) : Infinity;
   return Math.min(x, y);

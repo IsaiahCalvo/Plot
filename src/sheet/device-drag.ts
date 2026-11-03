@@ -3,6 +3,7 @@ import { devicesAt } from "./stack-pick.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { TAG_LAYOUT_PX_PER_IN, type TagLeader } from "./device-tags.ts";
 import { planDeltaToScreen, screenDeltaToPlan } from "./viewport-camera.ts";
 import { orthoNow } from "./tracking-ui.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
@@ -38,6 +39,13 @@ export function isTouchMoveArmed(id: string | undefined): boolean {
   return Boolean(id && touchMoveIds.includes(id));
 }
 
+/**
+ * Where a tag dragged by (dxIn, dyIn) paper inches would land, as a move from
+ * where it is, and its leader there in paper inches from the Device's center
+ * (null when it touches its symbol). main.ts asks print-devices.ts tagDropFor.
+ */
+export type TagDropPreview = (deviceId: string, dxIn: number, dyIn: number) => { dxIn: number; dyIn: number; leader: TagLeader | null } | null;
+
 export function bindDeviceDrag(input: {
   viewport: HTMLElement;
   selection: PlotSelection | null;
@@ -50,6 +58,8 @@ export function bindDeviceDrag(input: {
    * Schneider's moved bubbles: the Device stays, a leader follows.
    */
   onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
+  /** Each frame of a tag drag: the spot the release would take, so he sees it and its leader live. */
+  onTagDrop?: TagDropPreview;
   /** Hold the dragged marks inside the Viewport's frame: the delta that keeps them in. */
   hold?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => { dxIn: number; dyIn: number };
   /** Each frame of a Device drag, and (0, 0) when it ends: the routes follow live. */
@@ -132,11 +142,25 @@ export function bindDeviceDrag(input: {
     return held;
   };
   let lastHeld = false;
+  /** The paper move the last tag frame showed: the release keeps exactly that. */
+  let tagPaper: { dx: number; dy: number } | null = null;
 
   const paint = (dxIn: number, dyIn: number): void => {
     markSlotDirty("devices");
     if (press?.tag) {
-      paintTag(press.tag, dxIn, dyIn);
+      // The leader is drawn live and goes as the tag comes back near its
+      // symbol, where the tag settles against it (tagDropFor), so the release
+      // changes nothing he did not already see.
+      const paper = planDeltaToScreen(dxIn, dyIn);
+      const drop = dxIn || dyIn ? input.onTagDrop?.(press.ids[0]!, paper.dx, paper.dy) : null;
+      if (drop) {
+        tagPaper = { dx: drop.dxIn, dy: drop.dyIn };
+        const plan = screenDeltaToPlan(drop.dxIn, drop.dyIn);
+        paintTag(press.tag, plan.dx, plan.dy, drop.leader);
+      } else {
+        tagPaper = null;
+        paintTag(press.tag, dxIn, dyIn);
+      }
       return;
     }
     const moving = Boolean(dxIn || dyIn);
@@ -201,9 +225,10 @@ export function bindDeviceDrag(input: {
     window.addEventListener("click", swallowClick, { capture: true, once: true });
     window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);
     if (done.tag) {
-      paintTag(done.tag, 0, 0);
       // A tag stands upright on the paper in a turned view: its offset is a paper move.
-      const paper = planDeltaToScreen(dxIn, dyIn);
+      const paper = tagPaper ?? planDeltaToScreen(dxIn, dyIn);
+      tagPaper = null;
+      paintTag(done.tag, 0, 0);
       input.onMoveTag?.(done.ids[0]!, paper.dx, paper.dy);
       return;
     }
@@ -306,10 +331,38 @@ export function bindDeviceDrag(input: {
  * label's own offset-and-scale transform, so the move is in the mark's layout
  * px. Its old leader hides until the release lays out the new one.
  */
-function paintTag(label: HTMLElement, dxIn: number, dyIn: number): void {
+function paintTag(label: HTMLElement, dxIn: number, dyIn: number, leader?: TagLeader | null): void {
   const moving = Boolean(dxIn || dyIn);
   label.style.translate = moving ? `${dxIn * PX_PER_IN}px ${dyIn * PX_PER_IN}px` : "";
-  label.closest(".device-mark")?.toggleAttribute("data-tag-dragging", moving);
+  const mark = label.closest<HTMLElement>(".device-mark");
+  mark?.toggleAttribute("data-tag-dragging", moving);
+  if (mark) drawLiveLeader(mark, moving ? leader : undefined);
+}
+
+/**
+ * The leader a dragged tag would print with, from the symbol's edge to the
+ * tag, in the mark's layout px. A separate line from the laid-out leaders
+ * (hidden while the tag drags), so a cancel leaves them as they were.
+ */
+function drawLiveLeader(mark: HTMLElement, leader: TagLeader | null | undefined): void {
+  let line = mark.querySelector<HTMLElement>(":scope > .tag-live-leader");
+  if (!leader) {
+    line?.remove();
+    return;
+  }
+  if (!line) {
+    line = document.createElement("span");
+    line.className = "device-leader tag-live-leader";
+    line.setAttribute("aria-hidden", "true");
+    mark.prepend(line);
+  }
+  const k = TAG_LAYOUT_PX_PER_IN;
+  const dx = (leader.x2 - leader.x1) * k;
+  const dy = (leader.y2 - leader.y1) * k;
+  line.style.setProperty("--lead-x", String(Math.round(leader.x1 * k * 10) / 10));
+  line.style.setProperty("--lead-y", String(Math.round(leader.y1 * k * 10) / 10));
+  line.style.setProperty("--lead-len", String(Math.round(Math.hypot(dx, dy) * 10) / 10));
+  line.style.setProperty("--lead-deg", `${Math.round((Math.atan2(dy, dx) * 1800) / Math.PI) / 10}deg`);
 }
 
 function swallowClick(event: MouseEvent): void {

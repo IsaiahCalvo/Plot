@@ -121,7 +121,7 @@ export function bindSheetTable(input: {
     const point = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
     const paper = input.sheet.template.paper;
     if (drag.handle) {
-      const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, centered: event.ctrlKey || event.metaKey });
+      const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, centered: event.ctrlKey || event.metaKey || event.altKey });
       const next = resizeAbout({ handle: drag.handle, box: drag.start, pointer: point, anchor, constrained: event.shiftKey });
       const widthIn = Math.min(Math.max(next.widthIn, MIN_SHEET_TABLE_WIDTH_IN), paper.widthIn);
       const heightIn = Math.min(Math.max(next.heightIn, MIN_SHEET_TABLE_HEIGHT_IN), paper.heightIn);

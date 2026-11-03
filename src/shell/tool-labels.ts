@@ -16,6 +16,8 @@ export type ToolFacts = { label: string; icon: IconName; key: string | null; ali
 
 export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   select: { label: "Select", icon: "select", key: "V" },
+  // Survey's Pan (the hand). M is Move here, so it has AutoCAD's PAN instead of Survey's M.
+  pan: { label: "Pan", icon: "hand", key: null, alias: "PAN" },
   line: { label: "Line", icon: "line", key: "L" },
   wall: { label: "Wall", icon: "wall", key: "W" },
   arrow: { label: "Arrow", icon: "arrow", key: "A" },

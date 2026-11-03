@@ -52,7 +52,7 @@ export function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y
 
 /** The shared kit's resize (handle-kit.ts, draw.io's rule): Shift keeps the shape, Ctrl or Cmd holds the middle. */
 function resizeView(box: PaperRect, handle: HandleId, at: { xIn: number; yIn: number }, event: PointerEvent): PaperRect {
-  const anchor = resizeAnchorFor({ handle, box, centered: event.ctrlKey || event.metaKey });
+  const anchor = resizeAnchorFor({ handle, box, centered: event.ctrlKey || event.metaKey || event.altKey });
   const next = resizeAbout({ handle, box, pointer: at, anchor, constrained: event.shiftKey });
   return { ...next, widthIn: Math.max(ENLARGED_MIN_IN, next.widthIn), heightIn: Math.max(ENLARGED_MIN_IN, next.heightIn) };
 }

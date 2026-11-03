@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BUBBLE_GAP_IN, bubbleLeader, leaderPieces, placeBubbles, type BubbleInput } from "../src/document/bubble-place.ts";
 import { applyAction, createProject, type PlotDocument } from "../src/document/index.ts";
-import { printedTags } from "../src/document/print-devices.ts";
+import { printedTags, tagDropFor } from "../src/document/print-devices.ts";
+import { findSheet } from "../src/document/sheet.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { glyphReachIn } from "../src/document/glyph-reach.ts";
 
@@ -178,5 +179,39 @@ describe("a leader bends round Plot's own words", () => {
     const words = { left: 4.3, top: 5.1, right: 7, bottom: 5.5 };
     const [place] = placeBubbles([dev(5, 5, { pinned: { dxIn: -1, dyIn: 1 } })], D, [], undefined, [words]);
     expect(place!.leader!.bend).toBeUndefined();
+  });
+});
+
+describe("a tag let go near its symbol settles against it (Isaiah, 2026-11-03)", () => {
+  const job = (tagStyle: "name" | "bubble"): PlotDocument => {
+    let doc = applyAction({ document: createProject({ name: "Tags" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 5 } });
+    return { ...doc, tagStyle };
+  };
+
+  it("a bubble just off its symbol goes back against it, with no leader", () => {
+    const doc = job("bubble");
+    const sheet = findSheet(doc, "B1")!;
+    const id = doc.devices[0]!.id;
+    const far = tagDropFor(doc, sheet, id, { dxIn: 3, dyIn: 0 })!;
+    expect(far.at).toEqual({ dxIn: 3, dyIn: 0 });
+    expect(far.leader).toBeDefined();
+    const near = tagDropFor(doc, sheet, id, { dxIn: 0.9, dyIn: 0.1 })!;
+    expect(near.leader).toBeUndefined();
+    // Along the same heading it was let go on.
+    expect(near.at.dyIn / near.at.dxIn).toBeCloseTo(0.1 / 0.9, 2);
+    expect(Math.hypot(near.at.dxIn, near.at.dyIn)).toBeLessThan(0.9);
+  });
+
+  it("a name tag just off its symbol goes back against its nearest side", () => {
+    const doc = job("name");
+    const sheet = findSheet(doc, "B1")!;
+    const id = doc.devices[0]!.id;
+    const near = tagDropFor(doc, sheet, id, { dxIn: 0.05, dyIn: 0.45 })!;
+    expect(near.leader).toBeUndefined();
+    expect(near.at.dxIn).toBeCloseTo(0.05, 6);
+    const far = tagDropFor(doc, sheet, id, { dxIn: 0, dyIn: 2 })!;
+    expect(far.at).toEqual({ dxIn: 0, dyIn: 2 });
+    expect(far.leader).toBeDefined();
   });
 });

@@ -374,6 +374,17 @@ describe("Annotative symbols (critique 3, findings 1 and 2)", () => {
     expect(sizeOf(document, 0).widthIn).toBeCloseTo(0.3, 9);
   });
 
+  it("a corner drag that holds the far corner moves the center with the size, in one action", () => {
+    let document = twoSheets();
+    document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 } });
+    const id = document.devices[0]!.id;
+    document = applyAction({ document, action: { type: "resizeDevice", deviceId: id, widthIn: 0.6, heightIn: 0.6, xIn: 4.1, yIn: 4.2 } });
+    const placed = document.devices[0]!.placement as { xIn: number; yIn: number; widthIn: number };
+    expect(placed.xIn).toBeCloseTo(4.1, 9);
+    expect(placed.yIn).toBeCloseTo(4.2, 9);
+    expect(placed.widthIn).toBeCloseTo(0.6, 9);
+  });
+
   it("refuses a tag under 3/32 in, and a PLT from before takes the Project size", () => {
     const document = twoSheets();
     expect(() => applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 6 } })).toThrow(/3\/32/);
