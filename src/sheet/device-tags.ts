@@ -261,13 +261,44 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
   // Every tag shows at every zoom (Isaiah, 2026-10-02): the paper layout
   // already keeps tags off each other, so nothing is hidden for room.
   for (const layer of root.querySelectorAll<HTMLElement>(".device-layer")) {
+    settle(layer, !only);
     layoutLayer(layer, tags, only);
+    markLaid(layer);
     // The plan's words are still being read, and a tag on a word moves once
     // they land: half a second after a plan opened, 16 tags hopped. They stay
     // out of sight until their spot is final, then fade in there (draw.css).
     if (layer.hasAttribute("data-tags-wait") !== waiting) layer.toggleAttribute("data-tags-wait", waiting);
     for (const mark of layer.querySelectorAll<HTMLElement>(":scope > [data-tag-hidden]")) mark.removeAttribute("data-tag-hidden");
   }
+}
+
+/**
+ * A release lays every tag out again, and a symbol grown in a crowded spot
+ * moved its neighbours' bubbles at once: seven hopped on Davion's B01 (Nov 3).
+ * Where they print is still the layout's, so the screen keeps matching the
+ * PDF; the move there eases over 200 ms instead of a jump. Under a drag
+ * (`only`) the tags being dragged follow the pointer with no lag. Plot's own:
+ * neither AutoCAD nor Visio lays tags out by itself.
+ */
+const settleTimers = new WeakMap<HTMLElement, number>();
+const SETTLE_MS = 260;
+
+function settle(layer: HTMLElement, on: boolean): void {
+  const timer = settleTimers.get(layer);
+  if (timer !== undefined) window.clearTimeout(timer);
+  if (!on) {
+    layer.classList.remove("is-settling");
+    return;
+  }
+  layer.classList.add("is-settling");
+  settleTimers.set(layer, window.setTimeout(() => layer.classList.remove("is-settling"), SETTLE_MS));
+}
+
+/** A tag eases only once it has a spot: a new one is set straight where it prints, not slid out from its glyph. */
+function markLaid(layer: HTMLElement): void {
+  const fresh = [...layer.querySelectorAll<HTMLElement>(":scope > .device-mark:not([data-tag-laid])")];
+  if (fresh.length === 0) return;
+  requestAnimationFrame(() => fresh.forEach((mark) => mark.setAttribute("data-tag-laid", "")));
 }
 
 /** The mark's tag: its last child, as device-layer.ts writes it. */
@@ -375,9 +406,18 @@ const round = (value: number): string => String(Math.round(value * 10) / 10);
 
 /** A thin line from the glyph's edge to its pushed-away tag, or none; in two pieces when bent. */
 function drawLeader(mark: HTMLElement, leader: TagLeader | undefined, bend?: { x: number; y: number }): void {
-  const lines = [...mark.querySelectorAll<HTMLElement>(":scope > .device-leader:not(.tag-live-leader)")];
+  const lines = [...mark.querySelectorAll<HTMLElement>(":scope > .device-leader:not(.tag-live-leader):not([data-leaving])")];
   const pieces = !leader ? [] : bend ? [{ x1: leader.x1, y1: leader.y1, x2: bend.x, y2: bend.y }, { x1: bend.x, y1: bend.y, x2: leader.x2, y2: leader.y2 }] : [leader];
-  for (const extra of lines.splice(pieces.length)) extra.remove();
+  const easing = mark.hasAttribute("data-tag-laid") && mark.parentElement?.classList.contains("is-settling") === true;
+  for (const extra of lines.splice(pieces.length)) {
+    // While tags ease, a leader no longer needed draws back into its glyph, then goes.
+    if (!easing) extra.remove();
+    else {
+      extra.setAttribute("data-leaving", "");
+      setVar(extra, "--lead-len", "0");
+      window.setTimeout(() => extra.remove(), SETTLE_MS);
+    }
+  }
   pieces.forEach((piece, index) => {
     let line = lines[index];
     if (!line) {
