@@ -70,8 +70,9 @@ const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
  */
 const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
 
-// A mount Typical a Block also takes (N16 for the CD43-E) ships once.
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...VERKADA_CAMERA_BLOCKS.map((item) => item.spec), ...POLE_CAMERAS, ...MOUNT_CAMERAS])].map(cameraTypical);
+// A mount Typical a Block also takes (N16 for the CD43-E) ships once, as the mount list has it (its home-run words).
+const blockSpecs = VERKADA_CAMERA_BLOCKS.map((item) => MOUNT_CAMERAS.find((mount) => mount.code === item.spec.code) ?? item.spec);
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS])].map(cameraTypical);
 
 /**
  * EDC's i-PRO cameras (Sakura Elite Partner), one per i-PRO camera Block, as
