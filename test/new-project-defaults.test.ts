@@ -45,7 +45,7 @@ describe("a new Project", () => {
       // Verkada's cameras (first-use ruling 2026-10-03), each with its own detail.
       "Verkada CD43": "lib-camera-vk-n1", "Verkada CD53": "lib-camera-vk-n14", "Verkada CD63": "lib-camera-vk-n15", "Verkada CM42": "lib-camera-vk-n7",
       "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
-      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", IC: "lib-door-a9", WAP: "lib-net-w1",
+      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", "Verkada CR63-E": "lib-camera-q9", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
       LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6", ATS: "lib-lens-x8",
       PA: "lib-av-v17", SPK: "lib-av-v11",
@@ -54,6 +54,8 @@ describe("a new Project", () => {
       "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", CWD: "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",
       // The Verkada intrusion alarm (Davion, 2026-11-02).
       BP: "lib-alarm-i1", BE: "lib-alarm-i2", KP: "lib-alarm-i3", MS: "lib-alarm-i4", SS: "lib-alarm-i5", DPC: "lib-alarm-i6",
+      // The off-grid camera pole's solar and LTE unit (Camden gap 1).
+      SOL: "lib-misc-m10",
     });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.

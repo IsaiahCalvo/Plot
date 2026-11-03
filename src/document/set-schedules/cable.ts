@@ -1,6 +1,6 @@
 import { closetsOf } from "../links/types.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { estimateFeet } from "./route-estimate.ts";
+import { deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
 import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isWork } from "../device-status.ts";
@@ -31,7 +31,7 @@ import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
-import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runDeviceEndOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
@@ -258,12 +258,14 @@ function inTheDoorBox(device: Device, typical: Typical | null | undefined, cable
 }
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
-  // Landed on a Device out on the plan: it terminates there, not in the closet the Device would home to.
-  const onDevice = run ? runDeviceEndOf(host, run) : null;
-  if (run && onDevice) {
+  // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
+  // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
+  const onDevice = homeDeviceOf(host, device, run);
+  if (onDevice) {
     const location = deviceField(onDevice, "location").trim();
-    const length = run.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt } : { length: "", feet: null };
-    return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length, pathway: run.pathway ? "Drawn route" : "" };
+    const measured = run?.lengthFt === undefined ? deviceHomeFeet(host, device, onDevice) : null;
+    const length = run?.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt, pathway: run.pathway ? "Drawn route" : "" } : measured?.feet != null ? { length: `${measured.feet} ft`, feet: measured.feet, pathway: measured.pathway } : { length: "", feet: null, pathway: run?.pathway ? "Drawn route" : "" };
+    return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length };
   }
   const closet = landingClosetOf(host, device, run);
   const route = runRoute(host, device, run, closet);

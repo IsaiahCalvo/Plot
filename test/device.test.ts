@@ -60,7 +60,7 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Woodland Library" });
     expect(created.stencil.blocks.map((block) => block.name)).toEqual([
       // EDC mostly installs Verkada: its cameras lead (first-use ruling 2026-10-03).
-      ...["CD43", "CD53", "CD63", "CM42", "CB53-E", "CB63-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CF83-E"].map((model) => `Verkada ${model}`),
+      ...["CD43", "CD53", "CD63", "CM42", "CB53-E", "CB63-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CF83-E", "CR63-E"].map((model) => `Verkada ${model}`),
       "C",
       "CR",
       "D",
@@ -110,6 +110,8 @@ describe("default Stencil", () => {
       // Desk and viewing stations (Davion gap 7).
       "DS",
       "VS",
+      // The solar power and LTE unit on a camera pole (Camden gap 1).
+      "SOL",
     ]);
   });
 
@@ -117,7 +119,7 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Galaxy" });
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
-    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP", "Viewing stations"]);
+    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP", "Viewing stations", "Solar power"]);
     expect(dry).toEqual(["Doors", "Motions", "Buttons", "Data outlets", "Furniture", "Paging", "LENS", "Clocks", "Intrusion", "Desk stations"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);

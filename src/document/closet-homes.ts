@@ -195,7 +195,8 @@ const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {
 export function systemFromWords(words: string): RiserSystem | null {
   const text = words.toLowerCase();
   if (/furniture|chair|table|sofa/.test(text)) return null;
-  if (/camera|cctv|video|nvr|lpr/.test(text)) return "video";
+  // A solar power and LTE unit on a camera pole powers and carries the cameras (Camden gap 1).
+  if (/camera|cctv|video|nvr|lpr|solar|gridless|sentry/.test(text)) return "video";
   if (/intercom|call station|aor/.test(text)) return "intercom";
   if (/\blens\b|lockdown|strobe|\bldb\b|\bats\b/.test(text)) return "lens";
   if (/clock/.test(text)) return "clock";
