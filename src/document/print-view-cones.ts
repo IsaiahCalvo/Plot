@@ -1,3 +1,4 @@
+import polygonClipping, { type Polygon } from "polygon-clipping";
 import type { Device, Stencil } from "./device.ts";
 import { isLayerHidden, layerColor, LAYER_VIEW_CONES, type Layer } from "./layers.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
@@ -32,26 +33,40 @@ function tint(hex: string, toWhite: number): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
 }
 
+/** A multi-head camera's fans as one shape: its outline only, with no seams where two heads overlap. */
+function outline(rings: { xIn: number; yIn: number }[][]): { xIn: number; yIn: number }[][] {
+  if (rings.length < 2) return rings;
+  try {
+    const polys = rings.map((ring): Polygon => [ring.map((pt): [number, number] => [pt.xIn, pt.yIn])]);
+    const merged = polygonClipping.union(polys[0]!, ...polys.slice(1));
+    return merged.flatMap((poly) => poly.map((ring) => ring.map(([xIn, yIn]) => ({ xIn, yIn }))));
+  } catch {
+    return rings;
+  }
+}
+
 export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, sheet: Sheet): void {
   if (isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) return;
   const view = viewportBoxInches(sheet);
   const color = layerColor(LAYER_VIEW_CONES, document.layers);
-  const rings: { xIn: number; yIn: number }[][] = [];
+  // One path per camera, as the desk draws it: a multi-head camera's overlapping fans fill once (nonzero),
+  // never darker where two heads overlap (the YMCA CH53-E printed four dark wedge seams; floor walk, Nov 3).
+  const cones: { xIn: number; yIn: number }[][][] = [];
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
     if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
-    for (const ring of cone.polygons) rings.push(ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn })));
+    cones.push(outline(cone.polygons.map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn })))));
   }
-  if (rings.length === 0) return;
+  if (cones.length === 0) return;
   // The cones are their own PDF layer, View cones, as they are their own Layer here (pdf-layers.ts).
   page.inLayer(LAYER_VIEW_CONES, () => {
     page.save().fillAlpha(FILL_ALPHA).fillRgb(color);
-    for (const ring of rings) page.ringsIn([ring], "f*");
+    for (const rings of cones) page.ringsIn(rings, "f*");
     page.restore();
     page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
-    for (const ring of rings) page.ringsIn([ring], "s");
+    for (const rings of cones) page.ringsIn(rings, "s");
     page.restore();
   });
 }

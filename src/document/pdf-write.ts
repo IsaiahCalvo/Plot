@@ -284,7 +284,7 @@ export class PdfPageBuilder {
    * inside it fills by the even-odd rule (`f*` fill, `b*` fill and stroke) and
    * the room stays open to the Underlay. Each subpath is closed with `h`.
    */
-  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f*" | "b*" | "s" | "W* n"): this {
+  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f" | "f*" | "b*" | "s" | "W* n"): this {
     const p = (pt: PathPointIn): string => {
       const out = pageToPdf(pt.xIn, pt.yIn);
       return `${n(out.x)} ${n(out.y)}`;
