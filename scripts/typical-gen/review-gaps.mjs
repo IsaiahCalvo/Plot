@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -55,7 +55,7 @@ export const GAP_PLOT_ONLY = [
     job: "lib-v20",
     name: "lib-v20-csd2x2-drop-in",
     title: "Paging Type V20 (Bogen CSD2X2VRU 2' x 2' drop-in speaker)",
-    changed: "New (Fort Lee gap 2). Bogen's 24 x 24 x 4-7/8 in drop-in in place of a tile, rotary taps 4 to 0.25 W, Red 70 V and Black COM leads in its own box, Yellow 25 V capped, seismic tabs wired to structure.",
+    changed: "New (Fort Lee gap 2, Hazlet 7). Bogen's 24 x 24 x 4-7/8 in drop-in in place of a whole tile with its own back can, rotary taps 4 to 1/4 W, Red 70 V and Black COM leads spliced with wire nuts in its own box, seismic points wired to structure.",
     justified: [NO_SCHNEIDER],
   },
   {
@@ -63,6 +63,13 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v21-algo-8180",
     title: "Paging Type V21 (Algo 8180 PoE IP speaker)",
     changed: "New (CPC High Point gap 1), for the IPS Block. The 8180 on its wall bracket over a single gang box, CAT6 (A1) to a PoE switch, 802.3af Class 0 at 12.95 W.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v22",
+    name: "lib-v22-mb8tslvr-metal-box",
+    title: "Paging Type V22 (Bogen MB8TSLVR angled metal box wall speaker)",
+    changed: "New (Hazlet 7, Saddle River S19-4). Bogen's 11-5/8 in square metal box, 5-3/8 in deep at the top, face 12.5 degrees down, taps 4 to 1/8 W, surface on the wall over a single gang box.",
     justified: [NO_SCHNEIDER],
   },
 ];
