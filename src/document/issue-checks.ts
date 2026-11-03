@@ -29,6 +29,7 @@ import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
+import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
@@ -52,6 +53,8 @@ export type SetWarning =
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
+  /** The Notes list prints over a picture plan (an aerial): its white backing hides part of the picture (Varisco B01, S21-11). */
+  | { readonly kind: "notesOverPicture"; readonly sheetId: string; readonly number: string; readonly squareIn: number; readonly room: boolean }
   /** Devices under the Notes' words: the notes print over them, on white when a plan runs under them (Davion gap 9). */
   | { readonly kind: "devicesUnderNotes"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
@@ -166,6 +169,8 @@ export function setWarnings(host: Host): SetWarning[] {
   out.push(...offPlan(host.devices, sheets, layers));
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+    const over = notesOverPicture(sheet);
+    if (over) out.push({ kind: "notesOverPicture", sheetId: sheet.id, number: drawingNumber(sheet.id), ...over });
     const under = devicesUnderNotes(printed, sheet);
     if (under.length) out.push({ kind: "devicesUnderNotes", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: under.map((device) => device.name), deviceId: under[0]!.id });
   }
@@ -456,6 +461,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "devicesUnderNotes":
       return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
+    case "notesOverPicture":
+      return `The Notes list on ${warning.number} prints over about ${warning.squareIn} sq in of the picture plan, on white, so that part of the plan is hidden. ${warning.room ? "There is blank paper beside the plan: drag the list there." : "Crop the plan (plot sheet plan <job> " + warning.number + " --crop ...) or place it at a smaller scale to leave the list room, or drag the list over a part nobody needs."}`;
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "noPlan": {
@@ -560,6 +567,34 @@ export function setWarningText(warning: SetWarning): string {
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }
+}
+
+/** Square inches below which a corner of the backing over the picture is not worth a warning. */
+const PICTURE_UNDER_NOTES_SQ_IN = 2;
+
+/**
+ * How much of a picture plan (an aerial, a photo) the Notes list's white backing covers, in square inches,
+ * and whether a blank strip beside the picture would hold the list. Null when it covers none, or the plan
+ * is a PDF (its blank paper is read line by line where the notes settle).
+ */
+function notesOverPicture(sheet: Sheet): { squareIn: number; room: boolean } | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind === "pdf" || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
+  const frame = sheet.notes ? notesFrameAsPrinted(sheet, (text) => text) : null;
+  if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) return null;
+  const words = notesBackingBox(frame);
+  if (!words) return null;
+  const view = viewportBoxInches(sheet);
+  const shown = shownPlacement(underlay);
+  const pic = { x0: Math.max(0, shown.xIn), y0: Math.max(0, shown.yIn), x1: Math.min(view.w, shown.xIn + shown.widthIn), y1: Math.min(view.h, shown.yIn + shown.heightIn) };
+  const box = { x0: words.xIn - view.x, y0: words.yIn - view.y, x1: words.xIn - view.x + words.widthIn, y1: words.yIn - view.y + words.heightIn };
+  const w = Math.min(pic.x1, box.x1) - Math.max(pic.x0, box.x0);
+  const h = Math.min(pic.y1, box.y1) - Math.max(pic.y0, box.y0);
+  if (!(w > 0 && h > 0) || w * h < PICTURE_UNDER_NOTES_SQ_IN) return null;
+  // A strip of blank paper the list fits in: right, left, above or below the picture.
+  const fits = (across: number, down: number): boolean => across >= words.widthIn && down >= words.heightIn;
+  const room = fits(view.w - pic.x1, view.h) || fits(pic.x0, view.h) || fits(view.w, pic.y0) || fits(view.w, view.h - pic.y1);
+  return { squareIn: Math.round(w * h), room };
 }
 
 /** Devices whose symbol sits under the Notes' printed words, in tag order. */

@@ -4,6 +4,7 @@ import { chooseNotesCorner, markBusy, type Occupancy } from "../document/notes-s
 import { shapePaintBox } from "../document/frame-hold.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { shownPlacement } from "../document/underlay-clip.ts";
 import { UNDERLAY_FADED_MATRIX, underlayDisplayOf } from "../document/underlay-display.ts";
 import { viewObstacles } from "../document/view-spot.ts";
 import { notesGrid, NOTES_ROOM_IN } from "../sheet/notes-spot.ts";
@@ -15,8 +16,8 @@ import { readPdfDrawing, readPdfText } from "./plan-text.ts";
  * reads the floor plan's pixels (sheet/notes-settle.ts); here the plan PDF's
  * own lines, fills and words stand in for them, toned and faded as the desk
  * paints them, so a line the desk counts as ink counts here too. A picture
- * Underlay (a photo or a scan) can't be read without a browser, so its
- * Sheet's notes stay where they are.
+ * Underlay (a photo, an aerial or a scan) can't be read without a browser,
+ * so the part of it that shows counts as ink.
  */
 
 /** The desk's ink test: a pixel darker than this, over white paper, is ink (sheet/notes-spot.ts INK_LUMA). */
@@ -65,8 +66,14 @@ function markBox(grid: Occupancy, at: ToPaper, box: Clip, clip: Clip, amount: nu
 async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   const underlay = sheet.viewport.underlay;
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) return true;
-  if (underlay.source.kind !== "pdf") return false;
   const view = viewportBoxInches(sheet);
+  if (underlay.source.kind !== "pdf") {
+    // A picture (an aerial, a photo, a scan) can't be read pixel by pixel here, but an aerial is ink end to
+    // end: the part that shows counts as drawn, so the notes take blank paper beside it when there is any (S21-11).
+    const shown = shownPlacement(underlay);
+    markBusy(grid, { xIn: view.x + shown.xIn, yIn: view.y + shown.yIn, widthIn: shown.widthIn, heightIn: shown.heightIn }, 1);
+    return true;
+  }
   const p = underlay.placement;
   const sx = p.widthIn / underlay.source.width;
   const sy = p.heightIn / underlay.source.height;
