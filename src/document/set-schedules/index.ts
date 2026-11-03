@@ -101,9 +101,30 @@ function sameRest(a: readonly unknown[], b: readonly unknown[]): boolean {
   });
 }
 
+/**
+ * Off in a process that lays the schedules out once and exits (the `plot`
+ * command): noting every read through Proxies only pays when a later edit asks
+ * again, and it was a third of a write's schedule time on Watchung.
+ */
+let readsWatched = true;
+export function watchScheduleReads(on: boolean): void {
+  readsWatched = on;
+}
+const unwatched = new Map<SetScheduleKind, SetTable>();
+
 export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   const key = jobKey(host);
-  if (!tables || !sameJob(tables.key, key)) tables = { key, byKind: new Map() };
+  if (!tables || !sameJob(tables.key, key)) {
+    tables = { key, byKind: new Map() };
+    unwatched.clear();
+  }
+  if (!readsWatched) {
+    const known = unwatched.get(kind);
+    if (known) return known;
+    const table = workOut(host, kind);
+    unwatched.set(kind, table);
+    return table;
+  }
   let kept = tables.byKind.get(kind);
   if (!kept) {
     const rest = restKey(host);
