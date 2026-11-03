@@ -2,7 +2,7 @@ import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
-import { cableRunsOf, ownZoneLine } from "./cable.ts";
+import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -231,8 +231,39 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const ids = new Set(devices.map((device) => device.id));
   const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem> }>();
   const byId = new Map(devices.map((device) => [device.id, device]));
+  // A composite (L, the banana cable) is pulled as one cable: the Cable Schedule opens it into its parts
+  // (L1 to L4) for their tags, but the job buys the composite, one pull a door (ClickUp rebuild S16-16).
+  const pulls = new Map<string, { code: string; deviceId: string; parts: Map<string, { count: number; feet: number; measured: number }> }>();
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code || ownZoneLine(host, run)) continue;
+    if (!ids.has(run.deviceId) || !run.composite || ownZoneLine(host, run)) continue;
+    const key = `${run.deviceId}\u0000${run.composite}`;
+    const pull = pulls.get(key) ?? { code: run.composite, deviceId: run.deviceId, parts: new Map() };
+    const part = pull.parts.get(run.code) ?? { count: 0, feet: 0, measured: 0 };
+    part.count += 1;
+    if (run.feet !== null) {
+      part.feet += run.feet;
+      part.measured += 1;
+    }
+    pull.parts.set(run.code, part);
+    pulls.set(key, pull);
+  }
+  for (const pull of pulls.values()) {
+    const parts = [...pull.parts.values()];
+    // Its parts ride one jacket: as many pulls as its most-used part, as long as its longest part.
+    const count = Math.max(...parts.map((part) => part.count));
+    const all = parts.every((part) => part.measured === part.count);
+    const entry = codes.get(pull.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
+    entry.runs += count;
+    entry.systems.add(deviceSystem(host, byId.get(pull.deviceId)!));
+    if (all) {
+      entry.feet += Math.max(...parts.map((part) => part.feet));
+      entry.measured += count;
+    }
+    entry.ids.add(pull.deviceId);
+    codes.set(pull.code, entry);
+  }
+  for (const run of cableRunsOf(host)) {
+    if (!ids.has(run.deviceId) || !run.code || run.composite || ownZoneLine(host, run)) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.runs += 1;
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
@@ -274,21 +305,37 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "");
+      const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows: bySystem(rows, 1) };
 }
 
-/** Copper is bought in 1000 ft boxes; fiber is cut to length, so it buys none. */
+/**
+ * Copper is bought in whole 1000 ft boxes, as EDC's calculators buy it (Davion's
+ * alarm calc: 3,120 ft of 18/4 is 4 boxes). A composite (Prysmian CAROL 4ERS1S)
+ * comes on 1000 ft and 500 ft reels, and a short leftover takes a 500 ft one
+ * (Somerset's quote bought one 500 ft banana roll; ClickUp rebuild S16-16).
+ * Fiber is cut to length, so it buys none.
+ */
 const BOX_FT = 1000;
+const HALF_FT = 500;
 const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
 
-/** ", 9 boxes of 1000 ft" once every run is measured: what the installer orders (ClickUp rebuild gap 32). */
-export function boxesText(entry: { runs: number; feet: number; measured: number }, words: string): string {
+/** "; order 9 boxes of 1000 ft" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
+export function boxesText(entry: { runs: number; feet: number; measured: number }, words: string, reel = false): string {
   if (entry.measured !== entry.runs || entry.feet <= 0 || FIBER.test(words)) return "";
-  const boxes = Math.ceil(entry.feet / BOX_FT);
-  return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
+  if (!reel) {
+    const boxes = Math.ceil(entry.feet / BOX_FT);
+    return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
+  }
+  let full = Math.floor(entry.feet / BOX_FT);
+  const left = entry.feet - full * BOX_FT;
+  const half = left > 0 && left <= HALF_FT ? 1 : 0;
+  if (left > HALF_FT) full += 1;
+  const reels = (n: number): string => `${n} reel${n === 1 ? "" : "s"}`;
+  if (full === 0) return `; order ${reels(half)} of ${HALF_FT} ft`;
+  return `; order ${reels(full)} of ${BOX_FT} ft${half ? ` and 1 of ${HALF_FT} ft` : ""}`;
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
