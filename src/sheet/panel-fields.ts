@@ -26,9 +26,11 @@ export function panelSection(document: PlotDocument, device: Device): string {
     const build = job.builds.find((item) => item.panel.device.id === device.id);
     const type = panelTypeOf(job, device.name);
     const sheet = type ? panelTypeSheet(document, type.letter, (id) => typicalSheetOf(document, id)) : null;
-    const doors = build?.landings.length ?? 0;
+    const kept = job.existing.find((item) => item.panel.device.id === device.id);
+    const doors = build?.landings.length ?? kept?.doors.length ?? 0;
     const findings = job.findings.filter((item) => item.panel === device.name).length;
-    const what = build ? `${FAMILY_WORDS[build.family]}, ${build.boards.map((b) => b.product.model).join(" + ") || "no boards"}` : "";
+    // An existing panel gets nothing new from Plot: its doors land on it, and its boards are field verified (River Edge gap 2).
+    const what = build ? `${FAMILY_WORDS[build.family]}, ${build.boards.map((b) => b.product.model).join(" + ") || "no boards"}` : kept ? "Nothing new: existing panel, field verify its boards" : "";
     // A Model naming no board Plot knows keeps the fallback, and says which board Plot draws (bughunt 6, item 9).
     const hint = build ? panelModelHint(build) : null;
     const rows = `

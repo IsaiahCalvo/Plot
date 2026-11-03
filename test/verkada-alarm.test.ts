@@ -7,7 +7,8 @@ import { findCollisions } from "../src/document/typical-gen/index.ts";
 import { VERKADA_ALARM_TYPICALS } from "../src/document/typical-gen/presets/verkada-alarm.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { setScheduleOf, SET_SCHEDULE_INFO } from "../src/document/set-schedules/index.ts";
-import { intrusionPoints } from "../src/document/systems/intrusion-points.ts";
+import { alarmChecks, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
+import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
 import { cableTypeByCode, defaultCableTypes } from "../src/document/cable-types.ts";
 import { EDC_BLOCK_DEFAULTS } from "../src/document/block-defaults.ts";
@@ -79,7 +80,43 @@ describe("intrusion jobs", () => {
     let doc = job([["block-bp", 1], ["block-be", 1], ["block-dpc", 1]]);
     doc = set(doc, "DPC-1-01", "panel", "BP-1-01");
     const p = intrusionPoints(doc).find((x) => x.device.name === "DPC-1-01")!;
-    expect([p.board, p.input, p.zone, p.auto]).toEqual(["BP-1-01", "Z1", 1, false]);
+    // Z1 is the fire alarm tie-in Type I1 draws (Mountainside gap 17).
+    expect([p.board, p.input, p.zone, p.auto]).toEqual(["BP-1-01", "Z2", 2, false]);
+  });
+
+  it("gives each of two panels its own expanders, keypads and zones, numbered from 1 (Mountainside gaps 1, 3)", () => {
+    let doc = job([["block-bp", 1, 2], ["block-be", 1, 3], ["block-dpc", 1, 4], ["block-kp", 1, 4.5], ["block-bp", 1, 20], ["block-be", 1, 21], ["block-dpc", 1, 22], ["block-kp", 1, 22.5]]);
+    const at = (tag: string) => intrusionPoints(doc).find((p) => p.device.name === tag)!;
+    expect([at("BE-1-01").panel, at("BE-1-01").input]).toEqual(["BP-1-01", "RS-485 1"]);
+    expect([at("BE-1-02").panel, at("BE-1-02").input]).toEqual(["BP-1-02", "RS-485 1"]);
+    expect([at("DPC-1-02").board, at("DPC-1-02").zone]).toEqual(["BE-1-02", 33]);
+    expect([at("KP-1-02").board, at("KP-1-02").input]).toEqual(["BP-1-02", "RS-485 2"]);
+    doc = set(doc, "DPC-1-02", "panel", "BE-1-01");
+    expect(intrusionPoints(doc).find((p) => p.device.name === "DPC-1-02")!.panel).toBe("BP-1-01");
+    const headings = setScheduleOf(doc as never, "intrusion").groups.map((g) => g.heading);
+    expect(headings[0]).toBe("BP-1-01: Zones (Door Contacts and Motion Sensors)");
+  });
+
+  it("spreads expanders over the four ports, four to a chain, and warns past sixteen (Mountainside gap 2)", () => {
+    const doc = job([["block-bp", 1, 2], ["block-be", 18]]);
+    const points = intrusionPoints(doc).filter((p) => p.role === "be");
+    const ports = points.map((p) => p.input);
+    expect(ports.slice(0, 16)).toEqual([..."1111", ..."3333", ..."2222", ..."4444"].map((n) => `RS-485 ${n}`));
+    expect(ports.slice(16)).toEqual(["", ""]);
+    expect(points[1]!.from).toMatchObject({ terminal: "RS-485 OUT", panel: false });
+    expect(points[1]!.from!.device.name).toBe(points[0]!.device.name);
+    expect(points[0]!.from).toMatchObject({ terminal: "RS-485 1", panel: true });
+    expect(alarmChecks(doc).map((f) => f.text)[0]).toMatch(/^BP-1-01 has 18 expanders, and a BP52 takes 16/);
+  });
+
+  it("runs a zone's cable to its expander and an expander's to the one before it (Mountainside gap 4)", () => {
+    const doc = job([["block-bp", 1, 2], ["block-be", 2], ["block-dpc", 1]]);
+    const runs = cableRunsOf(doc as never);
+    const of = (tag: string) => runs.find((r) => r.device === tag)!;
+    expect(of("BE-1-02").to).toBe("BE-1-01 RS-485 OUT");
+    expect(of("BE-1-01").to).toBe("BP-1-01 RS-485 1");
+    expect(of("DPC-1-01").to).toMatch(/^BE-1-0\d Z1$/);
+    expect(of("DPC-1-01").closet).toMatch(/^BE-1-0\d/);
   });
 
   it("buys one BE32 per expander on the plan, none extra for the panel's head end", () => {

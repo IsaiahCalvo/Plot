@@ -77,10 +77,12 @@ Researched 2026-11-02. Each fact gives its source and page. "Not published" mean
 
 ## How Plot numbers zones (Plot's rule, not Verkada's)
 
-- Panel zones are 1 to 32. Each expander then adds 8 zones, in tag order: BE-1-01 is 33 to 40.
+- Each panel numbers its own zones. Panel zones are 1 to 32, Z1 kept for the fire alarm tie-in (Type I1). Each of that panel's expanders then adds 8 zones, in tag order: its first BE32 is 33 to 40.
 - Command's own zone numbering for expanders: not published.
-- A contact or motion lands on the nearest free board on its Sheet, expander before panel. A typed Panel ("BE-1-02") wins.
-- Expanders chain on RS-485 1 (4 to a chain, then RS-485 3). Keypads and strobes alternate on RS-485 2 and 4.
+- A Device's panel: the one its Panel field names (or the panel of the expander it names), else the panel of the nearest panel or expander on its Sheet, else the first panel on its floor.
+- A contact or motion lands on the nearest free board of its panel on its Sheet, expander before panel. A typed Panel ("BE-1-02") wins.
+- Expanders fill RS-485 1, then 3, then 2, then 4, four to a chain: 16 per BP52. Past that, Issue says so (Mountainside gap 2). Keypads and strobes alternate on RS-485 2 and 4 of their panel.
+- Cable Schedule: a contact or motion runs to its board's zone ("BE-1-03 Z4"); an expander to the expander before it on its chain ("BE-1-02 RS-485 OUT"), the first to the panel's port; a keypad or strobe to the panel's port. A run to a field board is an estimate square across on the plan (Mountainside gap 4).
 
 ## Not modeled
 

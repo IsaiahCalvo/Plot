@@ -31,6 +31,12 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     out.push(...accessBoxes(build, false));
     if (build.landings.length === 0 && build.ownController.length === 0 && build.wireless.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
   }
+  // An existing panel in this closet hangs as itself: one box, nothing new inside it, so G01 and the wall
+  // still show where its doors land (bughunt 15), with no boards or supplies to buy (River Edge gap 2).
+  for (const kept of job.existing.filter((item) => heads.has(item.panel.device.id))) {
+    const equipment = { id: "existing-acp", kind: "unified" as const, label: "ACP", maker: "", description: "Existing Access Control Panel, field verify", partNumber: "", size: { h: 24, w: 20, d: 6 }, power: "Existing", doors: kept.doors.length };
+    out.push({ equipment, tag: kept.panel.tag, deviceId: kept.panel.device.id, lands: kept.doors.map((door) => ({ deviceId: door.lead.id, tag: door.name, at: "Field verify" })), panelTag: kept.panel.tag });
+  }
   // Doors homed here: where do they land?
   const here = new Set(doorDevices.map((d) => d.id));
   const ofCloset = job.doors.filter((door) => door.members.some((m) => here.has(m.id)));
@@ -41,6 +47,8 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     // A wireless lock lands by radio on its gateway; the gateway takes the port (audit 3 C1).
     for (const w of build.wireless) landedOn.set(w.door.id, build.panel.device.id);
   }
+  // A door on an existing panel lands there: no stand-in panel for it, and no boxes (River Edge gap 2).
+  for (const kept of job.existing) for (const door of kept.doors) landedOn.set(door.id, kept.panel.device.id);
   const leftover: JobDoor[] = [];
   const gatewayIds = new Set(job.gateways.map((g) => g.id));
   // A wireless lock with no gateway has no port to stand in for: the panel check says "No gateway".
@@ -50,7 +58,7 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     const at = landedOn.get(door.id);
     if (at === undefined) leftover.push(door);
     else if (!heads.has(at)) {
-      const tag = job.builds.find((b) => b.panel.device.id === at)!.panel.tag;
+      const tag = job.builds.find((b) => b.panel.device.id === at)?.panel.tag ?? job.existing.find((kept) => kept.panel.device.id === at)?.panel.tag ?? "";
       warnings.push(`${door.name} is homed to ${closet.name}, but it lands on ${tag}, which is not in this closet.`);
     }
   }

@@ -2,10 +2,10 @@ import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost, type SplitManTrap } from "./doors.ts";
+import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
-import { isOffJob } from "../device-status.ts";
+import { isExisting, isOffJob } from "../device-status.ts";
 import { issuedPorts } from "../issued-ports.ts";
 
 /**
@@ -36,6 +36,23 @@ export interface PanelJob {
   readonly doors: readonly JobDoor[];
   /** Wireless lock gateways (M4): each lands on a panel's reader port. */
   readonly gateways: readonly JobDoor[];
+  /**
+   * Panels marked Existing to remain, with the doors that land on them. Plot
+   * does not know an existing panel's boards, so it builds none: no Panel
+   * Type, no H Sheet, no wall boxes, no parts. Its doors read "existing
+   * panel, field verify the port" (River Edge gap 2).
+   */
+  readonly existing: readonly ExistingPanel[];
+}
+
+export interface ExistingPanel {
+  readonly panel: JobPanel;
+  readonly doors: readonly JobDoor[];
+}
+
+/** The existing panel a door lands on, or null. */
+export function existingPanelOf(job: PanelJob, doorOrDeviceId: string): ExistingPanel | null {
+  return job.existing.find((item) => item.doors.some((door) => door.id === doorOrDeviceId || door.members.some((member) => member.id === doorOrDeviceId))) ?? null;
 }
 
 /** Same family, enclosure, boards, supplies and batteries: same Panel Type. */
@@ -87,7 +104,12 @@ export function panelJob(host: PanelHost): PanelJob {
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
   const issued = issuedPorts(host as Parameters<typeof issuedPorts>[0]);
-  const builds = panels.map((panel) =>
+  // An existing panel keeps its doors (they land on it), but Plot builds nothing for it (River Edge gap 2).
+  const existing: ExistingPanel[] = panels.filter((panel) => isExisting(panel.device)).map((panel) => ({
+    panel,
+    doors: ported.filter((door) => landed.get(door.id) === panel),
+  }));
+  const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) =>
     buildPanel(
       panel,
       ported.filter((door) => landed.get(door.id) === panel),
@@ -171,6 +193,7 @@ export function panelJob(host: PanelHost): PanelJob {
     types,
     doors,
     gateways,
+    existing,
     get findings() {
       findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...torn, ...away, ...mixed, ...builds.flatMap((build) => checkPanel(build, builds))];
       return findings;
@@ -187,6 +210,8 @@ export function panelTypeOf(job: PanelJob, panelTag: string): PanelType | null {
 
 /** Where a door lands, in words: "ACP-1-01, AC42 Position A, Door 2". */
 export function landingWords(job: PanelJob, doorId: string): string | null {
+  const kept = existingPanelOf(job, doorId);
+  if (kept) return `Existing ${kept.panel.tag}, field verify the port`;
   for (const build of job.builds) {
     if (build.ownController.some((door) => door.id === doorId)) return `${build.panel.tag}, the intercom is its own controller`;
     const radio = build.wireless.find((w) => w.door.id === doorId);

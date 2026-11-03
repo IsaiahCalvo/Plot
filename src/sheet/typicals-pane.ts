@@ -119,6 +119,13 @@ function maxRunCell(type: CableType, ro: string): string {
   return `<label class="pp-input has-unit ty-max-run" title="Longest run. Plot warns past it."><input type="text" inputmode="numeric" ${ro} data-ty-cable="${esc(type.id)}" data-ty-key="cable-${esc(type.id)}-maxRunFt" data-ty-cable-field="maxRunFt" value="${esc(own)}" data-was="${esc(own)}" placeholder="${esc(hint)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" /><span class="pp-unit">ft</span></label>`;
 }
 
+/** Cable EDC does not buy: one the job reuses (Englewood gap 3), or one another trade pulls (Hillsdale gap 12). */
+function whoCells(type: CableType, edit: boolean): string {
+  const box = (key: "existing" | "byOthers", on: boolean, words: string): string =>
+    `<label class="p-check ty-cable-who"><input type="checkbox" data-ty-cable="${esc(type.id)}" data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" ${on ? "checked" : ""} ${edit ? "" : "disabled"} aria-label="${esc(`${type.code} ${words}`)}" /><span>${words}</span></label>`;
+  return `<div class="ty-cable-whos">${box("existing", type.existing === true, "Existing, reused")}${box("byOthers", type.byOthers === true, "By others")}</div>`;
+}
+
 function cablesHtml(document: PlotDocument, edit: boolean): string {
   const ro = edit ? "" : "readonly";
   const rows = document.cableTypes.map((type) => {
@@ -130,6 +137,7 @@ function cablesHtml(document: PlotDocument, edit: boolean): string {
         ${cell("code", type.code, "code", "Code")}${cell("description", type.description, "conductors", "Size", true)}
         <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
         ${cell("application", type.application, "application", "Use", true)}${cell("maker", type.maker, "maker", "Maker")}${cell("partNumber", type.partNumber, "part number", "Part number")}${maxRunCell(type, ro)}
+        ${whoCells(type, edit)}
       </div>`;
   });
   return `<details class="ty-section p-disclosure" data-ty-fold="cables" ${typicalsPaneState.cablesOpen ? "open" : ""}>

@@ -288,6 +288,8 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
   if (door && build) return build.panel.device;
+  const kept = door ? job.existing.find((item) => item.doors.some((one) => one.id === door.id)) : undefined;
+  if (kept) return kept.panel.device;
   // Next, a panel in the door's own closet (the closet and panel model): the
   // ACP whose equipment record sits in the room the door's cables run to.
   const closet = homeClosetOf(host, device);
