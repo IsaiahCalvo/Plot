@@ -245,6 +245,14 @@
   justify-self: start;
 }
 
+/* By others and Existing (River Edge 4) share one line under Maker and Part no. */
+.ty-part-checks {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+}
+
 .ty-chips {
   display: flex;
   flex-wrap: wrap;

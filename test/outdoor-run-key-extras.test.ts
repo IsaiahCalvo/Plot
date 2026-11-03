@@ -58,7 +58,10 @@ describe("parts rows past the drawing's own keys print in its key (YMCA Camp Mas
     expect(words(withRows(door))).toContain("ACC-MNT-CORNER-1");
   });
 
-  it("leaves every library Typical's key as it is", () => {
-    expect(library.typicals.filter((t) => typicalGenInput(t)?.keyExtras).map((t) => t.id)).toEqual([]);
+  it("leaves every library Typical's key as it is but A12's bought wall mount", () => {
+    expect(library.typicals.filter((t) => typicalGenInput(t)?.keyExtras).map((t) => t.id)).toEqual(["lib-door-a12"]);
+    // The ButterflyMX 45-degree mount is on A12's parts and its BOM, but not drawn, so the key lists it.
+    const a12 = library.typicals.find((t) => t.id === "lib-door-a12")!;
+    expect(typicalGenInput(a12)?.keyExtras).toEqual([{ key: 3, text: "ButterflyMX, 45-degree Angle Wall Mount, XBUT-HG003S" }]);
   });
 });

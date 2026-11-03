@@ -125,6 +125,14 @@ function othersNetwork(host: WallFieldHost, device: Device, code: string): boole
   return typicalOf(host, device)?.wiring?.cables.some((cable) => cable.code.toUpperCase() === code.toUpperCase() && /\(by others\)/i.test(cable.home ?? "") && /network|switch/i.test(cable.home ?? "")) ?? false;
 }
 
+/** Alarm gear by its Block: an intrusion category, or none the Block names (a keypad or siren typed on a plain Block). */
+function alarmGear(host: WallFieldHost, device: Device): boolean {
+  const block = findBlock(host.stencil, device.blockId);
+  const typical = typicalOf(host, device);
+  if (typical && typical.kind !== "alarm" && typical.kind !== "misc") return false;
+  return !block || /intrusion|alarm/i.test(block.categoryId ?? "") || !/lock|door|acp|gateway|access/i.test(`${block.categoryId} ${block.figure} ${block.name}`);
+}
+
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
 /**
@@ -170,7 +178,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       }
       else if (run.code === "A4") for (let k = 0; k < run.count; k += 1) cat6a.push(device);
       else if (run.code === "U1") paging.push(device);
-      else if (run.code === "D3") alarm.push(device);
+      // D3 (18/4 shielded) is the alarm bus only on alarm gear: a lock gateway's RS-485 run in D3 lands
+      // on its access panel, and made up a BP52 alarm panel for it (Manchester 9).
+      else if (run.code === "D3" && alarmGear(host, device)) alarm.push(device);
       else if (/^N\d$/.test(run.code)) fiber = true;
     }
     if (nonVerkadaCamera(host, device)) nvr = true;

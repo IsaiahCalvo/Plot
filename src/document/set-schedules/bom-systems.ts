@@ -1,5 +1,5 @@
 import type { Device } from "../device.ts";
-import { systemFromWords } from "../closet-homes.ts";
+import { deviceSystem as riserSystem, systemFromWords } from "../closet-homes.ts";
 import type { RiserSystem } from "../closets.ts";
 import type { Typical, TypicalKind } from "../typicals.ts";
 import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.ts";
@@ -60,7 +60,11 @@ export function typicalSystem(typical: Typical | null): BomSystem {
 }
 
 export function deviceSystem(host: SetScheduleHost, device: Device): BomSystem {
-  return typicalSystem(typicalOf(host, device)) || BY_CATEGORY[blockOf(host, device)?.categoryId ?? ""] || "";
+  const known = typicalSystem(typicalOf(host, device)) || BY_CATEGORY[blockOf(host, device)?.categoryId ?? ""];
+  if (known) return known;
+  // A Category the job made itself ("Wireless Locks" for Manchester's gateways) reads by its words, as the riser does (Manchester 12).
+  const words = riserSystem(host, device);
+  return words ? BY_RISER[words] : "";
 }
 
 /** "Access Control, Intrusion": the systems a shared line serves, in the BOM's order. */
