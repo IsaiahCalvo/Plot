@@ -16,7 +16,7 @@
 | Hand Shapes and Notes | `sheet.shapes`, `sheet.notes` on C01 | Bottom dock tools |
 | LENS, paging, clock risers and the system diagram | Starter Sheets (`system-diagram.ts`, `addSystemDiagram`) | Hand arranged after Add Sheet → "Start with"; `plot sheet diagram` |
 
-Generated (the security riser) and starter-then-hand (system diagrams). The two-closet rule (riser decision 1) adds or removes C01 by itself.
+Generated (the security riser) and starter-then-hand (system diagrams). Riser decision 1 adds or removes C01 by itself: two or more closets, or one closet with Devices placed (widened Nov 3: a Schneider set draws the riser even for one AC42 and one intercom).
 
 ## 2. The four modes
 

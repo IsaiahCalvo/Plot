@@ -11,6 +11,7 @@ import { riserPages, type RiserPage } from "./riser-pages.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
 import { riserClosetOrders, riserLabelOffsets, riserLabelWords } from "../overrides.ts";
+import { sameBuilding } from "../closets.ts";
 
 /**
  * Section C's riser Sheets lay themselves out from the job (riser decisions
@@ -77,13 +78,33 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
   if (!section) return host.sections;
   if (wants.length === 0 && !section.sheets.some(isRiserSheet)) return host.sections;
   const titleFrom = titleSourceSheet(host)?.titleBlock;
+  const pages = wants.length ? riserLayout(host as unknown as RiserHost).pages : [];
+  const buildingOf = (want: PageWant): string | undefined => {
+    const page = pages[Number(/^riser:(\d+)$/.exec(want.key)?.[1] ?? 0) - 1];
+    return page?.kind === "building" ? page.building : undefined;
+  };
   const sheets = reconcilePages(section, {
     wants,
     owns: isRiserSheet,
-    make: (want, id, existing) => (existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeRiserSheet(id, want.title, host.project.name, titleFrom), generated: want }),
+    make: (want, id, existing) => withBuildingSite(host.sections, buildingOf(want), existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeRiserSheet(id, want.title, host.project.name, titleFrom), generated: want }),
   });
   if (!sheets) return host.sections;
   return host.sections.map((item) => (item === section ? ({ ...item, sheets } as S) : item));
+}
+
+/**
+ * A building's riser page prints the building's own site and address when its floor
+ * plan does (Sheet.ownSite): Englewood's six park sites each printed "City of
+ * Englewood Parks, Six Sites" on their risers while their plans named the park
+ * (shared gap S25-8). A page whose building's plans keep the set's site is left as it is.
+ */
+function withBuildingSite(sections: readonly SectionLike[], building: string | undefined, sheet: Sheet): Sheet {
+  if (!building) return sheet;
+  const plan = sections.flatMap((section) => section.sheets).find((one) => /^B\d+$/.test(one.id) && one.ownSite && one.building !== undefined && sameBuilding(one.building, building));
+  if (!plan) return sheet;
+  const { site, address } = plan.titleBlock;
+  if (sheet.ownSite && sheet.titleBlock.site === site && sheet.titleBlock.address === address) return sheet;
+  return { ...sheet, ownSite: true, titleBlock: { ...sheet.titleBlock, site, address } };
 }
 
 /** Which page a riser Sheet shows, by its place among Section C's riser Sheets. */

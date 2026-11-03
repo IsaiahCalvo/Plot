@@ -300,6 +300,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     });
     return list.length ? { onward: list } : {};
   }
+  const planSheets = ((host as { sections?: readonly { readonly sheets: readonly { readonly id: string; readonly kind: string; readonly building?: string }[] }[] }).sections ?? [])
+    .flatMap((section) => section.sheets)
+    .filter((sheet) => /^B\d+$/.test(sheet.id));
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {
       // A mezzanine and the roof draw only where they have something (bughunt 23); the plain floors fill between.
@@ -312,7 +315,14 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       const filled = plain.length ? Array.from({ length: high - low + 1 }, (_, index) => high - index).filter((floor) => floor !== 0) : [];
       return { name, floors: [...filled, ...named].sort((a, b) => b - a) };
     })
-    .sort((a, b) => Number(hasMain(b.name)) - Number(hasMain(a.name)) || a.name.localeCompare(b.name));
+    // In the floor plans' order, as a Schneider set runs C01.. alongside B01.. (Englewood: C02..C07 ran by
+    // closet list, not B01..B06; shared gap S25-13). A building with no plan of its own follows, main first.
+    .sort((a, b) => planOrder(a.name) - planOrder(b.name) || Number(hasMain(b.name)) - Number(hasMain(a.name)) || a.name.localeCompare(b.name));
+  function planOrder(name: string): number {
+    // A plan that names no building is the main one ("Main Building"), as deviceBuilding reads it.
+    const at = planSheets.findIndex((sheet) => sameBuilding(sheet.building ?? "", name));
+    return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+  }
   function hasMain(name: string): boolean {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
@@ -450,9 +460,16 @@ function stationBridgeHome(host: RiserHost, headHome: ReadonlyMap<string, string
   return closets.find((closet) => closet.id === id);
 }
 
-/** Riser decision 1: a job with more than one Closet gets a riser. */
-export function wantsRiser(host: Pick<RiserHost, "closets">): boolean {
-  return closetPlanOf(host).closets.length > 1;
+/**
+ * Riser decision 1: a job with more than one Closet gets a riser, and so does a
+ * one-Closet job with Devices on its plans. A Schneider set draws the system
+ * riser even for one AC42 and one intercom, and a one-closet building of three
+ * floors still shows its floors (shared gaps S13, S16-13, S27; Somerset, Cape May).
+ */
+export function wantsRiser(host: Pick<RiserHost, "closets" | "devices">): boolean {
+  const closets = closetPlanOf(host).closets.length;
+  if (closets > 1) return true;
+  return closets === 1 && (host.devices as readonly Device[]).some((device) => device.placement.kind === "placed");
 }
 
 /** True when the Device sits on a site plan (plan-furniture.ts isSitePlanSheet). */

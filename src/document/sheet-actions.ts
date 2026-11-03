@@ -192,7 +192,7 @@ function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
  * "Delete C01?" question, so it never asks and then refuses (bughunt 12).
  */
 export function sheetDeleteRefusal(sheet: Sheet): string | null {
-  if (isRiserSheet(sheet)) return "Plot draws the riser from your closets. To drop it, leave the job with one closet.";
+  if (isRiserSheet(sheet)) return "Plot draws the riser from your closets and the Devices placed on the plans. It goes only when the job has no closet or no placed Device.";
   if (isDetailSheet(sheet)) return "Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.";
   return null;
 }

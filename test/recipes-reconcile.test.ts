@@ -171,9 +171,11 @@ describe("a title he typed on a page Plot draws", () => {
 
   it("keeps the riser as a plain Sheet with his title when the job needs no riser", async () => {
     await ok("sheet", "title", JOB, "C01", "--field", "drawingTitle", "--value", "Riser, Main Building");
+    // One closet with Devices keeps a riser (shared gap S27): the riser goes with the last closet.
     await ok("closet", "delete", JOB, "IDF 2");
-    const step = await ok("closet", "delete", JOB, "IDF 1");
-    expect(step.changes.kept).toBe("IDF 1 is gone. C01 had your title, so Plot kept it as a plain Sheet.");
+    await ok("closet", "delete", JOB, "IDF 1");
+    const step = await ok("closet", "delete", JOB, "MDF");
+    expect(step.changes.kept).toBe("MDF is gone. C01 had your title, so Plot kept it as a plain Sheet.");
     expect(sheet(doc(), "C1")).toMatchObject({ kind: "plan", name: "Riser, Main Building" });
   });
 });
