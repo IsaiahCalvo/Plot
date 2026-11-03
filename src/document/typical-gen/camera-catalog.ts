@@ -78,6 +78,12 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S15500-V3LN": cam("i-PRO", "WV-S15500-V3LN", "Outdoor Bullet Camera", "iproS15500", 15.08, 5.24, "bullet", "802.3af Class 0, 11.5 W", true),
   "WV-S4556L": cam("i-PRO", "WV-S4556L", "360 degree Fisheye Camera", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.5 W", true),
   "WV-S8544L": cam("i-PRO", "WV-S8544L", "Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
+  // Calvary Old Bridge (ClickUp rebuild, 2026-11-03): the F3L is the V3L's housing with a fixed 3.2 mm lens, Ø 129.5 x 102.5 mm, 802.3af Class 0, 10.6 W;
+  // the S8543 is the three-head S85 multi-sensor, Ø 300 x 90 mm with its attachment plate, 802.3at Class 4, 17.3 W (i-PRO product pages, read 2026-11-03).
+  "WV-S22500-F3L": cam("i-PRO", "WV-S22500-F3L", "Indoor Dome Camera", "iproS22500F", 5.1, 4.04, "dome", "802.3af Class 0, 10.6 W"),
+  "WV-S8543": cam("i-PRO", "WV-S8543", "Multi-Sensor Camera", "iproS8543", 11.81, 3.54, "multiSensor", "802.3at Class 4, 17.3 W", true),
+  // Calvary Old Bridge: the indoor 12MP fisheye, Ø 150 x 49.5 mm, 802.3af Class 0, 8.6 W (WV-S4176A datasheet, read 2026-11-03).
+  "WV-S4176A": cam("i-PRO", "WV-S4176A", "12MP Indoor 360 degree Fisheye Camera", "iproS4176A", 5.91, 1.95, "fisheye", "802.3af Class 0, 8.6 W"),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
@@ -142,6 +148,10 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-CLIP-1": mnt("Verkada", "ACC-MNT-CLIP-1", "Ceiling Tile Clip", "vkClip", "recessed", 4.06, 0.52),
   // i-PRO.
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
+  // The S85 multi-sensor on a wall or corner: its 4-screw shroud bracket on the QWL501 wall bracket, and on a corner the QCN500 under both
+  // (QCN500 operating instructions, method A: WV-QWL501 with its mount bracket; i-PRO's calculator buys all three per camera).
+  "WV-QWL501-W": mnt("i-PRO", "WV-QWL501-W", "Wall Mount Bracket", "iproWallQWL501", "arm", 8, 2.8),
+  "WV-QSR503-W": mnt("i-PRO", "WV-QSR503-W", "Shroud Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),

@@ -456,6 +456,19 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cf83", "CF83-E", "lib-camera-vk-p1"],
 ];
 
+/** The i-PRO camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts IPRO_CAMERA_BLOCKS). */
+export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])[] = [
+  ["block-ip-s22500-f3l", "WV-S22500-F3L", "lib-camera-ip-n17"],
+  ["block-ip-s22500-v3l", "WV-S22500-V3L", "lib-camera-ip-n8"],
+  ["block-ip-s25500", "WV-S25500-V3LN", "lib-camera-ip-n9"],
+  ["block-ip-s35402", "WV-S35402-F2L", "lib-camera-ip-n10"],
+  ["block-ip-s4556", "WV-S4556L", "lib-camera-ip-p2"],
+  ["block-ip-s15500", "WV-S15500-V3LN", "lib-camera-ip-q2"],
+  ["block-ip-s4176a", "WV-S4176A", "lib-camera-ip-p3"],
+  ["block-ip-s8543", "WV-S8543", "lib-camera-ip-r10"],
+  ["block-ip-s8544", "WV-S8544L", "lib-camera-ip-r3"],
+];
+
 export function defaultStencil(): Stencil {
   return {
     categories: [
@@ -541,6 +554,7 @@ export function defaultStencil(): Stencil {
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
       ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
+      ...IPRO_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `i-PRO ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
       defaultBlock({ id: "block-d", name: "D", categoryId: "doors", seriesId: "series-d", figure: "door" }),
@@ -1263,7 +1277,7 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
     const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
     const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
     // A job from before the Verkada camera Blocks gets them with EDC's default Typicals, as a new job does (block-defaults.ts).
-    const typicalId = VERKADA_CAMERA_BLOCK_IDS.find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
+    const typicalId = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
     const added = typicalId ? { ...block, defaultTypicalId: typicalId } : block;
     if (at < 0) blocks.push(added);
     else blocks.splice(at, 0, added);
