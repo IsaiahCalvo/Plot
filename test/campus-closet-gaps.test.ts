@@ -178,3 +178,17 @@ describe("S24-4: the PoE check reads the switch on the wall", () => {
     expect(poeChecks(host(10, "Netgear GS110TP 55W"))[0]!.text).toMatch(/budget is 55 W/);
   });
 });
+
+describe("S25-1: gear set and gear hide on a pole enclosure", () => {
+  it("swap the NetWay's model and hide a surge protector", async () => {
+    const { wallFieldPlan } = await import("../src/document/wall-fields/columns.ts");
+    const { findBox, hideActions, modelActions } = await import("../src/document/wall-fields/gear-actions.ts");
+    let doc = act(newProjectDocument({ name: "Englewood" }), drop("block-vk-cd43", 3), { type: "addCloset", closet: { buildingFloor: 1, name: "Pole 1", room: "", kind: "pole" } } as PlotAction);
+    const pole = () => wallFieldPlan(doc).gear.find((gear) => gear.closet.name.startsWith("Pole 1"))!;
+    expect(pole().wall.map((item) => item.partNumber)).toEqual(["NetWaySP4BTWPX", "DTK-MRJPOE"]);
+    doc = act(doc, ...(modelActions(pole(), findBox(pole(), "netway:1"), { partNumber: "GS2-000-4", maker: "Gridless" }, "cli") as PlotAction[]));
+    doc = act(doc, ...(hideActions(doc, pole(), findBox(pole(), "SP-1"), true, "cli") as PlotAction[]));
+    expect(pole().wall.map((item) => item.partNumber)).toEqual(["GS2-000-4"]);
+    expect(pole().hidden?.map((item) => item.tag)).toEqual(["SP-1"]);
+  });
+});
