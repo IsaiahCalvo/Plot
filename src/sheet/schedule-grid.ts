@@ -320,7 +320,7 @@ function markRows(state: Live): void {
         if (!state.view.locked?.has(`${state.ids[y]}:${key}`)) return;
         const cell = row.querySelector(`td[data-x="${x}"]`);
         cell?.classList.add("is-auto");
-        cell?.setAttribute("title", "Plot fills this from the plan.");
+        cell?.setAttribute("title", lockedWords(state, x));
       });
     });
   }
@@ -1389,7 +1389,8 @@ function cellText(state: Live, x: number, y: number): string {
 /** Why a cell takes no typing: its column's own words, or the plan's for a row Plot fills. */
 function lockedWords(state: Live, x: number): string {
   const column = state.view.columns[x];
-  return column?.readOnly && column.why ? column.why : "Plot fills this from the plan.";
+  // The Bill of Materials' columns take typing on Other Items rows only: a counted row says how it counts.
+  return (column?.readOnly || state.kind === "bom") && column?.why ? column.why : "Plot fills this from the plan.";
 }
 
 function canEdit(state: Live, x: number, y: number): boolean {

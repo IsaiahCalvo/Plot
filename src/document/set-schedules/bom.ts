@@ -22,7 +22,8 @@ import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
-import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
+import type { BomItem } from "../bom-items.ts";
+import { blockOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * Device count and bill of materials. Three groups, read straight off the
@@ -32,16 +33,39 @@ import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type Se
  * installer buys from us, so it is left out.
  */
 
+// Every column takes typing on an Other Items row only (bom-items.ts); every other row is Plot's count.
 const COLUMNS = [
-  { key: "item", header: "Item", weight: 1.1 },
+  { key: "item", header: "Item", weight: 1.1, edit: { kind: "bomItem", field: "item" } },
   // Which system each line is for, as EDC's calculators split their BOMs (Davion check, Nov 3).
-  { key: "system", header: "System", weight: 1.2 },
-  { key: "description", header: "Description", weight: 3 },
-  { key: "maker", header: "Manufacturer", weight: 1.3 },
-  { key: "part", header: "Part Number", weight: 1.5 },
-  { key: "qty", header: "Qty", weight: 0.6, align: "center" },
-  { key: "where", header: "Where", weight: 2.2 },
-] as const;
+  { key: "system", header: "System", weight: 1.2, edit: { kind: "bomItem", field: "system" } },
+  { key: "description", header: "Description", weight: 3, edit: { kind: "bomItem", field: "description" } },
+  { key: "maker", header: "Manufacturer", weight: 1.3, edit: { kind: "bomItem", field: "maker" } },
+  { key: "part", header: "Part Number", weight: 1.5, edit: { kind: "bomItem", field: "partNumber" } },
+  { key: "qty", header: "Qty", weight: 0.6, align: "center", edit: { kind: "bomItem", field: "qty" } },
+  { key: "where", header: "Where", weight: 2.2, edit: { kind: "bomItem", field: "note" } },
+] as const satisfies readonly SetColumn[];
+
+/** A counted row takes no typing: Plot reads it off the plan. */
+const COUNTED: readonly string[] = COLUMNS.map((column) => column.key);
+
+/** The grid's key for a loose item's row; "new" is the blank row at the foot of Other Items. */
+export const BOM_ITEM_ROW = "bom-item:";
+
+/**
+ * His loose items (bom-items.ts), as typed: what no Device or Typical stands
+ * for. The heading is EDC's word for a line the calculator adds by hand.
+ */
+function otherGroup(host: SetScheduleHost): SetGroup {
+  const items = (host as { readonly bomItems?: readonly BomItem[] }).bomItems ?? [];
+  const rows = items.map((item): SetRow => ({
+    deviceIds: [],
+    target: `${BOM_ITEM_ROW}${item.id}`,
+    cells: [item.item, item.system, item.description, item.maker, item.partNumber, item.qty > 0 ? String(item.qty) : "", item.note],
+  }));
+  return { heading: OTHER_ITEMS, rows };
+}
+
+export const OTHER_ITEMS = "Other Items";
 
 /** "TBD" for a maker or part number still to choose; a part by others needs neither. */
 function tbd(value: string, byOthers: boolean): string {
@@ -375,7 +399,8 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const groups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
+  const plotGroups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const groups = [...plotGroups, otherGroup(host)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,

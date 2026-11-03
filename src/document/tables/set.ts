@@ -48,7 +48,7 @@ const WHY_BY_TABLE: { readonly [Kind in ModelSetKind]: string } = {
   access: "Plot reads this from the door's hardware and its panel.",
   cable: "Plot reads this from the Device's Typical and cable.",
   av: "Plot reads this from the Device and its Typical.",
-  bom: "Plot counts this from the plan, the Typicals and the cables. Change those to change it.",
+  bom: "Plot counts this from the plan, the Typicals and the cables. Change those to change it, or type a loose item in the Other Items rows.",
   lens: "Plot reads this from the Device and its Typical.",
   zones: "Plot reads this from the speakers and their Zone.",
   amps: "Plot reads this from the amplifier and the zones it lists.",
@@ -60,8 +60,9 @@ const WHY_BY_TABLE: { readonly [Kind in ModelSetKind]: string } = {
 
 /** The hover words for a column that takes no typing. */
 export function setColumnWhy(kind: ModelSetKind, column: SetColumn): string | undefined {
-  if (column.edit) return undefined;
+  // The Bill of Materials' columns take typing only on Other Items rows: every other row says why not.
   if (kind === "bom") return WHY_BY_TABLE.bom;
+  if (column.edit) return undefined;
   return WHY_BY_KEY[column.key] ?? WHY_BY_TABLE[kind];
 }
 
@@ -77,8 +78,9 @@ function setData(document: PlotDocument, kind: ModelSetKind): TableData {
   return {
     columns,
     rows: flat.map(({ group, row }, index) => ({
-      key: keys[index]!,
+      key: row.target ?? keys[index]!,
       refs: row.deviceIds,
+      ...(row.target ? { target: row.target } : {}),
       ...(grouped ? { group: group.heading } : {}),
       cells: row.cells,
       ...(row.runId ? { runId: row.runId } : {}),
