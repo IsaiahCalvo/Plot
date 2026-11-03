@@ -316,7 +316,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
-      if (users.length === 0) continue;
+      // An existing part stays on site: nothing to buy (River Edge 4).
+      if (users.length === 0 || part.existing) continue;
       const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${part.description}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);

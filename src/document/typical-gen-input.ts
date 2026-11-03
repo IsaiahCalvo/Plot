@@ -40,7 +40,9 @@ function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, t
     if (!mine) return part;
     const words = keyWords(mine);
     // An intercom's row follows its mount choice (semi-flush or surface box).
-    return { ...part, ...(words ? { keyText: rowWithMount(words, part) } : {}), byOthers: mine.byOthers };
+    // An existing part keeps its place on the elevation; the key says it stays (River Edge 4).
+    const keyText = words ? rowWithMount(words, part) : part.keyText ?? (mine.existing ? part.label : undefined);
+    return { ...part, ...(keyText ? { keyText: mine.existing ? `${keyText} (existing)` : keyText } : {}), byOthers: mine.byOthers && !mine.existing };
   });
 }
 
@@ -50,7 +52,7 @@ function keyExtrasOf(keys: Map<string, number>, typical: Typical): Pick<TypicalS
   const extras = typical.parts
     .filter((row) => !drawn.has(row.key) && keyWords(row))
     .sort((a, b) => a.key - b.key)
-    .map((row) => ({ key: row.key, text: keyWords(row), ...(row.byOthers ? { byOthers: true } : {}) }));
+    .map((row) => ({ key: row.key, text: row.existing ? `${keyWords(row)} (existing)` : keyWords(row), ...(row.byOthers && !row.existing ? { byOthers: true } : {}) }));
   return extras.length ? { keyExtras: extras } : {};
 }
 

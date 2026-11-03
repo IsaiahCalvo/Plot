@@ -165,7 +165,8 @@ function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: stri
   if (!typical || !key) return;
   if (field.dataset.tyPart !== undefined) {
     const index = Number(field.dataset.tyPart);
-    const change = key === "byOthers" ? { byOthers: field instanceof HTMLInputElement && field.checked } : { [key]: value.trim() };
+    const checked = field instanceof HTMLInputElement && field.checked;
+    const change = key === "byOthers" ? { byOthers: checked } : key === "existing" ? { existing: checked } : { [key]: value.trim() };
     editTypical(field, { parts: partsWith(typical, index, change) }, "Part saved", step);
     return;
   }

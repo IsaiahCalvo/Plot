@@ -72,7 +72,9 @@ function partsHtml(typical: Typical, edit: boolean): string {
         <button type="button" class="p-btn is-icon" data-ty-part-delete="${index}" aria-label="${esc(`Delete part ${part.key}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
         <span></span>
         <div class="ty-part-more">${input("maker", part.maker, "maker", "Maker")}${input("partNumber", part.partNumber, "part number", "Part no.")}</div>
-        <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-byOthers" data-ty-part-field="byOthers" ${part.byOthers ? "checked" : ""} ${edit ? "" : "disabled"} /><span>By others</span></label>
+        <span></span>
+        <div class="ty-part-checks"><label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-byOthers" data-ty-part-field="byOthers" ${part.byOthers ? "checked" : ""} ${edit ? "" : "disabled"} /><span>By others</span></label>
+        <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-existing" data-ty-part-field="existing" ${part.existing ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Existing</span></label></div>
       </div>`;
   });
   return `<div class="ty-parts">${rows.join("")}<div class="pp-actions"><button type="button" class="p-btn" data-ty-part-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add part</button></div></div>`;
