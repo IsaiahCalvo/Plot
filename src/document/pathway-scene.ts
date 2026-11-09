@@ -130,7 +130,7 @@ function sideLabel(points: readonly Point[], text: string, gapIn: number): Pathw
  * A home run that ends on the panel in the closet stops at the panel's
  * glyph: the arrow touches it and TO IDF-1 sits beside the shaft, never under it.
  */
-function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly GlyphBox[] = []): Omit<PathwayDrawing, "id"> {
+function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly GlyphBox[] = [], words: readonly WordBox[] = []): Omit<PathwayDrawing, "id"> {
   const pts = pathway.points;
   const end = pts[pts.length - 1]!;
   const prev = pts[pts.length - 2]!;
@@ -146,7 +146,7 @@ function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly Glyp
   // Beside the shaft at the arrow's base, not past the tip: past the tip is
   // the panel and its tag bubble, and the words landed on both.
   const side = n.y < 0 || (n.y === 0 && n.x < 0) ? n : { x: -n.x, y: -n.y };
-  const labels = to ? [closetLabel(`TO ${to.toUpperCase()}`, base, u, side, distance(prev, base), glyphs)] : [];
+  const labels = to ? [closetLabel(`TO ${to.toUpperCase()}`, base, u, side, distance(prev, base), glyphs, words)] : [];
   return { strokes: [{ points: line, weightIn: HOME_RUN_IN, dash: [] }], fills: [head], labels };
 }
 
@@ -156,21 +156,28 @@ function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly Glyp
  * (Manchester 13). The usual side first, then the other, then further back
  * along the shaft; when nothing is clear, the usual spot.
  */
-function closetLabel(text: string, base: Point, u: Unit, side: Unit, room: number, glyphs: readonly GlyphBox[]): PathwayLabel {
+/** A Text box on the plan (a closet's name, a note), in Viewport inches: TO MDF keeps off it. */
+export type WordBox = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+
+function closetLabel(text: string, base: Point, u: Unit, side: Unit, room: number, glyphs: readonly GlyphBox[], words: readonly WordBox[] = []): PathwayLabel {
   const other = { x: -side.x, y: -side.y };
   const hits = (label: PathwayLabel): boolean => {
     const w = boldWidthIn(label.text, label.sizePt);
     const h = capIn(label.sizePt);
-    const pad = 0.02;
+    const pad = 0.04;
+    if (words.some((box) => label.xIn < box.x1 + pad && label.xIn + w > box.x0 - pad && label.yIn - h < box.y1 + pad && label.yIn > box.y0 - pad)) return true;
     return glyphs.some(
       (g) => label.xIn < g.xIn + g.widthIn / 2 + pad && label.xIn + w > g.xIn - g.widthIn / 2 - pad && label.yIn - h < g.yIn + g.heightIn / 2 + pad && label.yIn > g.yIn - g.heightIn / 2 - pad,
     );
   };
   const make = (back: number, way: Unit) => labelOut(text, at(base, u, -back), way, ARROW_HALF_IN + 0.04, CLOSET_PT, true);
-  for (const back of [0.04, 0.12, 0.24, 0.4].filter((d, i) => i === 0 || d < room)) {
-    for (const way of [side, other]) {
-      const label = make(back, way);
-      if (!hits(label)) return label;
+  // Further out from the shaft too: the closet's own name often sits right beside the arrow (Noor-Ul-Iman, third look pass).
+  for (const out of [0, 0.14, 0.3]) {
+    for (const back of [0.04, 0.12, 0.24, 0.4, 0.7, 1.1].filter((d, i) => i === 0 || d < room)) {
+      for (const way of [side, other]) {
+        const label = labelOut(text, at(base, u, -back), way, ARROW_HALF_IN + 0.04 + out, CLOSET_PT, true);
+        if (!hits(label)) return label;
+      }
     }
   }
   return make(0.04, side);
@@ -216,10 +223,10 @@ export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
   return hit ? Math.max(hit.widthIn, hit.heightIn) / 2 + 0.02 : 0;
 }
 
-export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false): PathwayDrawing {
+export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = []): PathwayDrawing {
   const body =
     pathway.kind === "homeRun"
-      ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), glyphs)
+      ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), glyphs, words)
       : pathway.kind === "jHooks"
         ? jHookDrawing(pathway, scale)
         : pathway.kind === "tray"
@@ -238,8 +245,14 @@ export function pathwayScene(
     device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [device.placement] : [],
   );
   const shown = (sheet.pathways ?? []).filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId));
+  // Every upright Text box he can see: a closet's name, a note. TO MDF never prints on one.
+  const words = (sheet.shapes ?? []).flatMap((shape): WordBox[] => {
+    const g = shape.geom;
+    if (g.kind !== "text" || g.rotDeg || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
+    return [{ x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn }];
+  });
   const drawings = shown.map((pathway) => {
-    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image");
+    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words);
     // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
     if (pathway.kind === "homeRun" && drawing.labels.length && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
     return drawing;
