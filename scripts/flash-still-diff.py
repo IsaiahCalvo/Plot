@@ -19,6 +19,8 @@ for dy in range(-6, 7, 3):
     for dx in range(-6, 7, 3):
         grown |= np.roll(np.roll(changed, dy, axis=0), dx, axis=1)
 still = ~grown
+# The Saved / Saving chip in the top right blinks on every edit, as it should.
+still[0:40, 1300:1440] = False
 worst, at, box = 0, "", ""
 for p in sorted(glob.glob(f"{d}/f[0-9][0-9][0-9].png")):
     f = load(p)
