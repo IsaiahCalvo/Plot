@@ -112,6 +112,10 @@ const HEAD_NAMES: Record<SystemHead, Names> = {
 const ON_NETWORK = new Set<PlanSymbolId>(["camera", "cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360", "intercom", "wap", "switch", "clockIp", "dataOutlet", "viewingStation", "deskStation", "airSensor"]);
 /** Workstations sit over the bar with the servers, as SEC-D01's do. */
 const DESK = new Set<PlanSymbolId>(["viewingStation", "deskStation"]);
+/** A wireless bridge that carries the network to a pole or an outbuilding. */
+const RADIO = /\bptp\b|point[- ]to[- ]point|wireless bridge|nanostation|\bns-5ac\b|airfiber/i;
+/** What stands at a door: it lands on the door's panel, even when its Typical also holds a network part. */
+const AT_DOOR = new Set<PlanSymbolId>(["cardReader", "door", "contact", "rex", "keypad", "lock"]);
 const SERVER = /\b(svr|server|nvr|recorder|workstation)\b/i;
 
 /** The cloud service a maker's products report to. Only the ones we can name for sure. */
@@ -205,6 +209,7 @@ function namesOf(fact: Fact, host: DiagramHost): Names {
     if (/\bnvr\b|recorder/i.test(fact.words) && !/\bsvr\b|server/i.test(fact.block?.name ?? "")) return ["Network Video Recorder", "Network Video Recorders"];
     if (SERVER.test(fact.words)) return [`${title(RISER_SYSTEM_LABELS[fact.system])} Server`, `${title(RISER_SYSTEM_LABELS[fact.system])} Servers`];
   }
+  if (fact.id === "equipment" && RADIO.test(fact.words)) return ["Point-to-Point Radio", "Point-to-Point Radios"];
   if (fact.id === "hub" && fact.system === "access") return ["Wireless Lock Hub", "Wireless Lock Hubs"];
   if (fact.id === "keypad" && fact.system === "intrusion") return ["Alarm Keypad", "Alarm Keypads"];
   const known = NAMES[fact.id];
@@ -363,6 +368,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     return SYSTEM_ORDER.indexOf(fa.system) - SYSTEM_ORDER.indexOf(fb.system) || Number(fb.isHead) - Number(fa.isHead) || a.names[0].localeCompare(b.names[0]);
   });
   const links = new Map(all.map((group) => [group, groupLink(group)] as const));
+  // Doors hang from their panel, never from the bar (look pass 2, Hillsdale): a door Typical with a PoE part still lands on the panel.
+  const hasPanel = all.some((group) => group.facts[0]!.system === "access" && group.facts[0]!.isHead && links.get(group)!.onBar);
+  if (hasPanel) for (const group of all) if (group.facts[0]!.system === "access" && AT_DOOR.has(group.facts[0]!.id) && !links.get(group)!.wireless) links.set(group, { onBar: false, wireless: false });
   const childrenOf = new Map<Group, { group: Group; link: LinkKind }[]>();
   const roots: Group[] = [];
   const hang = (parent: Group, group: Group, link: LinkKind): void => void childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), { group, link }]);
@@ -394,7 +402,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const heads = peers.filter((one) => one.facts[0]!.isHead).sort((a, b) => Number(isAbove(a)) - Number(isAbove(b)) || headRank(a) - headRank(b));
     // No head end of its own (a solar power kit beside its cameras): it hangs off the system's main gear on the network, never loose on the page.
     const main = peers.filter((one) => links.get(one)!.onBar && !isAbove(one)).sort((a, b) => b.facts.length - a.facts.length)[0];
-    const parent = heads[0] ?? main;
+    // Solar power feeds the radio at its pole (Englewood Parks), whatever system the radio is filed under.
+    const radio = /\bsolar\b/i.test(first.words) ? all.find((one) => one !== group && links.get(one)!.onBar && RADIO.test(one.facts[0]!.words)) : undefined;
+    const parent = radio ?? heads[0] ?? main;
     if (parent) hang(parent, group, link.wireless ? "wireless" : "cable");
     else roots.push(group);
   }
