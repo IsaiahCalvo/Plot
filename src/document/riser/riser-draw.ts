@@ -117,6 +117,9 @@ function feedYs(rows: readonly GroupRow[], feed: number, top: number, bottom: nu
   return ys[0]! - over >= top + U.rowHead ? ys.map((one) => one - over) : null;
 }
 
+/** Room under a closet's box for its name and two lines of backbone words. */
+const CLOSET_WORDS_U = 27;
+
 function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, index: number, top: number, bottom: number, placed: Placed, tall: boolean): RiserItem[] {
   const out: RiserItem[] = [];
   const geom = page.columns[index]!;
@@ -125,7 +128,9 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   if (col.box) {
     // On the Sheet's first band the closet drops into any spare room, up to a row, clear of the top edge.
     const spare = Math.max(0, bottom - top - U.closetTop - col.box.h - 27);
-    const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
+    // A lifted closet keeps the 27 u under it that a band's height counts for its name and backbone words (three lines);
+    // 14.4 u let a second line of words run through the floor line (Watchung's IDF rows, Nov 9 look pass).
+    const y = tall ? bottom - CLOSET_WORDS_U - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
     const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
@@ -166,6 +171,20 @@ function patchCode(input: DrawInput, info: RiserClosetInfo): string {
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const page = input.pages[input.pageIndex];
   if (!page || page.kind !== "building") return [];
+  if (!page.strips) return drawStrip(input, page);
+  // Each row of closets draws as a riser of its own, moved down to its place on the Sheet.
+  return page.strips.flatMap((strip) => drawStrip(input, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }).map((item) => movedDown(item, input.u.x(strip.top))));
+}
+
+function movedDown(item: RiserItem, dy: number): RiserItem {
+  if (dy === 0) return item;
+  if (item.kind === "line") return { ...item, y1: item.y1 + dy, y2: item.y2 + dy };
+  if (item.kind === "tick") return { ...item, cy: item.cy + dy };
+  if (item.kind === "path") return { ...item, y: item.y + dy, segments: item.segments.map((seg) => (seg.kind === "L" ? { ...seg, y: seg.y + dy } : { ...seg, y1: seg.y1 + dy, y2: seg.y2 + dy, y: seg.y + dy })) };
+  return { ...item, y: item.y + dy };
+}
+
+function drawStrip(input: DrawInput, page: BuildingPage): RiserItem[] {
   const { u } = input;
   const W = u.w / u.k;
   const H = u.h / u.k;
