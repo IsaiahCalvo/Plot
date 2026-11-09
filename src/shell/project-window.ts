@@ -28,7 +28,7 @@ function nameRows(document: PlotDocument): string {
   const { row, input, stat } = ppKit;
   const count = sheetCount(document);
   return `
-    ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
+    ${row("Name", input({ edit: "project-name", kind: "file-name", value: document.project.name, label: "Project name" }))}
     ${row("Sheets", stat(count.words, count.why))}`;
 }
 

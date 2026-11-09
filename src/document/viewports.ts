@@ -241,7 +241,27 @@ export const VIEW_GRID_IN = 0.125;
  * else it falls on the 1/8 in grid. Returns the frame and the lines it met,
  * so the desk can draw them.
  */
-export function snapFrame(frame: PaperRect, others: readonly PaperRect[], mode: "move" | "resize" = "move"): { frame: PaperRect; guides: { axis: "x" | "y"; at: number }[] } {
+/** How hard a dragged frame snaps: the reach to another frame's line and the grid it falls on, paper inches. */
+export type FrameSnap = { readonly tolIn: number; readonly gridIn: number };
+
+/**
+ * The snap for the paper as it stands on screen (`pxPerIn` screen px to a
+ * paper inch). The reach is 6 screen px at every zoom, Survey's and
+ * Drawboard's number (Survey snapGuides.js SNAP_DISTANCE_PX); it was 0.12
+ * paper inches, so it tripled between Fit and 100%. The grid is the 1/8 in
+ * grid, halved while a step is over 8 screen px, as Visio's variable grid
+ * gets finer when you zoom in (Microsoft, "Change grid spacing and size":
+ * "Variable grid lines change as you zoom"). At 100% the fixed grid moved a
+ * frame in 12 px hops (drag audit, 2026-11-09).
+ */
+export function frameSnapAt(pxPerIn: number): FrameSnap {
+  const scale = pxPerIn > 0 && Number.isFinite(pxPerIn) ? pxPerIn : 96;
+  let gridIn = VIEW_GRID_IN;
+  while (gridIn * scale > 8 && gridIn > VIEW_GRID_IN / 64) gridIn /= 2;
+  return { tolIn: 6 / scale, gridIn };
+}
+
+export function snapFrame(frame: PaperRect, others: readonly PaperRect[], mode: "move" | "resize" = "move", snap: FrameSnap = { tolIn: VIEW_SNAP_IN, gridIn: VIEW_GRID_IN }): { frame: PaperRect; guides: { axis: "x" | "y"; at: number }[] } {
   const lines = (axis: "x" | "y") =>
     others.flatMap((o) => (axis === "x" ? [o.xIn, o.xIn + o.widthIn / 2, o.xIn + o.widthIn] : [o.yIn, o.yIn + o.heightIn / 2, o.yIn + o.heightIn]));
   const guides: { axis: "x" | "y"; at: number }[] = [];
@@ -253,7 +273,7 @@ export function snapFrame(frame: PaperRect, others: readonly PaperRect[], mode: 
     for (const offset of probes) {
       for (const at of targets) {
         const shift = at - (start + offset);
-        if (Math.abs(shift) <= VIEW_SNAP_IN && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, at };
+        if (Math.abs(shift) <= snap.tolIn && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, at };
       }
     }
     if (best) {
@@ -261,7 +281,7 @@ export function snapFrame(frame: PaperRect, others: readonly PaperRect[], mode: 
       return best.shift;
     }
     const edge = mode === "resize" ? start + size : start;
-    return Math.round(edge / VIEW_GRID_IN) * VIEW_GRID_IN - edge;
+    return Math.round(edge / snap.gridIn) * snap.gridIn - edge;
   };
   const dx = snapAxis("x", frame.xIn, frame.widthIn);
   const dy = snapAxis("y", frame.yIn, frame.heightIn);

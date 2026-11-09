@@ -16,7 +16,7 @@ import {
   allSheets,
   type Sheet,
 } from "./sheet.ts";
-import { defaultLayers, isLayerHidden } from "./layers.ts";
+import { LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
 import { underlayPrints } from "./trace.ts";
@@ -45,6 +45,7 @@ import {
   inspectIssuePdf,
   PdfPageBuilder,
   writeArchDPdf,
+  n,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
 import { clipToViewport, drawShapes, drawViewportEdge, drawWipeouts } from "./print-shapes.ts";
@@ -62,9 +63,14 @@ import { drawDetailSheet } from "./print-details.ts";
 import { drawHandLayoutSheet } from "./print-hand-gear.ts";
 import { isHandLayoutSheet } from "./hand-gear.ts";
 import { planFurniture } from "./plan-furniture.ts";
+import { planLegend } from "./plan-legend.ts";
+import { drawFrontItems } from "./print-front.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { drawDiagramSheet } from "./system-page/print-diagram.ts";
+import type { DiagramHost } from "./system-page/diagram-model.ts";
 import { drawSource } from "./recipes/page-state.ts";
 import type { ClosetSource } from "./closets.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
@@ -79,6 +85,8 @@ import {
   attachPdfUnderlays,
   drawPdfUnderlay,
   loadPdfUnderlay,
+  underlayBurnGray,
+  UNDERLAY_SCREEN_RGB,
   type PdfUnderlaySource,
   type PdfUnderlayUse,
 } from "./print-underlay-pdf.ts";
@@ -270,6 +278,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
       const raw = decodeUnderlayBytes(underlay.source.bytesBase64);
       const image = imageFromBytes({ mimeType: underlay.source.mimeType, bytes: raw });
       if (image) {
+        const burn = display.tone === "faded" ? underlayBurnGray(display) : null;
         if (underlay.clip) page.save().rectIn(cut.x, cut.y, cut.w, cut.h, "W n");
         page.imageIn({
           xIn,
@@ -281,8 +290,19 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           bytes: image.bytes,
           filter: image.filter,
           colorSpace: image.colorSpace,
-          ...(display.tone === "faded" ? { decode: UNDERLAY_GRAY_DECODE } : {}),
+          // With levels, the tone is three blend fills over the picture instead (below).
+          ...(display.tone === "faded" && burn === null ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });
+        if (burn !== null) {
+          // The vector plan's fills (print-underlay-pdf.ts): drop color, stretch the levels, lift black to Underlay Gray.
+          const [r, g, b] = UNDERLAY_SCREEN_RGB.map((value) => n(value));
+          page.save();
+          page.rectIn(seen.x, seen.y, seen.w, seen.h, "W n");
+          page.blend("Saturation").raw("0.5 g").rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.blend("ColorBurn").raw(`${n(burn)} g`).rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.blend("Screen").raw(`${r} ${g} ${b} rg`).rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.restore();
+        }
         if (underlay.clip) page.restore();
         washUnderlay(page, underlay.clip ? cut : box, display);
         return null;
@@ -413,6 +433,7 @@ function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: S
   if (isPatchingSheet(drawn)) drawPatchingTable(page, host, drawn, document.patchingTableStyle);
   else if (isDetailSheet(drawn)) drawDetailSheet(page, host, drawn);
   else if (isRiserSheet(drawn)) drawRiserSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] }, drawn);
+  else if (isSystemDiagramSheet(drawn)) drawDiagramSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as DiagramHost, drawn);
   else if (isSetScheduleSheet(drawn)) drawSetScheduleSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as SetScheduleHost, drawn);
   // The cover, Legend and Drawing List lock too (slice 13 leftovers): a locked one draws from its copy.
   else if (isFrontSheet(drawn)) drawFrontSheet(page, host as unknown as FrontHost, drawn);
@@ -448,7 +469,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
     drawNotesFrame(page, sheet, false, notesWords(document, sheet));
-  } else if (isRiserSheet(sheet)) {
+  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet)) {
     drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
@@ -503,26 +524,61 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
     if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, drawPlanIn);
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
+    // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
+    const legend = planLegend(document as unknown as FrontHost, sheet);
+    if (legend) {
+      const view = viewportBoxInches(sheet);
+      page.inLayer(LAYER_PLAN_LEGEND, () => {
+        page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
+        drawFrontItems(page, legend.items, view);
+      });
+    }
   }
   return { page: page.build(), use };
 }
 
 /** Loads each printed PDF Underlay once; a file that will not load stays null. */
+/**
+ * Plans already loaded for print, by page and file. Issue read every plan again each time
+ * (2.8 s on a 45 Sheet job, Nov 9); the file's bytes never change, so one load serves every Issue.
+ */
+const loadedUnderlays = new Map<string, Promise<PdfUnderlaySource | null>>();
+
 async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, PdfUnderlaySource | null>> {
-  const byBytes = new Map<string, Promise<PdfUnderlaySource | null>>();
+  const byBytes = loadedUnderlays;
+  const live = new Set<string>();
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
-    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
+    live.add(key);
     if (!byBytes.has(key)) {
       byBytes.set(key, loadPdfUnderlay(underlay));
     }
     out.set(sheet.id, await byBytes.get(key)!);
   }
+  // Oldest out first, so a job whose plans were swapped many times does not keep them all.
+  for (const key of byBytes.keys()) {
+    if (byBytes.size <= 40) break;
+    if (!live.has(key)) byBytes.delete(key);
+  }
   return out;
+}
+
+/**
+ * Reads the plans a whole-set Issue needs while the Issue box is still open, one file at a time
+ * with a breath between, so pressing Issue starts on Sheet 1 instead of on ten seconds of reading.
+ */
+export async function warmIssueReads(document: PrintDocument): Promise<void> {
+  const sheets = sheetsForIssue(document).map((sheet) => sheetAsPrinted(sheet, document.layers));
+  for (const sheet of sheets) {
+    await loadPdfUnderlays([sheet]).catch(() => undefined);
+    if (!(isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet))) await loadPlanText(sheet).catch(() => []);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 /**
@@ -535,8 +591,11 @@ export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPape
 }
 
 /** Every page of a set prints on one paper, the Project's Paper pick: an Issue picks no paper of its own (Isaiah, 2026-10-02). */
-export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
-  const bytes = await renderSheetsPdf(document, sheetsForIssue(document, scope), false);
+/** Called before each Sheet is drawn, and once more with done === total before the plans go in, so a long set can say where it is and let the screen repaint. */
+export type IssueProgress = (done: number, total: number) => void | Promise<void>;
+
+export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, onProgress?: IssueProgress): Promise<Uint8Array> {
+  const bytes = await renderSheetsPdf(document, sheetsForIssue(document, scope), false, onProgress);
   // The Drawing List's Attached PDFs go at the end of the whole set, never with a page range (slice 19).
   return !scope || scope.kind === "all" ? appendAttachments(bytes, document.front?.attachments) : bytes;
 }
@@ -558,13 +617,21 @@ export function draftPdfName(base: string, sheetId: string): string {
   return `${stem} ${drawingNumber(sheetId).replace(/[<>:"/\\|?*]/g, "-")} Draft.pdf`;
 }
 
-async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[], draft: boolean): Promise<Uint8Array> {
+async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[], draft: boolean, onProgress?: IssueProgress): Promise<Uint8Array> {
   // A Don't print Layer is on the desk only: every page goes out with it hidden (layer-print.ts).
   const sheets = given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
-  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
-  const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
+  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
+  // One Sheet at a time, with a breath between: 45 Sheets drew in one frozen block of 40 seconds
+  // with nothing on screen but "Issuing…" (Nov 9 walk).
+  const built: ReturnType<typeof renderSheetPage>[] = [];
+  for (const [index, sheet] of sheets.entries()) {
+    if (onProgress) await onProgress(index, sheets.length);
+    built.push(renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
+  }
+  // Done with the drawing: what is left is putting the plans under the pages (done === total).
+  if (onProgress) await onProgress(sheets.length, sheets.length);
   const pages = sheets.map((sheet) => {
     const label = drawingNumber(sheet.id);
     return { label, title: sheetBookmarkTitle(label, sheet.titleBlock.drawingTitle || sheet.name) };

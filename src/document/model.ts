@@ -274,6 +274,7 @@ import {
   isTypicalAction,
   syncAllDeviceLinks,
   TypicalActionError,
+  type TagFitPick,
   type TagStyle,
   type TypicalAction,
 } from "./typical-actions.ts";
@@ -294,6 +295,7 @@ import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
+import { DIAGRAM_RECIPE, withDiagramSheets, withoutDiagramPage } from "./system-page/diagram-sheets.ts";
 import { keepHandWork } from "./generated-keep.ts";
 import { parseDetachedFrom, parseGenerated } from "./recipes/generated.ts";
 import { applyDetach, isDetachAction, type DetachAction } from "./recipes/detach.ts";
@@ -512,6 +514,8 @@ export type PlotDocument = {
   readonly typicals: readonly Typical[];
   /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
   readonly tagStyle?: TagStyle;
+  /** The bubble ring he picked for the job; absent or "auto": Plot picks (print-devices.ts `tagFitOf`). */
+  readonly tagFit?: TagFitPick;
   /** Closets, the equipment in them, and every cable run with both ends (links/, docs/spec/v2/model-linking.md). Absent in a PLT from before. */
   readonly closets?: readonly Closet[];
   readonly equipment?: readonly Equipment[];
@@ -865,6 +869,9 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     lastOpenSheetId: null,
     symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
     tagSizePt: DEFAULT_TAG_PT,
+    // A new job draws the Line set: small black symbols, as Schneider's SE-011 plans do (Isaiah, 2026-11-09:
+    // "Schneider was better"). EDC's colors are one click away in Project > Symbol set; a saved job keeps its set.
+    lineSymbols: true,
     tagCounters: {},
     cableTypes: defaultCableTypes(),
     typicals: [],
@@ -1934,7 +1941,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
 
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
-  const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held))))))))))))));
+  const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
   const kept = keptInStep(before, numberedInStep(before, synced), action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
@@ -2070,7 +2077,7 @@ export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument
   const issues = after.issues;
   if (!issues?.length || after.sections === beforeSections) return after;
   const was = new Set(beforeSections.flatMap((section) => section.sheets.flatMap((sheet) => (sheet.generated ? [sheet.generated.key] : []))));
-  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated?.recipe === "riser" && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => (sheet.generated?.recipe === "riser" || sheet.generated?.recipe === DIAGRAM_RECIPE) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
   if (fresh.length === 0) return after;
   const order = after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
   const newest = issues[issues.length - 1]!;
@@ -2166,6 +2173,13 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   const after = riserInStep(before, input);
   if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.sections === before.sections && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
   const sections = withRiserSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/** The System Diagram follows the Devices, their Typicals and cables, and the closets' switches (system-page/diagram-sheets.ts). */
+function diagramInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
+  const sections = withDiagramSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
@@ -3470,7 +3484,10 @@ function applyActionCore(input: {
         const title = action.name?.trim() || systemRiserOf(document, action.system).title;
         return withSystemRiser(createSheetOn({ document, section, id, name: title, now: input.now }), id, action.system);
       }
-      return withSystemDiagram(createSheetOn({ document, section, id, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
+      // His own diagram takes the place of the one Plot draws (system-page/diagram-sheets.ts): that page goes first, so his takes its number.
+      const own = withoutDiagramPage(document);
+      const ownId = autoSheetId(own, section);
+      return withSystemDiagram(createSheetOn({ document: own, section, id: ownId, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), ownId);
     }
     case "deleteSheet":
     case "moveSheet":
@@ -4065,6 +4082,8 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   // And its riser pages: a page whose place shifted under it (the campus page gone) shows its own building again (S36).
   const unrisen = parsed.sections;
   Object.assign(parsed, { sections: withRiserSheets(parsed) });
+  // And its System Diagram (SE-011 SEC-D01): a job saved before Plot drew one gets it on opening, after the risers.
+  Object.assign(parsed, { sections: withDiagramSheets(parsed) });
   // A revision already recorded follows each schedule to the Sheet it shares now, and each page to its new number.
   if (!asLockCopy && parsed.issues?.length && parsed.sections !== unpacked.sections) Object.assign(parsed, { issues: issuesFollowPages(unpacked, { ...parsed }).issues });
   // A riser page today's rules add to a job already issued goes out in its newest revision (Nov 9 audit X2).
@@ -4153,10 +4172,11 @@ function parseSymbolStyles(value: unknown): { symbolStyles?: BlockSymbolStyles }
   return Object.keys(styles).length ? { symbolStyles: styles } : {};
 }
 
-function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {
+function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle; tagFit?: TagFitPick } {
   try {
     const tagStyle = raw.tagStyle === "name" || raw.tagStyle === "bubble" ? raw.tagStyle : "auto";
-    return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle };
+    const tagFit = raw.tagFit === "regular" || raw.tagFit === "compact" ? { tagFit: raw.tagFit as TagFitPick } : {};
+    return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle, ...tagFit };
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The Typicals are damaged.");
   }

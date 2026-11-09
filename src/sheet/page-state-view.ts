@@ -16,6 +16,8 @@ import { renderPatchingTableSvg } from "./patching-table.ts";
 import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
 import { renderFrontSheetSvg } from "./front-sheet-view.ts";
 import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
+import { isSystemDiagramSheet } from "../document/system-page/diagram-sheets.ts";
+import { renderSystemDiagramSheetSvg } from "./system-diagram-sheet-view.ts";
 import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
 import { renderCustomTableSheetSvg } from "./custom-table-sheet-view.ts";
 import { isCustomTableSheet } from "../document/tables/custom.ts";
@@ -44,6 +46,7 @@ function drawnSvg(document: PlotDocument, sheet: Sheet): string {
   if (isDetailSheet(sheet)) return renderDetailSheetSvg({ document, sheet });
   if (isFrontSheet(sheet)) return renderFrontSheetSvg({ document, sheet });
   if (isRiserSheet(sheet)) return renderRiserSheetSvg({ document, sheet });
+  if (isSystemDiagramSheet(sheet)) return renderSystemDiagramSheetSvg({ document, sheet });
   if (isSetScheduleSheet(sheet)) return renderSetScheduleSheetSvg({ document, sheet });
   // His own tables (slice 17) are drawn the same way, though never locked.
   if (isCustomTableSheet(sheet)) return renderCustomTableSheetSvg({ document, sheet });

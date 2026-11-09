@@ -168,8 +168,8 @@ body:not([data-pin-shown]) .kit-pin * {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--pw, 32) * 1px / var(--desk-zoom, 1));
-  height: calc(var(--ph, 32) * 1px / var(--desk-zoom, 1));
+  width: calc(var(--pw, 20) * 1px / var(--desk-zoom, 1));
+  height: calc(var(--ph, 20) * 1px / var(--desk-zoom, 1));
   transform: translate(-50%, -50%);
   border-radius: 25%;
 }

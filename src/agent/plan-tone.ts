@@ -1,0 +1,85 @@
+import { lineToneOfPixels, lineToneRaster } from "../document/underlay-display.ts";
+import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
+import { picturePixels } from "./picture-pixels.ts";
+
+/**
+ * A plan's own line tone, measured without a browser, so a plan placed from
+ * `plot` starts with the same levels the desk gives it (underlay-display.ts
+ * `measureLineTone`). A PDF page is drawn by pdf.js on @napi-rs/canvas, the
+ * canvas pdf.js itself asks for in Node; a picture is read by picture-pixels.
+ * Null when the page can't be drawn here (no canvas on this machine, a file
+ * pdf.js can't read): the plan then keeps the plain fade.
+ */
+
+type Clip = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+export type PlanToneSource = {
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+  readonly page: number;
+  readonly width: number;
+  readonly height: number;
+  readonly clip?: Clip | null;
+};
+
+type Ctx2d = { fillStyle: string; fillRect(x: number, y: number, w: number, h: number): void; getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray } };
+type NodeCanvas = { width: number; height: number; getContext(kind: "2d"): Ctx2d };
+type CanvasModule = { createCanvas(width: number, height: number): NodeCanvas };
+type PdfPage = { getViewport(o: { scale: number }): { width: number; height: number }; render(o: Record<string, unknown>): { promise: Promise<void> } };
+type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
+type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
+const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
+const NODE_CANVAS = "@napi-rs/canvas";
+
+async function pdfLineTone(source: PlanToneSource): Promise<number | null> {
+  const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
+  const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
+  const pdf = await pdfjs.getDocument({ data: source.bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+  try {
+    const page = await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages));
+    const unit = page.getViewport({ scale: 1 });
+    const raster = lineToneRaster({ width: unit.width, height: unit.height }, source.clip);
+    const viewport = page.getViewport({ scale: raster.scale });
+    const canvas = createCanvas(raster.widthPx, raster.heightPx);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, raster.widthPx, raster.heightPx);
+    // annotationMode 0: the plan's own page only, as the desk and the issued PDF show it.
+    await page.render({ canvasContext: context, canvas, viewport, annotationMode: 0 }).promise;
+    const { x0, y0, x1, y1 } = raster.box;
+    if (!(x1 > x0 && y1 > y0)) return null;
+    const pixels = context.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    return lineToneOfPixels(pixels, x1 - x0, { x0: 0, y0: 0, x1: x1 - x0, y1: y1 - y0 });
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+async function pictureLineTone(source: PlanToneSource): Promise<number | null> {
+  const picture = await picturePixels(source.mimeType, source.bytes);
+  if (!picture) return null;
+  const clip = source.clip;
+  const at = (value: number, max: number): number => Math.min(max, Math.max(0, Math.round(value)));
+  const box = clip
+    ? { x0: at(clip.x0, picture.width), y0: at(clip.y0, picture.height), x1: at(clip.x1, picture.width), y1: at(clip.y1, picture.height) }
+    : { x0: 0, y0: 0, x1: picture.width, y1: picture.height };
+  return lineToneOfPixels(picture.rgb, picture.width, box, 3);
+}
+
+export async function planLineTone(source: PlanToneSource): Promise<number | null> {
+  try {
+    return source.mimeType === "application/pdf" ? await pdfLineTone(source) : await pictureLineTone(source);
+  } catch {
+    return null;
+  }
+}
+
+/** The line tone of a plan already on a Sheet, over the part its crop shows. */
+export function underlayLineTone(underlay: Underlay): Promise<number | null> {
+  let bytes: Uint8Array;
+  try {
+    bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
+  } catch {
+    return Promise.resolve(null);
+  }
+  return planLineTone({ mimeType: underlay.source.kind === "pdf" ? "application/pdf" : underlay.source.mimeType, bytes, page: underlay.source.page, width: underlay.source.width, height: underlay.source.height, clip: underlay.clip ?? null });
+}

@@ -31,8 +31,22 @@ export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly st
 export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun; /** Gear from his own layout: a box with words, no runs. */ readonly hand?: true };
 export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number; readonly headsBelow?: true };
 export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
-export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number };
-export type BuildingLayout = { readonly columns: readonly ColumnGeom[]; readonly columnOf: ReadonlyMap<string, number>; readonly bands: readonly Band[] };
+export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number; /** Clear room kept over the floor line (u), in `h`: backbones between rows of closets run there. */ readonly foot?: number };
+export type BuildingLayout = {
+  readonly columns: readonly ColumnGeom[];
+  readonly columnOf: ReadonlyMap<string, number>;
+  readonly bands: readonly Band[];
+  /** How far the columns shrank from C01's (1 = Schneider's own widths). */
+  readonly f: number;
+  /** Each column's width before shrinking (u). */
+  readonly spans: readonly number[];
+};
+
+/**
+ * Part of a building's closets, drawn on a Sheet of their own when too many stand abreast on one floor
+ * (riser-pages.ts). `first`: this part also takes the groups with no closet.
+ */
+export type ClosetPart = { readonly ids: ReadonlySet<string>; readonly first: boolean };
 
 /** Text width in u at the riser's 5 pt. */
 export function widthU(value: string, bold = false): number {
@@ -157,8 +171,8 @@ export function floorMates<T extends { readonly closet: { readonly buildingFloor
   return [...plot].sort((a, b) => key.get(a)! - key.get(b)! || plot.indexOf(a) - plot.indexOf(b));
 }
 
-export function closetColumns(model: RiserModel, building: string): { columnOf: Map<string, number>; count: number } {
-  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building));
+export function closetColumns(model: RiserModel, building: string, only?: ClosetPart): { columnOf: Map<string, number>; count: number } {
+  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building) && (!only || only.ids.has(info.closet.id)));
   const columnOf = new Map<string, number>();
   let count = 1;
   for (const floor of new Set(here.map((info) => info.closet.buildingFloor))) {
@@ -204,11 +218,14 @@ function rows(groups: readonly RiserGroup[], widthUnits: number): GroupRow[] {
   });
 }
 
-export function buildingLayout(model: RiserModel, building: string, widthUnits: number): BuildingLayout {
+export function buildingLayout(model: RiserModel, building: string, widthUnits: number, only?: ClosetPart): BuildingLayout {
   const entry = model.buildings.find((item) => sameBuilding(item.name, building));
-  if (!entry) return { columns: [], columnOf: new Map(), bands: [] };
-  const { columnOf, count } = closetColumns(model, building);
-  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building));
+  if (!entry) return { columns: [], columnOf: new Map(), bands: [], f: 1, spans: [] };
+  const { columnOf, count } = closetColumns(model, building, only);
+  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building) && (!only || only.ids.has(info.closet.id)));
+  const known = new Set(model.closets.map((info) => info.closet.id));
+  // A part draws its own closets' groups; the first part also takes a group whose closet is not in the job.
+  const mine = (closetId: string): boolean => !only || only.ids.has(closetId) || (only.first && !known.has(closetId));
   const inCol = (col: number) => here.filter((info) => (columnOf.get(info.closet.id) ?? 0) === col);
   const spans = Array.from({ length: count }, (_, col) => {
     const ids = new Set(inCol(col).map((info) => info.closet.id));
@@ -232,7 +249,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   });
   const bands = entry.floors.map((floor): Band => {
     const cols = columns.map((geom, col): BandColumn => {
-      const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor && (columnOf.get(group.closetId) ?? 0) === col);
+      const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor && mine(group.closetId) && (columnOf.get(group.closetId) ?? 0) === col);
       const info = here.find((one) => one.closet.buildingFloor === floor && (columnOf.get(one.closet.id) ?? 0) === col);
       const size = info ? closetBoxSize(info, geom.f, geom.boxW) : null;
       return {
@@ -250,5 +267,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
     );
     return { building, floor, cols, h: Math.max(U.bandMin, ...need) };
   });
-  return { columns, columnOf, bands };
+  // A part leaves out the floors it has nothing on.
+  const drawn = only ? bands.filter((band) => band.cols.some((col) => col.box || col.left.length > 0 || col.right.length > 0)) : bands;
+  return { columns, columnOf, bands: drawn.length > 0 ? drawn : bands, f, spans };
 }

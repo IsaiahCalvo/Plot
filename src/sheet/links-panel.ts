@@ -47,7 +47,7 @@ function landHtml(item: ModelFinding, doc: PlotDocument, targets: readonly Targe
   const run = runsOf(doc).find((one) => one.id === item.runId);
   if (!run) return "";
   if (run.b.kind === "port" && run.b.port === "") {
-    return `<label class="lk-land">Port <input class="lk-port" data-link-port="${esc(run.id)}" inputmode="text" aria-label="Port for this cable" /></label>`;
+    return `<label class="lk-land">Port <input class="lk-port" data-link-port="${esc(run.id)}" data-kind="name" inputmode="text" aria-label="Port for this cable" /></label>`;
   }
   if (run.b.kind !== "open" || targets.length === 0) return "";
   const options = targets.map((target) => `<option value="${esc(target.value)}">${esc(target.label)}</option>`).join("");

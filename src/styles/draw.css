@@ -686,7 +686,11 @@
   opacity: 0;
 }
 
+/* The handles paint after every Shape (draw-ui.ts renderShapeLayerHtml), so
+   the picked mark is a sibling of its handle layer, not its parent. */
 .shape-mark:hover .handle-diamond,
+.shape-mark.is-selected:hover ~ .handle-layer .handle-diamond,
+.handle-layer:hover .handle-diamond,
 .handle-diamond:hover {
   opacity: 1;
 }
@@ -906,12 +910,17 @@
 .sheet-table {
   position: absolute;
   z-index: 5;
+  /* The whole table is its move grip (sheet-table-view.ts), as the Note: box is. */
+  cursor: move;
+  user-select: none;
   display: flex;
   flex-direction: column;
   background: var(--paper);
   border: 0.02in solid var(--sheet-ink);
   color: var(--sheet-ink);
-  overflow: hidden;
+  /* Not clipped here: the grabbers sit half outside the box, and clipping
+     them left only the inner quarter of each corner to press (drag audit,
+     2026-11-09). The heading and the rows clip themselves. */
   font: 10px var(--font-paper);
 }
 
@@ -919,15 +928,20 @@
   margin: 0;
   padding: 0.04in 0.08in;
   font-weight: 700;
-  cursor: grab;
   user-select: none;
   background: var(--sheet-table-head);
   border-bottom: 0.01in solid var(--sheet-ink);
 }
 
+.sheet-table-heading {
+  flex: none;
+  overflow: hidden;
+}
+
 .sheet-table-scroll {
   overflow: auto;
   flex: 1;
+  min-height: 0;
 }
 
 .sheet-table table {
@@ -1491,7 +1505,9 @@
 .device-mark[data-status="future"] > .figure-svg,
 .device-mark[data-status="remove"] > .figure-svg,
 .device-moved-from .figure-svg {
-  opacity: 0.4;
+  /* Gray, as the PDF screens it (print-figures.ts screenedGray): color is this contract's work. */
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 
 /* A later phase's tag is screened too; its bubble keeps its paper disc. */

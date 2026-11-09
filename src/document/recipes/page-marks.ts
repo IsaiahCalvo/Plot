@@ -18,6 +18,7 @@ import { groupMarks, groupRows } from "./page-mark-groups.ts";
 import { isFrontSheet } from "../front-sheets.ts";
 import { madeContentOps, type PrintDocument } from "../print.ts";
 import { marksFromOps } from "./ops-marks.ts";
+import { isSystemDiagramSheet } from "../system-page/diagram-sheets.ts";
 
 /**
  * A page Plot draws as plain marks (slice 13 follow-on, page-states.md): the
@@ -49,7 +50,7 @@ const BLACK = "#000000";
 /** True for a page Detach and Compare can read this way. */
 export function hasMarks(sheet: Sheet): boolean {
   // The Patching Schedule, cover, Legend and Drawing List are read back from what their PDF prints (ops-marks.ts).
-  if (isPatchingSheet(sheet) || isFrontSheet(sheet)) return true;
+  if (isPatchingSheet(sheet) || isFrontSheet(sheet) || isSystemDiagramSheet(sheet)) return true;
   return isRiserSheet(sheet) || isDetailSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
@@ -58,6 +59,11 @@ export function pageMarks(document: PlotDocument, sheet: Sheet): PageMark[] {
   if (isRiserSheet(sheet)) return riserItemsForSheet(document, sheet).map(riserMark);
   const { host, sheet: drawn } = drawSource(document, sheet);
   const view = viewportBoxInches(drawn);
+  if (isSystemDiagramSheet(drawn)) {
+    // Each node is one marked item in its PDF (system-page/print-diagram.ts), so its symbol, name and line detach as one group.
+    const operators = madeContentOps(document as unknown as PrintDocument, sheet);
+    return operators ? marksFromOps({ operators, images: [] }, view) : [];
+  }
   if (isPatchingSheet(drawn) || isFrontSheet(drawn)) {
     // Its drawing as Issue prints it (locked: from its copy), read back mark by mark; a table's cells group by row.
     const operators = madeContentOps(document as unknown as PrintDocument, sheet);

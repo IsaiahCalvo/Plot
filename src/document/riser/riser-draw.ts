@@ -2,11 +2,11 @@ import type { CableType } from "../cable-types.ts";
 import type { BandColumn, GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks } from "./riser-draw-links.ts";
-import { U, type Units } from "./riser-geom.ts";
-import { line, text, type RiserItem } from "./riser-items.ts";
+import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
+import { line, roundedPath, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
-import type { RiserPage } from "./riser-pages.ts";
+import { ROW_LANE_U, ROW_TRUNK_U, type RiserPage } from "./riser-pages.ts";
 import { floorName, floorSup } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
@@ -23,6 +23,8 @@ export type DrawInput = {
   readonly u: Units;
   /** Where he dragged each group's label, by group key. */
   readonly offsets: Readonly<Record<string, LabelOffset>>;
+  /** Backbones drawn between rows of closets by the page (drawBuildingPage): their stubs run on, with no break mark. */
+  readonly rowJoined?: ReadonlySet<string>;
 };
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
@@ -117,6 +119,9 @@ function feedYs(rows: readonly GroupRow[], feed: number, top: number, bottom: nu
   return ys[0]! - over >= top + U.rowHead ? ys.map((one) => one - over) : null;
 }
 
+/** Room under a closet's box for its name and two lines of backbone words. */
+const CLOSET_WORDS_U = 27;
+
 function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, index: number, top: number, bottom: number, placed: Placed, tall: boolean): RiserItem[] {
   const out: RiserItem[] = [];
   const geom = page.columns[index]!;
@@ -125,7 +130,9 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   if (col.box) {
     // On the Sheet's first band the closet drops into any spare room, up to a row, clear of the top edge.
     const spare = Math.max(0, bottom - top - U.closetTop - col.box.h - 27);
-    const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
+    // A lifted closet keeps the 27 u under it that a band's height counts for its name and backbone words (three lines);
+    // 14.4 u let a second line of words run through the floor line (Watchung's IDF rows, Nov 9 look pass).
+    const y = tall ? bottom - CLOSET_WORDS_U - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
     const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
@@ -166,6 +173,49 @@ function patchCode(input: DrawInput, info: RiserClosetInfo): string {
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const page = input.pages[input.pageIndex];
   if (!page || page.kind !== "building") return [];
+  if (!page.strips) return drawStrip(input, page).items;
+  const { u, model } = input;
+  const strips = page.strips;
+  const stripOf = (closetId: string): number => strips.findIndex((strip) => strip.columnOf.has(closetId));
+  // Backbones between closets in different rows: drawn here, down the Sheet's right edge.
+  const between = model.backbones.filter((backbone) => {
+    const [a, b] = [stripOf(backbone.fromClosetId), stripOf(backbone.toClosetId)];
+    return a >= 0 && b >= 0 && a !== b;
+  });
+  const rowJoined = new Set(between.map((backbone) => backbone.id));
+  // Each row of closets draws as a riser of its own, moved down to its place on the Sheet.
+  const drawn = strips.map((strip) => drawStrip({ ...input, rowJoined }, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }));
+  const out = strips.flatMap((strip, index) => drawn[index]!.items.map((item) => movedDown(item, u.x(strip.top))));
+  const trunkX = u.w / u.k - ROW_TRUNK_U / 2;
+  for (const backbone of between) {
+    // From each closet's stub down its lane to the clear room over its floor line, out to the trunk, and along it.
+    const ends = [backbone.fromClosetId, backbone.toClosetId].map((id) => {
+      const at = stripOf(id);
+      const strip = strips[at]!;
+      const box = drawn[at]!.placed.boxes.get(id);
+      const floor = model.closets.find((info) => info.closet.id === id)?.closet.buildingFloor;
+      const band = floor === undefined ? undefined : drawn[at]!.placed.bands.get(floor);
+      if (!box || !band) return null;
+      const geom = strip.columns[box.col]!;
+      return { x: geom.boxX + geom.boxW + BACKBONE_LANE_GAP, y: strip.top + box.y + box.h - 8, foot: strip.top + band.bottom - ROW_LANE_U + 2 };
+    });
+    const [a, b] = ends;
+    if (!a || !b) continue;
+    const points: [number, number][] = [[a.x, a.y], [a.x, a.foot], [trunkX, a.foot], [trunkX, b.foot], [b.x, b.foot], [b.x, b.y]];
+    out.push(roundedPath(points.map(([x, y]) => [u.x(x), u.x(y)] as const), u.x(U.bend), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
+  }
+  return out;
+}
+
+function movedDown(item: RiserItem, dy: number): RiserItem {
+  if (dy === 0) return item;
+  if (item.kind === "line") return { ...item, y1: item.y1 + dy, y2: item.y2 + dy };
+  if (item.kind === "tick") return { ...item, cy: item.cy + dy };
+  if (item.kind === "path") return { ...item, y: item.y + dy, segments: item.segments.map((seg) => (seg.kind === "L" ? { ...seg, y: seg.y + dy } : { ...seg, y1: seg.y1 + dy, y2: seg.y2 + dy, y: seg.y + dy })) };
+  return { ...item, y: item.y + dy };
+}
+
+function drawStrip(input: DrawInput, page: BuildingPage): { items: RiserItem[]; placed: Placed } {
   const { u } = input;
   const W = u.w / u.k;
   const H = u.h / u.k;
@@ -179,10 +229,11 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     // One floor line the full width and one name, however many closets share the floor (guide riser.md, item 2).
     out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
     out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor));
-    const up = lift(band.cols, band.h);
-    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - up, placed, up > 0)));
+    const foot = band.foot ?? 0;
+    const up = lift(band.cols, band.h - foot);
+    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - foot - up, placed, up > 0)));
     top = bottom;
   }
   out.push(...drawLinks(input, page, placed));
-  return out;
+  return { items: out, placed };
 }

@@ -51,6 +51,7 @@ export function startSheetRename(tab: HTMLElement, name: string, commit: (name: 
   const input = document.createElement("input");
   input.type = "text";
   input.className = "sheet-tab-rename";
+  input.dataset.kind = "name";
   input.value = name;
   input.maxLength = 120;
   input.spellcheck = false;

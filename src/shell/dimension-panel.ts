@@ -64,7 +64,7 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   const shown = scale ? formatFeetInchesFraction(Math.abs(geom.offsetIn) / scale, 1 / 2) : Math.abs(geom.offsetIn).toFixed(2);
   const offset = row(
     "Offset",
-    `<label class="pp-input has-unit"><input type="text" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${esc(shown)}" data-was="${esc(shown)}" aria-label="Offset from the points" /><span class="pp-unit">${scale ? "ft/in" : "in"}</span></label>`,
+    `<label class="pp-input has-unit"><input type="text" data-kind="length" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${esc(shown)}" data-was="${esc(shown)}" aria-label="Offset from the points" /><span class="pp-unit">${scale ? "ft/in" : "in"}</span></label>`,
   );
   const length = formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn);
   const unlink = geom.aLink || geom.bLink

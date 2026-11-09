@@ -100,8 +100,8 @@ export function openFindBox(input: FindBoxInput): HTMLElement {
       <button type="button" role="tab" class="sc-find-tab" data-find-tab="find">Find</button>
       <button type="button" role="tab" class="sc-find-tab" data-find-tab="replace">Replace</button>
     </div>
-    <label class="sc-find-field"><span>Find what</span><input type="text" class="p-input" data-find-what autocomplete="off" spellcheck="false" value="${escapeHtml(input.what)}" /></label>
-    <label class="sc-find-field" data-find-replace-only><span>Replace with</span><input type="text" class="p-input" data-find-with autocomplete="off" spellcheck="false" /></label>
+    <label class="sc-find-field"><span>Find what</span><input type="text" class="p-input" data-find-what data-kind="name" autocomplete="off" spellcheck="false" value="${escapeHtml(input.what)}" /></label>
+    <label class="sc-find-field" data-find-replace-only><span>Replace with</span><input type="text" class="p-input" data-find-with data-kind="name" autocomplete="off" spellcheck="false" /></label>
     <div class="sc-find-options">
       <label><input type="checkbox" data-find-case ${input.how.matchCase ? "checked" : ""} /> Match case</label>
       <label><input type="checkbox" data-find-whole ${input.how.whole ? "checked" : ""} /> Match entire cell contents</label>

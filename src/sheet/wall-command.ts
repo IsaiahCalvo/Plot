@@ -16,7 +16,7 @@ function esc(value: string): string {
 }
 
 function pill(label: string, attr: string, value: string, unit: string): string {
-  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(value)}" data-was="${esc(value)}" /><span class="arg-unit">${esc(unit)}</span></label>`;
+  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} data-kind="length" inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(value)}" data-was="${esc(value)}" /><span class="arg-unit">${esc(unit)}</span></label>`;
 }
 
 /** The args card for Wall and Opening, or null for every other tool. */
@@ -24,7 +24,7 @@ export function wallArgsCardHtml(tool: DeskTool, pending: number, scaled: boolea
   const scale = openSheetScale();
   if (tool === "wall") {
     const thickness = pill("Thickness", "data-wall-thickness", formatThickness(draftThicknessIn(scale), scale), unitWord(scale, true));
-    const span = `<span class="arg-run" data-command-fields ${pending > 0 ? "" : "hidden"}><label class="arg-pill"><span class="arg-label">Distance</span><input data-command-distance inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">${scaled ? "ft/in" : "in"}</span></label><label class="arg-pill"><span class="arg-label">Angle</span><input data-command-angle inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">°</span></label></span>`;
+    const span = `<span class="arg-run" data-command-fields ${pending > 0 ? "" : "hidden"}><label class="arg-pill"><span class="arg-label">Distance</span><input data-command-distance data-kind="point" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">${scaled ? "ft/in" : "in"}</span></label><label class="arg-pill"><span class="arg-label">Angle</span><input data-command-angle data-kind="degrees" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">°</span></label></span>`;
     return `<div class="command-card command-args">${span}${thickness}</div>`;
   }
   if (tool === "opening") {

@@ -107,7 +107,7 @@ export function openQuickSelect(): void {
       return;
     }
     if (NUMERIC.has(prop)) {
-      valueSlot.innerHTML = `<input data-qs="value" inputmode="decimal" placeholder="${prop === "length" ? "like 10'" : "like 0.02"}" aria-label="Value" />`;
+      valueSlot.innerHTML = `<input data-qs="value" data-kind="length" inputmode="decimal" placeholder="${prop === "length" ? "like 10'" : "like 0.02"}" aria-label="Value" />`;
       return;
     }
     const values = [...new Set(ofKind().map((t) => (prop === "layer" ? t.layer : prop === "color" ? t.color : t.block)).filter((v): v is string => !!v))].sort();

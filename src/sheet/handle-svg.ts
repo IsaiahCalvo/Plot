@@ -1,5 +1,5 @@
 import type { Box } from "../document/shapes.ts";
-import { KIT, kitFactor, kitFrame, padFactor } from "./handle-kit.ts";
+import { KIT, kitFactor, kitFrame, padBasePx, padFactor } from "./handle-kit.ts";
 import { clearBody, tileHits, type HitItem, type HitRect } from "./kit-tile.ts";
 import { handleSize, type Handle } from "./handles.ts";
 import { cursorForHandle } from "./handle-drag.ts";
@@ -49,11 +49,13 @@ export function kitSvg(input: KitPaint): string {
   // and the pin steps out when it cannot fit.
   const z = Math.max(input.zoom, 0.01);
   const scr = (handle: Handle) => ({ x: handle.xIn * 96 * z, y: handle.yIn * 96 * z });
-  const base = (coarse ? KIT.padCoarse : KIT.padFine) * padFactor(input.zoom);
+  // Survey's pad: the corner dot's for every box grabber, the rotate handle's own for it (handleHitPad.js).
+  const base = padBasePx(coarse, KIT.cornerR * 2) * padFactor(input.zoom);
+  const padOf = (handle: Handle): number => (handle.shape === "rotate" ? padBasePx(coarse, KIT.rotateR * 2) * padFactor(input.zoom) : base);
   // The pin stays out of the tiling: it is hidden and takes no presses until
   // the pointer rests on the rotate handle (pin-show.ts), and once shown it
   // paints last, on top, so it can sit on a corner as Visio's pin can.
-  const items: HitItem[] = input.handles.filter((handle) => handle.shape !== "pin").map((handle) => ({ id: handle.id, ...scr(handle), ...visibleSize(handle, k), pad: base }));
+  const items: HitItem[] = input.handles.filter((handle) => handle.shape !== "pin").map((handle) => ({ id: handle.id, ...scr(handle), ...visibleSize(handle, k), pad: padOf(handle) }));
   const pinPad = (coarse ? 28 : 16) * padFactor(input.zoom);
   const pinRects: HitRect[] = pin ? [{ id: pin.id, ...scr(pin), w: Math.max(pinPad, visibleSize(pin, k).visW), h: Math.max(pinPad, visibleSize(pin, k).visH) }] : [];
   const tiled = tileHits(items);

@@ -73,6 +73,7 @@ function fields(sheet: Sheet, item: SheetRevision, index: number, issues: readon
   const inputs = COLUMNS.map(({ column, label }) =>
     ppKit.row(label, ppKit.input({
       edit: "tb-rev",
+      kind: column === "date" ? "date" : column === "number" ? "code" : "name",
       value: item.row[column],
       label: `Revision ${number || index + 1} ${label === "#" ? "number" : label}`,
       data: `data-rev-slot="${index}" data-rev-col="${column}" data-sheet-id="${esc(sheet.id)}"`,

@@ -1,6 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
+import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { ArgsError, arg, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
@@ -56,7 +57,16 @@ function kindArg(args: Args): PathwayKind | undefined {
   return kind;
 }
 
-function patchArgs(document: PlotDocument, args: Args): PathwayPatch {
+/** --square, or --square 32 for a building turned 32 degrees on its plan; undefined when not asked. */
+function squareArg(args: Args): number | undefined {
+  const value = flag(args, "square");
+  if (value === undefined) return undefined;
+  const deg = Number(value);
+  if (value.trim() !== "" && value !== "true" && !Number.isFinite(deg)) throw new ArgsError(`--square takes the building's angle in degrees, like --square 32 (not "${value}")`);
+  return Number.isFinite(deg) && value.trim() !== "" ? deg : 0;
+}
+
+function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
   const patch: { -readonly [K in keyof PathwayPatch]: PathwayPatch[K] } = {};
   const kind = kindArg(args);
   if (kind) patch.kind = kind;
@@ -66,6 +76,8 @@ function patchArgs(document: PlotDocument, args: Args): PathwayPatch {
   const spacing = num(args, "spacing");
   if (spacing !== undefined) patch.spacingFt = spacing;
   if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
+  const square = squareArg(args);
+  if (square !== undefined && (patch.points ?? drawn)) patch.points = squaredRoute(patch.points ?? drawn!, square);
   // --devices none: the route carries no Device's cable (the Cable Schedule names no pathway for them).
   if (flag(args, "devices") !== undefined) patch.deviceIds = flag(args, "devices")!.trim().toLowerCase() === "none" ? [] : flags(args, "devices").map((tag) => findDeviceRef(document, tag).id);
   return patch;
@@ -82,8 +94,8 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway add",
-    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02]`,
-    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. Devices the route passes join it; --devices adds others.",
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02]`,
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. Devices the route passes join it; --devices adds others. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
@@ -97,13 +109,13 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--spacing 5] [--points "..."] [--devices C-1-01,...|none]`,
-    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), J-hook spacing, route or Devices.",
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--spacing 5] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
+    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), J-hook spacing, route or Devices. --square alone squares the route it has (see pathway add).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
-        const patch = patchArgs(doc, args);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --spacing, --points or --devices");
+        const patch = patchArgs(doc, args, pathway.points);
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --spacing, --points, --square or --devices");
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
       }),
   },

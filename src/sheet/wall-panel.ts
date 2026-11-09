@@ -22,7 +22,7 @@ import { formatSpan, formatThickness } from "./wall-units.ts";
  */
 
 function field(edit: string, value: string, label: string, unit: string, data = ""): string {
-  return ppKit.input({ edit: "wall", value, label, unit, data: `data-wall-edit="${edit}" ${data}` });
+  return ppKit.input({ edit: "wall", kind: edit === "door-number" || edit === "zone-name" || edit === "zone-number" ? "name" : "length", value, label, unit, data: `data-wall-edit="${edit}" ${data}` });
 }
 
 function flipButtons(wallId: string, opening: Opening): string {

@@ -6,6 +6,8 @@ import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows, legendSymbolRows } from "./front-data.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
@@ -47,6 +49,7 @@ export type PageRecipe =
   | "legend"
   | "drawingList"
   | "riser"
+  | "systemDiagram"
   | "wallLayout"
   | "enclosureSchedule"
   | "boardSchedule"
@@ -98,6 +101,7 @@ export function panelPageOf(doc: PlotDocument, sheet: Sheet): ReturnType<typeof 
 export function pageRecipe(doc: PlotDocument, sheet: Sheet): PageRecipe {
   if (isFrontSheet(sheet)) return sheet.kind as "cover" | "legend" | "drawingList";
   if (isRiserSheet(sheet)) return "riser";
+  if (isSystemDiagramSheet(sheet)) return "systemDiagram";
   if (isPatchingSheet(sheet)) return "patching";
   if (setScheduleKindOfSheet(sheet)) return "schedule";
   if (isDetailSheet(sheet)) {
@@ -155,6 +159,19 @@ function riserSources(doc: PlotDocument): PageSources {
     { label: "Backbones", words: plan.backbones.length ? plural(plan.backbones.length, "backbone") : "None yet", go: { kind: "pane", pane: "closets" } },
     { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
   ], "Double-click a closet to change it, or a cable run to select its Devices.");
+}
+
+function diagramSources(doc: PlotDocument): PageSources {
+  const model = diagramModel(doc as unknown as DiagramHost);
+  const ids = (nodes: readonly DiagramNode[]): string[] => nodes.flatMap((node) => [...node.deviceIds, ...ids(node.children)]);
+  const all = [...model.above, ...model.below, ...model.apart];
+  const devices = placedCount(doc, new Set(ids(all)));
+  const count = (nodes: readonly DiagramNode[]): number => nodes.reduce((sum, node) => sum + 1 + count(node.children), 0);
+  return made("systemDiagram", "Plot draws the system diagram from the Devices on the job.", [
+    { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
+    { label: "Groups", words: plural(count(all), "kind of Device") },
+    { label: "Network", words: model.byOthers ? "By others" : "On this job", go: { kind: "pane", pane: "closets" } },
+  ], "To move the symbols yourself, use Detach: the page becomes Shapes you can drag.");
 }
 
 function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "enclosureSchedule"): PageSources {
@@ -257,6 +274,8 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
       return frontSources(doc, recipe);
     case "riser":
       return riserSources(doc);
+    case "systemDiagram":
+      return diagramSources(doc);
     case "wallLayout":
     case "enclosureSchedule":
       return wallSources(doc, sheet, recipe);

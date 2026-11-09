@@ -56,10 +56,10 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
         <p class="dialog-sub">Copy this Sheet onto a new one. Tags on the copy use the new floor.</p>
         <form id="duplicate-sheet-form" class="dup-form" novalidate>
           <label class="p-row floor-field"><span class="p-label">Floor</span>
-            <input class="p-input" data-duplicate-floor type="text" spellcheck="false" autocomplete="off" value="${escapeAttr(prompt.buildingFloor)}" ${prompt.error ? `aria-invalid="true"` : ""} />
+            <input class="p-input" data-duplicate-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" value="${escapeAttr(prompt.buildingFloor)}" ${prompt.error ? `aria-invalid="true"` : ""} />
           </label>
           <label class="p-row dup-title"><span class="p-label">Title</span>
-            <input class="p-input" data-duplicate-title type="text" value="${escapeAttr(prompt.title ?? "")}" placeholder="Drawing title on the copy" />
+            <input class="p-input" data-duplicate-title data-kind="name" type="text" value="${escapeAttr(prompt.title ?? "")}" placeholder="Drawing title on the copy" />
           </label>
           <fieldset class="dup-carry">
             <legend class="p-label">Copy onto the new Sheet</legend>

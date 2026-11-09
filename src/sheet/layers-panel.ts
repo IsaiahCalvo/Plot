@@ -111,6 +111,7 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
   if (!name || !layerId) return;
   const field = document.createElement("input");
   field.className = "layer-name-edit";
+  field.dataset.kind = "name";
   field.value = name.textContent ?? "";
   field.setAttribute("aria-label", "Layer name");
   field.dataset.layerRename = layerId;

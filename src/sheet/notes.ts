@@ -57,7 +57,7 @@ export function renderNotesListHtml(input: {
       return `
         <div class="nl-row ${picked ? "is-picked" : ""}" data-note-row="${escapeAttr(note.id)}">
           <span class="nl-num num">${note.number}</span>
-          ${noteFieldHtml(input.refs, note.text, `<textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>`)}
+          ${noteFieldHtml(input.refs, note.text, `<textarea class="nl-text" data-kind="text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>`)}
           <span class="nl-count num" ${markers ? `title="${markers} marker${markers === 1 ? "" : "s"} point here"` : `aria-hidden="true"`}>${markers || ""}</span>
         </div>${notePrintsHtml(input.refs, note.text, input.sheet)}`;
     })
@@ -176,10 +176,10 @@ export function renderNotesFrameHtml(input: {
       return `
         <li class="notes-item ${selected ? "is-selected" : ""}" data-note-id="${escapeAttr(note.id)}">
           <span class="notes-index">
-            <input class="notes-number" data-note-number type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
+            <input class="notes-number" data-note-number data-kind="whole" type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
             <span aria-hidden="true">.</span>
           </span>
-          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-note-text rows="1" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
+          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-kind="text" data-note-text rows="1" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
         </li>`;
     })
     .join("");
@@ -245,6 +245,11 @@ export function paperInchesFromClient(paper: HTMLElement, sheet: Sheet, clientX:
     xIn: ((clientX - rect.left) / width) * sheet.template.paper.widthIn,
     yIn: ((clientY - rect.top) / height) * sheet.template.paper.heightIn,
   };
+}
+
+/** Screen px to a paper inch, as the paper stands on the desk now. */
+export function paperPxPerIn(paper: HTMLElement, sheet: Sheet): number {
+  return (paper.getBoundingClientRect().width || 1) / sheet.template.paper.widthIn;
 }
 
 export function syncMarkerNumbers(root: HTMLElement, sheet: Sheet): void {

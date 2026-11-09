@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
-import { FADED_DISPLAY, type UnderlayDisplay } from "./underlay-display.ts";
+import { FADED_DISPLAY, underlayLevelsOf, type UnderlayDisplay } from "./underlay-display.ts";
 
 /**
  * A PDF Underlay printed as vector artwork. pdf-lib (MIT) copies the placed
@@ -28,6 +28,7 @@ export type PdfUnderlayUse = {
 export const UNDERLAY_FORM_NAME = "UL1";
 const SAT_GS = "ULsat";
 const SCREEN_GS = "ULscr";
+const BURN_GS = "ULburn";
 const RESET_GS = "ULreset";
 
 /**
@@ -35,7 +36,19 @@ const RESET_GS = "ULreset";
  * `S = 1 - 0.55 * (1 - gray)` that is the screen's Underlay tone exactly:
  * black lands on #7B8290 at 55% over the paper, white stays white.
  */
-const UNDERLAY_SCREEN_RGB = [0x7b, 0x82, 0x90].map((value) => 1 - 0.55 * (1 - value / 255));
+export const UNDERLAY_SCREEN_RGB: readonly number[] = [0x7b, 0x82, 0x90].map((value) => 1 - 0.55 * (1 - value / 255));
+
+/**
+ * The levels stretch as one more blend fill, between the two: Color Burn with
+ * gray `1 - levels` maps a channel c to `max(0, (c - levels) / (1 - levels))`,
+ * so the plan's own line tone lands on black and white stays white
+ * (underlay-display.ts `stretchLuma`). It runs on the gray the Saturation fill
+ * left, which is each pixel's lightness, as on the desk.
+ */
+export function underlayBurnGray(display: UnderlayDisplay): number | null {
+  const levels = underlayLevelsOf(display);
+  return levels > 0 ? 1 - levels : null;
+}
 
 function numberAt(values: readonly number[] | undefined, index: number, fallback: number): number {
   const value = values?.[index];
@@ -133,8 +146,9 @@ export function underlayFormMatrix(source: PdfUnderlaySource, place: RectIn): nu
 
 /**
  * Draws the placed page clipped to the Viewport, then tones it: a Saturation
- * blend with gray drops color (the screen's matrix works on darkness only)
- * and a Screen blend lifts black to Underlay Gray. Both only touch the page
+ * blend with gray drops color (the screen's matrix works on darkness only),
+ * a Color Burn stretches the levels when the plan has any, and a Screen blend
+ * lifts black to Underlay Gray. Both only touch the page
  * box inside the Viewport, where the paper under the plan is white.
  */
 export function drawPdfUnderlay(
@@ -148,6 +162,7 @@ export function drawPdfUnderlay(
   // point across the sheet at the three decimals the rest of the page uses.
   const matrix = underlayFormMatrix(source, place).map((value) => fine(value)).join(" ");
   const [r, g, b] = UNDERLAY_SCREEN_RGB.map((value) => n(value));
+  const burn = underlayBurnGray(display);
   page.raw(
     [
       "q",
@@ -168,6 +183,7 @@ export function drawPdfUnderlay(
             `${rePt(place)} W n`,
             `/${SAT_GS} gs 0.5 0.5 0.5 rg`,
             `${rePt(place)} f`,
+            ...(burn === null ? [] : [`/${BURN_GS} gs ${n(burn)} g`, `${rePt(place)} f`]),
             `/${SCREEN_GS} gs ${r} ${g} ${b} rg`,
             `${rePt(place)} f`,
             "Q",
@@ -323,6 +339,7 @@ export async function attachPdfUnderlays(
     );
     states.set(PDFName.of(SAT_GS), out.context.obj({ Type: "ExtGState", BM: "Saturation" }));
     states.set(PDFName.of(SCREEN_GS), out.context.obj({ Type: "ExtGState", BM: "Screen" }));
+    states.set(PDFName.of(BURN_GS), out.context.obj({ Type: "ExtGState", BM: "ColorBurn" }));
     resources.set(PDFName.of("ExtGState"), states);
   }
   return out.save({ useObjectStreams: false });

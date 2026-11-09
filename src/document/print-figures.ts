@@ -1,6 +1,7 @@
 import { figureSvg } from "../sheet/figures.ts";
 import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { n, PT_PER_IN, ARCH_D_HEIGHT_IN, rgb } from "./pdf-write.ts";
+import type { FigureLook } from "./figure-look.ts";
 import { parseSvgPath, type FigPoint, type FigSegment } from "./print-svg-path.ts";
 
 /**
@@ -135,17 +136,28 @@ function inBlack(hex: string, fill = false): string {
   return fill && lum >= 0.15 ? "#b3b3b3" : "#000000";
 }
 
-/**
- * How a Device's status prints it (device-status.ts): screened (halftone, the
- * CAD look for existing work) and dashed (demolition, an old spot).
- */
-export type FigureLook = { readonly screen?: boolean; readonly dashed?: boolean };
+export type { FigureLook } from "./figure-look.ts";
 
 /** A color washed toward white, as a plotter screens existing work. */
 export function screened(hex: string): string {
   const { r, g, b } = rgb(hex);
   const wash = (v: number) => Math.round((v + (1 - v) * 0.6) * 255).toString(16).padStart(2, "0");
   return `#${wash(r)}${wash(g)}${wash(b)}`;
+}
+
+/**
+ * A symbol's color screened for existing work: its gray, washed toward white.
+ * Color then means this contract's work and gray means what is already there,
+ * as a halftoned xref reads in CAD (Watchung: 447 existing speakers beside 40
+ * new ones drew alike while both kept their color).
+ */
+export function screenedGray(hex: string): string {
+  const { r, g, b } = rgb(hex);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // A pale fill keeps some tone, so a screened yellow horn does not vanish into the paper.
+  const v = Math.min(lum, 0.72);
+  const wash = Math.round((v + (1 - v) * 0.45) * 255).toString(16).padStart(2, "0");
+  return `#${wash}${wash}${wash}`;
 }
 
 export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0, style: SymbolStyle = "edc", look: FigureLook = {}): string {
@@ -163,7 +175,8 @@ export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, w
   }
   ops.push(`${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`);
   if (look.dashed) ops.push("[1.6 1.2] 0 d");
-  const paint = (hex: string) => (look.screen ? screened(hex) : hex);
+  // White stays white: a symbol's paper fill is not ink.
+  const paint = (hex: string) => (look.screen && !/^#f{3}(f{3})?$/i.test(hex) ? screenedGray(hex) : hex);
   for (const element of figureElements(figure, style, turnDeg)) {
     const { fill, stroke, width, cap, join } = element.paint;
     if (!fill && !stroke) {

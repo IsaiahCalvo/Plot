@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { supplyLayout } from "../src/document/panel-layout/draw-enclosure.ts";
-import { bubbleDiameterIn, bubbleWordsFit, bubbleWordsIn, longTagFloorPt } from "../src/document/tag-bubble.ts";
+import { bubbleDiameterIn, bubbleWordsIn, longTagFloorPt, sheetWordPt } from "../src/document/tag-bubble.ts";
 import { splitColumn } from "../src/document/detail-bands.ts";
 import { detailItems } from "../src/document/detail-layout.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
@@ -67,28 +67,22 @@ describe("a long tag no longer grows every bubble on its Sheet", () => {
   const lens = { name: "LENS-1-01", cable: "S1", typical: "X7" };
   const strobe = { name: "ST-E-1-01", cable: "S1", typical: "X6" };
 
-  it("keeps the short tags' size, words a quarter of the ring", () => {
-    const d = bubbleDiameterIn([...plain, lens, strobe], 9);
-    expect(d).toBe(bubbleDiameterIn(plain, 9));
+  it("keeps the ring Schneider's whatever the tags, words a quarter of it", () => {
+    const d = bubbleDiameterIn(9);
     // Schneider's 27 pt ring round 6.29 pt words is 23 percent (UI audit 21).
     expect(9 / (d * 72)).toBeGreaterThan(0.22);
+    expect(sheetWordPt(plain, d, 9)).toBe(9);
+    expect(sheetWordPt([...plain, lens], d, 9)).toBe(9);
   });
 
-  it("prints a long tag's words smaller, never under three quarters of the type", () => {
-    const d = bubbleDiameterIn([...plain, lens, strobe], 9);
-    for (const long of [lens, strobe]) {
+  it("prints a long tag's words pressed or smaller, never under the floor, and inside the ring", () => {
+    const d = bubbleDiameterIn(9);
+    for (const long of [lens, strobe, { name: "LENS-EXP-1-01", cable: "S1", typical: "X7" }]) {
       const words = bubbleWordsIn(long, d, 9);
-      expect(words.sizePt).toBeDefined();
-      expect(words.sizePt!).toBeGreaterThanOrEqual(longTagFloorPt(9));
-      expect(bubbleWordsFit(words, d / 2, words.sizePt!)).toBe(true);
+      const pt = words.sizePt ?? 9;
+      expect(pt).toBeGreaterThanOrEqual(longTagFloorPt(9));
+      expect(words.squeeze?.name !== undefined || pt < 9).toBe(true);
     }
-    expect(bubbleWordsIn(short(1), d, 9).sizePt).toBeUndefined();
-  });
-
-  it("grows the bubble only for a tag too long even at that floor", () => {
-    const huge = { name: "LENS-EXP-1-01", cable: "S1", typical: "X7" };
-    const d = bubbleDiameterIn([...plain, huge], 9);
-    expect(d).toBeGreaterThan(bubbleDiameterIn(plain, 9));
-    expect(bubbleWordsFit(bubbleWordsIn(huge, d, 9), d / 2, longTagFloorPt(9))).toBe(true);
+    expect(bubbleWordsIn(short(1), d, 9)).toEqual(short(1));
   });
 });

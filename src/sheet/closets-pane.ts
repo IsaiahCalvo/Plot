@@ -27,7 +27,7 @@ import { floorsHtml, selectionHtml, sheetsHtml, systemsHtml } from "./closets-pa
 export const CARET = `<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>`;
 
 export function input(key: string, value: string, label: string, attrs: string, edit: boolean, type = "text"): string {
-  return `<label class="pp-input"><input type="${type}" ${type === "number" ? `min="1" max="200" step="1" inputmode="numeric"` : ""} ${attrs} data-cl-key="${esc(key)}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${edit ? "" : "readonly"} /></label>`;
+  return `<label class="pp-input"><input type="text" ${type === "number" ? `data-kind="whole" data-min="1" data-max="200" data-step="1" inputmode="numeric"` : `data-kind="name"`} ${attrs} data-cl-key="${esc(key)}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${edit ? "" : "readonly"} /></label>`;
 }
 
 export function closetOptions(closets: readonly Closet[], selected: string | null, first?: string): string {

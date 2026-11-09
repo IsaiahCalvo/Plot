@@ -465,7 +465,7 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-schedule-paste-cancel]" aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">Copy the rows in Excel, with the Tag column, and paste them here. Rows update by Tag.</p>
-        <textarea class="p-input p-textarea" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
+        <textarea class="p-input p-textarea" data-kind="text" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
         ${error ? `<p class="field-error">${escapeAttr(plainLoadWords(error))}</p>` : ""}
         <div class="dialog-actions">
           <button type="button" class="secondary" data-schedule-paste-cancel>Cancel</button>
