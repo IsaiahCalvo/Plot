@@ -3746,6 +3746,12 @@ button.sc-sync:hover > span {
   padding: var(--sp-05) 0;
 }
 /* The picker is the button itself: the file input covers it (never a 1 px hidden input). */
+.fp-cover-picture {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+}
+
 .fp-attach-file {
   position: relative;
   overflow: hidden;

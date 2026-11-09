@@ -29,6 +29,7 @@ export const ARCH_D_PAPER: PaperSize = {
 export const EDC_COMPANY: CompanyChrome = {
   name: "Eastern DataComm",
   address: "44 Commerce Way, Hackensack, NJ 07601",
+  // The number on every EDC sheet Isaiah issues ("P: 888-902-4091", ClickUp originals, 2026-11-09).
   phone: "888-902-4091",
   site: "easterndatacomm.com",
   legalLine:
