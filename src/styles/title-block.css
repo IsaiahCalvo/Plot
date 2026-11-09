@@ -323,11 +323,10 @@
   text-align: left;
 }
 
-/* One line a row: a long cell shrinks (revision-cell-fit.ts), then is cut, and never runs over the row below. */
+/* One line a row: a long cell shrinks to fit (revision-cell-fit.ts) and never wraps over the row below.
+   Nothing in the strip clips (item 34), so the shrink does all the work on the desk. */
 .tb-rev td {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .tb-rev th:last-child,
