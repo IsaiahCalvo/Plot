@@ -192,6 +192,22 @@ function splitMaker(maker: string, part: string, makers: readonly string[]): [st
  * license (ClickUp rebuild S26-7; the license in bom-licenses.ts).
  */
 const DESK_IPAD = { maker: "Apple", part: "ACCX-TBL-3", description: "Apple 11-inch iPad, 128GB (intercom desk station)" };
+/**
+ * The iPads Verkada sells for the desk station, by the Model typed on the DS Device. St Leo's calculator buys the
+ * ACCX-TBL-2 ("Apple 10.9" 64GB"), and the BOM printed the ACCX-TBL-3 over it (Nov 9 audit).
+ */
+const DESK_IPADS: Readonly<Record<string, string>> = {
+  "ACCX-TBL-2": "Apple 10.9-inch iPad, 64GB (intercom desk station)",
+  "ACCX-TBL-3": DESK_IPAD.description,
+};
+/** The desk station a typed Model buys: a known iPad with its words, any other model as typed. */
+function deskIpad(model: string): { maker: string; part: string; description: string } {
+  const typed = model.trim();
+  if (!typed) return DESK_IPAD;
+  const known = DESK_IPADS[typed.toUpperCase()];
+  if (known) return { maker: DESK_IPAD.maker, part: typed.toUpperCase(), description: known };
+  return { maker: /^ACCX-TBL/i.test(typed) || /ipad/i.test(typed) ? DESK_IPAD.maker : "", part: typed, description: "Intercom desk station" };
+}
 const DESK_STAND = { maker: "Apple", part: "ACCX-TBL-STD-1", description: "Apple iPad Stand" };
 const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation";
 
@@ -288,7 +304,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the H Sheets"}` : `${bucket.category}, no Typical yet`;
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
-        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${DESK_IPAD.description}`, DESK_IPAD.maker, DESK_IPAD.part, String(bucket.devices.length), floorsText(bucket.devices)] };
+        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices)] };
       }
       const [maker, part] = splitMaker(first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
