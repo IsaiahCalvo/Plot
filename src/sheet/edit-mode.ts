@@ -35,7 +35,7 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
 /** What each mode means, in one short line after its name. */
 const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
   // Zoom and pan stay after Done (Isaiah, 2026-10-20); the printed scale does not change.
-  viewport: "Zoom and pan stay when you leave. The printed scale stays the same.",
+  viewport: "Zoom and pan here are for working. The Sheet shows what prints.",
   // Read from title-block-expand.ts, which changes it while the big copy is up.
   titleBlock: titleBlockLine(false),
 };

@@ -2842,6 +2842,8 @@ function withViewportViews(document: PlotDocument): PlotDocument {
   return applyAction({ document, action: { type: "setViewportViews", views: mainViewportViews() } });
 }
 
+/** Whether this page load has taken a job's saved Viewport views yet. */
+let viewsSeeded = false;
 let viewSaveTimer: number | undefined;
 
 /**
@@ -6297,6 +6299,10 @@ async function createAndSave(): Promise<void> {
   createExtras.jobNumber = readField("job-number");
   state.jobError = "";
   state.nameError = "";
+  // A name alone is enough: the job folder takes the Project's name (first-job walk, 2026-11-09).
+  if (state.jobFolder.trim() === "" && state.projectName.trim() !== "") {
+    state.jobFolder = state.projectName.trim();
+  }
   // An empty field says what to type, not that something "is required".
   if (state.jobFolder.trim() === "") {
     state.jobError = "Type the job folder's name, for example Woodland Park Library.";
@@ -6497,7 +6503,9 @@ async function openJob(relativePath: string): Promise<void> {
     liveDue = !state.document.notesLive;
     if (liveDue) state.document = { ...state.document, notesLive: true };
     history.reset(state.document);
-    if (opened.path !== state.openPath) {
+    // A reload opens the same path again with no views in memory: seed then too.
+    if (opened.path !== state.openPath || !viewsSeeded) {
+      viewsSeeded = true;
       forgetJobViews();
       seedViewportViews(opened.document.viewportViews);
     }
