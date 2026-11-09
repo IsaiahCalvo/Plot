@@ -85,7 +85,8 @@ describe("a dragged riser label keeps its branch glued (Visio and draw.io connec
 describe("a closet box moves among the closets on its floor (Visio: drag a list member to reorder it)", { timeout: 60_000 }, () => {
   const boxX = (doc: PlotDocument, id: string): number => {
     const box = items(doc).find((item) => item.kind === "box" && item.trace?.kind === "closet" && item.trace.id === id);
-    return box && box.kind === "box" ? box.x : Number.NaN;
+    // Its place along the floor: the closets stand in rows when that fills the Sheet (riser-pages.ts fillPlan), so a row down counts before a step right.
+    return box && box.kind === "box" ? Math.round(box.y) * 1000 + box.x : Number.NaN;
   };
 
   it("swaps the MDF and IDF 1 on C01, keeps it through a reload, and lists it as a change", () => {
