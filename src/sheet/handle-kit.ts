@@ -293,3 +293,22 @@ export function turnBy(input: { center: Point; from: number; point: Point; snap?
   raw = ((((raw + 180) % 360) + 360) % 360) - 180;
   return input.snap === true ? Math.round(raw / 15) * 15 : raw;
 }
+
+/** Degrees from a right angle within which a free turn settles on it (Survey `ROTATE_MAGNET_DEG`, from Drawboard). */
+export const TURN_MAGNET_DEG = 4;
+
+/**
+ * Survey's turn rule (snapGuides.js `snapRotationDegrees`, measured on
+ * Drawboard), for a turn of `delta` degrees on a thing that stood at
+ * `startDeg`: with no key it lands on whole degrees and settles on 0, 90, 180
+ * or 270 when within 4 degrees of one; Shift takes Plot's 15 degree steps of
+ * the turn (spec 5.5); `free` (Alt, or snapping off) follows the pointer.
+ * Without it a turned box could not be brought back square by hand.
+ */
+export function snapTurn(delta: number, startDeg: number, how: { shift?: boolean; free?: boolean }): number {
+  if (how.shift) return Math.round(delta / 15) * 15;
+  if (how.free) return delta;
+  const now = startDeg + delta;
+  const right = Math.round(now / 90) * 90;
+  return (Math.abs(now - right) <= TURN_MAGNET_DEG ? right : Math.round(now)) - startDeg;
+}

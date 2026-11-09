@@ -120,6 +120,7 @@ export function bindSheetViews(input: {
       grabX = origin.xIn - xIn;
       grabY = origin.yIn - yIn;
       frame.setPointerCapture(event.pointerId);
+      window.addEventListener("keydown", onKey, true);
       event.preventDefault();
       event.stopPropagation();
     });
@@ -169,15 +170,36 @@ export function bindSheetViews(input: {
       frame.style.left = `${xIn * PX_PER_IN}px`;
       frame.style.top = `${yIn * PX_PER_IN}px`;
     });
+    // Esc, or a drag the browser takes away, puts the View back where it was
+    // (interaction-rules section 7). A cancelled drag used to be written.
+    const putBack = (): void => {
+      moving = false;
+      xIn = view.xIn;
+      yIn = view.yIn;
+      frame.style.left = `${xIn * PX_PER_IN}px`;
+      frame.style.top = `${yIn * PX_PER_IN}px`;
+      window.removeEventListener("keydown", onKey, true);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || !moving) return;
+      event.preventDefault();
+      event.stopPropagation();
+      putBack();
+    };
     const finish = (event: PointerEvent): void => {
+      if (frame.hasPointerCapture(event.pointerId)) {
+        frame.releasePointerCapture(event.pointerId);
+      }
       if (!moving) {
         return;
       }
       moving = false;
-      if (frame.hasPointerCapture(event.pointerId)) {
-        frame.releasePointerCapture(event.pointerId);
-      }
+      window.removeEventListener("keydown", onKey, true);
       if (!moved) {
+        return;
+      }
+      if (event.type === "pointercancel") {
+        putBack();
         return;
       }
       input.onMove(viewId, xIn, yIn);

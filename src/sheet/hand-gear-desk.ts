@@ -1,5 +1,5 @@
 import { viewportBoxInches } from "../document/sheet.ts";
-import { boxPart, boxRects, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
+import { boxPart, boxRects, dragStepIn, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
 import { movedLayout } from "../document/hand-gear-actions.ts";
 import { handSheetItem } from "../document/hand-gear-draw.ts";
 import { settle, type Landing } from "../document/hand-gear-snap.ts";
@@ -21,7 +21,7 @@ import { handCopyAt, type HandCopy } from "./hand-gear-copy.ts";
  * rack row up or down. Bound once, on the window, so every repaint keeps it.
  */
 
-const SLOP_PX = 3;
+const SLOP_PX = 4;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 type Sheetish = NonNullable<ReturnType<typeof handSheetOf>>;
@@ -35,10 +35,17 @@ export function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number): 
 }
 
 /** Where a part lands with its top-left at a Viewport point, and the words to say if it did not land there. */
-export function landingAt(sheet: Sheetish, part: HandPart, vx: number, vy: number, ignore?: string): { real: { x: number; y: number }; at: Landing } {
+export function landingAt(sheet: Sheetish, part: HandPart, vx: number, vy: number, ignore?: string, step?: number): { real: { x: number; y: number }; at: Landing } {
   const area = handArea(sheet.handLayout, viewportBoxInches(sheet));
   const real = { x: (vx - area.x) / area.s, y: (vy - area.y) / area.s };
-  return { real, at: settle(sheet.handLayout, part, viewportBoxInches(sheet), real.x, real.y, ignore) };
+  return { real, at: settle(sheet.handLayout, part, viewportBoxInches(sheet), real.x, real.y, ignore, undefined, step) };
+}
+
+/** The step for a drag on this layout as it shows now. */
+export function dragStepFor(svg: SVGSVGElement, sheet: Sheetish): number {
+  const perPx = inchesPerPixel(svg);
+  const s = handArea(sheet.handLayout, viewportBoxInches(sheet)).s;
+  return dragStepIn(GRID_IN[sheet.handLayout.kind], perPx > 0 ? s / perPx : 0);
 }
 
 /** The landing as a rect in Viewport inches, for the preview. */
@@ -132,6 +139,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement,
   let seen: { vx: number; vy: number } | null = null;
   let copied: HandCopy | null = null;
   const scale = handArea(sheet.handLayout, viewportBoxInches(sheet)).s;
+  const step = dragStepFor(svg, sheet);
   // Ctrl/Cmd pressed or let go mid-drag swaps copy and move at once (draw.io's key handler).
   const keys = watchCopyKey(Boolean(how.copy), () => {
     shown = null;
@@ -152,8 +160,8 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement,
       markDragging(svg, copied.ids);
       return;
     }
-    last = landingAt(sheet, part, vx, vy, box.id);
-    const moved = movedLayout(sheet.handLayout, viewportBoxInches(sheet), box, last.real.x, last.real.y);
+    last = landingAt(sheet, part, vx, vy, box.id, step);
+    const moved = movedLayout(sheet.handLayout, viewportBoxInches(sheet), box, last.real.x, last.real.y, undefined, step);
     const key = JSON.stringify(moved.layout.boxes.find((b) => b.id === box.id));
     if (key === shown) return;
     shown = key;
@@ -216,7 +224,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement,
     // Moved, it stays picked for the arrows and Delete, but its card stays shut: it came up
     // over the boxes beside it after every drag (riser walk, 2026-10-21). A click opens it.
     setHandPick({ sheetId: sheet.id, boxId: box.id }, false);
-    const ok = runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: last.real.x, yIn: last.real.y }], "Move a box", landedWords(sheet, box.tag || part.label, last.at));
+    const ok = runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: last.real.x, yIn: last.real.y, step }], "Move a box", landedWords(sheet, box.tag || part.label, last.at));
     if (!ok) putBack();
   };
   cancelDrag = putBack;

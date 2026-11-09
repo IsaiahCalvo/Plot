@@ -9,6 +9,7 @@ import {
   resizeAbout,
   resizeAnchorFor,
   snapPin,
+  snapTurn,
   turnBy,
 } from "../src/sheet/handle-kit.ts";
 import { clearPins, holdPinAt, pinFor, pinKey, resetPin, setPin } from "../src/sheet/pin-state.ts";
@@ -113,5 +114,23 @@ describe("the turn", () => {
     expect(turnBy({ center, from: 0, point: { xIn: 0, yIn: 1 } })).toBeCloseTo(90, 9);
     expect(turnBy({ center, from: 0, point: { xIn: 1, yIn: 0.3 }, snap: true })).toBe(15);
     expect(turnBy({ center, from: 90, point: { xIn: -1, yIn: -0.01 } })).toBeCloseTo(90.57, 1);
+  });
+});
+
+describe("a turn by hand follows Survey's rule", () => {
+  it("lands on whole degrees", () => {
+    expect(snapTurn(30.6, 0, {})).toBe(31);
+    expect(snapTurn(10.4, 20, {})).toBe(10);
+  });
+  it("settles on a right angle within 4 degrees, counted from where the thing stood", () => {
+    expect(snapTurn(87, 0, {})).toBe(90);
+    expect(snapTurn(92.5, 0, {})).toBe(90);
+    expect(snapTurn(95, 0, {})).toBe(95);
+    // A box that stood at 37 comes back square 3 degrees early.
+    expect(snapTurn(-34.2, 37, {})).toBe(-37);
+  });
+  it("Shift steps the turn by 15 and Alt follows the pointer", () => {
+    expect(snapTurn(52, 0, { shift: true })).toBe(45);
+    expect(snapTurn(87.3, 0, { free: true })).toBe(87.3);
   });
 });

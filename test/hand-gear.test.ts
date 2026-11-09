@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../src/document/sheet.ts";
-import { boxRects, findBox, type HandLayout } from "../src/document/hand-gear.ts";
+import { boxRects, dragStepIn, findBox, type HandLayout } from "../src/document/hand-gear.ts";
 import { handTables } from "../src/document/hand-gear-tables.ts";
 import { settle } from "../src/document/hand-gear-snap.ts";
 import { findPart, partOf, stencilParts } from "../src/document/hand-parts.ts";
@@ -111,4 +111,18 @@ describe("Hand wall layouts", () => {
     expect(text).toContain("%PDF");
     expect(pdf.length).toBeGreaterThan(5000);
   }, 60_000);
+});
+
+describe("the grid step a drag snaps to follows the zoom (Visio's variable grid)", () => {
+  it("keeps the 2 in grid when a step is 8 px or less on screen", () => {
+    expect(dragStepIn(2, 4)).toBe(2);
+  });
+  it("halves the step while one step is more than 8 px on screen", () => {
+    expect(dragStepIn(2, 5.5)).toBe(1);
+    expect(dragStepIn(2, 13.5)).toBe(0.5);
+  });
+  it("stops at an eighth of the grid, so a box still lands on a round number", () => {
+    expect(dragStepIn(2, 400)).toBe(0.25);
+    expect(dragStepIn(0.5, 400)).toBe(0.0625);
+  });
 });
