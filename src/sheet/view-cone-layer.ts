@@ -5,6 +5,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
 import { doriAlphas } from "../document/view-cone.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
+import { coneColors } from "../document/view-cone-colors.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 
@@ -45,15 +46,20 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
     if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
-    const d = cone.polygons.map((ring) => ringPath(ring, px)).join("");
+    // By model, and by head on a multi-lens camera, as System Surveyor's surveys color them (view-cone-colors.ts).
+    const colors = coneColors(document, device, cone.polygons.length);
+    const oneColor = colors.every((item) => item === colors[0]);
     const chosen = picked.has(device.id) && picked.size === 1;
     // With the DORI bands on, every zone reads at its purpose's own tone (view-cone.ts DORI_TONE), the Legend's key.
     const tones = cone.bands && cone.purpose ? doriAlphas(cone.purpose, cone.bands.map((band) => band.purpose)) : null;
-    const own = tones && !chosen ? ` style="fill-opacity:${tones.cone}"` : "";
-    fans.push(`<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}"${own} d="${d}" />`);
+    const tone = tones && !chosen ? `;fill-opacity:${tones.cone}` : "";
+    const fan = (colorOf: string, d: string): string => `<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}" style="--cone:${esc(colorOf)}${tone}" d="${d}" />`;
+    // One color: one path, so overlapping heads fill once. Head colors: a path a head.
+    if (oneColor) fans.push(fan(colors[0]!, cone.polygons.map((ring) => ringPath(ring, px)).join("")));
+    else cone.polygons.forEach((ring, head) => fans.push(fan(colors[head]!, ringPath(ring, px))));
     // DORI bands (IEC 62676-4), farthest first so each nearer, stricter band lies on top and reads a step darker.
     [...(cone.bands ?? [])].reverse().forEach((band, index) => {
-      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
+      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="--cone:${esc(oneColor ? colors[0]! : color)};fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
     });
     const free = !isLayerLocked(sheet.layerStates, LAYER_VIEW_CONES) && !isLayerLocked(sheet.layerStates, device.layerId);
     if (chosen && free) {
