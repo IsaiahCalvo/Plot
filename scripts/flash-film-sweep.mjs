@@ -7,6 +7,8 @@
 //   node scripts/flash-film-sweep.mjs http://localhost:8811/ <out dir> [A1,B1,...] [pane]
 // The fourth word opens a left pane first (schedules, typicals, ...), so its
 // rows are pressed too. Frames are kept only for presses that flashed.
+// PREP=device goes into the Viewport and picks a Device first (the right panel
+// of a picked thing); PREP=schedule opens the Camera Schedule's dock first.
 import { chromium } from "playwright";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -28,15 +30,44 @@ for (const sheet of sheetList.split(",")) {
   await page.evaluate((s) => document.querySelector(`[data-sheet-tab="${s}"]`)?.click(), sheet);
   await page.waitForTimeout(1500);
   if (pane) { await page.evaluate((p) => document.querySelector(`[data-left-panel="${p}"]`)?.click(), pane); await page.waitForTimeout(900); }
+  // PREP=device: into the Viewport and a Device picked. Run again before a press when the pick is gone.
+  const pickDevice = async () => {
+    if (await page.evaluate(() => document.querySelectorAll(".device-mark.is-selected").length)) return;
+    await page.keyboard.press("Escape").catch(() => {});
+    if ((await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.focus)) !== "viewport") {
+      const vp = await page.locator("[data-viewport]").first().boundingBox();
+      await page.mouse.dblclick(vp.x + vp.width * 0.08, vp.y + vp.height * 0.9);
+      await page.waitForTimeout(700);
+    }
+    const at = await page.evaluate(() => {
+      const v = document.querySelector("[data-viewport]").getBoundingClientRect();
+      const r = [...document.querySelectorAll(".device-mark")].map((n) => n.getBoundingClientRect()).filter((b) => b.x > v.x + 100 && b.y > v.y + 100 && b.right < v.right - 100 && b.bottom < v.bottom - 100)[3];
+      return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+    });
+    if (at) await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(700);
+  };
+  if (process.env.PREP === "device") {
+    await pickDevice();
+    console.log(sheet, "prep: picked", await page.evaluate(() => document.querySelectorAll(".device-mark.is-selected").length));
+  }
+  if (process.env.PREP === "schedule") {
+    await page.evaluate(() => document.querySelector('[data-left-panel="schedules"]')?.click());
+    await page.waitForTimeout(800);
+    await page.evaluate(() => document.querySelector('[data-open-schedule="camera"]')?.click());
+    await page.waitForTimeout(1500);
+    console.log(sheet, "prep: grid", await page.evaluate(() => Boolean(document.querySelector("[data-schedule-grid]"))));
+  }
   const cdp = await ctx.newCDPSession(page);
   let frames = [];
   let live = false;
   cdp.on("Page.screencastFrame", async (f) => { if (live) frames.push(f.data); await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); });
-  const tag = () => page.evaluate(() => {
+  // REGION=right-rail keeps the presses to one region of the app.
+  const tag = () => page.evaluate((region) => {
     const out = [];
     const seen = new Map();
     for (const el of document.querySelectorAll("button, select, input[type=checkbox], [role=tab], [role=menuitem], summary")) {
-      if (el.closest('[data-region="desk"]') || el.hasAttribute("data-sheet-tab") || el.disabled || !el.getClientRects().length) continue;
+      if (el.closest('[data-region="desk"]') || (region && (!el.closest(`[data-region="${region}"]`) || el.matches("[data-pp-fold], summary"))) || el.hasAttribute("data-sheet-tab") || el.disabled || !el.getClientRects().length) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       const label = (el.getAttribute("aria-label") || el.title || el.getAttribute("data-tip") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 50);
@@ -47,10 +78,11 @@ for (const sheet of sheetList.split(",")) {
       out.push({ id, label, tag: el.tagName });
     }
     return out;
-  });
+  }, process.env.REGION ?? "");
   const done = new Set();
   let n = 0;
   for (let guard = 0; guard < 500; guard += 1) {
+    if (process.env.PREP === "device") await pickDevice();
     const c = (await tag()).find((item) => !done.has(item.id) && !SKIP.test(item.label));
     if (!c) break;
     done.add(c.id);
@@ -58,7 +90,7 @@ for (const sheet of sheetList.split(",")) {
     // Rest on it first, so its tooltip is up before the film starts.
     try { await el.hover({ timeout: 1500 }); } catch { continue; }
     await page.waitForTimeout(900);
-    const dir = `${out}/${sheet}${pane ? "-" + pane : ""}/${String(n).padStart(3, "0")}-${c.label.replace(/[^\w]+/g, "-").slice(0, 40)}`;
+    const dir = `${out}/${sheet}${pane ? "-" + pane : ""}${process.env.PREP ? "-" + process.env.PREP : ""}/${String(n).padStart(3, "0")}-${c.label.replace(/[^\w]+/g, "-").slice(0, 40)}`;
     mkdirSync(dir, { recursive: true });
     await page.evaluate(() => { window.__p0 = { ...globalThis.__plotPaints }; window.__w0 = (globalThis.__plotPaintWhy ?? []).length; });
     await page.screenshot({ path: `${dir}/start.png` });
