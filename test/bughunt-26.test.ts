@@ -110,7 +110,7 @@ describe("bughunt 26: a three-floor office with a riser", () => {
     expect(words).toEqual(["C-1-01 Verkada CD63-E", "C-1-02 Verkada CD53", "C-1-03 Camera"]);
   });
 
-  it("says on H02 where a door type's terminations are when its diagram has no room", async () => {
+  it("says on H01 where a door type's terminations are when its diagram has no room", async () => {
     const JOB = "Maglock";
     await ok("job", "new", JOB, "--name", "Maglock");
     for (const [x, door] of [[3, "100"], [5, "101"], [7, "102"], [9, "103"]] as const) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},8`, "--door", door);
@@ -118,7 +118,7 @@ describe("bughunt 26: a three-floor office with a riser", () => {
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "13,8");
     await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC62");
     const doc = docOf(JOB);
-    const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H02")!;
+    const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H01")!;
     const texts = panelSheetColumn(doc as never, sheet, () => "L01")!.drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : []));
     expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type A6"))).toBe(true);
     // B5's diagram does not fit under A6's. Bughunt 27 gives it a second column beside A6's, so it draws and nothing is named.

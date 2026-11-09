@@ -48,7 +48,7 @@ describe("the Made by Plot card", () => {
     const generated = sheets(doc).filter((one) => isGeneratedPage(doc, one)).map((one) => one.id);
     const his = sheets(doc).filter((one) => !isGeneratedPage(doc, one)).map((one) => one.id);
     expect(his).toEqual(["B1", "B2"]);
-    expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "H2", "I1", "L1", "N1", "O1", "T1"]));
+    expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "I1", "L1", "N1", "O1", "T1"]));
   });
 
   it("a page Plot kept as a plain Sheet (slice 1) is his: Your Sheet, Duplicate back", () => {
@@ -63,7 +63,7 @@ describe("the Made by Plot card", () => {
     const doc = sample();
     const recipe = (id: string) => pageRecipe(doc, sheet(doc, id));
     expect([recipe("A1"), recipe("A2"), recipe("A3"), recipe("C1")]).toEqual(["cover", "legend", "drawingList", "riser"]);
-    expect([recipe("G1"), recipe("G2"), recipe("G4"), recipe("H1"), recipe("H2"), recipe("L1"), recipe("B1")]).toEqual(["enclosureSchedule", "wallLayout", "schedule", "boardSchedule", "panelType", "details", "plan"]);
+    expect([recipe("G1"), recipe("G2"), recipe("G4"), recipe("H1"), recipe("L1"), recipe("B1")]).toEqual(["enclosureSchedule", "wallLayout", "schedule", "panelType", "details", "plan"]);
   });
 
   it("links each source to where it is changed", () => {
@@ -72,7 +72,7 @@ describe("the Made by Plot card", () => {
     expect(riser.from.find((link) => link.label === "Closets")?.go).toEqual({ kind: "pane", pane: "closets" });
     const wall = pageSources(doc, sheet(doc, "G2"));
     expect(wall.from[0]?.go).toEqual({ kind: "closet", key: "closet-mdf" });
-    const panel = pageSources(doc, sheet(doc, "H2"));
+    const panel = pageSources(doc, sheet(doc, "H1"));
     expect(panel.from[0]?.go).toEqual({ kind: "device", id: named(doc, "ACP-1-01").id });
     const details = pageSources(doc, sheet(doc, "L1"));
     // Two door details to L01: a third would print their words under 5.04 pt (UI audit 21).
@@ -91,18 +91,18 @@ describe("one double-click rule: every generated page draws its hits", () => {
     expect(values(svg, "data-open-closet")).toEqual(expect.arrayContaining(["closet-mdf", "closet-idf1"]));
   });
 
-  it("H02: board A opens the panel's Device and each door row opens that door", () => {
+  it("H01: board A opens the panel's Device and each door row opens that door", () => {
     const doc = sample();
-    const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "H2") });
+    const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "H1") });
     const acp = named(doc, "ACP-1-01").id;
     expect(svg).toMatch(new RegExp(`data-open-device="${acp}" data-hit-kind="board"[^>]*><title>Board A on ACP-1-01`));
     const doors = values(svg.replaceAll(/data-hit-kind="board"/g, ""), "data-open-device").filter((id) => id !== acp);
     expect(doors).toContain(named(doc, "CR-1-02").id);
   });
 
-  it("H02: the hits sit beside the drawing, never in what prints", () => {
+  it("H01: the hits sit beside the drawing, never in what prints", () => {
     const doc = sample();
-    const column = panelSheetColumn(doc, sheet(doc, "H2"), (id) => typicalSheetOf(doc, id))!;
+    const column = panelSheetColumn(doc, sheet(doc, "H1"), (id) => typicalSheetOf(doc, id))!;
     expect(column.drawing.hits?.length).toBeGreaterThan(1);
     expect(column.drawing.prims.some((prim) => "ref" in prim)).toBe(false);
   });
@@ -144,7 +144,7 @@ describe("one double-click rule: every generated page draws its hits", () => {
 
   it("every hit is a plain box: no stroke widens it over its neighbour", () => {
     const doc = sample();
-    for (const id of ["C1", "G2", "H2", "I1", "L1", "A1"]) {
+    for (const id of ["C1", "G2", "H1", "I1", "L1", "A1"]) {
       const one = sheet(doc, id);
       const svg = [renderRiserSheetSvg, renderDetailSheetSvg, renderSetScheduleSheetSvg, renderFrontSheetSvg].map((render) => render({ document: doc, sheet: one })).join("");
       const hits = svg.match(/<rect class="(ds|rs)-hit"[^>]*>/g) ?? [];
