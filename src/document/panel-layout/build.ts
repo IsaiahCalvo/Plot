@@ -1,6 +1,6 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -208,13 +208,15 @@ export const MP1502_WORDS = /\bMP[\s-]?1502\b/i;
 /** His Model names the one-door LP1501 ("LP1501", "MC-LP1501", "PIM400-1501" is a gateway, not this). */
 export const LP1501_WORDS = /(^|[^-\w])(MC-)?LP[\s-]?1501\b/i;
 
-function mercuryBoards(family: PanelFamily, count: number, model = ""): Board[] {
+function mercuryBoards(family: PanelFamily, count: number, model = "", controllers = 1): Board[] {
   // One door on a panel he named LP1501: the one-door controller alone (South Amboy gap 4).
   if (count <= 1 && LP1501_WORDS.test(model)) return [family === "ipro" ? IPRO_LP1501 : MERCURY_LP1501];
   const mp = MP1502_WORDS.test(model);
   const [first, more] = family === "ipro" ? [mp ? IPRO_MP1502 : IPRO_LP1502, IPRO_MR52] : [mp ? MERCURY_MP1502 : MERCURY_LP1502, MERCURY_MR52];
-  const n = boardCount(count);
-  return [first, ...Array.from({ length: n - 1 }, () => more)];
+  // One controller for each gateway chain (8 on its Reader 1), then MR52s for the other doors.
+  const heads = Math.max(1, controllers);
+  const n = Math.max(heads, boardCount(count));
+  return [...Array.from({ length: heads }, () => first), ...Array.from({ length: n - heads }, () => more)];
 }
 
 function place(boards: readonly Board[], enclosure: Enclosure | null): PlacedBoard[] {
@@ -323,11 +325,12 @@ function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], e
  * Mercury multi-drops every wireless lock gateway on one RS-485 reader port: the LP1502 data sheet takes
  * up to 8 PIMs on one port (wireless.ts), and the MP1502 the same. Plot puts the bus on the controller's
  * Reader 1, so four gateways take one port, not four, and the panel needs no MR52 for them (Manchester
- * HS, gap 3). Gateways past eight stay on it, and the panel check warns.
+ * HS, gap 3). Past eight, the next eight chain on a second controller in the same box, as EDC's South
+ * Amboy calculator buys two MP1502s in one Trove1, 8 GWE on each. Gateways past the last controller's
+ * eight stay on it, and the panel check warns.
  */
 function mercuryBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
-  const controller = boards.find((b) => MERCURY_CONTROLLER.test(b.product.model));
-  return controller ? [controller] : [];
+  return boards.filter((b) => MERCURY_CONTROLLER.test(b.product.model));
 }
 
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null): PanelBuild {
@@ -345,8 +348,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const mercuryBus = (family === "mercury" || family === "ipro") && pims > 0;
   // Door-ajar points ride MR16IN inputs on a Mercury or i-PRO panel, sixteen to a module, and take no reader port.
   const monitors = family === "mercury" || family === "ipro" ? doors.filter(isMonitorDoor) : [];
-  // Mercury: the gateways share one reader port, so they count as one door when Plot sizes the boards.
-  const portCount = (mercuryBus ? doors.length - pims + 1 : doors.length) - monitors.length;
+  // Mercury: each chain of up to 8 gateways shares one controller's Reader 1, so a chain counts as one door
+  // when Plot sizes the boards, and each chain gets its own controller.
+  const chains = mercuryBus ? Math.ceil(pims / MERCURY_GATEWAYS) : 0;
+  const portCount = (mercuryBus ? doors.length - pims + chains : doors.length) - monitors.length;
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
   const intercomDry = access ? intercoms.filter((door) => !!door.wiring && hasDryLock(door, family)) : [];
   // Every door a gateway (or a C2 door, its PIM drawn in) and no lock to power: a Trove1 kit, not a
@@ -356,9 +361,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const pick = (count: number) => {
     const amag = family === "amag" ? amagBuild(count) : null;
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : MERCURY_MR16IN));
-    const boardsFor = family === "verkada" ? null : amag ? amag.boards : access ? [...mercuryBoards(family, count, panel.model), ...inputs] : [];
+    const boardsFor = family === "verkada" ? null : amag ? amag.boards : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     const kit = wirelessOnly && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = family === "verkada" ? null : amag ? amag.cabinet : kit ? (family === "ipro" ? IPRO_TROVE1_KIT : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
+    const enclosure = family === "verkada" ? null : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };
@@ -366,7 +371,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // doors when that keeps more of them on their ports, the fewest more that does.
   const heldHere = doors.flatMap((door) => {
     const was = issued?.get(door.id);
-    return was && was.panel === panel.device.id && !hand?.ports.has(door.id) ? [[door.id, was] as const] : [];
+    // A gateway on a Mercury chain takes no port of its own: an old port it held keeps no board (South Amboy).
+    const chained = mercuryBus && (door.gateway || hasGateway(door.wiring));
+    return was && was.panel === panel.device.id && !hand?.ports.has(door.id) && !chained ? [[door.id, was] as const] : [];
   });
   const fitsIn = (boards: readonly PlacedBoard[]) => heldHere.filter(([, was]) => boards.some((b) => b.position === was.board && b.product.model === was.model));
   let sized = pick(portCount);
@@ -499,7 +506,9 @@ export function splitBoardPower(power: readonly PlacedSupply[], boards: readonly
   const at = power.findIndex((s) => s.role === "board");
   const first = at >= 0 ? power[at]! : null;
   const none = { supplies: [...power], byPosition: new Map<string, string>() };
-  if (!first || power.filter((s) => s.role === "board").length > 1) return none;
+  // A kit's own supply (the Trove1 kit's eFlow4NB) comes once with the kit: no second one to hang, so an
+  // overload stays on it and the power budget says so (South Amboy: 16 GWE at 330 mA in one Trove1).
+  if (!first || first.inKit || power.filter((s) => s.role === "board").length > 1) return none;
   // Each supply stays at or under 80 percent of its rating (budget.ts SUPPLY_LOAD_SHARE, bughunt 16).
   const cap = supplyLimitMa(first.product.amps * 1000);
   const positions = [...new Set(boards.map((b) => b.position))];

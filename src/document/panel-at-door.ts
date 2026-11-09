@@ -9,13 +9,13 @@ import { deviceField, type Device } from "./device.ts";
  */
 export function panelAtDoor(device: Pick<Device, "placement" | "fields">): boolean {
   if (device.placement.kind !== "placed" || !/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
-  // An AC12 whose Location names a closet ("IDF 1", "MDF (201A)") is drawn at the closet and lives on its wall
-  // (Hillsdale, Avon): only one placed out at a door ("Gym, above the door") hangs there.
-  return !IN_A_CLOSET.test(deviceField(device, "location"));
+  // An AC12 whose Location names a closet ("MDF (201A)") is drawn at its closet and hangs on that wall,
+  // with its gateways' cables run home to it (Avon, Nov 9 audit).
+  return !CLOSET_WORDS.test(deviceField(device, "location"));
 }
 
-/** Location words that put a panel in a closet, not at a door. */
-const IN_A_CLOSET = /\b(?:MDF|IDF|TR|closet|telecom(?:munications)?\s+room|server\s+room|data\s+room|head\s*end)\b/i;
+/** Location words that name a closet, not a door. */
+const CLOSET_WORDS = /\b(?:MDF|IDF|BDF|closet|telecom|TR|head[\s-]?end|server room|data room|comm(?:unications?)? room|equipment room)\b/i;
 
 /** The Pathway of a door cable that runs to its panel over the door. */
 export const TO_THE_DOOR_PANEL = "Estimate: to the controller at the door";
