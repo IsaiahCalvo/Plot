@@ -122,20 +122,56 @@ export function bindDeviceDrag(input: {
     }
   };
 
+  /**
+   * Where a screen point falls on the plan, in inches, through the camera as it is now. The plan's
+   * own layer gives the mapping, so a turned view and a zoom or pan in the middle of the drag are
+   * all in it.
+   */
+  const planMatrix = (): DOMMatrix | null => {
+    const layer = input.viewport.querySelector<SVGSVGElement>("svg[data-shape-layer]");
+    const ctm = layer?.getScreenCTM?.();
+    return ctm && Math.abs(ctm.a * ctm.d - ctm.b * ctm.c) > 1e-12 ? ctm : null;
+  };
+  /** The plan point under the press, kept for the whole drag (inches). */
+  let pressPlan: { xIn: number; yIn: number; pointerId: number } | null = null;
+
   const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
-    // The move along the plan's own axes, so a drag in a turned view follows
-    // the cursor (viewport-camera.ts, the one turned mapping).
-    let sx = event.clientX - press!.x;
-    let sy = event.clientY - press!.y;
-    // Ortho (F8; Shift, pressed at any time in the drag, flips it): the move holds
-    // level or plumb, whichever it has traveled furthest along (AutoCAD ORTHOMODE).
-    if (orthoNow(event.shiftKey)) {
-      if (Math.abs(sx) >= Math.abs(sy)) sy = 0;
-      else sx = 0;
+    const ctm = planMatrix();
+    let free: { dxIn: number; dyIn: number };
+    if (ctm) {
+      // The travel is between two plan points, the one pressed and the one under the pointer now.
+      // Travel in screen px over one zoom drifted off the pointer when the wheel zoomed or panned
+      // mid-drag: 7.6 px after one notch, 40 px into a drag (drag audit, 2026-11-09).
+      const inverse = ctm.inverse();
+      if (!pressPlan || pressPlan.pointerId !== press!.pointerId) {
+        const at = new DOMPoint(press!.x, press!.y).matrixTransform(inverse);
+        pressPlan = { xIn: at.x / PX_PER_IN, yIn: at.y / PX_PER_IN, pointerId: press!.pointerId };
+      }
+      // Where the pressed plan point sits on screen now: Ortho measures from there.
+      const home = new DOMPoint(pressPlan.xIn * PX_PER_IN, pressPlan.yIn * PX_PER_IN).matrixTransform(ctm);
+      let cx = event.clientX;
+      let cy = event.clientY;
+      // Ortho (F8; Shift, pressed at any time in the drag, flips it): the move holds
+      // level or plumb, whichever it has traveled furthest along (AutoCAD ORTHOMODE).
+      if (orthoNow(event.shiftKey)) {
+        if (Math.abs(cx - home.x) >= Math.abs(cy - home.y)) cy = home.y;
+        else cx = home.x;
+      }
+      const now = new DOMPoint(cx, cy).matrixTransform(inverse);
+      free = { dxIn: now.x / PX_PER_IN - pressPlan.xIn, dyIn: now.y / PX_PER_IN - pressPlan.yIn };
+    } else {
+      // The move along the plan's own axes, so a drag in a turned view follows
+      // the cursor (viewport-camera.ts, the one turned mapping).
+      let sx = event.clientX - press!.x;
+      let sy = event.clientY - press!.y;
+      if (orthoNow(event.shiftKey)) {
+        if (Math.abs(sx) >= Math.abs(sy)) sy = 0;
+        else sx = 0;
+      }
+      const { dx, dy } = screenDeltaToPlan(sx, sy);
+      free = { dxIn: dx / scale, dyIn: dy / scale };
     }
-    const { dx, dy } = screenDeltaToPlan(sx, sy);
-    const free = { dxIn: dx / scale, dyIn: dy / scale };
     if (!input.hold || press!.tag) return free;
     const held = input.hold(press!.ids, free.dxIn, free.dyIn);
     lastHeld = Math.hypot(held.dxIn - free.dxIn, held.dyIn - free.dyIn) > 1e-6;
@@ -222,6 +258,7 @@ export function bindDeviceDrag(input: {
     endCopyWatch();
     detach();
     press = null;
+    pressPlan = null;
     if (!done.live) {
       return;
     }
@@ -254,6 +291,7 @@ export function bindDeviceDrag(input: {
     paint(0, 0);
     detach();
     press = null;
+    pressPlan = null;
   };
 
   const onKey = (event: KeyboardEvent): void => {
@@ -304,6 +342,7 @@ export function bindDeviceDrag(input: {
       if (!isTouchMoveArmed(id)) {
         return;
       }
+      pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [...touchMoveIds], live: false };
       // The drag owns this finger: the desk must not pan under it.
       event.stopPropagation();
@@ -312,6 +351,7 @@ export function bindDeviceDrag(input: {
     }
     const tag = padTag && input.onMoveTag ? padTag : hit && input.onMoveTag && event.target instanceof Element ? event.target.closest<HTMLElement>(".device-label") : null;
     if (tag) {
+      pressPlan = null;
       press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [id], live: false, tag };
       attach();
       return;
@@ -321,6 +361,7 @@ export function bindDeviceDrag(input: {
     // even when another is drawn on top of it (feel audit 10).
     const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((under) => picked.includes(under));
     const ids = held ? picked : [id];
+    pressPlan = null;
     press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
     attach();
   };

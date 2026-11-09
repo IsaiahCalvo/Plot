@@ -66,6 +66,8 @@ import {
 } from "./shell/contracts.ts";
 import {
   applyAction,
+  applyActionHoldingPages,
+  settleDragPages,
   previewAction,
   PatchingClashError,
   ScheduleClashError,
@@ -687,6 +689,8 @@ let gestureStart: PlotDocument | null = null;
  */
 let gestureLive = false;
 let gestureOwesRender = false;
+/** True when frames of the live drag left the schedule pages unworked (applyTracked): the next write settles them. */
+let pagesOwed = false;
 
 const history = createHistory();
 
@@ -746,7 +750,13 @@ function applyTracked(input: {
     closeFieldSession();
   }
   takeFrameHold();
-  const next = applyAction({ document: input.document, action: input.action, now: input.now });
+  // A frame of a pointer drag leaves the schedule pages as they were; the write that ends the drag
+  // lays them out once, first, so its one step holds them as they should be.
+  const frame = input.policy === "skip" && gestureLive && input.document === state.document;
+  const from = !frame && pagesOwed && input.document === state.document ? settleDragPages(input.document) : input.document;
+  if (frame) pagesOwed = true;
+  else pagesOwed = false;
+  const next = frame ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
   if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
   const plain = input.label ?? historyLabel(input.action);
   const label = plain === null || input.label ? plain : nameTheStep(plain, input.action, input.document, next);
@@ -2541,6 +2551,7 @@ function bind(): void {
       onEditCancel: () => {
         dropLightDrag();
         if (gestureStart) {
+          pagesOwed = false;
           state.document = gestureStart;
           gestureStart = null;
           gestureOwesRender = true;
@@ -2548,6 +2559,12 @@ function bind(): void {
       },
       onEditEnd: () => {
         gestureLive = false;
+        // A drag that ended with no last write still owes the schedule pages their layout.
+        if (pagesOwed && state.document) {
+          pagesOwed = false;
+          state.document = settleDragPages(state.document);
+          gestureOwesRender = true;
+        }
         if (gestureOwesRender) {
           gestureOwesRender = false;
           renderSoon();
@@ -4575,6 +4592,9 @@ async function moveSheetTable(xIn: number, yIn: number, size?: { widthIn: number
       document: state.document,
       action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn, ...(size ?? {}) },
     });
+    // The drag moved the table's own box; this paint makes the page agree with the job, so Undo
+    // lights up and a later Undo has a paint to put the table back with (drag audit, 2026-11-09).
+    render();
     await persistOpen(size ? "Resized schedule" : "Moved schedule");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move the schedule", "error");
@@ -4607,6 +4627,8 @@ async function moveSheetView(viewId: string, xIn: number, yIn: number): Promise<
       document: state.document,
       action: { type: "moveSheetView", sheetId: state.selectedSheetId, viewId, xIn, yIn },
     });
+    // As a placed schedule's move: the paint lights Undo and gives a later Undo something to put back.
+    render();
     await persistOpen("Moved View");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that View", "error");

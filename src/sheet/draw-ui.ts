@@ -910,11 +910,16 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     // The bend diamond keeps version 1's hook so the existing bend drag still
     // finds it while the gesture layer is being rewired.
     const legacy = handle.id === "bend" ? ` data-bend-handle="${escapeAttr(shapeId)}"` : "";
-    return `<rect class="handle handle-diamond" ${own}${legacy} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${cx} ${cy})" />`;
+    const pad = handleSize(padPx, zoom);
+    return `<rect class="handle-grab handle-pad" ${own}${legacy} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
+      `<rect class="handle handle-diamond" ${own}${legacy} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${cx} ${cy})" />`;
   }
   const size = gripSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
   const cls = handle.shape === "endpoint" ? "handle handle-endpoint" : "handle handle-square";
-  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
+  // An end grip was its own 8 px and no more: a press 5 px off it moved the whole Line (drag audit, 2026-11-09).
+  const pad = handleSize(padPx, zoom);
+  return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
+    `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
@@ -1883,14 +1888,15 @@ function isCoarse(): boolean {
 }
 
 /**
- * The invisible grab pad under each vertex and ghost grip, in screen px: 44 on
- * a finger, 16 on a mouse, shrunk to the gap between the two nearest grips so
+ * The invisible grab pad under each vertex, end and ghost grip, in screen px: 44 on
+ * a finger, 20 on a mouse, shrunk to the gap between the two nearest grips so
  * the nearer grip always wins and the pads never swallow the Shape's own body
  * (Survey handleHitPad `neighborSpacingPageUnits`).
  */
 function gripPadPx(handles: readonly Handle[], zoom: number): number {
-  const want = isCoarse() ? 44 : 16;
-  const grips = handles.filter((handle) => handle.shape === "vertex" || handle.shape === "ghost");
+  // Survey's mouse pad is the grabber plus 4 px a side and 20 at least (handleHitPad; rules section 7).
+  const want = isCoarse() ? 44 : 20;
+  const grips = handles.filter((handle) => !KIT_SHAPES.has(handle.shape));
   let gap = Infinity;
   for (let i = 0; i < grips.length; i += 1) {
     for (let j = i + 1; j < grips.length; j += 1) {
