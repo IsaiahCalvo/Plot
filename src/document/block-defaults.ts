@@ -62,8 +62,6 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-db": "lib-alarm-i8",
   // Off-grid camera pole (Camden gap 1): the Gridless Sentry 2.
   "block-sol": "lib-misc-m11",
-  // A wireless lock gateway: Verkada pairs the Schlage AD-400 with the PIM400-485 (M4, 200 ft through walls).
-  "block-gw": "lib-misc-m4",
 };
 
 let builtin: TypicalsLibrary | null = null;
