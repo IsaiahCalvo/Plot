@@ -118,7 +118,9 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       // The closet's own switches and patch panels go with it, and the cables landed on them wait to land again:
       // left behind, they printed "SW-MDF port 1" on the Cable Schedule for a switch on no wall (bughunt 14).
       // A switch or panel drawn on a plan is a Device: it stays, in no closet.
-      const gone = new Set(equipment.filter((item) => item.closetId === action.closetId && !item.deviceId).map((item) => item.id));
+      // A switch he typed by name on a Device's row is his, not the closet's: Englewood's pole cameras sent to
+      // their solar Sentry ("SOL-1-01, PoE 1") lost that Switch and Port when the old pole closet went (Nov 9 audit).
+      const gone = new Set(equipment.filter((item) => item.closetId === action.closetId && !item.deviceId && !item.typed).map((item) => item.id));
       let cableRuns = runsOf(host).filter((run) => !(run.cord && [run.a, run.b].some((end) => gone.has(endEquipmentId(end) ?? ""))));
       for (const id of gone) cableRuns = openEndsAt(cableRuns, id);
       return {
