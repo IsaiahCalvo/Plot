@@ -22,6 +22,8 @@ export async function rasterPdfUnderlay(input: {
   tone?: UnderlayTone;
   /** The levels stretch baked with a Faded tone (underlay-display.ts). */
   levels?: number;
+  /** The plan's added line weight, points on the printed sheet (underlay-display.ts). */
+  weightPt?: number;
 }): Promise<void> {
   if (input.underlay.source.kind !== "pdf") {
     throw new Error("Image Underlays skip pdf.js");
@@ -50,8 +52,8 @@ export async function rasterPdfUnderlay(input: {
       ...pdfRenderOptions(),
     }).promise;
     if (input.tone) {
-      keepRawRaster(input.canvas, target);
-      paintTone(input.canvas, input.tone, input.levels ?? 0);
+      keepRawRaster(input.canvas, target, target.width / Math.max(0.01, input.underlay.placement.widthIn));
+      paintTone(input.canvas, input.tone, input.levels ?? 0, input.weightPt ?? 0);
     }
   } finally {
     await pdf.destroy();

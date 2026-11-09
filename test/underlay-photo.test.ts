@@ -13,6 +13,7 @@ import {
   UNDERLAY_PHOTO_MUTE,
   underlayDisplayOf,
   underlayLevelsOf,
+  underlayWeightOf,
   type PlanMeasure,
 } from "../src/document/underlay-display.ts";
 import { unmeasuredPlanSteps } from "../src/document/underlay-settle.ts";
@@ -161,5 +162,37 @@ describe("the Photo tone", () => {
     expect(mute).toBeGreaterThan(-1);
     expect(screen).toBeGreaterThan(mute);
     expect(content).not.toMatch(/\/Decode/);
+  });
+});
+
+describe("plan line weight (CPC: a hairline plan at the right gray, still too faint)", () => {
+  const text = async (document: Doc): Promise<string> => Array.from(await renderIssuePdf(document), (b) => String.fromCharCode(b)).join("");
+  const weighted = (kind: "pdf" | "image", weight: number): Doc => applyAction({ document: placed(kind), action: { type: "setUnderlayDisplay", sheetId: "B1", display: { weight } } });
+
+  it("stores the weight clamped, keeps it through save and open, and stores nothing at 0", () => {
+    expect(underlayDisplayOf(sheetOf(weighted("pdf", 5)).viewport.underlay).weight).toBe(2);
+    const half = weighted("pdf", 0.5);
+    expect(underlayDisplayOf(sheetOf(parsePlot(serializePlot(half))).viewport.underlay).weight).toBe(0.5);
+    expect(underlayWeightOf(sheetOf(half).viewport.underlay)).toBe(0.5);
+    expect("weight" in sheetOf(weighted("pdf", 0)).viewport.underlay!.display!).toBe(false);
+  });
+
+  it("a picture plan takes no weight: its lines are pixels already", () => {
+    expect(underlayWeightOf(sheetOf(weighted("image", 1)).viewport.underlay)).toBe(0);
+  });
+
+  it("draws the page again half the weight to each side with a Darken blend, before the fade", async () => {
+    const content = await text(weighted("pdf", 1));
+    expect(content.match(/\/ULdark gs\s+\/UL1 Do/g)).toHaveLength(4);
+    expect(content).toMatch(/\/BM \/Darken/);
+    // The form blends as one finished picture, so a white fill in the plan still hides what it covers.
+    expect(content).toMatch(/\/S \/Transparency/);
+    expect(content.lastIndexOf("/ULdark gs")).toBeLessThan(content.indexOf("/ULsat gs"));
+  });
+
+  it("a plan with no weight prints as before: one drawing, no group", async () => {
+    const content = await text(placed("pdf"));
+    expect(content).not.toMatch(/\/ULdark/);
+    expect(content.match(/\/UL1 Do/g)).toHaveLength(1);
   });
 });
