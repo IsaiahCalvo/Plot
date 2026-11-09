@@ -1922,6 +1922,40 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   background: var(--accent-wash);
 }
 
+/* Schedules with nothing in them yet sit under the ones in use, one short line each. */
+.sc-card.is-empty {
+  order: 1;
+  min-height: 32px;
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-1);
+  border-color: transparent;
+  background: none;
+  color: var(--ink-muted);
+}
+.sc-card.is-empty:hover {
+  background: var(--fill-soft);
+}
+.sc-card.is-empty .sc-card-text {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex: 1;
+}
+.sc-card.is-empty .sc-card-title {
+  font-weight: var(--weight-regular);
+}
+.sc-card.is-empty .sc-card-sub {
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.sc-list:has(.sc-card.is-empty)::after {
+  content: "Not used on this job yet";
+  margin-top: var(--sp-2);
+  padding-left: var(--sp-1);
+  color: var(--ink-muted);
+  font: var(--weight-medium) 11px / 16px var(--font-ui);
+}
+
 .sc-card-ic .ic {
   width: 16px;
   height: 16px;
