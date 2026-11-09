@@ -1,4 +1,4 @@
-import { lineToneOfPixels, lineToneRaster } from "../document/underlay-display.ts";
+import { lineToneRaster, planMeasureOfPixels, type PlanMeasure } from "../document/underlay-display.ts";
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
 import { picturePixels } from "./picture-pixels.ts";
 
@@ -30,7 +30,7 @@ type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFi
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 const NODE_CANVAS = "@napi-rs/canvas";
 
-async function pdfLineTone(source: PlanToneSource): Promise<number | null> {
+async function pdfMeasure(source: PlanToneSource): Promise<PlanMeasure | null> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
   const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
   const pdf = await pdfjs.getDocument({ data: source.bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
@@ -48,13 +48,13 @@ async function pdfLineTone(source: PlanToneSource): Promise<number | null> {
     const { x0, y0, x1, y1 } = raster.box;
     if (!(x1 > x0 && y1 > y0)) return null;
     const pixels = context.getImageData(x0, y0, x1 - x0, y1 - y0).data;
-    return lineToneOfPixels(pixels, x1 - x0, { x0: 0, y0: 0, x1: x1 - x0, y1: y1 - y0 });
+    return planMeasureOfPixels(pixels, x1 - x0, { x0: 0, y0: 0, x1: x1 - x0, y1: y1 - y0 });
   } finally {
     await pdf.destroy();
   }
 }
 
-async function pictureLineTone(source: PlanToneSource): Promise<number | null> {
+async function pictureMeasure(source: PlanToneSource): Promise<PlanMeasure | null> {
   const picture = await picturePixels(source.mimeType, source.bytes);
   if (!picture) return null;
   const clip = source.clip;
@@ -62,24 +62,34 @@ async function pictureLineTone(source: PlanToneSource): Promise<number | null> {
   const box = clip
     ? { x0: at(clip.x0, picture.width), y0: at(clip.y0, picture.height), x1: at(clip.x1, picture.width), y1: at(clip.y1, picture.height) }
     : { x0: 0, y0: 0, x1: picture.width, y1: picture.height };
-  return lineToneOfPixels(picture.rgb, picture.width, box, 3);
+  return planMeasureOfPixels(picture.rgb, picture.width, box, 3);
 }
 
-export async function planLineTone(source: PlanToneSource): Promise<number | null> {
+/** A plan's look (line drawing, photo, colored plan) and its line tone. Null when it can't be drawn here. */
+export async function planMeasure(source: PlanToneSource): Promise<PlanMeasure | null> {
   try {
-    return source.mimeType === "application/pdf" ? await pdfLineTone(source) : await pictureLineTone(source);
+    return source.mimeType === "application/pdf" ? await pdfMeasure(source) : await pictureMeasure(source);
   } catch {
     return null;
   }
 }
 
-/** The line tone of a plan already on a Sheet, over the part its crop shows. */
-export function underlayLineTone(underlay: Underlay): Promise<number | null> {
+export async function planLineTone(source: PlanToneSource): Promise<number | null> {
+  return (await planMeasure(source))?.levels ?? null;
+}
+
+/** The look and line tone of a plan already on a Sheet, over the part its crop shows. */
+export function underlayMeasure(underlay: Underlay): Promise<PlanMeasure | null> {
   let bytes: Uint8Array;
   try {
     bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
   } catch {
     return Promise.resolve(null);
   }
-  return planLineTone({ mimeType: underlay.source.kind === "pdf" ? "application/pdf" : underlay.source.mimeType, bytes, page: underlay.source.page, width: underlay.source.width, height: underlay.source.height, clip: underlay.clip ?? null });
+  return planMeasure({ mimeType: underlay.source.kind === "pdf" ? "application/pdf" : underlay.source.mimeType, bytes, page: underlay.source.page, width: underlay.source.width, height: underlay.source.height, clip: underlay.clip ?? null });
+}
+
+/** The line tone of a plan already on a Sheet, over the part its crop shows. */
+export async function underlayLineTone(underlay: Underlay): Promise<number | null> {
+  return (await underlayMeasure(underlay))?.levels ?? null;
 }

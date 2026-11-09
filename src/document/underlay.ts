@@ -1,6 +1,6 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
-import { clampUnderlayLevels, suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
+import { clampUnderlayLevels, isUnderlayTone, suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
 import type { UnderlayTrace } from "./trace.ts";
 import { normalizeClip, type UnderlayClip } from "./underlay-clip.ts";
 
@@ -264,9 +264,11 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
     pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
     display: {
-      tone: input.tone === "faded" || input.tone === "color" ? input.tone : suggestUnderlayTone(kind),
+      tone: isUnderlayTone(input.tone) ? input.tone : suggestUnderlayTone(kind),
       opacity: 1,
       ...(clampUnderlayLevels(input.levels) > 0 ? { levels: clampUnderlayLevels(input.levels) } : {}),
+      // A plan placed now is measured as it goes in (or could not be): opening the job does not try again.
+      measured: true,
     },
     ...(clip ? { clip } : {}),
   };

@@ -1,6 +1,6 @@
 import type { Underlay } from "../document/model.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
-import { lineToneOfPixels, lineToneRaster } from "../document/underlay-display.ts";
+import { lineToneRaster, planMeasureOfPixels, type PlanMeasure } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 
@@ -27,14 +27,14 @@ function canvasOf(width: number, height: number): { canvas: HTMLCanvasElement; c
   return { canvas, context };
 }
 
-function toneOf(context: CanvasRenderingContext2D, box: Clip): number | undefined {
+function toneOf(context: CanvasRenderingContext2D, box: Clip): PlanMeasure | undefined {
   const w = box.x1 - box.x0;
   const h = box.y1 - box.y0;
   if (!(w > 0 && h > 0)) return undefined;
-  return lineToneOfPixels(context.getImageData(box.x0, box.y0, w, h).data, w, { x0: 0, y0: 0, x1: w, y1: h });
+  return planMeasureOfPixels(context.getImageData(box.x0, box.y0, w, h).data, w, { x0: 0, y0: 0, x1: w, y1: h });
 }
 
-async function measure(source: Source): Promise<number | undefined> {
+async function measure(source: Source): Promise<PlanMeasure | undefined> {
   if (typeof document === "undefined") return undefined;
   try {
     if (source.kind === "pdf") {
@@ -69,8 +69,8 @@ async function measure(source: Source): Promise<number | undefined> {
   }
 }
 
-/** The line tone of a file about to be placed; its crop, when it carries one, is the part counted. */
-export function lineToneOfPlaceInput(input: PlaceUnderlayInput, carriedClip?: Clip | null): Promise<number | undefined> {
+/** The look (line drawing, photo, colored plan) and line tone of a file about to be placed; its crop, when it carries one, is the part counted. */
+export function measureOfPlaceInput(input: PlaceUnderlayInput, carriedClip?: Clip | null): Promise<PlanMeasure | undefined> {
   try {
     const kind = input.mimeType === "application/pdf" || /\.pdf$/i.test(input.fileName) ? "pdf" : "image";
     return measure({ kind, mimeType: input.mimeType, bytes: decodeUnderlayBytes(input.bytesBase64), page: input.page ?? 1, clip: input.clip ?? carriedClip ?? null });
@@ -79,11 +79,16 @@ export function lineToneOfPlaceInput(input: PlaceUnderlayInput, carriedClip?: Cl
   }
 }
 
-/** The line tone of the plan on a Sheet, over the part its crop shows. */
-export function lineToneOfUnderlay(underlay: Underlay): Promise<number | undefined> {
+/** The look and line tone of the plan on a Sheet, over the part its crop shows. */
+export function measureOfUnderlay(underlay: Underlay): Promise<PlanMeasure | undefined> {
   try {
     return measure({ kind: underlay.source.kind, mimeType: underlay.source.mimeType, bytes: decodeUnderlayBytes(underlay.source.bytesBase64), page: underlay.source.page, clip: underlay.clip ?? null });
   } catch {
     return Promise.resolve(undefined);
   }
+}
+
+/** The line tone of the plan on a Sheet, over the part its crop shows. */
+export async function lineToneOfUnderlay(underlay: Underlay): Promise<number | undefined> {
+  return (await measureOfUnderlay(underlay))?.levels;
 }

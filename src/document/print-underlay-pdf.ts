@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
-import { FADED_DISPLAY, underlayLevelsOf, type UnderlayDisplay } from "./underlay-display.ts";
+import { FADED_DISPLAY, UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, underlayLevelsOf, type UnderlayDisplay } from "./underlay-display.ts";
 
 /**
  * A PDF Underlay printed as vector artwork. pdf-lib (MIT) copies the placed
@@ -29,6 +29,7 @@ export const UNDERLAY_FORM_NAME = "UL1";
 const SAT_GS = "ULsat";
 const SCREEN_GS = "ULscr";
 const BURN_GS = "ULburn";
+const MUTE_GS = "ULmute";
 const RESET_GS = "ULreset";
 
 /**
@@ -177,7 +178,19 @@ export function drawPdfUnderlay(
       // Color shows the page as drawn; Faded tones it to Underlay Gray.
       ...(display.tone === "color"
         ? []
-        : [
+        : display.tone === "photo"
+          ? [
+              // Photo: part of the color goes to gray, then black lifts to mid gray; the lights and darks stay apart.
+              "q",
+              `${rePt(view)} W n`,
+              `${rePt(place)} W n`,
+              `/${MUTE_GS} gs 0.5 g`,
+              `${rePt(place)} f`,
+              `/${SCREEN_GS} gs ${n(UNDERLAY_PHOTO_LIFT)} g`,
+              `${rePt(place)} f`,
+              "Q",
+            ]
+          : [
             "q",
             `${rePt(view)} W n`,
             `${rePt(place)} W n`,
@@ -338,7 +351,8 @@ export async function attachPdfUnderlays(
       out.context.obj({ Type: "ExtGState", BM: "Normal", CA: 1, ca: 1, SMask: "None", SA: false }),
     );
     states.set(PDFName.of(SAT_GS), out.context.obj({ Type: "ExtGState", BM: "Saturation" }));
-    states.set(PDFName.of(SCREEN_GS), out.context.obj({ Type: "ExtGState", BM: "Screen" }));
+    states.set(PDFName.of(MUTE_GS), out.context.obj({ Type: "ExtGState", BM: "Saturation", ca: UNDERLAY_PHOTO_MUTE }));
+    states.set(PDFName.of(SCREEN_GS), out.context.obj({ Type: "ExtGState", BM: "Screen", ca: 1 }));
     states.set(PDFName.of(BURN_GS), out.context.obj({ Type: "ExtGState", BM: "ColorBurn" }));
     resources.set(PDFName.of("ExtGState"), states);
   }

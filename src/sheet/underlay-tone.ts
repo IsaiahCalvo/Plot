@@ -1,4 +1,4 @@
-import { UNDERLAY_FADED_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
+import { UNDERLAY_FADED_MATRIX, UNDERLAY_PHOTO_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, underlayToneMatrix, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
 
 /**
  * The Faded tone, baked into a PDF Underlay's pixels once, instead of a CSS
@@ -9,14 +9,14 @@ import { UNDERLAY_FADED_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevel
  */
 
 const MATRIX = UNDERLAY_FADED_MATRIX.split(/\s+/).map(Number);
+const PHOTO = UNDERLAY_PHOTO_MATRIX.split(/\s+/).map(Number);
 
 /**
  * The Faded matrix over RGBA bytes, in place: the same sums as the SVG
  * feColorMatrix. With `levels`, each pixel's lightness is stretched first so
  * the plan's own line tone lands on black (underlay-display.ts).
  */
-export function toneFadedPixels(data: Uint8ClampedArray, levels = 0): void {
-  const m = MATRIX;
+export function toneFadedPixels(data: Uint8ClampedArray, levels = 0, m: readonly number[] = MATRIX): void {
   const or = m[4]! * 255;
   const og = m[9]! * 255;
   const ob = m[14]! * 255;
@@ -72,19 +72,21 @@ export function levelsMark(levels: number): string {
 export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels = 0): void {
   const raw = rawRasterOf(canvas);
   const stretch = tone === "faded" ? levels : 0;
+  const baked = tone !== "color";
   if (!raw || (canvas.dataset.baked === tone && (canvas.dataset.levels ?? "") === levelsMark(stretch))) {
     return;
   }
   if (canvas.width !== raw.width) canvas.width = raw.width;
   if (canvas.height !== raw.height) canvas.height = raw.height;
-  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: tone === "faded" });
+  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: baked });
   if (!context) {
     return;
   }
   context.drawImage(raw, 0, 0);
-  if (tone === "faded") {
+  if (baked) {
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    toneFadedPixels(image.data, stretch);
+    // Photo is the same kind of matrix with its own numbers, and no levels.
+    toneFadedPixels(image.data, stretch, tone === "photo" ? PHOTO : MATRIX);
     context.putImageData(image, 0, 0);
   }
   canvas.dataset.baked = tone;
@@ -102,11 +104,15 @@ export function syncToneFilter(display: UnderlayDisplay): void {
   const stage = document.querySelector("#underlay-tone [data-tone-levels]");
   const values = underlayLevelsMatrix(underlayLevelsOf(display));
   if (stage && stage.getAttribute("values") !== values) stage.setAttribute("values", values);
+  // The second stage is the tone itself: Faded's matrix or Photo's. Color takes no filter (desk.css).
+  const fade = document.querySelector("#underlay-tone [data-tone-fade]");
+  const matrix = underlayToneMatrix(display.tone) ?? UNDERLAY_FADED_MATRIX;
+  if (fade && fade.getAttribute("values") !== matrix) fade.setAttribute("values", matrix);
 }
 
 /** The filter's two stages, for the desk's first paint. */
-export function toneFilterStagesHtml(levels: number): string {
-  return `<feColorMatrix data-tone-levels type="matrix" values="${underlayLevelsMatrix(levels)}" /><feColorMatrix type="matrix" values="${UNDERLAY_FADED_MATRIX}" />`;
+export function toneFilterStagesHtml(levels: number, tone: UnderlayTone = "faded"): string {
+  return `<feColorMatrix data-tone-levels type="matrix" values="${underlayLevelsMatrix(levels)}" /><feColorMatrix data-tone-fade type="matrix" values="${underlayToneMatrix(tone) ?? UNDERLAY_FADED_MATRIX}" />`;
 }
 
 let levelsFrame = 0;
@@ -124,7 +130,7 @@ export function previewUnderlayLevels(levels: number): void {
     levelsFrame = 0;
     const host = document.querySelector<HTMLElement>("[data-underlay-host]");
     host?.querySelectorAll<HTMLCanvasElement>("canvas.underlay-graphic").forEach((canvas) => {
-      if (canvas.dataset.tone !== "color") paintTone(canvas, "faded", levelsWanted);
+      if (canvas.dataset.tone === "faded") paintTone(canvas, "faded", levelsWanted);
     });
     syncToneFilter({ tone: "faded", opacity: 1, levels: levelsWanted });
   });

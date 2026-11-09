@@ -435,8 +435,9 @@ export function layerZoomFor(sheetId: string): number {
  */
 function underlayToneDefsHtml(sheet: Sheet): string {
   // The plan's levels stretch runs before the fade (underlay-display.ts); desk-underlay.ts keeps it current.
-  const levels = underlayLevelsOf(underlayDisplayOf(sheet.viewport.underlay));
-  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels)}</filter></svg>`;
+  const display = underlayDisplayOf(sheet.viewport.underlay);
+  const levels = underlayLevelsOf(display);
+  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels, display.tone)}</filter></svg>`;
 }
 
 /**

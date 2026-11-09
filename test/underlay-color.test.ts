@@ -101,8 +101,8 @@ describe("the Viewport border and its clip", () => {
 describe("Underlay display", () => {
   it("fades a v1 Underlay with no setting, and starts a PDF Faded and a picture in Color", () => {
     expect(underlayDisplayOf(null)).toEqual({ tone: "faded", opacity: 1 });
-    expect(underlayDisplayOf(sheetOf(withPdf()).viewport.underlay)).toEqual({ tone: "faded", opacity: 1 });
-    expect(underlayDisplayOf(sheetOf(withImage()).viewport.underlay)).toEqual({ tone: "color", opacity: 1 });
+    expect(underlayDisplayOf(sheetOf(withPdf()).viewport.underlay)).toEqual({ tone: "faded", opacity: 1, measured: true });
+    expect(underlayDisplayOf(sheetOf(withImage()).viewport.underlay)).toEqual({ tone: "color", opacity: 1, measured: true });
     expect(underlayDisplayOf(sheetOf(withImage("faded")).viewport.underlay).tone).toBe("faded");
   });
 
@@ -120,10 +120,10 @@ describe("Underlay display", () => {
     let document = withImage();
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "faded" } } });
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { opacity: 0.02 } } });
-    expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 0.1 });
+    expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 0.1, measured: true });
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "color", opacity: 0.55 } } });
     const reopened = parsePlot(serializePlot(document));
-    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "color", opacity: 0.55 });
+    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "color", opacity: 0.55, measured: true });
     expect(underlayWashAlpha({ tone: "color", opacity: 0.55 })).toBeCloseTo(0.45, 9);
   });
 
@@ -132,7 +132,7 @@ describe("Underlay display", () => {
     const legacy = saved.replace(/"tone": ?"color"/, '"tone": "colour"');
     expect(legacy).toMatch(/"tone": ?"colour"/);
     const reopened = parsePlot(legacy);
-    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "color", opacity: 0.7 });
+    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "color", opacity: 0.7, measured: true });
     expect(serializePlot(reopened)).toMatch(/"tone": ?"color"/);
     expect(serializePlot(reopened)).not.toContain("colour");
   });

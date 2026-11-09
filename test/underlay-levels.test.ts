@@ -98,7 +98,20 @@ describe("measuring a plan's own line tone", () => {
 
   it("measures a grey picture from the command line", async () => {
     const png = makePng({ width: 48, height: 32, r: 128, g: 128, b: 128 });
-    expect(await planLineTone({ mimeType: "image/png", bytes: png, page: 1, width: 48, height: 32 })).toBeCloseTo(0.5, 2);
+    // The fixture is two grays, 0.5 and 0.57: a plan this gray lands the lighter one on black too.
+    expect(await planLineTone({ mimeType: "image/png", bytes: png, page: 1, width: 48, height: 32 })).toBeCloseTo(0.57, 2);
+  });
+
+  it("a gray plan drawn in two grays lands the lighter one on black too; a black plan with gray notes stays as drawn", () => {
+    const count = (bins: Record<number, number>): Float64Array => {
+      const histogram = new Float64Array(256);
+      for (const [luma, n] of Object.entries(bins)) histogram[Number(luma)] = n;
+      return histogram;
+    };
+    // Saddle River: walls at mid gray, as much again in room names and doors a step lighter.
+    expect(measureLineTone(count({ 128: 1000, 170: 2000, 255: 50_000 }))).toBeCloseTo(170 / 255, 2);
+    // Black walls with some gray notes: the first read is black, so nothing stretches.
+    expect(measureLineTone(count({ 0: 1000, 170: 1500, 255: 50_000 }))).toBe(0);
   });
 });
 
@@ -137,14 +150,14 @@ describe("the levels stretch", () => {
 describe("levels in the job", () => {
   it("stores what was measured when the plan was placed, and survives save and open", () => {
     const document = placed("pdf", 0.44);
-    expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 1, levels: 0.44 });
+    expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 1, levels: 0.44, measured: true });
     const again = parsePlot(serializePlot(document));
     expect(underlayDisplayOf(sheetOf(again).viewport.underlay).levels).toBe(0.44);
   });
 
   it("stores nothing for a black plan, so its job file is as before", () => {
-    expect(sheetOf(placed("pdf")).viewport.underlay!.display).toEqual({ tone: "faded", opacity: 1 });
-    expect(sheetOf(placed("pdf", 0)).viewport.underlay!.display).toEqual({ tone: "faded", opacity: 1 });
+    expect(sheetOf(placed("pdf")).viewport.underlay!.display).toEqual({ tone: "faded", opacity: 1, measured: true });
+    expect(sheetOf(placed("pdf", 0)).viewport.underlay!.display).toEqual({ tone: "faded", opacity: 1, measured: true });
   });
 
   it("the slider overrides it, clamped, and other display edits keep it", () => {
@@ -152,9 +165,9 @@ describe("levels in the job", () => {
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { levels: 2 } } });
     expect(underlayDisplayOf(sheetOf(document).viewport.underlay).levels).toBe(0.9);
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { opacity: 0.5 } } });
-    expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 0.5, levels: 0.9 });
+    expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 0.5, levels: 0.9, measured: true });
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { levels: 0 } } });
-    expect(sheetOf(document).viewport.underlay!.display).toEqual({ tone: "faded", opacity: 0.5 });
+    expect(sheetOf(document).viewport.underlay!.display).toEqual({ tone: "faded", opacity: 0.5, measured: true });
   });
 
   it("does nothing in Color, which shows the file as it is", () => {
