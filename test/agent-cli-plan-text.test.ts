@@ -70,8 +70,9 @@ describe("plot plan text", () => {
     expect(on.sheet.worstMissIn).toBeLessThan(0.01);
     const device = (await ok("device", "list", JOB)).find((d: { device: string }) => d.device === "C-1-01");
     const at = on.lines[0].at;
-    // The tag prints beside its Device, a fraction of an inch away on the Sheet.
-    expect(Math.hypot(at.x - device.at[0], at.y - device.at[1])).toBeLessThan(0.7);
+    // The tag prints beside its Device, a fraction of an inch away on the Sheet. Schneider's usual
+    // ring (the default on a plan that is not crowded) stands a little farther off than the small one.
+    expect(Math.hypot(at.x - device.at[0], at.y - device.at[1])).toBeLessThan(0.9);
   });
 
   it("takes a Plot page as its Sheet's paper when the Sheet's plan is a picture", async () => {
