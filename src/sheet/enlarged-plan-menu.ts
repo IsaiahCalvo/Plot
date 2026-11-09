@@ -19,8 +19,15 @@ function apply(op: Parameters<NonNullable<ReturnType<typeof enlargedPlanApply.pe
   enlargedPlanApply.peek()?.(op, done);
 }
 
-/** A double-click in the frame's middle: the desk's own way into Viewport mode in that view. */
-function workIn(frame: HTMLElement): void {
+/**
+ * A double-click in the frame's middle: the desk's own way into Viewport mode in that view.
+ * The frame is looked up when the row is pressed: the menu's own pick draws the Sheet again,
+ * and the frame the right-click landed on is off the page by then (the row did nothing,
+ * control sweep 8).
+ */
+function workIn(id: string): void {
+  const frame = [...document.querySelectorAll<HTMLElement>("[data-enlarged-plan]")].find((node) => node.dataset.enlargedPlan === id);
+  if (!frame) return;
   const box = frame.getBoundingClientRect();
   frame.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }));
 }
@@ -36,7 +43,7 @@ export function viewMenuRows(target: Element, sheet: Sheet | undefined): ViewMen
   repaintApp.peek()?.();
   const turn = (vp.rotationDeg + 90) % 360;
   return [
-    { label: "Work in this view", run: () => workIn(frame) },
+    { label: "Work in this view", run: () => workIn(id) },
     { label: "Pan the plan inside", off: vp.locked, run: () => panEnlargedPlan(id) },
     { label: `Turn to ${turn}°`, off: vp.locked, run: () => apply({ op: "rotate", id, rotationDeg: turn }, "Turned the view") },
     { label: vp.locked ? "Unlock the view" : "Lock the view", run: () => apply({ op: "lock", id, locked: !vp.locked }, vp.locked ? "Unlocked the view" : "Locked the view") },
