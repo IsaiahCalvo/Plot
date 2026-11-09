@@ -2023,6 +2023,42 @@ export function applyActionsHoldingSchedules(document: PlotDocument, run: (apply
     pagesHeld -= 1;
   }
   if (!ran || after === document) return after;
+  return settleHeldPages(after);
+}
+
+/**
+ * One frame of a pointer drag, with the set's schedule and wall layout pages left as they were:
+ * a Wall, a Text box or a Dimension under the pointer worked every schedule out again on each
+ * frame, 40 ms a frame with 46 Devices (drag audit, 2026-11-09). The release calls
+ * `settleHeldPages` once, before it writes the drag's one step.
+ */
+export function applyActionHoldingPages(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
+  pagesHeld += 1;
+  drawnHeld += 1;
+  try {
+    return applyAction(input);
+  } finally {
+    pagesHeld -= 1;
+    drawnHeld -= 1;
+  }
+}
+
+/** Held by a drag's frames only: the riser, System Diagram and detail pages too (13 ms a frame more). */
+let drawnHeld = 0;
+
+/** Every page Plot draws, laid out from the document as it stands, after a drag's held frames. */
+export function settleDragPages(after: PlotDocument): PlotDocument {
+  let next = after;
+  for (const lay of [withDetailSheets, withRiserSheets, withDiagramSheets]) {
+    const sections = lay(next);
+    if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
+  }
+  const drawn = next === after ? after : syncStep(after, next, { type: "clearSelection" });
+  return settleHeldPages(drawn);
+}
+
+/** The schedule and wall layout pages, laid out from the document as it stands, after a run of held steps. */
+export function settleHeldPages(after: PlotDocument): PlotDocument {
   // The schedule pages catch up as their own sync: every pass that follows pages (numbers, issues,
   // hand work, anchors) sees only that change, so nothing the actions already moved moves twice.
   const scheduled = withSetScheduleSheets(after);
@@ -2206,6 +2242,7 @@ function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   if (input === before) return input;
   const after = riserInStep(before, input);
+  if (drawnHeld > 0) return after;
   if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && samePagesFor(before, after) && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
   const sections = withRiserSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
@@ -2213,7 +2250,7 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
 
 /** The System Diagram follows the Devices, their Typicals and cables, and the closets' switches (system-page/diagram-sheets.ts). */
 function diagramInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
+  if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
   const sections = withDiagramSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2338,7 +2375,7 @@ function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
 function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.overrides === before.overrides)) return after;
+  if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.overrides === before.overrides)) return after;
   const sections = withDetailSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
