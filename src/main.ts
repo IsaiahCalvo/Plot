@@ -2943,11 +2943,12 @@ async function confirmPrint(): Promise<void> {
     }
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
+    await sayIssueStep("Reading the plans…");
     const rooms = await roomsForBlankLocations(state.document).catch(() => []);
     // A locked page's copy of the job fills its blank Locations the same way (slice 13).
     const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderIssuePdf(printed, scope);
+    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(`Sheet ${done + 1} of ${total}…`));
     const inspection = inspectIssuePdf(bytes);
     // The count names Sheets; the Drawing List's Attached PDFs ride at the end of a whole set (slice 19).
     const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
@@ -2967,6 +2968,7 @@ async function confirmPrint(): Promise<void> {
     }
     if (state.openPath) {
       try {
+        await sayIssueStep("Saving to the job folder…");
         const issued = await api<{ path: string; pageCount: number }>("/api/plots/issue", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -7065,6 +7067,17 @@ function neighborSheet(before: PlotDocument, after: PlotDocument, id: string): s
  * the Sheet it was on (or `open`) through any renumbering, or on its
  * neighbor when that Sheet is gone.
  */
+/**
+ * The Issue button says the step a long Issue is on. A 45-Sheet set showed only "Issuing…" for
+ * 40 seconds (Nov 9 walk). The words go straight on the button, then one frame lets them show.
+ */
+async function sayIssueStep(words: string): Promise<void> {
+  const button = document.querySelector<HTMLElement>("[data-print-confirm]");
+  if (!button) return;
+  if (button.textContent !== words) button.textContent = words;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+
 function runSheetEdit(actions: readonly PlotAction[], label: string, done: string, open?: string | null): boolean {
   if (!state.document || state.busy) return false;
   closeFieldSession();

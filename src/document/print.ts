@@ -528,8 +528,11 @@ export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPape
 }
 
 /** Every page of a set prints on one paper, the Project's Paper pick: an Issue picks no paper of its own (Isaiah, 2026-10-02). */
-export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
-  const bytes = await renderSheetsPdf(document, sheetsForIssue(document, scope), false);
+/** Called before each Sheet is drawn, so a long set can say where it is and let the screen repaint. */
+export type IssueProgress = (done: number, total: number) => void | Promise<void>;
+
+export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, onProgress?: IssueProgress): Promise<Uint8Array> {
+  const bytes = await renderSheetsPdf(document, sheetsForIssue(document, scope), false, onProgress);
   // The Drawing List's Attached PDFs go at the end of the whole set, never with a page range (slice 19).
   return !scope || scope.kind === "all" ? appendAttachments(bytes, document.front?.attachments) : bytes;
 }
@@ -551,13 +554,19 @@ export function draftPdfName(base: string, sheetId: string): string {
   return `${stem} ${drawingNumber(sheetId).replace(/[<>:"/\\|?*]/g, "-")} Draft.pdf`;
 }
 
-async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[], draft: boolean): Promise<Uint8Array> {
+async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[], draft: boolean, onProgress?: IssueProgress): Promise<Uint8Array> {
   // A Don't print Layer is on the desk only: every page goes out with it hidden (layer-print.ts).
   const sheets = given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
-  const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
+  // One Sheet at a time, with a breath between: 45 Sheets drew in one frozen block of 40 seconds
+  // with nothing on screen but "Issuing…" (Nov 9 walk).
+  const built: ReturnType<typeof renderSheetPage>[] = [];
+  for (const [index, sheet] of sheets.entries()) {
+    if (onProgress) await onProgress(index, sheets.length);
+    built.push(renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
+  }
   const pages = sheets.map((sheet) => {
     const label = drawingNumber(sheet.id);
     return { label, title: sheetBookmarkTitle(label, sheet.titleBlock.drawingTitle || sheet.name) };
