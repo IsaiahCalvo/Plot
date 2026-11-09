@@ -1,4 +1,5 @@
 import { closetNameIn } from "./closets.ts";
+import { SET_SCHEDULE_INFO, isSetScheduleKind } from "./set-schedules/index.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { resolveRef, type NoteRefHost } from "./note-refs.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
@@ -79,6 +80,13 @@ export function refChoices(host: NoteRefHost): RefChoice[] {
     if (!key || named.has(sheet.id)) continue;
     const title = titleOf(host, sheet.id);
     out.push(choice(host, { token: `{sheet:${key}}`, label: title || drawingNumber(sheet.id), group: "Pages", names: title ? [title.replace(/\s+\d+\s+of\s+\d+$/i, "")] : [], detail: "" }));
+  }
+  // A short schedule that shares a Sheet is still a page to point at: its token finds the Sheet it prints on.
+  for (const sheet of allSheets(host)) {
+    for (const kind of sheet.alsoSchedules ?? []) {
+      const title = isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind;
+      out.push(choice(host, { token: `{sheet:schedule:${kind}:1}`, label: title, group: "Pages", names: [title], detail: "" }));
+    }
   }
   for (const section of host.sections) {
     if (section.sheets.length === 0) continue;
