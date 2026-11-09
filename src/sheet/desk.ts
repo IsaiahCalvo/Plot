@@ -1287,6 +1287,22 @@ export function bindDesk(input: {
     return true;
   };
 
+  /**
+   * At Fit sheet, a left panel opened or closed: fit to the room that is left,
+   * and glide there from where the paper stood. Holding the paper still (as
+   * holdFit does for a table) left a quarter of the Sheet under an opened
+   * panel, and gave a closed panel's room to nothing (first-job walk,
+   * 2026-11-09). A snap to the new fit is the sideways jump holdFit was written
+   * to stop, so the paper is fitted at once and eased from its old spot (FLIP).
+   */
+  const glideFit = (): boolean => {
+    const held = fitHolds.get(sheet.id);
+    if (!held || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
+    if (!onlyLeftEdge(held.rect, rectNow()) || Math.abs(held.rect.left - rectNow().left) < 1) return false;
+    fitSheet();
+    return true;
+  };
+
   /** The desk size the paper and its margin were last laid out for. */
   // Taken when the camera starts, not here: read here, before presize, it laid
   // the new desk out at the old zoom and presize threw that layout away, 15 to
@@ -1777,7 +1793,7 @@ export function bindDesk(input: {
       quietBars = true;
       bars?.hush();
       try {
-        if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) return;
+        if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
         if (camera.fitted || layoutMoved(sheet.id)) {
           if (!fitPlanForPhone()) fitSheet();
           return;
@@ -1928,7 +1944,7 @@ export function bindDesk(input: {
       // A paint that opened or closed a panel hands us a desk of another width:
       // at Fit it fits again, otherwise the center point holds. A left panel
       // alone holds the paper still (holdFit).
-      if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) {
+      if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) {
         // Held where Fit sheet put it.
       } else if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();
