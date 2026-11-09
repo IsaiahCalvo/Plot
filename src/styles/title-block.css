@@ -323,6 +323,13 @@
   text-align: left;
 }
 
+/* One line a row: a long cell shrinks (revision-cell-fit.ts), then is cut, and never runs over the row below. */
+.tb-rev td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tb-rev th:last-child,
 .tb-rev td:last-child {
   border-right: 0;
