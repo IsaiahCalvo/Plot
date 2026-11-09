@@ -87,7 +87,7 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
-import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
@@ -2905,6 +2905,15 @@ function openPrintPrompt(): void {
   // On a phone the File drawer it came from would stay open behind it, its edge at the dialog's side (UI audit 39).
   closePhoneDrawer();
   render();
+  // Read the plans while the box is read, so Issue does not start with ten seconds of "Reading the plans…".
+  const document = state.document;
+  setTimeout(() => {
+    if (!state.printPrompt || state.document !== document) return;
+    void roomsForBlankLocations(document)
+      .catch(() => [])
+      .then(() => warmIssueReads(document))
+      .catch(() => undefined);
+  }, 400);
 }
 
 function closePrintPrompt(): void {
@@ -2948,7 +2957,7 @@ async function confirmPrint(): Promise<void> {
     // A locked page's copy of the job fills its blank Locations the same way (slice 13).
     const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(`Sheet ${done + 1} of ${total}…`));
+    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Sheet ${done + 1} of ${total}…` : "Putting the plans in…"));
     const inspection = inspectIssuePdf(bytes);
     // The count names Sheets; the Drawing List's Attached PDFs ride at the end of a whole set (slice 19).
     const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
@@ -2969,16 +2978,7 @@ async function confirmPrint(): Promise<void> {
     if (state.openPath) {
       try {
         await sayIssueStep("Saving to the job folder…");
-        const issued = await api<{ path: string; pageCount: number }>("/api/plots/issue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            jobFolder: state.jobFolder,
-            fileName,
-            document: printed,
-            scope,
-          }),
-        });
+        const issued = await saveIssuedPdf(bytes, fileName, { document: printed, scope });
         // The copy in the job folder is the one that counts: Open PDF shows that
         // file, and the toast stays long enough to press it (critique 6, finding 9).
         setStatus(
@@ -3034,11 +3034,7 @@ async function printDraft(sheetId: string): Promise<void> {
       return;
     }
     try {
-      const saved = await api<{ path: string }>("/api/plots/issue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobFolder: state.jobFolder, fileName, document: printed, draftSheetId: sheetId }),
-      });
+      const saved = await saveIssuedPdf(bytes, fileName, { document: printed, draftSheetId: sheetId });
       const name = saved.path.split(/[\/]/).pop() ?? saved.path;
       setStatus(`Printed ${number} as a draft · ${name}`, "ok", null, { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(saved.path)}`, "_blank", "noopener") });
     } catch {
@@ -7067,6 +7063,25 @@ function neighborSheet(before: PlotDocument, after: PlotDocument, id: string): s
  * the Sheet it was on (or `open`) through any renumbering, or on its
  * neighbor when that Sheet is gone.
  */
+/**
+ * Put the PDF the desk just drew in the job folder, as drawn. A server that does not know that
+ * route yet (the test site, an older install) draws it itself from the document, as before.
+ */
+async function saveIssuedPdf(bytes: Uint8Array, fileName: string, redraw: Record<string, unknown>): Promise<{ path: string; pageCount: number }> {
+  try {
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const query = new URLSearchParams({ jobFolder: state.jobFolder, fileName });
+    return await api<{ path: string; pageCount: number }>(`/api/plots/issue-pdf?${query}`, { method: "POST", headers: { "Content-Type": "application/pdf" }, body: new Blob([copy], { type: "application/pdf" }) });
+  } catch {
+    return api<{ path: string; pageCount: number }>("/api/plots/issue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobFolder: state.jobFolder, fileName, ...redraw }),
+    });
+  }
+}
+
 /**
  * The Issue button says the step a long Issue is on. A 45-Sheet set showed only "Issuing…" for
  * 40 seconds (Nov 9 walk). The words go straight on the button, then one frame lets them show.

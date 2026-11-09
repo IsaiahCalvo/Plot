@@ -123,6 +123,15 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+function readBytes(req: IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
 function readJson(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -428,6 +437,25 @@ export function plotLocalApi(): Plugin {
             res.setHeader("Content-Type", "application/pdf");
             res.setHeader("Content-Disposition", `inline; filename="${path.basename(filePath).replace(/"/g, "")}"`);
             res.end(readFileSync(filePath));
+            return;
+          }
+
+          // The desk has drawn the PDF already: it lands in the job folder as drawn, with no second
+          // draw here. That second draw was 16 of the 34 seconds a 45-Sheet Issue took (Nov 9 walk).
+          if (req.method === "POST" && url.startsWith("/api/plots/issue-pdf?")) {
+            const query = new URL(url, "http://plot.local").searchParams;
+            const jobFolder = assertSafeRelativeName(query.get("jobFolder") ?? "", "Job folder");
+            const fileName = assertSafeRelativeName(query.get("fileName") ?? "", "File name");
+            const bytes = await readBytes(req);
+            if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") {
+              sendJson(res, 400, { error: "That is not a PDF" });
+              return;
+            }
+            const inspection = inspectIssuePdf(bytes);
+            const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`));
+            mkdirSync(path.dirname(filePath), { recursive: true });
+            writeFileSync(filePath, bytes);
+            sendJson(res, 200, { path: path.relative(root, filePath), pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
             return;
           }
 
