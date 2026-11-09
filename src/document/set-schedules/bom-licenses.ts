@@ -67,18 +67,16 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     lines.set(license.part, line);
   };
   // Every door on a Verkada panel takes a door license, whoever furnishes its reader or lock: a wired door
-  // on a port, a wireless lock on a gateway, an intercom door that is its own controller. Hillsdale's scope
-  // buys 90: 71 Schlage AD-400s on PIM400s on AC12s, 17 doors with AD34s by the door contractor, and the two
-  // TD53 intercom doors, besides 3 intercom licenses (ClickUp rebuild S26-6, Avon 13).
+  // on a port, a wireless lock on a gateway (Hillsdale S26-6, Avon 13). An intercom door that is its own
+  // controller takes none: Verkada includes the door in the intercom license ("Configure a Video Intercom as
+  // a 1-Door AC", help.verkada.com), and EDC's calculators buy it that way (St Leo's 9 door + 4 intercom,
+  // Davion 11, Somerset 3 + 1). A scope that buys one anyway (Hillsdale's 90) adds it as an Other Item.
   const onVerkada = new Set<string>();
   for (const build of panelJob(host as unknown as PanelHost).builds) {
     if (build.family !== "verkada") continue;
     const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
     for (const landing of build.landings) if (!gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc") onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
-    // An intercom that releases its own strike or lock (A2, A9) is an opening too; one beside a wireless lock
-    // door (A3, no strike of its own) is not, since that door already took its license.
-    for (const door of build.ownController) if (door.wiring?.parts.some((part) => part.kind === "strike" || part.kind === "lock")) onVerkada.add(door.lead.id);
   }
   for (const device of devices) {
     const typical = typicalOf(host, device);
