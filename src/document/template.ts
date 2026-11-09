@@ -29,7 +29,7 @@ export const ARCH_D_PAPER: PaperSize = {
 export const EDC_COMPANY: CompanyChrome = {
   name: "Eastern DataComm",
   address: "44 Commerce Way, Hackensack, NJ 07601",
-  phone: "201-457-3311",
+  phone: "888-902-4091",
   site: "easterndatacomm.com",
   legalLine:
     "This drawing is the property of Eastern DataComm. It is loaned subject to return and may not be copied or used except for the project for which it was prepared.",
