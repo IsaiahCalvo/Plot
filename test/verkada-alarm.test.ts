@@ -141,7 +141,9 @@ describe("intrusion jobs", () => {
     const dev = (tag: string) => doc.devices.find((d) => d.name === tag)!;
     expect(doc.devices.map((d) => d.name)).toEqual(["BP-1-01", "WH-1-01", "WH-1-02", "DB-1-01", "DB-1-02"]);
     const words = (tag: string) => { const w = bubbleWordsOf(doc, dev(tag)); return `${w.name} | ${w.cable} | ${w.typical}`; };
-    expect([words("WH-1-01"), words("DB-1-01")]).toEqual(["WH-1-01 | A1 | I7", "DB-1-01 | -- | I8"]);
+    expect([words("WH-1-01"), words("DB-1-01")]).toEqual(["WH-1-01 | A1 | I7", "DB-1-01 |  | I8"]);
+    // The wireless button takes no cable: its Typical stands alone under the name, with no "--" (third look pass).
+    expect(bubbleWordsOf(doc, dev("DB-1-01")).lone).toBe("typical");
     for (const tag of ["WH-1-01", "DB-1-01"]) expect([tag, missingFacts(doc as never, dev(tag))]).toEqual([tag, []]);
     const at = (tag: string) => intrusionPoints(doc).find((p) => p.device.name === tag)!;
     expect([at("DB-1-01").board, at("DB-1-01").input, at("DB-1-02").board]).toEqual(["WH-1-01", "Wireless", "WH-1-02"]);

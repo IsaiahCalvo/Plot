@@ -26,7 +26,7 @@ describe("Storage and Bandwidth", () => {
     // Not in the set until he puts it there; then it prints under the Camera Schedule, on its Sheet.
     expect(table.sheets).toEqual([]);
     await ok("schedule", "sheets", JOB, "storage");
-    expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["N01"]);
+    expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["G01"]); // short, so it rides G01 with the Camera Schedule and the short G schedules
     const rows = rowsOf(table);
     expect(rows).toHaveLength(2);
     // Verkada's published default HQ rate for the CB53-E, and no recorder storage.

@@ -22,7 +22,7 @@ import { bindLeftPanelResize } from "./panel-resize.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
-import { showTitleField } from "../sheet/print-ui.ts";
+import { pickDevicesNow, showTitleField } from "../sheet/print-ui.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { setPolarStep, toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 
@@ -104,6 +104,14 @@ function onChromeClick(event: MouseEvent): void {
   if (titleField && !(titleField as HTMLButtonElement).disabled) {
     event.preventDefault();
     showTitleField.peek()?.(titleField.dataset.sheetId ?? "", titleField.dataset.nextTitleField ?? "");
+    return;
+  }
+
+  // The Next card's "Pick a Typical for 10 doors": the Devices are picked, and the panel shows their Typical row.
+  const nextPick = hit("[data-next-pick]");
+  if (nextPick && !(nextPick as HTMLButtonElement).disabled) {
+    event.preventDefault();
+    pickDevicesNow.peek()?.(nextPick.dataset.sheetId ?? "", (nextPick.dataset.nextPick ?? "").split(",").filter(Boolean));
     return;
   }
 

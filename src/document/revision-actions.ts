@@ -32,8 +32,20 @@ export type RevisionHost<S extends Section> = {
 };
 export type RevisionChange<S extends Section> = { sections?: S[]; issues?: SetIssue[] };
 
-/** The number the next issue takes: one past the last, else 0. */
+/**
+ * The number the next issue takes: one past the last, else 0. A set whose last issue went out under a letter
+ * ("A", Issued for Customer Review) takes the next letter: after A the box offered 0, as if nothing had gone out
+ * (Davion week-two walk, 2026-11-09). He types 0 himself when the set goes to construction.
+ */
 export function nextIssueNumber(host: { readonly issues?: readonly SetIssue[] }): string {
+  const used = new Set((host.issues ?? []).map((issue) => issue.number.trim().toUpperCase()));
+  const last = (host.issues ?? []).at(-1)?.number.trim() ?? "";
+  if (/^[A-Ya-y]$/.test(last)) {
+    for (let code = last.toUpperCase().charCodeAt(0) + 1; code <= 90; code += 1) {
+      // ASME Y14.35 leaves out the letters read as numbers or other letters: I, O, Q, S, X, Z.
+      if (!used.has(String.fromCharCode(code)) && !"IOQSXZ".includes(String.fromCharCode(code))) return String.fromCharCode(code);
+    }
+  }
   const numbers = (host.issues ?? []).map((issue) => Number.parseInt(issue.number, 10)).filter(Number.isFinite);
   return numbers.length > 0 ? String(Math.max(...numbers) + 1) : "0";
 }
@@ -153,7 +165,12 @@ function setIssueSheetChange<S extends Section>(host: RevisionHost<S>, issue: Se
   const order = authoredSheets(host).map((item) => item.id);
   const wanted = new Set(on ? [...issue.sheetIds, sheet.id] : issue.sheetIds.filter((sheetId) => sheetId !== sheet.id));
   const sheetIds = [...order.filter((sheetId) => wanted.has(sheetId)), ...issue.sheetIds.filter((sheetId) => wanted.has(sheetId) && !order.includes(sheetId))];
-  const issues = (host.issues ?? []).map((item) => (item.id === issue.id ? { ...item, sheetIds } : item));
+  // His pick of Sheets is the record now: what the pages showed is read again at the next change.
+  const issues = (host.issues ?? []).map((item) => {
+    if (item.id !== issue.id) return item;
+    const { pageKeys: _keys, ...rest } = item;
+    return { ...rest, sheetIds };
+  });
   const rows = sheet.titleBlock.revisions;
   // Out: this Sheet's own row for the issue goes with it. In: a hand copy gets the row.
   const nextSheet = on

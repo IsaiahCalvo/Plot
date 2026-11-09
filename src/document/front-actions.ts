@@ -111,7 +111,7 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       const cableTags = cableTagSnapshot(document as unknown as Parameters<typeof cableTagSnapshot>[0]);
       // And the panel port each door went out on, so a later change keeps the doors where they were wired (bughunt 38).
       const doorPorts = doorPortSnapshot(document as unknown as PanelHost);
-      const issues = made.issues.map((issue) => (issue.id === made.issue.id ? { ...issue, cableTags, doorPorts } : issue));
+      const issues = made.issues.map((issue) => (issue.id === made.issue.id ? { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id) } : issue));
       return { issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };
     }
     default:

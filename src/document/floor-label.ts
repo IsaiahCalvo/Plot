@@ -151,3 +151,20 @@ export const FLOOR_IN_TAG = "\\d+|[PpMm]\\d+|LL|ll|[Rr]";
 export function floorPattern(floor: number): string {
   return floorLabel(floor);
 }
+
+const ORDINAL_WORDS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth"];
+
+/**
+ * The title a new plan Sheet takes from its floor: "Second Floor Plan", "Roof Plan", "Basement Floor Plan".
+ * A second floor added in the Add a Sheet box went out as "Sheet B02" in the title block and the Drawing List
+ * (mixed job walk, 2026-11-09), while the first plan of a job is "First Floor Plan".
+ */
+export function floorPlanTitle(floor: number): string {
+  const named = namedFloor(floor);
+  if (named) return `${named} Plan`;
+  if (floor < 0) return floor === -1 ? "Basement Floor Plan" : `Basement ${-floor} Floor Plan`;
+  const n = Math.floor(floor);
+  if (n === 0) return "Ground Floor Plan";
+  const tail = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${ORDINAL_WORDS[n - 1] ?? `${n}${tail}`} Floor Plan`;
+}

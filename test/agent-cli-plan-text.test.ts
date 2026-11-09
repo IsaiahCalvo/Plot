@@ -51,7 +51,7 @@ const B02 = 5;
 describe("plot plan text", () => {
   it("lists a page's words with their spots, and keeps the ones --find and --box name", async () => {
     const all = await ok("plan", "text", pdf, "--page", String(B01));
-    expect(all).toMatchObject({ page: B01, pages: 24, size: { widthIn: 17, heightIn: 11 } });
+    expect(all).toMatchObject({ page: B01, pages: 23, size: { widthIn: 17, heightIn: 11 } });
     const tag = all.lines.find((line: { text: string }) => line.text === "C-1-01");
     expect(tag).toMatchObject({ size: expect.any(Number), cx: expect.any(Number), cy: expect.any(Number) });
     // Words on one baseline read as one line; a title block's turned words carry their angle.
@@ -70,8 +70,9 @@ describe("plot plan text", () => {
     expect(on.sheet.worstMissIn).toBeLessThan(0.01);
     const device = (await ok("device", "list", JOB)).find((d: { device: string }) => d.device === "C-1-01");
     const at = on.lines[0].at;
-    // The tag prints beside its Device, a fraction of an inch away on the Sheet.
-    expect(Math.hypot(at.x - device.at[0], at.y - device.at[1])).toBeLessThan(0.7);
+    // The tag prints beside its Device, a fraction of an inch away on the Sheet. Schneider's usual
+    // ring (the default on a plan that is not crowded) stands a little farther off than the small one.
+    expect(Math.hypot(at.x - device.at[0], at.y - device.at[1])).toBeLessThan(0.9);
   });
 
   it("takes a Plot page as its Sheet's paper when the Sheet's plan is a picture", async () => {
@@ -104,7 +105,7 @@ describe("plot plan text", () => {
 
   it("says what is wrong in plain words", async () => {
     expect(await fails("plan", "text", path.join(root, "nope.pdf"))).toMatch(/There is no file/);
-    expect(await fails("plan", "text", pdf, "--page", "40")).toMatch(/has 24 pages\. Pick --page 1 to 24/);
+    expect(await fails("plan", "text", pdf, "--page", "40")).toMatch(/has 23 pages\. Pick --page 1 to 23/);
     expect(await fails("plan", "text", pdf, "--job", JOB)).toMatch(/Give --job and --sheet together/);
     expect(await fails("plan", "text", pdf, "--box", "1,2")).toMatch(/--box takes x,y,w,h/);
     const notPdf = path.join(root, "words.pdf");

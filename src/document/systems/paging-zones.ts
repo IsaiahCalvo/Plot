@@ -115,7 +115,7 @@ export function isIdleHeadEnd(host: Pick<SystemHost, "stencil" | "devices"> & { 
 }
 
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
-const zoneKey = (text: string): string => {
+export const zoneKey = (text: string): string => {
   const words = text.trim().toLowerCase().replace(/\s+/g, " ");
   const first = words.split(" ")[0]!;
   return /^\d+$/.test(first) ? first : words;

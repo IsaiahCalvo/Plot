@@ -129,7 +129,7 @@ export function defaultLayers(): Layer[] {
  * Each Layer's color pill, as Rayon's layer rows carry one. Plot's Layers are
  * a fixed set, so the color follows the id and needs nothing in the job file.
  */
-const LAYER_COLORS: { readonly [layerId: string]: string } = {
+export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_CAMERAS]: "#2f6fde",
   [LAYER_DOORS]: "#b7791f",
   [LAYER_MOTIONS]: "#c2410c",

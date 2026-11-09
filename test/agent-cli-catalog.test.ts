@@ -118,6 +118,8 @@ const ALL = [
   "setDrawingScale",
   // A model swapped on a pick or across the job in one step (the panel's Block and Whole job fields). plot act only.
   "setDevicesBlock",
+  // Zone or Tap typed once for a pick of speakers (the panel's Paging rows). plot act only.
+  "setDevicesField",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

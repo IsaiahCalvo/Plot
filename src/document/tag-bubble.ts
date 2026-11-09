@@ -150,9 +150,14 @@ export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
   if (text.nameOnly) return text;
   const lone = loneHalfOf(host);
-  if (lone === "cable" && !text.typical) return { name: text.name, cable: text.cable, typical: "", lone };
-  if (lone === "typical" && !text.cable) return { name: text.name, cable: "", typical: text.typical, lone };
+  if (lone === "cable" && halfEmpty(text.typical)) return { name: text.name, cable: text.cable, typical: "", lone };
+  if (lone === "typical" && halfEmpty(text.cable)) return { name: text.name, cable: "", typical: text.typical, lone };
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
+}
+
+/** A half with nothing in it: no code, or the "--" a Device set to take no cable already carries (Avon's wireless locks, South Amboy's 91). */
+function halfEmpty(word: string): boolean {
+  return !word || word === EMPTY_HALF_TEXT;
 }
 
 const loneCache = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; lone: "cable" | "typical" | null }>();
@@ -177,8 +182,8 @@ export function loneHalfOf(host: BubbleHost): "cable" | "typical" | null {
     if (device.placement.kind !== "placed") continue;
     const text = bubbleTextOf(host, device);
     if (text.nameOnly) continue;
-    if (!text.cable) noCable = true;
-    if (!text.typical) noTypical = true;
+    if (halfEmpty(text.cable)) noCable = true;
+    if (halfEmpty(text.typical)) noTypical = true;
     if (noCable && noTypical) break;
   }
   const lone = noCable === noTypical ? null : noCable ? "typical" : "cable";
@@ -268,7 +273,7 @@ function wordRoomIn(r: number, sizePt: number, clear: boolean, nameOnly: boolean
 }
 
 /** The furthest the half line moves off center, as a share of a code's room. */
-const SPLIT_MOST = 0.5;
+const SPLIT_MOST = 0.75;
 
 /**
  * How far the half line moves (inches, right positive) so a code too long for
@@ -380,7 +385,7 @@ function countedCodes(list: string): string {
 }
 
 /** The narrowest a word is pressed before its type goes smaller instead. */
-const SQUEEZE_MIN = 0.6;
+const SQUEEZE_MIN = 0.8;
 
 /**
  * The words one bubble prints in the job's ring. Schneider's bubbles are one

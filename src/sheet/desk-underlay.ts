@@ -7,7 +7,7 @@ import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { isLayerHidden } from "../document/layers.ts";
-import { underlayDisplayOf, underlayLevelsOf } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf } from "../document/underlay-display.ts";
 import { levelsMark, paintTone, syncToneFilter } from "./underlay-tone.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
 import { shownPlacement } from "../document/underlay-clip.ts";
@@ -312,11 +312,12 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
   if (el instanceof HTMLCanvasElement) {
     // A PDF's tone is in its pixels, not a filter (underlay-tone.ts).
     const levels = underlayLevelsOf(display);
-    paintTone(el, display.tone, levels);
+    const weight = underlayWeightOf(underlay);
+    paintTone(el, display.tone, levels, weight);
     // The sharp detail over it follows its opacity; a new tone or new levels paint it again from its own raster.
     el.parentElement?.querySelectorAll<HTMLCanvasElement>("canvas.underlay-detail").forEach((detail) => {
-      paintTone(detail, display.tone, levels);
-      if (detail.dataset.baked !== display.tone || (detail.dataset.levels ?? "") !== levelsMark(levels)) detail.remove();
+      paintTone(detail, display.tone, levels, weight);
+      if (detail.dataset.baked !== display.tone || (detail.dataset.levels ?? "") !== levelsMark(levels) || (detail.dataset.weight ?? "") !== levelsMark(weight)) detail.remove();
       else detail.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
     });
   }
@@ -372,6 +373,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
       heightPx: Math.max(1, Math.round(height)),
       tone: underlayDisplayOf(underlay).tone,
       levels: underlayLevelsOf(underlayDisplayOf(underlay)),
+      weightPt: underlayWeightOf(underlay),
     });
     // Drawn: what reads the plan's ink (notes-settle.ts) may measure it now.
     canvas.dataset.painted = "1";

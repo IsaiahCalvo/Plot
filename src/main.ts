@@ -214,7 +214,10 @@ import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
 import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./document/cloud-delta.ts";
-import { putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
+import { landAllPlans } from "./document/land-all.ts";
+import { modelProblems } from "./document/links/document.ts";
+import { cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -3825,10 +3828,13 @@ async function putScheduleOnSheets(): Promise<void> {
     const first = after[0] ?? null;
     if (first) openSheet(first);
     const list = after.map(drawingNumber).join(", ");
-    const section = SET_SCHEDULE_INFO[printed].section;
+    // A short schedule may print on Section G's shared Sheet in place of its own Section's (set-schedules/sheets.ts).
+    const section = first?.[0] ?? SET_SCHEDULE_INFO[printed].section;
     setStatus(
       before.length === 0
-        ? `Added ${after.length === 1 ? "Sheet" : "Sheets"} ${list} in Section ${section}. ${after.length === 1 ? "It prints" : "They print"} with the set and update with every edit.`
+        ? after.length === 1
+          ? `It prints on Sheet ${list} with the set and updates with every edit.`
+          : `Added Sheets ${list} in Section ${section}. They print with the set and update with every edit.`
         : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
       "ok",
       first,
@@ -7073,6 +7079,35 @@ function provideSlots(): void {
     const many = actions.length > 1;
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
+    render();
+  });
+  pickDevicesNow.provide((sheetId, deviceIds) => {
+    if (!state.document || deviceIds.length === 0) return;
+    if (sheetId !== state.selectedSheetId) openSheet(sheetId);
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) } });
+    syncSelectedDevice();
+    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. Choose in the Typical row.`);
+    render();
+  });
+  landAllNow.provide((closetId) => {
+    const doc = state.document;
+    const plan = doc ? landAllPlans(doc).find((item) => item.closet.id === closetId) : undefined;
+    if (!doc || !plan) return;
+    const what = `${plan.count} cable${plan.count === 1 ? "" : "s"}`;
+    if (!runSheetEdit([plan.action as PlotAction], `Land ${what} on ${plan.switchName}`, `${what} landed on ${plan.switchName}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, links: modelProblems(state.document), landOffers: landOffersOf(state.document), sets: setWarnings(state.document) };
+    render();
+  });
+  cloudNewDevicesNow.provide((revision) => {
+    const doc = state.document;
+    const fresh = doc ? newCloudsOf(doc) : undefined;
+    if (!doc || !fresh) return;
+    const actions = newDeviceCloudActions(fresh.list, revision);
+    if (actions.length === 0) return;
+    const count = fresh.list.reduce((sum, item) => sum + item.count, 0);
+    // One undo step, however many clouds and Sheets.
+    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? "a new Device" : "new Devices"}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} new ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, newClouds: newCloudsOf(state.document), pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
   removePastCloudsNow.provide(() => {
