@@ -82,6 +82,19 @@ function pick(next: Picked | null): void {
   document.querySelector(selector)?.classList.add("is-picked");
 }
 
+/**
+ * The pick outlives a repaint. The class is only on the node, so the paint
+ * that follows a move or a resize drew the box bare: its grabbers went away
+ * after every drag and he had to click it again to drag a second corner (drag
+ * audit, 2026-11-09). In Visio and Figma a shape stays picked after a drag.
+ */
+function keepPick(): void {
+  if (!picked) return;
+  const selector = picked.kind === "view" ? `[data-sheet-view="${CSS.escape(picked.id)}"]` : picked.kind === "table" ? "[data-sheet-table]" : "[data-notes-frame]";
+  const node = document.querySelector(selector);
+  if (node && !node.classList.contains("is-picked")) node.classList.add("is-picked");
+}
+
 function removeRows(target: Element, sheet: string): MenuRow[] | null {
   const view = target.closest<HTMLElement>("[data-sheet-view]");
   if (view?.dataset.sheetView) {
@@ -246,4 +259,7 @@ export function installManage(): void {
   document.addEventListener("click", onClick, true);
   document.addEventListener("wheel", closeManageMenu, { passive: true, capture: true });
   bindManageDrags();
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(keepPick).observe(document.body, { childList: true, subtree: true });
+  }
 }

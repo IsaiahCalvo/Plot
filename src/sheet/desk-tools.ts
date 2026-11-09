@@ -35,7 +35,7 @@ function uprightOf(shape: Shape, frame: ShapeFrame): Shape {
 }
 import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
-import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
+import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
 import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, type Pin } from "./handle-kit.ts";
 import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin, shapePin } from "./pin-state.ts";
@@ -44,7 +44,7 @@ import { PIN_MOVED_EVENT } from "./pin-pos.ts";
 import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from "./pin-drag.ts";
 import type { DevicePin } from "../document/device.ts";
 import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hit.ts";
-import { gripIndex, type HandleId } from "./handles.ts";
+import { gripIndex, handleAxesOf, type HandleId } from "./handles.ts";
 import { groupStretch } from "./group-stretch.ts";
 import { pressCount } from "./press-count.ts";
 import { focusedOpening } from "./wall-focus.ts";
@@ -120,6 +120,7 @@ import {
   isClickDrawTool,
   isDragOutTool,
   isDrawTool,
+  isSnapping,
   isStreamTool,
   streamsNow,
   paintDrawOverlay,
@@ -1267,7 +1268,7 @@ type EditDrag =
       paints: Box[];
       held: boolean;
     }
-  | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame }
+  | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }
   | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
   | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame; shapeId?: string }
@@ -1385,7 +1386,10 @@ export function bindShapeEditing(input: {
    * endpoint there sent the whole shape with it.
    */
   const pointFor = (kind: string, event: PointerEvent): ScalePoint =>
-    kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" ? pointFrom(event) : snapped(event);
+    // A pick box's corner is not a new point either: Survey's group resize reads the pointer as it is
+    // (useSVGInteraction "group-resize"). With the drawing's 16 px snap the corner leapt 12 px and then
+    // stood still for 20 (drag trace, 2026-11-09). A lone box's handle has its own 6 px edge snap (resizeTarget).
+    kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" || kind === "groupScale" || kind === "resize" ? pointFrom(event) : snapped(event);
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
 
@@ -1403,26 +1407,35 @@ export function bindShapeEditing(input: {
     });
 
   /** The box a resize frame asks for: the padded box resized, the pad taken back off. */
-  const resizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; pin: Pin; frame: ShapeFrame }, event: PointerEvent): Box => {
+  const resizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }, event: PointerEvent): Box => {
+    state.lines = [];
     if (state.frame.deg) return turnedResizeTarget(state, event);
-    const pointer = gripCursor({
-      raw: pointFrom(event),
-      grab: state.grab,
-      shapeId: state.id,
-      anchor: null,
-      shiftKey: false,
-      sheet: input.sheet,
-      devices: liveDevices(),
-      zoom: screenScale(),
-      axis: false,
-    });
+    const raw = pointFrom(event);
+    let pointer = { xIn: raw.xIn + state.grab.xIn, yIn: raw.yIn + state.grab.yIn };
     // A circle or an arc cannot stretch, so its box always scales both ways
     // alike; otherwise the fitted circle slid off the corner it was anchored on.
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
+    const centered = event.ctrlKey || event.metaKey || event.altKey;
+    const constrained = event.shiftKey || round;
     // The far side holds still, as in Visio, draw.io and Survey; Ctrl or Cmd (Visio) or Alt (Survey) holds the middle.
-    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey || event.altKey });
-    return unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round }), state.pad);
+    const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered });
+    // Survey (snapGuides.js `snapResizePoint`): the dragged edge pulls onto
+    // other marks' edges within 6 screen px, each axis on its own, and a guide
+    // says which. This was the drawing's object snap (16 px), which threw an
+    // edge 14 px ahead of the hand and then held it for 14 more (drag trace,
+    // 2026-11-09). A locked ratio or a resize from the middle moves more than
+    // the grabbed edge, so those go free, and so does Alt.
+    let at: { atX: number | null; atY: number | null } = { atX: null, atY: null };
+    if (isSnapping() && !constrained && !centered) {
+      state.targets ??= guideTargets([state.id]);
+      const pull = edgePull(pointer, handleAxesOf(state.handle), state.targets, GUIDE_PULL_PX / (PX_PER_IN * screenScale()));
+      pointer = { xIn: pointer.xIn + pull.dx, yIn: pointer.yIn + pull.dy };
+      at = pull;
+    }
+    const padded = resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained });
+    if (at.atX !== null || at.atY !== null) state.lines = edgeLines(padded, at.atX, at.atY, state.targets ?? []);
+    return unpadBox(padded, state.pad);
   };
 
   /**
@@ -1575,6 +1588,21 @@ export function bindShapeEditing(input: {
   /** Everything on this Sheet a moving pick can line up with, as boxes. */
   const guideTargets = (ids: readonly string[]): Box[] => {
     const moving = new Set(ids);
+    // Survey lines a drag up only with marks he can see (useSVGInteraction
+    // `collectSnapTargets`: "boxesTouch(box, visible)"), so nothing off screen pulls it.
+    const frame = input.viewport.getBoundingClientRect();
+    const seen = [
+      [Math.max(frame.left, 0), Math.max(frame.top, 0)],
+      [Math.min(frame.right, window.innerWidth), Math.max(frame.top, 0)],
+      [Math.min(frame.right, window.innerWidth), Math.min(frame.bottom, window.innerHeight)],
+      [Math.max(frame.left, 0), Math.min(frame.bottom, window.innerHeight)],
+    ].map(([x, y]) => viewportInchesFromClient(input.viewport, input.zoom(), x!, y!));
+    const x0 = Math.min(...seen.map((point) => point.xIn));
+    const x1 = Math.max(...seen.map((point) => point.xIn));
+    const y0 = Math.min(...seen.map((point) => point.yIn));
+    const y1 = Math.max(...seen.map((point) => point.yIn));
+    const inSight = (box: Box): boolean =>
+      !(x1 > x0 && y1 > y0) || (box.xIn <= x1 && box.xIn + box.widthIn >= x0 && box.yIn <= y1 && box.yIn + box.heightIn >= y0);
     const shapes = input.sheet.shapes
       .filter((shape) => !moving.has(shape.id) && !isLayerHidden(input.sheet.layerStates, shape.layerId))
       .map((shape) => shownBox(shape));
@@ -1582,7 +1610,7 @@ export function bindShapeEditing(input: {
       .map((device) => device.placement)
       .filter((placement) => placement.kind === "placed" && placement.sheetId === input.sheet.id)
       .map((placement) => deviceBox(placement as { xIn: number; yIn: number; widthIn: number; heightIn: number }));
-    return [...shapes, ...placed];
+    return [...shapes, ...placed].filter(inSight);
   };
 
   /** The box the multi-selection handles are drawn on: Shapes, and Devices as painted. */
@@ -1734,7 +1762,7 @@ export function bindShapeEditing(input: {
       input.onResizeShape?.(drag.id, next, "skip");
       // Survey's live readout: the new width and height beside the box.
       if (drag.frame.deg) paintGuides([]);
-      else paintGuides([], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
+      else paintGuides(drag.lines ?? [], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
       return;
     }
     if (drag.kind === "vertex") {
@@ -1928,7 +1956,7 @@ export function bindShapeEditing(input: {
   let copying: { keys: CopyWatch; home: ReturnType<typeof homeClones> } | null = null;
   const startCopyWatch = (ids: readonly string[], event: PointerEvent): void => {
     endCopyWatch();
-    const nodes = ids.flatMap((id) => [...input.viewport.querySelectorAll(`[data-shape-layer] [data-shape-id="${CSS.escape(id)}"], [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
+    const nodes = ids.flatMap((id) => [...input.viewport.querySelectorAll(`[data-shape-layer] [data-shape-id="${CSS.escape(id)}"]:not(.handle-layer), [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
     const home = homeClones(nodes);
     const keys = watchCopyKey(isCopyEvent(event), (copy) => home.show(copy));
     home.show(keys.copy());

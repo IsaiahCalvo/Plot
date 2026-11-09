@@ -27,8 +27,10 @@ describe("Survey's handle look", () => {
     expect(armPx("corners")).toBe(36);
   });
 
-  it("gives a mouse a 32 px pad and a finger 44, shrunk so pads never overlap", () => {
-    expect(hitPadPx({ coarse: false, minPx: 11 })).toBe(32);
+  it("gives a mouse the grabber plus 4 px a side (never under 20) and a finger 44, shrunk so pads never overlap", () => {
+    // Survey's handleHitPad.js since w63: 32 reached far enough off a corner to take a box-select.
+    expect(hitPadPx({ coarse: false, minPx: 11 })).toBe(20);
+    expect(hitPadPx({ coarse: false, minPx: 20 })).toBe(28);
     expect(hitPadPx({ coarse: true, minPx: 11 })).toBe(44);
     expect(hitPadPx({ coarse: true, neighborPx: 20, minPx: 11 })).toBe(20);
     expect(hitPadPx({ coarse: false, neighborPx: 4, minPx: 11 })).toBe(11);

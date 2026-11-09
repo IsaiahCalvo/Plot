@@ -144,6 +144,8 @@ export function bindDeviceDrag(input: {
   let lastHeld = false;
   /** The paper move the last tag frame showed: the release keeps exactly that. */
   let tagPaper: { dx: number; dy: number } | null = null;
+  /** Whether the last tag frame sat against its symbol (null: no frame yet). */
+  let tagSettled: boolean | null = null;
 
   const paint = (dxIn: number, dyIn: number): void => {
     markSlotDirty("devices");
@@ -153,6 +155,13 @@ export function bindDeviceDrag(input: {
       // changes nothing he did not already see.
       const paper = planDeltaToScreen(dxIn, dyIn);
       const drop = dxIn || dyIn ? input.onTagDrop?.(press.ids[0]!, paper.dx, paper.dy) : null;
+      // The pull to the symbol takes hold, or lets go, a bubble width out: the
+      // tag glides across that gap instead of leaping it (66 px in one frame
+      // in the drag trace of 2026-11-09). Every other frame follows the hand
+      // with no easing, so the drag never lags.
+      const settled = Boolean(drop && !drop.leader);
+      if (tagSettled !== null && settled !== tagSettled) glideTag(press.tag);
+      tagSettled = dxIn || dyIn ? settled : null;
       if (drop) {
         tagPaper = { dx: drop.dxIn, dy: drop.dyIn };
         const plan = screenDeltaToPlan(drop.dxIn, drop.dyIn);
@@ -263,6 +272,7 @@ export function bindDeviceDrag(input: {
   };
 
   const attach = (): void => {
+    tagSettled = null;
     window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -333,6 +343,11 @@ export function bindDeviceDrag(input: {
  */
 function paintTag(label: HTMLElement, dxIn: number, dyIn: number, leader?: TagLeader | null): void {
   const moving = Boolean(dxIn || dyIn);
+  // Going home (release, Esc) is never eased: the paint that follows draws it where it landed.
+  if (!moving) {
+    window.clearTimeout(glides.get(label));
+    label.style.transition = "";
+  }
   label.style.translate = moving ? `${dxIn * PX_PER_IN}px ${dyIn * PX_PER_IN}px` : "";
   const mark = label.closest<HTMLElement>(".device-mark");
   mark?.toggleAttribute("data-tag-dragging", moving);
@@ -363,6 +378,17 @@ function drawLiveLeader(mark: HTMLElement, leader: TagLeader | null | undefined)
   line.style.setProperty("--lead-y", String(Math.round(leader.y1 * k * 10) / 10));
   line.style.setProperty("--lead-len", String(Math.round(Math.hypot(dx, dy) * 10) / 10));
   line.style.setProperty("--lead-deg", `${Math.round((Math.atan2(dy, dx) * 1800) / Math.PI) / 10}deg`);
+}
+
+const TAG_GLIDE_MS = 90;
+const glides = new WeakMap<HTMLElement, number>();
+
+/** Ease the tag's next move, then go back to following the pointer frame for frame. */
+function glideTag(label: HTMLElement): void {
+  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  window.clearTimeout(glides.get(label));
+  label.style.transition = `translate ${TAG_GLIDE_MS}ms ease-out`;
+  glides.set(label, window.setTimeout(() => { label.style.transition = ""; }, TAG_GLIDE_MS + 20));
 }
 
 function swallowClick(event: MouseEvent): void {
