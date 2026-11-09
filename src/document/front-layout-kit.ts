@@ -1,3 +1,4 @@
+import type { FigureLook } from "./figure-look.ts";
 import type { TypicalImage } from "./typicals.ts";
 import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
@@ -14,13 +15,15 @@ export const FRONT_PAD_IN = sheetIn(CONTENT_LEFT_PT);
  */
 export type FrontItem =
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" | "end"; readonly flip?: string }
-  | { readonly kind: "hint"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number }
+  | { readonly kind: "hint"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly anchor?: "start" | "middle"; /** The field a double-click on the hint opens (page-sources.ts `coverFieldOf`'s names). */ readonly field?: string }
+  /** A screen-only dashed box that marks where a missing part goes (the cover's picture); paper never gets it. */
+  | { readonly kind: "slot"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly field: string; readonly tip: string }
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: number }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
   /** A closed outline: a revision cloud's scallops or a delta's triangle. */
-  | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
-  | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number; readonly flip?: string }
+  | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number; /** A tint inside the ring: a color and how much of it shows over the paper. */ readonly fill?: { readonly color: string; readonly alpha: number } }
+  | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number; readonly flip?: string; /** Drawn as a Device of that status draws on the plan: existing in screened gray, demolition dashed too (print-figures.ts). */ readonly look?: FigureLook }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   /** The cover's picture (Calvary gap 15), fitted in its box. */
   | { readonly kind: "picture"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly image: TypicalImage };

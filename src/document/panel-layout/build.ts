@@ -5,7 +5,7 @@ import {
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
-import { gatewayModel, gatewayOnFamily, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
+import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
 import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
@@ -64,6 +64,15 @@ export interface Landing {
    * door port. On a Mercury panel the bus is the controller's Reader 1, eight gateways at most.
    */
   readonly pimBus?: number;
+  /**
+   * A gateway fed 24 VDC from a Trove1 kit's eFlow4NB, not 12 VDC: set when the chain's gateways at
+   * 12 VDC would pass the kit's one supply and the gateway's data sheet gives a 24 VDC draw (16 GWE: 330 mA
+   * each at 12 VDC, 100 mA at 24 VDC). EDC's originals power gateways from the head end over the shielded
+   * 18/4 (Avon calc: "ShPL 18/4 Plenum Shielded (RS-485 / 12V+)", "12/24V Gateway power supply"); South
+   * Amboy's calc buys one Trove1 kit (eFlow4NB 12/24 VDC, VR6 for 12 VDC boards) for 16 GWE and no other
+   * supply, PoE injector or plug-in adapter, so 24 VDC is the data-sheet option that fits (Nov 9 audit).
+   */
+  readonly gatewayVolts?: 24;
   /** The board supply this door's board runs on, when the panel has more than one: "DPS2" (bughunt 15). */
   readonly boardPower?: string;
   /**
@@ -474,9 +483,20 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const to = moved.get(l);
     return to ? { ...l, rexPower: to } : l;
   });
+  // A Trove1 kit whose gateways at 12 VDC pass its one supply feeds them 24 VDC instead (Landing.gatewayVolts).
+  const kitSupply = kit ? power.find((s) => s.inKit && s.role === "board") : undefined;
+  const chainOn = landings.filter((l) => l.pimBus !== undefined);
+  let gateways24 = false;
+  if (kitSupply && chainOn.length > 0 && chainOn.every((l) => gatewayProductOf(l.door.wiring)?.mA24)) {
+    const at12 = boards.reduce((sum, b) => sum + (b.product.selfMa ?? 0), 0) + landings.flatMap((l) => doorLoads(l)).filter((load) => !onLockSupply(load)).reduce((sum, load) => sum + load.mA, 0);
+    if (at12 > supplyLimitMa(kitSupply.product.amps * 1000)) {
+      gateways24 = true;
+      for (let i = 0; i < landings.length; i += 1) if (landings[i]!.pimBus !== undefined) landings[i] = { ...landings[i]!, gatewayVolts: 24 };
+    }
+  }
   // One board supply that cannot carry every board and its readers gets a second beside it (bughunt 15).
   const split = splitBoardPower(power, boards, landings, sfx);
-  const supplied = split.supplies;
+  const supplied = gateways24 ? split.supplies.map((s) => (s === kitSupply ? { ...s, product: { ...s.product, voltageSetting: "24 VDC (gateways); 12 VDC by VR6 (boards)" } } : s)) : split.supplies;
   if (split.byPosition.size > 0) {
     for (let i = 0; i < landings.length; i += 1) {
       const at = landings[i]!.board ? split.byPosition.get(landings[i]!.board!.position) : undefined;

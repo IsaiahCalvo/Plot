@@ -6,6 +6,8 @@ import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
 import { planFurniture } from "../document/plan-furniture.ts";
+import { planLegend } from "../document/plan-legend.ts";
+import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -117,6 +119,7 @@ import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { isSystemDiagramSheet } from "../document/system-page/diagram-sheets.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
 import { isCustomTableSheet } from "../document/tables/custom.ts";
 import { madeSheetSvg } from "./page-state-view.ts";
@@ -127,7 +130,7 @@ import { madeSheetSvg } from "./page-state-view.ts";
  */
 function isPatchingSheet(sheet: Sheet): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || Boolean(sheet.handLayout);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || Boolean(sheet.handLayout);
 }
 
 /**
@@ -154,7 +157,8 @@ import { disarmFields } from "./title-block-fields.ts";
 import { viewportEdgeHtml } from "./edit-mode.ts";
 import { clearFramePick } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
-import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayLevelsOf } from "../document/underlay-display.ts";
+import { toneFilterStagesHtml } from "./underlay-tone.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { layoutViewTags, viewDevicesHtml } from "./view-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
@@ -190,6 +194,14 @@ const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
 /** The main view's camera, kept while an added view is live. */
 const mainCams = new Map<string, ViewportCam>();
+/**
+ * The main view's working zoom and pan, set aside while he is on the paper.
+ * In Sheet mode the plan shows its printed framing, so the paper on screen is
+ * the paper that prints; the working view comes back when he goes into the
+ * Viewport again (first-job walk, 2026-11-09: a zoom left the Sheet showing one
+ * corner of the building while the PDF printed all of it).
+ */
+const workCams = new Map<string, ViewportCam>();
 
 /**
  * AutoCAD's ZOOM Previous ("Zooms to display the previous view. You can
@@ -315,7 +327,8 @@ function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: nu
 }
 
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
-const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number }>();
+/** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
+const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
 type DeskRect = { readonly left: number; readonly right: number; readonly height: number; readonly windowHeight: number };
 
 /**
@@ -351,6 +364,7 @@ export function forgetDeskViews(): void {
   cameras.clear();
   viewportCams.clear();
   mainCams.clear();
+  workCams.clear();
   viewCenters.clear();
   cameraLayouts.clear();
 }
@@ -362,8 +376,8 @@ export function forgetDeskViews(): void {
  */
 export function mainViewportViews(): Record<string, ViewportView> {
   const out: Record<string, ViewportView> = {};
-  for (const [id, live] of viewportCams) {
-    const cam = extraLiveOn === id ? mainCams.get(id) : live;
+  for (const id of new Set([...viewportCams.keys(), ...workCams.keys()])) {
+    const cam = workCams.get(id) ?? (extraLiveOn === id ? mainCams.get(id) : viewportCams.get(id));
     if (!cam || (cam.rotationDeg ?? 0) !== 0) continue;
     if (cam.zoom === 1 && cam.xIn === 0 && cam.yIn === 0) continue;
     out[id] = { zoom: cam.zoom, xIn: cam.xIn, yIn: cam.yIn };
@@ -373,7 +387,7 @@ export function mainViewportViews(): Record<string, ViewportView> {
 
 /** A job opened: its main Viewports show the views it was saved with. */
 export function seedViewportViews(views: Readonly<Record<string, ViewportView>> | undefined): void {
-  for (const [id, view] of Object.entries(views ?? {})) viewportCams.set(id, { zoom: view.zoom, xIn: view.xIn, yIn: view.yIn });
+  for (const [id, view] of Object.entries(views ?? {})) workCams.set(id, { zoom: view.zoom, xIn: view.xIn, yIn: view.yIn });
 }
 
 let viewMoved: (() => void) | null = null;
@@ -419,10 +433,10 @@ export function layerZoomFor(sheetId: string): number {
  * behind Isaiah's Devices the way an xref fade does in CAD. A color matrix maps
  * each pixel's darkness onto that gray over white; white stays white.
  */
-const UNDERLAY_TONE_MATRIX = UNDERLAY_FADED_MATRIX;
-
-function underlayToneDefsHtml(): string {
-  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${UNDERLAY_TONE_MATRIX}" /></filter></svg>`;
+function underlayToneDefsHtml(sheet: Sheet): string {
+  // The plan's levels stretch runs before the fade (underlay-display.ts); desk-underlay.ts keeps it current.
+  const levels = underlayLevelsOf(underlayDisplayOf(sheet.viewport.underlay));
+  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels)}</filter></svg>`;
 }
 
 /**
@@ -526,6 +540,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       if (main) viewportCams.set(input.sheet.id, main);
       else viewportCams.delete(input.sheet.id);
     }
+    // On the paper the plan shows what prints; the working view waits for the next time in.
+    const working = viewportCams.get(input.sheet.id);
+    if (working) {
+      if (working.zoom !== 1 || working.xIn !== 0 || working.yIn !== 0) workCams.set(input.sheet.id, working);
+      viewportCams.delete(input.sheet.id);
+    }
     endMovePlan(false);
     setLiveViewport(null);
     noteLiveCam(null);
@@ -547,6 +567,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     noteLiveCam(liveVp.id);
     extraLiveOn = input.sheet.id;
   }
+  // Back in the main view: the working zoom and pan he left are there again.
+  if (input.focus === "viewport" && !liveVp) {
+    const working = workCams.get(input.sheet.id);
+    if (working) viewportCams.set(input.sheet.id, working);
+    workCams.delete(input.sheet.id);
+  }
   noteLiveViewportCam(viewportCamFor(input.sheet.id));
   setViewportZoomBase(liveVp?.k ?? 1);
   const paper = input.sheet.template.paper;
@@ -567,7 +593,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
-    ${underlayToneDefsHtml()}
+    ${underlayToneDefsHtml(input.sheet)}
     ${calibrateCardHtml(input.sheet)}
     </div>`;
 }
@@ -669,6 +695,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${viewportEdgeHtml(view, liveVp ? undefined : input.focus)}
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
+            ${planLegendHtml(input.document, sheet)}
             <div class="notes-slot">${slot(
               "notes",
               sheet.notes
@@ -1266,6 +1293,61 @@ export function bindDesk(input: {
     return true;
   };
 
+  /**
+   * At Fit sheet, a left panel opened or closed: fit to the room that is left,
+   * and glide there from where the paper stood. Holding the paper still (as
+   * holdFit does for a table) left a quarter of the Sheet under an opened
+   * panel, and gave a closed panel's room to nothing (first-job walk,
+   * 2026-11-09). A snap to the new fit is the sideways jump holdFit was written
+   * to stop, so the paper is fitted at once and eased from its old spot (FLIP).
+   */
+  const glideFit = (): boolean => {
+    const held = fitHolds.get(sheet.id);
+    if (!held || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
+    const now = rectNow();
+    // Not under a docked table: a left panel that closed there fitted the paper into the short
+    // desk, 820 px down to 456 (Nov 9 walk). There the paper holds, as the table's own opening does.
+    const left = onlyLeftEdge(held.rect, now) && Math.abs(held.rect.left - now.left) >= 1 && Math.abs(now.height - held.fit.height) < 1;
+    // A table closed under a paper that was fitted while it was open (a job that opens with its
+    // table docked): the paper stayed small on an empty desk until Ctrl+0 (Nov 9 walk).
+    // The same when a left panel closed while the table was up: back at full height, the desk is
+    // wider than the one the paper was fitted to.
+    const grew = now.height > held.fit.height + 1 || (Math.abs(now.height - held.fit.height) < 1 && Math.abs(now.left - held.fit.left) >= 1);
+    const taller = onlyBottomEdge(held.rect, now) && now.height > held.rect.height + 1 && grew;
+    if (!left && !taller) return false;
+    // A table closes in one frame, so the fit would snap the paper from 820 to 1084 px. It is
+    // fitted at once and eased from where it stood (FLIP). A left panel slides, and each of its
+    // steps is its own small fit, so that case needs no ease.
+    const from = taller ? { left: held.paperLeft, top: held.paperTop, width: paperSlot.getBoundingClientRect().width } : null;
+    fitSheet();
+    if (from) easePaperFrom(from);
+    return true;
+  };
+
+  let easeFrame = 0;
+  const easePaperFrom = (from: { left: number; top: number; width: number }): void => {
+    if (!paperSlot || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const slot = paperSlot;
+    const to = slot.getBoundingClientRect();
+    if (to.width < 1 || (Math.abs(to.left - from.left) < 1 && Math.abs(to.top - from.top) < 1 && Math.abs(to.width - from.width) < 1)) return;
+    cancelAnimationFrame(easeFrame);
+    slot.style.transition = "none";
+    slot.style.transformOrigin = "0 0";
+    slot.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+    easeFrame = requestAnimationFrame(() => {
+      slot.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+      slot.style.transform = "";
+      const done = (): void => {
+        slot.style.transition = "";
+        slot.style.transformOrigin = "";
+        slot.removeEventListener("transitionend", done);
+      };
+      slot.addEventListener("transitionend", done);
+      // A transition that never runs (a hidden tab) still lets go.
+      window.setTimeout(done, 260);
+    });
+  };
+
   /** The desk size the paper and its margin were last laid out for. */
   // Taken when the camera starts, not here: read here, before presize, it laid
   // the new desk out at the old zoom and presize threw that layout away, 15 to
@@ -1529,7 +1611,7 @@ export function bindDesk(input: {
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
     const at = paperSlot.getBoundingClientRect();
-    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom });
+    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom, fit: rectNow() });
     else fitHolds.delete(sheet.id);
     flash();
   };
@@ -1756,7 +1838,7 @@ export function bindDesk(input: {
       quietBars = true;
       bars?.hush();
       try {
-        if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) return;
+        if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
         if (camera.fitted || layoutMoved(sheet.id)) {
           if (!fitPlanForPhone()) fitSheet();
           return;
@@ -1907,7 +1989,7 @@ export function bindDesk(input: {
       // A paint that opened or closed a panel hands us a desk of another width:
       // at Fit it fits again, otherwise the center point holds. A left panel
       // alone holds the paper still (holdFit).
-      if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) {
+      if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) {
         // Held where Fit sheet put it.
       } else if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();
@@ -2003,6 +2085,38 @@ export function bindDesk(input: {
       strip.classList.add("is-editing");
       strip.insertAdjacentHTML("beforeend", `<div class="title-edit">${titleBlockEditFields({ sheet: live.sheet, document: live.document })}</div>`);
       bindTitleCommit(strip);
+    }
+    // The paper shows what prints; the working zoom and pan wait in workCams and
+    // come back with the Viewport (see workCams). The plan glides between the two.
+    const swapTo = (cam: ViewportCam): void => {
+      if (worldEl) {
+        worldEl.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+        window.setTimeout(() => {
+          if (worldEl) worldEl.style.transition = "";
+        }, 200);
+      }
+      vpCam = cam;
+      applyViewportWorld();
+    };
+    // The paint that asked for this switch may have moved the view between the
+    // two maps already (renderDeskHtml), so settle the maps, then go where they say.
+    if (from === "viewport" && focus !== "viewport") {
+      const working = viewportCams.get(sheet.id);
+      if (working) {
+        workCams.set(sheet.id, working);
+        viewportCams.delete(sheet.id);
+      }
+    } else if (focus === "viewport") {
+      const working = workCams.get(sheet.id);
+      if (working) {
+        workCams.delete(sheet.id);
+        viewportCams.set(sheet.id, working);
+      }
+    }
+    const want = viewportCamFor(sheet.id);
+    if (want.zoom !== vpCam.zoom || want.xIn !== vpCam.xIn || want.yIn !== vpCam.yIn) {
+      swapTo(want);
+      if (want === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheet.id);
     }
     lastBoundFocus = { sheetId: sheet.id, focus, pendingMarker: false };
     publish();
@@ -2395,7 +2509,10 @@ export function bindDesk(input: {
         // And the double-click goes into the Viewport, as on a plan (Isaiah, 2026-10-22: the
         // plan's double-click said "Viewport", another page's said nothing): one rule on every
         // page, so zoom and pan work inside any Viewport. A pick on the page stays its own.
-        if (inViewport && input.focus !== "viewport") input.onFocus("viewport");
+        // A cover line that comes from the title block opens that field in Title block mode
+        // (page-go.ts): going into the Viewport here took the mode straight back.
+        const opensTitleBlock = hit.kind === "field" && hit.field.startsWith("tb:");
+        if (inViewport && input.focus !== "viewport" && !opensTitleBlock) input.onFocus("viewport");
         return;
       }
       // A page Plot draws has no Devices to pick and no added views: its Viewport mode is the zoom and pan.
@@ -3038,6 +3155,16 @@ export function paperPixelSize(sheet: Sheet): { width: number; height: number } 
     width: sheet.template.paper.widthIn * PX_PER_IN,
     height: sheet.template.paper.heightIn * PX_PER_IN,
   };
+}
+
+/** The plan's own legend box, when its Show box is on, as the Issue prints it (plan-legend.ts). */
+function planLegendHtml(document: PlotDocument, sheet: Sheet): string {
+  const legend = planLegend(document, sheet);
+  if (!legend) return "";
+  const view = viewportBoxInches(sheet);
+  const k = PX_PER_IN;
+  const b = legend.box;
+  return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
 }
 
 /** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */

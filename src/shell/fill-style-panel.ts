@@ -74,7 +74,7 @@ export function fillRowsFor(fills: readonly FillStyle[], target: string, off: st
     const scale = common(hatches.map((h) => h.scale));
     const angle = common(hatches.map((h) => h.angleDeg));
     const field = (edit: "scale" | "angle", value: number | null, unit: string, label: string) =>
-      `<label class="pp-input has-unit"><input type="text" inputmode="decimal" spellcheck="false" autocomplete="off" data-fs-${edit} ${target} value="${value === null ? "" : trim(value)}" data-pp-was="${value === null ? "" : trim(value)}" placeholder="${value === null ? "Mixed" : ""}" aria-label="${label}" ${off ? "readonly" : ""} /><span class="pp-unit">${unit}</span></label>`;
+      `<label class="pp-input has-unit"><input type="text" data-kind="${edit === "angle" ? "degrees" : "number"}" inputmode="decimal" spellcheck="false" autocomplete="off" data-fs-${edit} ${target} value="${value === null ? "" : trim(value)}" data-pp-was="${value === null ? "" : trim(value)}" placeholder="${value === null ? "Mixed" : ""}" aria-label="${label}" ${off ? "readonly" : ""} /><span class="pp-unit">${unit}</span></label>`;
     hatchRow = ppKit.row("Hatch", `<div class="pp-pair">${field("scale", scale, "×", "Hatch scale")}${field("angle", angle, "°", "Hatch angle")}</div>`);
   }
   return `${ppKit.row("Fill", `<div class="fs-line">${swatch}${type}</div>`)}${hatchRow}`;

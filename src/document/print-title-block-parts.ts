@@ -1,6 +1,7 @@
 import { REVISION_WIDTH_IN, STRIP_HEIGHT_IN } from "../sheet/title-block-layout.ts";
 import { PX, TB_CSS, baselineIn, block, lineIn, widthIn, wrapLines, type TbRect, type TbText } from "./print-title-block-css.ts";
 import { EDC_LOGO_ASPECT } from "./print-logo.ts";
+import { revisionCellFit } from "./revision-cell-fit.ts";
 
 type Values = {
   readonly forRecord: boolean;
@@ -78,7 +79,12 @@ export function layoutRevision(
   };
   HEADERS.forEach((label, col) => cell(label, col, top));
   rows.forEach((row, index) => {
-    KEYS.forEach((key, col) => cell(row[key], col, top + headerH + index * rowH));
+    KEYS.forEach((key, col) => {
+      // One line a row: long words shrink, then are cut, so they never print over the row below.
+      const fit = revisionCellFit(row[key], col);
+      const box = { x: lefts[col]! + pad.x, w: widths[col]! - 2 * pad.x - (col < 3 ? PX : 0) };
+      block(texts, fit.text, fit.style, box, top + headerH + index * rowH + pad.y, col === 2 ? "left" : "center");
+    });
   });
 }
 

@@ -49,6 +49,8 @@ const CAMERA_COLOR: Readonly<Record<string, string>> = Object.fromEntries([
   ...VERKADA_CONES.map((model, index) => [model, CONE_COLORS[index]!]),
   ...OTHER_CONES.flatMap((models) => models.map((model, index) => [model, otherColor(index)])),
 ]);
+/** The pin color of an indoor speaker on EDC's paging surveys. */
+const SPEAKER_BLUE = "#5098f0";
 const INSIDE = "#2e8b9a";
 const OUTSIDE = "#f08080";
 
@@ -159,9 +161,9 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
     case "airSensor":
       return target(/^SV/i.test(model) ? "#ff0000" : "#1f6fb5");
     case "speaker":
-      // A horn: filled yellow outside, plain inside.
+      // A horn: filled yellow outside; inside, the blue EDC's paging surveys pin a speaker in (Watchung, 2025-06-27).
       // The flare curves out from a wide neck, so it never reads as a camera's pointed cone.
-      return `${shape(BLACK, "M10 16.5 C9.6 11.5 6.8 7.4 4 4.5 H20 C17.2 7.4 14.4 11.5 14 16.5 Z", exterior ? "#ffff00" : "#ffffff", 1.2)}${ring(pen("#000000", 1.2), 12, 18.4, 2.4, "#ffffff")}`;
+      return `${shape(BLACK, "M10 16.5 C9.6 11.5 6.8 7.4 4 4.5 H20 C17.2 7.4 14.4 11.5 14 16.5 Z", exterior ? "#ffff00" : SPEAKER_BLUE, 1.2)}${ring(pen("#000000", 1.2), 12, 18.4, 2.4, "#ffffff")}`;
     // Intrusion alarm (Davion, 2026-11-02): alarm red, so it reads apart from access control's blue and green.
     case "alarmPanel":
       return labelBox(/^[A-Z]{2,4}$/.test(model) ? model : "BP", "#ff8080");

@@ -2,6 +2,7 @@ import type { Typical } from "./typicals.ts";
 import { typicalCode } from "./typicals.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
+import { SYSTEM_PRODUCTS } from "./systems/products.ts";
 
 /**
  * A parts row patched by hand (`typical edit --patch`) can name another
@@ -9,7 +10,7 @@ import { keyNumbers } from "./typical-gen/parts.ts";
  * M420P and SCAN II while its drawing still drew the Securitron M62 and
  * Bosch DS160, with their terminals (gap 5b). The key list follows the row,
  * so only the drawing is wrong; Issue says so, and "Use a library part"
- * (plot typical terminal --edit replacePart) swaps the drawn part.
+ * (plot typical swap-part) swaps the drawn part.
  */
 
 export type DrawnPartClash = {
@@ -38,6 +39,18 @@ function sameProduct(row: string, model: string): boolean {
   return at >= 4 && /\d/.test(row.slice(0, at));
 }
 
+/**
+ * EDC sells some LENS parts under its own number: LENSLD1 is the STI SS2400LD-EN stopper station
+ * (lens-products.ts). A row with EDC's number over the maker's drawn part is one product (CPC High Point,
+ * Nov 9 audit: "X2 lists LENSLD1 but draws SS2400LD-EN").
+ */
+function edcPartFor(row: string, model: string): boolean {
+  for (const product of SYSTEM_PRODUCTS.values()) {
+    if (product.edcPart && squash(product.edcPart) === row && squash(product.model) === model) return true;
+  }
+  return false;
+}
+
 export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; readonly devices: readonly { readonly typical?: unknown }[] }): DrawnPartClash[] {
   const used = new Set(host.devices.flatMap((device) => {
     const ref = device.typical as { kind?: string; typicalId?: string } | undefined;
@@ -60,7 +73,7 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
       // time-delay push button, form Z") draws no one maker's product; nor does a row with no model.
       const model = modelOf(drawn);
       if (!model || /included|in the lock|built.?in|by others|existing/i.test(number)) continue;
-      if (sameProduct(squash(number), model)) continue;
+      if (sameProduct(squash(number), model) || edcPartFor(squash(number), model)) continue;
       out.push({ typical: typicalCode(typical), key: key!, row: [row.maker.trim(), number].filter(Boolean).join(" "), drawn });
     }
   }
@@ -68,5 +81,5 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
 }
 
 export function drawnPartText(clash: DrawnPartClash): string {
-  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical terminal --edit replacePart), or fix the row.`;
+  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part ${clash.typical} ${clash.key} --part <library part>), or fix the row.`;
 }

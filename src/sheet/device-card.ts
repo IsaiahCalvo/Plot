@@ -69,10 +69,10 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
         <button type="button" class="p-btn is-icon" data-dc-close aria-label="Close">${CLOSE_SVG}</button>
       </header>
       <label class="dc-field"><span>Description</span>
-        <textarea class="p-input" data-dc-field="description" rows="2" enterkeyhint="done" placeholder="Add a description">${esc(device.description)}</textarea>
+        <textarea class="p-input" data-kind="text" data-dc-field="description" rows="2" enterkeyhint="done" placeholder="Add a description">${esc(device.description)}</textarea>
       </label>
       <label class="dc-field"><span>Location</span>
-        <input class="p-input" data-dc-field="location" type="text" enterkeyhint="done" placeholder="${esc(suggested)}" value="${esc(room)}" />
+        <input class="p-input" data-dc-field="location" data-kind="name" type="text" enterkeyhint="done" placeholder="${esc(suggested)}" value="${esc(room)}" />
       </label>
       ${linkFieldsHtml(document, device)}
       ${facts ? `<dl class="dc-facts">${facts}</dl>` : ""}
@@ -95,7 +95,7 @@ function linkFieldsHtml(document: PlotDocument, device: Device): string {
           <select class="p-input" data-dc-link="typical" data-device-id="${esc(device.id)}">${options}</select>
         </label>
         <label class="dc-field${device.cable?.override ? " is-override" : ""}"><span>Cable${device.cable?.override ? " (by hand)" : ""}</span>
-          <input class="p-input" data-dc-link="cable" type="text" enterkeyhint="done" list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}" title="${esc(CABLE_HELP)}" value="${esc(cable)}" />
+          <input class="p-input" data-dc-link="cable" data-kind="name" type="text" enterkeyhint="done" list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}" title="${esc(CABLE_HELP)}" value="${esc(cable)}" />
         </label>
       </div>
       ${cableDatalistHtml(document)}`;

@@ -65,7 +65,7 @@ export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: 
   const rows = FIELDS.map(
     (field) => `
       <label class="p-row"><span class="p-label">${field.label}</span>
-        <span class="p-field"><input class="p-input" ${field.attr}${field.key === "revDescription" && auto ? " data-print-rev-auto" : ""} type="text" spellcheck="false" autocomplete="off" value="${esc(fields[field.key])}" placeholder="${esc(field.placeholder)}" aria-label="${esc(field.label)}" ${disabled} /></span>
+        <span class="p-field"><input class="p-input" data-kind="${field.key === "revDate" ? "date" : field.key === "revNumber" ? "code" : "name"}" ${field.attr}${field.key === "revDescription" && auto ? " data-print-rev-auto" : ""} type="text" spellcheck="false" autocomplete="off" value="${esc(fields[field.key])}" placeholder="${esc(field.placeholder)}" aria-label="${esc(field.label)}" ${disabled} /></span>
       </label>`,
   ).join("");
   return `

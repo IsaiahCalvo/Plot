@@ -17,6 +17,7 @@ import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList } from "./left-panel.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
+import { bindFieldGuard } from "./field-guard.ts";
 import { bindLeftPanelResize } from "./panel-resize.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
@@ -503,6 +504,7 @@ function followCamera(): void {
 }
 
 export function bindAppFrame(root: ParentNode = document): void {
+  bindFieldGuard();
   bindChromeVerbs();
   bindKeys();
   bindTooltips();

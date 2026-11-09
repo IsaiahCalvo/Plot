@@ -30,6 +30,7 @@ export function editTagInPlace(pick: HandPick, first?: string): boolean {
   const input = document.createElement("input");
   input.type = "text";
   input.className = "hand-tag-edit";
+  input.dataset.kind = "name";
   input.dataset.handTagEdit = "";
   input.maxLength = 40;
   input.spellcheck = false;

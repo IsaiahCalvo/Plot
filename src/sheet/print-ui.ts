@@ -10,7 +10,7 @@ import type { ModelFinding } from "../document/links/index.ts";
 import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
-import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
+import { noRevisionFact, setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import type { PickItem } from "../document/select.ts";
 import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
@@ -23,6 +23,8 @@ import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypic
 
 /** main.ts fills this: Renumber Typicals as one undo step, then repaint Issue. */
 export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow");
+/** Puts Sheets that sit on no recorded revision into one, from the Issue box. */
+export const putInRevisionNow = createSlot<(revision: string, numbers: readonly string[]) => void>("putInRevisionNow");
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
 export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
@@ -257,8 +259,12 @@ function setHtml(prompt: PrintPrompt): string {
         ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "fireTyped" ? item.clash.deviceId : item.deviceId)}">Show me</button>`
         : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
+        : item.kind === "noRevision"
+        ? ` <button type="button" class="p-link" data-print-put-in="${escapeAttr(item.revision)}" data-print-numbers="${escapeAttr(item.numbers.join(","))}">Put ${item.numbers.length === 1 ? "it" : "them"} in revision ${escapeAttr(item.revision)}</button>`
         : "";
-  const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : setWarningText(item))}</span>${show(item)}</li>`).join("");
+  // The desk has a button for it, so its line leaves out the command the CLI's line gives.
+  const text = (item: SetWarning): string => (item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : item.kind === "noRevision" ? noRevisionFact(item.numbers) : setWarningText(item));
+  const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(text(item))}</span>${show(item)}</li>`).join("");
   // The spec's device facts get their own group: they are fixed on the Devices and Typicals, not the Sheets.
   const sheets = list.filter((item) => item.kind !== "specFact" && item.kind !== "tagChanged");
   // Cable tags that moved since the last issue get their own group: each is a label to redo on site.
@@ -383,7 +389,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
   const styleRows = STYLE_FIELDS.map(
     (field) => `
               <label class="p-row"><span class="p-label">${field.label}</span>
-                <span class="p-field has-unit"><input class="p-input" ${field.attr} type="number" min="${field.min}" max="${field.max}" step="${field.step}" inputmode="decimal" value="${escapeAttr(String(prompt[field.key]))}" ${disabled} /><span class="pp-unit">${field.unit}</span></span>
+                <span class="p-field has-unit"><input class="p-input" ${field.attr} type="text" data-kind="number" data-min="${field.min}" data-max="${field.max}" data-step="${field.step}" inputmode="decimal" value="${escapeAttr(String(prompt[field.key]))}" ${disabled} /><span class="pp-unit">${field.unit}</span></span>
               </label>`,
   ).join("");
   const footer = prompt.error
@@ -405,8 +411,8 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             ${paperHtml(prompt)}
             <div class="p-row print-range"><span class="p-label">From, to</span>
               <span class="pp-pair">
-                <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${range ? disabled : "disabled"} />
-                <input class="p-input" data-print-to type="number" min="1" step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${range ? disabled : "disabled"} />
+                <input class="p-input" data-print-from type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${range ? disabled : "disabled"} />
+                <input class="p-input" data-print-to type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${range ? disabled : "disabled"} />
               </span>
             </div>
           </div>
@@ -531,6 +537,11 @@ export function bindPrintDialog(input: {
       showTbdDevice.peek()?.(button.dataset.printTbd ?? button.dataset.printDevice ?? "");
     }),
   );
+  dialog.querySelector<HTMLElement>("[data-print-put-in]")?.addEventListener("click", (event) => {
+    const button = event.currentTarget as HTMLElement;
+    input.onChange(readFields(dialog));
+    putInRevisionNow.peek()?.(button.dataset.printPutIn ?? "", (button.dataset.printNumbers ?? "").split(",").filter(Boolean));
+  });
   dialog.querySelector<HTMLElement>("[data-print-renumber-typicals]")?.addEventListener("click", () => {
     input.onChange(readFields(dialog));
     renumberTypicalsNow.peek()?.();

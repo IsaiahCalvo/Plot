@@ -3,12 +3,13 @@ import { clampFrame, ENLARGED_MIN_IN } from "../document/enlarged-plans.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { closetLabelIn, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
-import { findViewport, paperToPlan, sheetViewports, snapFrame, type PaperRect } from "../document/viewports.ts";
+import { findViewport, frameSnapAt, paperToPlan, sheetViewports, snapFrame, type PaperRect } from "../document/viewports.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { createSlot, type Slot } from "../shell/store.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
-import { paperInchesFromClient } from "./notes.ts";
+import { paperInchesFromClient, paperPxPerIn } from "./notes.ts";
+import { cornerOf } from "./handle-drag.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { bindShapeHandles, bindShapePick } from "./view-shape-bind.ts";
 import { fitViewCard, fitViewCardsOnZoom } from "./enlarged-plan-fit.ts";
@@ -79,7 +80,9 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
     const kind = target?.closest("[data-enlarged-resize]") ? "resize" : panningId === id ? "pan" : "move";
     const handle = (target?.closest<HTMLElement>("[data-enlarged-resize]")?.dataset.enlargedResize || "br") as HandleId;
-    drag = { kind, downX: event.clientX, downY: event.clientY, grab: { xIn: at.xIn - box.xIn, yIn: at.yIn - box.yIn }, at, moved: false, handle };
+    // A resize holds how far the press landed from the grabber's own point, so the corner does not jump onto the pointer.
+    const from = kind === "resize" ? cornerOf(handle, box) : { xIn: box.xIn, yIn: box.yIn };
+    drag = { kind, downX: event.clientX, downY: event.clientY, grab: { xIn: at.xIn - from.xIn, yIn: at.yIn - from.yIn }, at, moved: false, handle };
     frame.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -99,11 +102,11 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const raw =
       drag.kind === "move"
         ? { ...box, xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }
-        : resizeView(box, drag.handle ?? "br", at, event);
+        : resizeView(box, drag.handle ?? "br", { xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }, event);
     // Alt drags free, the way Rayon and Figma drop snapping while Alt is down.
     // A resize off the bottom right corner, or with Shift or Ctrl, is not snapped: snapping one edge pulls it out of true.
     const free = event.altKey || (drag.kind === "resize" && (drag.handle !== "br" || event.shiftKey || event.ctrlKey || event.metaKey));
-    const snapped = free ? { frame: raw, guides: [] } : snapFrame(clampFrame(sheet, raw), others, drag.kind === "resize" ? "resize" : "move");
+    const snapped = free ? { frame: raw, guides: [] } : snapFrame(clampFrame(sheet, raw), others, drag.kind === "resize" ? "resize" : "move", frameSnapAt(paperPxPerIn(paper, sheet)));
     const clamped = clampFrame(sheet, snapped.frame);
     showGuides(paper, snapped.guides);
     placeFrame(frame, clamped);

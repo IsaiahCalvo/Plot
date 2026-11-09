@@ -3,11 +3,12 @@ import { isPatchingSheet, PATCHING_SECTION } from "./patching.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
-import { isSetScheduleSheet, setScheduleKindOfSheet } from "./set-schedules/sheets.ts";
+import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleRiders } from "./set-schedules/sheets.ts";
 
 /** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
-  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
+  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
 /**
@@ -193,6 +194,7 @@ function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
  */
 export function sheetDeleteRefusal(sheet: Sheet): string | null {
   if (isRiserSheet(sheet)) return "Plot draws the riser from your closets and the Devices placed on the plans. It goes only when the job has no closet or no placed Device.";
+  if (isSystemDiagramSheet(sheet)) return "Plot draws the System Diagram from the Devices on the job. To leave it out of the set, turn off Sheet in Set. To draw your own, use Detach.";
   if (isDetailSheet(sheet)) return "Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.";
   return null;
 }
@@ -226,7 +228,8 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   // Slice 12: schedules are automatic, so deleting one's page takes that schedule off the set; it stays off until he puts it back.
   const offKind = isPatchingSheet(sheet) ? "patching" : schedule;
   const off = (host as { readonly schedulesOff?: readonly string[] }).schedulesOff;
-  const schedulesOff = offKind ? { schedulesOff: [...new Set([...(off ?? []), offKind])].sort() } : {};
+  // The short schedules that shared the Sheet go off the set with it: one left behind would only make the Sheet again.
+  const schedulesOff = offKind ? { schedulesOff: [...new Set([...(off ?? []), offKind, ...setScheduleRiders(sheet)])].sort() } : {};
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
   return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}), ...schedulesOff };
 }
@@ -243,7 +246,7 @@ export function clampMoveIndex(host: Pick<SheetHost, "sections">, sheetId: strin
   const plain = kept.filter((sheet) => !isGeneratedSheet(sheet)).length;
   // Riser Sheets lead Section C, so a plain Sheet goes after them: a clock riser Plot adds as C02 sits
   // after the riser C01, not before it (ruling 2026-10-03, number order; decisions audit 5).
-  const risers = kept.filter((sheet) => isRiserSheet(sheet)).length;
+  const risers = kept.filter((sheet) => isRiserSheet(sheet) || isSystemDiagramSheet(sheet)).length;
   return Math.max(risers, Math.min(Math.round(index), risers + plain));
 }
 
@@ -255,6 +258,7 @@ export function clampMoveIndex(host: Pick<SheetHost, "sections">, sheetId: strin
 export function sheetMoveRefusal(sheet: Sheet): string | null {
   if (isPatchingSheet(sheet)) return `Plot numbers the Patching Schedule's Sheets in Section ${PATCHING_SECTION}, after your own Sheets`;
   if (isRiserSheet(sheet)) return "Riser Sheets stay in floor order at the start of Section C";
+  if (isSystemDiagramSheet(sheet)) return "The System Diagram stays after the riser Sheets in Section C";
   if (isDetailSheet(sheet)) return "Detail Sheets stay in code order at the end of their Section";
   if (isSetScheduleSheet(sheet)) return "A schedule's Sheets stay together in their Section, ahead of the detail Sheets";
   return null;

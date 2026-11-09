@@ -1922,6 +1922,40 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   background: var(--accent-wash);
 }
 
+/* Schedules with nothing in them yet sit under the ones in use, one short line each. */
+.sc-card.is-empty {
+  order: 1;
+  min-height: 32px;
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-1);
+  border-color: transparent;
+  background: none;
+  color: var(--ink-muted);
+}
+.sc-card.is-empty:hover {
+  background: var(--fill-soft);
+}
+.sc-card.is-empty .sc-card-text {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex: 1;
+}
+.sc-card.is-empty .sc-card-title {
+  font-weight: var(--weight-regular);
+}
+.sc-card.is-empty .sc-card-sub {
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.sc-list:has(.sc-card.is-empty)::after {
+  content: "Not used on this job yet";
+  margin-top: var(--sp-2);
+  padding-left: var(--sp-1);
+  color: var(--ink-muted);
+  font: var(--weight-medium) 11px / 16px var(--font-ui);
+}
+
 .sc-card-ic .ic {
   width: 16px;
   height: 16px;
@@ -2835,22 +2869,6 @@ button.sc-sync:hover > span {
   box-shadow: var(--focus-ring);
 }
 
-/* Number fields: no browser spinners; the unit sits where they were. */
-.p-input[type="number"],
-.pp-input input[type="number"],
-.dialog-backdrop .dialog input[type="number"] {
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-
-.p-input[type="number"]::-webkit-inner-spin-button,
-.p-input[type="number"]::-webkit-outer-spin-button,
-.dialog-backdrop .dialog input[type="number"]::-webkit-inner-spin-button,
-.dialog-backdrop .dialog input[type="number"]::-webkit-outer-spin-button {
-  margin: 0;
-  -webkit-appearance: none;
-}
-
 .dialog-backdrop .dialog .p-check input,
 .p-check input {
   flex: none;
@@ -3746,6 +3764,12 @@ button.sc-sync:hover > span {
   padding: var(--sp-05) 0;
 }
 /* The picker is the button itself: the file input covers it (never a 1 px hidden input). */
+.fp-cover-picture {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+}
+
 .fp-attach-file {
   position: relative;
   overflow: hidden;
@@ -3920,4 +3944,46 @@ button.sc-sync:hover > span {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The job's one next step, on top of the rail with nothing picked (page-rail.ts). */
+.pp-next {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+  margin: var(--sp-2) var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--accent-wash);
+  border-radius: 8px;
+}
+.pp-next-word {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.pp-next-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.pp-next-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+.pp-next-btn:disabled {
+  cursor: default;
+}
+.pp-next-why {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
 }

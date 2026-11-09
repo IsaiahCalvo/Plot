@@ -1,4 +1,4 @@
-import { UNDERLAY_FADED_MATRIX, type UnderlayTone } from "../document/underlay-display.ts";
+import { UNDERLAY_FADED_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
 
 /**
  * The Faded tone, baked into a PDF Underlay's pixels once, instead of a CSS
@@ -10,12 +10,38 @@ import { UNDERLAY_FADED_MATRIX, type UnderlayTone } from "../document/underlay-d
 
 const MATRIX = UNDERLAY_FADED_MATRIX.split(/\s+/).map(Number);
 
-/** The Faded matrix over RGBA bytes, in place: the same sums as the SVG feColorMatrix. */
-export function toneFadedPixels(data: Uint8ClampedArray): void {
+/**
+ * The Faded matrix over RGBA bytes, in place: the same sums as the SVG
+ * feColorMatrix. With `levels`, each pixel's lightness is stretched first so
+ * the plan's own line tone lands on black (underlay-display.ts).
+ */
+export function toneFadedPixels(data: Uint8ClampedArray, levels = 0): void {
   const m = MATRIX;
   const or = m[4]! * 255;
   const og = m[9]! * 255;
   const ob = m[14]! * 255;
+  if (levels > 0) {
+    // One lightness in, one color out: a 256-entry table per channel.
+    const sr = m[0]! + m[1]! + m[2]!;
+    const sg = m[5]! + m[6]! + m[7]!;
+    const sb = m[10]! + m[11]! + m[12]!;
+    const tr = new Uint8ClampedArray(256);
+    const tg = new Uint8ClampedArray(256);
+    const tb = new Uint8ClampedArray(256);
+    for (let luma = 0; luma < 256; luma += 1) {
+      const gray = stretchLuma(luma / 255, levels) * 255;
+      tr[luma] = sr * gray + or;
+      tg[luma] = sg * gray + og;
+      tb[luma] = sb * gray + ob;
+    }
+    for (let i = 0; i < data.length; i += 4) {
+      const luma = (0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]! + 0.5) | 0;
+      data[i] = tr[luma]!;
+      data[i + 1] = tg[luma]!;
+      data[i + 2] = tb[luma]!;
+    }
+    return;
+  }
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i]!;
     const g = data[i + 1]!;
@@ -37,10 +63,16 @@ export function rawRasterOf(canvas: HTMLCanvasElement): HTMLCanvasElement | unde
   return (canvas as Toned).__plotRaw;
 }
 
+/** The levels a canvas was baked with, as its `data-levels` reads: "" for none. */
+export function levelsMark(levels: number): string {
+  return levels > 0 ? String(levels) : "";
+}
+
 /** Paint the raw raster onto `canvas` in `tone`, and mark it baked so the CSS filter stays off. */
-export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone): void {
+export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels = 0): void {
   const raw = rawRasterOf(canvas);
-  if (!raw || canvas.dataset.baked === tone) {
+  const stretch = tone === "faded" ? levels : 0;
+  if (!raw || (canvas.dataset.baked === tone && (canvas.dataset.levels ?? "") === levelsMark(stretch))) {
     return;
   }
   if (canvas.width !== raw.width) canvas.width = raw.width;
@@ -52,8 +84,48 @@ export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone): void {
   context.drawImage(raw, 0, 0);
   if (tone === "faded") {
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    toneFadedPixels(image.data);
+    toneFadedPixels(image.data, stretch);
     context.putImageData(image, 0, 0);
   }
   canvas.dataset.baked = tone;
+  if (stretch > 0) canvas.dataset.levels = levelsMark(stretch);
+  else delete canvas.dataset.levels;
+}
+
+/**
+ * The `#underlay-tone` filter (desk.ts) tones what is not baked: a picture
+ * Underlay and the added views' canvases. Its first stage is the levels
+ * stretch of the Sheet's plan; this keeps it at the plan's levels.
+ */
+export function syncToneFilter(display: UnderlayDisplay): void {
+  if (typeof document === "undefined") return;
+  const stage = document.querySelector("#underlay-tone [data-tone-levels]");
+  const values = underlayLevelsMatrix(underlayLevelsOf(display));
+  if (stage && stage.getAttribute("values") !== values) stage.setAttribute("values", values);
+}
+
+/** The filter's two stages, for the desk's first paint. */
+export function toneFilterStagesHtml(levels: number): string {
+  return `<feColorMatrix data-tone-levels type="matrix" values="${underlayLevelsMatrix(levels)}" /><feColorMatrix type="matrix" values="${UNDERLAY_FADED_MATRIX}" />`;
+}
+
+let levelsFrame = 0;
+let levelsWanted = 0;
+
+/**
+ * The Contrast slider's live look, before it writes: the plan's canvases
+ * repaint from their own rasters and the tone filter follows, once a frame, so
+ * the desk shows each step as it will print. The commit then finds them done.
+ */
+export function previewUnderlayLevels(levels: number): void {
+  levelsWanted = levels;
+  if (levelsFrame || typeof document === "undefined") return;
+  levelsFrame = requestAnimationFrame(() => {
+    levelsFrame = 0;
+    const host = document.querySelector<HTMLElement>("[data-underlay-host]");
+    host?.querySelectorAll<HTMLCanvasElement>("canvas.underlay-graphic").forEach((canvas) => {
+      if (canvas.dataset.tone !== "color") paintTone(canvas, "faded", levelsWanted);
+    });
+    syncToneFilter({ tone: "faded", opacity: 1, levels: levelsWanted });
+  });
 }

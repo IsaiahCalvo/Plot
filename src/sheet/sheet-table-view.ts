@@ -9,7 +9,8 @@ import { MIN_SHEET_TABLE_HEIGHT_IN, MIN_SHEET_TABLE_WIDTH_IN } from "../document
 import { PX_PER_IN } from "./camera.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { kitHandlesHtml } from "./kit-html.ts";
-import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
+import { DRAG_START_PX, resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
+import { cornerOf } from "./handle-drag.ts";
 import type { HandleId } from "./handles.ts";
 
 function escapeAttr(value: string): string {
@@ -76,8 +77,8 @@ export function renderSheetTableHtml(input: {
           .join("");
   const box = input.table;
   return `
-    <div class="sheet-table" data-sheet-table data-kit-box style="left:${box.xIn * input.pxPerIn}px;top:${box.yIn * input.pxPerIn}px;width:${box.widthIn * input.pxPerIn}px;height:${box.heightIn * input.pxPerIn}px">
-      <p class="sheet-table-heading" data-sheet-table-move>${escapeAttr(titleOf(box.kind))}</p>
+    <div class="sheet-table" data-sheet-table data-sheet-table-move data-kit-box style="left:${box.xIn * input.pxPerIn}px;top:${box.yIn * input.pxPerIn}px;width:${box.widthIn * input.pxPerIn}px;height:${box.heightIn * input.pxPerIn}px">
+      <p class="sheet-table-heading">${escapeAttr(titleOf(box.kind))}</p>
       <div class="sheet-table-scroll">
         <table>
           <thead><tr>${head}</tr></thead>
@@ -99,26 +100,48 @@ export function bindSheetTable(input: {
   if (!frame || !table) {
     return;
   }
-  // The heading moves it; the shared kit's grabbers resize it (handle-kit.ts:
-  // draw.io's rule, Shift keeps the shape, Ctrl or Cmd holds the middle).
-  type Drag = { handle: HandleId | null; grab: { xIn: number; yIn: number }; start: { xIn: number; yIn: number; widthIn: number; heightIn: number } };
+  // A press anywhere on the table moves it, as a Visio shape or the Note: box
+  // does (interaction-rules: one click picks, a drag moves); the shared kit's
+  // grabbers resize it (handle-kit.ts: draw.io's rule, Shift keeps the shape,
+  // Ctrl or Cmd holds the middle). Only the heading moved it before: a strip
+  // 4 px tall with the whole Sheet in view (drag audit, 2026-11-09).
+  //
+  // The same manners as every other drag: nothing happens until the pointer
+  // has travelled 4 px, so a click writes nothing; a grabber keeps the offset
+  // it was pressed at, so the corner does not jump onto the pointer; Esc puts
+  // the table back.
+  type Drag = { handle: HandleId | null; grab: { xIn: number; yIn: number }; start: { xIn: number; yIn: number; widthIn: number; heightIn: number }; downX: number; downY: number; moved: boolean };
   let drag: Drag | null = null;
   let live = { xIn: table.xIn, yIn: table.yIn, widthIn: Math.max(table.widthIn, MIN_SHEET_TABLE_WIDTH_IN), heightIn: Math.max(table.heightIn, MIN_SHEET_TABLE_HEIGHT_IN) };
+  const show = (): void => {
+    frame.style.left = `${live.xIn * PX_PER_IN}px`;
+    frame.style.top = `${live.yIn * PX_PER_IN}px`;
+    frame.style.width = `${live.widthIn * PX_PER_IN}px`;
+    frame.style.height = `${live.heightIn * PX_PER_IN}px`;
+  };
 
   frame.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const handle = (target?.closest<HTMLElement>("[data-sheet-table-handle]")?.dataset.sheetTableHandle ?? null) as HandleId | null;
     if (event.button !== 0 || (!handle && !target?.closest("[data-sheet-table-move]"))) return;
     const origin = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
-    drag = { handle, grab: { xIn: origin.xIn - live.xIn, yIn: origin.yIn - live.yIn }, start: { ...live } };
-    frame.setPointerCapture(event.pointerId);
-    event.preventDefault();
+    const corner = handle ? cornerOf(handle, live) : { xIn: live.xIn, yIn: live.yIn };
+    drag = { handle, grab: { xIn: origin.xIn - corner.xIn, yIn: origin.yIn - corner.yIn }, start: { ...live }, downX: event.clientX, downY: event.clientY, moved: false };
     event.stopPropagation();
   });
 
   frame.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    const point = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.downX, event.clientY - drag.downY) < DRAG_START_PX) return;
+      drag.moved = true;
+      // Captured only now, so a plain click still reaches what it landed on.
+      frame.setPointerCapture(event.pointerId);
+      window.addEventListener("keydown", onKey, true);
+    }
+    event.preventDefault();
+    const raw = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
+    const point = { xIn: raw.xIn - drag.grab.xIn, yIn: raw.yIn - drag.grab.yIn };
     const paper = input.sheet.template.paper;
     if (drag.handle) {
       const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, centered: event.ctrlKey || event.metaKey || event.altKey });
@@ -127,19 +150,34 @@ export function bindSheetTable(input: {
       const heightIn = Math.min(Math.max(next.heightIn, MIN_SHEET_TABLE_HEIGHT_IN), paper.heightIn);
       live = { xIn: Math.min(Math.max(next.xIn, 0), paper.widthIn - widthIn), yIn: Math.min(Math.max(next.yIn, 0), paper.heightIn - heightIn), widthIn, heightIn };
     } else {
-      live = { ...live, xIn: Math.min(Math.max(point.xIn - drag.grab.xIn, 0), paper.widthIn - live.widthIn), yIn: Math.min(Math.max(point.yIn - drag.grab.yIn, 0), paper.heightIn - live.heightIn) };
+      live = { ...live, xIn: Math.min(Math.max(point.xIn, 0), paper.widthIn - live.widthIn), yIn: Math.min(Math.max(point.yIn, 0), paper.heightIn - live.heightIn) };
     }
-    frame.style.left = `${live.xIn * PX_PER_IN}px`;
-    frame.style.top = `${live.yIn * PX_PER_IN}px`;
-    frame.style.width = `${live.widthIn * PX_PER_IN}px`;
-    frame.style.height = `${live.heightIn * PX_PER_IN}px`;
+    show();
   });
 
-  const finish = (event: PointerEvent): void => {
+  const end = (pointerId: number | null): Drag | null => {
     const was = drag;
     drag = null;
-    if (!was) return;
-    if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
+    window.removeEventListener("keydown", onKey, true);
+    if (pointerId !== null && frame.hasPointerCapture(pointerId)) frame.releasePointerCapture(pointerId);
+    return was;
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !drag) return;
+    event.preventDefault();
+    event.stopPropagation();
+    live = { ...drag.start };
+    end(null);
+    show();
+  };
+  const finish = (event: PointerEvent): void => {
+    const was = end(event.pointerId);
+    if (!was?.moved) return;
+    if (event.type === "pointercancel") {
+      live = { ...was.start };
+      show();
+      return;
+    }
     input.onMove(live.xIn, live.yIn, was.handle ? { widthIn: live.widthIn, heightIn: live.heightIn } : undefined);
   };
   frame.addEventListener("pointerup", finish);

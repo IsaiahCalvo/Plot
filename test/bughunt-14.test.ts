@@ -86,7 +86,8 @@ describe("bughunt 14", { timeout: 120000 }, () => {
     expect(runs.length).toBe(2);
     for (const row of runs) expect(row.To).not.toMatch(/SW-MDF/);
     await ok("undo", RENO);
-    expect((await cells(RENO, "cable")).filter((row) => /SW-MDF port/.test(row.To ?? "")).length).toBe(2);
+    // The two cameras and the panel's own A1: landed, its row stays on the Cable Schedule (Nov 9 walk).
+    expect((await cells(RENO, "cable")).filter((row) => /SW-MDF port/.test(row.To ?? "")).length).toBe(3);
   });
 
   it("says which doors land on a panel before he deletes it", async () => {

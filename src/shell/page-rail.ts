@@ -11,6 +11,8 @@ import { frontRailParts } from "./front-panel.ts";
 import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underlay-panel.ts";
 import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { moreHtml } from "./rail-more.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
 
 /**
  * The rail with nothing picked (right-rail redesign, 2026-10-07): this page,
@@ -43,7 +45,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const { row, input, esc } = ppKit;
   const who = `data-sheet-id="${esc(sheet.id)}"`;
   const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: who }));
-  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
+  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
   const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
   return `${name}${floor}${scale}`;
 }
@@ -65,6 +67,20 @@ function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
   return second < 0 ? html : html.slice(0, second) + ppKit.spill(html.slice(second), 1);
 }
 
+/**
+ * The job's one next step, on top of the rail while nothing is picked. It
+ * presses the control that does the step; on another Sheet it names the Sheet.
+ */
+function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
+  const sheets = allSheets(document);
+  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length });
+  if (!step) return "";
+  const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
+  const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
+  const off = ppKit.canEdit() && !where ? "" : "disabled";
+  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-forward='${NEXT_STEP_TARGET[step.kind]}' ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+}
+
 export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
   if (deskFocus.get() === "titleBlock") return titleBlockRail(document, sheet);
   const card = pageCardParts(document, sheet);
@@ -77,5 +93,5 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
     : `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}${underlayRows}`)}`;
   const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Sheet", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
   const names = [underlay ? "Floor plan, Trace" : "", "For Record", card.generated ? "How it is made" : "Duplicate"].filter(Boolean);
-  return `${main}${front.main}${moreHtml("page", "More about this Sheet", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
+  return `${nextStepHtml(document, sheet)}${main}${front.main}${moreHtml("page", "More about this Sheet", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
 }

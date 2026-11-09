@@ -71,6 +71,7 @@ export function openNoteEditor(cell: Element, text: string, onDone: (text: strin
   box.dataset.gridNote = "";
   const area = window.document.createElement("textarea");
   area.className = "sc-note-text";
+  area.dataset.kind = "text";
   area.value = text;
   area.rows = 4;
   area.setAttribute("aria-label", "Note");

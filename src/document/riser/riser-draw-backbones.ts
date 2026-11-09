@@ -1,11 +1,11 @@
 import { floorAbove, floorBelow } from "../floor-label.ts";
 import { findCableType } from "../cable-types.ts";
 import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../closets.ts";
-import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
+import type { BuildingPage, DrawInput, Placed, PlacedBox, PlacedRow } from "./riser-draw.ts";
 import type { RiserClosetInfo } from "./riser-model.ts";
-import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
+import { bottomEdgeU, pageOfCloset, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { widthU } from "./riser-bands.ts";
-import { U } from "./riser-geom.ts";
+import { BACKBONE_LANE_GAP, U } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
 import { addCables, cableCountText, floorName } from "./riser-words.ts";
@@ -37,7 +37,7 @@ export const EXISTING_WORDS = "Existing (By Others)";
 type Lane = { x: number; ys: number[]; top: string[][]; bottom: string[][]; ids: Set<string> };
 export type EdgeNote = { readonly x: number; readonly top: boolean; readonly lines: readonly string[] };
 
-const LANE_GAP = 12;
+const LANE_GAP = BACKBONE_LANE_GAP;
 /** A second backbone between the same two closets (a redundant path) steps its stub up and its lane out by this much (bughunt 22). */
 const TWIN_STEP = 8;
 const TWIN_LANE = 5;
@@ -46,11 +46,19 @@ const TWIN_LANE = 5;
  * The y (u) a same-floor run between two columns crosses at: halfway between the lower closet's
  * second line of words and the floor's name over the floor line. Null when no room is left there.
  */
-function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly bottom: number } | undefined, extra = 0): number | null {
+/** The most a run between two closets on one floor drops under their words (u). */
+const FOOT_DROP_MAX = 12;
+
+function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly top?: number; readonly bottom: number } | undefined, extra = 0, rows: readonly PlacedRow[] = []): number | null {
   if (!band) return null;
-  const words = Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch * (1 + extra) + 2;
+  // Group words in the columns the run passes under hang lower than the closets' own words when they are long.
+  const [c0, c1] = [Math.min(pa.col, pb.col), Math.max(pa.col, pb.col)];
+  const hung = rows.filter((row) => row.col >= c0 && row.col <= c1 && row.wordsBottom !== undefined && row.y > (band.top ?? -Infinity) && row.y < band.bottom).map((row) => row.wordsBottom! + 2);
+  const words = Math.max(Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch * (1 + extra) + 2, ...hung);
   const floorWords = band.bottom - U.floorText - 5;
-  return floorWords - words >= 3 ? (words + floorWords) / 2 : null;
+  // Halfway down the room that is left, but never far under the words: on a floor that fills a Sheet the run
+  // dropped a quarter of the Sheet below its closets.
+  return floorWords - words >= 3 ? Math.min((words + floorWords) / 2, words + FOOT_DROP_MAX) : null;
 }
 
 /** A field trunk's lane (riser-draw-links.ts): a backbone count stops short of it. */
@@ -157,13 +165,24 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Between two columns on one floor the run goes down each lane and across the band's foot, under the
     // closets' words (CLI-E2E-2). Elsewhere no line is drawn along the floor: each end's label names the other closet.
     const [pa, pb] = boxes;
-    const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor)) : null;
+    const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor), 0, placed.rows) : null;
     if (pa && pb && foot !== null) {
       joined.push([pa, pb, backbone, foot, placed.bands.get(a.buildingFloor), [a.id, b.id], twin]);
     } else if (pa && pb && pa.col !== pb.col) {
       far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
       far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
       across.add(backbone.id);
+    } else if ((pa || pb) && !(pa && pb) && !input.rowJoined?.has(backbone.id)) {
+      // The other closet stands on these floors but in another row or Sheet of the same riser (more closets abreast
+      // than fit): the run stops at a break mark and the words say where it goes, "to MDF (See C01)".
+      const [here, there] = pa ? [a, b] : [b, a];
+      const at = pageOfCloset(input.pages, there);
+      if (sameBuilding(there.building, page.building) && there.buildingFloor <= high && there.buildingFloor >= low && at >= 0 && !page.columnOf.has(there.id)) {
+        // In another row of this same Sheet the name alone says it.
+        const see = at !== input.pageIndex && input.numbers[at] ? ` (See ${input.numbers[at]})` : "";
+        far.set(here.id, [...(far.get(here.id) ?? []), `${closetLabel(there)}${see}`]);
+        across.add(backbone.id);
+      }
     }
   }
   // Lines of backbone words each closet has printed so far: a twin's own line goes under the first's.
@@ -182,7 +201,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     if (twin > 0) twinStubs.push({ col: box.col, twin, y, x0: box.x + box.w, x1: lane.x, trace });
     else out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
     // A run only to another column stops at a break mark; the words under the box say where it goes.
-    if (alone) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
+    // (A run to a closet in another row of this Sheet runs on: the page draws it, riser-draw.ts.)
+    const runsOn = stub.backbones.some((backbone) => input.rowJoined?.has(backbone.id));
+    if (alone && !runsOn) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
     const to = far.get(closetId);
     // A copper uplink lands on the owner's existing switch: the owner's IT gives the port (Isaiah, 2026-10-02).
@@ -248,7 +269,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const extra = Math.max(...ends.map((id) => extraLines.get(id) ?? 0));
     const lowest = band ? band.bottom - U.floorText - 5 : Infinity;
     // A twin's run crosses a little lower than the first's, never into the floor's name.
-    const foot = Math.min(((extra > 0 ? footed(pa, pb, band, extra) : null) ?? first) + twin * 2.5, lowest);
+    const foot = Math.min(((extra > 0 ? footed(pa, pb, band, extra, placed.rows) : null) ?? first) + twin * 2.5, lowest);
     const trace: RiserTrace = { kind: "backbone", id: backbone.id };
     const xs = [pa, pb].map((box) => {
       const x = laneOf(box.col, twin).x;

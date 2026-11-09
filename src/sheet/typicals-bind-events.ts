@@ -107,6 +107,12 @@ function onClick(event: MouseEvent): void {
     send({ type: "setTagStyle", style }, style === "bubble" ? "Tags show split bubbles" : style === "name" ? "Tags show names only" : "Tags follow the Devices");
     return;
   }
+  const tagFit = hit("[data-ty-tag-fit]");
+  if (tagFit) {
+    const fit = tagFit.dataset.tyTagFit as "auto" | "regular" | "compact";
+    send({ type: "setTagFit", fit }, fit === "compact" ? "Bubbles are small on every plan" : fit === "regular" ? "Bubbles are regular on every plan" : "Bubble size follows the plans");
+    return;
+  }
   const cableDelete = hit("[data-ty-cable-delete]");
   if (cableDelete) {
     const refused = send({ type: "deleteCableType", cableTypeId: cableDelete.dataset.tyCableDelete ?? "" }, "Cable Type deleted");

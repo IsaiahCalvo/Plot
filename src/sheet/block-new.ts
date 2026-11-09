@@ -89,13 +89,13 @@ export function newBlockDialogHtml(document: PlotDocument): string {
           <button type="button" class="p-btn is-icon dialog-x" data-block-new-cancel aria-label="Close">${icon("x", 16)}</button>
         </div>
         <p class="dialog-sub">For a device the Stencil has no Block for. Its Devices number from the tag prefix, like PA-1-01.</p>
-        <label>Name<input type="text" name="name" maxlength="40" placeholder="Vape sensor" autocomplete="off" spellcheck="false" /></label>
+        <label>Name<input type="text" data-kind="name" name="name" maxlength="40" placeholder="Vape sensor" autocomplete="off" spellcheck="false" /></label>
         <div class="block-new-symbol">
           <label>Plan symbol<select name="figure">${symbols}</select></label>
           <span class="block-new-figure" data-block-new-figure aria-hidden="true">${figureSvg("equipment")}</span>
         </div>
-        <label>Tag prefix<input type="text" name="prefix" maxlength="6" placeholder="VS" autocomplete="off" spellcheck="false" /></label>
-        <label>Group<input type="text" name="category" list="block-new-groups" placeholder="None" autocomplete="off" spellcheck="false" /></label>
+        <label>Tag prefix<input type="text" data-kind="prefix" name="prefix" maxlength="6" placeholder="VS" autocomplete="off" spellcheck="false" /></label>
+        <label>Group<input type="text" data-kind="name" name="category" list="block-new-groups" placeholder="None" autocomplete="off" spellcheck="false" /></label>
         <datalist id="block-new-groups">${groups}</datalist>
         <label>Typical<select name="typical"><option value="">None yet</option>${typicals}</select></label>
         <p class="pp-error" data-block-new-error role="alert" hidden></p>

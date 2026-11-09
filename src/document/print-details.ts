@@ -2,6 +2,7 @@ import { PAGE_DRAWING_SCALE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
 import { DETAIL_RULE_IN, detailItems, type DetailItem } from "./detail-layout.ts";
+import { drawScheduleItemsIn } from "./print-set-schedule.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet, type DetailHost } from "./detail-sheets.ts";
 import { panelSheetColumn, type PanelSheetHost } from "./panel-sheets.ts";
 import type { Device } from "./device.ts";
@@ -63,6 +64,8 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
       page.restore();
     } else if (item.kind === "generated") {
       drawGeneratedColumn(page, item, view);
+    } else if (item.kind === "schedule") {
+      drawScheduleItemsIn(page, view, item.items);
     } else if (item.kind === "image") {
       const image = imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
       if (image) {

@@ -1,4 +1,5 @@
 import { deviceTapWatts, tapWords } from "../systems/paging-zones.ts";
+import { productNamedIn } from "../systems/products.ts";
 import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
@@ -105,6 +106,13 @@ function whatText(host: SetScheduleHost, device: Device): { device: string; make
   // its sheet title "Detail" (Specialty Steel gap 8).
   const own = part ?? typical?.wiring?.parts.find((one) => !one.byOthers && one.role !== "remote" && one.kind !== "mountKit");
   const title = typical?.title && !/^detail$/i.test(typical.title.trim()) ? typical.title : typical?.subtitle;
+  // The Model typed on the Device is the part bought (the BOM and the Amplifier Schedule read it): print it here too,
+  // with its own maker when Plot knows the product. Kent Place's seven amplifiers all read NQ-A4060-G2 (Nov 9 audit).
+  const typed = deviceField(device, "model").trim();
+  if (typed && typed.toLowerCase() !== model.toLowerCase()) {
+    const known = productNamedIn(typed);
+    return { device: own?.label || title || device.description, maker: known?.maker ?? maker, model: typed };
+  }
   return { device: own?.label || title || device.description, maker, model };
 }
 

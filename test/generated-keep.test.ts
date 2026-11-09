@@ -160,7 +160,7 @@ describe("what still goes, and the riser", () => {
     const before = doc().sections.find((section) => section.letter === "C")!.sheets.map((one) => one.id);
     await ok("sheet", "duplicate", JOB, "C01");
     const ids = doc().sections.find((section) => section.letter === "C")!.sheets.map((one) => one.id);
-    const copy = sheet(doc(), ids[ids.indexOf("C1") + 1]!)!;
+    const copy = sheet(doc(), ids.find((id) => !before.includes(id))!)!;
     expect(before).not.toContain(copy.id);
     expect(copy.generated).toBeUndefined();
     expect(copy.shapes.length).toBeGreaterThan(10);

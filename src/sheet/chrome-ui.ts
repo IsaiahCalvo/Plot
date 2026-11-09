@@ -104,7 +104,7 @@ export function renderFileMenuHtml(input: {
         <p class="popover-head">${escapeAttr(input.projectName)}</p>
         <form class="rename" id="rename-form">
           <label class="menu-field">Rename this Project
-            <input id="rename" value="${escapeAttr(input.renameName)}" autocomplete="off" />
+            <input id="rename" data-kind="file-name" value="${escapeAttr(input.renameName)}" autocomplete="off" />
             <span class="field-error">${escapeAttr(input.renameError)}</span>
           </label>
           <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
@@ -141,20 +141,20 @@ export function renderCreateProjectDialogHtml(input: {
         <h2 id="create-project-title">Create Project</h2>
         <form id="create-form">
           <label>Job folder
-            <span class="field-pick"><input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+            <span class="field-pick"><input id="job-folder" data-kind="file-name" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" placeholder="Like Woodland Park Library" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
             ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
           <datalist id="job-folders">${jobOptions}</datalist>
           <label>Project name
-            <input id="project-name" value="${escapeAttr(input.projectName)}" placeholder="Same as the job folder" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
+            <input id="project-name" data-kind="file-name" value="${escapeAttr(input.projectName)}" placeholder="Same as the job folder" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
           <label>Systems
-            <input id="systems-description" value="${escapeAttr(input.systemsDescription ?? "")}" placeholder="Like Access Control and Video Surveillance" autocomplete="off" />
+            <input id="systems-description" data-kind="name" value="${escapeAttr(input.systemsDescription ?? "")}" placeholder="Like Access Control and Video Surveillance" autocomplete="off" />
             <span class="field-hint">Prints in every title block. You can change it later.</span>
           </label>
           <label>Job number (optional)
-            <input id="job-number" value="${escapeAttr(input.jobNumber ?? "")}" placeholder="Like 24-117" autocomplete="off" />
+            <input id="job-number" data-kind="name" value="${escapeAttr(input.jobNumber ?? "")}" placeholder="Like 24-117" autocomplete="off" />
             <span class="field-hint">Prints only when you type one.</span>
           </label>
           <div class="dialog-actions">

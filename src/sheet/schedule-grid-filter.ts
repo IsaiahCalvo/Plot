@@ -310,12 +310,12 @@ export function askCustomFilter(input: CustomFilterInput): void {
     <form class="dialog sc-custom-filter" role="dialog" aria-modal="true" aria-labelledby="grid-custom-filter-title">
       <div class="dialog-head"><h2 id="grid-custom-filter-title">Custom AutoFilter</h2></div>
       <p class="sc-custom-lead">Show rows where: ${escapeHtml(input.title)}</p>
-      <div class="sc-custom-row"><select data-custom-op="1" aria-label="First condition">${ops}</select><input type="text" data-custom-text="1" aria-label="First value" autocomplete="off" spellcheck="false" /></div>
+      <div class="sc-custom-row"><select data-custom-op="1" aria-label="First condition">${ops}</select><input type="text" data-kind="name" data-custom-text="1" aria-label="First value" autocomplete="off" spellcheck="false" /></div>
       <div class="sc-custom-join" role="radiogroup" aria-label="Join">
         <label><input type="radio" name="custom-join" value="and" /> And</label>
         <label><input type="radio" name="custom-join" value="or" /> Or</label>
       </div>
-      <div class="sc-custom-row"><select data-custom-op="2" aria-label="Second condition"><option value="">(none)</option>${ops}</select><input type="text" data-custom-text="2" aria-label="Second value" autocomplete="off" spellcheck="false" /></div>
+      <div class="sc-custom-row"><select data-custom-op="2" aria-label="Second condition"><option value="">(none)</option>${ops}</select><input type="text" data-kind="name" data-custom-text="2" aria-label="Second value" autocomplete="off" spellcheck="false" /></div>
       <p class="sc-custom-note">Use ? to represent any single character. Use * to represent any series of characters.</p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-custom-cancel>Cancel</button>

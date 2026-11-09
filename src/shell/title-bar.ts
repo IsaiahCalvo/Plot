@@ -123,7 +123,7 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
       <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("copy")}<span>Duplicate…</span></button>
       <p class="menu-group" ${generated ? "" : "hidden"}>Plot draws this Sheet, so it has no copy.</p>
       <label class="menu-field"><span>Floor in the building</span>
-        <input data-building-floor type="text" spellcheck="false" autocomplete="off" value="${floorLabel(sheet.buildingFloor)}" />
+        <input data-building-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" value="${floorLabel(sheet.buildingFloor)}" />
       </label>
     </div>`;
 }

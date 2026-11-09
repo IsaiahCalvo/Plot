@@ -1,5 +1,5 @@
 import { cornerOf, cursorForHandle } from "./handle-drag.ts";
-import { KIT, kitFactor, kitTier, padFactor } from "./handle-kit.ts";
+import { KIT, kitFactor, kitTier, padBasePx, padFactor } from "./handle-kit.ts";
 import { CORNER_IDS, EDGE_IDS, type HandleId } from "./handles.ts";
 import { tileHits } from "./kit-tile.ts";
 
@@ -45,7 +45,7 @@ function coarse(): boolean {
 /** Survey's tiers and pads on every `[data-kit-box]` under `root`, at the desk's zoom. */
 export function cullKitBoxes(root: ParentNode, zoom: number): void {
   const k = kitFactor(zoom);
-  const base = (coarse() ? KIT.padCoarse : KIT.padFine) * padFactor(zoom);
+  const base = padBasePx(coarse(), KIT.cornerR * 2) * padFactor(zoom);
   for (const box of root.querySelectorAll<HTMLElement>("[data-kit-box]")) {
     const rect = box.getBoundingClientRect();
     if (!(rect.width > 0)) continue;

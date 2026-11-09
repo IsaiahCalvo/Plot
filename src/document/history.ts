@@ -425,6 +425,7 @@ const LABELS: Record<string, string | null> = {
   deleteBlock: "Delete Block",
   setDeviceBlock: "Move to Block",
   setTagStyle: "Change tag style",
+  setTagFit: "Change bubble size",
 };
 
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
@@ -454,6 +455,7 @@ export function historyLabel(action: PlotAction): string | null {
   if (action.type === "makeNotesLive" && action.undo) return "Put back typed page numbers";
   // Slice 12: the Print control's steps name their schedule.
   if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
+  if (action.type === "setScheduleAlone") return action.alone ? `Give the ${printedTitle(action.kind)} its own Sheet` : `Let the ${printedTitle(action.kind)} share a Sheet`;
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
   const known = LABELS[action.type];
   if (known !== undefined) {

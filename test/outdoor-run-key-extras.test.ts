@@ -37,6 +37,23 @@ describe("an outdoor run in place of the Typical's cable (YMCA Camp Mason 3)", (
   });
 });
 
+describe("a zone moved to 16/2 because 18/2 is too long (Saddle River, Kent Place, Nov 9 audit)", () => {
+  it("lands a U1H run where the speaker Typical's U1 lands, so no No terminal finding", () => {
+    const speaker = library.typicals.find((t) => t.wiring?.cables.some((c) => c.code === "U1") && !t.wiring.cables.some((c) => c.code === "U1H"))!;
+    expect(speaker).toBeDefined();
+    let doc = applyAction({ document: createProject({ name: "Paging" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    doc = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical: speaker, cableTypes: library.cableTypes, id: "spk" } });
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-spk", xIn: 3, yIn: 3 } });
+    const id = doc.devices[0]!.id;
+    doc = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [id], value: { kind: "ref", typicalId: "spk" } } });
+    doc = applyAction({ document: doc, action: { type: "setDeviceCable", deviceIds: [id], value: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("U1H"), count: 1 }] } } });
+    const run = runsOfDevice(doc, id).find((r) => r.cableTypeId === cableTypeIdFor("U1H"))!;
+    expect(run).toBeDefined();
+    expect(wiringCablesOf(doc, run, doc.typicals.find((t) => t.id === "spk")!)?.map((c) => c.code)).toEqual(["U1"]);
+    expect(modelFindings(doc).filter((f) => f.text.includes("not in Typical"))).toEqual([]);
+  });
+});
+
 describe("parts rows past the drawing's own keys print in its key (YMCA Camp Mason 5, Camden 4)", () => {
   const withRows = (typical: Typical): Typical => ({
     ...typical,

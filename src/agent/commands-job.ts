@@ -200,6 +200,19 @@ export const JOB_COMMANDS: Command[] = [
     },
   },
   {
+    name: "job symbols",
+    usage: "plot job symbols <job> [--set line|color] [--ink black|color]",
+    summary: "The plan symbols the whole job draws, as Project > Symbol set: line is the black Line set (small black symbols, as Schneider's plans; a new job starts in it), color is EDC's colored Visio symbols (for aerials and survey maps). --ink black prints the colored set in black. With no flag, says what the job uses. One undo step.",
+    run: (ctx, args) => {
+      const set = flag(args, "set");
+      const ink = flag(args, "ink");
+      if (set !== undefined && set !== "line" && set !== "color") throw new ArgsError("--set takes line or color");
+      if (ink !== undefined && ink !== "black" && ink !== "color") throw new ArgsError("--ink takes black or color");
+      if (set === undefined && ink === undefined) return read(ctx, args, (doc) => ({ set: doc.lineSymbols ? "line" : "color", ink: doc.blackSymbols ? "black" : "color" }));
+      return write(ctx, args, [{ type: "setSymbolStyle", ...(set ? { lineSymbols: set === "line" } : {}), ...(ink ? { blackSymbols: ink === "black" } : {}) }]);
+    },
+  },
+  {
     name: "sheet north",
     usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on]",
     summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on).",

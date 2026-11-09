@@ -26,6 +26,8 @@ export const AUTHORED_SHEET_KINDS = [
   "detail",
   "schedule",
   "riser",
+  // The System Diagram Plot draws from the job (system-page/diagram-sheets.ts), SE-011's SEC-D01.
+  "diagram",
 ] as const;
 
 export const EXCLUDED_SHEET_KINDS = ["transmittal", "cutSheet", "attachment"] as const;
@@ -99,6 +101,11 @@ export type Sheet = {
   readonly north?: { readonly deg: number; readonly hidden?: true };
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
+  /**
+   * On a schedule Sheet, or G's Enclosure Schedule: the short set schedules that share it, each under
+   * the one above (set-schedules/sheets.ts). Absent when it prints its own alone.
+   */
+  readonly alsoSchedules?: readonly string[];
   readonly views: readonly SheetView[];
   readonly markers: readonly Marker[];
   readonly shapes: readonly Shape[];
@@ -320,7 +327,7 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
   // A layout he draws himself is to scale (slice 18): its scale, true on the paper it prints on.
   if (sheet.handLayout) return scaleLabelOnPaper(scaleOf(sheet.handLayout.scale), paper);
   const front = sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList";
-  if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
+  if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
     return "None";
   }
   const label = drawingScaleLabel(sheet, paper);
@@ -335,7 +342,7 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
  * `titleBlockScaleLabel` prints it (UI audit 3, item 5).
  */
 export function scaleHint(sheet: Sheet): string {
-  const fixed = sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "typical";
+  const fixed = sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "typical";
   if (fixed) return "This page has no scale, so it prints None.";
   const unscaled = /^B\d+$/.test(sheet.id) ? "NTS" : "None";
   if (sheet.viewport.underlay) return `Calibrate sets this from two points on the Underlay. With no scale it prints ${unscaled}.`;

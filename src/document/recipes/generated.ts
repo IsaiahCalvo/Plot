@@ -7,7 +7,7 @@ import type { Sheet } from "../sheet.ts";
  * a drawing title that differs is one he typed, and it stays.
  */
 export type GeneratedMark = {
-  /** "riser", "wallLayout", "enclosureSchedule", "panelType", "boardSchedule", "detail", "schedule". */
+  /** "riser", "systemDiagram", "wallLayout", "enclosureSchedule", "panelType", "boardSchedule", "detail", "schedule". */
   readonly recipe: string;
   /** What it shows: "riser:1", "wall:<closet id>", "panelType:<ACP device id>", "detail:door:2", "schedule:cable:1". */
   readonly key: string;
@@ -93,5 +93,6 @@ export function refreshPage(existing: Sheet, id: string, want: PageWant, legacy?
 /** The page as a plain Sheet: what Add Sheet makes, with his work and title block, and no mark. */
 export function plainPage(sheet: Sheet, id = sheet.id): Sheet {
   const { generated: _mark, detachedFrom: _from, ...rest } = sheet;
-  return { ...rest, id, kind: "plan", sheetTable: null };
+  const { alsoSchedules: _shared, ...plain } = rest;
+  return { ...plain, id, kind: "plan", sheetTable: null };
 }

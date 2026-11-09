@@ -15,7 +15,8 @@ type Doc = ReturnType<typeof createProject>;
 
 function sheetDoc(): Doc {
   return applyAction({
-    document: noAutoSchedules(createProject({ name: "Device Print" })),
+    // EDC's colored set: a new job starts in the Line set (2026-11-09).
+    document: noAutoSchedules(applyAction({ document: createProject({ name: "Device Print" }), action: { type: "setSymbolStyle", lineSymbols: false } })),
     action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 },
   });
 }
@@ -140,6 +141,6 @@ describe("the title block reads as the screen stands it up", () => {
   });
 
   it("prints the middle dot between phone and site as itself", () => {
-    expect(pdfEscape("201-457-3311 · edc.com")).toBe("201-457-3311 \\267 edc.com");
+    expect(pdfEscape("888-902-4091 · edc.com")).toBe("888-902-4091 \\267 edc.com");
   });
 });

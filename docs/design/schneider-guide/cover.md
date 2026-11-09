@@ -47,3 +47,11 @@ Sample School A01, 11 x 17 (Arch D in brackets). Plot's cover is the closest pag
 3. **Company block sits lower and smaller:** Plot's address starts at y 101.5, left edge x 807.7, logo about 100 pt wide; Schneider's logo is 230 x 68 pt with the address at x 923.7 from y 136.8.
 4. **Frame:** 0.4 pt at (27, 9) to (1103, 783) against 1.2 pt at (54, 18) to (1204.4, 774). The whole sheet is shifted 27 pt left of Schneider's binding margin.
 5. **Plot prints a Site line** ("Main Campus") between name and street at 23.8 pt. Schneider has no site line; keep it only when the job has one (Plot does this).
+
+## 2026-11-09: filled from the job (polish plan item 11)
+
+- **Street over town.** The address prints on two lines, street then "Town, ST ZIP", as SE-011 sets "32 West 48th Street" over "New York, NY 10036" (`addressLines`). A site line that repeats the street prints once.
+- **Submittal, Systems and date** stay one tight group; the group's first line keeps the body pitch under the address, whichever line it is.
+- **Screen-only hints** say what the cover still lacks (address, Systems, date and revision) and a double-click on one opens its field. Paper never prints them.
+- **Picture.** A dashed place under the stack shows where the site aerial goes; a double-click, or Add picture on the Cover panel, puts one there. Every EDC set Isaiah issues carries an aerial of the site (ClickUp originals: Kent Place, Hillsdale, Calvary).
+- **Company phone** defaults to 888-902-4091, the number on every EDC original.

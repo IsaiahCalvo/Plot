@@ -157,6 +157,11 @@ function syncLineHtml(sync: SyncView): string {
  * (244 x 56, soft fill, radius 9). A card opens its schedule in the
  * schedule dock under the canvas (schedule-dock.ts). W1's frame mounts this in the left panel.
  */
+/** A card whose count line starts at nothing ("0 clocks"): it goes under the ones in use (first-job walk, 2026-11-09: 9 of 14 cards said 0). */
+function emptySub(sub: string): boolean {
+  return /^0 /.test(sub);
+}
+
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
   // His own tables come last, marked "Your table" so nobody takes one for a live view (tables.md).
@@ -170,7 +175,7 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
       ${cards
         .map(
           (card) => `
-        <button type="button" class="sc-card" data-open-schedule="${card.kind}" aria-pressed="${input.open === card.kind}">
+        <button type="button" class="sc-card${emptySub(card.sub) && input.open !== card.kind ? " is-empty" : ""}" data-open-schedule="${card.kind}" aria-pressed="${input.open === card.kind}">
           <span class="sc-card-ic">${TABLE_SVG}</span>
           <span class="sc-card-text"><span class="sc-card-title">${card.title}</span><span class="sc-card-sub num">${card.sub}</span></span>
           ${cardSyncHtml(input.document, card.kind)}
@@ -239,6 +244,8 @@ function countSoon(document: PlotDocument): void {
       const node = globalThis.document.querySelector(`[data-open-schedule="${kind}"] .sc-card-sub`);
       if (subs[kind] === undefined) continue;
       if (node && node.textContent !== subs[kind]) node.textContent = subs[kind]!;
+      const card = node?.closest<HTMLElement>(".sc-card");
+      card?.classList.toggle("is-empty", emptySub(subs[kind]!) && card.getAttribute("aria-pressed") !== "true");
       const mark = globalThis.document.querySelector<HTMLElement>(`[data-open-schedule="${kind}"] [data-card-sync]`);
       const sync = cardSync[kind];
       if (mark && sync) {
@@ -458,7 +465,7 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-schedule-paste-cancel]" aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">Copy the rows in Excel, with the Tag column, and paste them here. Rows update by Tag.</p>
-        <textarea class="p-input p-textarea" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
+        <textarea class="p-input p-textarea" data-kind="text" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
         ${error ? `<p class="field-error">${escapeAttr(plainLoadWords(error))}</p>` : ""}
         <div class="dialog-actions">
           <button type="button" class="secondary" data-schedule-paste-cancel>Cancel</button>

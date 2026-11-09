@@ -36,7 +36,7 @@ const VALUES: TitleBlockPrintValues = {
   forRecord: false,
   revisions: [blank, blank, blank, blank, blank],
   companyAddress: "44 Commerce Way, Hackensack, NJ 07601",
-  companyPhone: "201-457-3311",
+  companyPhone: "888-902-4091",
   companySite: "easterndatacomm.com",
   legalLine: "This drawing is the property of Eastern DataComm.",
 };
@@ -128,7 +128,7 @@ describe("values print centered and regular, at the screen's sizes", () => {
     expect(texts.filter((t) => t.bold).map((t) => t.text)).toEqual([
       "EASTERN DATACOMM, LLC",
       "44 Commerce Way, Hackensack, NJ 07601",
-      "201-457-3311 · easterndatacomm.com",
+      "888-902-4091 · easterndatacomm.com",
     ]);
     expect(ops(VALUES)).not.toContain("/F2 17.2 Tf");
   });

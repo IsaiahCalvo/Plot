@@ -50,6 +50,11 @@ Canonical roles map to existing Linear labels. See `docs/agents/triage-labels.md
 
 Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` when we have one. See `docs/agents/domain.md`.
 
+## Checks and repo weight
+
+- Every pull request runs `.github/workflows/checks.yml`: typecheck, build, and the test files it adds or edits. The whole suite runs when the pull request is not a draft, or carries the label `full tests`, or when someone starts the workflow by hand. The repo is private and GitHub bills the minutes, so do not widen this without doing the sums in that file.
+- Commit a screenshot only when a doc shows it, and delete a one-off look script once no doc, test or note names it. See `docs/ui/PICTURES.md`.
+
 ## Learned User Preferences
 
 - When a step does not need Isaiah, keep going. Put a short status in the same message as the next action. Stop only when you cannot continue without him, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.

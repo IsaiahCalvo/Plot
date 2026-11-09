@@ -103,14 +103,14 @@ describe("Sheet numbers Plot makes", () => {
   it("reuses the lowest free number after a delete", async () => {
     await ok("device", "add", JOB, "--block", "MC", "--sheet", "B01", "--at", "19,5");
     const made = async (system: string) => ((await ok("sheet", "diagram", JOB, "--system", system)).changes.added as string[])[0];
-    // C01 is the job's riser: one closet with Devices placed gets one (shared gap S27).
-    expect([await made("clock"), await made("paging"), await made("lens")]).toEqual(["Sheet C02", "Sheet C03", "Sheet C04"]);
-    for (const sheet of ["C02", "C03", "C04"]) await ok("sheet", "delete", JOB, sheet);
-    expect([await made("clock"), await made("paging")]).toEqual(["Sheet C02", "Sheet C03"]);
-    await ok("sheet", "delete", JOB, "C02");
-    expect(await made("lens")).toBe("Sheet C02");
+    // C01 is the job's riser: one closet with Devices placed gets one (shared gap S27). C02 is its System Diagram, which follows the riser.
+    expect([await made("clock"), await made("paging"), await made("lens")]).toEqual(["Sheet C03", "Sheet C04", "Sheet C05"]);
+    for (const sheet of ["C03", "C04", "C05"]) await ok("sheet", "delete", JOB, sheet);
+    expect([await made("clock"), await made("paging")]).toEqual(["Sheet C03", "Sheet C04"]);
+    await ok("sheet", "delete", JOB, "C03");
+    expect(await made("lens")).toBe("Sheet C03");
     const order = doc().sections.find((s) => s.letter === "C")!.sheets.map((s) => s.id);
-    expect(order).toEqual(["C1", "C2", "C3"]);
+    expect(order).toEqual(["C1", "C2", "C3", "C4"]);
   });
 });
 

@@ -29,13 +29,14 @@ function doorJob(): PlotDocument {
 }
 
 describe("detail Sheets lay themselves out", () => {
-  it("shows only the Typicals in use, in code order, three to a Sheet, and adds a Sheet when full", () => {
+  it("shows only the Typicals in use, in code order, up to three to a Sheet, and adds a Sheet when full", () => {
     const doc = doorJob();
     const sheets = section(doc, "L").sheets;
     expect(sheets.map((sheet) => sheet.id)).toEqual(["L1", "L2"]);
     expect(sheets.map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Door Details 1 of 2", "Door Details 2 of 2"]);
-    expect(typicalsOnDetailSheet(doc, sheets[0]!).map(typicalCode)).toEqual(["A1", "A2", "B1"]);
-    expect(typicalsOnDetailSheet(doc, sheets[1]!).map(typicalCode)).toEqual(["C1"]);
+    // Three fit a Sheet, but the fourth would print alone, so the two Sheets share them two and two (Nov 9, S4).
+    expect(typicalsOnDetailSheet(doc, sheets[0]!).map(typicalCode)).toEqual(["A1", "A2"]);
+    expect(typicalsOnDetailSheet(doc, sheets[1]!).map(typicalCode)).toEqual(["B1", "C1"]);
     expect(typicalSheetOf(doc, "c1")).toBe("L02");
     expect(typicalSheetOf(doc, "c2")).toBeNull();
     expect(section(doc, "L").title).toBe("Door Details");

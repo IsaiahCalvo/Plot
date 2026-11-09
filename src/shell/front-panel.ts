@@ -16,6 +16,7 @@ import { STAMP_MAX } from "../document/front-actions.ts";
 import { holdRowMoves } from "./paint-slots.ts";
 import { rfiClickAction, rfiFieldAction, rfiPanelHtml } from "./front-rfi-panel.ts";
 import { attachClickAction, attachFieldAction, attachPanelHtml } from "./front-attach-panel.ts";
+import { coverPictureClickAction, coverPictureHtml } from "./front-picture-panel.ts";
 
 /**
  * The right panel for a front Sheet: the cover facts no title block holds,
@@ -50,6 +51,8 @@ function coverRows(document: PlotDocument): string {
     row("More addresses", input({ edit: "front-addresses", value: (front.addresses ?? []).join("; "), label: "More site addresses for a campus, split with ; . Each prints on the cover under the title block's address", placeholder: "None" })),
     row("Status", status),
     front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: `Status word, up to ${STAMP_MAX} letters so it fits the strip`, placeholder: "For Review", data: `maxlength="${STAMP_MAX}"` })) : "",
+    coverPictureHtml(document),
+    `<p class="pp-note">The picture prints under the title: the site aerial, or a photo of the building.</p>`,
     `<p class="pp-note">The project name, site, address and Systems come from the title block. Type them once and every Sheet gets them. The date and revision come from the newest issue.</p>`,
     `<p class="pp-note">The status prints in red on every Sheet's title block.</p>`,
   ].join("");
@@ -79,7 +82,7 @@ function legendHtml(document: PlotDocument): string {
   const rows = shown.map((block, at) => {
     const own = lines.get(block.blockId) ?? [];
     const body = own.map((item, index) => {
-      const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}"${own.length > 1 ? ` data-symbol="${esc(item.figure)}"` : ""} value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words row ${at + 1} prints. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
+      const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-kind="name" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}"${own.length > 1 ? ` data-symbol="${esc(item.figure)}"` : ""} value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words row ${at + 1} prints. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
       // The eye and the grip are the Block's: on its first row only.
       const eye = index === 0 ? eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="off"`, false, `Hide ${item.name} on the Legend`, off) : `<span class="fp-toggle-gap" aria-hidden="true"></span>`;
       const grip = index === 0
@@ -128,7 +131,7 @@ function abbreviationRows(document: PlotDocument): string {
     const company = abbreviationMeaning(item.code);
     const mine = own.has(item.code.toUpperCase());
     const tip = mine && company ? `Your meaning. Clear it for the company's: ${company}` : company ? "The company's meaning. Type over it to change what prints" : "Your code";
-    const meaning = `<label class="pp-input fp-abbr-meaning"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="80" data-pp-edit="front-abbr-edit" data-code="${esc(item.code)}" value="${esc(item.meaning)}" data-pp-was="${esc(item.meaning)}" aria-label="What ${esc(item.code)} means" placeholder="${esc(company || "Meaning")}" title="${esc(tip)}" /></label>`;
+    const meaning = `<label class="pp-input fp-abbr-meaning"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="80" data-kind="name" data-pp-edit="front-abbr-edit" data-code="${esc(item.code)}" value="${esc(item.meaning)}" data-pp-was="${esc(item.meaning)}" aria-label="What ${esc(item.code)} means" placeholder="${esc(company || "Meaning")}" title="${esc(tip)}" /></label>`;
     const remove = `<button type="button" class="row-toggle fp-toggle" data-front-abbr-drop="${esc(item.code)}" data-own="${mine && !company ? "1" : "0"}" aria-label="${esc(`Take ${item.code} off the Legend`)}" title="Take it off" ${off}>${icon("x", 14)}</button>`;
     const grip = used.length > 1 ? `<button type="button" class="icon-btn fp-grip" data-abbr-grip="${esc(item.code)}" data-at="${at}" aria-label="Drag to move ${esc(item.code)}. Arrow keys move it one row." title="Drag to move" ${off}>${icon("grip", 14)}</button>` : "";
     return `<div class="fp-row fp-abbr fp-item" role="listitem" data-abbr-code="${esc(item.code)}" data-flip-key="abbr-row:${esc(item.code)}"><span class="fp-abbr-code">${esc(item.code)}</span>${meaning}${remove}${grip}</div>`;
@@ -238,7 +241,7 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 
 /** A click in the panel into one action, or null when it was not one of these. */
 export function frontClickAction(target: Element): Edit | null {
-  const cable = cableTypesClickAction(target) ?? rfiClickAction(target) ?? attachClickAction(target);
+  const cable = cableTypesClickAction(target) ?? rfiClickAction(target) ?? attachClickAction(target) ?? coverPictureClickAction(target);
   if (cable) return cable;
   const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove], [data-front-abbr-drop], [data-front-abbr-sort]");
   if (!el) return null;

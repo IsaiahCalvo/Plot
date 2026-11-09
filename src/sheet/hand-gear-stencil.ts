@@ -56,16 +56,16 @@ function typedForm(): string {
   return `<details class="gear-type" data-gear-type>
       <summary>${icon("plus", 14)}<span>Type a part number</span></summary>
       <form class="gear-type-form" data-gear-type-form>
-        <label class="menu-field"><span>Part number</span><input name="partNumber" type="text" maxlength="80" placeholder="OWN-NVR-9" /></label>
-        <label class="menu-field"><span>Maker</span><input name="maker" type="text" maxlength="40" /></label>
-        <label class="menu-field"><span>What it is</span><input name="description" type="text" maxlength="60" placeholder="Owner's recorder" /></label>
+        <label class="menu-field"><span>Part number</span><input name="partNumber" data-kind="name" type="text" maxlength="80" placeholder="OWN-NVR-9" /></label>
+        <label class="menu-field"><span>Maker</span><input name="maker" data-kind="name" type="text" maxlength="40" /></label>
+        <label class="menu-field"><span>What it is</span><input name="description" data-kind="name" type="text" maxlength="60" placeholder="Owner's recorder" /></label>
         <div class="gear-type-row">
-          <label class="menu-field"><span>Width, in</span><input name="widthIn" type="number" min="0.5" max="120" step="0.1" /></label>
-          <label class="menu-field"><span>Height, in</span><input name="heightIn" type="number" min="0.5" max="120" step="0.1" /></label>
+          <label class="menu-field"><span>Width, in</span><input name="widthIn" type="text" inputmode="decimal" data-kind="number" data-min="0.5" data-max="120" data-step="0.1" /></label>
+          <label class="menu-field"><span>Height, in</span><input name="heightIn" type="text" inputmode="decimal" data-kind="number" data-min="0.5" data-max="120" data-step="0.1" /></label>
         </div>
         <div class="gear-type-row">
-          <label class="menu-field"><span>Rack units</span><input name="units" type="number" min="1" max="12" step="1" placeholder="Wall box" /></label>
-          <label class="menu-field"><span>Amps</span><input name="amps" type="number" min="0" max="80" step="0.01" /></label>
+          <label class="menu-field"><span>Rack units</span><input name="units" type="text" inputmode="numeric" data-kind="whole" data-min="1" data-max="12" data-step="1" placeholder="Wall box" /></label>
+          <label class="menu-field"><span>Amps</span><input name="amps" type="text" inputmode="decimal" data-kind="number" data-min="0" data-max="80" data-step="0.01" /></label>
         </div>
         <p class="gear-type-hint">Give rack units for rack gear. Leave them blank for a box on the wall.</p>
         <p class="sheet-add-error" data-gear-type-error role="alert" hidden></p>

@@ -37,7 +37,7 @@ function nameRowHtml(): string {
   const active = activeToolSet(settings);
   const ui = toolSetsUi();
   if (ui.renaming === active.id) {
-    const field = `<span class="pp-input"><input type="text" data-toolset-name value="${esc(ui.draft ?? active.name)}" maxlength="32" aria-label="Tool set name" /></span>`;
+    const field = `<span class="pp-input"><input type="text" data-kind="name" data-toolset-name value="${esc(ui.draft ?? active.name)}" maxlength="32" aria-label="Tool set name" /></span>`;
     return row("Name", field);
   }
   const options = settings.toolSets.map((set) => ({ value: set.id, label: set.name, on: set.id === active.id }));

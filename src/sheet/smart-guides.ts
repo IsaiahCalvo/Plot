@@ -6,6 +6,13 @@ import { PX_PER_IN } from "./camera.ts";
  * (and top, middle and bottom) pull onto the same lines of the other work on
  * the Sheet, and a magenta line with tick marks shows each alignment.
  * Pure geometry in inches; the pull distance comes in already in inches.
+ *
+ * Like meets like, as in Survey and Drawboard (Survey snapGuides.js
+ * `snapFeatures`: "kind 'edge' only meets edges, kind 'center' only centres"):
+ * an edge pulls onto another box's edges and a middle onto another middle,
+ * never an edge onto a middle. Pairing all nine had a dragged Rectangle held
+ * by one line or another on 27 of 30 frames of a 45 px drag with five other
+ * things on the Sheet (drag trace, 2026-11-09); it never followed the hand.
  */
 
 export type GuideLine = {
@@ -33,9 +40,14 @@ function span(box: Box, axis: "x" | "y"): [number, number] {
 function pull(moving: Box, targets: readonly Box[], axis: "x" | "y", tolIn: number): { d: number; at: number[] } | null {
   let best: { d: number; at: number[] } | null = null;
   for (const target of targets) {
-    for (const mine of stops(moving, axis)) {
-      for (const theirs of stops(target, axis)) {
-        const d = theirs - mine;
+    const own = stops(moving, axis);
+    const other = stops(target, axis);
+    for (let i = 0; i < own.length; i += 1) {
+      for (let j = 0; j < other.length; j += 1) {
+        // Index 1 is the middle: edges meet edges, a middle meets a middle.
+        if ((i === 1) !== (j === 1)) continue;
+        const theirs = other[j]!;
+        const d = theirs - own[i]!;
         if (Math.abs(d) > tolIn) {
           continue;
         }
@@ -101,4 +113,53 @@ export function guidesSvg(lines: readonly GuideLine[], scale: number): string {
       return body + marks;
     })
     .join("");
+}
+
+/**
+ * One frame of a box resize: the dragged edge or edges (the pointer's x, its y,
+ * or both) pull onto other boxes' edges, each axis on its own, as Survey's
+ * `snapResizePoint` does. Returns how far to shift the pointer and the lines
+ * it landed on.
+ */
+export function edgePull(point: { xIn: number; yIn: number }, axes: { x: boolean; y: boolean }, targets: readonly Box[], tolIn: number): { dx: number; dy: number; atX: number | null; atY: number | null } {
+  const one = (axis: "x" | "y"): { d: number; at: number } | null => {
+    if (!axes[axis]) return null;
+    const mine = axis === "x" ? point.xIn : point.yIn;
+    let best: { d: number; at: number } | null = null;
+    for (const target of targets) {
+      const all = stops(target, axis);
+      for (const theirs of [all[0]!, all[2]!]) {
+        const d = theirs - mine;
+        if (Math.abs(d) <= tolIn && (!best || Math.abs(d) < Math.abs(best.d) - 1e-9)) best = { d, at: theirs };
+      }
+    }
+    return best;
+  };
+  const px = one("x");
+  const py = one("y");
+  return { dx: px?.d ?? 0, dy: py?.d ?? 0, atX: px?.at ?? null, atY: py?.at ?? null };
+}
+
+/** The guides for a resized box whose edges landed on the lines `atX` and `atY`. */
+export function edgeLines(box: Box, atX: number | null, atY: number | null, targets: readonly Box[]): GuideLine[] {
+  const lines: GuideLine[] = [];
+  const build = (axis: "x" | "y", at: number | null): void => {
+    if (at === null) return;
+    const [m0, m1] = span(box, axis);
+    let from = m0;
+    let to = m1;
+    const ticks = [m0, m1];
+    for (const hit of targets) {
+      const all = stops(hit, axis);
+      if (Math.abs(all[0]! - at) > 1e-6 && Math.abs(all[2]! - at) > 1e-6) continue;
+      const [t0, t1] = span(hit, axis);
+      from = Math.min(from, t0);
+      to = Math.max(to, t1);
+      ticks.push(t0, t1);
+    }
+    lines.push({ axis, at, from, to, ticks });
+  };
+  build("x", atX);
+  build("y", atY);
+  return lines;
 }

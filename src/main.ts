@@ -87,7 +87,7 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
-import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
@@ -97,7 +97,7 @@ import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
-import { setScheduleKindOfSheet } from "./document/set-schedules/sheets.ts";
+import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
@@ -200,10 +200,13 @@ import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { lineToneOfPlaceInput } from "./sheet/underlay-measure.ts";
+import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { setWarnings } from "./document/issue-checks.ts";
+import { putInRevisionNow, renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -2842,6 +2845,8 @@ function withViewportViews(document: PlotDocument): PlotDocument {
   return applyAction({ document, action: { type: "setViewportViews", views: mainViewportViews() } });
 }
 
+/** Whether this page load has taken a job's saved Viewport views yet. */
+let viewsSeeded = false;
 let viewSaveTimer: number | undefined;
 
 /**
@@ -2902,6 +2907,15 @@ function openPrintPrompt(): void {
   // On a phone the File drawer it came from would stay open behind it, its edge at the dialog's side (UI audit 39).
   closePhoneDrawer();
   render();
+  // Read the plans while the box is read, so Issue does not start with ten seconds of "Reading the plans…".
+  const document = state.document;
+  setTimeout(() => {
+    if (!state.printPrompt || state.document !== document) return;
+    void roomsForBlankLocations(document)
+      .catch(() => [])
+      .then(() => warmIssueReads(document))
+      .catch(() => undefined);
+  }, 400);
 }
 
 function closePrintPrompt(): void {
@@ -2940,11 +2954,12 @@ async function confirmPrint(): Promise<void> {
     }
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
+    await sayIssueStep("Reading the plans…");
     const rooms = await roomsForBlankLocations(state.document).catch(() => []);
     // A locked page's copy of the job fills its blank Locations the same way (slice 13).
     const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderIssuePdf(printed, scope);
+    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Sheet ${done + 1} of ${total}…` : "Putting the plans in…"));
     const inspection = inspectIssuePdf(bytes);
     // The count names Sheets; the Drawing List's Attached PDFs ride at the end of a whole set (slice 19).
     const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
@@ -2964,16 +2979,8 @@ async function confirmPrint(): Promise<void> {
     }
     if (state.openPath) {
       try {
-        const issued = await api<{ path: string; pageCount: number }>("/api/plots/issue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            jobFolder: state.jobFolder,
-            fileName,
-            document: printed,
-            scope,
-          }),
-        });
+        await sayIssueStep("Saving to the job folder…");
+        const issued = await saveIssuedPdf(bytes, fileName, { document: printed, scope });
         // The copy in the job folder is the one that counts: Open PDF shows that
         // file, and the toast stays long enough to press it (critique 6, finding 9).
         setStatus(
@@ -3029,11 +3036,7 @@ async function printDraft(sheetId: string): Promise<void> {
       return;
     }
     try {
-      const saved = await api<{ path: string }>("/api/plots/issue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobFolder: state.jobFolder, fileName, document: printed, draftSheetId: sheetId }),
-      });
+      const saved = await saveIssuedPdf(bytes, fileName, { document: printed, draftSheetId: sheetId });
       const name = saved.path.split(/[\/]/).pop() ?? saved.path;
       setStatus(`Printed ${number} as a draft · ${name}`, "ok", null, { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(saved.path)}`, "_blank", "noopener") });
     } catch {
@@ -3125,11 +3128,18 @@ async function placeUnderlay(file: File): Promise<void> {
       render();
       return;
     }
+    // The plan's own line tone, measured once here: a plan that is not black then fades to the gray a black one does (underlay-display.ts).
+    const oldPlan = before?.viewport.underlay;
+    const carriedClip = oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: source.sourceWidth, height: source.sourceHeight }) ? oldPlan.clip : null;
+    const levels = source.levels ?? (await lineToneOfPlaceInput(source, carriedClip));
+    if (!state.document || !state.selectedSheetId) {
+      return;
+    }
     const paper = before ? { ...before.template.paper } : null;
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source },
+      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}) },
     });
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
@@ -3666,7 +3676,7 @@ async function putScheduleOnSheets(): Promise<void> {
   if (!state.document || !kind || !printed) {
     return;
   }
-  const idsOf = (): string[] => allSheets(state.document!).filter((sheet) => setScheduleKindOfSheet(sheet) === printed).map((sheet) => sheet.id);
+  const idsOf = (): string[] => setScheduleSheetsOf(allSheets(state.document!), printed).map((sheet) => sheet.id);
   try {
     const before = idsOf();
     if (before.length === 0) {
@@ -6297,6 +6307,10 @@ async function createAndSave(): Promise<void> {
   createExtras.jobNumber = readField("job-number");
   state.jobError = "";
   state.nameError = "";
+  // A name alone is enough: the job folder takes the Project's name (first-job walk, 2026-11-09).
+  if (state.jobFolder.trim() === "" && state.projectName.trim() !== "") {
+    state.jobFolder = state.projectName.trim();
+  }
   // An empty field says what to type, not that something "is required".
   if (state.jobFolder.trim() === "") {
     state.jobError = "Type the job folder's name, for example Woodland Park Library.";
@@ -6497,7 +6511,9 @@ async function openJob(relativePath: string): Promise<void> {
     liveDue = !state.document.notesLive;
     if (liveDue) state.document = { ...state.document, notesLive: true };
     history.reset(state.document);
-    if (opened.path !== state.openPath) {
+    // A reload opens the same path again with no views in memory: seed then too.
+    if (opened.path !== state.openPath || !viewsSeeded) {
+      viewsSeeded = true;
       forgetJobViews();
       seedViewportViews(opened.document.viewportViews);
     }
@@ -6894,6 +6910,16 @@ function provideSlots(): void {
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
     render();
   });
+  putInRevisionNow.provide((revision, numbers) => {
+    const doc = state.document;
+    if (!doc) return;
+    const actions = allSheets(doc).filter((sheet) => numbers.includes(drawingNumber(sheet.id))).map((sheet): PlotAction => ({ type: "setIssueSheet", number: revision, sheetId: sheet.id, on: true }));
+    if (actions.length === 0) return;
+    // One undo step, however many Sheets.
+    if (!runSheetEdit(actions, `Put ${numbers.length === 1 ? "a Sheet" : "Sheets"} in revision ${revision}`, `${numbers.join(", ")} ${numbers.length === 1 ? "is" : "are"} now in revision ${revision}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, sets: setWarnings(state.document) };
+    render();
+  });
   showIssueSheet.provide((sheetId, pick) => {
     openSheet(sheetId);
     // A home run's or a closet tag's warning picks it, so its fields are in the panel (bughunt 36).
@@ -7046,6 +7072,36 @@ function neighborSheet(before: PlotDocument, after: PlotDocument, id: string): s
  * the Sheet it was on (or `open`) through any renumbering, or on its
  * neighbor when that Sheet is gone.
  */
+/**
+ * Put the PDF the desk just drew in the job folder, as drawn. A server that does not know that
+ * route yet (the test site, an older install) draws it itself from the document, as before.
+ */
+async function saveIssuedPdf(bytes: Uint8Array, fileName: string, redraw: Record<string, unknown>): Promise<{ path: string; pageCount: number }> {
+  try {
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const query = new URLSearchParams({ jobFolder: state.jobFolder, fileName });
+    return await api<{ path: string; pageCount: number }>(`/api/plots/issue-pdf?${query}`, { method: "POST", headers: { "Content-Type": "application/pdf" }, body: new Blob([copy], { type: "application/pdf" }) });
+  } catch {
+    return api<{ path: string; pageCount: number }>("/api/plots/issue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobFolder: state.jobFolder, fileName, ...redraw }),
+    });
+  }
+}
+
+/**
+ * The Issue button says the step a long Issue is on. A 45-Sheet set showed only "Issuing…" for
+ * 40 seconds (Nov 9 walk). The words go straight on the button, then one frame lets them show.
+ */
+async function sayIssueStep(words: string): Promise<void> {
+  const button = document.querySelector<HTMLElement>("[data-print-confirm]");
+  if (!button) return;
+  if (button.textContent !== words) button.textContent = words;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+
 function runSheetEdit(actions: readonly PlotAction[], label: string, done: string, open?: string | null): boolean {
   if (!state.document || state.busy) return false;
   closeFieldSession();

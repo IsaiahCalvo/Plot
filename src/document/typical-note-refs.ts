@@ -16,7 +16,9 @@ const SCHNEIDER_PAGES = /\bSEC-([A-Z]) series drawings\b/g;
 const PLAIN: Record<string, string> = { N: "the Camera Schedule", K: "the Intercom Schedule" };
 
 function pagesOf(host: NoteRefHost, letter: string): string {
-  const hit = resolveRef(host, "sheets", letter);
+  // The camera note means the Camera Schedule's pages, not the Storage and Bandwidth page beside them.
+  const narrowed = letter === "N" ? { ...host, sections: host.sections.map((section) => (section.letter === "N" ? { ...section, sheets: section.sheets.filter((sheet) => sheet.sheetTable?.kind !== "storage") } : section)) } : host;
+  const hit = resolveRef(narrowed, "sheets", letter);
   return hit.ok ? hit.text : PLAIN[letter] ?? `the ${letter} Sheets`;
 }
 

@@ -495,7 +495,7 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     for (const exit of ["dblclick-outside", "click-outside", "escape", "enter"] as const) {
       await toView();
       await enterEdit();
-      expect((await measure(page)).focus, exit).toBe("titleBlock");
+      await expect.poll(async () => (await measure(page)).focus, { timeout: 5000, interval: 100, message: exit }).toBe("titleBlock");
       if (exit === "dblclick-outside") {
         await page.mouse.dblclick(outside.x, outside.y);
       } else if (exit === "click-outside") {
@@ -505,8 +505,9 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
       } else {
         await page.keyboard.press("Enter");
       }
-      await page.waitForTimeout(350);
-      expect((await measure(page)).focus, exit).toBe("sheet");
+      // Asked until the desk says so, not once after a fixed wait: with every test file running at once the
+      // repaint that leaves the mode can land later than 350 ms, and this failed only in the full suite.
+      await expect.poll(async () => (await measure(page)).focus, { timeout: 5000, interval: 100, message: exit }).toBe("sheet");
     }
 
     // §6.3's one-gesture row: the Viewport is the one place outside the strip

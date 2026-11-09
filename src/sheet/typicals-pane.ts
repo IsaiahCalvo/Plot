@@ -6,6 +6,7 @@ import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical } from "../document/typicals.ts";
 import { bubblesOn } from "../document/tag-bubble.ts";
+import { tagFitOf } from "../document/print-devices.ts";
 import { icon } from "../shell/icons.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
 import { hayMatches, queryWords } from "./block-search.ts";
@@ -116,7 +117,7 @@ function maxRunCell(type: CableType, ro: string): string {
   const follows = cableMaxRunFt({ ...type, maxRunFt: undefined });
   const hint = follows === null ? "None" : String(follows);
   const label = `${type.code} longest run in feet. Blank follows the cable, 0 means no limit.`;
-  return `<label class="pp-input has-unit ty-max-run" title="Longest run. Plot warns past it."><input type="text" inputmode="numeric" ${ro} data-ty-cable="${esc(type.id)}" data-ty-key="cable-${esc(type.id)}-maxRunFt" data-ty-cable-field="maxRunFt" value="${esc(own)}" data-was="${esc(own)}" placeholder="${esc(hint)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" /><span class="pp-unit">ft</span></label>`;
+  return `<label class="pp-input has-unit ty-max-run" title="Longest run. Plot warns past it."><input type="text" data-kind="feet" inputmode="numeric" ${ro} data-ty-cable="${esc(type.id)}" data-ty-key="cable-${esc(type.id)}-maxRunFt" data-ty-cable-field="maxRunFt" value="${esc(own)}" data-was="${esc(own)}" placeholder="${esc(hint)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" /><span class="pp-unit">ft</span></label>`;
 }
 
 /** Cable EDC does not buy: one the job reuses (Englewood gap 3), or one another trade pulls (Hillsdale gap 12). */
@@ -132,7 +133,7 @@ function cablesHtml(document: PlotDocument, edit: boolean): string {
     const who = `data-ty-cable="${esc(type.id)}"`;
     // A blank box names what goes in it, so an empty Maker or Part number reads (UI audit 40).
     const cell = (key: string, value: string, label: string, hint: string, wide = false): string =>
-      `<label class="pp-input${wide ? " ty-wide" : ""}"><input type="text" ${ro} ${who} data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" value="${esc(value)}" data-was="${esc(value)}" placeholder="${hint}" aria-label="${esc(`${type.code} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
+      `<label class="pp-input${wide ? " ty-wide" : ""}"><input type="text" data-kind="${key === "code" ? "code" : "name"}" ${ro} ${who} data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" value="${esc(value)}" data-was="${esc(value)}" placeholder="${hint}" aria-label="${esc(`${type.code} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
     return `<div class="ty-cable-row">
         ${cell("code", type.code, "code", "Code")}${cell("description", type.description, "conductors", "Size", true)}
         <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
@@ -153,8 +154,16 @@ function tagStyleHtml(document: PlotDocument, edit: boolean): string {
   const shown = bubblesOn(document) ? "split bubbles" : "names";
   const item = (value: string, label: string): string =>
     `<button type="button" class="seg-item" data-ty-tag-style="${value}" aria-pressed="${style === value}" ${edit ? "" : "disabled"}>${label}</button>`;
+  const fit = document.tagFit ?? "auto";
+  const small = tagFitOf(document) === "compact";
+  const size = (value: string, label: string): string =>
+    `<button type="button" class="seg-item" data-ty-tag-fit="${value}" aria-pressed="${fit === value}" ${edit ? "" : "disabled"}>${label}</button>`;
+  const sizeRow = bubblesOn(document)
+    ? `<div class="pp-row"><span class="pp-label">Bubbles</span><div class="pp-val"><div class="seg pp-seg" role="group" aria-label="Bubble size">${size("auto", "Auto")}${size("regular", "Regular")}${size("compact", "Small")}</div></div></div>
+    <p class="ty-hint">Bubbles are ${small ? "small" : "regular"} on every plan. Auto picks small when the plans print smaller than 1/16" = 1'-0" or a plan is crowded.</p>`
+    : "";
   return `<div class="pp-row"><span class="pp-label">Tags</span><div class="pp-val"><div class="seg pp-seg" role="group" aria-label="Tag style">${item("auto", "Auto")}${item("name", "Name")}${item("bubble", "Bubble")}</div></div></div>
-    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>`;
+    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>${sizeRow}`;
 }
 
 /** The pane body: tag style, the job's Typicals, the library, the Cable Types; or the open Typical alone. */

@@ -42,6 +42,10 @@ IEC 62676-4 densities, in one place: `DORI_PURPOSES` in `src/document/view-cone.
 
 i-PRO's stencil offers seven purposes in px/ft (30 to 210, plus plates and bills); Axis's shapes take a "resolution guide" in px/ft. Plot keeps the four standard ones. Change the numbers there and every cone, the panel and the print follow.
 
+## DORI bands
+
+Added 2026-11-09 (polish plan item 12; JVSG, IPVM and System Surveyor all draw these zones on the field of view). A **DORI bands** Layer (`layer-dori`), off on every Sheet, with its own box beside Camera views in the plan Sheet card's Show row. It needs Camera views on. With it on, each cone is split where the picture stops holding the density of each purpose stricter than the cone's own: a cone drawn for Observe gets Identify (250 px/m) and Recognize (125 px/m) bands inside it, and its outer edge is Observe. Each purpose has one tone of the cone's color on every cone (`DORI_TONE`: Detect 0.10, Observe 0.16, Recognize 0.26, Identify 0.38 of the color over the paper), so the cone steps darker toward the camera and a set with cones drawn for different purposes still reads one way. The distances are the same `floorReachM` figures as Reach, from the camera's own lens, view angle and mount height, and bands stop at drawn Walls and a typed Stop at like the cone. A band out of reach from the mount height, or past where the cone stops, is not drawn. They print as their own PDF layer. The View panel's Reach tooltip lists all four distances. While any plan in the set draws the bands, the Legend keys them under the Symbols: "Camera View (IEC 62676-4)", a swatch at each zone's tone and its density ("Identify, 250 px/m (76 px/ft)"), strictest first, only the zones some cone on those plans has.
+
 ## Lens data and sources
 
 37 of the 38 cameras in `CAMERAS` have lens data. One is blank on purpose: **Axis F1035-E** (fisheye sensor unit) has a published lens angle (194°) but no published image-circle size, and Plot does not guess.

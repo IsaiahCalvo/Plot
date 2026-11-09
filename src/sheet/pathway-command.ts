@@ -84,7 +84,7 @@ function esc(value: string): string {
 function pill(label: string, attr: string, value: string, unit: string, numeric = false, placeholder = ""): string {
   const mode = numeric ? `inputmode="decimal"` : "";
   const tail = unit ? `<span class="arg-unit">${esc(unit)}</span>` : "";
-  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} ${mode} autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" value="${esc(value)}" data-was="${esc(value)}" />${tail}</label>`;
+  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} data-kind="${numeric ? "feet" : "name"}" ${mode} autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" value="${esc(value)}" data-was="${esc(value)}" />${tail}</label>`;
 }
 
 /** The args card for Pathway, or null for every other tool. */

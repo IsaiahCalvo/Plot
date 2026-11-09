@@ -23,7 +23,7 @@ const run = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => 
 
 /** A system diagram he is still arranging: a plain Sheet in Section C, then taken out of the set. */
 function withDraftDiagram(doc: PlotDocument): { doc: PlotDocument; id: string } {
-  const added = run(doc, { type: "createSheet", section: "C", name: "System Diagram" });
+  const added = run(doc, { type: "createSheet", section: "C", name: "Site Sketch" });
   const id = allSheets(added).filter((sheet) => sheet.id.startsWith("C")).at(-1)!.id;
   return { doc: run(added, { type: "setSheetInSet", sheetId: id, inSet: false }), id };
 }

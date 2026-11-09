@@ -94,8 +94,8 @@ describe("bughunt 25: the school wing", () => {
     const doc = docOf(JOB);
     // The old cameras' Typical (the generic mini-dome) prints on no detail page and is not on the Legend.
     expect(typicalsInSet(doc).map((t) => t.id)).not.toContain(oldId);
-    // Existing keeps its "-- | --" halves; a Device to remove prints only its tag in the ring (River Edge gap 7).
-    expect(bubbleWordsOf(doc, doc.devices.find((d) => d.name === old2)!)).toEqual({ name: old2, cable: "--", typical: "--" });
+    // Existing and to-remove Devices print only their tag in the ring (River Edge gap 7; Nov 9 look gap 4).
+    expect(bubbleWordsOf(doc, doc.devices.find((d) => d.name === old2)!)).toEqual({ name: old2, cable: "", typical: "", nameOnly: true });
     expect(bubbleWordsOf(doc, doc.devices.find((d) => d.name === old1)!)).toEqual({ name: old1, cable: "", typical: "", nameOnly: true });
     expect(bubbleWordsOf(doc, doc.devices[0]!).typical).not.toBe("--");
   });

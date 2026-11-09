@@ -11,7 +11,7 @@ import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
 import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
-import { isLayerHidden, LAYER_COVERAGE, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { deviceCoverage } from "../document/range-resolve.ts";
 
 /**
@@ -120,15 +120,20 @@ export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
     if (cameraBlocks.has(device.blockId)) cameras += 1;
     else if (deviceCoverage(document, device)) gear += 1;
   }
-  if (cameras === 0 && gear === 0) return "";
+  const placed = document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
+  if (placed === 0) return "";
   const off = canEdit() ? "" : "disabled";
-  const box = (layerId: string, words: string, count: number, tip: string): string =>
-    `<label class="p-check pc-check" title="${esc(tip)}"><input type="checkbox" data-pc-layer-show="${layerId}" data-pc-sheet="${esc(sheet.id)}" ${isLayerHidden(sheet.layerStates, layerId) ? "" : "checked"} ${off} /><span>${esc(words)} (${count})</span></label>`;
+  const box = (layerId: string, words: string, count: number | null, tip: string, needs = false): string =>
+    `<label class="p-check pc-check" title="${esc(tip)}"><input type="checkbox" data-pc-layer-show="${layerId}" data-pc-sheet="${esc(sheet.id)}" ${isLayerHidden(sheet.layerStates, layerId) ? "" : "checked"} ${needs ? "disabled" : off} /><span>${esc(words)}${count === null ? "" : ` (${count})`}</span></label>`;
+  // The bands split the cones, so their box waits for Camera views (JVSG and IPVM draw the same four zones on the field of view).
+  const conesOff = isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES);
   const boxes = [
     cameras > 0 ? box(LAYER_VIEW_CONES, "Camera views", cameras, "Each camera's view cone, from its lens. It prints while it shows.") : "",
+    cameras > 0 ? box(LAYER_DORI, "DORI bands", null, conesOff ? "Turn Camera views on first. The bands split each view cone." : "Splits each view cone into Identify, Recognize and Observe distances, darker toward the camera (IEC 62676-4). It prints while it shows.", conesOff) : "",
     gear > 0 ? box(LAYER_COVERAGE, "Gateway reach", gear, "Each wireless gateway's reach circle, from the product's data sheet. It prints while it shows.") : "",
+    box(LAYER_PLAN_LEGEND, "Legend", null, "A legend on this plan: each symbol on it and how many. The Legend page lists the whole set either way. It prints while it shows."),
   ].join("");
-  return ppKit.row("Show", `<div class="pc-checks" role="group" aria-label="Coverage this plan shows">${boxes}</div>`);
+  return ppKit.row("Show", `<div class="pc-checks" role="group" aria-label="What this plan shows">${boxes}</div>`);
 }
 
 /**
@@ -261,8 +266,8 @@ export function installPageCard(): void {
     } else if (field instanceof HTMLInputElement && field.dataset.pcLayerShow && field.dataset.pcSheet) {
       const layerId = field.dataset.pcLayerShow;
       const cones = layerId === LAYER_VIEW_CONES;
-      const words = cones ? "Camera views" : "Gateway reach";
-      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${field.checked ? "They print" : "They do not print"}.`);
+      const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : "Gateway reach";
+      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${layerId === LAYER_PLAN_LEGEND ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");

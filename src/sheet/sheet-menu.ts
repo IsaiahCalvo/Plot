@@ -100,7 +100,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   // leaves Floor off it, and so does this menu (UI audit 31).
   const floorField = isGeneratedPage(doc, sheet)
     ? ""
-    : `<label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(sheet.buildingFloor)}" ${patching ? "disabled" : ""} /></label>`;
+    : `<label class="menu-field"><span>Floor in the building</span><input data-sheet-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(sheet.buildingFloor)}" ${patching ? "disabled" : ""} /></label>`;
   const menu = document.createElement("div");
   menu.className = "popover sheet-menu";
   menu.dataset.sheetMenu = input.sheetId;

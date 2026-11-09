@@ -52,7 +52,12 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   const reachText = reach > 0 ? `${Math.round(reach * FT_PER_M)} ft` : "Out of reach from this height";
   const height = optics.heightM ? `, mounted at ${Math.round(optics.heightM * FT_PER_M * 10) / 10} ft` : "";
   const showCones = sheet && scaled && coneOff;
-  const reachValue = stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}`);
+  // All four DORI distances (IEC 62676-4), the figures the plan's DORI bands are drawn from.
+  const dori = DORI_PURPOSES.map((item) => {
+    const m = floorReachM(lens, angle, item.pxPerM, optics.heightM);
+    return `${item.label} ${m > 0 ? `${Math.round(m * FT_PER_M)} ft` : "out of reach"}`;
+  }).join(", ");
+  const reachValue = stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}. ${dori}.`);
   // A reach in feet leaves room for the button on its own row: 34 px back, so a pole camera's Typical stays out of More at 1366 x 768 (bughunt 21 follow-up).
   const inline = showCones && reach > 0;
   const hints = [
@@ -65,7 +70,7 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   // A multisensor's heads, each on its own aim (YMCA Camp Mason 6), typed in order like the survey marks them.
   const heads = lens.layout === "heads" ? headHeadingsDeg(lens, device.view) : [];
   const headsRow = heads.length > 1
-    ? row("Heads", input({ edit: "cone-heads", value: heads.map((d) => num(Math.round(d * 10) / 10)).join(", "), label: "Each head's heading", unit: "°", data: `${who} data-cone-heads="${heads.length}" title="Each head's heading in order, 0 up, 90 right. Empty spreads them evenly round the Heading."` }))
+    ? row("Heads", input({ edit: "cone-heads", kind: "degrees-list", value: heads.map((d) => num(Math.round(d * 10) / 10)).join(", "), label: "Each head's heading", unit: "°", data: `${who} data-cone-heads="${heads.length}" title="Each head's heading in order, 0 up, 90 right. Empty spreads them evenly round the Heading."` }))
     : "";
   const rows = `
     ${row("Camera", stat(optics.product))}

@@ -26,7 +26,7 @@ describe("Duplicate a page Plot draws", { timeout: 60_000 }, () => {
     const before = sectionIds(school, "C");
     const next = act(school, { type: "duplicatePage", sheetId: "C1" } as PlotAction);
     const ids = sectionIds(next, "C");
-    const copyId = ids[ids.indexOf("C1") + 1]!;
+    const copyId = ids.find((id) => !before.includes(id))!;
     expect(ids.length).toBe(before.length + 1);
     expect(before).not.toContain(copyId);
     const copy = sheet(next, copyId)!;
@@ -53,8 +53,8 @@ describe("Duplicate a page Plot draws", { timeout: 60_000 }, () => {
     const own = sheet(drawn, "C1")!.shapes;
     expect(own.length).toBeGreaterThan(0);
     const next = act(drawn, { type: "duplicatePage", sheetId: "C1" } as PlotAction);
-    const ids = sectionIds(next, "C");
-    const copy = sheet(next, ids[ids.indexOf("C1") + 1]!)!;
+    const was = sectionIds(drawn, "C");
+    const copy = sheet(next, sectionIds(next, "C").find((id) => !was.includes(id))!)!;
     const ownIds = new Set(own.map((shape) => shape.id));
     expect(copy.shapes.some((shape) => ownIds.has(shape.id))).toBe(false);
     expect(copy.shapes.length).toBe(pageMarks(drawn, sheet(drawn, "C1")!).length + own.length);

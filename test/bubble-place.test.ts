@@ -209,7 +209,18 @@ describe("a tag let go near its symbol settles against it (Isaiah, 2026-11-03)",
     const id = doc.devices[0]!.id;
     const near = tagDropFor(doc, sheet, id, { dxIn: 0.05, dyIn: 0.45 })!;
     expect(near.leader).toBeUndefined();
-    expect(near.at.dxIn).toBeCloseTo(0.05, 6);
+    // Along the heading it was let go on, as a bubble is, and nearer than it was let go.
+    expect(near.at.dxIn / near.at.dyIn).toBeCloseTo(0.05 / 0.45, 1);
+    expect(near.at.dyIn).toBeLessThan(0.45);
+    expect(near.at.dyIn).toBeGreaterThan(0);
+    // Crossing a corner's diagonal never makes it leap: a hair either side lands a hair apart.
+    const a = tagDropFor(doc, sheet, id, { dxIn: 0.5, dyIn: 0.3 })!.at;
+    const steps = [0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36].map((dyIn) => tagDropFor(doc, sheet, id, { dxIn: 0.5 - (dyIn - 0.3), dyIn })!.at);
+    let last = a;
+    for (const next of steps) {
+      expect(Math.hypot(next.dxIn - last.dxIn, next.dyIn - last.dyIn)).toBeLessThan(0.08);
+      last = next;
+    }
     const far = tagDropFor(doc, sheet, id, { dxIn: 0, dyIn: 2 })!;
     expect(far.at).toEqual({ dxIn: 0, dyIn: 2 });
     expect(far.leader).toBeDefined();
