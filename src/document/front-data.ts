@@ -218,24 +218,30 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
   const rows = legendSymbols(host).flatMap((row) => {
     const block = host.stencil.blocks.find((item) => item.id === row.blockId);
     if (!block) return [row];
-    const keys = new Map<SymbolKey, number>();
+    const keys = new Map<string, number>();
     // The symbol in full (its model too) for each printed key, so the panel can show it in either set.
-    const full = new Map<SymbolKey, SymbolKey>();
+    const full = new Map<string, SymbolKey>();
     // The models each printed key stands for. The Line set draws every model alike, but its row still
     // names them, "Fixed camera, interior (CD53)", as the colored set does (Isaiah, 2026-10-21).
-    const models = new Map<SymbolKey, string[]>();
-    const words = (key: SymbolKey): string => {
-      const named = models.get(key) ?? [];
-      const said = horns.get(key) ? symbolWords(key).replace(/^Speaker\b/, "Horn") : symbolWords(key);
+    const models = new Map<string, string[]>();
+    // One printed symbol that stands for two models is two rows, each with its own count: 17 CD53 and one CM42 never
+    // read "Fixed camera, interior (CM42) 18" (week-two walk L1). A row's key is its printed symbol, then that model.
+    const figureOf = (rowKey: string): SymbolKey => rowKey.split("\u0000")[0] as SymbolKey;
+    const words = (rowKey: string): string => {
+      const key = figureOf(rowKey);
+      const named = models.get(rowKey) ?? [];
+      const said = horns.get(rowKey) ? symbolWords(key).replace(/^Speaker\b/, "Horn") : symbolWords(key);
       return parseSymbolKey(key).model || named.length === 0 ? said : `${said} (${named.join(", ")})`;
     };
     // Whether each printed key's Devices are all horns (Fort Lee gap 6, Specialty Steel gap 9): "Horn", not "Speaker".
-    const horns = new Map<SymbolKey, boolean>();
-    const statuses = new Map<SymbolKey, { [key: string]: number }>();
+    const horns = new Map<string, boolean>();
+    const statuses = new Map<string, { [key: string]: number }>();
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
       const raw = deviceSymbol(host, device, block);
-      const key = styleKey(raw, symbolStyleOf(host, block.id));
+      const printed = styleKey(raw, symbolStyleOf(host, block.id));
+      const rawModel = parseSymbolKey(raw).model;
+      const key = rawModel && !parseSymbolKey(printed).model ? `${printed}\u0000${rawModel}` : printed;
       keys.set(key, (keys.get(key) ?? 0) + 1);
       const status = statusOf(device);
       if (status !== "new") {
@@ -243,9 +249,9 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
         counts[status] = (counts[status] ?? 0) + 1;
         statuses.set(key, counts);
       }
-      if (parseSymbolKey(key).id === "speaker") horns.set(key, (horns.get(key) ?? true) && isHornDevice(host, device));
+      if (parseSymbolKey(printed).id === "speaker") horns.set(key, (horns.get(key) ?? true) && isHornDevice(host, device));
       if (!full.has(key)) full.set(key, raw);
-      const model = parseSymbolKey(raw).model;
+      const model = rawModel;
       if (model) models.set(key, [...new Set([...(models.get(key) ?? []), model])]);
     }
     if (keys.size === 0) {
@@ -255,8 +261,8 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
       return [{ ...row, figure: styleKey(raw, symbolStyleOf(host, block.id)), symbol: raw, lines: 1, style: symbolStyleOf(host, block.id) }];
     }
     // Plot's words for one printed row. One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
-    const plotNamed = (key: SymbolKey): string => {
-      const parts = parseSymbolKey(key);
+    const plotNamed = (key: string): string => {
+      const parts = parseSymbolKey(figureOf(key));
       // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
@@ -267,17 +273,17 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
     };
     // His words for this printed row; else his words for the Block name its own symbol (a second kind it
     // draws, a PTZ beside a dome, keeps Plot's words).
-    const named = (key: SymbolKey): string => {
-      const own = legendLineWords(host, block.id, key);
+    const named = (key: string): string => {
+      const own = legendLineWords(host, block.id, figureOf(key));
       if (own !== undefined) return own;
-      const parts = parseSymbolKey(key);
+      const parts = parseSymbolKey(figureOf(key));
       if (row.reworded && (keys.size === 1 || (parts.id === block.figure && !parts.exterior))) return row.name;
       return plotNamed(key);
     };
     return [...keys].map(([key, placed]) => {
       const name = named(key);
       const plotName = plotNamed(key);
-      return { ...row, figure: key, symbol: full.get(key) ?? key, placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id), ...(statuses.has(key) ? { byStatus: statuses.get(key) as StatusCounts } : {}) };
+      return { ...row, figure: figureOf(key), symbol: full.get(key) ?? figureOf(key), placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id), ...(statuses.has(key) ? { byStatus: statuses.get(key) as StatusCounts } : {}) };
     });
   });
   // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.

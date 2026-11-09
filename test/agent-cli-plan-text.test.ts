@@ -71,7 +71,7 @@ describe("plot plan text", () => {
     const device = (await ok("device", "list", JOB)).find((d: { device: string }) => d.device === "C-1-01");
     const at = on.lines[0].at;
     // The tag prints beside its Device, a fraction of an inch away on the Sheet.
-    expect(Math.hypot(at.x - device.at[0], at.y - device.at[1])).toBeLessThan(0.6);
+    expect(Math.hypot(at.x - device.at[0], at.y - device.at[1])).toBeLessThan(0.7);
   });
 
   it("takes a Plot page as its Sheet's paper when the Sheet's plan is a picture", async () => {

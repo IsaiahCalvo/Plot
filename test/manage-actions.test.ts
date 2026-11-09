@@ -136,7 +136,7 @@ describe("completeness: an Unplaced Device goes onto the plan", () => {
     const { after, undone } = roundTrip(doc, { type: "placeUnplacedDevice", sheetId: "B1", deviceId: device.id, xIn: 5, yIn: 4 });
     const placed = after.devices.find((item) => item.id === device.id)!;
     expect(placed.name).toBe(device.name);
-    expect(placed.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: 5, yIn: 4, widthIn: 0.25, heightIn: 0.25 });
+    expect(placed.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: 5, yIn: 4, widthIn: 0.375, heightIn: 0.375 });
     expect(undone.devices.find((item) => item.id === device.id)!.placement.kind).toBe("unplaced");
     expect(() => run(after, { type: "placeUnplacedDevice", sheetId: "B1", deviceId: device.id, xIn: 5, yIn: 4 })).toThrow(/already on a Sheet/);
   });

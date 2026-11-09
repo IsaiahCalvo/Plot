@@ -223,6 +223,19 @@ export const DEVICE_COMMANDS: Command[] = [
       }),
   },
   {
+    name: "device aim",
+    usage: "plot device aim <job> <device...> --deg 90",
+    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens does; the tag stays level.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const deg = Number(need(args, "deg", "the aim in degrees, like 90"));
+        if (!Number.isFinite(deg)) throw new Error("--deg takes a number of degrees, like 90.");
+        const refs = deviceRefs(args);
+        if (refs.length === 0) throw new Error("Name at least one Device by its tag, like S-1-01");
+        return [{ type: "setDeviceRotation", deviceIds: refs.map((ref) => findDeviceRef(doc, ref).id), rotationDeg: ((Math.round(deg) % 360) + 360) % 360 }];
+      }),
+  },
+  {
     name: "device renumber",
     usage: "plot device renumber <job> <device...>",
     summary: "Renumber these Devices in the order given, as Renumber does.",

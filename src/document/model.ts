@@ -93,6 +93,7 @@ import {
   requireBuildingFloor,
   retagDevicesOnSheetFloor,
   DEFAULT_SYMBOL_SIZE_IN,
+  OLD_DEFAULT_SYMBOL_SIZE_IN,
   DEFAULT_TAG_PT,
   requireSymbolSize,
   requireTagSize,
@@ -478,6 +479,8 @@ export type PlotDocument = {
   readonly viewportViews?: Readonly<Record<string, ViewportView>>;
   /** Paper size of every Device symbol, in inches, on every Sheet (annotative). Missing reads as the default. */
   readonly symbolSizeIn?: number;
+  /** 2 once the job is on the 2026-11-09 symbol size (a job saved at the old 0.25 in default takes the new one, once). */
+  readonly symbolSizeEdition?: 2;
   /** Device tag type on paper, in points. Missing reads as the default. */
   readonly tagSizePt?: number;
   /**
@@ -870,6 +873,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     patchingTableStyle: DEFAULT_PATCHING_TABLE_STYLE,
     lastOpenSheetId: null,
     symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
+    symbolSizeEdition: 2,
     tagSizePt: DEFAULT_TAG_PT,
     // A new job draws the Line set: small black symbols, as Schneider's SE-011 plans do (Isaiah, 2026-11-09:
     // "Schneider was better"). EDC's colors are one click away in Project > Symbol set; a saved job keeps its set.
@@ -4172,7 +4176,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true; symbolStyles?: BlockSymbolStyles } {
+): { symbolSizeIn: number; symbolSizeEdition: 2; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true; symbolStyles?: BlockSymbolStyles } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -4180,11 +4184,14 @@ function parseSymbolStyle(
   let tagSizePt = 9;
   try {
     if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
+    // The old default printed a symbol's ink at 1.5 to 2 mm, under Schneider's 2.8 mm (SE-011). A job saved
+    // at it takes the new default once; a size he chose himself, then or since, stays.
+    if (raw.symbolSizeEdition !== 2 && symbolSizeIn === OLD_DEFAULT_SYMBOL_SIZE_IN) symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
     if (tag !== undefined) tagSizePt = requireTagSize(tag as number);
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}), ...parseSymbolStyles(raw.symbolStyles) };
+  return { symbolSizeIn, symbolSizeEdition: 2, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}), ...parseSymbolStyles(raw.symbolStyles) };
 }
 
 function parseSymbolStyles(value: unknown): { symbolStyles?: BlockSymbolStyles } {

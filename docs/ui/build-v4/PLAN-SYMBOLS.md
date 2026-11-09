@@ -4,7 +4,13 @@ Plot's Devices now draw real plan symbols, in two sets you pick per job. The pla
 
 ## The two sets
 
-Since 2026-11-09 a new job starts in the **Line** set: small black symbols, as Schneider's SE-011 plans draw them (measured on its page 7: about 0.11 in on 11x17, the size Plot's 0.25 in canvas default already prints). A saved job keeps its set. Switch with Project > Symbol set, or `plot job symbols <job> --set line|color [--ink black|color]`.
+Since 2026-11-09 a new job starts in the **Line** set: small black symbols, as Schneider's SE-011 plans draw them (measured on its page 7: about 0.11 in of ink on 11x17). A saved job keeps its set. Switch with Project > Symbol set, or `plot job symbols <job> --set line|color [--ink black|color]`.
+
+**Size.** A symbol's ink fills about two thirds of its box, so the old 0.25 in default printed 1.5 to 2 mm on 11x17 (look pass 2, Nov 9). The default is 0.375 in on the canvas, which prints the ink at Schneider's 0.11 in (2.8 mm). A job saved at the old default takes the new size once when it opens (`symbolSizeEdition: 2` marks it); a size he chose stays.
+
+**Horns.** A Device whose Typical hangs a horn draws the `horn` symbol in both sets: a flared bell with two sound arcs at its mouth, so it reads apart from a speaker and shows where it points. Turn it with Rotation, or `plot device aim <job> <device...> --deg 90` (clockwise from up). A head-end box keeps its letters (AMP, PA) in the Line set, on the plan and in the Legend.
+
+**Cones.** Camera view cones stop at the Viewport frame on the desk and in the Issue, and their edge prints near the Layer's full color so they read on a grey aerial.
 
 Existing, future and to-remove Devices draw screened in gray in either set, so color (or full black) always means this contract's work. The Legend page counts each symbol under Qty and gives those Devices their own gray row ("Speaker, interior, existing 434"). A plan can carry its own legend box of what is on it, with counts: the Legend box in the Sheet card's Show row, or `plot sheet layer <job> <sheet> "Plan legend" --show`. It is off unless asked for; the Legend page is the key's home.
 

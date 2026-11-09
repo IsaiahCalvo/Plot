@@ -160,6 +160,9 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return labelBox(/^[A-Z]{2,4}$/.test(model) ? model : "AMP", "#22e04a");
     case "airSensor":
       return target(/^SV/i.test(model) ? "#ff0000" : "#1f6fb5");
+    case "horn":
+      // EDC's horn pin is red on its paging surveys (Watchung); yellow outside, as the Visio gallery fills it. The arcs show where it throws.
+      return `${shape(BLACK, "M10.3 21 V17 L5 10 H19 L13.7 17 V21 Z", exterior ? "#ffff00" : "#f0504f", 1.2)}${line(pen("#000000", 1.2), "M7.2 7.2 C9.4 5.2 14.6 5.2 16.8 7.2 M9.2 4.2 C10.8 3 13.2 3 14.8 4.2")}`;
     case "speaker":
       // A horn: filled yellow outside; inside, the blue EDC's paging surveys pin a speaker in (Watchung, 2025-06-27).
       // The flare curves out from a wide neck, so it never reads as a camera's pointed cone.
