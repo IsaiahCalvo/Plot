@@ -22,7 +22,7 @@ const docOf = (job: string): PlotDocument => parsePlot(readFileSync(path.join(ro
 type Rows = { rows: { cells: Record<string, string> }[] };
 const cells = async (job: string, table: string) => {
   const shown = (await ok("schedule", "show", job, table)) as Rows & { groups?: (Rows & { heading?: string })[] };
-  return (shown.groups ?? [shown]).flatMap((g) => g.rows.map((r) => ({ ...r.cells, group: (g as { heading?: string }).heading ?? "" })));
+  return (shown.groups ?? [shown]).flatMap((g) => g.rows.map((r): Record<string, string> => ({ ...r.cells, group: (g as { heading?: string }).heading ?? "" })));
 };
 const devices = async (job: string) => (await ok("device", "list", job)) as { device: string; patch: Record<string, string>; typical: string | null }[];
 
