@@ -1,4 +1,5 @@
 import { cableTagSnapshot } from "./cable-tag-changes.ts";
+import { deviceMarksOf } from "./new-device-clouds.ts";
 import { legendRows, legendSymbolRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
 import { cleanLegendWords, legendLineWordsKey, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
 import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
@@ -111,7 +112,15 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       const cableTags = cableTagSnapshot(document as unknown as Parameters<typeof cableTagSnapshot>[0]);
       // And the panel port each door went out on, so a later change keeps the doors where they were wired (bughunt 38).
       const doorPorts = doorPortSnapshot(document as unknown as PanelHost);
-      const issues = made.issues.map((issue) => (issue.id === made.issue.id ? { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id) } : issue));
+      // And where each Device sat, so the next issue can cloud one moved, changed or deleted. Only the latest issue is
+      // compared against, so older ones give theirs up.
+      const deviceMarks = deviceMarksOf(document.devices);
+      const issues = made.issues.map((issue) => {
+        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks };
+        if (!issue.deviceMarks) return issue;
+        const { deviceMarks: _old, ...rest } = issue;
+        return rest;
+      });
       return { issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };
     }
     default:

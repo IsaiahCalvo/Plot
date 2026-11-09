@@ -21,14 +21,26 @@ const CLOUD_PAD_IN = 0.45;
 /** Room above it: a tag bubble sits over its symbol, and the cloud goes around both. */
 const CLOUD_PAD_TOP_IN = 0.95;
 
-type Issue = { readonly number: string; readonly sheetIds?: readonly string[]; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
+type Issue = { readonly number: string; readonly sheetIds?: readonly string[]; readonly deviceMarks?: Readonly<Record<string, string>>; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
 type Host = PlotLike & { readonly devices: readonly Device[]; readonly issues?: readonly Issue[] };
+
+/** A Device that moved less than this, in the Viewport's inches, was nudged, not moved. */
+const MOVED_IN = 0.25;
+
+/** "sheetId|xIn|yIn|blockId" for every placed Device: what an issue keeps of where things were. */
+export function deviceMarksOf(devices: readonly Device[]): Record<string, string> {
+  return Object.fromEntries(devices.flatMap((device) => (device.placement.kind === "placed" ? [[device.id, `${device.placement.sheetId}|${device.placement.xIn.toFixed(2)}|${device.placement.yIn.toFixed(2)}|${device.blockId}`] as const] : [])));
+}
+
+export type ChangeKind = "new" | "moved" | "changed" | "deleted";
 
 export type NewDeviceClouds = {
   readonly sheetId: string;
   readonly number: string;
   /** New Devices on this Sheet with no cloud around them. */
   readonly count: number;
+  /** How many of each kind, when any is not new (moved, changed to another Block, deleted). */
+  readonly kinds?: Readonly<Partial<Record<ChangeKind, number>>>;
   /** One box per group, in the Viewport's inches. */
   readonly boxes: readonly { readonly a: Point; readonly b: Point }[];
 };
@@ -72,35 +84,74 @@ function groups(points: readonly Point[]): Point[][] {
   return out;
 }
 
+/**
+ * Devices moved, changed to another Block or deleted since the last issue, each at the place the cloud belongs:
+ * a moved or changed one where it is now, a deleted one where it was (edit day walk, 2026-11-09: a door deleted,
+ * one swapped for a card reader and one moved went out as revision 3 with no cloud and no word from Issue).
+ */
+function editedDevices(host: Host): { sheetId: string; point: Point; kind: ChangeKind }[] {
+  const marks = host.issues?.at(-1)?.deviceMarks;
+  if (!marks) return [];
+  const now = new Map(host.devices.map((device) => [device.id, device]));
+  return Object.entries(marks).flatMap(([id, mark]): { sheetId: string; point: Point; kind: ChangeKind }[] => {
+    const [sheetId, x, y, blockId] = mark.split("|");
+    const was = { xIn: Number(x), yIn: Number(y) };
+    if (!sheetId || !Number.isFinite(was.xIn) || !Number.isFinite(was.yIn)) return [];
+    const device = now.get(id);
+    if (!device || device.placement.kind !== "placed") return [{ sheetId, point: was, kind: "deleted" as const }];
+    const at = device.placement;
+    const point = { xIn: at.xIn, yIn: at.yIn };
+    if (device.blockId !== blockId) return [{ sheetId: at.sheetId, point, kind: "changed" as const }];
+    if (at.sheetId !== sheetId || Math.hypot(at.xIn - was.xIn, at.yIn - was.yIn) >= MOVED_IN) return [{ sheetId: at.sheetId, point, kind: "moved" as const }];
+    return [];
+  });
+}
+
 export function uncloudedNewDevices(host: Host): NewDeviceClouds[] {
   const fresh = newDevices(host);
-  if (fresh.length === 0) return [];
+  const edited = editedDevices(host);
+  if (fresh.length === 0 && edited.length === 0) return [];
   // A Sheet that joined the set after the last issue is new as a whole: the Drawing List says so, and nobody
   // clouds a whole new page (mixed job walk, 2026-11-09: a second floor's eight Devices were offered a cloud).
   const went = host.issues?.at(-1)?.sheetIds ?? [];
+  // A cloud from an issue that already went out marks that issue's change, not this one's.
+  const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)));
   return setSheets(host).flatMap((sheet) => {
     if (went.length > 0 && !went.includes(sheet.id)) return [];
-    const frames = sheet.shapes.filter(drawsCloud).map((shape) => cloudFrame(shape)?.points ?? []).filter((frame) => frame.length > 0);
-    const points = fresh.flatMap((device): Point[] => {
-      const at = device.placement;
-      if (at.kind !== "placed" || at.sheetId !== sheet.id) return [];
-      const point = { xIn: at.xIn, yIn: at.yIn };
-      return frames.some((frame) => inside(point, frame)) ? [] : [point];
-    });
-    if (points.length === 0) return [];
+    const frames = sheet.shapes.filter((shape) => drawsCloud(shape) && !(shape.revision && issued.has(cleanRevision(shape.revision)))).map((shape) => cloudFrame(shape)?.points ?? []).filter((frame) => frame.length > 0);
+    const all: { point: Point; kind: ChangeKind }[] = [
+      ...fresh.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [{ point: { xIn: device.placement.xIn, yIn: device.placement.yIn }, kind: "new" as const }] : [])),
+      ...edited.filter((item) => item.sheetId === sheet.id),
+    ].filter((item) => !frames.some((frame) => inside(item.point, frame)));
+    if (all.length === 0) return [];
+    const points = all.map((item) => item.point);
     const box = viewportBoxInches(sheet);
     const clamp = (value: number, max: number): number => Math.min(max, Math.max(0, value));
     const boxes = groups(points).map((group) => ({
       a: { xIn: clamp(Math.min(...group.map((p) => p.xIn)) - CLOUD_PAD_IN, box.w), yIn: clamp(Math.min(...group.map((p) => p.yIn)) - CLOUD_PAD_TOP_IN, box.h) },
       b: { xIn: clamp(Math.max(...group.map((p) => p.xIn)) + CLOUD_PAD_IN, box.w), yIn: clamp(Math.max(...group.map((p) => p.yIn)) + CLOUD_PAD_IN, box.h) },
     }));
-    return [{ sheetId: sheet.id, number: drawingNumber(sheet.id), count: points.length, boxes }];
+    const kinds: Partial<Record<ChangeKind, number>> = {};
+    for (const item of all) kinds[item.kind] = (kinds[item.kind] ?? 0) + 1;
+    const onlyNew = all.every((item) => item.kind === "new");
+    return [{ sheetId: sheet.id, number: drawingNumber(sheet.id), count: points.length, ...(onlyNew ? {} : { kinds }), boxes }];
   });
 }
 
 /** "20 Devices on B01 and 3 on B02 are new since revision 0 and have no revision cloud." */
 export function newDeviceCloudsText(list: readonly NewDeviceClouds[], last: string): string {
   const total = list.reduce((sum, item) => sum + item.count, 0);
+  if (list.some((item) => item.kinds)) {
+    // "3 Devices on B01 (1 moved, 1 changed, 1 deleted) and 2 on B02 (2 new) have no revision cloud since revision 2."
+    const ORDER: readonly ChangeKind[] = ["new", "moved", "changed", "deleted"];
+    const where = list.map((item, index) => {
+      const kinds = item.kinds ?? { new: item.count };
+      const said = ORDER.filter((kind) => kinds[kind]).map((kind) => `${kinds[kind]} ${kind}`).join(", ");
+      return `${index === 0 ? `${item.count} ${total === 1 ? "Device" : "Devices"}` : item.count} on ${item.number} (${said})`;
+    });
+    const words = where.length > 1 ? `${where.slice(0, -1).join(", ")} and ${where.at(-1)}` : where[0]!;
+    return `${words} ${total === 1 ? "has" : "have"} no revision cloud since revision ${last}.`;
+  }
   const where = list.map((item, index) => `${index === 0 ? `${item.count} ${total === 1 ? "Device" : "Devices"}` : item.count} on ${item.number}`);
   const words = where.length > 1 ? `${where.slice(0, -1).join(", ")} and ${where.at(-1)}` : where[0]!;
   return `${words} ${total === 1 ? "is" : "are"} new since revision ${last} and ${total === 1 ? "has" : "have"} no revision cloud.`;
