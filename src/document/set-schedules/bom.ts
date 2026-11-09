@@ -506,15 +506,25 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
  * comes on 1000 ft and 500 ft reels, and a short leftover takes a 500 ft one
  * (Somerset's quote bought one 500 ft banana roll; ClickUp rebuild S16-16).
  * Fiber is cut to length, so it buys none.
+ *
+ * A short total buys no whole box (Nov 9 audit: Somerset's L2 and L3 bought 1000 ft each for a 10 ft run,
+ * Camden's A7 for 30 ft, Avon's A1 for 75 ft, Manchester's L6 for 220 ft). Up to 400 ft is a cut length,
+ * rounded up to the next 100 ft, as Manchester's calculator buys it ("ShPL 18/4 300" for 220 ft). Past
+ * that and up to 500 ft is one 500 ft box, the size Somerset's quote bought.
  */
+const CUT_STEP_FT = 100;
+const CUT_MAX_FT = 400;
 const BOX_FT = 1000;
 const HALF_FT = 500;
 const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
 
-/** "; order 9 boxes of 1000 ft" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
+/** "; order 9 boxes of 1000 ft", "; order 300 ft, cut length" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
 export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }, words: string, reel = false): string {
   if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0 || FIBER.test(words)) return "";
   if (!reel) {
+    const cut = Math.ceil(entry.feet / CUT_STEP_FT) * CUT_STEP_FT;
+    if (cut <= CUT_MAX_FT) return `; order ${cut} ft, cut length`;
+    if (entry.feet <= HALF_FT) return `; order 1 box of ${HALF_FT} ft`;
     const boxes = Math.ceil(entry.feet / BOX_FT);
     return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
   }
