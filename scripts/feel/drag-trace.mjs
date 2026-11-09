@@ -98,6 +98,34 @@ try {
   const d = await rect(D);
   t = await trace({ a: { x: d.cx, y: d.cy }, b: { x: d.cx + 120, y: d.cy + 61 }, steps: 12, probe: D });
   check(t.worst < 0.5, `a Device follows the pointer (worst ${t.worst.toFixed(2)} px off)`);
+
+  // A route's points.
+  const routeD = () => page.evaluate(() => document.querySelector('[data-pathway="feel-route"] path')?.getAttribute("d"));
+  const leg = await rect('[data-pathway="feel-route"] path');
+  await page.mouse.click(leg.x + leg.w / 4, leg.y + 1);
+  await page.waitForTimeout(400);
+  const G = '.pathway-grip[data-index="1"]';
+  const g = await rect(G);
+  const reach = await page.evaluate(([x, y]) => [4, 9, 12].map((dx) => !!document.elementFromPoint(x + dx, y)?.closest("[data-pathway-grip]")), [g.cx, g.cy]);
+  check(reach[0] && reach[1] && !reach[2], "a route point takes a press up to 10 px from its middle, and no farther");
+  const d0 = await routeD();
+  await page.mouse.move(g.cx, g.cy);
+  await page.mouse.down();
+  await page.mouse.move(g.cx + 2, g.cy + 1);
+  await page.mouse.up();
+  check((await routeD()) === d0, "a click on a route point with 2 px of shake writes nothing");
+  await page.mouse.move(g.cx + 2, g.cy + 1);
+  await page.mouse.down();
+  await page.mouse.move(g.cx + 30, g.cy - 20, { steps: 5 });
+  await raf();
+  const mid = await routeD();
+  await page.keyboard.press("Escape");
+  await page.mouse.move(g.cx + 50, g.cy - 40, { steps: 3 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  check(mid !== d0 && (await routeD()) === d0 && !!(await rect(G)), "Esc puts a dragged route point back and the route stays picked");
+  t = await trace({ a: { x: g.cx + 6, y: g.cy + 5 }, b: { x: g.cx + 46, y: g.cy - 25 }, steps: 10, probe: G });
+  check(t.worst < 0.5, `a route point pressed off its middle follows the pointer (worst ${t.worst.toFixed(2)} px off)`);
 } catch (error) {
   console.log("FAIL", error?.message ?? error);
   failures += 1;

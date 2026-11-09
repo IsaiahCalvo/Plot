@@ -19,5 +19,6 @@ document = applyAction({ document, action: { type: "drawRectangle", sheetId, a: 
 document = applyAction({ document, action: { type: "placeSheetTable", sheetId, kind: "camera" } });
 document = applyAction({ document, action: { type: "dropDevice", sheetId, blockId: "block-c", xIn: 6, yIn: 9 } });
 document = applyAction({ document, action: { type: "dropDevice", sheetId, blockId: "block-c", xIn: 8, yIn: 11 } });
+document = applyAction({ document, action: { type: "drawPathway", sheetId, id: "feel-route", kind: "conduit", points: [{ xIn: 20, yIn: 13 }, { xIn: 23, yIn: 13 }, { xIn: 23, yIn: 16 }, { xIn: 26, yIn: 16 }] } });
 const file = savePlot({ document, path: path.join(root, "Feel", "Feel.plt") });
 console.log(file, sheetId);
