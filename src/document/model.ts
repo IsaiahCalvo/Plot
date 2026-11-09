@@ -1,3 +1,4 @@
+import { titlesFollowSystems } from "./systems-words.ts";
 import { changedCodes, sectionsWithTypicalRefs } from "./typical-numbers.ts";
 import { symbolStyleOf, type BlockSymbolStyles } from "./plan-symbols.ts";
 import { isDeviceStatus, type DeviceStatus } from "./device-status.ts";
@@ -1959,7 +1960,7 @@ export function previewAction(input: { document: PlotDocument; action: PlotActio
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
-  const kept = keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action);
+  const kept = titlesFollowSystems(before, keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action));
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
   const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
