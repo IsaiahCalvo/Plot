@@ -32,7 +32,7 @@ export function cableTypesPanelHtml(document: PlotDocument): string {
     ? `<p class="pp-note">No cable prints yet. The Legend lists a Cable Type once a Device or a Typical uses it.</p>`
     : `<p class="pp-note">${printed.length} of the job's ${document.cableTypes.length} Cable Types print here. Open the table to change any of them.</p>`;
   const open = `<div class="pp-actions"><button type="button" class="pp-btn" data-front-cable-table>${icon("table", 14)}<span>Open the Cable Types table</span></button></div>`;
-  const add = `<div class="pp-row"><span class="pp-label">Add</span><div class="pp-val"><label class="pp-input"><input type="text" ${ro} spellcheck="false" autocomplete="off" maxlength="6" data-pp-edit="front-cable-add" value="" data-pp-was="" aria-label="New Cable Type code. Enter adds it" placeholder="Code, like M1" /></label></div></div>`;
+  const add = `<div class="pp-row"><span class="pp-label">Add</span><div class="pp-val"><label class="pp-input"><input type="text" ${ro} spellcheck="false" autocomplete="off" maxlength="6" data-kind="code" data-pp-edit="front-cable-add" value="" data-pp-was="" aria-label="New Cable Type code. Enter adds it" placeholder="Code, like M1" /></label></div></div>`;
   return `${note}<div class="fp-cables">${rows}</div>${open}${off ? "" : add}`;
 }
 

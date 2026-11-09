@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, createProject, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { paperTagsFor, sheetBubbleIn, tagFitOf } from "../src/document/print-devices.ts";
+import { bubbleDiameterIn, COMPACT_BUBBLE } from "../src/document/tag-bubble.ts";
+import { findSheet } from "../src/document/sheet.ts";
+
+/**
+ * Nov 9 look pass, gap 1: bubbles too big for the plan. One ring size through
+ * the job, Schneider's usual 27 pt or its 20 pt for small or crowded plans
+ * (SE-011 against Project Galaxy and 550 Madison).
+ */
+
+const act = (document: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document, action });
+
+/** A plan Sheet with `count` cameras on a grid `stepIn` apart, split bubbles on. */
+function job(count: number, stepIn: number, scale?: string): PlotDocument {
+  let doc = act(createProject({ name: "Fit" }), { type: "createSheet", section: "B" });
+  doc = act(doc, { type: "setTagStyle", style: "bubble" });
+  if (scale) doc = act(doc, { type: "setDrawingScale", sheetId: "B1", label: scale });
+  const across = Math.ceil(Math.sqrt(count));
+  for (let n = 0; n < count; n += 1) {
+    doc = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 6 + (n % across) * stepIn, yIn: 5 + Math.floor(n / across) * stepIn });
+  }
+  return doc;
+}
+
+describe("the job's bubble ring", () => {
+  it("is Schneider's usual ring on an open plan at 1/16 in", () => {
+    const doc = job(12, 3, '1/16" = 1\'-0"');
+    expect(tagFitOf(doc)).toBe("regular");
+    expect(sheetBubbleIn(doc, doc.devices)).toBe(bubbleDiameterIn(13.5));
+  });
+
+  it("is the small ring when the plans print smaller than 1/16 in, as Galaxy's 3/64 in plans do", () => {
+    const doc = job(12, 3, '3/64" = 1\'-0"');
+    expect(tagFitOf(doc)).toBe("compact");
+    expect(sheetBubbleIn(doc, doc.devices)! / bubbleDiameterIn(13.5)).toBeCloseTo(COMPACT_BUBBLE, 2);
+  });
+
+  it("is the small ring once a plan is crowded: bubbles that cannot sit by their symbols", () => {
+    expect(tagFitOf(job(36, 3))).toBe("regular");
+    expect(tagFitOf(job(36, 0.45))).toBe("compact");
+  });
+
+  it("draws every bubble on every plan at the one size", () => {
+    const doc = job(36, 0.45);
+    const sizes = [...paperTagsFor(doc, findSheet(doc, "B1")!).values()].map((tag) => Math.round((tag.box.right - tag.box.left) * 1000));
+    expect(new Set(sizes)).toEqual(new Set([Math.round(bubbleDiameterIn(13.5, "compact") * 1000)]));
+  });
+
+  it("takes his pick over Auto, saves it, and one undo step brings Auto back", () => {
+    let doc = job(36, 0.45);
+    doc = act(doc, { type: "setTagFit", fit: "regular" });
+    expect(tagFitOf(doc)).toBe("regular");
+    expect(tagFitOf(parsePlot(serializePlot(doc)))).toBe("regular");
+    doc = act(doc, { type: "setTagFit", fit: "auto" });
+    expect(tagFitOf(doc)).toBe("compact");
+    expect(tagFitOf(act(job(12, 3), { type: "setTagFit", fit: "compact" }))).toBe("compact");
+  });
+
+  it("settles a tag he set by its symbol against the symbol at the new ring, with no stub of a leader", () => {
+    let doc = job(1, 3);
+    const id = doc.devices[0]!.id;
+    // Set against the symbol when rings were a third larger.
+    doc = act(doc, { type: "setDeviceTag", deviceIds: [id], at: { dxIn: 0.75, dyIn: 0 } });
+    const tag = paperTagsFor(doc, findSheet(doc, "B1")!).get(id)!;
+    expect(tag.leader).toBeUndefined();
+    const r = (tag.box.right - tag.box.left) / 2;
+    expect(tag.box.left + r).toBeLessThan(0.75);
+  });
+});

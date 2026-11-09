@@ -39,7 +39,7 @@ const ALL = [
   "setDeviceCable", "setDeviceLinkText", "setDeviceTag", "setDeviceTypical", "setDeviceView", "setDimensionStyle", "setFloorRule", "setFrontCombine",
   "setHomeCloset", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
   "setRiserSystems", "setSeparateSites", "setRunEnd", "setRunLabel", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
-  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTextBackground", "setTextSize", "setTypicalCode",
+  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTagFit", "setTextBackground", "setTextSize", "setTypicalCode",
   "setTypicalWiring", "setUnderlayDisplay", "trimAt", "trimShape", "ungroupSelection", "unlinkDimension", "useProjectSymbolSize",
   // Wave 2 and 2b: front list sheet, riser labels, system diagram, enlarged plans, job mounting heights.
   "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
@@ -62,7 +62,7 @@ const ALL = [
   // Revisions in one place (slice 14): title blocks read the set's issues.
   "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
   // Schedules automatic, one placement, print columns (slice 12).
-  "setScheduleInSet", "setTableView",
+  "setScheduleInSet", "setScheduleAlone", "setTableView",
   // One overrides store (slice 8): Reset on the page card, plot override clear.
   "resetOverride", "resetOverrides",
   // Panel port and supply overrides (slice 11): plot panel port|supply|board, the door and ACP panels.

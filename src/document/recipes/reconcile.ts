@@ -14,7 +14,7 @@ import { handWorkOf, plainPage, type PageWant } from "./generated.ts";
  */
 
 /** The fixed order of recipes inside a Section: G is the Enclosure Schedule, the wall layouts, then the schedules. */
-export const RECIPE_ORDER = ["riser", "enclosureSchedule", "wallLayout", "boardSchedule", "panelType", "schedule", "detail"] as const;
+export const RECIPE_ORDER = ["riser", "systemDiagram", "enclosureSchedule", "wallLayout", "boardSchedule", "panelType", "schedule", "detail"] as const;
 
 type SectionLike = { readonly letter: string; readonly sheets: readonly Sheet[] };
 
@@ -30,6 +30,7 @@ export function recipeOf(sheet: Sheet, letter: string): string | null {
   if (sheet.generated && FRONT_RECIPES.has(sheet.generated.recipe)) return null;
   if (sheet.generated) return sheet.generated.recipe;
   if (sheet.kind === "riser") return "riser";
+  if (sheet.kind === "diagram") return "systemDiagram";
   if (sheet.kind === "detail") return letter === "G" ? "wallLayout" : letter === "H" ? "panelType" : "detail";
   if (sheet.kind === "schedule" && isSetScheduleKind(sheet.sheetTable?.kind)) return "schedule";
   return null;

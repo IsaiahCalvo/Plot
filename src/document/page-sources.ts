@@ -6,13 +6,15 @@ import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows, legendSymbolRows } from "./front-data.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
 import { PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
-import { SET_SCHEDULE_INFO, setScheduleOf } from "./set-schedules/index.ts";
-import { setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "./set-schedules/sheets.ts";
+import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
+import { setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
 import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, rowsOnPatchingSheet } from "./patching.ts";
 import { jobPanels } from "./panel-layout/doors.ts";
@@ -47,6 +49,7 @@ export type PageRecipe =
   | "legend"
   | "drawingList"
   | "riser"
+  | "systemDiagram"
   | "wallLayout"
   | "enclosureSchedule"
   | "boardSchedule"
@@ -98,6 +101,7 @@ export function panelPageOf(doc: PlotDocument, sheet: Sheet): ReturnType<typeof 
 export function pageRecipe(doc: PlotDocument, sheet: Sheet): PageRecipe {
   if (isFrontSheet(sheet)) return sheet.kind as "cover" | "legend" | "drawingList";
   if (isRiserSheet(sheet)) return "riser";
+  if (isSystemDiagramSheet(sheet)) return "systemDiagram";
   if (isPatchingSheet(sheet)) return "patching";
   if (setScheduleKindOfSheet(sheet)) return "schedule";
   if (isDetailSheet(sheet)) {
@@ -157,6 +161,19 @@ function riserSources(doc: PlotDocument): PageSources {
   ], "Double-click a closet to change it, or a cable run to select its Devices.");
 }
 
+function diagramSources(doc: PlotDocument): PageSources {
+  const model = diagramModel(doc as unknown as DiagramHost);
+  const ids = (nodes: readonly DiagramNode[]): string[] => nodes.flatMap((node) => [...node.deviceIds, ...ids(node.children)]);
+  const all = [...model.above, ...model.below, ...model.apart];
+  const devices = placedCount(doc, new Set(ids(all)));
+  const count = (nodes: readonly DiagramNode[]): number => nodes.reduce((sum, node) => sum + 1 + count(node.children), 0);
+  return made("systemDiagram", "Plot draws the system diagram from the Devices on the job.", [
+    { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
+    { label: "Groups", words: plural(count(all), "kind of Device") },
+    { label: "Network", words: model.byOthers ? "By others" : "On this job", go: { kind: "pane", pane: "closets" } },
+  ], "To move the symbols yourself, use Detach: the page becomes Shapes you can drag.");
+}
+
 function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "enclosureSchedule"): PageSources {
   if (recipe === "enclosureSchedule") {
     const section = sectionOf(doc, sheet);
@@ -207,9 +224,12 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
     : rowsOnPatchingSheet(doc, patchingPageIndex(sheet)).length;
   const total = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Device");
   const words = pages < 2 ? total : `${here} of ${total}`;
-  return made(recipe, "Plot fills the table from your Devices.", [
+  // The short schedules that share this Sheet (set-schedules/sheets.ts), each with its own table to open.
+  const riders: PageLink[] = setScheduleRiders(sheet).map((rider) => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } }));
+  return made(recipe, riders.length > 0 ? "Plot fills these tables from your Devices. Short ones share a Sheet." : "Plot fills the table from your Devices.", [
     { label: "Rows", words },
     { label: "Table", words: title, go: { kind: "schedule", schedule } },
+    ...riders,
   ], "Double-click a row to open it in the table.");
 }
 
@@ -254,6 +274,8 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
       return frontSources(doc, recipe);
     case "riser":
       return riserSources(doc);
+    case "systemDiagram":
+      return diagramSources(doc);
     case "wallLayout":
     case "enclosureSchedule":
       return wallSources(doc, sheet, recipe);
@@ -312,12 +334,14 @@ export function legendLists(doc: PlotDocument): LegendLists {
 }
 
 /** One printed schedule row, Viewport inches, the Device it reads first, every Device behind it, and its number in the table (1 up). */
-export type ScheduleRowHit = { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly deviceId: string; readonly deviceIds: readonly string[]; readonly row: number; readonly label: string };
+export type ScheduleRowHit = { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly deviceId: string; readonly deviceIds: readonly string[]; readonly row: number; readonly label: string; readonly kind: SetScheduleKind };
 
-/** The rows a schedule Sheet prints, where they sit, and the Device behind each. */
+/** The rows a schedule Sheet prints, where they sit, and the Device behind each: its own schedule's, then those of the ones that share it. */
 export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit[] {
-  const kind = setScheduleKindOfSheet(sheet);
-  if (!kind) return [];
+  return setScheduleBlocks(doc, sheet).flatMap((block) => blockRowHits(doc, block.kind, block.page, block.y));
+}
+
+function blockRowHits(doc: PlotDocument, kind: SetScheduleKind, page: number, top: number): ScheduleRowHit[] {
   const table = setScheduleOf(doc, kind);
   const layout = setScheduleLayout(doc, kind);
   // The table's lines in print order: a band per heading (when more than one group), the rows, the total.
@@ -328,16 +352,15 @@ export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit
   }
   if (flat.length === 0) return [];
   const numbers = new Map(flat.filter((row) => row !== null).map((row, index) => [row, index + 1] as const));
-  const page = Math.max(0, setSchedulePageOf(doc.sections, sheet));
   const offset = layout.pages.slice(0, page).reduce((sum, one) => sum + one.lines.length, 0);
   const x = PAGE_PAD_IN;
   const w = layout.widths.reduce((sum, one) => sum + one, 0);
-  let y = layout.top + layout.header.h;
+  let y = top + layout.top + layout.header.h;
   const out: ScheduleRowHit[] = [];
   (layout.pages[page]?.lines ?? []).forEach((line, index) => {
     const row = flat[offset + index];
     const deviceId = row?.deviceIds[0];
-    if (line.kind === "row" && row && deviceId) out.push({ x, y, w, h: line.h, deviceId, deviceIds: row.deviceIds, row: numbers.get(row) ?? 0, label: row.cells.find((cell) => cell.trim()) ?? "" });
+    if (line.kind === "row" && row && deviceId) out.push({ x, y, w, h: line.h, deviceId, deviceIds: row.deviceIds, row: numbers.get(row) ?? 0, label: row.cells.find((cell) => cell.trim()) ?? "", kind });
     y += line.h;
   });
   return out;

@@ -86,6 +86,22 @@ Same rules as section 2, plus:
 | What cannot move | A terminal stays on its part. A wire cannot be left loose (Plot's circuit checker flags it). | [repo: typical-details.md] |
 | Text | Point size on paper, zooms with the page. | As section 2 |
 
+## 6. Fields: what you may type
+
+Full table, sources and the list of every field: repo `docs/ui/field-kinds.md`. Code: `src/shell/field-kinds.ts`, `src/shell/field-guard.ts`.
+
+| Question | Rule | Source |
+|---|---|---|
+| A wrong key in a number field | It does not go in, and a small tip under the field says what the field takes ("Numbers only"). The field never looks frozen, and never shakes or jumps. | Windows number box (`ES_NUMBER`) [https://devblogs.microsoft.com/oldnewthing/?p=101060]; GOV.UK on silent number boxes [https://technology.blog.gov.uk/2020/02/24/why-the-gov-uk-design-system-team-changed-the-input-type-for-numbers/] |
+| Masks | None. The caret never jumps and Plot types nothing for you. | Adam Silver [https://adamsilver.io/blog/the-problem-with-input-masks-and-what-to-do-instead/]; Baymard [https://baymard.com/blog/input-masking-form-field] |
+| Paste | Keeps what fits, drops the rest with the same tip. `$`, thousands marks, the field's own unit and outer spaces come off in silence. | Excel takes "$1,234.50" in a number cell; Windows' unchecked paste is a known hole |
+| Undo, Tab, Enter | Unchanged. A cleaned paste is one undo step; a refused key is none. | Checked in Chromium, Nov 9 |
+| Min, max, empty | Checked when you commit, with a sentence that names the range. Blank means what the placeholder says. | Excel Data Validation stops on commit |
+| Formatting | On leaving the field, never while typing. Money: `$1,234.50` at rest, bare number while edited. Dates: 01/02/26. Phones: ten bare digits become 201-555-0100, a typed style is kept. | Excel's cell format against its edit line |
+| Old odd values | Load as they are. A field holding one takes any key until the value is good again. | Plot rule |
+| Schedule cells | Excel's way: type anything, a bad value is refused on Enter with the reason. A column that holds only a number (Qty, Mount Height, Data rate, FPS, Motion %, Days) refuses a letter as typed, with the tip. Tap, Port and IP mix numbers and words and keep the Enter rule. | Section 3 |
+| New fields | Every `<input>` names a `data-kind`; a test fails without it. No browser number boxes. | `test/field-kinds.test.ts` |
+
 ---
 
 ## Plot against the rules: gaps, worst first

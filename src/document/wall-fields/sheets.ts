@@ -16,6 +16,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
+import { enclosureRiders, setScheduleSheetItems, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -32,15 +33,35 @@ export const WALL_FIELD_TITLE = "Wall Layouts and Rack Elevations";
 /** Most columns a G Sheet holds: one closet's wall layout and rack elevation. */
 export const WALL_FIELD_COLUMNS = 2;
 
-/** Entries grouped a Sheet each: one closet's columns, in the set's order. */
-export function wallPageGroups<T extends { readonly id: string }>(entries: readonly T[]): T[][] {
+/** Most boxes on a wall that still shares its Sheet with another closet's wall. */
+export const LIGHT_WALL_ITEMS = 4;
+
+type Groupable = { readonly id: string; readonly gear?: { readonly wall: readonly unknown[] } };
+
+const closetOf = (id: string): string => id.slice(0, id.lastIndexOf(":"));
+
+/**
+ * Entries grouped a Sheet each, in the set's order: one closet's wall layout and rack
+ * elevation side by side. A closet with one light drawing (a wall of a few boxes and no rack)
+ * shares its Sheet with the next such closet: four schools with one amplifier each printed
+ * four near-empty pages (Hazlet walk, 2026-11-09), where SE-011 puts two or three walls on a Sheet.
+ */
+export function wallPageGroups<T extends Groupable>(entries: readonly T[]): T[][] {
+  const count = new Map<string, number>();
+  for (const e of entries) count.set(closetOf(e.id), (count.get(closetOf(e.id)) ?? 0) + 1);
+  const light = (e: T): boolean => count.get(closetOf(e.id)) === 1 && e.gear !== undefined && e.gear.wall.length <= LIGHT_WALL_ITEMS;
   const pages: T[][] = [];
   let last = "";
+  let sharing = false;
   for (const e of entries) {
-    const closet = e.id.slice(0, e.id.lastIndexOf(":"));
+    const closet = closetOf(e.id);
     const page = pages.at(-1);
     if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
-    else pages.push([e]);
+    else if (page && sharing && light(e) && page.length < WALL_FIELD_COLUMNS) page.push(e);
+    else {
+      pages.push([e]);
+      sharing = light(e);
+    }
     last = closet;
   }
   return pages;
@@ -109,8 +130,18 @@ function hasSchedule(host: WallFieldHost): boolean {
   return wallFieldPlan(host).gear.some((g) => !!g.closet.enclosure || g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0 || loosePanels(host).length > 0;
 }
 
+/** Does the set print the Enclosure Schedule? G opens with it once a closet has an enclosure and a wall to draw. */
+export function enclosureScheduleInSet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): boolean {
+  return hasSchedule(host) && wallFieldPlan(host).entries.length > 0;
+}
+
+/** The G Sheet's title when the short G schedules sit under the Enclosure Schedule (set-schedules/sheets.ts). */
+export const SHARED_G_TITLE = "Schedules";
+
+type RiderHost = Parameters<typeof enclosureRiders>[0];
+
 /** A title Plot wrote on a G Sheet before pages carried their mark. */
-const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title.startsWith(WALL_FIELD_TITLE);
+const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title === SHARED_G_TITLE || title.startsWith(WALL_FIELD_TITLE);
 
 /** Section G's pages by what they show: the Enclosure Schedule, then one page per closet ("wall:<closet id>"). */
 export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
@@ -124,7 +155,10 @@ export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonl
     seen.set(closet, n);
     return { recipe: "wallLayout", key: `wall:${closet}${n > 1 ? `#${n}` : ""}`, title: title(index + (withSchedule ? 1 : 0), count, withSchedule) };
   });
-  return withSchedule ? [{ recipe: "enclosureSchedule", key: "enclosure", title: ENCLOSURE_TITLE }, ...walls] : walls;
+  if (!withSchedule) return walls;
+  // With the Cable Schedule and the other short G schedules under it, the Sheet is named for them all.
+  const shared = enclosureRiders(host as unknown as RiderHost).length > 0;
+  return [{ recipe: "enclosureSchedule", key: "enclosure", title: shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
 }
 
 export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly S[]; readonly project: { readonly name: string } }): readonly S[] {
@@ -137,7 +171,10 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
     const sheets = reconcilePages(section, {
       wants,
       owns: isWallFieldSheet,
-      make: (want, id, existing) => (existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want }),
+      make: (want, id, existing) => {
+        const page = existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want };
+        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost)) : page;
+      },
     });
     if (!sheets) return section;
     changed = true;
@@ -167,7 +204,9 @@ function wallPageIndex(host: Omit<WallFieldHost, "sections"> & { readonly sectio
 export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): readonly WallColumn[] {
   const index = wallPageIndex(host, sheet);
   if (index < 0) return [];
-  return wallPageGroups(wallFieldSet(host).columns)[index] ?? [];
+  // Grouped by the plan's entries, which know how full each wall is, then drawn.
+  const ids = new Set((wallPageGroups(wallFieldPlan(host).entries)[index] ?? []).map((entry) => entry.id));
+  return wallFieldSet(host).columns.filter((column) => ids.has(column.id));
 }
 
 /**
@@ -196,7 +235,12 @@ export function wallSheetItems(host: Omit<WallFieldHost, "sections"> & { readonl
     // Laid out at 11x17 size and placed scaled up, so its sizes are Schneider's as written (2026-10-04).
     const k = PAGE_DRAWING_SCALE;
     const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w / k, h / k);
-    return [{ kind: "generated", x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } }];
+    // The short G schedules under it, each as the set schedule it is (set-schedules/sheets.ts).
+    const under = setScheduleSheetItems(host as unknown as Parameters<typeof setScheduleSheetItems>[0], sheet);
+    return [
+      { kind: "generated", x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } },
+      ...(under.length > 0 ? [{ kind: "schedule" as const, items: under }] : []),
+    ];
   }
   return wallFieldItems(wallColumnsOnSheet(host, sheet), w, h);
 }

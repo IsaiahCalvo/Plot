@@ -6,6 +6,8 @@ import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
 import { planFurniture } from "../document/plan-furniture.ts";
+import { planLegend } from "../document/plan-legend.ts";
+import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -117,6 +119,7 @@ import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { isSystemDiagramSheet } from "../document/system-page/diagram-sheets.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
 import { isCustomTableSheet } from "../document/tables/custom.ts";
 import { madeSheetSvg } from "./page-state-view.ts";
@@ -127,7 +130,7 @@ import { madeSheetSvg } from "./page-state-view.ts";
  */
 function isPatchingSheet(sheet: Sheet): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || Boolean(sheet.handLayout);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || Boolean(sheet.handLayout);
 }
 
 /**
@@ -154,7 +157,8 @@ import { disarmFields } from "./title-block-fields.ts";
 import { viewportEdgeHtml } from "./edit-mode.ts";
 import { clearFramePick } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
-import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayLevelsOf } from "../document/underlay-display.ts";
+import { toneFilterStagesHtml } from "./underlay-tone.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { layoutViewTags, viewDevicesHtml } from "./view-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
@@ -429,10 +433,10 @@ export function layerZoomFor(sheetId: string): number {
  * behind Isaiah's Devices the way an xref fade does in CAD. A color matrix maps
  * each pixel's darkness onto that gray over white; white stays white.
  */
-const UNDERLAY_TONE_MATRIX = UNDERLAY_FADED_MATRIX;
-
-function underlayToneDefsHtml(): string {
-  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${UNDERLAY_TONE_MATRIX}" /></filter></svg>`;
+function underlayToneDefsHtml(sheet: Sheet): string {
+  // The plan's levels stretch runs before the fade (underlay-display.ts); desk-underlay.ts keeps it current.
+  const levels = underlayLevelsOf(underlayDisplayOf(sheet.viewport.underlay));
+  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels)}</filter></svg>`;
 }
 
 /**
@@ -589,7 +593,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
-    ${underlayToneDefsHtml()}
+    ${underlayToneDefsHtml(input.sheet)}
     ${calibrateCardHtml(input.sheet)}
     </div>`;
 }
@@ -691,6 +695,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${viewportEdgeHtml(view, liveVp ? undefined : input.focus)}
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
+            ${planLegendHtml(input.document, sheet)}
             <div class="notes-slot">${slot(
               "notes",
               sheet.notes
@@ -3150,6 +3155,16 @@ export function paperPixelSize(sheet: Sheet): { width: number; height: number } 
     width: sheet.template.paper.widthIn * PX_PER_IN,
     height: sheet.template.paper.heightIn * PX_PER_IN,
   };
+}
+
+/** The plan's own legend box, when its Show box is on, as the Issue prints it (plan-legend.ts). */
+function planLegendHtml(document: PlotDocument, sheet: Sheet): string {
+  const legend = planLegend(document, sheet);
+  if (!legend) return "";
+  const view = viewportBoxInches(sheet);
+  const k = PX_PER_IN;
+  const b = legend.box;
+  return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
 }
 
 /** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */

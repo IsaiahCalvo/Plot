@@ -82,7 +82,7 @@ export function layoutRevision(
     KEYS.forEach((key, col) => {
       // One line a row: long words shrink, then are cut, so they never print over the row below.
       const fit = revisionCellFit(row[key], col);
-      const box = { x: lefts[col]! + pad.x, w: widths[col]! - 2 * pad.x - (col < 3 ? PX : 0) + 0.01 };
+      const box = { x: lefts[col]! + pad.x, w: widths[col]! - 2 * pad.x - (col < 3 ? PX : 0) };
       block(texts, fit.text, fit.style, box, top + headerH + index * rowH + pad.y, col === 2 ? "left" : "center");
     });
   });

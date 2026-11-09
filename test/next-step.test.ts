@@ -21,6 +21,13 @@ describe("the next step of a new job", () => {
     expect(nextStep({ sheets: [sheets[0]!, plan("B2", true, " ")], deviceCount: 5, closetCount: 1 })).toMatchObject({ kind: "scale", sheetId: "B2" });
   });
 
+  it("asks for the site address before Issue when none is typed", () => {
+    const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
+    expect(nextStep({ sheets, deviceCount: 3, closetCount: 1, hasAddress: false })?.kind).toBe("address");
+    expect(nextStep({ sheets, deviceCount: 3, closetCount: 1, hasAddress: true })?.kind).toBe("issue");
+    expect(nextStep({ sheets, deviceCount: 3, closetCount: 0, hasAddress: false })?.kind).toBe("closet");
+  });
+
   it("says nothing on a job with no floor plan Sheet", () => {
     expect(nextStep({ sheets: [], deviceCount: 0, closetCount: 0 })).toBeNull();
   });

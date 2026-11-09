@@ -46,8 +46,8 @@ export function alphaBarHtml(hex: string, opacity: number): string {
 
 export function bottomRowHtml(hex: string, opacity: number | null): string {
   const dropper = hasEyeDropper() ? `<button type="button" class="cp-dropper" data-cp-dropper aria-label="Pick a color from the screen" title="Pick a color from the screen">${icon("pipette", 16)}</button>` : "";
-  const alpha = opacity === null ? "" : `<label class="cp-field cp-pct"><input type="text" inputmode="numeric" spellcheck="false" autocomplete="off" maxlength="4" data-cp-opacity aria-label="Opacity in percent" value="${Math.round(opacity * 100)}" /><span aria-hidden="true">%</span></label>`;
-  return `<div class="cp-row">${dropper}<label class="cp-field cp-hex fs-hex"><span aria-hidden="true">#</span><input type="text" spellcheck="false" autocomplete="off" maxlength="9" aria-label="Hex code" value="${hex.replace("#", "")}" placeholder="1e6fd9" /></label>${alpha}</div>`;
+  const alpha = opacity === null ? "" : `<label class="cp-field cp-pct"><input type="text" inputmode="numeric" spellcheck="false" autocomplete="off" maxlength="4" data-kind="percent" data-cp-opacity aria-label="Opacity in percent" value="${Math.round(opacity * 100)}" /><span aria-hidden="true">%</span></label>`;
+  return `<div class="cp-row">${dropper}<label class="cp-field cp-hex fs-hex"><span aria-hidden="true">#</span><input type="text" data-kind="hex" spellcheck="false" autocomplete="off" maxlength="9" aria-label="Hex code" value="${hex.replace("#", "")}" placeholder="1e6fd9" /></label>${alpha}</div>`;
 }
 
 /** The opacity under a pointer on the bar, 0 to 1. */

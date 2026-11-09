@@ -43,12 +43,8 @@ describe("plan bubbles count a long cable list one way (fix 1)", () => {
 
   it("never grows the Sheet's bubbles for a four-code list, and the counted words fit", () => {
     const long = { name: "C-1-02", cable: compactCableText("N1,A1,A4,U1", types), typical: "M9" };
-    const d = bubbleDiameterIn([...plain, long], 9);
-    // Before: "N1,A1+2" read as two codes, so it set every bubble on the Sheet.
-    const before = bubbleDiameterIn([...plain, { ...long, cable: "N1,A1+2" }], 9);
-    const three = bubbleDiameterIn([...plain, { ...long, cable: "N1,A1,A4" }], 9);
-    expect(d).toBe(three);
-    expect(before).toBeGreaterThan(d);
+    // The ring is the job's, whatever the Sheet's tags say (Nov 9: one fixed ring, Schneider's way).
+    const d = bubbleDiameterIn(9);
     expect(bubbleWordsIn(long, d, 9).cable).toBe("N1+3");
   });
 });

@@ -66,7 +66,7 @@ function numberUnit(tool: DeskTool): string {
 }
 
 function pill(label: string, field: string, unit: string, placeholder = ""): string {
-  return `<label class="arg-pill"><span class="arg-label" ${field === "data-command-number" ? "data-command-number-label" : ""}>${escapeHtml(label)}</span><input ${field} inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" /><span class="arg-unit">${escapeHtml(unit)}</span></label>`;
+  return `<label class="arg-pill"><span class="arg-label" ${field === "data-command-number" ? "data-command-number-label" : ""}>${escapeHtml(label)}</span><input ${field} data-kind="${field === "data-command-distance" ? "point" : unit === "°" ? "degrees" : unit === "×" ? "number" : unit === "" ? "whole" : "length"}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" /><span class="arg-unit">${escapeHtml(unit)}</span></label>`;
 }
 
 function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string {

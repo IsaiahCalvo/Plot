@@ -20,6 +20,8 @@ let timer: number | undefined;
 let target: HTMLElement | null = null;
 let lastHiddenAt = 0;
 let showing = false;
+/** Where the last press landed. A control drawn again under a still pointer raises `pointerover` there. */
+let pressAt: { x: number; y: number } | null = null;
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -128,6 +130,14 @@ function onOver(event: PointerEvent): void {
   if (!from) {
     return;
   }
+  // A press hides the tip. When the press draws the control again (Undo, an armed tool), the new
+  // node raises `pointerover` under a pointer that has not moved, and the tip came back 700 ms
+  // later: a blink with no cause. It stays away until the pointer leaves and comes back.
+  if (pressAt && Math.abs(event.clientX - pressAt.x) <= 1 && Math.abs(event.clientY - pressAt.y) <= 1) {
+    target = from;
+    return;
+  }
+  pressAt = null;
   // A menu that is open says the same thing the tip would, and sits in its way.
   if (from.getAttribute("aria-expanded") === "true") {
     return;
@@ -151,9 +161,12 @@ export function bindTooltips(): void {
   }
   marks.__plotTooltips = true;
   document.addEventListener("pointerover", onOver);
-  document.addEventListener("pointerdown", () => {
+  document.addEventListener("pointerdown", (event) => {
     hideTooltip();
     lastHiddenAt = 0;
+    pressAt = { x: event.clientX, y: event.clientY };
+    // The pressed control keeps the pointer: a move inside it (icon to padding) does not arm its tip again.
+    target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
   }, true);
   document.addEventListener("keydown", () => hideTooltip(), true);
   window.addEventListener("blur", () => hideTooltip());

@@ -15,8 +15,8 @@ describe("an existing paging Device's bubble (Watchung S29-1)", () => {
     expect(zoneBubbleText(speaker({ zone: "Gym" }))).toBe("Gym");
     expect(tapBubbleText(speaker({ tap: "4 W" }))).toBe("4W");
   });
-  it("keeps a removed Device name-only and an existing one with no zone at -- | --", () => {
+  it("keeps a removed Device and an existing one with no zone name-only", () => {
     expect(bubbleWordsOf({ devices: [] }, speaker({ zone: "3" }, "remove")).nameOnly).toBe(true);
-    expect(bubbleWordsOf({ devices: [] }, speaker({}))).toEqual({ name: "SPK-1-01", cable: "--", typical: "--" });
+    expect(bubbleWordsOf({ devices: [] }, speaker({}))).toEqual({ name: "SPK-1-01", cable: "", typical: "", nameOnly: true });
   });
 });

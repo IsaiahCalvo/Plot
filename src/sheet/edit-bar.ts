@@ -23,7 +23,7 @@ function pillHtml(key: ArgKey, scaled: boolean): string {
   const value = s?.values[key] ?? "";
   const active = s?.active === key;
   const facts = ARGS[key];
-  return `<label class="arg-pill ${active ? "is-active" : ""}" data-edit-pill="${key}"><span class="arg-label">${facts.label}</span><input data-edit-arg="${key}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(value)}" placeholder="${escapeHtml(facts.fallback)}" aria-label="${facts.label}" /><span class="arg-unit">${escapeHtml(unitOf(key, scaled))}</span></label>`;
+  return `<label class="arg-pill ${active ? "is-active" : ""}" data-edit-pill="${key}"><span class="arg-label">${facts.label}</span><input data-edit-arg="${key}" data-kind="${facts.unit === "°" ? "degrees" : facts.unit === "×" ? "number" : facts.unit === "%" ? "percent" : facts.unit === "" ? "whole" : "length"}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(value)}" placeholder="${escapeHtml(facts.fallback)}" aria-label="${facts.label}" /><span class="arg-unit">${escapeHtml(unitOf(key, scaled))}</span></label>`;
 }
 
 export function editArgsCardHtml(scaled: boolean): string {

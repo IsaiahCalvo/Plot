@@ -1,7 +1,6 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
-import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
-import { schedulePageItems, type ScheduleItem } from "../document/set-schedules/layout.ts";
-import { setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "../document/set-schedules/sheets.ts";
+import type { ScheduleItem } from "../document/set-schedules/layout.ts";
+import { setScheduleKindOfSheet, setScheduleSheetItems } from "../document/set-schedules/sheets.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { scheduleRowHits } from "../document/page-sources.ts";
 import { showsAttr } from "./detail-sheet-view.ts";
@@ -64,23 +63,26 @@ export function itemsSvg(items: readonly ScheduleItem[]): string {
   return out.join("");
 }
 
+/** A hit per printed row: a double-click opens the table with that row picked (desk.ts). */
+export function scheduleRowHitsSvg(document: PlotDocument, sheet: Sheet): string {
+  return scheduleRowHits(document, sheet)
+    .map((hit) => `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(hit.deviceId)}" data-row-schedule="${hit.kind}" data-row-n="${hit.row}"${showsAttr(hit.deviceIds)} x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`)
+    .join("");
+}
+
 /** Cached per Sheet object and model state: a long schedule is many items to rebuild on every paint. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
 export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   const kind = setScheduleKindOfSheet(input.sheet);
   if (!kind) return "";
-  const key = [input.document.devices, input.document.typicals, input.document.cableTypes, input.document.stencil, input.document.sections, input.document.cableRuns, input.document.equipment, input.document.overrides, roundingOf(input.document)];
+  const key = [input.document.devices, input.document.typicals, input.document.cableTypes, input.document.stencil, input.document.sections, input.document.cableRuns, input.document.equipment, input.document.overrides, roundingOf(input.document), input.document.tableViews];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);
-  const layout = setScheduleLayout(input.document, kind);
-  const page = Math.max(0, setSchedulePageOf(input.document.sections, input.sheet));
-  const items = schedulePageItems(layout, page);
-  // A hit per row: a double-click opens the table with that row picked (desk.ts).
-  const hits = scheduleRowHits(input.document, input.sheet)
-    .map((hit) => `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(hit.deviceId)}" data-row-schedule="${kind}" data-row-n="${hit.row}"${showsAttr(hit.deviceIds)} x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`)
-    .join("");
+  // Its own schedule, then the short ones that share the Sheet, each under the one above.
+  const items = setScheduleSheetItems(input.document, input.sheet);
+  const hits = scheduleRowHitsSvg(input.document, input.sheet);
   const svg = `<svg class="detail-sheet schedule-sheet" data-schedule-sheet="${kind}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${itemsSvg(items)}

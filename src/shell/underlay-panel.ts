@@ -6,7 +6,10 @@ import { turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
-import { MIN_UNDERLAY_OPACITY, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
+import { currentDocument, showStatus } from "./contracts.ts";
+import { findSheet } from "../document/sheet.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { printedScaleLabel } from "../document/printed-scale.ts";
@@ -17,8 +20,12 @@ import { traceSectionHtml } from "./trace-panel.ts";
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
  * a Text box or Callout. Display is two words, Faded and Color, on Rayon's
- * segmented toggle; Opacity is a slider with its percent beside it. The slider
- * previews on the desk while it moves and writes one undo step when let go.
+ * segmented toggle; Opacity is a slider with its percent beside it. A Faded
+ * plan also has Contrast: how far its levels stretch before the fade, so a
+ * plan drawn in gray, a scan or a pre-screened PDF prints at the gray a black
+ * line drawing does. It starts at the plan's own measured line tone; Set from
+ * plan, behind More, measures it again. Both sliders preview on the desk while they move and
+ * write one undo step when let go.
  */
 
 const TONES: readonly { value: UnderlayTone; label: string; tip: string }[] = [
@@ -48,10 +55,19 @@ function underlayParts(sheet: Sheet): { everyday: string; file: string } | null 
       <input type="range" min="${Math.round(MIN_UNDERLAY_OPACITY * 100)}" max="100" step="5" value="${value}" data-underlay-opacity aria-label="Underlay opacity" aria-valuetext="${percent(display.opacity)}" style="--fill-pct:${value}%" ${off} />
       <output class="pp-slider-value num" data-underlay-opacity-value>${percent(display.opacity)}</output>
     </div>`;
+  const contrastValue = Math.round((display.levels ?? 0) * 100);
+  const contrastMax = Math.round(MAX_UNDERLAY_LEVELS * 100);
+  // Color shows the file as it is, so it has no Contrast.
+  const contrast = display.tone !== "faded" ? "" : ppKit.row("Contrast", `<div class="pp-slider">
+      <input type="range" min="0" max="${contrastMax}" step="1" value="${contrastValue}" data-underlay-levels aria-label="Underlay contrast" aria-valuetext="${contrastValue}%" title="Darkens a pale plan: its own line tone prints as black lines do. 0% leaves the plan as drawn." style="--fill-pct:${(contrastValue / contrastMax) * 100}%" ${off} />
+      <output class="pp-slider-value num" data-underlay-levels-value>${contrastValue}%</output>
+    </div>`);
   installUnderlayPanelListeners();
+  settleSliders();
   return {
     everyday: `
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
+    ${contrast}
     ${ppKit.row("Opacity", slider)}`,
     file,
   };
@@ -88,6 +104,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Crop", cropButtons(sheet, off))}
+    ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${turnRow(sheet, off)}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
@@ -165,6 +182,28 @@ export function textBackgroundRowHtml(shapes: readonly Shape[]): string {
   return sizeRow + ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background"));
 }
 
+let sliderHeld = false;
+let settleQueued = false;
+
+/**
+ * A range input keeps the value he last dragged it to, whatever its `value`
+ * attribute says after a repaint, so Undo moved the plan and the percent but
+ * left the thumb behind. Once the panel has painted, each slider takes its
+ * attribute again, unless he is on it (held, or keys not yet committed).
+ */
+function settleSliders(): void {
+  if (settleQueued || typeof document === "undefined") return;
+  settleQueued = true;
+  requestAnimationFrame(() => {
+    settleQueued = false;
+    if (sliderHeld || levelsTimer || opacityTimer) return;
+    document.querySelectorAll<HTMLInputElement>("[data-underlay-levels], [data-underlay-opacity]").forEach((field) => {
+      const painted = field.getAttribute("value");
+      if (painted !== null && field.value !== painted) field.value = painted;
+    });
+  });
+}
+
 function sheetId(): string {
   return (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
 }
@@ -192,6 +231,10 @@ function onClick(event: MouseEvent): void {
     document.querySelector<HTMLInputElement>("input[data-underlay-file]")?.click();
     return;
   }
+  if (from?.closest("[data-underlay-levels-auto]:not(:disabled)")) {
+    void autoLevels();
+    return;
+  }
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-underlay-tone]") : null;
   const tone = button?.dataset.underlayTone;
   if (!button || button.disabled || (tone !== "faded" && tone !== "color") || button.getAttribute("aria-pressed") === "true") {
@@ -200,9 +243,40 @@ function onClick(event: MouseEvent): void {
   send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : "Underlay faded");
 }
 
-/** While the slider moves, the desk shows the new opacity without a repaint. */
+/** Set from plan: the plan's own line tone, measured again (after a crop, or on a job placed before Contrast). */
+async function autoLevels(): Promise<void> {
+  const id = sheetId();
+  const open = currentDocument.peek()?.();
+  const underlay = open ? findSheet(open, id)?.viewport.underlay : null;
+  if (!underlay) return;
+  // Loaded when pressed: the measure draws the page with pdf.js, which this panel's own tests do not load.
+  const { lineToneOfUnderlay } = await import("../sheet/underlay-measure.ts");
+  const levels = await lineToneOfUnderlay(underlay);
+  if (sheetId() !== id) return;
+  if (levels === undefined) {
+    showStatus.peek()?.("Plot can't measure that plan. Set Contrast by hand.", "error");
+    return;
+  }
+  const now = clampUnderlayLevels(underlayDisplayOf(underlay).levels);
+  if (levels === now) {
+    showStatus.peek()?.(`Contrast already matches the plan, ${Math.round(levels * 100)}%`);
+    return;
+  }
+  send({ type: "setUnderlayDisplay", sheetId: id, display: { levels } }, `Contrast set from the plan, ${Math.round(levels * 100)}%`);
+}
+
+/** While a slider moves, the desk shows the new opacity or contrast without a repaint. */
 function onInput(event: Event): void {
   const field = event.target;
+  if (field instanceof HTMLInputElement && field.dataset.underlayLevels !== undefined) {
+    const levels = clampUnderlayLevels(Number(field.value) / 100);
+    field.style.setProperty("--fill-pct", `${(Number(field.value) / Number(field.max)) * 100}%`);
+    field.setAttribute("aria-valuetext", `${field.value}%`);
+    const out = field.parentElement?.querySelector("[data-underlay-levels-value]");
+    if (out) out.textContent = `${field.value}%`;
+    previewUnderlayLevels(levels);
+    return;
+  }
   if (!(field instanceof HTMLInputElement) || field.dataset.underlayOpacity === undefined) {
     return;
   }
@@ -234,13 +308,40 @@ function commitOpacity(field: HTMLInputElement): void {
   }
 }
 
+let levelsTimer = 0;
+
+function commitLevels(field: HTMLInputElement): void {
+  const levels = clampUnderlayLevels(Number(field.value) / 100);
+  const was = clampUnderlayLevels(Number(field.getAttribute("value")) / 100);
+  if (levels === was) {
+    return;
+  }
+  const refocus = document.activeElement === field;
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { levels } }, `Underlay contrast at ${Math.round(levels * 100)}%`);
+  if (refocus) {
+    document.querySelector<HTMLInputElement>("[data-underlay-levels]")?.focus({ preventScroll: true });
+  }
+}
+
 function onChange(event: Event): void {
   const field = event.target;
+  if (field instanceof HTMLInputElement && field.dataset.underlayLevels !== undefined) {
+    // As Opacity: arrow keys fire `change` on every step, so wait for him to stop.
+    window.clearTimeout(levelsTimer);
+    levelsTimer = window.setTimeout(() => {
+      levelsTimer = 0;
+      commitLevels(field);
+    }, 350);
+    return;
+  }
   if (field instanceof HTMLInputElement && field.dataset.underlayOpacity !== undefined) {
     // Arrow keys fire `change` on every step. Wait for him to stop, so ten
     // presses are one undo step and the panel does not repaint under him.
     window.clearTimeout(opacityTimer);
-    opacityTimer = window.setTimeout(() => commitOpacity(field), 350);
+    opacityTimer = window.setTimeout(() => {
+      opacityTimer = 0;
+      commitOpacity(field);
+    }, 350);
     return;
   }
   if (field instanceof HTMLSelectElement && field.dataset.textSize !== undefined) {
@@ -269,4 +370,13 @@ function installUnderlayPanelListeners(): void {
   document.addEventListener("click", onClick);
   document.addEventListener("input", onInput);
   document.addEventListener("change", onChange);
+  const onSlider = (event: Event): boolean => event.target instanceof HTMLInputElement && (event.target.dataset.underlayLevels !== undefined || event.target.dataset.underlayOpacity !== undefined);
+  document.addEventListener("pointerdown", (event) => {
+    if (onSlider(event)) sliderHeld = true;
+  }, true);
+  const release = (): void => {
+    sliderHeld = false;
+  };
+  document.addEventListener("pointerup", release, true);
+  document.addEventListener("pointercancel", release, true);
 }

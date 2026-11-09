@@ -5,12 +5,15 @@ import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Devic
 import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { planLegend, planLegendOn } from "./plan-legend.ts";
+import type { FrontHost } from "./front-data.ts";
+import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators, screened } from "./print-figures.ts";
 import { isFuture } from "./device-status.ts";
 import { drawMovedFrom, drawStatusMark, lookOf } from "./print-device-status.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
+import { pageScaleOf, printedScaleOn, scaleOfLabel } from "./scale.ts";
 import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { glyphReachIn } from "./glyph-reach.ts";
 import { drawnSymbol, type SymbolHost } from "./plan-symbols.ts";
@@ -26,7 +29,7 @@ import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleOwnDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, tagsOnPlan, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, sheetWordPt, tagsOnPlan, type BubbleHost, type TagFit } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -54,7 +57,7 @@ export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
   return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
 }
 
-type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly stencil?: Stencil; readonly layers?: readonly unknown[]; readonly lineSymbols?: true; readonly symbolStyles?: SymbolHost["symbolStyles"] };
+type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly tagFit?: TagFit | "auto"; readonly sections?: PlotLike["sections"]; readonly stencil?: Stencil; readonly layers?: readonly unknown[]; readonly lineSymbols?: true; readonly symbolStyles?: SymbolHost["symbolStyles"] };
 
 export type ConeAim = { readonly headingDeg: number; readonly spreadDeg: number };
 
@@ -249,7 +252,7 @@ function printedBubbles(
 ): PrintedTag[] {
   // item.w is the bubble's own diameter: the Sheet's, or a long tag's larger one.
   const places = placeBubbles(
-    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
+    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: settledBubbleSpot(item.device.placement.widthIn, item.device.placement.heightIn, item.device.tagAt, item.w / 2, edgeOf(symbols, item.device).edge) } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
@@ -351,13 +354,7 @@ export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string
   if (bubbleIn) {
     const r = bubbleIn / 2;
     const { edge } = edgeOf(symbolHostOf(document), device);
-    let dist = Math.hypot(at.dxIn, at.dyIn);
-    // Let go right on the symbol: it goes back up, Schneider's first choice.
-    const cos = dist > 1e-6 ? at.dxIn / dist : 0;
-    const sin = dist > 1e-6 ? at.dyIn / dist : -1;
-    const outline = edge?.(cos, sin) ?? edgeReach(w, h, cos, sin);
-    if (dist - r - outline < TAG_SNAP_BUBBLES * bubbleIn) dist = outline + r + BUBBLE_GAP_IN;
-    const spot = { dxIn: round3(cos * dist), dyIn: round3(sin * dist) };
+    const spot = settledBubbleSpot(w, h, at, r, edge);
     const leader = bubbleLeader(w, h, spot.dxIn, spot.dyIn, r, edge);
     return { at: spot, ...(leader ? { leader } : {}) };
   }
@@ -392,6 +389,24 @@ export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string
 }
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+
+/**
+ * A hand-set bubble spot, settled: inside a pull of one bubble width of its
+ * symbol it sits against the symbol, on the side he left it. The drop does
+ * this (tagDropFor), and the layout does it again, so a tag he set by its
+ * symbol stays by it when the job's ring changes size and does not grow a
+ * stub of a leader.
+ */
+function settledBubbleSpot(w: number, h: number, at: { dxIn: number; dyIn: number }, r: number, edge?: (cos: number, sin: number) => number | undefined): { dxIn: number; dyIn: number } {
+  let dist = Math.hypot(at.dxIn, at.dyIn);
+  // Let go right on the symbol: it goes back up, Schneider's first choice.
+  const cos = dist > 1e-6 ? at.dxIn / dist : 0;
+  const sin = dist > 1e-6 ? at.dyIn / dist : -1;
+  const outline = edge?.(cos, sin) ?? edgeReach(w, h, cos, sin);
+  if (dist - r - outline >= TAG_SNAP_BUBBLES * r * 2) return at;
+  dist = outline + r + BUBBLE_GAP_IN;
+  return { dxIn: round3(cos * dist), dyIn: round3(sin * dist) };
+}
 
 const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; key: unknown[]; tags: Map<string, PaperTag> }>();
 
@@ -513,10 +528,97 @@ function bareSymbols(shown: readonly Placed[], tagged: readonly Placed[]): PlanT
     });
 }
 
-/** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
+/** The diameter every bubble in the job shares, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
+  void devices;
   if (!bubblesOn(document)) return undefined;
-  return bubbleDiameterIn(devices.map((device) => bubbleWordsOf(document, device)), tagSizePt(document.tagSizePt));
+  return bubbleDiameterIn(tagSizePt(document.tagSizePt), tagFitOf(document));
+}
+
+/** The size this Sheet's bubble words print at (tag-bubble.ts `sheetWordPt`); `devices` are its tagged Devices. */
+export function sheetBubbleWordPt(document: TagDocument, devices: readonly Device[], bubbleIn: number): number {
+  return sheetWordPt(devices.map((device) => bubbleWordsOf(document, device)), bubbleIn, tagSizePt(document.tagSizePt));
+}
+
+/**
+ * A plan is crowded when, at Schneider's usual ring, this share of its bubbles
+ * cannot sit by their symbols and need a leader back. SE-011's plans have
+ * none; the leaders start on Galaxy's crowded Level 1, drawn at the small ring.
+ */
+const CROWDED_SHARE = 0.1;
+/** Fewer led bubbles than this never make a plan crowded: three tags round one door are not a crowd. */
+const CROWDED_LEAST = 4;
+/**
+ * A plan is small when it prints smaller than this on 11x17: between SE-011's
+ * 1/16" = 1'-0" (1:192, usual ring) and Galaxy's 3/64" (1:256) and 550
+ * Madison's 1:250 (small ring). Both rings cover about six feet of building.
+ */
+const SMALL_PLAN_RATIO = 224;
+
+const crowdCache = new Map<string, { key: string; crowded: boolean }>();
+const fitCache = new WeakMap<readonly Device[], { key: unknown[]; fit: TagFit }>();
+
+/** Real inches per printed inch on 11x17, or null for a plan with no scale. */
+function planRatio(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  const paged = underlay ? pageScaleOf(underlay)?.paperInPerWorldIn : undefined;
+  const scale = paged && paged > 0 ? paged : scaleOfLabel(sheet.viewport.drawingScale);
+  return scale && scale > 0 && Number.isFinite(scale) ? 1 / printedScaleOn(scale) : null;
+}
+
+/**
+ * The job's ring size (tag-bubble.ts `TagFit`): his pick, or on Auto the small
+ * ring when half the job's tags sit on small plans, or any plan is crowded at
+ * the usual ring. One size through the set, as Schneider's sets and System
+ * Surveyor's surveys have, so a paging plan's bubbles match the security
+ * plan's. The answer reads only the plans' scales and where the symbols sit,
+ * never the kept spots, the plan's words or the zoom, so it changes only when
+ * a Device is added, moved or removed or a plan is rescaled.
+ */
+export function tagFitOf(document: TagDocument): TagFit {
+  if (document.tagFit && document.tagFit !== "auto") return document.tagFit;
+  if (!document.sections || !bubblesOn(document)) return "regular";
+  const key = [document.sections, document.tagSizePt, document.tagStyle, document.typicals, document.cableTypes, document.stencil];
+  const cached = fitCache.get(document.devices);
+  if (cached && cached.key.every((item, index) => item === key[index])) return cached.fit;
+  const regular = bubbleDiameterIn(tagSizePt(document.tagSizePt));
+  let all = 0;
+  let onSmall = 0;
+  let crowded = false;
+  for (const sheet of allSheets({ sections: document.sections })) {
+    if (sheet.kind !== "plan") continue;
+    const tagged = shownDevices(document, sheet).filter((device) => tagsOnPlan(document, device, true));
+    all += tagged.length;
+    const ratio = planRatio(sheet);
+    if (ratio !== null && ratio > SMALL_PLAN_RATIO) onSmall += tagged.length;
+    if (tagged.length >= CROWDED_LEAST && planIsCrowded(sheet, tagged, regular)) {
+      crowded = true;
+      break;
+    }
+  }
+  const fit: TagFit = crowded || (all > 0 && onSmall * 2 >= all) ? "compact" : "regular";
+  fitCache.set(document.devices, { key, fit });
+  return fit;
+}
+
+function planIsCrowded(sheet: Sheet, tagged: readonly Placed[], diameterIn: number): boolean {
+  const bounds = tagBounds(sheet, 0, 0);
+  const at = (n: number): number => Math.round(n * 1000);
+  const key = `${diameterIn}|${at(bounds.left)},${at(bounds.top)},${at(bounds.right)},${at(bounds.bottom)}|` + tagged.map((d) => `${at(d.placement.xIn)},${at(d.placement.yIn)},${at(d.placement.widthIn)},${at(d.placement.heightIn)}`).join(";");
+  const cached = crowdCache.get(sheet.id);
+  if (cached && cached.key === key) return cached.crowded;
+  const places = placeBubbles(tagged.map((d) => ({ cx: d.placement.xIn, cy: d.placement.yIn, w: d.placement.widthIn, h: d.placement.heightIn })), diameterIn, [], bounds, []);
+  const led = places.filter((place) => place.leader).length;
+  const crowded = led >= CROWDED_LEAST && led >= tagged.length * CROWDED_SHARE;
+  crowdCache.set(sheet.id, { key, crowded });
+  return crowded;
+}
+
+/** The on-plan legend's box (plan-legend.ts), as words of Plot's own: a bubble never sits on it. */
+function planLegendBox(document: TagDocument, sheet: Sheet): PlanTextBox[] {
+  if (!planLegendOn(sheet)) return [];
+  const box = planLegend(document as unknown as FrontHost, sheet)?.box;
+  return box ? [{ text: "LEGEND", own: true, x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h }] : [];
 }
 
 /**
@@ -528,7 +630,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
   // The plan's words land a moment after the Sheet opens; then the tags lay out again.
-  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil, document.lineSymbols, document.symbolStyles];
+  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil, document.lineSymbols, document.symbolStyles, tagFitOf(document)];
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
@@ -536,7 +638,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = taggedDevices(document, shown);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...bareSymbols(shown, devices)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(shown, devices)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn: tag.box.right - tag.box.left } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -571,10 +673,11 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
   const tagged = taggedDevices(document, devices);
   const bubbleIn = sheetBubbleIn(document, tagged);
-  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
+  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
-    for (const tag of tags) page.inLayer(tag.device.layerId, () => drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y));
+    const wordPt = sheetBubbleWordPt(document, tagged, bubbleIn);
+    for (const tag of tags) page.inLayer(tag.device.layerId, () => drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y, wordPt));
     return;
   }
   for (const tag of tags) {
@@ -618,11 +721,11 @@ function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX:
  * the half line, then the three words centered in their parts, in Arial
  * Narrow. The disc is their halo, so they print as plain text.
  */
-function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag, diameterIn: number, originY: number): void {
+function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag, diameterIn: number, originY: number, wordPt: number): void {
   const r = diameterIn / 2;
   const cx = tag.xIn + r;
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
-  const text = bubbleWordsIn(bubbleWordsOf(document, tag.device), diameterIn, tag.sizePt);
+  const text = bubbleWordsIn(bubbleWordsOf(document, tag.device), diameterIn, tag.sizePt, wordPt);
   const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt, Boolean(text.nameOnly));
   const ink = tagInk(tag.device);
   page.fillRgb(TAG_HALO).strokeRgb(ink).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
@@ -630,10 +733,11 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
     page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
     page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
   }
-  const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
+  const word = (value: string, at: { dx: number; dy: number; sizePt: number }, press = 1): void => {
     if (!value) return;
     page.textIn({
-      xIn: cx + at.dx - bubbleWordWidthIn(value, at.sizePt) / 2,
+      ...(press < 1 ? { widthScale: press * 100 } : {}),
+      xIn: cx + at.dx - (bubbleWordWidthIn(value, at.sizePt) * press) / 2,
       yIn: centerY + at.dy + (at.sizePt / 72) * 0.36,
       text: value,
       sizePt: at.sizePt,
@@ -642,7 +746,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
       strokePt: BUBBLE_WORD_STROKE_PT,
     });
   };
-  word(text.name, layout.name);
-  word(text.cable, layout.cable);
-  word(text.typical, layout.typical);
+  word(text.name, layout.name, text.squeeze?.name);
+  word(text.cable, layout.cable, text.squeeze?.cable);
+  word(text.typical, layout.typical, text.squeeze?.typical);
 }

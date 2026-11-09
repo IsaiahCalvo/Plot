@@ -1,3 +1,5 @@
+import { guardedPaste } from "../shell/field-guard.ts";
+import type { FieldKind } from "../shell/field-kinds.ts";
 import { FIT_SPECS, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import { cameraApi, deskFocus, statusFacts } from "../shell/contracts.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -164,6 +166,13 @@ function activate(): void {
   reportOverflow(root);
 }
 
+/** What a strip field may hold (field-kinds.ts): a revision's date and number, the phone, or words. */
+function titleFieldKind(name: string): FieldKind {
+  const revision = parseRevisionFieldName(name);
+  if (revision) return revision.column === "date" ? "date" : revision.column === "number" ? "code" : "text";
+  return name === "companyPhone" ? "phone" : "text";
+}
+
 /** Make a strip's painted words typeable: the Sheet's, or the copy Expand lifts (title-block-expand.ts). */
 export function armFields(root: HTMLElement): void {
   for (const el of fieldsOf(root)) {
@@ -171,6 +180,7 @@ export function armFields(root: HTMLElement): void {
     el.setAttribute("spellcheck", "false");
     if (specOf(el)?.kind === "text") {
       el.setAttribute("contenteditable", "plaintext-only");
+      el.dataset.kind = titleFieldKind(el.dataset.field ?? "");
     }
   }
 }
@@ -574,7 +584,9 @@ function onPaste(event: ClipboardEvent): void {
   const text = event.clipboardData?.getData("text/plain") ?? "";
   event.preventDefault();
   event.stopPropagation();
-  document.execCommand("insertText", false, spec.wraps ? text.replaceAll("\r\n", "\n") : collapseToSingleLine(text));
+  // The field's kind has its say first: a pasted "Nov 9" does not land in a date.
+  const kept = guardedPaste(el, spec.wraps ? text.replaceAll("\r\n", "\n") : collapseToSingleLine(text));
+  if (kept) document.execCommand("insertText", false, kept);
 }
 
 /**

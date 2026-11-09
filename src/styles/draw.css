@@ -1519,7 +1519,9 @@
 .device-mark[data-status="future"] > .figure-svg,
 .device-mark[data-status="remove"] > .figure-svg,
 .device-moved-from .figure-svg {
-  opacity: 0.4;
+  /* Gray, as the PDF screens it (print-figures.ts screenedGray): color is this contract's work. */
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 
 /* A later phase's tag is screened too; its bubble keeps its paper disc. */

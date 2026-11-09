@@ -388,7 +388,7 @@ export function bindUnderlay(input: {
           <div class="dialog" role="dialog" aria-modal="true">
             <h2>Resize this Sheet by ratio</h2>
             <p>Devices and Shapes scale. Title block, Notes, and Underlay stay put.</p>
-            <label>Ratio <input data-resize-ratio value="2" inputmode="decimal" /></label>
+            <label>Ratio <input data-resize-ratio data-kind="number" value="2" inputmode="decimal" /></label>
             <div class="dialog-actions">
               <button type="button" class="secondary" data-resize-cancel>Cancel</button>
               <button type="button" data-resize-apply="ratio">Apply</button>
@@ -402,8 +402,8 @@ export function bindUnderlay(input: {
             <h2>Resize this Block on this Sheet</h2>
             <p>Every drop of that Block on this Sheet changes size. New drops still use the Block default.</p>
             <div class="resize-fields">
-              <label>Width (in) <input data-resize-width value="2" inputmode="decimal" /></label>
-              <label>Height (in) <input data-resize-height value="2" inputmode="decimal" /></label>
+              <label>Width (in) <input data-resize-width data-kind="number" value="2" inputmode="decimal" /></label>
+              <label>Height (in) <input data-resize-height data-kind="number" value="2" inputmode="decimal" /></label>
             </div>
             <div class="dialog-actions">
               <button type="button" class="secondary" data-resize-cancel>Cancel</button>
