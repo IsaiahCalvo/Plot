@@ -169,9 +169,7 @@ function enclosureBlockHeightIn(host: EnclosureHost): number {
 export function enclosureRiders(host: ScheduleSheetHost & { readonly sections: readonly SectionLike[] }): SetScheduleKind[] {
   const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
   if (!section) return [];
-  const on = setSchedulesInSet(host);
-  const kinds = SET_SCHEDULE_KINDS.filter((kind) => on.has(kind) && SET_SCHEDULE_INFO[kind].section === WALL_FIELD_SECTION);
-  return sharedSchedules(host, section, kinds).get(ENCLOSURE_LEAD) ?? [];
+  return sharedSchedules(host, section, kindsOf(setSchedulesInSet(host), WALL_FIELD_SECTION)).get(ENCLOSURE_LEAD) ?? [];
 }
 
 /**
@@ -219,27 +217,34 @@ export function setScheduleSheetItems(host: SetScheduleHost, sheet: Sheet): Sche
   return setScheduleBlocks(host, sheet).flatMap((block) => shiftItems(schedulePageItems(block.layout, block.page), block.y));
 }
 
-/**
- * Which schedules of one Section share a Sheet: each Sheet's own schedule and the ones that ride
- * under it, in the Section's order. A schedule joins the Sheet above while it fits; one that keeps
- * its own Sheet (two pages or more, no rows, his choice, his notes, a locked or detached page)
- * starts the next Sheet afresh, so the set still reads in order.
- */
-export function sharedSchedules(host: ScheduleSheetHost & { readonly sections: readonly SectionLike[] }, section: SectionLike, kinds: readonly SetScheduleKind[]): Map<SetScheduleKind | typeof ENCLOSURE_LEAD, SetScheduleKind[]> {
-  const out = new Map<SetScheduleKind | typeof ENCLOSURE_LEAD, SetScheduleKind[]>();
+type ShareHost = ScheduleSheetHost & { readonly sections: readonly SectionLike[] };
+type ShareKey = SetScheduleKind | typeof ENCLOSURE_LEAD;
+/** One Sheet that takes schedules: its first table, how far down it is full, and (when it holds his notes or a lock) the only schedules it keeps. */
+type ShareSheet = { kind: ShareKey; bottom: number; closed: readonly SetScheduleKind[] | null };
+
+function shareRoom(): number {
+  return pageBox().h - PAGE_PAD_IN;
+}
+
+/** One Section's schedules packed in its own order: who rides under whom, and every Sheet that takes schedules. */
+function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetScheduleKind[], leadAlone = false): { shared: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
+  const out = new Map<ShareKey, SetScheduleKind[]>();
+  const sheets: ShareSheet[] = [];
   const table = host as unknown as SetScheduleHost;
-  const room = pageBox().h - PAGE_PAD_IN;
+  const room = shareRoom();
   const detached = new Set(section.sheets.flatMap((sheet) => (sheet.detachedFrom ? [sheet.detachedFrom.key.split(":")[1]] : [])));
-  let open: { kind: SetScheduleKind | typeof ENCLOSURE_LEAD; bottom: number; closed: readonly SetScheduleKind[] | null } | null = null;
-  // Section G opens with the Enclosure Schedule (Schneider's SEC-I02 leads with it): the short G schedules sit under it.
-  if (section.letter === WALL_FIELD_SECTION && kinds.length > 0 && enclosureScheduleInSet(host as unknown as EnclosureHost)) {
+  let open: ShareSheet | null = null;
+  // Section G opens with the Enclosure Schedule (Schneider's SEC-I02 leads with it): the short schedules sit under it.
+  if (section.letter === WALL_FIELD_SECTION && (kinds.length > 0 || leadAlone) && enclosureScheduleInSet(host as unknown as EnclosureHost)) {
     const own = section.sheets.find((sheet) => sheet.generated?.recipe === "enclosureSchedule");
     const held = own !== undefined && (handWorkOf(own) !== null || own.generated?.state === "locked");
     const bottom = enclosureBlockHeightIn(host as unknown as EnclosureHost);
     const isDetached = section.sheets.some((sheet) => sheet.detachedFrom?.recipe === "enclosureSchedule");
-    if (!isScheduleAlone(host, ENCLOSURE_LEAD) && !isDetached && bottom <= room) open = { kind: ENCLOSURE_LEAD, bottom, closed: held ? setScheduleRiders(own!) : null };
+    if (!isScheduleAlone(host, ENCLOSURE_LEAD) && !isDetached && bottom <= room) {
+      open = { kind: ENCLOSURE_LEAD, bottom, closed: held ? setScheduleRiders(own!) : null };
+      sheets.push(open);
+    }
   }
-  if (kinds.length < 2 && !open) return out;
   for (const kind of kinds) {
     const own = section.sheets.filter((sheet) => setScheduleKindOfSheet(sheet) === kind);
     const layout = setScheduleLayout(table, kind);
@@ -259,8 +264,65 @@ export function sharedSchedules(host: ScheduleSheetHost & { readonly sections: r
       continue;
     }
     open = { kind, bottom: blockHeightIn(layout), closed: held ? own.flatMap((sheet) => setScheduleRiders(sheet)) : null };
+    sheets.push(open);
   }
-  return out;
+  return { shared: out, sheets };
+}
+
+function kindsOf(on: ReadonlySet<SetScheduleKind>, letter: string): SetScheduleKind[] {
+  return SET_SCHEDULE_KINDS.filter((kind) => on.has(kind) && SET_SCHEDULE_INFO[kind].section === letter);
+}
+
+/**
+ * The guests: a Section's only schedule, one short page, that would sit alone on its own Sheet
+ * (a one-row Camera Schedule on N01) rides a Section G schedule Sheet with room instead, as
+ * Galaxy fitout P1's "ACS Schedules" gathers the point, board and enclosure tables on one sheet.
+ * By the G Sheet each rides. A guest that fits nowhere keeps its own Sheet: it never opens a new one in G.
+ */
+export function guestSchedules(host: ShareHost, on: ReadonlySet<SetScheduleKind> = setSchedulesInSet(host)): Map<ShareKey, SetScheduleKind[]> {
+  const guests = new Map<ShareKey, SetScheduleKind[]>();
+  const home = host.sections.find((section) => section.letter === WALL_FIELD_SECTION);
+  if (!home) return guests;
+  const lone = host.sections.flatMap((section) => {
+    if (section.letter === WALL_FIELD_SECTION) return [];
+    const kinds = kindsOf(on, section.letter);
+    if (kinds.length !== 1) return [];
+    // Its own Sheet with his notes or a lock stays where it is.
+    return packSection(host, section, kinds).sheets.filter((sheet) => sheet.closed === null).map((sheet) => sheet.kind as SetScheduleKind);
+  });
+  if (lone.length === 0) return guests;
+  const sheets = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true).sheets;
+  const room = shareRoom();
+  const table = host as unknown as SetScheduleHost;
+  for (const kind of SET_SCHEDULE_KINDS.filter((item) => lone.includes(item))) {
+    const height = blockHeightIn(setScheduleLayout(table, kind));
+    const sheet = sheets.find((item) => (item.closed === null || item.closed.includes(kind)) && item.bottom + SHARE_GAP_IN + height <= room);
+    if (!sheet) continue;
+    guests.set(sheet.kind, [...(guests.get(sheet.kind) ?? []), kind]);
+    sheet.bottom += SHARE_GAP_IN + height;
+  }
+  return guests;
+}
+
+/**
+ * Which schedules of one Section share a Sheet: each Sheet's own schedule and the ones that ride
+ * under it, in the Section's order. A schedule joins the Sheet above while it fits; one that keeps
+ * its own Sheet (two pages or more, no rows, his choice, his notes, a locked or detached page)
+ * starts the next Sheet afresh, so the set still reads in order. Section G's Sheets also carry the
+ * guests (`guestSchedules`), under their own schedules; a guest has no Sheet in its own Section.
+ */
+export function sharedSchedules(host: ShareHost, section: SectionLike, kinds: readonly SetScheduleKind[], on?: ReadonlySet<SetScheduleKind>): Map<ShareKey, SetScheduleKind[]> {
+  const guests = guestSchedules(host, on);
+  const away = new Set([...guests.values()].flat());
+  if (section.letter !== WALL_FIELD_SECTION) return packSection(host, section, kinds.filter((kind) => !away.has(kind))).shared;
+  const shared = packSection(host, section, kinds, away.size > 0).shared;
+  for (const [key, riding] of guests) shared.set(key, [...(shared.get(key) ?? []), ...riding]);
+  return shared;
+}
+
+/** The schedules that ride a Section G Sheet in place of a Sheet of their own Section. */
+export function guestScheduleKinds(host: ShareHost, on?: ReadonlySet<SetScheduleKind>): Set<SetScheduleKind> {
+  return new Set([...guestSchedules(host, on).values()].flat());
 }
 
 /** The title a schedule's Sheets print: the K schedule says "Intercom Schedule" when it holds only intercoms. */
@@ -328,13 +390,16 @@ export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetSched
 export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheetHost & { readonly sections: readonly S[] }, on = setSchedulesInSet(host)): readonly S[] {
   if (on.size === 0 && !host.sections.some((section) => section.sheets.some(isSetScheduleSheet))) return host.sections;
   let changed = false;
+  const away = guestScheduleKinds(host, on);
   const sections = host.sections.map((section): S => {
-    const kinds = SET_SCHEDULE_KINDS.filter((kind) => on.has(kind) && SET_SCHEDULE_INFO[kind].section === section.letter);
-    if (kinds.length === 0 && !section.sheets.some((sheet) => isSetScheduleSheet(sheet) || setScheduleRiders(sheet).length > 0)) return section;
+    // A guest rides a Section G Sheet: its own Section asks for no page of it.
+    const kinds = kindsOf(on, section.letter).filter((kind) => !away.has(kind));
+    const leads = section.letter === WALL_FIELD_SECTION && away.size > 0;
+    if (kinds.length === 0 && !leads && !section.sheets.some((sheet) => isSetScheduleSheet(sheet) || setScheduleRiders(sheet).length > 0)) return section;
     // One numbering rule (recipes/reconcile.ts): in G the schedules come after the Enclosure Schedule and every
     // wall layout, so a closet added later still takes a wall number before the Cable Schedule; in I, K and N they
     // come before the detail Sheets, as SE-011's K01 does.
-    const shared = sharedSchedules(host, section, kinds);
+    const shared = sharedSchedules(host, section, kinds, on);
     const wants = setScheduleWants(host, kinds, shared);
     const titleFrom = titleSourceSheet(host)?.titleBlock;
     const sheets = reconcilePages(section, {
