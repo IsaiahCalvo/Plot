@@ -417,8 +417,10 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     // The owner's backbone already in place: nothing to buy (S21-6).
     if (line.existing) continue;
     for (const item of line.cables) {
-      const code = host.cableTypes.find((type) => type.id === item.cableTypeId)?.code;
-      if (!code || item.count <= 0) continue;
+      const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
+      const code = type?.code;
+      // Its Cable Type marked existing or by others is not bought either, as for a Device's run (Nov 9 audit D: St Leos' N1).
+      if (!code || item.count <= 0 || isUnboughtCable(type)) continue;
       const entry = codes.get(code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
       entry.runs += item.count;
       // A backbone ties closets together: the network's.
@@ -501,6 +503,11 @@ function enclosureGearOf(host: SetScheduleHost) {
   return wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => !!g.closet.enclosure);
 }
 
+/** A lock supply that charges its own standby batteries: Altronix's AL400/AL600 family, a Trove's eFlow, LifeSafety's FPO. */
+function chargesBatteries(partNumber: string): boolean {
+  return /^(AL\d{3}|EFLOW|FPO)/i.test(partNumber.trim());
+}
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
@@ -571,7 +578,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const description = box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
-      if (box.kind === "lockPower" && !box.byOthers) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");
+      // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).
+      if (box.kind === "lockPower" && !box.byOthers && chargesBatteries(box.partNumber)) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");
     }
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
@@ -634,11 +642,11 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
   return { heading: "Relocate", rows };
 }
 
-/** Verkada's cloud licenses for the bought Devices (bom-licenses.ts), after the parts they license. */
+/** The software licenses for the bought Devices (bom-licenses.ts: Verkada's cloud, i-PRO's MonitorCast), after the parts they license. */
 function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const rows = licenseLines(host, devices).map((line): SetRow => ({
     deviceIds: [...line.ids],
-    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, "Verkada", line.part, String(line.qty), `${line.ids.size} Device${line.ids.size === 1 ? "" : "s"}`],
+    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Device${line.ids.size === 1 ? "" : "s"}`],
   }));
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }

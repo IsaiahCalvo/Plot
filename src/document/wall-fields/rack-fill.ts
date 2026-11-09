@@ -43,6 +43,12 @@ export type RackInput = {
    * fiber enclosure and cable managers that cable lands on are that trade's too (Hillsdale, shared.md S26-11).
    */
   readonly cablingByOthers?: boolean;
+  /**
+   * The owner's existing rack and network (the closet card's rack "existing" and network "by others"): new drops land
+   * on the owner's patch panels and cable managers, so EDC buys none (Nov 9 audit D: St Leos' existing closets,
+   * Watchung Hills' ten IDFs on a paging-only head-end swap). New fiber still ends on EDC's fiber enclosure.
+   */
+  readonly ownersPanels?: boolean;
   /** His rack pick for the closet; missing is auto. */
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
@@ -74,6 +80,7 @@ export function rackFor(input: RackInput): RackOut | null {
   if (input.cat6.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && (input.choice ?? "auto") === "auto" && !(input.edits && input.edits.size > 0)) return null;
   const others = input.byOthers;
   const cabling = input.cablingByOthers === true;
+  const panelsTheirs = cabling || input.ownersPanels === true;
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
@@ -81,7 +88,7 @@ export function rackFor(input: RackInput): RackOut | null {
     for (let at = 0; at < drops.length; at += PORTS_PER_PANEL) {
       const n = panels.length + 1;
       const lands = drops.slice(at, at + PORTS_PER_PANEL).map((d, k) => landing(d, code, d.typedPanel ?? `Port ${k + 1}`));
-      panels.push(make(eq, `pp${n}`, `PP-${n}`, cabling, lands));
+      panels.push(make(eq, `pp${n}`, `PP-${n}`, panelsTheirs, lands));
     }
   };
   cut(six, GEAR.PP6!, "A1");
@@ -99,12 +106,12 @@ export function rackFor(input: RackInput): RackOut | null {
   if (input.fiber) top.push(make(GEAR.FE!, "fe", "FE-1", cabling));
   let left = [...panels];
   switches.forEach((sw, s) => {
-    top.push(make(GEAR.HCM!, `hcm${s}`, "", cabling));
+    top.push(make(GEAR.HCM!, `hcm${s}`, "", panelsTheirs));
     if (left.length) top.push(left.shift()!);
     top.push(sw);
     if (left.length) top.push(left.shift()!);
   });
-  if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", cabling), ...left);
+  if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", panelsTheirs), ...left);
   left = [];
   if (input.nvr) top.push(make(GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
   let bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];

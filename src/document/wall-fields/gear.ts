@@ -1,4 +1,4 @@
-import { isExistingCable } from "../cable-types.ts";
+import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
@@ -145,7 +145,7 @@ const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands:
  * `closets`: every closet of the job, so the LENS cabinet lands in one of
  * them (lens-head.ts); found again from the host when not given.
  */
-export function closetGear(host: WallFieldHost, closet: Closet, closetCount: number, closets?: readonly Closet[]): ClosetGear {
+export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: number, closets?: readonly Closet[]): ClosetGear {
   const warnings: string[] = [];
   const runs = new Map<string, number>();
   const doors: Device[] = [], cat6: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
@@ -279,7 +279,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const modelClosets = linkClosetsOf(host as never);
   const modelCloset = modelClosets.find((item) => item.id === closet.key);
   const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
@@ -361,6 +361,19 @@ function unique(list: readonly Device[]): Device[] {
   return [...new Map(list.map((d) => [d.id, d])).values()];
 }
 
+
+/**
+ * A backbone EDC pulls new fiber on ends in this closet: only then does its rack take a fiber enclosure. An
+ * existing backbone, one whose fiber Cable Type is existing or by others, a CAT6 uplink inside one building,
+ * or no backbone at all (separate sites, a paging-only head-end swap) needs none (Nov 9 audit D: St Leos,
+ * Watchung Hills and Mountainside each bought a Leviton FE-1 per closet).
+ */
+function newFiberBackbone(host: WallFieldHost, closetKey: string): boolean {
+  return closetPlanOf(host as never).backbones.some((line) => !line.existing && (line.fromClosetId === closetKey || line.toClosetId === closetKey) && line.cables.some((item) => {
+    const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
+    return item.count > 0 && !!type && /^N\d/i.test(type.code) && !isUnboughtCable(type);
+  }));
+}
 
 /**
  * Every CAT6/CAT6A drop's home-run cable is a type EDC does not buy (marked by others or existing, Hillsdale's JCT
