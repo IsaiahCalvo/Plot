@@ -3,6 +3,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../src/document
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { closetBoxSize } from "../src/document/riser/riser-bands.ts";
+import { bomSchedule } from "../src/document/set-schedules/bom.ts";
 import { withClosets } from "./riser-helpers.ts";
 
 /** Nov 9 ClickUp audit: paging risers drew home-run bundles (Saddle River, Kent, Specialty Steel) and amps outside narrow closets (Watchung). */
@@ -40,6 +41,14 @@ describe("the riser draws a 70 V zone as one looped line", () => {
     for (const g of paging) expect(g.cableText).toMatch(/^\(1\) U1/);
     const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
     expect(mdf.direct?.find((d) => d.code.includes("U1"))?.code).toBe("(2) U1");
+  });
+});
+
+describe("the Bill of Materials counts speaker cable by zone line", () => {
+  it("counts two runs for two zones, looped through the five speakers, where it read five runs", () => {
+    const row = bomSchedule(school() as never).groups.find((g) => g.heading === "Cables")!.rows.find((r) => r.cells[0] === "U1")!;
+    expect(row.cells[5]).toBe("2");
+    expect(row.cells[6]).toMatch(/^2 runs looped through 5 speakers/);
   });
 });
 
