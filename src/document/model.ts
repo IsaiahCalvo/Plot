@@ -303,14 +303,14 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
-import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
+import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
-import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { isSetScheduleSheet, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
 import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
 import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
@@ -783,6 +783,8 @@ export type PlotAction =
   | { readonly type: "putScheduleOnSheets"; readonly kind: SetScheduleKind }
   /** Put a printed schedule ("camera", "cable", "patching") in the set, or take it off (slice 12). */
   | { readonly type: "setScheduleInSet"; readonly kind: string; readonly on: boolean }
+  /** Give a short set schedule its own Sheet, or let it share one again (set-schedules/sheets.ts). */
+  | { readonly type: "setScheduleAlone"; readonly kind: string; readonly alone: boolean }
   /** Save what a printed schedule prints (columns, order, sort); null puts Plot's back. */
   | { readonly type: "setTableView"; readonly kind: string; readonly view: TableView | null }
   | {
@@ -2005,7 +2007,8 @@ export function applyActionsHoldingSchedules(document: PlotDocument, run: (apply
   // hand work, anchors) sees only that change, so nothing the actions already moved moves twice.
   const scheduled = withSetScheduleSheets(after);
   const laid = { ...after, sections: scheduled as PlotDocument["sections"] };
-  const walled = withWallFieldSheets(laid);
+  const walledOnce = withWallFieldSheets(laid);
+  const walled = walledOnce === laid.sections ? walledOnce : withSetScheduleSheets({ ...laid, sections: walledOnce as PlotDocument["sections"] });
   const sections = walled === laid.sections ? scheduled : walled;
   return sections === after.sections ? after : syncStep(after, { ...after, sections: sections as PlotDocument["sections"] }, { type: "clearSelection" });
 }
@@ -2021,27 +2024,42 @@ let pagesHeld = 0;
 function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || after.sections === before.sections || !after.issues?.length) return after;
   const keyOf = (sheet: Sheet): string | null => (sheet.generated ? `${sheet.generated.recipe}|${sheet.generated.key}` : null);
-  const now = new Map<string, string>();
-  for (const sheet of allSheets(after)) if (keyOf(sheet)) now.set(keyOf(sheet)!, sheet.id);
-  const afterById = new Map(allSheets(after).map((sheet) => [sheet.id, sheet] as const));
-  const ids = new Map<string, string>();
-  const gone = new Set<string>();
-  for (const sheet of allSheets(before)) {
+  // What a Sheet shows, by key: its own page, and each short schedule that shares it (set-schedules/sheets.ts).
+  // A schedule that moves onto a shared Sheet, or back onto its own, takes its revisions along: the Sheet it
+  // prints on now is in every revision the schedule went out in.
+  const keysOf = (sheet: Sheet): string[] => {
     const key = keyOf(sheet);
-    if (!key) continue;
-    const id = now.get(key);
+    return key ? [key, ...setScheduleRiders(sheet).map((kind) => `schedule|schedule:${kind}:1`)] : [];
+  };
+  const now = new Map<string, string>();
+  for (const sheet of allSheets(after)) for (const key of keysOf(sheet)) now.set(key, sheet.id);
+  const afterById = new Map(allSheets(after).map((sheet) => [sheet.id, sheet] as const));
+  const ids = new Map<string, string[]>();
+  const gone = new Set<string>();
+  let moved = false;
+  for (const sheet of allSheets(before)) {
+    const keys = keysOf(sheet);
+    if (keys.length === 0) continue;
+    const to = [...new Set(keys.flatMap((key) => now.get(key) ?? []))];
     // A dropped page he kept as his own keeps its id and its revisions (generated-keep.ts).
-    if (id === undefined) {
+    if (now.get(keys[0]!) === undefined) {
       const holder = afterById.get(sheet.id);
       if (!holder || holder.generated) gone.add(sheet.id);
-    } else if (id !== sheet.id) ids.set(sheet.id, id);
+      else to.unshift(sheet.id);
+    }
+    ids.set(sheet.id, to);
+    if (to.length !== 1 || to[0] !== sheet.id) moved = true;
   }
-  if (ids.size === 0 && gone.size === 0) return after;
+  if (!moved) return after;
+  const order = allSheets(after).map((sheet) => sheet.id);
   let changed = false;
   const issues = after.issues.map((issue) => {
-    if (!issue.sheetIds.some((id) => ids.has(id) || gone.has(id))) return issue;
+    const next = [...new Set(issue.sheetIds.flatMap((id) => ids.get(id) ?? [id]))];
+    if (next.length === issue.sheetIds.length && next.every((id, index) => id === issue.sheetIds[index])) return issue;
     changed = true;
-    return { ...issue, sheetIds: issue.sheetIds.filter((id) => ids.has(id) || !gone.has(id)).map((id) => ids.get(id) ?? id) };
+    // In the set's order, as a recorded revision lists its Sheets.
+    const listed = new Set(next);
+    return { ...issue, sheetIds: [...order.filter((id) => listed.has(id)), ...next.filter((id) => !order.includes(id))] };
   });
   return changed ? { ...after, issues } : after;
 }
@@ -2134,8 +2152,12 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
-  const sections = withWallFieldSheets(after);
-  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  const walled = withWallFieldSheets(after);
+  if (walled === after.sections) return after;
+  // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
+  const next = { ...after, sections: walled as PlotDocument["sections"] };
+  const sections = withSetScheduleSheets(next);
+  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
 }
 
 /**
@@ -3304,6 +3326,10 @@ function applyActionCore(input: {
       const next = wrapDeviceError(() => (action.type === "setScheduleInSet" ? scheduleInSetOn(document, action.kind, action.on) : tableViewOn(document, action.kind, action.view)));
       return pruneDocument({ ...next, project: { ...document.project, updatedAt: nowIso(input.now) } });
     }
+    case "setScheduleAlone": {
+      const next = wrapDeviceError(() => scheduleAloneOn(document, action.kind, action.alone));
+      return next === document ? document : pruneDocument({ ...next, project: { ...document.project, updatedAt: nowIso(input.now) } });
+    }
     case "putScheduleOnSheets": {
       if (!isSetScheduleKind(action.kind)) {
         throw new PlotDocumentError("Put the access, camera, cable, AV or materials schedule on Sheets");
@@ -3856,6 +3882,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
+    ...(Array.isArray(value.alsoSchedules) && value.alsoSchedules.some(isSetScheduleKind) ? { alsoSchedules: [...new Set(value.alsoSchedules.filter(isSetScheduleKind))] } : {}),
     views: parseSheetViews(value.views),
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
@@ -3905,7 +3932,7 @@ function withOldClosetChoices(store: Overrides | undefined, raw: Record<string, 
   return { ...out, ...store };
 }
 
-export function parsePlot(text: string): PlotDocument {
+export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -4039,6 +4066,14 @@ export function parsePlot(text: string): PlotDocument {
   Object.assign(parsed, { sections: markFrontPages(parsed.sections, frontOf(parsed).combineLegendAndList) });
   // Slice 12: print views, schedules off the set (an old job opens unchanged), old PS Sheets as D pages.
   Object.assign(parsed, openSchedules(parsed, raw));
+  // Short schedules of one Section share a Sheet by today's rule (set-schedules/sheets.ts), as the detail and riser
+  // pages below lay out by today's. A lock's copy stays as it was kept, so its locked page still finds its own Sheet.
+  const unpacked: PlotDocument = { ...parsed };
+  if (!asLockCopy) {
+    Object.assign(parsed, { sections: withSetScheduleSheets(parsed) });
+    // G's Enclosure Schedule leads them, so its Sheet takes its new title and the schedules under it.
+    Object.assign(parsed, { sections: withWallFieldSheets(parsed) });
+  }
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });
   // And its riser pages: a page whose place shifted under it (the campus page gone) shows its own building again (S36).
@@ -4046,6 +4081,8 @@ export function parsePlot(text: string): PlotDocument {
   Object.assign(parsed, { sections: withRiserSheets(parsed) });
   // And its System Diagram (SE-011 SEC-D01): a job saved before Plot drew one gets it on opening, after the risers.
   Object.assign(parsed, { sections: withDiagramSheets(parsed) });
+  // A revision already recorded follows each schedule to the Sheet it shares now, and each page to its new number.
+  if (!asLockCopy && parsed.issues?.length && parsed.sections !== unpacked.sections) Object.assign(parsed, { issues: issuesFollowPages(unpacked, { ...parsed }).issues });
   // A riser page today's rules add to a job already issued goes out in its newest revision (Nov 9 audit X2).
   if (parsed.issues?.length) Object.assign(parsed, { issues: newRiserPagesInIssue(unrisen, parsed).issues });
   const incoming = parseSelection(raw.selection);
@@ -4070,7 +4107,7 @@ function withLockedSources(document: PlotDocument, raw: unknown): PlotDocument {
   for (const [id, value] of Object.entries(raw)) {
     if (!isRecord(value)) continue;
     try {
-      const { lockedSources: _inner, ...copy } = parsePlot(JSON.stringify({ ...value, lockedSources: undefined }));
+      const { lockedSources: _inner, ...copy } = parsePlot(JSON.stringify({ ...value, lockedSources: undefined }), true);
       out[id] = copy as PlotDocument;
     } catch {
       // A copy that can't be read is left out; its pages draw live.

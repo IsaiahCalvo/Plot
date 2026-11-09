@@ -4,7 +4,7 @@ import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
-import { isSetScheduleSheet, setScheduleKindOfSheet } from "./set-schedules/sheets.ts";
+import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleRiders } from "./set-schedules/sheets.ts";
 
 /** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
@@ -228,7 +228,8 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   // Slice 12: schedules are automatic, so deleting one's page takes that schedule off the set; it stays off until he puts it back.
   const offKind = isPatchingSheet(sheet) ? "patching" : schedule;
   const off = (host as { readonly schedulesOff?: readonly string[] }).schedulesOff;
-  const schedulesOff = offKind ? { schedulesOff: [...new Set([...(off ?? []), offKind])].sort() } : {};
+  // The short schedules that shared the Sheet go off the set with it: one left behind would only make the Sheet again.
+  const schedulesOff = offKind ? { schedulesOff: [...new Set([...(off ?? []), offKind, ...setScheduleRiders(sheet)])].sort() } : {};
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
   return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}), ...schedulesOff };
 }

@@ -70,6 +70,20 @@ export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey, h
   return row[key];
 }
 
+/**
+ * The line a Patching Sheet prints beside its title when a printed column is blank on every row of
+ * the page (Kent Place printed six blank columns over five pages, Nov 9 comparison S5). The sheet
+ * is the installer's worksheet (critique 3, finding 9: a blank cell is big enough to write in on
+ * site), and Schneider's sets carry no blank column without a reason, so the page says what the
+ * blanks are for. A column he does not want on paper comes off in Print. Null when every column has words.
+ */
+export const PATCHING_FILL_IN_NOTE = "Blank columns are filled in on site as the network is set up.";
+
+export function patchingFillInNote(rows: readonly PatchingRowView[], printed: readonly PatchingPrintColumn[], host?: object): string | null {
+  if (rows.length === 0) return null;
+  return printed.some((column) => rows.every((row) => !patchingPrintCell(row, column.key, host).trim())) ? PATCHING_FILL_IN_NOTE : null;
+}
+
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /** Empty cells sort after filled ones in either direction: a row with no port is not "port 0". */

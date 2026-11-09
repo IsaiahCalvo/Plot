@@ -1,8 +1,7 @@
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import { SET_SCHEDULE_INFO } from "./set-schedules/index.ts";
 import { schedulePageItems, TABLE_RULE_IN, type ScheduleItem } from "./set-schedules/layout.ts";
 import { customPageOf, type CustomHost } from "./tables/custom.ts";
-import { setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "./set-schedules/sheets.ts";
+import { setScheduleKindOfSheet, setScheduleSheetItems } from "./set-schedules/sheets.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -20,11 +19,8 @@ function pdfSafe(text: string): string {
 }
 
 export function drawSetScheduleSheet(page: PdfPageBuilder, document: SetScheduleHost, sheet: Sheet): void {
-  const kind = setScheduleKindOfSheet(sheet);
-  if (!kind) return;
-  const layout = setScheduleLayout(document, kind);
-  const index = Math.max(0, setSchedulePageOf(document.sections, sheet));
-  drawScheduleItems(page, sheet, schedulePageItems(layout, index));
+  if (!setScheduleKindOfSheet(sheet)) return;
+  drawScheduleItems(page, sheet, setScheduleSheetItems(document, sheet));
 }
 
 /** A custom table's page (slice 17), in the same schedule style. */
@@ -36,6 +32,11 @@ export function drawCustomTableSheet(page: PdfPageBuilder, document: CustomHost,
 function drawScheduleItems(page: PdfPageBuilder, sheet: Sheet, items: readonly ScheduleItem[]): void {
   const view = viewportBoxInches(sheet);
   page.fillRgb("#ffffff").rectIn(view.x, view.y, view.w, view.h, "f");
+  drawScheduleItemsIn(page, view, items);
+}
+
+/** Schedule items on a page something else already drew on: the short schedules under G's Enclosure Schedule (print-details.ts). */
+export function drawScheduleItemsIn(page: PdfPageBuilder, view: { readonly x: number; readonly y: number }, items: readonly ScheduleItem[]): void {
   for (const item of items) {
     if (item.kind === "fill") {
       page.fillRgb(item.color).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "f");

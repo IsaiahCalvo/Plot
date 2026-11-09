@@ -101,6 +101,11 @@ export type Sheet = {
   readonly north?: { readonly deg: number; readonly hidden?: true };
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
+  /**
+   * On a schedule Sheet, or G's Enclosure Schedule: the short set schedules that share it, each under
+   * the one above (set-schedules/sheets.ts). Absent when it prints its own alone.
+   */
+  readonly alsoSchedules?: readonly string[];
   readonly views: readonly SheetView[];
   readonly markers: readonly Marker[];
   readonly shapes: readonly Shape[];

@@ -1,5 +1,5 @@
 import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
-import { boldWidthIn } from "./print-text.ts";
+import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { isCustomTableSheet, type CustomHost } from "./tables/custom.ts";
 import { BAND_FILL } from "./set-schedules/layout.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
@@ -32,7 +32,7 @@ import {
   linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
-import { patchingCellText, patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
+import { patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
@@ -356,6 +356,13 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     font: "F2",
     color: "#111111",
   });
+
+  // What the blank columns are for, at the table's right edge on the title's line (patching-print.ts).
+  const fillIn = patchingFillInNote(lines.flatMap((line) => (line.kind === "row" ? [line.row] : [])), printed, document);
+  if (fillIn) {
+    const sizePt = Math.min(layout.typePt, 10);
+    page.textIn({ xIn: x + width - regularWidthIn(fillIn, sizePt) * 0.82, yIn: box.y + pad + 0.3, text: fillIn, sizePt, font: "ArialNarrow", color: "#111111" });
+  }
 
   printed.map((column) => column.header).forEach((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);

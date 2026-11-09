@@ -41,7 +41,8 @@ describe("plot command layer: job, sheets and devices", () => {
     const step = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8", "--location", "Lobby", "--ip", "10.0.0.5");
     expect(step.label).toBe("Place Device C-1-01, then 2 more edits");
     // The camera's Block brings its default Typical N2 in, and its detail Sheet; its schedules print by themselves (slice 12).
-    expect(step.changes.added).toEqual(["Device C-1-01", "Sheet D01", "Sheet G01", "Sheet G02", "Sheet N01", "Sheet O01", "Typical N2"]);
+    // The Cable Schedule and the parts list are short, so they share G01.
+    expect(step.changes.added).toEqual(["Device C-1-01", "Sheet D01", "Sheet G01", "Sheet N01", "Sheet O01", "Typical N2"]);
     const list = await ok("device", "list", JOB);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ device: "C-1-01", sheet: "B01", at: [10, 8], fields: { location: "Lobby" }, patch: { ip: "10.0.0.5" } });

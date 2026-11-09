@@ -5,7 +5,7 @@ import { boldWidthIn, regularWidthIn } from "../print-text.ts";
 import { DETAIL_RULE_IN, type DetailItem } from "../detail-layout.ts";
 import { detailSheetPlacements, type DetailPrintHost } from "../print-details.ts";
 import { isDetailSheet } from "../detail-sheets.ts";
-import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "../set-schedules/sheets.ts";
+import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleSheetItems } from "../set-schedules/sheets.ts";
 import { schedulePageItems, TABLE_RULE_IN } from "../set-schedules/layout.ts";
 import type { SetScheduleHost } from "../set-schedules/index.ts";
 import { textWidth as riserTextWidth, type RiserItem, type RiserTrace } from "../riser/riser-items.ts";
@@ -73,8 +73,7 @@ export function pageMarks(document: PlotDocument, sheet: Sheet): PageMark[] {
   const kind = setScheduleKindOfSheet(drawn);
   if (kind) {
     const scheduleHost = { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as SetScheduleHost;
-    const index = Math.max(0, setSchedulePageOf(host.sections, drawn));
-    return groupMarks(schedulePageItems(setScheduleLayout(scheduleHost, kind), index).flatMap(scheduleMark), view);
+    return groupMarks(setScheduleSheetItems(scheduleHost, drawn).flatMap(scheduleMark), view);
   }
   return [];
 }
@@ -128,6 +127,7 @@ function detailMarks(item: DetailItem, index: number): PageMark[] {
     const width = item.bold ? boldWidthIn(item.text, item.sizePt) : regularWidthIn(item.text, item.sizePt);
     return [{ k: "text", x: item.anchor === "middle" ? item.x - width / 2 : item.x, y: item.y, text: item.text, sizePt: item.sizePt, face: item.bold ? "bold" : "regular", color: INK, item: col }];
   }
+  if (item.kind === "schedule") return item.items.flatMap(scheduleMark);
   // A picture keeps its own bytes and box: Detach makes it a picture Shape.
   if (item.kind === "image") {
     const { mimeType, bytesBase64, widthPx, heightPx } = item.image;

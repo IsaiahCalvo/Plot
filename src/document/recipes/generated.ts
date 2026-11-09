@@ -93,5 +93,6 @@ export function refreshPage(existing: Sheet, id: string, want: PageWant, legacy?
 /** The page as a plain Sheet: what Add Sheet makes, with his work and title block, and no mark. */
 export function plainPage(sheet: Sheet, id = sheet.id): Sheet {
   const { generated: _mark, detachedFrom: _from, ...rest } = sheet;
-  return { ...rest, id, kind: "plan", sheetTable: null };
+  const { alsoSchedules: _shared, ...plain } = rest;
+  return { ...plain, id, kind: "plan", sheetTable: null };
 }

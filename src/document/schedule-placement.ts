@@ -98,6 +98,24 @@ export function isScheduleOff(host: { readonly schedulesOff?: readonly string[] 
   return (host.schedulesOff ?? []).includes(table);
 }
 
+/**
+ * A short schedule shares a Sheet with its Section's other short schedules (set-schedules/sheets.ts),
+ * unless he gave it its own Sheet: then "=kind" rides in the same list.
+ */
+const aloneMark = (table: string) => `=${table}`;
+
+export function withScheduleAlone(off: readonly string[] | undefined, table: string, alone: boolean): string[] {
+  const now = new Set(off ?? []);
+  if (alone) now.add(aloneMark(table));
+  else now.delete(aloneMark(table));
+  return [...now].sort();
+}
+
+/** True when he gave this schedule its own Sheet. */
+export function isScheduleAlone(host: { readonly schedulesOff?: readonly string[] }, table: string): boolean {
+  return (host.schedulesOff ?? []).includes(aloneMark(table));
+}
+
 /** Column keys in print order, each with whether it prints: what the Print control lists. */
 export function printColumnsOf(keys: readonly string[], view: TableView | undefined): { key: string; printed: boolean }[] {
   const known = (view?.order ?? []).filter((key) => keys.includes(key));

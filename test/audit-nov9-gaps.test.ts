@@ -23,10 +23,10 @@ const rowsOf = (table: any): any[] => table.groups.flatMap((group: any) => group
 describe("Storage and Bandwidth", () => {
   it("groups the recorder cameras and works out bandwidth and storage as EDC's calculator does; a Verkada camera stores on itself", async () => {
     const table = await ok("schedule", "show", JOB, "storage");
-    // Not in the set until he puts it there; then it prints beside the Camera Schedule.
+    // Not in the set until he puts it there; then it prints under the Camera Schedule, on its Sheet.
     expect(table.sheets).toEqual([]);
     await ok("schedule", "sheets", JOB, "storage");
-    expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["N02"]);
+    expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["N01"]);
     const rows = rowsOf(table);
     expect(rows).toHaveLength(2);
     // Verkada's published default HQ rate for the CB53-E, and no recorder storage.
