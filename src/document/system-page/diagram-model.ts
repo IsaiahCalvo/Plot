@@ -211,6 +211,8 @@ function namesOf(fact: Fact, host: DiagramHost): Names {
     if (SERVER.test(fact.words)) return [`${title(RISER_SYSTEM_LABELS[fact.system])} Server`, `${title(RISER_SYSTEM_LABELS[fact.system])} Servers`];
   }
   if (fact.id === "equipment" && RADIO.test(fact.words)) return ["Point-to-Point Radio", "Point-to-Point Radios"];
+  // A solar kit filed under its system's Category (Camden's "SOL" Block) still reads as what it is.
+  if (fact.id === "equipment" && /^sol\b/i.test(fact.block?.name ?? "")) return ["Solar Power", "Solar Power"];
   if (fact.id === "hub" && fact.system === "access") return ["Wireless Lock Hub", "Wireless Lock Hubs"];
   if (fact.id === "keypad" && fact.system === "intrusion") return ["Alarm Keypad", "Alarm Keypads"];
   const known = NAMES[fact.id];
