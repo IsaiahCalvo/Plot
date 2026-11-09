@@ -18,6 +18,8 @@ import { BUILTIN_INTRUSION } from "./typicals-builtin-intrusion.ts";
 import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
 import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
 import { GATEWAY_M10 } from "./typical-gen/presets/gateway-gwe.ts";
+import { GATEWAY_M12 } from "./typical-gen/presets/gateway-pim1501.ts";
+import { SERVER_M13 } from "./typical-gen/presets/server-shelf.ts";
 import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
 import { DOOR_MONITOR_E1 } from "./typical-gen/presets/door-monitor-e1.ts";
 
@@ -147,6 +149,12 @@ const BUILTIN_C3: Typical = {
 /** M10: the ENGAGE gateway, a Schlage GWE near the locks, one L6 on the panel's RS-485 gateway bus. */
 const BUILTIN_M10: Typical = systemTypical(GATEWAY_M10, "misc", "Wireless Lock Gateway (Schlage ENGAGE GWE)", ["Schlage"]);
 
+/** M12: the AD-400 hub that is its own controller, a Schlage PIM400-1501 on PoE, one CAT6 to the switch. */
+const BUILTIN_M12: Typical = systemTypical(GATEWAY_M12, "misc", "Wireless Lock Hub with Controller (Schlage PIM400-1501, PoE)", ["Schlage"]);
+
+/** M13: an on-premises server on the MDF's rack shelf, one CAT6 to the switch and its cord to the UPS. */
+const BUILTIN_M13: Typical = systemTypical(SERVER_M13, "misc", "Access Control Server on a Rack Shelf (i-PRO MonitorCast)", ["i-PRO"]);
+
 /** E1: a door-ajar (monitor-only) point, its contact home run to an MR16IN input. No reader, no lock. */
 const BUILTIN_E1: Typical = {
   id: "lib-door-e1",
@@ -174,7 +182,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
