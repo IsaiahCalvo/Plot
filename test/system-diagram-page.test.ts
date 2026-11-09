@@ -5,7 +5,7 @@ import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { madeContentOps, type PrintDocument } from "../src/document/print.ts";
 import { pageMarks } from "../src/document/recipes/page-marks.ts";
-import { buildDiagramModel, CELL, type DiagramHost, type DiagramNode } from "../src/document/system-page/diagram-model.ts";
+import { buildDiagramModel, reachIsCell, type DiagramHost, type DiagramNode } from "../src/document/system-page/diagram-model.ts";
 import { diagramItems } from "../src/document/system-page/diagram-layout.ts";
 import { diagramItemsForSheet, isSystemDiagramSheet } from "../src/document/system-page/diagram-sheets.ts";
 import { resolveNoteText } from "../src/document/note-refs.ts";
@@ -137,17 +137,58 @@ describe("the System Diagram page", () => {
   });
 
   it("draws a job on the cell network straight to the cloud, with no LAN bar or firewall", () => {
-    expect(CELL.test("SOL Video Surveillance GS2-LTE-3")).toBe(true);
-    expect(CELL.test("Camera on a cellular gateway")).toBe(true);
-    expect(CELL.test("CD63-E Outdoor Dome")).toBe(false);
-    const node: DiagramNode = { key: "cams", name: "Security Cameras", lines: [], figure: "camera", style: "edc", deviceIds: ["a"], link: "network", children: [] };
+    expect(reachIsCell({}, "C Cameras CR63-512E-HW Remote Camera")).toBe(true);
+    expect(reachIsCell({}, "GW Gateways GC31-E")).toBe(true);
+    expect(reachIsCell({}, "Camera on a cellular gateway")).toBe(true);
+    expect(reachIsCell({}, "CD63-E Outdoor Dome")).toBe(false);
+    expect(reachIsCell({}, "BP41 Alarm Panel with LTE backup")).toBe(false);
+    // What he set wins over the model, both ways.
+    expect(reachIsCell({ fields: { reach: "Cable" } }, "CR63-512E-HW")).toBe(false);
+    expect(reachIsCell({ fields: { reach: "Cell" } }, "CD63-E Outdoor Dome")).toBe(true);
+    const node: DiagramNode = { key: "cams", name: "Security Cameras", lines: [], figure: "camera", style: "edc", deviceIds: ["a"], link: "network", children: [], cell: true };
     const model = { title: "Video System Diagram", lanLabel: "Local Area Network (LAN)", byOthers: false, cloud: ["Verkada Command"], cellular: true as const, above: [], below: [node], apart: [], ties: [] };
     const items = diagramItems(model, "edc", 32, 23);
-    expect(items.some((item) => item.group === "lan" || item.group === "firewall")).toBe(false);
+    expect(items.some((item) => item.group === "lan" || item.group === "firewall" || item.group === "wan")).toBe(false);
     const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : []));
     expect(words).toContain("Cellular (LTE) Connection");
     expect(words).not.toContain("Physical Network Connection");
     expect(items.some((item) => item.kind === "line" && item.group === "cams" && item.dash)).toBe(true);
+  });
+
+  it("draws wired gear on the LAN bar and cell gear under its own cloud on one page", () => {
+    const wired: DiagramNode = { key: "wired", name: "Security Cameras", lines: [], figure: "camera", style: "edc", deviceIds: ["a"], link: "network", children: [] };
+    const cell: DiagramNode = { ...wired, key: "cell-cams", deviceIds: ["b"], cell: true };
+    const model = { title: "Video System Diagram", lanLabel: "Local Area Network (LAN)", byOthers: false, cloud: ["Verkada Command"], above: [], below: [wired], apart: [cell], ties: [] };
+    const items = diagramItems(model, "edc", 32, 23);
+    const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words).toEqual(expect.arrayContaining(["Local Area Network (LAN)", "Firewall", "(LTE)", "Cellular (LTE) Connection", "Physical Network Connection"]));
+    // The wired group runs to the bar on a solid line; the cell group has no solid run, only its dashed cell link.
+    const runs = (key: string) => items.filter((item) => item.kind === "line" && item.group === key);
+    expect(runs("wired").some((item) => item.kind === "line" && !item.dash)).toBe(true);
+    expect(runs("cell-cams").some((item) => item.kind === "line" && item.dash)).toBe(true);
+    // The cell cloud stands past the bar's end, clear of it.
+    const bar = items.find((item) => item.kind === "ring" && item.group === "lan")!;
+    const cloud = items.find((item) => item.kind === "ring" && item.group === "cell")!;
+    if (bar.kind === "ring" && cloud.kind === "ring") expect(Math.min(...cloud.points.map((point) => point.x))).toBeGreaterThan(Math.max(...bar.points.map((point) => point.x)));
+    for (const item of items) if (item.kind === "text") expect(item.x).toBeLessThan(32);
+  });
+
+  it("moves a Device he sets to Cell off the LAN bar, and takes Cable or Cell only", () => {
+    const before = buildDiagramModel(school as unknown as DiagramHost);
+    const camera = { id: before.below.find((node) => node.bar !== false && node.children.length === 0 && node.deviceIds.length > 0)!.deviceIds[0]! };
+    expect(flat([...before.below, ...before.apart]).some((node) => node.cell)).toBe(false);
+    const set = act(school, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "cell" });
+    expect(set.devices.find((device) => device.id === camera.id)!.fields?.reach).toBe("Cell");
+    const after = buildDiagramModel(set as unknown as DiagramHost);
+    const cell = after.apart.filter((node) => node.cell);
+    expect(cell.flatMap((node) => node.deviceIds)).toEqual([camera.id]);
+    expect(flat(after.below).flatMap((node) => node.deviceIds)).not.toContain(camera.id);
+    expect(after.cellular).toBeUndefined();
+    // It saves and reopens, and a blank puts it back on the model's word.
+    expect(parsePlot(serializePlot(set)).devices.find((device) => device.id === camera.id)!.fields?.reach).toBe("Cell");
+    const back = act(set, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "" });
+    expect(back.devices.find((device) => device.id === camera.id)!.fields?.reach).toBeUndefined();
+    expect(() => act(school, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "maybe" })).toThrow(/Cable or Cell/);
   });
 
   it("grows a small job's diagram to fill the sheet, and leaves a full one at SEC-D01's size", () => {

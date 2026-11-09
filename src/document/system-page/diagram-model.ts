@@ -1,7 +1,7 @@
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { closetPlanOf, RISER_SYSTEM_LABELS, type RiserSystem } from "../closets.ts";
-import { deviceField, findBlock, findCategory, type Block, type Device } from "../device.ts";
+import { deviceField, reachValue, findBlock, findCategory, type Block, type Device } from "../device.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
 import type { Equipment } from "../links/types.ts";
 import { deviceSymbol, parseSymbolKey, symbolStyleOf, SYMBOL_WORDS, type BlockSymbolStyles, type PlanSymbolId, type SymbolKey, type SymbolStyle } from "../plan-symbols.ts";
@@ -44,6 +44,8 @@ export type DiagramNode = {
   readonly bar?: false;
   /** The letters in that gear's box, as Plot's own labelled boxes carry theirs: "TEL", "FACP". */
   readonly letters?: string;
+  /** A top node that reaches the cloud by cell: it hangs from the cell cloud, never from the LAN bar. */
+  readonly cell?: true;
 };
 
 /**
@@ -118,8 +120,13 @@ const DESK = new Set<PlanSymbolId>(["viewingStation", "deskStation"]);
 const RADIO = /\bptp\b|point[- ]to[- ]point|wireless bridge|nanostation|\bns-5ac\b|airfiber/i;
 /** What stands at a door: it lands on the door's panel, even when its Typical also holds a network part. */
 const AT_DOOR = new Set<PlanSymbolId>(["cardReader", "door", "contact", "rex", "keypad", "lock"]);
-/** Gear that reaches the cloud by cell. Plot reads it from the model (Verkada's GS2-LTE solar kit, GC31 cellular gateway and CR63 remote camera) or from "LTE" or "Cellular" typed in the Device's Model or its Typical's title. */
-export const CELL = /\blte\b|\bcellular\b|\bcell (modem|link|gateway|router)\b|\b[45]g\b|\bgc31\b|\bcr6\d\b/i;
+/**
+ * Gear that reaches the cloud by cell when the Device's own "Reaches the network by" is blank. From the makers' data sheets:
+ * Verkada's CR63-E Remote Camera has a built-in LTE modem and no Ethernet data port (video-security-cr63-e-datasheet.pdf),
+ * and the GC31 and GC31-E are Verkada's Cellular Gateway (LTE router with PoE out). Else "LTE" or "Cellular" in its Model
+ * or its Block's name says so.
+ */
+export const CELL = /\blte\b|\bcellular\b|\bcell (modem|link|gateway|router)\b|\bgc31\b|\bcr63\b/i;
 /** A cell link that only stands by for the wired one. */
 const CELL_BACKUP = /backup|back-up|failover|fail-over|secondary/i;
 const SERVER = /\b(svr|server|nvr|recorder|workstation)\b/i;
@@ -141,6 +148,22 @@ function plural(word: string): string {
   return `${word}s`;
 }
 
+/** Cable or Cell for one Device: what he set, else what its model and words say. A cell link that only backs up the wired one is Cable. */
+export function reachIsCell(device: Pick<Device, "fields">, words: string): boolean {
+  const set = reachValue(deviceField(device, "reach"));
+  return set ? set === "Cell" : CELL.test(words) && !CELL_BACKUP.test(words);
+}
+
+/** The words Plot reads a Device's cell link from: its Block's name and its Model. A Typical's title is no proof (a wired alarm panel lists "Cellular" for its backup module). */
+function reachWords(host: DiagramHost, device: Device): string {
+  return `${findBlock(host.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`;
+}
+
+/** What a Device's model says with the field left blank: the right panel's "Same as the model" line. */
+export function modelReach(host: DiagramHost, device: Device): "Cable" | "Cell" {
+  return reachIsCell({}, reachWords(host, device)) ? "Cell" : "Cable";
+}
+
 type Fact = {
   readonly device: Device;
   readonly block: Block | undefined;
@@ -148,6 +171,8 @@ type Fact = {
   readonly id: PlanSymbolId;
   readonly head: SystemHead | null;
   readonly isHead: boolean;
+  /** It reaches the cloud over the cell network, not the owner's LAN. */
+  readonly cell: boolean;
   readonly codes: readonly string[];
   readonly wireless: boolean;
   readonly gateway: boolean;
@@ -187,6 +212,7 @@ function factOf(host: DiagramHost, device: Device): Fact | null {
     id,
     head: systemHead(host, device),
     isHead: isHeadEnd(host, device),
+    cell: reachIsCell(device, reachWords(host, device)),
     codes,
     wireless,
     gateway,
@@ -370,7 +396,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     systems.add(fact.system);
     for (const [maker, service] of CLOUDS) if (maker.test(fact.words)) clouds.add(service);
     const names = namesOf(fact, host);
-    const key = [fact.system, names[0], fact.existing ? "existing" : "new", radioOf(fact)].join("|");
+    const key = [fact.system, names[0], fact.existing ? "existing" : "new", radioOf(fact), ...(fact.cell ? ["cell"] : [])].join("|");
     const hit = groups.get(key);
     if (hit) hit.facts.push(fact);
     else groups.set(key, { key, facts: [fact], names });
@@ -416,7 +442,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const main = peers.filter((one) => links.get(one)!.onBar && !isAbove(one)).sort((a, b) => b.facts.length - a.facts.length)[0];
     // Solar power feeds the radio at its pole (Englewood Parks), whatever system the radio is filed under.
     const radio = /\bsolar\b/i.test(first.words) ? all.find((one) => one !== group && links.get(one)!.onBar && RADIO.test(one.facts[0]!.words)) : undefined;
-    const parent = radio ?? heads[0] ?? main;
+    // A cell kit (a solar LTE power kit) hangs under the cell gear it serves, not under the wired cameras.
+    const cellMain = first.cell ? peers.filter((one) => one !== group && one.facts[0]!.cell && links.get(one)!.onBar).sort((a, b) => b.facts.length - a.facts.length)[0] : undefined;
+    const parent = radio ?? cellMain ?? heads[0] ?? main;
     if (parent) hang(parent, group, link.wireless ? "wireless" : "cable");
     else roots.push(group);
   }
@@ -522,11 +550,16 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);
   const saidByOthers = switches.some((item) => item.byOthers) || closetPlanOf(host).closets.some((closet) => closet.contents.some((item) => /^\s*SW\b.*by others/i.test(item)));
   const byOthers = !ownSwitch && saidByOthers;
-  const [above, below, apart] = [made("above"), made("below"), made("apart")];
-  const cellKeys = new Set(all.filter((group) => group.facts.some((fact) => CELL.test(fact.words) && !CELL_BACKUP.test(fact.words))).map((group) => group.key));
+  const cellKeys = new Set(all.filter((group) => group.facts.some((fact) => fact.cell)).map((group) => group.key));
   const onCell = (one: DiagramNode): boolean => cellKeys.has(one.key) || one.children.some(onCell);
-  // Only a job whose every group is on a cell link, and that names no switch, loses its bar: one camera on the owner's switch keeps the LAN for all.
-  const cellular = clouds.size > 0 && !switches.some((item) => /^SW\b/i.test(item.name)) && !saidByOthers && above.length === 0 && tied.length === 0 && below.length + apart.length > 0 && [...below, ...apart].every(onCell);
+  const flag = (one: DiagramNode): DiagramNode => ({ ...one, cell: true });
+  const [above, under, aside] = [made("above"), made("below"), made("apart")];
+  const cellRoots = [...under, ...aside].filter(onCell).map(flag);
+  const wired = (nodes: readonly DiagramNode[]): DiagramNode[] => nodes.filter((one) => !onCell(one));
+  // A job all on cell has no LAN bar to draw. In a job with both, the cell gear stands past the bar under its own cloud.
+  const cellular = cellRoots.length > 0 && above.length === 0 && wired(under).length + wired(aside).length === 0;
+  const below = cellular ? cellRoots : wired(under);
+  const apart = cellular ? [] : [...wired(aside), ...cellRoots];
   // Schneider names what carries the network: the count of closet switches the job knows (a head end or a solar kit filed as a switch is not one).
   const named = switches.filter((item) => /^SW\b/i.test(item.name)).length;
   return {
@@ -536,8 +569,8 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     cloud: [...clouds],
     ...(cellular ? { cellular: true as const } : {}),
     above,
-    below: cellular ? [...below, ...apart] : below,
-    apart: cellular ? [] : apart,
+    below,
+    apart,
     ties: tied,
   };
 }

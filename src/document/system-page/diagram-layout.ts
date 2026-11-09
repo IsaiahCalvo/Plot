@@ -149,7 +149,8 @@ function layOut(
   const LEAD = (D.lead * T) / D.text;
   const rise = D.rise * stretch;
   // On a cell job the drop from the cloud is long enough to read as a dashed line.
-  const drop = D.drop * stretch + (model.cellular ? 60 : 0);
+  const cellRoots = model.cellular ? model.below : model.apart.filter((node) => node.cell);
+  const drop = D.drop * stretch + (cellRoots.length > 0 ? 60 : 0);
   const k = u.k;
   const pt = (size: number): number => u.pt(size);
   const widthU = (value: string, bold: boolean): number => (bold ? boldWidthIn(value, pt(T)) : regularWidthIn(value, pt(T))) / k;
@@ -174,6 +175,18 @@ function layOut(
   /** An arrowhead with its point at (x, y), aimed right (dir 1) or left (dir -1). */
   const arrow = (group: string, x: number, y: number, dir: 1 | -1): void =>
     void out.push({ kind: "ring", points: [{ x: x * k, y: y * k }, { x: (x - dir * D.arrowL) * k, y: (y - D.arrowW) * k }, { x: (x - dir * D.arrowL) * k, y: (y + D.arrowW) * k }], widthPt: pt(D.outline), fill: "#111111", group });
+  // A cell link, the way network drawings mark a radio WAN link: a dashed run with a lightning bolt at its middle.
+  const cellLink = (group: string, x1: number, y1: number, x2: number, y2: number): void => {
+    const long = Math.hypot(x2 - x1, y2 - y1);
+    if (long < 30) return link(group, "cell", x1, y1, x2, y2);
+    const [dx, dy] = [(x2 - x1) / long, (y2 - y1) / long];
+    const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
+    const at = (along: number, across: number): [number, number] => [mx + dx * along - dy * across, my + dy * along + dx * across];
+    const bolt = [at(-7, 0), at(1.5, -5), at(-1.5, 5), at(7, 0)];
+    link(group, "cell", x1, y1, bolt[0]![0], bolt[0]![1]);
+    for (let index = 0; index < 3; index += 1) out.push({ kind: "line", x1: bolt[index]![0] * k, y1: bolt[index]![1] * k, x2: bolt[index + 1]![0] * k, y2: bolt[index + 1]![1] * k, widthPt: pt(D.cell), group });
+    link(group, "cell", bolt[3]![0], bolt[3]![1], x2, y2);
+  };
   const figure = (group: string, node: DiagramNode, cx: number, cy: number): void => {
     // Another trade's gear has no symbol of ours: a plain box, as wide as a symbol.
     if (node.bar === false) {
@@ -246,14 +259,16 @@ function layOut(
   const inRow = (nodes: readonly DiagramNode[], tie: DiagramTie): boolean => nodes.some((node) => node.key === tie.from) && nodes.some((node) => node.key === tie.to);
   const callouts = model.ties.filter((tie) => inRow(model.above, tie)).map((tie) => ({ tie, rows: [...wrap(tie.title, upPitch - 8, true).map((line) => ({ line, bold: true })), ...wrap(tie.words, upPitch - 8, false).map((line) => ({ line, bold: false }))] }));
   const calloutH = callouts.length > 0 ? Math.max(...callouts.map((one) => one.rows.length)) * LEAD + 20 : 0;
-  const up = model.above.length > 0 ? rise + D.icon / 2 + 8 + upRows * LEAD + calloutH : D.wallH / 2 + 22;
+  const upBar = model.above.length > 0 ? rise + D.icon / 2 + 8 + upRows * LEAD + calloutH : D.wallH / 2 + 22;
+  // A cell cloud and the service named over it need their own room over the bar's line.
+  const up = cellRoots.length > 0 ? Math.max(upBar, D.cloudRy + 12 + model.cloud.length * LEAD) : upBar;
   const steps: number[] = [drop];
   for (let level = 1; level < levels; level += 1) {
     const rows = Math.max(0, ...rowsAt([...model.below, ...model.apart], 0, level - 1));
     steps.push(steps[level - 1]! + Math.max(80, D.icon + 16 + rows * LEAD + 14) + 80 * (stretch - 1));
   }
   const down = steps.at(-1)! + D.icon / 2 + 10 + leafRows([...model.below, ...model.apart]) * LEAD;
-  const legendRows = [...new Set<LinkKind>([cellular ? "cell" : "network", ...(model.ties.length > 0 ? (["cable"] as const) : []), ...[...model.below, ...model.apart].flatMap((node) => node.children.flatMap(kindsOf))])];
+  const legendRows = [...new Set<LinkKind>([...(cellular ? [] : (["network"] as const)), ...(cellRoots.length > 0 ? (["cell"] as const) : []), ...(model.ties.length > 0 ? (["cable"] as const) : []), ...[...model.below, ...model.apart].flatMap((node) => node.children.flatMap(kindsOf))])];
   // The legend grows less than the diagram does (by the root of it), so a grown diagram keeps the sheet's top for itself.
   const q = legend / grow;
   const [legendX, legendY, legendW, legendRow] = [D.legendX * q, D.legendY * q, D.legendW * q, D.legendRow * q];
@@ -273,7 +288,8 @@ function layOut(
   out.push({ kind: "line", x1: legendX * k, y1: (legendY + 17 * q) * k, x2: (legendX + legendW) * k, y2: (legendY + 17 * q) * k, widthPt: pt(D.outline), group: "legend" });
   legendRows.forEach((kind, index) => {
     const y = legendY + 31 * q + index * legendRow;
-    link("legend", kind, legendX + 8 * q, y - 1.8 * q, legendX + 68 * q, y - 1.8 * q);
+    if (kind === "cell") cellLink("legend", legendX + 8 * q, y - 1.8 * q, legendX + 68 * q, y - 1.8 * q);
+    else link("legend", kind, legendX + 8 * q, y - 1.8 * q, legendX + 68 * q, y - 1.8 * q);
     text("legend", legendX + 74 * q, y, LINK_WORDS[kind], true, "start", D.text * q);
   });
   if (model.ties.length > 0) {
@@ -326,7 +342,7 @@ function layOut(
     const top = cy - D.icon / 2;
     const bottom = cy + D.icon / 2;
     if (!parent) at.set(node.key, { cx, cy });
-    if (!parent && cellular) link(node.key, "cell", cx, busY, cx, top);
+    if (!parent && node.cell) cellLink(node.key, cx, busY, cx, top);
     else if (!parent && node.bar !== false && model.below.includes(node)) link(node.key, "network", cx, barY + D.barH / 2, cx, top);
     figure(node.key, node, cx, cy);
     const rows = [...placed.label.name.map((line) => ({ line, bold: true })), ...placed.label.lines.map((line) => ({ line, bold: false }))];
@@ -420,15 +436,17 @@ function layOut(
   }
 
   // The bar last, over the ends of the runs that land on it.
-  if (cellular) {
-    const cx = (barL + barR) / 2;
-    const roots = model.below.map((node) => at.get(node.key)!.cx);
-    link("wan", "cell", cx, barY + D.cloudRy - 3, cx, busY);
-    if (roots.length > 0) link("wan", "cell", Math.min(cx, ...roots), busY, Math.max(cx, ...roots), busY);
-    out.push({ kind: "ring", points: cloudRing(cx * k, barY * k, D.cloudRx * k, D.cloudRy * k), widthPt: pt(D.outline * 1.6), fill: "#ffffff", group: "wan" });
-    ["Cellular", "Network", "(LTE)"].forEach((line, index) => text("wan", cx, barY - LEAD + 2 + index * LEAD, line, true));
-    model.cloud.forEach((line, index) => text("wan", cx + D.cloudRx + 10, barY + T * 0.36 + (index - (model.cloud.length - 1) / 2) * LEAD, line, false, "start"));
-  } else {
+  if (cellRoots.length > 0) {
+    // The cell cloud: where the bar would be on a job all on cell, else over the cell gear past the bar's end.
+    const roots = cellRoots.map((node) => at.get(node.key)!.cx);
+    const cx = cellular ? (barL + barR) / 2 : (Math.min(...roots) + Math.max(...roots)) / 2;
+    link("cell", "cell", cx, barY + D.cloudRy - 3, cx, busY);
+    link("cell", "cell", Math.min(cx, ...roots), busY, Math.max(cx, ...roots), busY);
+    out.push({ kind: "ring", points: cloudRing(cx * k, barY * k, D.cloudRx * k, D.cloudRy * k), widthPt: pt(D.outline * 1.6), fill: "#ffffff", group: "cell" });
+    ["Cellular", "Network", "(LTE)"].forEach((line, index) => text("cell", cx, barY - LEAD + 2 + index * LEAD, line, true));
+    model.cloud.forEach((line, index) => text("cell", cx, barY - D.cloudRy - 8 - (model.cloud.length - 1 - index) * LEAD, line, false));
+  }
+  if (!cellular) {
     out.push({ kind: "ring", points: pillRing(barL * k, (barY - D.barH / 2) * k, barW * k, D.barH * k), widthPt: pt(D.outline * 1.6), fill: INK_FILL[style].bar, group: "lan" });
     text("lan", (barL + barR) / 2, barY + T * 0.36, model.lanLabel, true);
   }

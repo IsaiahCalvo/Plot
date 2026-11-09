@@ -11,6 +11,8 @@ import {
   isDeviceFieldKey,
   parseDeviceFields,
   withDeviceField,
+  reachProblem,
+  reachValue,
   type DeviceFieldKey,
   type DeviceFields,
   findBlock,
@@ -282,6 +284,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     fps: deviceField(device, "fps"),
     motion: deviceField(device, "motion"),
     recordDays: deviceField(device, "recordDays"),
+    reach: deviceField(device, "reach"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -656,7 +659,7 @@ export function applyScheduleExcelOn(input: {
 
 /** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
 function badCell(field: string, value: string): string | null {
-  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : null;
+  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : field === "reach" ? reachProblem(value) : null;
 }
 
 export function editScheduleFieldOn(input: {
@@ -679,9 +682,10 @@ export function editScheduleFieldOn(input: {
   }
   if (isDeviceFieldKey(input.field)) {
     const key = input.field;
-    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : null;
+    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : key === "reach" ? reachProblem(input.value) : null;
     if (problem) throw new Error(problem);
-    return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, input.value.trim()) : item));
+    const typed = key === "reach" ? reachValue(input.value) : input.value.trim();
+    return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, typed) : item));
   }
   const kind: ScheduleKind | null = deviceMatchesSchedule(input.document.stencil, device, "camera")
     ? "camera"
@@ -775,6 +779,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   fps: "FPS",
   motion: "Motion %",
   recordDays: "Days",
+  reach: "Reaches the network by",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */
