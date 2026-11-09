@@ -3,6 +3,9 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical } from "../typicals.ts";
 import type { PanelFamily } from "./catalog.ts";
 import type { JobDoor, PanelHost } from "./doors.ts";
+import { feetAcrossSheets } from "../plan-space.ts";
+import { paperInPerFt } from "../range-resolve.ts";
+import type { Sheet } from "../sheet.ts";
 
 /**
  * Wireless lock doors and their gateways (ruling 2026-10-03, decisions audit
@@ -172,25 +175,31 @@ export function jobGateways(host: PanelHost): JobDoor[] {
   });
 }
 
-function distance(a: Device, b: Device): number {
+/** How far apart two Devices are, in the first one's Sheet inches; on two Sheets cut from one floor plan too. */
+function distance(a: Device, b: Device, sheets: readonly Sheet[]): number {
   const p = a.placement;
   const q = b.placement;
-  if (p.kind !== "placed" || q.kind !== "placed" || p.sheetId !== q.sheetId) return Number.POSITIVE_INFINITY;
-  return Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
+  if (p.kind !== "placed" || q.kind !== "placed") return Number.POSITIVE_INFINITY;
+  if (p.sheetId === q.sheetId) return Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
+  const mine = sheets.find((sheet) => sheet.id === p.sheetId);
+  const perFt = mine ? paperInPerFt(mine) : null;
+  const feet = perFt ? feetAcrossSheets(sheets, a, b) : null;
+  return feet === null || !perFt ? Number.POSITIVE_INFINITY : feet * perFt;
 }
 
 /**
- * The gateway each wireless lock talks to: its Panel field naming a gateway, else the nearest on its plan,
- * else one on its floor. An ENGAGE lock only pairs with a GWE and an AD lock only with a PIM: a lock on a
+ * The gateway each wireless lock talks to: its Panel field naming a gateway, else the nearest on its plan
+ * (its own Sheet, or the next Sheet cut from the same floor plan: South Amboy, Nov 9 audit), else one on its floor. An ENGAGE lock only pairs with a GWE and an AD lock only with a PIM: a lock on a
  * floor with both never talks to the other kind (Avon by the Sea, LE locks and AD-400s on one floor).
  */
-export function pairLocks(locks: readonly JobDoor[], all: readonly JobDoor[]): Map<string, JobDoor> {
+export function pairLocks(locks: readonly JobDoor[], all: readonly JobDoor[], sheets: readonly Sheet[] = []): Map<string, JobDoor> {
   const out = new Map<string, JobDoor>();
   for (const lock of locks) {
     const named = all.find((g) => g.name.toLowerCase() === lock.panelText.toLowerCase());
     const line = lockLineOf(lock.wiring);
     const gateways = line ? all.filter((g) => { const other = gatewayProductOf(g.wiring)?.line ?? null; return other === null || other === line; }) : all;
-    const near = [...gateways].sort((a, b) => distance(lock.lead, a.lead) - distance(lock.lead, b.lead)).find((g) => Number.isFinite(distance(lock.lead, g.lead)));
+    const far = new Map(gateways.map((g) => [g.id, distance(lock.lead, g.lead, sheets)]));
+    const near = [...gateways].sort((a, b) => (far.get(a.id) === far.get(b.id) ? 0 : far.get(a.id)! - far.get(b.id)!)).find((g) => Number.isFinite(far.get(g.id)!));
     const gateway = named ?? near ?? gateways.find((g) => g.floor === lock.floor);
     if (gateway) out.set(lock.id, gateway);
   }
