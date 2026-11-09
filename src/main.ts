@@ -4586,6 +4586,9 @@ async function moveSheetTable(xIn: number, yIn: number, size?: { widthIn: number
       document: state.document,
       action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn, ...(size ?? {}) },
     });
+    // The drag moved the table's own box; this paint makes the page agree with the job, so Undo
+    // lights up and a later Undo has a paint to put the table back with (drag audit, 2026-11-09).
+    render();
     await persistOpen(size ? "Resized schedule" : "Moved schedule");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move the schedule", "error");
