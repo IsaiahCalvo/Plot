@@ -14,6 +14,7 @@ import { typicalWiring } from "../document/typical-gen-input.ts";
 import type { Typical } from "../document/typicals.ts";
 import type { DrawingHit } from "../document/typical-gen/geometry.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
+import { itemsSvg as scheduleItemsSvg, scheduleRowHitsSvg } from "./set-schedule-sheet-view.ts";
 import { wallFieldSlots } from "../document/wall-fields/layout.ts";
 import type { WallColumn } from "../document/wall-fields/columns.ts";
 import { gearBoxes } from "../document/where-shown.ts";
@@ -41,6 +42,8 @@ function itemSvg(item: DetailItem): string {
     case "generated":
       ensurePaperFontsOnScreen();
       return generatedColumnSvg(item);
+    case "schedule":
+      return scheduleItemsSvg(item.items);
     case "text":
       return `<text class="ds-text${item.bold ? " is-bold" : ""}" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
   }
@@ -178,7 +181,9 @@ function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h:
   const { slots } = wallFieldSlots(columns, box.w, box.h);
   const table = items.flatMap((item) => (item.kind === "generated" ? (item.column.drawing.hits ?? []).filter((hit) => hit.ref === "table:enclosure").map((hit) => ({ hit, k: item.scale })) : []));
   const tableHits = table.map(({ hit, k }) => tableHit(hit, k)).join("");
-  const hits = tableHits + columns.map((c, index) => `<rect class="ds-hit" stroke-width="0" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
+  // The short schedules under the Enclosure Schedule: a hit per row, as on a schedule Sheet.
+  const rowHits = items.some((item) => item.kind === "schedule") ? scheduleRowHitsSvg(document, sheet) : "";
+  const hits = tableHits + rowHits + columns.map((c, index) => `<rect class="ds-hit" stroke-width="0" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
   return `<svg class="detail-sheet wall-field-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}

@@ -2,7 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
 import { rowCount, SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
-import { setScheduleKindOfSheet } from "../document/set-schedules/sheets.ts";
+import { setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
 import { syncIssues, syncLine } from "../document/set-schedules/sync.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
 import { isModelSetKind, TABLE_SPECS, tableData, tableSpec, type TableId } from "../document/tables/index.ts";
@@ -62,7 +62,7 @@ function setKindOf(name: ScheduleName): SetScheduleKind | null {
 }
 
 function sheetsOf(document: PlotDocument, kind: SetScheduleKind): string[] {
-  return allSheets(document).filter((sheet) => setScheduleKindOfSheet(sheet) === kind).map((sheet) => drawingNumber(sheet.id));
+  return setScheduleSheetsOf(allSheets(document), kind).map((sheet) => drawingNumber(sheet.id));
 }
 
 export function scheduleList(document: PlotDocument) {
@@ -216,8 +216,8 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule sheets",
-    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off]  |  plot schedule sheets <job> door --remove --sheet I02 (takes an old table off a Sheet)`,
-    summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
+    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off] [--own-sheet|--share]  |  plot schedule sheets <job> door --remove --sheet I02 (takes an old table off a Sheet)`,
+    summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. Short schedules of one Section share a Sheet, each under the one above (the Cable Schedule, Bill of Materials and Demolition List on one G Sheet): --own-sheet gives this one its own Sheet, --share lets it share again. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the schedule");
@@ -228,6 +228,12 @@ export const SCHEDULE_COMMANDS: Command[] = [
         }
         if (flag(args, "sheet") !== undefined) throw new ArgsError("Each schedule makes its own Sheets in its Section. Leave out --sheet.");
         const kind = printedKindOfName(ref);
+        const own = bool(args, "own-sheet");
+        if (own || bool(args, "share")) {
+          if (own && bool(args, "share")) throw new ArgsError("Give --own-sheet or --share, not both.");
+          if (off) throw new ArgsError("Give --off by itself: a schedule off the set prints on no Sheet.");
+          return [{ type: "setScheduleAlone", kind, alone: own }];
+        }
         return [{ type: "setScheduleInSet", kind, on: !off }];
       }),
   },

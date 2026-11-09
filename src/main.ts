@@ -97,7 +97,7 @@ import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
-import { setScheduleKindOfSheet } from "./document/set-schedules/sheets.ts";
+import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
@@ -3668,7 +3668,7 @@ async function putScheduleOnSheets(): Promise<void> {
   if (!state.document || !kind || !printed) {
     return;
   }
-  const idsOf = (): string[] => allSheets(state.document!).filter((sheet) => setScheduleKindOfSheet(sheet) === printed).map((sheet) => sheet.id);
+  const idsOf = (): string[] => setScheduleSheetsOf(allSheets(state.document!), printed).map((sheet) => sheet.id);
   try {
     const before = idsOf();
     if (before.length === 0) {

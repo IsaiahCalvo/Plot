@@ -47,3 +47,24 @@ Sample School G01, 11 x 17 (Arch D in brackets).
 4. **Columns match one to one** (Floor, Location, Enclosure Name, Description, Enclosure Part Number, Panel Type, Panel Layout Drawing, Notes) and alignment matches (centered codes, left descriptions).
 5. **Header `Floor`** where Schneider prints `Floor C(M)` (his contract and marketing floor); fine for jobs with one floor name.
 6. **Panel Layout Drawing prints `H02`;** Schneider prints `SEC-H03` with the set prefix (see [drawing-list.md](drawing-list.md)).
+
+## 2026-11-09: short schedules share a Sheet
+
+Schneider never stretches a short table, and on a small package he never gives one its own sheet either. He stacks them down one sheet, each at its own size under its own bold title:
+
+| Set | Sheet | Tables, top to bottom | Foot of one table to the next title row |
+|---|---|---|---|
+| Columbia | SEC-I02 (p50) | Enclosure Schedule, ACS Board Schedule, Power Supply, Power Distribution | 14.9, 18.4, 14.1 pt |
+| Columbia | SEC-N01 | Camera Schedule, storage table under it | same band |
+| Galaxy fitout P1 | "ACS Schedules" (p17) | point, board and enclosure tables, a second column once the first is full | 9 to 20 pt |
+| SE-011 | H02 | two tables side by side | n/a |
+
+Plot follows the same rule (`src/document/set-schedules/sheets.ts`, `sharedSchedules`):
+
+- **Which share.** The set schedules of one Section that each fit one page: G's Cable Schedule, Device Count and Bill of Materials and Demolition List; K's intercom, LENS, zone, amplifier, station and clock schedules; N's Camera Schedule and Storage and Bandwidth. A schedule joins the Sheet above while it fits; one that does not fit starts the next Sheet.
+- **G01 leads.** When the job has an Enclosure Schedule, the short G schedules sit under it on G01, as SEC-I02 leads with the Enclosure Schedule. The Sheet is then titled `Schedules` (Galaxy's "ACS Schedules"); alone it stays `Enclosure Schedule`.
+- **Spacing.** 9 pt on 11 x 17 from one table's last rule to the next table's title band (`SHARE_GAP_IN`), which puts the next title about 15 pt under the table above: the middle of Schneider's 14 to 18 pt.
+- **Order.** The Section's own order, never rearranged to pack tighter. A schedule on its own Sheets (two pages or more) ends the Sheet above it, so the set still reads in order.
+- **What keeps its own Sheet.** A schedule of two pages or more; one with no rows; one he gave its own Sheet (Print, then "Give it its own Sheet", or `plot schedule sheets <job> bom --own-sheet`; `--share` undoes it); one whose Sheet holds his notes, Shapes or a typed title; a locked or detached page. A shared Sheet that holds his notes takes no new schedule, so nothing lands on them.
+- **Revisions.** A recorded revision follows each schedule to the Sheet it prints on (`issuesFollowPages` in `model.ts`): a schedule that went out on G04 and now shares G01 puts G01 in that revision, and one split back off a shared Sheet takes the shared Sheet's revisions to its new Sheet.
+- **Not done.** Schneider's second column of tables on a full sheet (Plot's set schedules run the full width); a short schedule on the last page of a long one; the Access Control Board Schedule (H01) and the Patching Schedule (D01) joining a shared Sheet: each is alone in its own Section, so sharing means moving it to another Section's Sheet, which changes the numbers "See H01" and the notes point at.

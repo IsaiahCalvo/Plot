@@ -1,5 +1,6 @@
 import { canvasPt, LINE as LINE_PT, PAGE_DRAWING_SCALE, sheetIn, titleBaselineIn, TYPE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
+import type { ScheduleItem } from "./set-schedules/layout.ts";
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
@@ -38,6 +39,8 @@ export type DetailItem =
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" }
   | { readonly kind: "image"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly image: TypicalImage; readonly typicalId: string }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly dashed: boolean }
+  /** Set schedules that share the Sheet (G's Enclosure Schedule leads the short G schedules), as they print on their own Sheets, in Viewport inches. */
+  | { readonly kind: "schedule"; readonly items: readonly ScheduleItem[] }
   /** A generated drawing: paper = (x, y) + (drawing point - column.box corner) * scale. Vector, never a picture. */
   | { readonly kind: "generated"; readonly x: number; readonly y: number; readonly scale: number; readonly column: GeneratedColumn; readonly typicalId: string };
 

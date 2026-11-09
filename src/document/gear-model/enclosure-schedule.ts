@@ -84,6 +84,11 @@ const PAD = 0.1;
 
 const BODY_PT = ENCLOSURE_SCHEDULE_PT;
 
+/** How far down its Sheet the schedule reaches with this many rows, title and all, in 11x17 inches. */
+export function enclosureScheduleHeightIn11(rows: number): number {
+  return SCHEDULE_TABLE_TOP_IN11 + HEAD + ROW * rows;
+}
+
 /** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
 export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {
   const ink = new Ink();

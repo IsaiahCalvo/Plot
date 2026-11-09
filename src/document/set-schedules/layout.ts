@@ -237,6 +237,12 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
   return { typePt, lineIn, widths, header, pages, top, title: table.title, centered };
 }
 
+/** Items moved down the Sheet by `dy`: a schedule that shares a Sheet sits under the one above it. */
+export function shiftItems(items: readonly ScheduleItem[], dy: number): ScheduleItem[] {
+  if (dy === 0) return [...items];
+  return items.map((item) => (item.kind === "rule" ? { ...item, y1: item.y1 + dy, y2: item.y2 + dy } : { ...item, y: item.y + dy }));
+}
+
 /** One page's items, in Viewport inches: the title, the header row, then the rows. */
 export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, title = layout.title): ScheduleItem[] {
   const items: ScheduleItem[] = [];

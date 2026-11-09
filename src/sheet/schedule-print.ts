@@ -3,9 +3,11 @@ import { slot } from "../shell/paint-slots.ts";
 import { isPatchingSheet, PATCHING_TITLE } from "../document/patching.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
-import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
+import { isScheduleAlone, printColumnsOf, type TableView } from "../document/schedule-placement.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
-import { setScheduleKindOfSheet } from "../document/set-schedules/sheets.ts";
+import { isSetScheduleKind } from "../document/set-schedules/index.ts";
+import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
+import { editHost } from "./edit-spec.ts";
 import { tableSpec, TABLE_SPECS } from "../document/tables/index.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
@@ -34,9 +36,8 @@ export function printedSheetIds(document: PlotDocument, target: string): string[
     const id = customIdOf(target);
     return allSheets(document).filter((sheet) => sheet.customTable?.id === id || sheet.customPage?.table === id).map((sheet) => sheet.id);
   }
-  return allSheets(document)
-    .filter((sheet) => (target === "patching" ? isPatchingSheet(sheet) : setScheduleKindOfSheet(sheet) === target))
-    .map((sheet) => sheet.id);
+  const sheets = allSheets(document);
+  return (target === "patching" ? sheets.filter(isPatchingSheet) : isSetScheduleKind(target) ? setScheduleSheetsOf(sheets, target) : []).map((sheet) => sheet.id);
 }
 
 function listWords(ids: readonly string[]): string {
@@ -75,6 +76,24 @@ function columnsHtml(document: PlotDocument, target: string): string {
       ${view ? `<button type="button" class="sc-menu-item" data-print-reset>Print Plot's columns and order</button>` : ""}`;
 }
 
+/**
+ * Short schedules of one Section share a Sheet (set-schedules/sheets.ts). The one switch: give this
+ * schedule its own Sheet, or let it share again. Shown only when it shares now or he split it off.
+ */
+function shareHtml(document: PlotDocument, target: string, ids: readonly string[]): string {
+  if (!isSetScheduleKind(target)) return "";
+  if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules in one Section print on one Sheet, each under the one above">Share a Sheet with other short schedules</button>`;
+  const sheet = allSheets(document).find((one) => one.id === ids[0]);
+  const shares = sheet ? setScheduleKindsOnSheet(sheet).filter((kind) => kind !== target) : [];
+  // In G the Enclosure Schedule leads the Sheet (wall-fields/sheets.ts).
+  const lead = sheet?.generated?.recipe === "enclosureSchedule" ? ["Enclosure Schedule"] : [];
+  const names = [...lead, ...shares.map((kind) => SET_SCHEDULE_INFO[kind].title)];
+  if (names.length === 0) return "";
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
+  return `<p class="sc-print-where" data-print-shares>Shares ${esc(drawingNumber(sheet!.id))} with the ${esc(list)}.</p>
+      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Sheet</button>`;
+}
+
 export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind): string {
   const target = printTargetOf(kind);
   let body: string;
@@ -110,6 +129,7 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
       ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
       <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
+      ${on ? shareHtml(document, target, ids) : ""}
       ${on && ids.length > 0 ? columnsHtml(document, target) : ""}`;
     // A schedule with no rows prints nothing yet, so its columns and order wait until it does (control sweep 2).
   }
@@ -185,7 +205,10 @@ export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers & { 
       forgetPrintOpen();
       handlers.onPutOnSheets?.();
     } else if (target && button.dataset.printSet) handlers.onPrintSet?.(target, button.dataset.printSet === "on");
-    else if (button.dataset.printUp) send(button.dataset.printUp);
+    else if (target && button.dataset.printAlone) {
+      const alone = button.dataset.printAlone === "on";
+      editHost.peek()?.run({ type: "setScheduleAlone", kind: target, alone }, alone ? `The ${printedTitle(target)} has its own Sheet. Ctrl+Z puts it back.` : `The ${printedTitle(target)} shares a Sheet when it is short enough to fit.`);
+    } else if (button.dataset.printUp) send(button.dataset.printUp);
     else if (target && button.matches("[data-print-reset]")) handlers.onPrintView?.(target, null);
   });
 }

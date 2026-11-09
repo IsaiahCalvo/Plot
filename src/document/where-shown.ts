@@ -13,7 +13,7 @@ import { panelJob } from "./panel-layout/index.ts";
 import { portText } from "./panel-layout/build.ts";
 import { scheduleRowHits } from "./page-sources.ts";
 import { SET_SCHEDULE_INFO } from "./set-schedules/index.ts";
-import { setScheduleKindOfSheet } from "./set-schedules/sheets.ts";
+import { setScheduleKindOfSheet, setScheduleKindsOnSheet } from "./set-schedules/sheets.ts";
 import { isPatchingSheet, patchingRowsOf, patchingSheetIndex, rowsOnPatchingSheet } from "./patching.ts";
 import { devicesOnSchedule, isOpenScheduleKind, scheduleTitle, type OpenScheduleKind } from "./schedule.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
@@ -177,12 +177,15 @@ function detailPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
 }
 
 function schedulePlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
-  const kind = setScheduleKindOfSheet(sheet);
-  // The bill of materials counts a Device by its type; no row is its own.
-  if (!kind || kind === "bom") return [];
-  const rows = kept(ctx.doc, `schedule-rows ${sheet.id}`, () => scheduleRowHits(ctx.doc, sheet)).filter((hit) => hit.deviceIds.includes(ctx.id)).map((hit) => hit.row);
-  if (rows.length === 0) return [];
-  return [{ ...pageOf("schedule", sheet), title: SET_SCHEDULE_INFO[kind].title, words: rowWords(rows), ...(isOpenScheduleKind(kind) ? { table: kind } : {}), deviceIds: [ctx.id] }];
+  const hits = kept(ctx.doc, `schedule-rows ${sheet.id}`, () => scheduleRowHits(ctx.doc, sheet));
+  // Each schedule the Sheet prints: its own, then the short ones that share it.
+  return setScheduleKindsOnSheet(sheet).flatMap((kind): ShownPlace[] => {
+    // The bill of materials counts a Device by its type; no row is its own.
+    if (kind === "bom") return [];
+    const rows = hits.filter((hit) => hit.kind === kind && hit.deviceIds.includes(ctx.id)).map((hit) => hit.row);
+    if (rows.length === 0) return [];
+    return [{ ...pageOf("schedule", sheet), title: SET_SCHEDULE_INFO[kind].title, words: rowWords(rows), ...(isOpenScheduleKind(kind) ? { table: kind } : {}), deviceIds: [ctx.id] }];
+  });
 }
 
 function patchingPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {

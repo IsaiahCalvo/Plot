@@ -1,7 +1,7 @@
 import type { PlotDocument } from "./model.ts";
 import { buildPatchingScheduleOn, isPatchingSheet, patchingLinesOf, PATCHING_KEY_PREFIX, PATCHING_SECTION, PATCHING_TITLE, patchingSheetIndex } from "./patching.ts";
 import { numberSections } from "./recipes/reconcile.ts";
-import { isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleKept, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
+import { isScheduleAlone, isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleAlone, withScheduleKept, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-schedules/index.ts";
 import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
@@ -55,6 +55,18 @@ export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolea
   if (on) kinds.add(kind);
   else kinds.delete(kind);
   return { ...next, sections: withSetScheduleSheets(next, kinds) as PlotDocument["sections"] };
+}
+
+/**
+ * Give a short schedule its own Sheet, or let it share one again with its Section's other short
+ * schedules (set-schedules/sheets.ts). The Sheets lay out again in the same step.
+ */
+export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boolean): PlotDocument {
+  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}.`);
+  if (isScheduleAlone(document, kind) === alone) return document;
+  const next: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
+  const sections = withSetScheduleSheets(next);
+  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
 }
 
 /** Save what a schedule prints (columns, order, sort); null puts Plot's back. Its Sheets lay out again. */
