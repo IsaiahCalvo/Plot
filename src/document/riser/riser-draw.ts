@@ -27,7 +27,7 @@ export type DrawInput = {
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
 export type PlacedBox = { readonly col: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly anchors: BoxAnchors };
-export type PlacedRow = { readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number };
+export type PlacedRow = { readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number; /** The last line of its words (u). */ readonly wordsBottom?: number };
 export type Placed = {
   readonly boxes: Map<string, PlacedBox>;
   readonly rows: PlacedRow[];
@@ -51,12 +51,27 @@ function rowYs(rows: readonly GroupRow[], top: number, bottom: number): number[]
   const used = rows.reduce((sum, row) => sum + row.h, 0);
   const extra = Math.max(0, Math.min((bottom - top - U.rowHead - U.rowFoot - used) / rows.length, U.rowMaxPitch - 20));
   const ys: number[] = [];
-  let y = bottom - U.rowFoot;
+  let y = bottom - U.rowFoot - sink(rows[rows.length - 1]!);
   for (let at = rows.length - 1; at >= 0; at -= 1) {
     ys[at] = y;
     y -= (rows[at - 1]?.h ?? 0) + extra;
   }
   return ys;
+}
+
+/** How far a row's words hang under its branch: the lines after the first. */
+const hang = (row: GroupRow): number => (row.lines.length - 1) * U.linePitch;
+/** Words this long hang past the last row's usual place (a line or two fit over the floor line). */
+const HANG_FREE = 2 * U.linePitch;
+/** Clear room a long label leaves over the floor line: the floor's name and a backbone crossing fit under it. */
+export const LONG_LABEL_FOOT = 18;
+/**
+ * How far the last row rises so its words end over the floor line. A zone loop's words in a narrow column
+ * run a dozen lines ("To Zone 13 Outdoor South, AMP-1-04 Ch 2 (1 Speaker, 7.5 W): SPK-1-261"): Watchung's
+ * second loop at IDF 14 and the MDF ran down through the backbone and the floor line (Nov 9 audit).
+ */
+function sink(row: GroupRow): number {
+  return hang(row) > HANG_FREE ? hang(row) + LONG_LABEL_FOOT - U.rowFoot : 0;
 }
 
 function labelItems(input: DrawInput, row: GroupRow, side: "left" | "right", x: number, y: number): RiserItem[] {
@@ -97,7 +112,7 @@ function feedYs(rows: readonly GroupRow[], feed: number, top: number, bottom: nu
     ys.push(y);
     y += row.h + 6;
   }
-  const over = ys[ys.length - 1]! - (bottom - U.rowFoot);
+  const over = ys[ys.length - 1]! + sink(rows[rows.length - 1]!) - (bottom - U.rowFoot);
   if (over <= 0) return ys;
   return ys[0]! - over >= top + U.rowHead ? ys.map((one) => one - over) : null;
 }
@@ -126,7 +141,7 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
     rows.forEach((row, at) => {
       const y = ys[at]!;
       out.push(...labelItems(input, row, side, side === "left" ? geom.labelRight : geom.labelLeft, y));
-      placed.rows.push({ group: row.group, col: index, side, y });
+      placed.rows.push({ group: row.group, col: index, side, y, wordsBottom: y + 1.1 + hang(row) });
     });
   }
   return out;
