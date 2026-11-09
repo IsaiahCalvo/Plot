@@ -1,0 +1,58 @@
+import type { Device, Stencil } from "./device.ts";
+import { layerColor, LAYER_COLORS, LAYER_VIEW_CONES, type Layer } from "./layers.ts";
+import type { Typical } from "./typicals.ts";
+import { cameraOptics } from "./view-cone-resolve.ts";
+
+/**
+ * The color of each camera's view cone. EDC's System Surveyor surveys, the
+ * source of most camera plans (YMCA Camp Mason, Maria Varisco), color a cone
+ * by its camera model, and give each sensor of a multi-lens camera a color of
+ * its own, so views that overlap tell apart. Plot does the same while the
+ * View cones Layer keeps its own color: the job's first model draws in that
+ * color (a one-model job looks as it always did), each further model takes
+ * the next color, and a multi-head camera's heads take the head colors. Once
+ * he picks a color for the Layer, every cone is that color.
+ */
+
+type ColorDocument = {
+  readonly stencil: Stencil;
+  readonly devices: readonly Device[];
+  readonly typicals?: readonly Typical[];
+  readonly layers?: readonly Layer[];
+};
+
+/** One per camera model, in the order the models sort by name. The first is the Layer's own color. */
+export const CONE_MODEL_COLORS: readonly string[] = [LAYER_COLORS[LAYER_VIEW_CONES]!, "#be185d", "#c2410c", "#6d28d9", "#a16207", "#2f6fde"];
+/** One per head of a multi-lens camera, System Surveyor's order: green, blue, yellow, purple. */
+export const CONE_HEAD_COLORS: readonly string[] = ["#15803d", "#2f6fde", "#b7791f", "#7c3aed"];
+
+const modelOrder = new WeakMap<readonly Device[], { typicals: unknown; order: Map<string, number> }>();
+
+function modelsOf(document: ColorDocument): Map<string, number> {
+  const kept = modelOrder.get(document.devices);
+  if (kept && kept.typicals === document.typicals) return kept.order;
+  const names = new Set<string>();
+  for (const device of document.devices) {
+    if (device.placement.kind !== "placed") continue;
+    const optics = cameraOptics(document as Parameters<typeof cameraOptics>[0], device);
+    if (optics.kind === "lens") names.add(optics.product);
+  }
+  const order = new Map([...names].sort().map((name, index) => [name, index]));
+  modelOrder.set(document.devices, { typicals: document.typicals, order });
+  return order;
+}
+
+/** True while the Layer keeps its own color: cones then color by model and by head. */
+export function coneColorsByModel(document: Pick<ColorDocument, "layers">): boolean {
+  return layerColor(LAYER_VIEW_CONES, document.layers).toLowerCase() === LAYER_COLORS[LAYER_VIEW_CONES]!.toLowerCase();
+}
+
+/** A color for each of a camera's cone polygons (one per head, or one). */
+export function coneColors(document: ColorDocument, device: Device, polygons: number): string[] {
+  const own = layerColor(LAYER_VIEW_CONES, document.layers);
+  if (!coneColorsByModel(document)) return Array.from({ length: polygons }, () => own);
+  if (polygons > 1) return Array.from({ length: polygons }, (_, head) => CONE_HEAD_COLORS[head % CONE_HEAD_COLORS.length]!);
+  const optics = cameraOptics(document as Parameters<typeof cameraOptics>[0], device);
+  const index = optics.kind === "lens" ? (modelsOf(document).get(optics.product) ?? 0) : 0;
+  return [CONE_MODEL_COLORS[index % CONE_MODEL_COLORS.length]!];
+}

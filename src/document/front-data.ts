@@ -315,8 +315,14 @@ function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
   const out: LegendSymbol[] = [];
   for (const row of rows) {
     const twin = out.findIndex((kept) => kept.figure === row.figure && kept.name === row.name);
-    if (twin < 0) out.push(row);
-    else {
+    if (twin < 0) {
+      // Rows of one symbol sit together, under the first of them: "Fixed camera, interior (CD53)" then "(CM42)",
+      // though their Blocks lie apart in the Stencil. A row he moved himself stays where he put it.
+      let last = -1;
+      if (row.order === undefined) out.forEach((kept, index) => { if (kept.figure === row.figure) last = index; });
+      if (last < 0) out.push(row);
+      else out.splice(last + 1, 0, row);
+    } else {
       const byStatus = addStatus(out[twin]!.byStatus, row.byStatus);
       out[twin] = { ...out[twin]!, placed: out[twin]!.placed + row.placed, ...(byStatus ? { byStatus } : {}) };
     }

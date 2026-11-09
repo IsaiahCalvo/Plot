@@ -71,6 +71,8 @@ describe("each camera draws its kind, inside or out", () => {
     expect(line.style).toBe("line");
     expect(line.rows).toHaveLength(8);
     expect([...new Set(line.rows.map((row) => row.figure))].sort()).toEqual(["camera", "camera-ext", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
+    // Rows of one symbol sit together.
+    expect(line.rows.map((row) => row.figure)).toEqual(["camera", "camera", "camera-ext", "camera360", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
     const domes = line.rows.filter((row) => row.figure === "camera");
     expect(domes.map((row) => row.name).sort()).toEqual(["Fixed camera, interior (CD43)", "Fixed camera, interior (CM42)"]);
     expect(domes.map((row) => row.placed)).toEqual([1, 1]);

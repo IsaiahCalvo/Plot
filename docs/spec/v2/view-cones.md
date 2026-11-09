@@ -127,3 +127,5 @@ What Plot took: i-PRO's density formula (checked to the millimeter) and its "pic
 - **Target height.** Measure floor reach to a face height, not the floor.
 - **Bands** (above), a Reach column on the Camera Schedule, and a count by model.
 - **Phone card.** The phone's Device card does not show the View fields yet.
+
+Added 2026-11-09 (look pass 2, item 5). **Cone colors.** EDC's System Surveyor surveys (YMCA Camp Mason `layout.pdf`, Maria Varisco `cameras-233-243-woodside-18-heller.pdf`) color a cone by its camera model and give each sensor of a multi-lens camera its own color (green, blue, yellow, purple), so overlapping views tell apart. Plot does the same while the View cones Layer keeps its own color (`view-cone-colors.ts`): the job's first model, by name, draws in the Layer's color, each further model takes the next of six, and a multi-head camera's heads take the four head colors. Once he picks a color for the Layer, every cone is that color. Cones stop at the Viewport frame on the desk and in the Issue.
