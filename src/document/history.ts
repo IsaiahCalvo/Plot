@@ -402,6 +402,7 @@ const LABELS: Record<string, string | null> = {
   applyPatchingExcel: "Import Patching rows",
   editScheduleField: "Edit a schedule cell",
   setDevicesBlock: "Change Block",
+  setDevicesField: "Edit a field on Devices",
   editPatchingField: "Edit a Patching cell",
 
   // Typicals and Cable Types.
@@ -605,6 +606,12 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const closet = action.closetId ? (before.closets ?? []).find((item) => item.id === action.closetId)?.name : null;
     if (names.length !== 1 || (action.closetId && !closet)) return label;
     return closet ? `Send ${names[0]} to ${closet}` : `Send ${names[0]} back to its floor's closet`;
+  }
+  if (action.type === "setDevicesField") {
+    const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
+    const who = names.length === 1 ? names[0]! : `${names.length} Devices`;
+    const what = action.field === "zone" ? "Zone" : action.field === "tap" ? "Tap" : action.field;
+    return action.value.trim() ? `Set ${what} on ${who}` : `Clear ${what} on ${who}`;
   }
   if (action.type === "setDevicesBlock") {
     return `Change ${action.deviceIds.length} ${action.deviceIds.length === 1 ? "Device" : "Devices"} to ${action.value}`;

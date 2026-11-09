@@ -16,6 +16,8 @@ import type { Sheet } from "../document/sheet.ts";
 import { pickedRiserGroups } from "../document/riser/riser-sheets.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
+import { isAmplifier, isPagingSpeaker, speakerTap, tapWords } from "../document/systems/paging-zones.ts";
+import { tapProblem } from "../document/systems/tap-text.ts";
 import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { saveState, selection } from "./contracts.ts";
@@ -356,6 +358,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
       : stat(STATUS_WORDS[statusOf(device)]))}
     ${exitSupplyRow(document, device)}
     ${lockModelRow(document, device)}
+    ${pagingRows(document, [device])}
     ${row("Description", area({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }), "data-tall")}
     ${place}`;
   const pinPos = here && placed ? devicePinPos(document, device) : null;
@@ -416,6 +419,35 @@ function exitSupplyRow(document: PlotDocument, device: Device): string {
     { value: "Off", label: "Main lock supply", on: off },
   ], "Exit device power supply"))}
     <p class="pp-note">Pick the main lock supply when it has room for this exit device.</p>`;
+}
+
+/**
+ * Zone and Tap for the speakers picked, one or many (Hazlet week-two walk, P2):
+ * the main paging edit lived only in the Speaker Schedule, ten cells for ten
+ * speakers. What he types goes to every speaker picked, one undo step. An
+ * amplifier shows the zones it feeds. Mixed values show blank.
+ */
+function pagingRows(document: PlotDocument, devices: readonly Device[]): string {
+  if (devices.length === 0) return "";
+  const speakers = devices.every((device) => isPagingSpeaker(document, device));
+  const amp = !speakers && devices.length === 1 && isAmplifier(document, devices[0]!);
+  if (!speakers && !amp) return "";
+  const who = `data-device-ids="${esc(devices.map((device) => device.id).join(","))}"`;
+  const same = (key: "zone" | "tap"): string | null => {
+    const values = new Set(devices.map((device) => deviceField(device, key)));
+    return values.size === 1 ? [...values][0]! : null;
+  };
+  const zone = same("zone");
+  const names = [...new Set(document.devices.filter((device) => isPagingSpeaker(document, device)).map((device) => deviceField(device, "zone")).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const list = `<datalist id="pp-zone-names">${names.map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>`;
+  if (amp) {
+    return row("Zones", input({ edit: "devices-zone", value: zone ?? "", label: "Zones", placeholder: "The zones it feeds: 1, 2", data: who }));
+  }
+  const tap = same("tap");
+  const typed = new Set(devices.map((device) => tapWords(speakerTap(document, { ...device, fields: { ...device.fields, tap: "" } }).watts)));
+  const follows = typed.size === 1 && [...typed][0] !== "0" ? `${[...typed][0]} W, as the Typical` : "As the Typical";
+  return `${row("Zone", input({ edit: "devices-zone", value: zone ?? "", label: "Zone", placeholder: zone === null ? "Mixed" : "Type the zone", data: `${who} list="pp-zone-names"` }) + list)}
+    ${row("Tap", input({ edit: "devices-tap", value: tap ?? "", label: "Tap", placeholder: tap === null ? "Mixed" : follows, unit: "W", kind: "name", data: who }))}`;
 }
 
 /**
@@ -591,6 +623,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     other && !oneKind ? row("Other", stat(String(other))) : "",
     layerRow,
     sameKindEarly ? manyBlockRows(document, sameKindEarly) : "",
+    other === 0 && shapeIds.length === 0 && devices >= 2 ? pagingRows(document, items.flatMap((item) => document.devices.find((device) => device.id === item.id) ?? [])) : "",
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const kindWord = devices ? "Devices" : shapeIds.length ? "Shapes" : "items";
@@ -1118,6 +1151,18 @@ function actionFor(field: PanelField): Edit | string | null {
       return { action: { type: "editScheduleField", deviceId, field: "oldTag", value: field.value.trim() }, done: field.value.trim() ? "Old tag saved" : "Old tag cleared" };
     case "device-lock-model":
       return { action: { type: "editScheduleField", deviceId, field: "lockModel", value: field.value.trim() }, done: field.value.trim() ? "This door's lock saved" : "The lock follows its Typical" };
+    case "devices-zone":
+    case "devices-tap": {
+      const deviceIds = (field.dataset.deviceIds ?? "").split(",").filter(Boolean);
+      if (deviceIds.length === 0) return null;
+      const key = edit === "devices-zone" ? "zone" : "tap";
+      const value = field.value.trim();
+      const problem = key === "tap" ? tapProblem(value) : null;
+      if (problem) return problem;
+      const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} speakers`;
+      const done = key === "zone" ? (value ? `Zone ${value} set${who}` : `Zone cleared${who}`) : value ? `Tap set${who}` : `Tap follows the Typical${who}`;
+      return { action: { type: "setDevicesField", deviceIds, field: key, value }, done };
+    }
     case "device-location":
       return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":
