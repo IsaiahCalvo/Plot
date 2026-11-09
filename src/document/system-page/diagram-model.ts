@@ -120,7 +120,8 @@ const SERVER = /\b(svr|server|nvr|recorder|workstation)\b/i;
 
 /** The cloud service a maker's products report to. Only the ones we can name for sure. */
 const CLOUDS: readonly (readonly [RegExp, string])[] = [
-  [/\bverkada\b/i, "Verkada Command"],
+  // Verkada's door controllers are named by model alone on most jobs.
+  [/\bverkada\b|\bAC(12|41|42|62)\b/i, "Verkada Command"],
   [/\bmeraki\b/i, "Meraki Dashboard"],
   [/\brhombus\b/i, "Rhombus Console"],
   [/\bbrivo\b/i, "Brivo Access"],
@@ -417,7 +418,11 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const name = `${count === 1 ? group.names[0] : group.names[1]}${first.existing ? " (Existing)" : ""}`;
     const key = deviceSymbol(host, first.device, first.block!);
     // The lock at the far end of a radio link draws as a lock, whatever its reader's symbol.
-    const figure: SymbolKey = first.id === "wirelessLock" ? "wirelessLock" : key;
+    const keys = new Set(group.facts.map((fact) => deviceSymbol(host, fact.device, fact.block!)));
+    const parts = parseSymbolKey(key);
+    // One camera symbol for a group of several camera shapes, and the plain "PA" box for a head end whose Block tag is too long for it.
+    const plain: SymbolKey | null = keys.size > 1 && /^camera/.test(parts.id) ? ("camera" as SymbolKey) : parts.id === "equipment" && first.system === "paging" && first.isHead && parts.model.length > 3 ? ("equipment@PA" as SymbolKey) : null;
+    const figure: SymbolKey = first.id === "wirelessLock" ? "wirelessLock" : plain ?? key;
     return {
       key: group.key,
       name,
@@ -507,9 +512,11 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);
   const saidByOthers = switches.some((item) => item.byOthers) || closetPlanOf(host).closets.some((closet) => closet.contents.some((item) => /^\s*SW\b.*by others/i.test(item)));
   const byOthers = !ownSwitch && saidByOthers;
+  // Schneider names what carries the network: the count of closet switches the job knows (a head end or a solar kit filed as a switch is not one).
+  const named = switches.filter((item) => /^SW\b/i.test(item.name)).length;
   return {
     title: titleOf(systems),
-    lanLabel: `Local Area Network (LAN)${byOthers ? " (By Others)" : ""}`,
+    lanLabel: `Local Area Network (LAN)${named > 1 ? `, ${named} Switches` : ""}${byOthers ? " (By Others)" : ""}`,
     byOthers,
     cloud: [...clouds],
     above: made("above"),
