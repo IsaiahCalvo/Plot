@@ -1386,7 +1386,10 @@ export function bindShapeEditing(input: {
    * endpoint there sent the whole shape with it.
    */
   const pointFor = (kind: string, event: PointerEvent): ScalePoint =>
-    kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" ? pointFrom(event) : snapped(event);
+    // A pick box's corner is not a new point either: Survey's group resize reads the pointer as it is
+    // (useSVGInteraction "group-resize"). With the drawing's 16 px snap the corner leapt 12 px and then
+    // stood still for 20 (drag trace, 2026-11-09). A lone box's handle has its own 6 px edge snap (resizeTarget).
+    kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" || kind === "groupScale" || kind === "resize" ? pointFrom(event) : snapped(event);
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
 

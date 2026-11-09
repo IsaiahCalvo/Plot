@@ -367,12 +367,24 @@ export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string
   const gapY = Math.abs(at.dyIn) - th / 2 - h / 2;
   let spot = { dxIn: at.dxIn, dyIn: at.dyIn };
   if (Math.max(gapX, gapY) < TAG_SNAP_LINES * th) {
-    // Back against the side it is nearest, centered on that side's span as it was.
-    const sx = at.dxIn >= 0 ? 1 : -1;
-    const sy = at.dyIn >= 0 ? 1 : -1;
-    spot = gapX >= gapY
-      ? { dxIn: sx * (w / 2 + tw / 2 + BUBBLE_GAP_IN), dyIn: at.dyIn }
-      : { dxIn: at.dxIn, dyIn: sy * (h / 2 + th / 2 + BUBBLE_GAP_IN) };
+    // Back against its symbol along the line from the symbol's middle, as a
+    // bubble is: the tag slides in (or out) until one side touches at the
+    // usual gap. Picking the nearer side and squaring onto it made the tag
+    // leap as the pointer crossed a corner's diagonal: 34 px back, then 44
+    // forward, in three frames of one drag (drag trace, 2026-11-09). Along
+    // the ray both sides agree on the diagonal, so it never leaps there.
+    const kx = w / 2 + tw / 2 + BUBBLE_GAP_IN;
+    const ky = h / 2 + th / 2 + BUBBLE_GAP_IN;
+    const ax = Math.abs(at.dxIn);
+    const ay = Math.abs(at.dyIn);
+    if (ax < 1e-6 && ay < 1e-6) {
+      // Let go right on the symbol: under it, where a name tag first sits.
+      spot = { dxIn: 0, dyIn: ky };
+    } else {
+      // The tag touches when it is kx away sideways or ky away up or down, whichever the ray meets first from outside.
+      const s = Math.min(ax > 1e-6 ? kx / ax : Infinity, ay > 1e-6 ? ky / ay : Infinity);
+      spot = { dxIn: at.dxIn * s, dyIn: at.dyIn * s };
+    }
     spot = { dxIn: round3(spot.dxIn), dyIn: round3(spot.dyIn) };
   }
   const placed = pinnedTag({ device: { ...device, tagAt: spot }, cx: 0, cy: 0, sizePt: tagSizePt(document.tagSizePt), w: tw, h: th });
