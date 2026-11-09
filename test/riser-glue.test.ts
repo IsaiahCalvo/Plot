@@ -74,7 +74,7 @@ describe("hand lines glue to boxes on a riser (Visio connectors)", { timeout: 60
     const doc = sample();
     const mdf = closetBox(doc, "closet-mdf");
     const start = { xIn: mdf.x + mdf.w / 2, yIn: mdf.y + mdf.h / 2 };
-    const drawn = act(doc, { type: "drawLine", sheetId: "C1", a: start, b: { xIn: start.xIn, yIn: start.yIn - 1.5 } });
+    const drawn = act(doc, { type: "drawLine", sheetId: "C1", a: start, b: { xIn: 0.4, yIn: 0.4 } });
     const line = newest(doc, drawn, "C1");
     expect((line.geom as LineGeom).aGlue?.shapeId).toBe("riser/closet-mdf");
     const reordered = act(drawn, { type: "moveRiserCloset", closetId: "closet-mdf", toIndex: 1 } as PlotAction);

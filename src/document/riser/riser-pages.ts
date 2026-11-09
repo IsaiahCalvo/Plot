@@ -77,6 +77,27 @@ export function evenFloorSplit(n: number, sheets: number): number[] {
   return Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
 }
 
+/** `n` floors in `k` Sheets that `fits`, the sizes as near to even as can be; null when no cut fits (or the search is too wide). */
+function unevenFloorSplit(n: number, k: number, fits: (sizes: readonly number[]) => boolean): number[] | null {
+  if (k < 2 || k >= n || n > 16) return null;
+  let best: number[] | null = null;
+  let bestSpread = Infinity;
+  const walk = (sizes: number[], left: number): void => {
+    if (sizes.length === k - 1) {
+      const all = [...sizes, left];
+      const spread = all.reduce((sum, size) => sum + (size - n / k) ** 2, 0);
+      if (spread < bestSpread && fits(all)) {
+        best = all;
+        bestSpread = spread;
+      }
+      return;
+    }
+    for (let size = 1; size <= left - (k - sizes.length - 1); size += 1) walk([...sizes, size], left - size);
+  };
+  walk([], n);
+  return best;
+}
+
 /**
  * Floors per riser Sheet, bottom up. All floors on one Sheet when there are
  * no more than `max` and their bands fit the height; past that, the fewest
@@ -97,6 +118,10 @@ export function riserFloorSplit(heights: readonly number[], budget: number, max 
   for (let k = Math.ceil(n / Math.max(1, max)); k <= n; k += 1) {
     const sizes = evenFloorSplit(n, k);
     if (fits(sizes)) return sizes;
+    // One tall floor (Cape May PD's closet fills a Sheet) must not give every floor above it a Sheet of its
+    // own: the same count of Sheets cut unevenly, the cut nearest to even.
+    const uneven = unevenFloorSplit(n, k, fits);
+    if (uneven) return uneven;
   }
   return evenFloorSplit(n, n);
 }
@@ -197,16 +222,21 @@ function fillPlan(model: RiserModel, building: string, units: Units, plain: Buil
   const fits = (layout: BuildingLayout, zoom: number): boolean => layout.bands.reduce((sum, band) => sum + band.h, 0) <= H / zoom - FOOT_U - BELOW_NOTE_U;
   if (!fits(plain, 1)) return { zoom: 1, parts: [undefined] };
   const keep = Math.min(1, plain.f);
-  for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
-    const z = Math.round(zoom * 100) / 100;
+  const steps: number[] = [];
+  for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) steps.push(Math.round(zoom * 100) / 100);
+  // Abreast and bigger: the columns as wide as they were, or tighter (never under half of C01's) while every
+  // group's words still take the lines they took. Two closets with a few short labels grow to fill the Sheet;
+  // Davion's door labels would wrap a word a line, so its closets go in rows below.
+  const abreast = steps.find((z) => {
     const layout = buildingLayout(model, building, W / z);
-    // Abreast and bigger: the columns as wide as they were, or tighter (never under half of C01's) while every
-    // group's words still take the lines they took. Two closets with a few short labels grow to fill the Sheet;
-    // Davion's door labels would wrap a word a line, so its closets go in rows below.
     const roomy = layout.f >= keep - 1e-6 || (layout.f >= COLUMN_F_MIN - 1e-6 && wordLines(layout) <= wordLines(plain) && layout.columns.every((col, i) => col.boxW * z >= plain.columns[i]!.boxW - 0.5) && rightRoom(layout));
-    if (roomy && fits(layout, z)) return { zoom: z, parts: [undefined] };
-    // Two closets abreast stay as SE-011 C01 draws its own two, at his sizes.
-    if (plain.columns.length < 3) continue;
+    return roomy && fits(layout, z);
+  }) ?? 1;
+  // Two closets abreast stay as SE-011 C01 draws its own two, unless long labels hold them near his sizes
+  // while most of the Sheet stands empty (the Sample School): then they too go one over the other.
+  const rowsFrom = plain.columns.length >= 3 ? abreast : plain.columns.length === 2 && abreast < PAIR_ABREAST_MIN ? Math.max(abreast, PAIR_ROWS_MIN - 0.01) : Infinity;
+  for (const z of steps) {
+    if (z <= rowsFrom + 1e-6) break;
     // Rows, every one on this Sheet.
     const rowPer = perAt(W / z - ROW_TRUNK_U, Math.max(COLUMN_F_MIN, Math.min(keep, ROW_F)));
     if (rowPer >= plain.columns.length) continue;
@@ -214,7 +244,7 @@ function fillPlan(model: RiserModel, building: string, units: Units, plain: Buil
     const rows = stripPages(parts.map((part) => buildingLayout(model, building, W / z - ROW_TRUNK_U, part)), H / z);
     if (rows?.length === 1) return { zoom: z, parts };
   }
-  return { zoom: 1, parts: [undefined] };
+  return { zoom: abreast, parts: [undefined] };
 }
 
 /** Room over each floor line of a row for the backbones between rows (u). */
@@ -222,8 +252,26 @@ export const ROW_LANE_U = 14;
 /** Room at the Sheet's right edge for the trunk that ties the rows' backbones (u). */
 export const ROW_TRUNK_U = 26;
 
+/** Two closets abreast that cannot grow this much go in rows, when rows draw them at PAIR_ROWS_MIN or more. */
+const PAIR_ABREAST_MIN = 1.3;
+const PAIR_ROWS_MIN = 1.6;
+
 /** Closets put in rows to draw them bigger keep columns at least this wide (of C01's). */
 const ROW_F = 0.6;
+
+/** The biggest zoom at which one Sheet's floors still fit it with their columns as wide as at zoom 1; null when none over 1 does. */
+function pageZoom(model: RiserModel, building: string, units: Units, plain: BuildingLayout, bands: readonly Band[]): { zoom: number; layout: BuildingLayout; bands: Band[] } | null {
+  const floors = new Set(bands.map((band) => band.floor));
+  for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
+    const z = Math.round(zoom * 100) / 100;
+    const layout = buildingLayout(model, building, units.w / units.k / z);
+    if (layout.f < Math.min(1, plain.f) - 1e-6) continue;
+    const mine = layout.bands.filter((band) => floors.has(band.floor));
+    if (mine.length !== bands.length) continue;
+    if (mine.reduce((sum, band) => sum + band.h, 0) <= units.h / units.k / z - FOOT_U - BELOW_NOTE_U) return { zoom: z, layout, bands: mine };
+  }
+  return null;
+}
 
 export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const base = riserKindTitle(model);
@@ -244,7 +292,16 @@ export function riserPages(model: RiserModel, units: Units): RiserPage[] {
       const layout = part || zoom !== 1 ? buildingLayout(model, building.name, widthUnits, part) : plain;
       // A Sheet with floors below it keeps room under its last floor line for "To 3rd Floor (See C01 ...)".
       const packed = packBottomUp(layout.bands, budget - BELOW_NOTE_U);
-      packed.forEach((bands, index) => made.push({ kind: "building", building: building.name, bands: shareHeight(bands, budget - (index > 0 ? BELOW_NOTE_U : 0)), columns: layout.columns, columnOf: layout.columnOf, zoom }));
+      packed.forEach((bands, index) => {
+        // A building on several Sheets: a Sheet whose floors leave it mostly bare (Cape May PD's upper floors,
+        // two groups each, over a closet that fills C01) draws its own floors bigger, columns as wide as before.
+        const own = !part && zoom === 1 && packed.length > 1 ? pageZoom(model, building.name, units, plain, bands) : null;
+        if (own) {
+          made.push({ kind: "building", building: building.name, bands: shareHeight(own.bands, units.h / units.k / own.zoom - FOOT_U - (index > 0 ? BELOW_NOTE_U : 0)), columns: own.layout.columns, columnOf: own.layout.columnOf, zoom: own.zoom });
+          return;
+        }
+        made.push({ kind: "building", building: building.name, bands: shareHeight(bands, budget - (index > 0 ? BELOW_NOTE_U : 0)), columns: layout.columns, columnOf: layout.columnOf, zoom });
+      });
     }
     made.forEach((page, index) => {
       const where = campus ? `, ${buildingName(building.name)}` : "";
