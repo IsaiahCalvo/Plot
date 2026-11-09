@@ -1,4 +1,5 @@
-import { closetsOf } from "../links/types.ts";
+import { closetsOf, PATCH_SLOT } from "../links/types.ts";
+import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
 import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
@@ -25,7 +26,7 @@ import {
   type SetScheduleHost,
   type SetTable,
 } from "./table.ts";
-import { findCableType, isExistingCable } from "../cable-types.ts";
+import { findCableType, isExistingCable, type CableType } from "../cable-types.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
@@ -386,18 +387,31 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */
+/**
+ * A Device landed on a switch with no cable typed (a panel's own network drop, a Typical's default)
+ * still pulls the data cable its bubble shows. Its row stayed on the Cable Schedule until it was
+ * landed, then left, and the Issue box said to re-label a cable that was only patched (Nov 9 walk).
+ */
+function impliedDataType(host: SetScheduleHost, device: Device, run: LinkRun): CableType | undefined {
+  if (run.slot !== PATCH_SLOT) return undefined;
+  const spec = bubbleCable(host, device);
+  if (spec.kind !== "list") return undefined;
+  return spec.items.map((item) => findCableType(host.cableTypes, item.cableTypeId)).find((type) => type && isDataCode(type.code));
+}
+
 function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: string): CableRun[] | null {
   const runs = linkRunsOf(host, device.id);
   if (runs.length === 0) return null;
   const resolve = host as unknown as ResolveHost;
   const typical = deviceTypical(resolve, device);
   return runs.flatMap((run) => {
-    const type = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) : undefined;
+    const type = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) : impliedDataType(host, device, run);
     if (!type) return [];
     const parts = cableParts(type, host.cableTypes);
     const wiring = wiringCablesOf(resolve, run, typical) ?? [];
     const landed = run.b.kind !== "open";
-    const whole = linkTag(resolve, run);
+    // A landing with no cable of its own keeps the tag its row had before it was landed: the Device's own.
+    const whole = run.cableTypeId ? linkTag(resolve, run) : linkTag(resolve, run) || device.name;
     const where = whereOf(host, device, run);
     return parts.map((code): CableRun => {
       const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase());

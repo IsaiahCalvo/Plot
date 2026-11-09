@@ -3,6 +3,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
+import { doriAlphas } from "../document/view-cone.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
 import { handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
@@ -46,11 +47,14 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
     if (!cone) continue;
     const d = cone.polygons.map((ring) => ringPath(ring, px)).join("");
     const chosen = picked.has(device.id) && picked.size === 1;
-    fans.push(`<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}" d="${d}" />`);
+    // With the DORI bands on, every zone reads at its purpose's own tone (view-cone.ts DORI_TONE), the Legend's key.
+    const tones = cone.bands && cone.purpose ? doriAlphas(cone.purpose, cone.bands.map((band) => band.purpose)) : null;
+    const own = tones && !chosen ? ` style="fill-opacity:${tones.cone}"` : "";
+    fans.push(`<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}"${own} d="${d}" />`);
     // DORI bands (IEC 62676-4), farthest first so each nearer, stricter band lies on top and reads a step darker.
-    for (const band of [...(cone.bands ?? [])].reverse()) {
-      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
-    }
+    [...(cone.bands ?? [])].reverse().forEach((band, index) => {
+      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
+    });
     const free = !isLayerLocked(sheet.layerStates, LAYER_VIEW_CONES) && !isLayerLocked(sheet.layerStates, device.layerId);
     if (chosen && free) {
       const zoom = input.zoom ?? 1;

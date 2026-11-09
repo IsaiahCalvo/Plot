@@ -16,6 +16,8 @@ export type ViewCone = {
   readonly tip: ConePoint;
   /** The DORI bands inside the cone, nearest the camera first; only when asked for (viewCone `bands`). */
   readonly bands?: readonly DoriBand[];
+  /** The purpose the cone itself is drawn for; with `bands` only. */
+  readonly purpose?: ViewPurpose;
 };
 
 /**
@@ -124,7 +126,7 @@ export function viewCone(input: {
         .filter(({ m }) => m > 0 && m < reachM)
         .sort((a, b) => a.m - b.m)
         .map(({ item, m }) => ({ purpose: item.id, label: item.label, reachM: m, polygons: shape(m * IN_PER_M * scale) }));
-  return { reachM, angleDeg: fisheye ? 360 : angleDeg, headingDeg, polygons: shape(r), tip, ...(input.bands ? { bands } : {}) };
+  return { reachM, angleDeg: fisheye ? 360 : angleDeg, headingDeg, polygons: shape(r), tip, ...(input.bands ? { bands, purpose: own.id } : {}) };
 }
 
 /** A hit closer than this to the camera (paper inches) is the wall it hangs on, not one it looks through. */
