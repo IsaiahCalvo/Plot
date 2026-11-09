@@ -116,6 +116,8 @@ const ALL = [
   "makeWipeout", "drawWipeout", "drawPicture",
   // A Drawing Scale typed for a Sheet with no floor plan (Camden gap 12): plot sheet scale --scale.
   "setDrawingScale",
+  // A model swapped on a pick or across the job in one step (the panel's Block and Whole job fields). plot act only.
+  "setDevicesBlock",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

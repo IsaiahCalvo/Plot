@@ -781,6 +781,8 @@ export type PlotAction =
       readonly rooms?: AutoRooms;
     }
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
+  /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
+  | { readonly type: "setDevicesBlock"; readonly deviceIds: readonly string[]; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
   /** Put a set schedule (access, camera, cable, AV, BOM) on its own Sheets; they keep in step after that. */
   | { readonly type: "putScheduleOnSheets"; readonly kind: SetScheduleKind }
@@ -3433,6 +3435,23 @@ function applyActionCore(input: {
           value: action.value,
         }),
       );
+      return withDevices(document, devices, input.now);
+    }
+    case "setDevicesBlock": {
+      if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Devices to change");
+      const swapped = wrapDeviceError(() =>
+        action.deviceIds.reduce<Device[]>(
+          (list, deviceId) => editScheduleFieldOn({ document: { ...document, devices: list }, deviceId, field: "type", value: action.value }),
+          [...document.devices],
+        ),
+      );
+      // A Typical set by hand was chosen for the old model. Where the new Block brings its own, the Device follows it.
+      const ids = new Set(action.deviceIds);
+      const devices = swapped.map((device) => {
+        if (!ids.has(device.id) || device.typical?.override !== true) return device;
+        const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+        return block?.defaultTypicalId ? { ...device, typical: null, cable: device.cable?.override ? device.cable : null } : device;
+      });
       return withDevices(document, devices, input.now);
     }
     case "drawDimension":

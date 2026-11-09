@@ -284,6 +284,36 @@ function spill(html: string, order: number): string {
 }
 
 /**
+ * "Whole job": swap every Device of the picked Block for another model in one
+ * step (week-two walk, 2026-11-09: a camera model swapped across the job took
+ * one pick per Device). Shown when the job holds more of that Block than the pick.
+ */
+function jobSwapRow(document: PlotDocument, picked: readonly { blockId: string }[]): string {
+  const blockIds = new Set(picked.map((device) => device.blockId));
+  if (blockIds.size !== 1 || !canEdit()) return "";
+  const block = document.stencil.blocks.find((item) => item.id === picked[0]!.blockId);
+  if (!block?.categoryId || !TYPED_CATEGORIES.has(block.categoryId)) return "";
+  const all = document.devices.filter((device) => device.blockId === block.id).length;
+  if (all <= picked.length) return "";
+  const siblings = document.stencil.blocks.filter((item) => item.categoryId === block.categoryId && item.id !== block.id);
+  const options = [{ value: "", label: `Swap all ${all} for…`, on: true }, ...siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: false }))];
+  return row("Whole job", selectBox(`data-pp-block-job="${esc(block.id)}" title="Every ${esc(blockLabel(document, block))} on every Sheet changes to the model you choose"`, options, `Swap all ${all} ${blockLabel(document, block)} in the job`));
+}
+
+/** Several Devices of one typed Category (cameras, doors): one Block field for the pick. */
+function manyBlockRows(document: PlotDocument, devices: readonly Device[]): string {
+  const first = document.stencil.blocks.find((item) => item.id === devices[0]?.blockId);
+  if (!first?.categoryId || !TYPED_CATEGORIES.has(first.categoryId) || !canEdit()) return "";
+  const siblings = document.stencil.blocks.filter((item) => item.categoryId === first.categoryId);
+  const mixed = new Set(devices.map((device) => device.blockId)).size > 1;
+  const options = [
+    ...(mixed ? [{ value: "", label: "Mixed", on: true }] : []),
+    ...siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: !mixed && item.id === first.id })),
+  ];
+  return row("Block", selectBox(`data-pp-block-many="${esc(devices.map((device) => device.id).join(","))}"`, options, "Block")) + jobSwapRow(document, devices);
+}
+
+/**
  * One Device, everyday fields first (right-rail redesign, 2026-10-07): what
  * it is, where it is, its Typical and cable, then the kind's own settings
  * (a camera's View, a door's Panel). Exact position, where it shows, its
@@ -318,6 +348,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   const deviceRows = `
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
     ${row("Block", blockValue)}
+    ${jobSwapRow(document, [device])}
     ${row("Old tag", input({ edit: "device-old-tag", value: deviceField(device, "oldTag"), label: "Old tag", placeholder: "Its tag on the old drawings", data: who }))}
     ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
     ${row("Status", canEdit()
@@ -553,11 +584,13 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   // The count shows once (UI audit 26): a pick of one kind says "3 Devices" in the head;
   // a mixed pick gives the total there and the kinds in rows.
   const oneKind = [devices, shapeIds.length, other].filter(Boolean).length === 1;
+  const sameKindEarly = other === 0 && shapeIds.length === 0 ? oneKindPick(document, items.map((item) => item.id)) : null;
   const rows = [
     devices && !oneKind ? row("Devices", stat(String(devices))) : "",
     shapeIds.length && !oneKind ? row("Shapes", stat(String(shapeIds.length))) : "",
     other && !oneKind ? row("Other", stat(String(other))) : "",
     layerRow,
+    sameKindEarly ? manyBlockRows(document, sameKindEarly) : "",
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const kindWord = devices ? "Devices" : shapeIds.length ? "Shapes" : "items";
@@ -578,7 +611,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const riserGroups = movable < 2 ? pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)).length : 0;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : riserGroups >= 2 ? section("modify", "Modify", alignRowsHtml(riserGroups, "data-riser-align")) : "";
   // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
-  const sameKind = other === 0 && shapeIds.length === 0 ? oneKindPick(document, items.map((item) => item.id)) : null;
+  const sameKind = sameKindEarly;
   const links = sameKind ? deviceLinksSection(document, sameKind) : "";
   return `${section("selection", "Selection", rows, count)}${links}${align}${style}${deleteRow()}`;
 }
@@ -994,6 +1027,14 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "setDeviceStatus", deviceIds: [field.dataset.deviceId], status }, status === "relocate" ? "Marked to relocate. Drag it to the new spot; the old spot stays dashed." : `Marked ${STATUS_WORDS[status]}`);
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
+  } else if (field.dataset.ppBlockMany !== undefined && field.value) {
+    const deviceIds = field.dataset.ppBlockMany.split(",").filter(Boolean);
+    send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Block changed on ${deviceIds.length} Devices`);
+  } else if (field.dataset.ppBlockJob !== undefined && field.value && panelPinHost) {
+    const deviceIds = panelPinHost.document.devices.filter((device) => device.blockId === field.dataset.ppBlockJob).map((device) => device.id);
+    const target = panelPinHost.document.stencil.blocks.find((block) => block.name === field.value);
+    const byHand = !target?.defaultTypicalId && panelPinHost.document.devices.some((device) => device.blockId === field.dataset.ppBlockJob && device.typical?.override === true);
+    if (deviceIds.length > 0) send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Swapped ${deviceIds.length} Devices for ${field.value} on every Sheet${byHand ? ". They keep the Typical set by hand; check it suits the new model" : ""}`);
   } else if (field.dataset.pathwayKindSelect !== undefined) {
     const edit = pathwaySelectAction(field);
     if (edit) send(edit.action, edit.done);
