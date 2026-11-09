@@ -200,6 +200,8 @@ import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { lineToneOfPlaceInput } from "./sheet/underlay-measure.ts";
+import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
@@ -3128,11 +3130,18 @@ async function placeUnderlay(file: File): Promise<void> {
       render();
       return;
     }
+    // The plan's own line tone, measured once here: a plan that is not black then fades to the gray a black one does (underlay-display.ts).
+    const oldPlan = before?.viewport.underlay;
+    const carriedClip = oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: source.sourceWidth, height: source.sourceHeight }) ? oldPlan.clip : null;
+    const levels = source.levels ?? (await lineToneOfPlaceInput(source, carriedClip));
+    if (!state.document || !state.selectedSheetId) {
+      return;
+    }
     const paper = before ? { ...before.template.paper } : null;
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source },
+      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}) },
     });
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {

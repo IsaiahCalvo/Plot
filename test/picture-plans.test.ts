@@ -38,15 +38,21 @@ describe("sheet display (Watchung 18: zone colors in print)", () => {
   it("sets Color at an opacity on the named Sheets and reads it back", async () => {
     await ok("sheet", "plan", JOB, "B01", "--file", path.resolve("test/fixtures/grass.jpg"), "--fit");
     const set = await ok("sheet", "display", JOB, "B01", "--tone", "faded", "--opacity", "40");
-    expect(set.display).toEqual([{ sheet: "B01", tone: "faded", opacity: 40 }]);
+    // The picture's own line tone was measured when it was placed (look gap 5); Contrast reads it back.
+    expect(set.display).toEqual([{ sheet: "B01", tone: "faded", opacity: 40, contrast: 46 }]);
     await ok("sheet", "display", JOB, "all", "--tone", "color");
-    expect(b01().viewport.underlay!.display).toEqual({ tone: "color", opacity: 0.4 });
-    expect(await ok("sheet", "display", JOB, "B01")).toEqual([{ sheet: "B01", tone: "color", opacity: 40 }]);
+    expect(b01().viewport.underlay!.display).toEqual({ tone: "color", opacity: 0.4, levels: 0.46 });
+    expect(await ok("sheet", "display", JOB, "B01")).toEqual([{ sheet: "B01", tone: "color", opacity: 40, contrast: 46 }]);
+    const byHand = await ok("sheet", "display", JOB, "B01", "--contrast", "0");
+    expect(byHand.display).toEqual([{ sheet: "B01", tone: "color", opacity: 40, contrast: 0 }]);
+    const auto = await ok("sheet", "display", JOB, "B01", "--contrast", "auto");
+    expect(auto.display).toEqual([{ sheet: "B01", tone: "color", opacity: 40, contrast: 46 }]);
   });
 
   it("refuses a Sheet with no plan and an opacity out of range", async () => {
     expect((await fails("sheet", "display", JOB, "B01", "--tone", "color")).error).toMatch(/no floor plan/);
     expect((await fails("sheet", "display", JOB, "B01", "--opacity", "5")).error).toMatch(/10 to 100/);
+    expect((await fails("sheet", "display", JOB, "B01", "--contrast", "95")).error).toMatch(/0 to 90/);
   });
 });
 

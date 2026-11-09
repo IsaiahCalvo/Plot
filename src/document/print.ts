@@ -45,6 +45,7 @@ import {
   inspectIssuePdf,
   PdfPageBuilder,
   writeArchDPdf,
+  n,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
 import { clipToViewport, drawShapes, drawViewportEdge, drawWipeouts } from "./print-shapes.ts";
@@ -79,6 +80,8 @@ import {
   attachPdfUnderlays,
   drawPdfUnderlay,
   loadPdfUnderlay,
+  underlayBurnGray,
+  UNDERLAY_SCREEN_RGB,
   type PdfUnderlaySource,
   type PdfUnderlayUse,
 } from "./print-underlay-pdf.ts";
@@ -270,6 +273,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
       const raw = decodeUnderlayBytes(underlay.source.bytesBase64);
       const image = imageFromBytes({ mimeType: underlay.source.mimeType, bytes: raw });
       if (image) {
+        const burn = display.tone === "faded" ? underlayBurnGray(display) : null;
         if (underlay.clip) page.save().rectIn(cut.x, cut.y, cut.w, cut.h, "W n");
         page.imageIn({
           xIn,
@@ -281,8 +285,19 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           bytes: image.bytes,
           filter: image.filter,
           colorSpace: image.colorSpace,
-          ...(display.tone === "faded" ? { decode: UNDERLAY_GRAY_DECODE } : {}),
+          // With levels, the tone is three blend fills over the picture instead (below).
+          ...(display.tone === "faded" && burn === null ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });
+        if (burn !== null) {
+          // The vector plan's fills (print-underlay-pdf.ts): drop color, stretch the levels, lift black to Underlay Gray.
+          const [r, g, b] = UNDERLAY_SCREEN_RGB.map((value) => n(value));
+          page.save();
+          page.rectIn(seen.x, seen.y, seen.w, seen.h, "W n");
+          page.blend("Saturation").raw("0.5 g").rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.blend("ColorBurn").raw(`${n(burn)} g`).rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.blend("Screen").raw(`${r} ${g} ${b} rg`).rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.restore();
+        }
         if (underlay.clip) page.restore();
         washUnderlay(page, underlay.clip ? cut : box, display);
         return null;
