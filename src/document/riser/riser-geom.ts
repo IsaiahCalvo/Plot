@@ -91,3 +91,6 @@ export function unitsFor(w: number, h: number, zoom = 1): Units {
   const k = Math.min(w / SCHNEIDER_W, h / SCHNEIDER_H) * zoom;
   return { k, w, h, x: (u: number) => u * k, pt: (u: number) => u * k * 72 };
 }
+
+/** A backbone's lane runs this far right of its closet's box (u). */
+export const BACKBONE_LANE_GAP = 12;

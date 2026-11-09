@@ -31,7 +31,7 @@ export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly st
 export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun; /** Gear from his own layout: a box with words, no runs. */ readonly hand?: true };
 export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number; readonly headsBelow?: true };
 export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
-export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number };
+export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number; /** Clear room kept over the floor line (u), in `h`: backbones between rows of closets run there. */ readonly foot?: number };
 export type BuildingLayout = {
   readonly columns: readonly ColumnGeom[];
   readonly columnOf: ReadonlyMap<string, number>;

@@ -26,8 +26,8 @@ describe("a riser fills its Sheet", () => {
     expect(lines.length).toBe(1);
     expect(lines[0]!).toBeGreaterThan(box.h * 0.95);
     expect(lines[0]!).toBeLessThan(box.h);
-    // Two closets abreast need the full width: Schneider's sizes stay.
-    expect(Math.round(texts(items)[0]!.sizePt)).toBe(11);
+    // Two closets abreast with short labels grow too, as far as their words keep their lines.
+    expect(texts(items)[0]!.sizePt).toBeGreaterThan(12);
   });
 
   it("draws a single column bigger, and never past the Sheet", () => {
@@ -36,7 +36,8 @@ describe("a riser fills its Sheet", () => {
       { id: "idf2", name: "IDF 2", floor: 2, room: "2-10" },
     ]);
     const page = riserLayout(doc).pages[0]!;
-    expect(page.kind === "building" && page.zoom).toBe(1.5);
+    expect(page.kind === "building" && page.zoom).toBeGreaterThan(1.4);
+    expect(page.kind === "building" && page.zoom).toBeLessThanOrEqual(2);
     const sheet = riserSheets(doc)[0]!;
     const box = viewportBoxInches(sheet);
     const items = riserItemsForSheet(doc, sheet);
@@ -81,9 +82,14 @@ describe("ten closets on one floor", () => {
     expect(Math.max(...byLabel.values())).toBeLessThanOrEqual(3);
   });
 
-  it("says where a backbone goes when its other closet is in another row", () => {
-    const words = texts(items).map((item) => item.text).join(" | ");
-    expect(words).toMatch(/Backbone: [^|]*to MDF/);
+  it("draws each backbone on to the MDF's row, down a trunk at the Sheet's right edge", () => {
+    const box = viewportBoxInches(sheets[0]!);
+    const runs = items.filter((item) => item.kind === "path" && item.trace?.kind === "backbone" && item.segments.some((seg) => seg.x > box.w * 0.97));
+    // Nine backbones; those to closets in the MDF's own row run along its floor instead.
+    expect(runs.length).toBeGreaterThanOrEqual(6);
+    for (const run of runs) if (run.kind === "path") for (const seg of run.segments) expect(seg.x).toBeLessThan(box.w);
+    // The line says it: no "to MDF" words, and no break mark left on a stub.
+    expect(texts(items).some((item) => /Backbone: [^|]*to MDF/.test(item.text))).toBe(false);
   });
 
   it("keeps every word and box on the Sheet, each row's words over its own floor line", () => {
@@ -95,6 +101,38 @@ describe("ten closets on one floor", () => {
       expect(item.y).toBeLessThan(box.h);
       // No line of words sits on a floor line.
       expect(lines.some((y) => Math.abs(item.y - item.sizePt / 72 / 3 - y) < item.sizePt / 72 / 3)).toBe(false);
+    }
+  });
+});
+
+describe("three closets on one floor", () => {
+  let doc = schoolJob(1, { cameras: 9, doors: 3 });
+  doc = withClosets(doc, [
+    { id: "mdf", name: "MDF", floor: 1, room: "1-03" },
+    { id: "idf2", name: "IDF 2", floor: 1, room: "1-40" },
+    { id: "idf3", name: "IDF 3", floor: 1, room: "1-60" },
+  ]);
+  const cameras = doc.devices.filter((device) => device.name.startsWith("C-"));
+  doc = act(doc, { type: "setHomeCloset", deviceIds: cameras.slice(0, 3).map((device) => device.id), closetId: "idf2" });
+  doc = act(doc, { type: "setHomeCloset", deviceIds: cameras.slice(3, 6).map((device) => device.id), closetId: "idf3" });
+  doc = act(doc, { type: "addBackbone", id: "b2", fromClosetId: "idf2", toClosetId: "mdf" });
+  doc = act(doc, { type: "addBackbone", id: "b3", fromClosetId: "idf3", toClosetId: "mdf" });
+
+  it("go in rows on one Sheet so the words draw bigger than Schneider's 5 pt, columns no tighter than abreast", () => {
+    const pages = riserLayout(doc).pages;
+    expect(pages.length).toBe(1);
+    const page = pages[0]!;
+    if (page.kind !== "building") throw new Error("no building page");
+    expect(page.zoom).toBeGreaterThan(1.2);
+    expect(page.strips!.length).toBeGreaterThan(1);
+    for (const strip of page.strips!) expect(strip.columns[0]!.f).toBeGreaterThanOrEqual(0.6);
+    const sheet = riserSheets(doc)[0]!;
+    const box = viewportBoxInches(sheet);
+    const items = riserItemsForSheet(doc, sheet);
+    expect(items.filter((item) => item.kind === "box" && item.dash).length).toBe(3);
+    for (const item of items) {
+      if (item.kind === "box") expect(item.y + item.h).toBeLessThan(box.h);
+      if (item.kind === "text") expect(item.y).toBeLessThan(box.h);
     }
   });
 });
