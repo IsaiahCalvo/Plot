@@ -501,8 +501,15 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
 }
 
 /** Loads each printed PDF Underlay once; a file that will not load stays null. */
+/**
+ * Plans already loaded for print, by page and file. Issue read every plan again each time
+ * (2.8 s on a 45 Sheet job, Nov 9); the file's bytes never change, so one load serves every Issue.
+ */
+const loadedUnderlays = new Map<string, Promise<PdfUnderlaySource | null>>();
+
 async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, PdfUnderlaySource | null>> {
-  const byBytes = new Map<string, Promise<PdfUnderlaySource | null>>();
+  const byBytes = loadedUnderlays;
+  const live = new Set<string>();
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
@@ -510,12 +517,31 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
+    live.add(key);
     if (!byBytes.has(key)) {
       byBytes.set(key, loadPdfUnderlay(underlay));
     }
     out.set(sheet.id, await byBytes.get(key)!);
   }
+  // Oldest out first, so a job whose plans were swapped many times does not keep them all.
+  for (const key of byBytes.keys()) {
+    if (byBytes.size <= 40) break;
+    if (!live.has(key)) byBytes.delete(key);
+  }
   return out;
+}
+
+/**
+ * Reads the plans a whole-set Issue needs while the Issue box is still open, one file at a time
+ * with a breath between, so pressing Issue starts on Sheet 1 instead of on ten seconds of reading.
+ */
+export async function warmIssueReads(document: PrintDocument): Promise<void> {
+  const sheets = sheetsForIssue(document).map((sheet) => sheetAsPrinted(sheet, document.layers));
+  for (const sheet of sheets) {
+    await loadPdfUnderlays([sheet]).catch(() => undefined);
+    if (!(isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet))) await loadPlanText(sheet).catch(() => []);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 /**
@@ -528,7 +554,7 @@ export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPape
 }
 
 /** Every page of a set prints on one paper, the Project's Paper pick: an Issue picks no paper of its own (Isaiah, 2026-10-02). */
-/** Called before each Sheet is drawn, so a long set can say where it is and let the screen repaint. */
+/** Called before each Sheet is drawn, and once more with done === total before the plans go in, so a long set can say where it is and let the screen repaint. */
 export type IssueProgress = (done: number, total: number) => void | Promise<void>;
 
 export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, onProgress?: IssueProgress): Promise<Uint8Array> {
@@ -567,6 +593,8 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
     if (onProgress) await onProgress(index, sheets.length);
     built.push(renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
   }
+  // Done with the drawing: what is left is putting the plans under the pages (done === total).
+  if (onProgress) await onProgress(sheets.length, sheets.length);
   const pages = sheets.map((sheet) => {
     const label = drawingNumber(sheet.id);
     return { label, title: sheetBookmarkTitle(label, sheet.titleBlock.drawingTitle || sheet.name) };
