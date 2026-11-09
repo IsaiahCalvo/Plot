@@ -4627,6 +4627,8 @@ async function moveSheetView(viewId: string, xIn: number, yIn: number): Promise<
       document: state.document,
       action: { type: "moveSheetView", sheetId: state.selectedSheetId, viewId, xIn, yIn },
     });
+    // As a placed schedule's move: the paint lights Undo and gives a later Undo something to put back.
+    render();
     await persistOpen("Moved View");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that View", "error");

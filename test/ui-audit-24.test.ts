@@ -21,16 +21,14 @@ describe("edits draw before the file saves (UI audit 24)", () => {
       prev = code;
     }
     // The Issue waits on its PDF anyway; a title block flush has nothing new to draw; the drop paints and
-    // keeps what it painted; the Patching Excel paints before its applied mark; a drag of a schedule or View
-    // already shows where it went (a View's wheel zoom now paints first, UI audit 25); Add Notes paints, then
-    // puts the caret in note 1.
+    // keeps what it painted; the Patching Excel paints before its applied mark; Add Notes paints, then
+    // puts the caret in note 1. A drag of a schedule or View paints first now too: with no paint its
+    // Undo stayed grey and a later Undo left the box where it was dropped (drag audit, 2026-11-09).
     expect(late).toEqual([
       '"Saved the issue"',
       '"Saved title block"',
       '"Saved Device"',
       '"Saved Patching Schedule"',
-      'size ? "Resized schedule" : "Moved schedule"',
-      '"Moved View"',
       '"Saved Notes"',
     ]);
   });
