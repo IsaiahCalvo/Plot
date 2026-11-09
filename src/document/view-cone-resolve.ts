@@ -1,4 +1,5 @@
 import { deviceField, type Block, type Device } from "./device.ts";
+import { isLayerHidden, LAYER_DORI } from "./layers.ts";
 import { parseHeightIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
@@ -104,6 +105,7 @@ export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): Vie
     paperInPerWorldIn: sheetPlanScale(sheet),
     apex: { xIn: device.placement.xIn, yIn: device.placement.yIn },
     walls: planWalls(sheet),
+    bands: !isLayerHidden(sheet.layerStates, LAYER_DORI),
   });
 }
 

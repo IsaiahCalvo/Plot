@@ -52,7 +52,12 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   const reachText = reach > 0 ? `${Math.round(reach * FT_PER_M)} ft` : "Out of reach from this height";
   const height = optics.heightM ? `, mounted at ${Math.round(optics.heightM * FT_PER_M * 10) / 10} ft` : "";
   const showCones = sheet && scaled && coneOff;
-  const reachValue = stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}`);
+  // All four DORI distances (IEC 62676-4), the figures the plan's DORI bands are drawn from.
+  const dori = DORI_PURPOSES.map((item) => {
+    const m = floorReachM(lens, angle, item.pxPerM, optics.heightM);
+    return `${item.label} ${m > 0 ? `${Math.round(m * FT_PER_M)} ft` : "out of reach"}`;
+  }).join(", ");
+  const reachValue = stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}. ${dori}.`);
   // A reach in feet leaves room for the button on its own row: 34 px back, so a pole camera's Typical stays out of More at 1366 x 768 (bughunt 21 follow-up).
   const inline = showCones && reach > 0;
   const hints = [

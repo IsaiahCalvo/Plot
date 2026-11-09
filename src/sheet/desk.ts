@@ -190,6 +190,14 @@ const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
 /** The main view's camera, kept while an added view is live. */
 const mainCams = new Map<string, ViewportCam>();
+/**
+ * The main view's working zoom and pan, set aside while he is on the paper.
+ * In Sheet mode the plan shows its printed framing, so the paper on screen is
+ * the paper that prints; the working view comes back when he goes into the
+ * Viewport again (first-job walk, 2026-11-09: a zoom left the Sheet showing one
+ * corner of the building while the PDF printed all of it).
+ */
+const workCams = new Map<string, ViewportCam>();
 
 /**
  * AutoCAD's ZOOM Previous ("Zooms to display the previous view. You can
@@ -351,6 +359,7 @@ export function forgetDeskViews(): void {
   cameras.clear();
   viewportCams.clear();
   mainCams.clear();
+  workCams.clear();
   viewCenters.clear();
   cameraLayouts.clear();
 }
@@ -362,8 +371,8 @@ export function forgetDeskViews(): void {
  */
 export function mainViewportViews(): Record<string, ViewportView> {
   const out: Record<string, ViewportView> = {};
-  for (const [id, live] of viewportCams) {
-    const cam = extraLiveOn === id ? mainCams.get(id) : live;
+  for (const id of new Set([...viewportCams.keys(), ...workCams.keys()])) {
+    const cam = workCams.get(id) ?? (extraLiveOn === id ? mainCams.get(id) : viewportCams.get(id));
     if (!cam || (cam.rotationDeg ?? 0) !== 0) continue;
     if (cam.zoom === 1 && cam.xIn === 0 && cam.yIn === 0) continue;
     out[id] = { zoom: cam.zoom, xIn: cam.xIn, yIn: cam.yIn };
@@ -373,7 +382,7 @@ export function mainViewportViews(): Record<string, ViewportView> {
 
 /** A job opened: its main Viewports show the views it was saved with. */
 export function seedViewportViews(views: Readonly<Record<string, ViewportView>> | undefined): void {
-  for (const [id, view] of Object.entries(views ?? {})) viewportCams.set(id, { zoom: view.zoom, xIn: view.xIn, yIn: view.yIn });
+  for (const [id, view] of Object.entries(views ?? {})) workCams.set(id, { zoom: view.zoom, xIn: view.xIn, yIn: view.yIn });
 }
 
 let viewMoved: (() => void) | null = null;
@@ -526,6 +535,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       if (main) viewportCams.set(input.sheet.id, main);
       else viewportCams.delete(input.sheet.id);
     }
+    // On the paper the plan shows what prints; the working view waits for the next time in.
+    const working = viewportCams.get(input.sheet.id);
+    if (working) {
+      if (working.zoom !== 1 || working.xIn !== 0 || working.yIn !== 0) workCams.set(input.sheet.id, working);
+      viewportCams.delete(input.sheet.id);
+    }
     endMovePlan(false);
     setLiveViewport(null);
     noteLiveCam(null);
@@ -546,6 +561,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     viewportCams.set(input.sheet.id, viewportCamOf(liveVp));
     noteLiveCam(liveVp.id);
     extraLiveOn = input.sheet.id;
+  }
+  // Back in the main view: the working zoom and pan he left are there again.
+  if (input.focus === "viewport" && !liveVp) {
+    const working = workCams.get(input.sheet.id);
+    if (working) viewportCams.set(input.sheet.id, working);
+    workCams.delete(input.sheet.id);
   }
   noteLiveViewportCam(viewportCamFor(input.sheet.id));
   setViewportZoomBase(liveVp?.k ?? 1);
@@ -1266,6 +1287,22 @@ export function bindDesk(input: {
     return true;
   };
 
+  /**
+   * At Fit sheet, a left panel opened or closed: fit to the room that is left,
+   * and glide there from where the paper stood. Holding the paper still (as
+   * holdFit does for a table) left a quarter of the Sheet under an opened
+   * panel, and gave a closed panel's room to nothing (first-job walk,
+   * 2026-11-09). A snap to the new fit is the sideways jump holdFit was written
+   * to stop, so the paper is fitted at once and eased from its old spot (FLIP).
+   */
+  const glideFit = (): boolean => {
+    const held = fitHolds.get(sheet.id);
+    if (!held || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
+    if (!onlyLeftEdge(held.rect, rectNow()) || Math.abs(held.rect.left - rectNow().left) < 1) return false;
+    fitSheet();
+    return true;
+  };
+
   /** The desk size the paper and its margin were last laid out for. */
   // Taken when the camera starts, not here: read here, before presize, it laid
   // the new desk out at the old zoom and presize threw that layout away, 15 to
@@ -1756,7 +1793,7 @@ export function bindDesk(input: {
       quietBars = true;
       bars?.hush();
       try {
-        if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) return;
+        if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
         if (camera.fitted || layoutMoved(sheet.id)) {
           if (!fitPlanForPhone()) fitSheet();
           return;
@@ -1907,7 +1944,7 @@ export function bindDesk(input: {
       // A paint that opened or closed a panel hands us a desk of another width:
       // at Fit it fits again, otherwise the center point holds. A left panel
       // alone holds the paper still (holdFit).
-      if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) {
+      if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) {
         // Held where Fit sheet put it.
       } else if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();
@@ -2003,6 +2040,38 @@ export function bindDesk(input: {
       strip.classList.add("is-editing");
       strip.insertAdjacentHTML("beforeend", `<div class="title-edit">${titleBlockEditFields({ sheet: live.sheet, document: live.document })}</div>`);
       bindTitleCommit(strip);
+    }
+    // The paper shows what prints; the working zoom and pan wait in workCams and
+    // come back with the Viewport (see workCams). The plan glides between the two.
+    const swapTo = (cam: ViewportCam): void => {
+      if (worldEl) {
+        worldEl.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+        window.setTimeout(() => {
+          if (worldEl) worldEl.style.transition = "";
+        }, 200);
+      }
+      vpCam = cam;
+      applyViewportWorld();
+    };
+    // The paint that asked for this switch may have moved the view between the
+    // two maps already (renderDeskHtml), so settle the maps, then go where they say.
+    if (from === "viewport" && focus !== "viewport") {
+      const working = viewportCams.get(sheet.id);
+      if (working) {
+        workCams.set(sheet.id, working);
+        viewportCams.delete(sheet.id);
+      }
+    } else if (focus === "viewport") {
+      const working = workCams.get(sheet.id);
+      if (working) {
+        workCams.delete(sheet.id);
+        viewportCams.set(sheet.id, working);
+      }
+    }
+    const want = viewportCamFor(sheet.id);
+    if (want.zoom !== vpCam.zoom || want.xIn !== vpCam.xIn || want.yIn !== vpCam.yIn) {
+      swapTo(want);
+      if (want === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheet.id);
     }
     lastBoundFocus = { sheetId: sheet.id, focus, pendingMarker: false };
     publish();

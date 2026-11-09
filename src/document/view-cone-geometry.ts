@@ -1,6 +1,6 @@
 import type { CameraLens } from "./typical-gen/camera-lens.ts";
 import { along, rangeShape, type RangePoint } from "./range-geometry.ts";
-import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg, type DeviceView } from "./view-cone.ts";
+import { DEFAULT_HEADING_DEG, DORI_PURPOSES, headHeadingsDeg, purposeOf, viewAngleDeg, type DeviceView, type ViewPurpose } from "./view-cone.ts";
 
 export type ConePoint = RangePoint;
 
@@ -14,6 +14,20 @@ export type ViewCone = {
   readonly polygons: readonly (readonly ConePoint[])[];
   /** Where the turn handle sits: on the arc, along the heading. */
   readonly tip: ConePoint;
+  /** The DORI bands inside the cone, nearest the camera first; only when asked for (viewCone `bands`). */
+  readonly bands?: readonly DoriBand[];
+};
+
+/**
+ * One DORI band: the part of the cone, from the camera out to `reachM`, where the picture still
+ * holds this purpose's pixel density (IEC 62676-4). Only the purposes stricter than the cone's own:
+ * a cone drawn for Observe gets Identify and Recognize inside it, and its own edge is Observe.
+ */
+export type DoriBand = {
+  readonly purpose: ViewPurpose;
+  readonly label: string;
+  readonly reachM: number;
+  readonly polygons: readonly (readonly ConePoint[])[];
 };
 
 const IN_PER_M = 1 / 0.0254;
@@ -81,6 +95,8 @@ export function viewCone(input: {
   readonly apex: ConePoint;
   /** Walls on the plan (Viewport paper inches): the camera does not see through them. */
   readonly walls?: readonly (readonly [ConePoint, ConePoint])[];
+  /** Also work out the DORI bands inside the cone. */
+  readonly bands?: boolean;
 }): ViewCone | null {
   const scale = input.paperInPerWorldIn;
   if (!scale || !(scale > 0) || !Number.isFinite(scale)) return null;
@@ -96,11 +112,19 @@ export function viewCone(input: {
   const tip = { xIn: input.apex.xIn + dx * r, yIn: input.apex.yIn + dy * r };
   const walls = input.walls ?? [];
   const cut = (ring: ConePoint[]): ConePoint[] => (walls.length ? stopAtWalls(input.apex, ring, walls) : ring);
-  if (lens.layout === "fisheye") {
-    return { reachM, angleDeg: 360, headingDeg, polygons: [cut(fan(input.apex, headingDeg, 360, r))], tip };
-  }
-  const polygons = headHeadingsDeg(lens, input.view).map((head) => cut(fan(input.apex, head, Math.min(angleDeg, 360), r)));
-  return { reachM, angleDeg, headingDeg, polygons, tip };
+  const fisheye = lens.layout === "fisheye";
+  const shape = (radiusIn: number): ConePoint[][] =>
+    fisheye ? [cut(fan(input.apex, headingDeg, 360, radiusIn))] : headHeadingsDeg(lens, input.view).map((head) => cut(fan(input.apex, head, Math.min(angleDeg, 360), radiusIn)));
+  const own = purposeOf(input.view?.purpose);
+  // Each stricter purpose ends nearer the camera; one the cone already stops short of (a typed reach) is the whole cone, so it is left out.
+  const bands: DoriBand[] = !input.bands
+    ? []
+    : DORI_PURPOSES.filter((item) => item.pxPerM > own.pxPerM)
+        .map((item) => ({ item, m: floorReachM(lens, angleDeg, item.pxPerM, input.heightM) }))
+        .filter(({ m }) => m > 0 && m < reachM)
+        .sort((a, b) => a.m - b.m)
+        .map(({ item, m }) => ({ purpose: item.id, label: item.label, reachM: m, polygons: shape(m * IN_PER_M * scale) }));
+  return { reachM, angleDeg: fisheye ? 360 : angleDeg, headingDeg, polygons: shape(r), tip, ...(input.bands ? { bands } : {}) };
 }
 
 /** A hit closer than this to the camera (paper inches) is the wall it hangs on, not one it looks through. */

@@ -3921,3 +3921,45 @@ button.sc-sync:hover > span {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The job's one next step, on top of the rail with nothing picked (page-rail.ts). */
+.pp-next {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+  margin: var(--sp-2) var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--accent-wash);
+  border-radius: 8px;
+}
+.pp-next-word {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.pp-next-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.pp-next-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+.pp-next-btn:disabled {
+  cursor: default;
+}
+.pp-next-why {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
+}
