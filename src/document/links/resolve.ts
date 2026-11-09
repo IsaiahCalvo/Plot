@@ -91,9 +91,22 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
         return other !== undefined && isEthernet(other);
       });
     }
+    // A zone moved to 16/2 (U1H) because Bogen's wire loss chart says 18/2 is too long still lands on the
+    // speaker's line terminals, where the Typical's own 18/2 (U1) does (Saddle River and Kent Place, Nov 9 audit).
+    if (same.length === 0 && isSpeakerLine(cableTypeByCode(host.cableTypes, code) ?? type)) {
+      same = wiring.cables.filter((cable) => {
+        const other = cableTypeByCode(host.cableTypes, cable.code);
+        return other !== undefined && isSpeakerLine(other);
+      });
+    }
     const pick = same[Math.min(slotIndex(run) + ahead, same.length) - 1];
     return pick ? [pick] : [];
   });
+}
+
+/** A 25 V / 70 V speaker line (U1, U1H): the heavier gauge stands in for the lighter at the speaker. */
+function isSpeakerLine(type: CableType): boolean {
+  return /^Speaker Line\b/i.test(type.application);
 }
 
 /** A CAT data cable (A1, A4, A7): one Ethernet run stands in for another at the Device. */

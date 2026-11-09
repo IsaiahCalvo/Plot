@@ -225,6 +225,9 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
     // Existing and Remove Devices are not EDC's to mount, power, cable or land (River Edge gap 14).
     if (!isWork(device)) continue;
     if (isHeadEnd(stencil, device) || systemHead({ stencil }, device) === "lens" || covered.has(device.id)) continue;
+    // An intercom desk station is an iPad on a desk stand: it sits on the desk, runs on the building Wi-Fi and
+    // charges from its own USB-C charger (Hillsdale scope brief, Oct 1 2026). No height, box, cable or panel to give.
+    if (figure === "deskStation" && !deviceTypical({ stencil, typicals: host.typicals ?? [] }, device)) continue;
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }
   return SPEC_FACTS.filter((fact) => gaps.has(fact)).map((fact) => ({ fact, tags: gaps.get(fact)!.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));

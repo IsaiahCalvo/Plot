@@ -196,30 +196,48 @@ const DESK_STAND = { maker: "Apple", part: "ACCX-TBL-STD-1", description: "Apple
 const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation";
 
 /**
- * The row a typed Model stands for: the part that names the Device, and only a camera or an intercom (Somerset: a
- * door whose lead fell to key 1, its door contact, bought the TD53 typed on it). Null: a typed Model buys nothing.
+ * The row a typed Model stands for: the part that names the Device, with the drawn part's kind (Somerset: a door
+ * whose lead fell to key 1, its door contact, bought the TD53 typed on it). Undefined: a typed Model buys nothing.
  */
-function modelRow(typical: Typical): Typical["parts"][number] | undefined {
-  if (!typical.wiring) return typical.kind === "camera" ? typical.parts.find((part) => part.key === 1) : undefined;
+function modelLead(typical: Typical): { row: Typical["parts"][number]; kind: string } | undefined {
+  if (!typical.wiring) {
+    // A drawn-only Typical: key 1 names the Device, unless it is a door's (a door contact or lock is no model).
+    const row = typical.kind === "door" ? undefined : typical.parts.find((part) => part.key === 1);
+    return row ? { row, kind: typical.kind } : undefined;
+  }
   const lead = leadPart(typical);
   if (!lead) return undefined;
   const keys = keyNumbers(typical.wiring);
   const named = `${lead.maker} ${lead.partNumber}`.trim();
   const part = typical.wiring.parts.find((p) => keys.get(p.id) === lead.key) ?? typical.wiring.parts.find((p) => !!named && p.productId === named);
-  // A point-to-point radio's typed Model is the radio bought (Englewood 19: Ubiquiti NS-5AC on M1).
-  const radio = typical.kind === "misc" && /\bradio\b/i.test(lead.description);
-  return part && (part.kind === "camera" || part.kind === "intercom" || radio) ? lead : undefined;
+  const kind = part?.kind ?? "";
+  if (NO_MODEL_KINDS.has(kind) || (!part && typical.kind === "door")) return undefined;
+  return { row: lead, kind };
 }
+
+/**
+ * Parts a typed Model never names: door hardware and the boxes around a Device (Somerset: a door whose lead fell
+ * to its door contact bought the TD53 typed on it). The camera, intercom, speaker, horn, attenuator, amplifier,
+ * radio or reader the Device is takes it (Kent Place's CSD2X2VRU, AT10A and NQ-GA40P3; Cape May's AD64).
+ */
+const NO_MODEL_KINDS = new Set<string>(["doorContact", "rex", "lock", "strike", "maglock", "exitDevice", "pushButton", "mountKit", "junctionBox", "powerTransfer", "telecomOutlet", "powerSupply", "surgeProtector", "mediaConverter", "glassBreak", "doorOperator", "actuator"]);
+
+/** Reader models: Verkada AD31-AD64, HID R10/RP40/RK40/RPK40 and Signo, i-PRO MTB15, or words that say reader or keypad. */
+const READER_MODEL = /\b(?:AD\d{2}|RP?K?\d{2}|Signo|MTB\d+|reader|keypad)\b/i;
 
 /**
  * The model a Device buys in place of its row's part number: its typed Model, unless that is the row's own, or
  * the row's part number is the fuller SKU of it (Camden: CD63-E typed on CD63-512E-HW keeps the storage size).
  */
-function boughtModel(device: Device, row: Typical["parts"][number] | undefined): string {
+function boughtModel(device: Device, row: Typical["parts"][number] | undefined, kind?: string): string {
   const typed = typedModel(device);
   const own = (row?.partNumber ?? "").trim();
   if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
-  const base = typed.toUpperCase().split("-")[0]!;
+  // A door's typed Model takes its reader only when it names a reader (Cape May's AD64), not the intercom at that door (Somerset's TD53).
+  if (kind === "cardReader" && !READER_MODEL.test(typed)) return "";
+  // Its model stem: "CD63" of CD63-E; a maker prefix with no digit takes the next part too ("NQ-GA40P3", not "NQ").
+  const pieces = typed.toUpperCase().split("-");
+  const base = /\d/.test(pieces[0]!) || pieces.length < 2 ? pieces[0]! : `${pieces[0]}-${pieces[1]}`;
   return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
 }
 
@@ -233,10 +251,10 @@ function typedPart(part: Typical["parts"][number], model: string): Typical["part
 }
 
 /** The Devices by the model they buy: "" for the row's own part number, else each typed model. */
-function byTypedModel(devices: readonly Device[], row: Typical["parts"][number]): [string, Device[]][] {
+function byTypedModel(devices: readonly Device[], row: Typical["parts"][number], kind?: string): [string, Device[]][] {
   const groups = new Map<string, Device[]>();
   for (const device of devices) {
-    const key = boughtModel(device, row);
+    const key = boughtModel(device, row, kind);
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
   return [...groups.entries()];
@@ -250,7 +268,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
     // A Model typed the same as the Typical's own part number is no different Device.
-    const model = typical ? boughtModel(device, modelRow(typical)) : "";
+    // A Device with no Typical yet still buys the Model typed on it (South Amboy's NVR, CPC's Algo 8180).
+    const lead = typical ? modelLead(typical) : undefined;
+    const model = typical ? boughtModel(device, lead?.row, lead?.kind) : typedModel(device);
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}`;
     const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, devices: [] };
     bucket.devices.push(device);
@@ -273,7 +293,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const [maker, part] = splitMaker(first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : "", typical ? tbd(part, false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : bucket.model ? maker : "", typical ? tbd(part, false) : bucket.model ? part : "", String(bucket.devices.length), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };
@@ -302,12 +322,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   };
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
-    const lead = modelRow(typical);
+    const leadOf = modelLead(typical);
+    const lead = leadOf?.row;
     // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
     const lock = lockPart(typical);
     const rows = typical.parts.flatMap((part) =>
       part === lead
-        ? byTypedModel(allUsers, part).map(([model, users]) => [model ? splitTyped(typedPart(part, model)) : part, users] as const)
+        ? byTypedModel(allUsers, part, leadOf?.kind).map(([model, users]) => [model ? splitTyped(typedPart(part, model)) : part, users] as const)
         : part === lock
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : [[part, allUsers] as const],

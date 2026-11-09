@@ -64,14 +64,16 @@ export function isFiberRun(host: LandHost, run: CableRun): boolean {
 
 /**
  * A Device's data cables with no far end, homed to this closet, in tag order: copper, and a camera's fiber.
- * Switches and panels are not field cables; an existing or demolished Device is not EDC's to land (device-status.ts).
+ * Switches are not field cables; a panel's own data cable is (an AC12 at its door); an existing or demolished Device is not EDC's to land (device-status.ts).
  */
 export function unlandedIn(host: LandHost, closet: Closet): CableRun[] {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const runs = runsOf(host).filter((run) => {
     if (run.cord || run.a.kind !== "device" || run.b.kind !== "open") return false;
     const device = devices.get(run.a.deviceId);
-    if (!device || !isWork(device) || ["switch", "acp"].includes(figureOf(host, device))) return false;
+    // A panel's own data cable lands as any cable does (unlandedPanels leaves a panel with one alone):
+    // a Verkada AC12 at its door runs its CAT6 home to the closet switch (Avon, Hillsdale, S30-2).
+    if (!device || !isWork(device) || figureOf(host, device) === "switch") return false;
     if (!isDataRun(host, run) && !(isFiberRun(host, run) && figureOf(host, device) === "camera")) return false;
     return homeClosetOf(host, device)?.closet.id === closet.id;
   });

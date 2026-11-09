@@ -140,6 +140,6 @@ describe("the title block reads as the screen stands it up", () => {
   });
 
   it("prints the middle dot between phone and site as itself", () => {
-    expect(pdfEscape("201-457-3311 · edc.com")).toBe("201-457-3311 \\267 edc.com");
+    expect(pdfEscape("888-902-4091 · edc.com")).toBe("888-902-4091 \\267 edc.com");
   });
 });
