@@ -30,9 +30,9 @@ const docOf = (job: string): PlotDocument => {
 };
 const warnings = (doc: PlotDocument): string[] => setWarnings(doc as never).map((w) => setWarningText(w as never));
 const sheetOf =(doc: PlotDocument, id: string): Sheet => allSheets(doc).find((one) => one.id === id)!;
-/** The riser Sheet whose title names this building. */
-const riserOf = (doc: PlotDocument, building: string): string =>
-  drawingNumber(allSheets(doc).find((one) => one.kind === "riser" && one.name.endsWith(building))!.id);
+/** The riser Sheet that draws the buildings: two one-closet buildings share one (riser-pages.ts sharedPage). */
+const buildingsRiser = (doc: PlotDocument): string =>
+  drawingNumber(allSheets(doc).find((one) => one.kind === "riser" && !/Campus/.test(one.name))!.id);
 
 /** Two buildings and a site plan: MDF in the Admin Building, IDF in the Warehouse. */
 async function campus(job: string): Promise<PlotDocument> {
@@ -59,11 +59,10 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 describe("bughunt 29: bughunt 28's left list", () => {
   it("points a campus building's general note 3 at its own building's riser, not the backbone page (Left 1)", async () => {
     const doc = await campus("Campus");
-    const admin = riserOf(doc, "Admin Building");
-    const warehouse = riserOf(doc, "Warehouse");
-    expect(admin).not.toBe("C01");
-    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B2"))).toBe(`See ${admin} for closets, backbones and head-end equipment.`);
-    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B3"))).toBe(`See ${warehouse} for closets, backbones and head-end equipment.`);
+    const own = buildingsRiser(doc);
+    expect(own).not.toBe("C01");
+    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B2"))).toBe(`See ${own} for closets, backbones and head-end equipment.`);
+    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B3"))).toBe(`See ${own} for closets, backbones and head-end equipment.`);
     // The site plan has no building: it keeps the campus backbone page.
     expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B1"))).toBe("See C01 for closets, backbones and head-end equipment.");
   });
@@ -73,9 +72,8 @@ describe("bughunt 29: bughunt 28's left list", () => {
     await campus(job);
     await ok("riser", "sites", job, "separate");
     const doc = docOf(job);
-    const warehouse = riserOf(doc, "Warehouse");
-    expect(warehouse).not.toBe(riserOf(doc, "Admin Building"));
-    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B3"))).toBe(`See ${warehouse} for closets, backbones and head-end equipment.`);
+    expect(allSheets(doc).some((one) => one.kind === "riser" && /Campus/.test(one.name))).toBe(false);
+    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B3"))).toBe(`See ${buildingsRiser(doc)} for closets, backbones and head-end equipment.`);
   });
 
   it("warns when Duplicate leaves two doors with one number, with Show me on the copy (Left 3)", async () => {

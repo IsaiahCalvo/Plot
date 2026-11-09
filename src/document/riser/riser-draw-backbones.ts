@@ -8,7 +8,7 @@ import { widthU } from "./riser-bands.ts";
 import { BACKBONE_LANE_GAP, U } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
-import { addCables, cableCountText, floorName } from "./riser-words.ts";
+import { addCables, cableCountText, floorNameIn } from "./riser-words.ts";
 
 /**
  * Backbone cables between closets (IDF to MDF: CAT6 by default, fiber when EDC installs it), drawn as Schneider
@@ -130,7 +130,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
   const across = new Set<string>();
   const continuation = (floor: number): string[] => {
     const at = pageOfFloor(input.pages, page.building, floor);
-    return at >= 0 ? [`To ${floorName(floor)}`, `(See ${input.numbers[at]}`, "for Continuation)"] : [`To ${floorName(floor)}`];
+    const name = floorNameIn(model.floorNames, page.building, floor);
+    return at >= 0 ? [`To ${name}`, `(See ${input.numbers[at]}`, "for Continuation)"] : [`To ${name}`];
   };
   for (const backbone of model.backbones) {
     const a = byId.get(backbone.fromClosetId);
@@ -158,7 +159,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
       }
       if (!sameBuilding(closet.building, page.building)) {
         const at = pageOfFloor(input.pages, closet.building, closet.buildingFloor);
-        lane.top.push([`To ${closetLabel(closet)}, ${floorName(closet.buildingFloor)}, ${buildingName(closet.building)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`]);
+        lane.top.push([`To ${closetLabel(closet)}, ${floorNameIn(model.floorNames, closet.building, closet.buildingFloor)}, ${buildingName(closet.building)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`]);
       } else if (closet.buildingFloor > high) lane.top.push(continuation(floorAbove(high)));
       else if (closet.buildingFloor < low) lane.bottom.push(continuation(floorBelow(low)));
     });

@@ -4,8 +4,8 @@ import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
 import { roundedPath, text, type RiserItem } from "./riser-items.ts";
-import { buildingName } from "./riser-pages.ts";
-import { floorName, floorSup } from "./riser-words.ts";
+import { buildingName, CAMPUS } from "./riser-pages.ts";
+import { floorNameIn, supOf } from "./riser-words.ts";
 
 /**
  * The campus Sheet: each building a dashed column with its closets stacked
@@ -14,9 +14,9 @@ import { floorName, floorSup } from "./riser-words.ts";
  * across, so no line crosses a building it does not serve.
  */
 
-const BOX_H = 30;
-const BOX_GAP = 16;
-const GAP = 60;
+const BOX_H = CAMPUS.boxH;
+const BOX_GAP = CAMPUS.boxGap;
+const GAP = CAMPUS.gap;
 
 export function drawCampusPage(input: DrawInput): RiserItem[] {
   const { model, u } = input;
@@ -26,11 +26,11 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
   const out: RiserItem[] = [];
   const buildings = model.buildings;
   const n = buildings.length;
-  const colW = Math.min(300, (W - 60 - (n - 1) * GAP) / n);
+  const colW = Math.min(CAMPUS.colMax, (W - 60 - (n - 1) * GAP) / n);
   const startX = (W - (n * colW + (n - 1) * GAP)) / 2;
   const spots = new Map<string, { x: number; y: number; w: number; building: number }>();
   let bottom = 0;
-  const top = 60;
+  const top = CAMPUS.top;
   buildings.forEach((building, index) => {
     const x = startX + index * (colW + GAP);
     const closets = model.closets.filter((info) => sameBuilding(info.closet.building, building.name)).sort((a, b) => b.closet.buildingFloor - a.closet.buildingFloor);
@@ -44,7 +44,8 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
       const trace = { kind: "closet", id: info.closet.id } as const;
       out.push({ kind: "box", x: u.x(x + 8), y: u.x(y), w: u.x(w), h: u.x(BOX_H), widthPt: u.pt(U.boxW), trace });
       out.push(text(u.x(x + 12), u.x(y + 12), `${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size, trace }));
-      out.push(text(u.x(x + 12), u.x(y + 21), floorName(info.closet.buildingFloor), { size, italic: true, trace, sup: floorSup(info.closet.buildingFloor) }));
+      const floor = floorNameIn(model.floorNames, info.closet.building, info.closet.buildingFloor);
+      out.push(text(u.x(x + 12), u.x(y + 21), floor, { size, italic: true, trace, sup: supOf(floor) }));
       spots.set(info.closet.id, { x: x + 8, y, w, building: index });
     });
     bottom = Math.max(bottom, top + h + 14);
@@ -65,7 +66,7 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     const points: [number, number][] = [[a.x + a.w, ya], [la, ya]];
     if (a.building === b.building) points.push([la, yb]);
     else {
-      const bus = bottom + 8 + index * 7;
+      const bus = bottom + 8 + index * CAMPUS.busPitch;
       const lb = laneOf(b);
       points.push([la, bus], [lb, bus], [lb, yb]);
     }

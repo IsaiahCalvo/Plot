@@ -234,7 +234,8 @@ describe("S36: a riser page gone from the front", () => {
     let doc = act(newProjectDocument({ name: "Englewood" }), drop("block-vk-cd43", 3), closet("MDF", "Ice Rink"), closet("IDF 1", "Field House"));
     const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C") && sheet.kind !== "diagram");
     expect(riser().map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(expect.arrayContaining(["Campus Backbone Riser"]));
-    const house = riser().find((sheet) => /Field House/.test(sheet.titleBlock.drawingTitle ?? ""));
+    // The two one-closet buildings share the Sheet after the campus page (riser-pages.ts sharedPage).
+    const house = riser().find((sheet) => !/Campus/.test(sheet.titleBlock.drawingTitle ?? ""));
     expect(house).toBeDefined();
     doc = act(doc, { type: "editTitleBlockField", sheetId: house!.id, edit: { field: "drawingTitle", value: "Riser, Field House (his)" } } as PlotAction);
     doc = act(doc, { type: "deleteBackbone", backboneId: closetPlanOf(doc).backbones[0]!.id } as PlotAction);
@@ -245,7 +246,7 @@ describe("S36: a riser page gone from the front", () => {
       const { riserLayout, riserPageIndex } = await import("../src/document/riser/riser-sheets.ts");
       const his = riser().find((sheet) => sheet.titleBlock.drawingTitle === "Riser, Field House (his)")!;
       const page = riserLayout(doc as never).pages[riserPageIndex(doc as never, his)]!;
-      expect(page.kind === "building" && page.building).toBe("Field House");
+      expect(page.kind === "building" && page.bands.map((band) => band.building).sort()).toEqual(["Field House", "Ice Rink"]);
     }
   });
 });
@@ -254,7 +255,8 @@ describe("S36: an old job whose riser pages shifted before this fix", () => {
   it("opens with each typed title on its own building, even when Plot's title words changed since", async () => {
     let doc = act(newProjectDocument({ name: "Hazlet" }), drop("block-vk-cd43", 3), closet("MDF", "Beers Street"), closet("IDF 1", "Middle Road"));
     const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C") && sheet.kind !== "diagram");
-    const middle = riser().find((sheet) => /Middle Road/.test(sheet.titleBlock.drawingTitle ?? ""))!;
+    // The two one-closet schools share the Sheet after the campus page (riser-pages.ts sharedPage).
+    const middle = riser().find((sheet) => !/Campus/.test(sheet.titleBlock.drawingTitle ?? ""))!;
     doc = act(doc, { type: "editTitleBlockField", sheetId: middle.id, edit: { field: "drawingTitle", value: "Riser, Middle Road (his)" } } as PlotAction);
     // As an older Plot saved it: the backbone gone without a sync, and its own titles in other words.
     const raw = JSON.parse(serializePlot(doc));
@@ -263,8 +265,8 @@ describe("S36: an old job whose riser pages shifted before this fix", () => {
     doc = parsePlot(JSON.stringify(raw));
     const { riserLayout, riserPageIndex } = await import("../src/document/riser/riser-sheets.ts");
     const pages = riserLayout(doc as never).pages;
-    const shows = (title: string) => { const sheet = riser().find((one) => one.titleBlock.drawingTitle === title)!; const page = pages[riserPageIndex(doc as never, sheet)]!; return page.kind === "building" ? page.building : "campus"; };
-    expect(shows("Riser, Middle Road (his)")).toBe("Middle Road");
+    const shows = (title: string) => { const sheet = riser().find((one) => one.titleBlock.drawingTitle === title)!; const page = pages[riserPageIndex(doc as never, sheet)]!; return page.kind === "building" ? page.bands.map((band) => band.building).sort().join(" + ") : "campus"; };
+    expect(shows("Riser, Middle Road (his)")).toBe("Beers Street + Middle Road");
     expect(riser().every((sheet) => sheet.kind === "riser")).toBe(true);
     expect(riser()).toHaveLength(pages.length);
   });
