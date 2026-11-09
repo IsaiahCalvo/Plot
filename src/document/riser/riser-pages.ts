@@ -176,7 +176,8 @@ function stripPages(layouts: readonly BuildingLayout[], H: number): RiserStrip[]
 function fitZoom(model: RiserModel, building: string, units: Units, plain: BuildingLayout): number {
   const W = units.w / units.k;
   const H = units.h / units.k;
-  const fits = (layout: BuildingLayout, zoom: number): boolean => layout.bands.reduce((sum, band) => sum + band.h, 0) <= H / zoom - FOOT_U;
+  // The same room the Sheets are cut by (packBottomUp), so a zoom never turns one Sheet into two.
+  const fits = (layout: BuildingLayout, zoom: number): boolean => layout.bands.reduce((sum, band) => sum + band.h, 0) <= H / zoom - FOOT_U - BELOW_NOTE_U;
   if (!fits(plain, 1)) return 1;
   for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
     const layout = buildingLayout(model, building, W / zoom);
