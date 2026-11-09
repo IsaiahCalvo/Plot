@@ -997,12 +997,25 @@ export function renderShapeLayerHtml(input: {
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
   // Wipeouts paint in their own layer right over the plan (renderWipeoutLayerHtml), under everything Plot draws.
   const shown = input.sheet.shapes.filter((shape) => !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId));
+  // The picked Shape's handles paint after every Shape, not inside its own
+  // mark: a Shape drawn later lay over them, so a press on the rotate handle
+  // or a corner that sat on a neighbour picked the neighbour (drag trace,
+  // 2026-11-09). Survey draws its handles in one overlay above all marks
+  // (SVGSelectionOverlay), as Figma and Visio do.
   const markOf = (shape: Shape): string =>
     shape.geom.kind === "dimension"
-      ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom }) + (single && selected.has(shape.id) ? svgForHandles(shape, input.pxPerIn, zoom) : "")
-      : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single);
+      ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
+      : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false);
   const marks = shown.map(markOf).join("");
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+  // Each handle layer also carries its Shape's id (`data-shape-id`), so every
+  // "did the press land on a Shape" test still says yes for a handle.
+  const handles = single
+    ? shown
+        .filter((shape) => selected.has(shape.id))
+        .map((shape) => svgForHandles(shape, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(shape.id)}"`))
+        .join("")
+    : "";
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}${handles}</svg>`;
 }
 
 /**

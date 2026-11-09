@@ -686,7 +686,11 @@
   opacity: 0;
 }
 
+/* The handles paint after every Shape (draw-ui.ts renderShapeLayerHtml), so
+   the picked mark is a sibling of its handle layer, not its parent. */
 .shape-mark:hover .handle-diamond,
+.shape-mark.is-selected:hover ~ .handle-layer .handle-diamond,
+.handle-layer:hover .handle-diamond,
 .handle-diamond:hover {
   opacity: 1;
 }

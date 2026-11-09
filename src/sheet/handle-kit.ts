@@ -27,7 +27,15 @@ export const KIT = {
   rotateIcon: 14,
   arm: 36,
   gap: 4,
-  padFine: 32,
+  /**
+   * A mouse's pad: the grabber you see plus 4 px all round, never under 20
+   * (Survey handleHitPad.js since its w63, 2026-09-28: "32 reached 16 px off a
+   * corner, so a box-select started just outside a selected mark resized it";
+   * Figma and Acrobat keep the mouse pad a few px round the handle). Plot had
+   * kept Survey's first 32.
+   */
+  padFine: 20,
+  padFineMargin: 4,
   padCoarse: 44,
   pinR: 6,
   pinSnap: 10,
@@ -86,9 +94,14 @@ export function pinAfterTurn(before: Box, pin: Pin, after: Box): Pin {
   return pinFrom(after, pinPoint(before, pin));
 }
 
-/** The hit pad under one grabber, in screen px: Survey's 32 or 44, shrunk so pads tile. */
+/** The pad one grabber asks for, in screen px, before tiling: a finger's 44, or a mouse's grabber plus 4 px a side and never under 20. */
+export function padBasePx(coarse: boolean, visPx = 0): number {
+  return coarse ? KIT.padCoarse : Math.max(KIT.padFine, visPx + KIT.padFineMargin * 2);
+}
+
+/** The hit pad under one grabber, in screen px: Survey's 20 or 44, shrunk so pads tile. */
 export function hitPadPx(input: { coarse: boolean; neighborPx?: number; minPx: number }): number {
-  const base = input.coarse ? KIT.padCoarse : KIT.padFine;
+  const base = padBasePx(input.coarse, input.minPx);
   const room = input.neighborPx !== undefined && Number.isFinite(input.neighborPx) ? input.neighborPx : base;
   return Math.max(input.minPx, Math.min(base, room));
 }
