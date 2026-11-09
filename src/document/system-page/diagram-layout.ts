@@ -119,6 +119,7 @@ export function diagramItems(model: DiagramModel, style: SymbolStyle, viewW: num
     if (node.bar === false) {
       const [w, h] = [D.icon * 0.8, D.icon * 0.56];
       out.push({ kind: "ring", points: [{ x: (cx - w / 2) * k, y: (cy - h / 2) * k }, { x: (cx + w / 2) * k, y: (cy - h / 2) * k }, { x: (cx + w / 2) * k, y: (cy + h / 2) * k }, { x: (cx - w / 2) * k, y: (cy + h / 2) * k }], widthPt: pt(D.outline * 2), fill: "#ffffff", group });
+      if (node.letters) text(group, cx, cy + 2.6, node.letters, true, "middle", 7.5);
       return;
     }
     out.push({ kind: "figure", figure: node.figure, style: node.style, cx: cx * k, cy: cy * k, size: D.icon * k, group });

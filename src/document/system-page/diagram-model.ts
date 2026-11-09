@@ -42,6 +42,8 @@ export type DiagramNode = {
   readonly children: readonly DiagramNode[];
   /** False for another trade's gear drawn only for a tie (the phone system, the fire alarm panel): it has no run to the bar. */
   readonly bar?: false;
+  /** The letters in that gear's box, as Plot's own labelled boxes carry theirs: "TEL", "FACP". */
+  readonly letters?: string;
 };
 
 /**
@@ -193,7 +195,8 @@ function productOf(fact: Fact, host: DiagramHost): string {
   if (/\s/.test(name) && /\d/.test(name)) return name;
   const said = /\(([^()]+)\)\s*$/.exec(deviceTypical(host, fact.device)?.subtitle ?? "")?.[1] ?? "";
   const first = said.split(",")[0]!.trim();
-  return (/\d/.test(first) || /\b[A-Z]{2,}\b/.test(first)) && !/\b(others|typ|poe|vdc|vac)\b/i.test(first) ? first : "";
+  // "(..., 18 AWG)" and "(CAT6)" name a cable, not a product.
+  return (/\d/.test(first) || /\b[A-Z]{2,}\b/.test(first)) && !/\b(others|typ|poe|vdc|vac|awg|cat\s?\d\w*|conductors?|cable)\b/i.test(first) ? first : "";
 }
 
 function namesOf(fact: Fact, host: DiagramHost): Names {
@@ -298,6 +301,7 @@ const OUTSIDE_NAMES: Record<TieEnd, string> = {
   line: "Telephone Line",
   fire: "Fire Alarm Panel",
 };
+const OUTSIDE_LETTERS: Record<TieEnd, string> = { intercom: "IC", paging: "PA", lens: "LENS", phone: "TEL", line: "TEL", fire: "FACP" };
 /** Always another trade's: the job never draws these as its own Devices. */
 const ALWAYS_OTHERS = new Set<TieEnd>(["phone", "line", "fire"]);
 
@@ -433,7 +437,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const key = `outside|${end}`;
     const hit = outsiders.get(key);
     if (hit) return hit;
-    const made: DiagramNode = { key, name, lines: [], figure: "equipment", style: symbolStyleOf(host), deviceIds: [], link: "cable", children: [], bar: false };
+    const made: DiagramNode = { key, name, lines: [], figure: "equipment", style: symbolStyleOf(host), deviceIds: [], link: "cable", children: [], bar: false, letters: OUTSIDE_LETTERS[end] };
     outsiders.set(key, made);
     return made;
   };
