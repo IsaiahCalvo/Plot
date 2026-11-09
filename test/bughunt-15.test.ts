@@ -157,8 +157,8 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     expect(job.builds[0]!.landings.filter((l) => l.boardPower === "DPS2").length).toBeGreaterThan(0);
   });
 
-  it("moves only the door whose port he takes, and a locked H02 keeps its drawing", async () => {
-    await ok("page", "lock", CLINIC, "H02");
+  it("moves only the door whose port he takes, and a locked H01 keeps its drawing", async () => {
+    await ok("page", "lock", CLINIC, "H01");
     const spots = () => panelJob(docOf(CLINIC) as unknown as PanelHost).builds[0]!.landings.map((l) => `${l.door.lead.name}:${l.board?.position}${l.port}`);
     const before = spots();
     const moved = await ok("panel", "port", CLINIC, "CR-1-01", "--board", "F", "--port", "Reader 1");
@@ -168,7 +168,7 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     const between = spots();
     await ok("panel", "port", CLINIC, "CR-1-03", "--board", "C", "--port", "Reader 1");
     expect(spots().filter((one) => !between.includes(one))).toHaveLength(2);
-    const compare = await ok("page", "compare", CLINIC, "H02");
+    const compare = await ok("page", "compare", CLINIC, "H01");
     expect(compare.outOfDate).toBe(true);
   });
 

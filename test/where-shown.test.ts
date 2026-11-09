@@ -40,7 +40,7 @@ describe("whereShown", () => {
       ["riser", "C01"],
       ["wall", "G02"],
       ["schedule", "G04"],
-      ["panel", "H02"],
+      ["panel", "H01"],
       ["schedule", "I01"],
       ["detail", "L01"],
       ["table", ""],
@@ -48,7 +48,7 @@ describe("whereShown", () => {
     const by = (number: string) => places.find((place) => place.number === number)!;
     expect(by("C01").words).toBe("MDF (120), Card Readers");
     expect(by("G02").words).toBe("ACP-1-01 and LPS-1-01");
-    expect(by("H02").words).toBe("Board C, Reader 2");
+    expect(by("H01").words).toBe("Board C, Reader 2");
     expect(by("I01")).toMatchObject({ title: "Access Control Point Schedule", words: "row 6", table: "access" });
     expect(by("G04")).toMatchObject({ title: "Cable Schedule", table: "cable" });
     // The main entry is a plain A1 door since 2026-11-03 (card reader, door contact, lock, no REX).
@@ -110,7 +110,7 @@ describe("one selection: each page outlines the pick and picks the same Device",
     }
   });
 
-  it("the riser group, the G02 box, the H02 row and the I01 row each pick CR-1-01's own Devices", () => {
+  it("the riser group, the G02 box, the H01 row and the I01 row each pick CR-1-01's own Devices", () => {
     const doc = sample();
     const cr = named(doc, "CR-1-01");
     const acp = named(doc, "ACP-1-01");
@@ -122,8 +122,8 @@ describe("one selection: each page outlines the pick and picks the same Device",
     const boxes = wordIn(g02, "data-shows", cr.id).filter((el) => el.includes("data-wall-box"));
     expect(boxes.map((el) => /data-wall-box="([^"]*)"/.exec(el)![1])).toEqual(["closet-mdf/acp:ACP-1-01", "closet-mdf/acp:LPS-1-01"]);
     expect(boxes[0]).toContain(`data-pick-device="${acp.id}"`);
-    // H02: board C and CR-1-01's Termination row; the row opens and picks CR-1-01.
-    const h02 = wordIn(render(doc, "H2"), "data-shows", cr.id);
+    // H01: board C and CR-1-01's Termination row; the row opens and picks CR-1-01.
+    const h02 = wordIn(render(doc, "H1"), "data-shows", cr.id);
     expect(h02.map((el) => /data-hit-kind="(\w+)"/.exec(el)![1])).toEqual(["board", "door"]);
     expect(h02[1]).toContain(`data-open-device="${cr.id}"`);
     // I01: its row picks CR-1-01.
@@ -136,7 +136,7 @@ describe("one selection: each page outlines the pick and picks the same Device",
 
   it("the hits never reach the paper: the panel drawing prints the same", () => {
     const doc = sample();
-    const column = panelSheetColumn(doc, sheet(doc, "H2"), (id) => typicalSheetOf(doc, id))!;
+    const column = panelSheetColumn(doc, sheet(doc, "H1"), (id) => typicalSheetOf(doc, id))!;
     expect(JSON.stringify(column.drawing.prims)).not.toContain(`"shows":`);
     expect(column.drawing.hits?.some((hit) => hit.shows?.length)).toBe(true);
   });

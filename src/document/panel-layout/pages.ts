@@ -99,16 +99,39 @@ function fit(widths: number[], max: number): number[] {
   return total > max ? widths.map((w) => (w * max) / total) : widths;
 }
 
-function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
+/**
+ * 15 pt on 11x17 from the table above to this table's title, when the Board Schedule sits under the
+ * Enclosure Schedule on its Sheet (Columbia SEC-I02 measures 14.9, 18.4 and 14.1 pt between its four).
+ */
+const UNDER_GAP_IN = 15 / 72;
+
+/** Draws the page's tables; `under` is the foot of the table above them on a shared Sheet. Returns the y under the last table. */
+function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number, under?: number): number {
   const two = page.chunks.length > 1;
+  let bottom = 0;
   // The tables start on the one left edge every schedule page shares (UI audit 4).
   const colW = two ? (w - SCHEDULE_LEFT_IN11 - MARGIN * 2) / 2 : w - SCHEDULE_LEFT_IN11 - MARGIN;
   page.chunks.forEach((column, i) => {
     // No page title over the tables: each carries its own, at the top left as every schedule Sheet sets it (UI audit 2).
-    let y = SCHEDULE_TITLE_BASELINE_IN11 - TABLE_TITLE_BASELINE_IN;
+    let y = under === undefined ? SCHEDULE_TITLE_BASELINE_IN11 - TABLE_TITLE_BASELINE_IN : under + UNDER_GAP_IN - TABLE_TITLE_BASELINE_IN;
     // Natural widths, as Schneider sizes each column to its words; never wider than the page column.
-    for (const table of column) y = drawTable(ink, SCHEDULE_LEFT_IN11 + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW)) + 0.35;
+    for (const table of column) {
+      const foot = drawTable(ink, SCHEDULE_LEFT_IN11 + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW));
+      bottom = Math.max(bottom, foot);
+      y = foot + (under === undefined ? 0.35 : UNDER_GAP_IN - TABLE_TITLE_BASELINE_IN);
+    }
   });
+  return bottom;
+}
+
+/**
+ * The Board Schedule's tables as they print under the Enclosure Schedule on its Sheet (panel-sheets.ts,
+ * `boardRide`): the same tables, from `under` (the Enclosure Schedule's foot) down, and how far they reach.
+ */
+export function boardScheduleUnder(page: Extract<PanelPage, { kind: "schedule" }>, w: number, h: number, under: number): { drawing: Drawing; bottom: number } {
+  const ink = new Ink();
+  const bottom = drawSchedule(ink, page, w, under);
+  return { drawing: { width: w, height: h, prims: ink.prims, face: FACE, hits: ink.hits }, bottom };
 }
 
 /** Components key and Notes under the panel views, from `y`; returns the y under them. */

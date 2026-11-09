@@ -44,8 +44,8 @@ describe("plot page list", () => {
     expect(by("C01")).toMatchObject({ kind: "riser", recipe: "riser", key: "riser:1", generated: true, handWork: [], printed: true });
     expect(by("G02")).toMatchObject({ kind: "wallLayout", key: "wall:closet-mdf", generated: true });
     // Slice 7: a Panel Type page is known by the panel it draws (its ACP's id), so it keeps its notes when letters close up.
-    expect(by("H02")).toMatchObject({ kind: "panelType" });
-    expect(by("H02").key).toMatch(/^panelType:[0-9a-f-]{36}$/);
+    expect(by("H01")).toMatchObject({ kind: "panelType" });
+    expect(by("H01").key).toMatch(/^panelType:[0-9a-f-]{36}$/);
     expect(by("I01")).toMatchObject({ kind: "schedule", key: "schedule:access:1" });
     expect(by("L01")).toMatchObject({ kind: "detail", key: "detail:door:1" });
     expect(by("B01")).toMatchObject({ kind: "floorPlan", recipe: null, generated: false });
@@ -77,11 +77,11 @@ describe("plot page show", () => {
     expect(shown.backbones).toHaveLength(1);
   });
 
-  it("lists G02's boxes, H02's panel, L01's Typicals and I01's rows", async () => {
+  it("lists G02's boxes, H01's panel, L01's Typicals and I01's rows", async () => {
     const g02 = await ok("page", "show", JOB, "G02");
     expect(g02.closets[0].closet).toMatch(/MDF/);
     expect(g02.closets[0].boxes.some((box: { tag: string }) => box.tag === "ACP-1-01")).toBe(true);
-    const h02 = await ok("page", "show", JOB, "H02");
+    const h02 = await ok("page", "show", JOB, "H01");
     expect(h02.panels[0]).toMatchObject({ panel: "ACP-1-01", ref: expect.stringMatching(/^device:/) });
     const l01 = await ok("page", "show", JOB, "L01");
     expect(l01.typicals.length).toBeGreaterThan(1);

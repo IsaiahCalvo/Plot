@@ -98,6 +98,7 @@ import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts"
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
 import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
+import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
@@ -3671,7 +3672,7 @@ async function putScheduleOnSheets(): Promise<void> {
     const spec = tableSpec(kind);
     const details = state.document.sections.find((section) => section.letter === spec.section)?.sheets.filter((one) => one.kind === "detail") ?? [];
     // H01 carries the Board Schedule; the first panel's Termination Schedule is on H02.
-    const sheet = kind === "termination" ? (details[1] ?? details[0]) : details[0];
+    const sheet = panelTableSheet(state.document, kind) ?? (kind === "termination" ? (details[1] ?? details[0]) : details[0]);
     if (sheet) openSheet(sheet.id);
     setStatus(sheet ? `${spec.title}: Sheet ${drawingNumber(sheet.id)}` : `Plot prints the ${spec.title} once a closet has an ACP.`, sheet ? "ok" : "error", sheet?.id ?? null);
     render();

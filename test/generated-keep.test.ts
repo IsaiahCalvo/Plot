@@ -122,28 +122,28 @@ describe("a closet deleted with notes on its wall layout", () => {
 });
 
 describe("a panel deleted with notes on its panel layout", () => {
-  it("keeps H03 as a plain Sheet with the Text box", async () => {
-    await note("H3", "HAND NOTE ON H03");
+  it("keeps H02 as a plain Sheet with the Text box", async () => {
+    await note("H2", "HAND NOTE ON H02");
     const step = await ok("device", "delete", JOB, "ACP-1-02");
     expect(step.changes.removed).toEqual(["Device ACP-1-02"]);
-    expect(step.changes.kept).toBe("ACP-1-02 is gone. H03 had your notes, so Plot kept it as a plain Sheet.");
-    expect(sheet(doc(), "H3")?.kind).toBe("plan");
-    expect(sheet(doc(), "H3")?.shapes).toHaveLength(1);
-    // A panel added again draws on H04, and H03 still prints at its number.
+    expect(step.changes.kept).toBe("ACP-1-02 is gone. H02 had your notes, so Plot kept it as a plain Sheet.");
+    expect(sheet(doc(), "H2")?.kind).toBe("plan");
+    expect(sheet(doc(), "H2")?.shapes).toHaveLength(1);
+    // A panel added again draws on H03, and H02 still prints at its number.
     const again = await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,14", "--closet", "IDF 1", "--model", "LP1502");
-    expect(again.changes.added).toContain("Sheet H04");
-    expect(doc().sections.find((section) => section.letter === "H")!.sheets.map((one) => one.id)).toEqual(["H1", "H2", "H3", "H4"]);
+    expect(again.changes.added).toContain("Sheet H03");
+    expect(doc().sections.find((section) => section.letter === "H")!.sheets.map((one) => one.id)).toEqual(["H1", "H2", "H3"]);
   });
 
   it("keeps both pages of one step and names them together", async () => {
     await note("G5", "WALL NOTE");
-    await note("H3", "PANEL NOTE");
+    await note("H2", "PANEL NOTE");
     const before = doc();
     const acp = before.devices.find((device) => device.name === "ACP-1-02")!;
     const closet = before.closets!.find((one) => one.name === "IDF 3")!;
     const once = applyAction({ document: before, action: { type: "deleteCloset", closetId: closet.id } });
     const after = applyAction({ document: once, action: { type: "deleteDevice", deviceId: acp.id } });
-    expect(keptWords(before, after)).toBe("IDF 3 is gone. G05 and H03 had your notes, so Plot kept them as plain Sheets.");
+    expect(keptWords(before, after)).toBe("IDF 3 is gone. G05 and H02 had your notes, so Plot kept them as plain Sheets.");
   });
 });
 

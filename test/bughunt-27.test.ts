@@ -38,7 +38,7 @@ function siteAt(doc: PlotDocument, xFt: number, yFt: number): string {
   return `${x.toFixed(3)},${y.toFixed(3)}`;
 }
 const h02Words =(doc: PlotDocument): string[] => {
-  const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H02")!;
+  const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H01")!;
   return panelSheetColumn(doc as never, sheet, () => "L01")!.drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : []));
 };
 
@@ -64,7 +64,7 @@ describe("bughunt 27: bughunt 26's left list", () => {
     expect(parts.find((row) => row.includes("DTK-MRJPOE"))).toContain("| 3 | 3 Devices");
   });
 
-  it("gives H02's Typical Terminations a second column when the door types run past the page's foot (Left 3)", async () => {
+  it("gives H01's Typical Terminations a second column when the door types run past the page's foot (Left 3)", async () => {
     const JOB = "Maglock";
     await ok("job", "new", JOB, "--name", "Maglock");
     for (const [x, door] of [[3, "100"], [5, "101"], [7, "102"], [9, "103"]] as const) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},8`, "--door", door);
