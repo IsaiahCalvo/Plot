@@ -16,7 +16,6 @@ import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { cloudsFromPastIssues, type PastClouds } from "../document/cloud-delta.ts";
 import { uncloudedNewDevices } from "../document/new-device-clouds.ts";
-import { cableTagSnapshot } from "../document/cable-tag-changes.ts";
 import type { NewClouds } from "./print-issue-record.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
@@ -32,8 +31,7 @@ export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow")
 export function newCloudsOf(document: PlotDocument): NewClouds | undefined {
   const last = document.issues?.at(-1);
   if (!last) return undefined;
-  const cabled = last.deviceIds ? undefined : new Set(Object.keys(cableTagSnapshot(document as unknown as Parameters<typeof cableTagSnapshot>[0])));
-  const list = uncloudedNewDevices(document, cabled);
+  const list = uncloudedNewDevices(document);
   return list.length > 0 ? { last: last.number, list } : undefined;
 }
 

@@ -32,8 +32,19 @@ export type RevisionHost<S extends Section> = {
 };
 export type RevisionChange<S extends Section> = { sections?: S[]; issues?: SetIssue[] };
 
-/** The number the next issue takes: one past the last, else 0. */
+/**
+ * The number the next issue takes: one past the last, else 0. A set whose last issue went out under a letter
+ * ("A", Issued for Customer Review) takes the next letter: after A the box offered 0, as if nothing had gone out
+ * (Davion week-two walk, 2026-11-09). He types 0 himself when the set goes to construction.
+ */
 export function nextIssueNumber(host: { readonly issues?: readonly SetIssue[] }): string {
+  const used = new Set((host.issues ?? []).map((issue) => issue.number.trim().toUpperCase()));
+  const last = (host.issues ?? []).at(-1)?.number.trim() ?? "";
+  if (/^[A-Ya-y]$/.test(last)) {
+    for (let code = last.toUpperCase().charCodeAt(0) + 1; code <= 90; code += 1) {
+      if (!used.has(String.fromCharCode(code))) return String.fromCharCode(code);
+    }
+  }
   const numbers = (host.issues ?? []).map((issue) => Number.parseInt(issue.number, 10)).filter(Number.isFinite);
   return numbers.length > 0 ? String(Math.max(...numbers) + 1) : "0";
 }

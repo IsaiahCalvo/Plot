@@ -11,12 +11,11 @@ import { drawingNumber, setSheets, viewportBoxInches, type PlotLike } from "./sh
  * with; the next Issue lists the ones that are new and offers to cloud them, one
  * cloud around each group that sits together, in one undo step.
  *
- * An issue recorded before Plot kept its Devices is read from the cable tags it
- * kept: a Device that has a cable now and had none then is new.
+ * An issue recorded before Plot kept its Devices is read from the cable tags it kept.
  */
 
-/** Devices closer than this, on paper, share a cloud. */
-const GROUP_GAP_IN = 2;
+/** Devices closer than this, in the Viewport's inches, share a cloud (about 1.5 in on an 11x17 print). */
+const GROUP_GAP_IN = 3;
 /** Room around a group for its symbols. */
 const CLOUD_PAD_IN = 0.45;
 /** Room above it: a tag bubble sits over its symbol, and the cloud goes around both. */
@@ -34,17 +33,22 @@ export type NewDeviceClouds = {
   readonly boxes: readonly { readonly a: Point; readonly b: Point }[];
 };
 
-/** The Devices on the job that were not in the last issue. `cabled`: ids that carry a cable tag now, for an old issue. */
-function newDevices(host: Host, cabled?: ReadonlySet<string>): Device[] {
+/**
+ * The Devices on the job that were not in the last issue. An older issue kept only the Devices that had a
+ * cable tag; a Device gets a tag later without being new (Davion: ACP-1-01), so that issue is read by order
+ * instead: Devices join the end of the job's list, and the ones past the last Device it knew are new.
+ */
+function newDevices(host: Host): Device[] {
   const last = host.issues?.at(-1);
   if (!last) return [];
   if (last.deviceIds) {
     const known = new Set(last.deviceIds);
     return host.devices.filter((device) => !known.has(device.id));
   }
-  if (!last.cableTags || !cabled) return [];
+  if (!last.cableTags) return [];
   const known = new Set(Object.keys(last.cableTags));
-  return host.devices.filter((device) => cabled.has(device.id) && !known.has(device.id));
+  const end = host.devices.reduce((at, device, index) => (known.has(device.id) ? index : at), -1);
+  return end < 0 ? [] : host.devices.slice(end + 1);
 }
 
 function inside(point: Point, frame: readonly Point[]): boolean {
@@ -68,8 +72,8 @@ function groups(points: readonly Point[]): Point[][] {
   return out;
 }
 
-export function uncloudedNewDevices(host: Host, cabled?: ReadonlySet<string>): NewDeviceClouds[] {
-  const fresh = newDevices(host, cabled);
+export function uncloudedNewDevices(host: Host): NewDeviceClouds[] {
+  const fresh = newDevices(host);
   if (fresh.length === 0) return [];
   return setSheets(host).flatMap((sheet) => {
     const frames = sheet.shapes.filter(drawsCloud).map((shape) => cloudFrame(shape)?.points ?? []).filter((frame) => frame.length > 0);

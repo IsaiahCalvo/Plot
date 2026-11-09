@@ -46,13 +46,25 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(uncloudedNewDevices(clouded)).toEqual([]);
   });
 
-  it("reads an older issue from its cable tags: a Device with a cable now and none then is new", () => {
+  it("reads an older issue by order: Devices past the last one it knew are new, and an old one that gained a cable is not", () => {
     const job = issuedJob();
     const document = job.drop(6, 4);
-    const added = document.devices.at(-1)!.id;
-    const old = { ...document, issues: document.issues!.map(({ deviceIds: _gone, ...issue }) => ({ ...issue, cableTags: Object.fromEntries(document.devices.slice(0, 2).map((device) => [device.id, ["X-01"]])) })) };
-    expect(uncloudedNewDevices(old, new Set([added]))[0]!.count).toBe(1);
-    expect(uncloudedNewDevices(old, new Set())).toEqual([]);
-    expect(newDeviceCloudActions(uncloudedNewDevices(old, new Set([added])), "")).toEqual([]);
+    // The older record knew only the second Device (the first had no cable tag then).
+    const old = { ...document, issues: document.issues!.map(({ deviceIds: _gone, ...issue }) => ({ ...issue, cableTags: { [document.devices[1]!.id]: ["X-01"] } })) };
+    expect(uncloudedNewDevices(old)[0]!.count).toBe(1);
+    expect(newDeviceCloudActions(uncloudedNewDevices(old), "")).toEqual([]);
+    const none = { ...old, issues: old.issues.map((issue) => ({ ...issue, cableTags: {} })) };
+    expect(uncloudedNewDevices(none)).toEqual([]);
+  });
+});
+
+describe("the next revision after a lettered one", () => {
+  it("takes the next letter, and one past the last number otherwise", async () => {
+    const { nextIssueNumber } = await import("../src/document/revision-actions.ts");
+    const issue = (number: string) => ({ id: number, number, date: "", description: "", basis: "", by: "", sheetIds: [] });
+    expect(nextIssueNumber({ issues: [] })).toBe("0");
+    expect(nextIssueNumber({ issues: [issue("A")] })).toBe("B");
+    expect(nextIssueNumber({ issues: [issue("A"), issue("B"), issue("0")] })).toBe("1");
+    expect(nextIssueNumber({ issues: [issue("0"), issue("1")] })).toBe("2");
   });
 });
