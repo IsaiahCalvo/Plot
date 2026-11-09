@@ -42,7 +42,37 @@ export type UnderlayDisplay = {
    * opens (`settleUnmeasured`), and saved.
    */
   readonly measured?: true;
+  /**
+   * 0 to 2, PDF plans only: points added to every line of the plan on the
+   * printed sheet. An architect's plan plotted in hairlines (CPC High Point:
+   * a bare outline, no room names) is at the right gray and still too faint
+   * to read under the Devices; this is the plot style's line weight he never
+   * had a say in. The plan is drawn again half this far to each side and the
+   * darkest of the drawings is kept, so a line grows by this much and white
+   * stays white. Absent: 0, the plan as drawn.
+   */
+  readonly weight?: number;
 };
+
+export const MAX_UNDERLAY_WEIGHT_PT = 2;
+
+export function clampUnderlayWeight(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.round(Math.min(MAX_UNDERLAY_WEIGHT_PT, Math.max(0, value)) * 100) / 100;
+}
+
+/** The added line weight in use, in points on the printed sheet: 0 for a picture plan, whose lines are pixels already. */
+export function underlayWeightOf(underlay: Underlay | null | undefined): number {
+  return underlay?.source.kind === "pdf" ? clampUnderlayWeight(underlayDisplayOf(underlay).weight) : 0;
+}
+
+/** Where the plan is drawn again for an added weight: half the weight to each side, in the weight's own unit. */
+export function underlayWeightOffsets(weight: number): readonly (readonly [number, number])[] {
+  const r = weight / 2;
+  return r > 0 ? [[r, 0], [-r, 0], [0, r], [0, -r]] : [];
+}
 
 export const MAX_UNDERLAY_LEVELS = 0.9;
 
@@ -74,12 +104,13 @@ export function parseUnderlayDisplay(value: unknown): UnderlayDisplay | undefine
   if (!value || typeof value !== "object") {
     return undefined;
   }
-  const record = value as { tone?: unknown; opacity?: unknown; levels?: unknown; measured?: unknown };
+  const record = value as { tone?: unknown; opacity?: unknown; levels?: unknown; measured?: unknown; weight?: unknown };
   // Jobs saved before the American spelling stored "colour"; read it as Color and save "color".
   const tone: UnderlayTone = record.tone === "color" || record.tone === "colour" ? "color" : record.tone === "photo" ? "photo" : "faded";
   const opacity = typeof record.opacity === "number" ? clampUnderlayOpacity(record.opacity) : 1;
   const levels = clampUnderlayLevels(record.levels);
-  return { tone, opacity, ...(levels > 0 ? { levels } : {}), ...(record.measured === true ? { measured: true as const } : {}) };
+  const weight = clampUnderlayWeight(record.weight);
+  return { tone, opacity, ...(levels > 0 ? { levels } : {}), ...(record.measured === true ? { measured: true as const } : {}), ...(weight > 0 ? { weight } : {}) };
 }
 
 export function underlayDisplayOf(underlay: Underlay | null | undefined): UnderlayDisplay {
@@ -93,7 +124,8 @@ export function withUnderlayDisplay(underlay: Underlay, patch: Partial<UnderlayD
   const levels = clampUnderlayLevels(patch.levels === undefined ? was.levels : patch.levels);
   // A tone or a Contrast set by hand or from a measure settles the plan: opening the job leaves it be.
   const measured = was.measured || patch.measured === true || patch.tone !== undefined || patch.levels !== undefined;
-  return { ...underlay, display: { tone, opacity, ...(levels > 0 ? { levels } : {}), ...(measured ? { measured: true as const } : {}) } };
+  const weight = clampUnderlayWeight(patch.weight === undefined ? was.weight : patch.weight);
+  return { ...underlay, display: { tone, opacity, ...(levels > 0 ? { levels } : {}), ...(measured ? { measured: true as const } : {}), ...(weight > 0 ? { weight } : {}) } };
 }
 
 /**

@@ -50,10 +50,29 @@ export function readFacts(pages) {
     scales: Object.fromEntries(pages.map((page) => [page.number, titleBlock(page).scale])),
     typicals: readTypicals(pages.find((page) => page.title === "Legend")),
     patching: readPatching(pages.filter((page) => page.title?.startsWith("Patching Schedule"))),
-    cameras: readCameras(pages.filter((page) => page.title?.startsWith("Camera Schedule"))),
-    cables: readCables(pages.filter((page) => page.title?.startsWith("Cable Schedule"))),
-    doors: readDoors(pages.filter((page) => page.title?.startsWith("Access Control Point Schedule"))),
+    cameras: readCameras(tablePages(pages, "Camera Schedule")),
+    cables: readCables(tablePages(pages, "Cable Schedule")),
+    doors: readDoors(tablePages(pages, "Access Control Point Schedule", "Access Control System Point Schedule")),
   };
+}
+
+/** A line that titles a table on a Sheet several tables share ("Camera Schedule" over its header row). */
+const TABLE_TITLE = /^(.+ Schedule|Device Count and Bill of Materials|Demolition List|Storage and Bandwidth)$/;
+
+/**
+ * The pages that print one schedule: its own Sheets by their title, and a shared Sheet
+ * ("Schedules") cut down to the lines between this table's title and the next table's. `printed` is the
+ * title over the table when it differs from the Sheet's.
+ */
+function tablePages(pages, title, printed = title) {
+  return pages.flatMap((page) => {
+    if (page.title?.startsWith(title)) return [page];
+    const flat = page.lines.filter((line) => line.angle === undefined);
+    const own = flat.find((line) => line.text === printed);
+    if (!own) return [];
+    const next = Math.min(...flat.filter((line) => line.y > own.y && Math.abs(line.x - own.x) < 2 && TABLE_TITLE.test(line.text)).map((line) => line.y), Infinity);
+    return [{ ...page, lines: page.lines.filter((line) => line.y > own.y && line.y < next) }];
+  });
 }
 
 /** The title block's first revision row (#, DATE, DESCRIPTION, BY), and its basis off the Drawing List's Revision Log. */

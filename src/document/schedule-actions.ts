@@ -74,9 +74,8 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
   }
   if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule or the Board Schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}.`);
   if (isScheduleAlone(document, kind) === alone) return document;
-  const next: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
-  const sections = withSetScheduleSheets(next);
-  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+  // A schedule that rode Section G's Sheet from another Section changes that Sheet's name too (wall-fields/sheets.ts).
+  return withBoardPages({ ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) });
 }
 
 /** Sections G and H and the set schedules laid out again, after the Board Schedule moved between G's Sheet and its own. */

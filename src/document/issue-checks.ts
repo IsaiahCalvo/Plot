@@ -17,7 +17,8 @@ import { wallFieldPlan } from "./wall-fields/columns.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
-import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { roomOf, type SetScheduleHost } from "./set-schedules/table.ts";
+import { deviceSystem, isHeadEnd } from "./closet-homes.ts";
 import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
@@ -53,6 +54,11 @@ export type SetWarning =
   /** A Drawing Scale more than a tenth off the scale the plan's PDF prints, as from a typo in Set scale (bughunt 35). */
   | { readonly kind: "scaleOffPlan"; readonly sheetId: string; readonly number: string; readonly off: ScaleOffPrinted }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
+  /**
+   * Devices whose Location (a schedule's Room) prints blank on a plan Plot cannot read rooms off: a picture
+   * or a scan, with no room Zone under them (Hazlet walk T2). A PDF plan with its words is read at Issue.
+   */
+  | { readonly kind: "noRooms"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
@@ -222,6 +228,21 @@ export function setWarnings(host: Host): SetWarning[] {
     const doc = host as unknown as Parameters<typeof coverageGapsOn>[0];
     for (const sheet of sheets) {
       for (const gap of coverageGapsOn(doc, sheet)) out.push({ kind: "coverage", sheetId: sheet.id, number: drawingNumber(sheet.id), gap });
+    }
+  }
+  if (host.stencil) {
+    const roomHost = host as unknown as Parameters<typeof deviceSystem>[0] & Parameters<typeof isHeadEnd>[0] & SetScheduleHost;
+    for (const sheet of sheets) {
+      if (sheet.kind !== "plan" || sheet.viewport.underlay?.source.kind !== "image") continue;
+      const tags = printed
+        .filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id)
+        .filter((device) => {
+          const system = deviceSystem(roomHost, device);
+          return !!system && system !== "network" && !isHeadEnd(roomHost, device) && !roomOf(device, roomHost);
+        })
+        .map((device) => device.name)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      if (tags.length > 0) out.push({ kind: "noRooms", sheetId: sheet.id, number: drawingNumber(sheet.id), tags });
     }
   }
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
@@ -500,6 +521,10 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
     case "scaleOffPlan":
       return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
+    case "noRooms": {
+      const n = warning.tags.length;
+      return `${n === 1 ? "1 Device" : `${n} Devices`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw room Zones on ${warning.number}, or type each Location.`;
+    }
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":

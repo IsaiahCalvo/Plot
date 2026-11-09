@@ -2,7 +2,8 @@ import { findViewport, viewportCrop, type PlotViewport } from "../document/viewp
 import { isLayerHidden } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
-import { underlayDisplayOf } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayWeightOf } from "../document/underlay-display.ts";
+import { thickenRaster } from "./underlay-tone.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions, imageUnderlaySrc } from "./underlay-raster.ts";
@@ -44,7 +45,7 @@ function keyOf(underlay: Underlay, vp: PlotViewport): string {
   const { crop, widthIn, heightIn } = boxOf(vp);
   const p = underlay.placement;
   const bytes = underlay.source.bytesBase64;
-  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k].join("|");
+  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k, underlayWeightOf(underlay)].join("|");
 }
 
 async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCanvasElement | null> {
@@ -76,6 +77,15 @@ async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCan
     await page.render({ canvasContext: context, canvas, viewport, ...pdfRenderOptions() }).promise;
   } finally {
     await pdf.destroy();
+  }
+  // The plan's added line weight, as the live plan and the issued PDF draw it (underlay-tone.ts).
+  const weight = underlayWeightOf(underlay);
+  if (weight > 0) {
+    const once = document.createElement("canvas");
+    once.width = canvas.width;
+    once.height = canvas.height;
+    once.getContext("2d", { alpha: false })?.drawImage(canvas, 0, 0);
+    thickenRaster(context, once, weight, scalePx * k);
   }
   return canvas;
 }

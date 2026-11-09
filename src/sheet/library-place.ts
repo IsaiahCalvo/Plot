@@ -14,6 +14,7 @@ import { applyLibraryFilter, libraryView } from "./library-panel.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
 import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
 import { setFocusedOpening } from "./wall-focus.ts";
+import { DRAG_START_PX } from "./handle-kit.ts";
 
 /**
  * Placing a library symbol, as Rayon places a block: drag a card onto the
@@ -185,7 +186,7 @@ export function startCardDrag(symbolId: string, event: PointerEvent): void {
   const startY = event.clientY;
   let dragging = false;
   const move = (e: PointerEvent): void => {
-    if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) >= 8) {
+    if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) >= DRAG_START_PX) {
       dragging = true;
       makeGhost(symbol, e.clientX, e.clientY);
     }

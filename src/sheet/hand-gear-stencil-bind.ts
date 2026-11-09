@@ -5,6 +5,7 @@ import { cleanTyped, partOf, typedProblem, type HandPart, type HandTyped, type P
 import { sheetHost } from "./sheet-manage.ts";
 import { handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { landedWords, landingAt, landingRect, showGhost, svgPoint } from "./hand-gear-desk.ts";
+import { DRAG_START_PX } from "./handle-kit.ts";
 
 /**
  * The Equipment Stencil's hands (BUILD-PLAN slice 18): search, drag a tile
@@ -60,7 +61,7 @@ function dragTile(event: PointerEvent, ref: PartRef): void {
   tag.className = "gear-drag-tag";
   tag.textContent = part.label;
   const move = (e: PointerEvent): void => {
-    if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
+    if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < DRAG_START_PX) return;
     if (!moved) { moved = true; document.body.append(tag); }
     tag.style.left = `${e.clientX + 12}px`;
     tag.style.top = `${e.clientY + 12}px`;

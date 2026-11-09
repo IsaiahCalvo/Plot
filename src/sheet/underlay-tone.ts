@@ -1,4 +1,4 @@
-import { UNDERLAY_FADED_MATRIX, UNDERLAY_PHOTO_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, underlayToneMatrix, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
+import { UNDERLAY_FADED_MATRIX, UNDERLAY_PHOTO_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, underlayToneMatrix, underlayWeightOffsets, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
 
 /**
  * The Faded tone, baked into a PDF Underlay's pixels once, instead of a CSS
@@ -52,11 +52,16 @@ export function toneFadedPixels(data: Uint8ClampedArray, levels = 0, m: readonly
   }
 }
 
-type Toned = HTMLCanvasElement & { __plotRaw?: HTMLCanvasElement };
+type Toned = HTMLCanvasElement & { __plotRaw?: HTMLCanvasElement; __plotPxPerIn?: number };
 
-/** Keep the untoned raster beside the canvas, so a tone change repaints without pdf.js. */
-export function keepRawRaster(canvas: HTMLCanvasElement, raw: HTMLCanvasElement): void {
+/**
+ * Keep the untoned raster beside the canvas, so a tone change repaints without
+ * pdf.js. `pxPerIn` is the raster's pixels to an inch of the printed sheet,
+ * which is what turns the plan's added line weight (points) into pixels.
+ */
+export function keepRawRaster(canvas: HTMLCanvasElement, raw: HTMLCanvasElement, pxPerIn = 0): void {
   (canvas as Toned).__plotRaw = raw;
+  (canvas as Toned).__plotPxPerIn = pxPerIn;
 }
 
 export function rawRasterOf(canvas: HTMLCanvasElement): HTMLCanvasElement | undefined {
@@ -68,12 +73,28 @@ export function levelsMark(levels: number): string {
   return levels > 0 ? String(levels) : "";
 }
 
+/**
+ * The plan's added line weight on a raster: the picture drawn again half the
+ * weight to each side, keeping the darkest, as the issued PDF draws the page
+ * again with a Darken blend (print-underlay-pdf.ts). `context` already holds
+ * the picture once.
+ */
+export function thickenRaster(context: CanvasRenderingContext2D, source: CanvasImageSource, weightPt: number, pxPerIn: number): void {
+  const px = (weightPt / 72) * pxPerIn;
+  if (!(px > 0)) return;
+  context.save();
+  context.globalCompositeOperation = "darken";
+  for (const [dx, dy] of underlayWeightOffsets(px)) context.drawImage(source, dx, dy);
+  context.restore();
+}
+
 /** Paint the raw raster onto `canvas` in `tone`, and mark it baked so the CSS filter stays off. */
-export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels = 0): void {
+export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels = 0, weightPt = 0): void {
   const raw = rawRasterOf(canvas);
   const stretch = tone === "faded" ? levels : 0;
   const baked = tone !== "color";
-  if (!raw || (canvas.dataset.baked === tone && (canvas.dataset.levels ?? "") === levelsMark(stretch))) {
+  const weight = weightPt > 0 && ((canvas as Toned).__plotPxPerIn ?? 0) > 0 ? weightPt : 0;
+  if (!raw || (canvas.dataset.baked === tone && (canvas.dataset.levels ?? "") === levelsMark(stretch) && (canvas.dataset.weight ?? "") === levelsMark(weight))) {
     return;
   }
   if (canvas.width !== raw.width) canvas.width = raw.width;
@@ -83,6 +104,7 @@ export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels 
     return;
   }
   context.drawImage(raw, 0, 0);
+  thickenRaster(context, raw, weight, (canvas as Toned).__plotPxPerIn ?? 0);
   if (baked) {
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
     // Photo is the same kind of matrix with its own numbers, and no levels.
@@ -92,6 +114,8 @@ export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels 
   canvas.dataset.baked = tone;
   if (stretch > 0) canvas.dataset.levels = levelsMark(stretch);
   else delete canvas.dataset.levels;
+  if (weight > 0) canvas.dataset.weight = levelsMark(weight);
+  else delete canvas.dataset.weight;
 }
 
 /**

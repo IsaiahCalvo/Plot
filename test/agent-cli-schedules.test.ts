@@ -31,7 +31,9 @@ describe("plot schedule", () => {
   });
 
   it("prints the camera schedule on N01 by itself; --off takes it off the set until it is put back, one undo step each", async () => {
-    // Slice 12: a schedule the job needs is in the set once it has a row.
+    // Slice 12: a schedule the job needs is in the set once it has a row. A short one rides G01 with the short G schedules.
+    expect((await ok("schedule", "show", JOB, "camera")).sheets).toEqual(["G01"]);
+    await ok("schedule", "sheets", JOB, "camera", "--own-sheet");
     expect((await ok("schedule", "show", JOB, "camera")).sheets).toEqual(["N01"]);
     const off = await ok("schedule", "sheets", JOB, "camera", "--off");
     expect(off.changes.removed).toEqual(["Sheet N01"]);

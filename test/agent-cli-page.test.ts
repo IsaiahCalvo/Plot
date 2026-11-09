@@ -33,6 +33,8 @@ beforeAll(async () => {
   const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
   mkdirSync(path.join(root, JOB));
   saveNewPlot({ document: doc, path: path.join(root, JOB, `${JOB}.plt`) });
+  // The short Access Control Point Schedule would ride G01: these tests look at it on its own Sheet, I01.
+  await ok("schedule", "sheets", JOB, "access", "--own-sheet");
 }, 120000);
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));

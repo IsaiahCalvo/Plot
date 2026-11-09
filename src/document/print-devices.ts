@@ -250,8 +250,17 @@ function printedBubbles(
   symbols?: SymbolHost,
 ): PrintedTag[] {
   // item.w is the bubble's own diameter: the Sheet's, or a long tag's larger one.
+  // His own spots, each settled against its symbol. A spot set for a smaller ring can land on another
+  // hand-set bubble once the ring grows (Saddle River's three amplifiers, 0.25 in apart): the later one
+  // then finds its own clear spot, as an unpinned tag does, so no two rings ever print lapped.
+  const pins: ({ dxIn: number; dyIn: number } | undefined)[] = [];
+  items.forEach((item, index) => {
+    const spot = item.device.tagAt ? settledBubbleSpot(item.device.placement.widthIn, item.device.placement.heightIn, item.device.tagAt, item.w / 2, edgeOf(symbols, item.device).edge) : undefined;
+    const lapped = spot && pins.some((other, k) => other && Math.hypot(item.cx + spot.dxIn - items[k]!.cx - other.dxIn, item.cy + spot.dyIn - items[k]!.cy - other.dyIn) < (item.w + items[k]!.w) / 2 - 0.002);
+    pins[index] = lapped ? undefined : spot;
+  });
   const places = placeBubbles(
-    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: settledBubbleSpot(item.device.placement.widthIn, item.device.placement.heightIn, item.device.tagAt, item.w / 2, edgeOf(symbols, item.device).edge) } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
+    items.map((item, index) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(pins[index] ? { pinned: pins[index]! } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
@@ -547,30 +556,17 @@ export function sheetBubbleWordPt(document: TagDocument, devices: readonly Devic
 const CROWDED_SHARE = 0.1;
 /** Fewer led bubbles than this never make a plan crowded: three tags round one door are not a crowd. */
 const CROWDED_LEAST = 4;
-/**
- * A plan is small when it prints smaller than this on 11x17: between SE-011's
- * 1/16" = 1'-0" (1:192, usual ring) and Galaxy's 3/64" (1:256) and 550
- * Madison's 1:250 (small ring). Both rings cover about six feet of building.
- */
-const SMALL_PLAN_RATIO = 224;
-
 const crowdCache = new Map<string, { key: string; crowded: boolean }>();
 const fitCache = new WeakMap<readonly Device[], { key: unknown[]; fit: TagFit }>();
 
-/** Real inches per printed inch on 11x17, or null for a plan with no scale. */
-function planRatio(sheet: Sheet): number | null {
-  const underlay = sheet.viewport.underlay;
-  const paged = underlay ? pageScaleOf(underlay)?.paperInPerWorldIn : undefined;
-  const scale = paged && paged > 0 ? paged : scaleOfLabel(sheet.viewport.drawingScale);
-  return scale && scale > 0 && Number.isFinite(scale) ? 1 / printedScaleOn(scale) : null;
-}
-
 /**
  * The job's ring size (tag-bubble.ts `TagFit`): his pick, or on Auto the small
- * ring when half the job's tags sit on small plans, or any plan is crowded at
- * the usual ring. One size through the set, as Schneider's sets and System
+ * ring when any plan is crowded at the usual ring. Scale alone no longer picks
+ * it: Hillsdale, Englewood, Maria Varisco and Somerset printed 4.4 to 5.2 pt
+ * words in 0.3 in rings on plans with room for SE-011's 5.9 pt in 0.39 in
+ * (third look pass, Nov 9). One size through the set, as Schneider's sets and System
  * Surveyor's surveys have, so a paging plan's bubbles match the security
- * plan's. The answer reads only the plans' scales and where the symbols sit,
+ * plan's. The answer reads only the frames and where the symbols sit,
  * never the kept spots, the plan's words or the zoom, so it changes only when
  * a Device is added, moved or removed or a plan is rescaled.
  */
@@ -581,21 +577,16 @@ export function tagFitOf(document: TagDocument): TagFit {
   const cached = fitCache.get(document.devices);
   if (cached && cached.key.every((item, index) => item === key[index])) return cached.fit;
   const regular = bubbleDiameterIn(tagSizePt(document.tagSizePt));
-  let all = 0;
-  let onSmall = 0;
   let crowded = false;
   for (const sheet of allSheets({ sections: document.sections })) {
     if (sheet.kind !== "plan") continue;
     const tagged = shownDevices(document, sheet).filter((device) => tagsOnPlan(document, device, true));
-    all += tagged.length;
-    const ratio = planRatio(sheet);
-    if (ratio !== null && ratio > SMALL_PLAN_RATIO) onSmall += tagged.length;
     if (tagged.length >= CROWDED_LEAST && planIsCrowded(sheet, tagged, regular)) {
       crowded = true;
       break;
     }
   }
-  const fit: TagFit = crowded || (all > 0 && onSmall * 2 >= all) ? "compact" : "regular";
+  const fit: TagFit = crowded ? "compact" : "regular";
   fitCache.set(document.devices, { key, fit });
   return fit;
 }
@@ -608,7 +599,19 @@ function planIsCrowded(sheet: Sheet, tagged: readonly Placed[], diameterIn: numb
   if (cached && cached.key === key) return cached.crowded;
   const places = placeBubbles(tagged.map((d) => ({ cx: d.placement.xIn, cy: d.placement.yIn, w: d.placement.widthIn, h: d.placement.heightIn })), diameterIn, [], bounds, []);
   const led = places.filter((place) => place.leader).length;
-  const crowded = led >= CROWDED_LEAST && led >= tagged.length * CROWDED_SHARE;
+  // Two rings that cannot both find clear paper: the plan is too tight for the usual ring, whatever its leader count.
+  let lapped = false;
+  for (let i = 0; i < places.length && !lapped; i++) {
+    for (let j = i + 1; j < places.length; j++) {
+      const a = tagged[i]!.placement;
+      const b = tagged[j]!.placement;
+      if (Math.hypot(a.xIn + places[i]!.dx - b.xIn - places[j]!.dx, a.yIn + places[i]!.dy - b.yIn - places[j]!.dy) < diameterIn - 0.002) {
+        lapped = true;
+        break;
+      }
+    }
+  }
+  const crowded = lapped || (led >= CROWDED_LEAST && led >= tagged.length * CROWDED_SHARE);
   crowdCache.set(sheet.id, { key, crowded });
   return crowded;
 }

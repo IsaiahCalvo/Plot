@@ -180,7 +180,9 @@ function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "en
     const walls = (section?.sheets ?? []).filter((one) => isWallFieldSheet(one) && one.id !== sheet.id);
     // The Board Schedule's tables print under it when both fit (panel-sheets.ts); the card's box splits them (page-card.ts).
     const how = boardRideOf(doc) ? "Plot lists every box from the wall layouts, and every board and supply under them." : "Plot lists every box from the wall layouts.";
-    return made(recipe, how, walls.map((one) => ({ label: drawingNumber(one.id), words: one.titleBlock.drawingTitle || one.name, go: { kind: "sheet", sheetId: one.id } })), "");
+    // The short schedules that print under it open their own tables, as on any shared schedule Sheet.
+    const riders: PageLink[] = setScheduleRiders(sheet).map((rider) => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } }));
+    return made(recipe, how, [...walls.map((one): PageLink => ({ label: drawingNumber(one.id), words: one.titleBlock.drawingTitle || one.name, go: { kind: "sheet", sheetId: one.id } })), ...riders], "");
   }
   const keys = wallClosetKeysOnSheet(doc, sheet);
   const closets = closetsOf(doc);

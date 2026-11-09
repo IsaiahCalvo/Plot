@@ -5,7 +5,7 @@ import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { madeContentOps, type PrintDocument } from "../src/document/print.ts";
 import { pageMarks } from "../src/document/recipes/page-marks.ts";
-import { buildDiagramModel, type DiagramHost, type DiagramNode } from "../src/document/system-page/diagram-model.ts";
+import { buildDiagramModel, CELL, type DiagramHost, type DiagramNode } from "../src/document/system-page/diagram-model.ts";
 import { diagramItems } from "../src/document/system-page/diagram-layout.ts";
 import { diagramItemsForSheet, isSystemDiagramSheet } from "../src/document/system-page/diagram-sheets.ts";
 import { resolveNoteText } from "../src/document/note-refs.ts";
@@ -134,6 +134,20 @@ describe("the System Diagram page", () => {
     expect(fireKinds.filter((kind) => kind === "ring")).toHaveLength(1);
     expect(fireKinds.filter((kind) => kind !== "ring").every((kind) => kind === "text")).toBe(true);
     expect(words).toContain("FACP");
+  });
+
+  it("draws a job on the cell network straight to the cloud, with no LAN bar or firewall", () => {
+    expect(CELL.test("SOL Video Surveillance GS2-LTE-3")).toBe(true);
+    expect(CELL.test("Camera on a cellular gateway")).toBe(true);
+    expect(CELL.test("CD63-E Outdoor Dome")).toBe(false);
+    const node: DiagramNode = { key: "cams", name: "Security Cameras", lines: [], figure: "camera", style: "edc", deviceIds: ["a"], link: "network", children: [] };
+    const model = { title: "Video System Diagram", lanLabel: "Local Area Network (LAN)", byOthers: false, cloud: ["Verkada Command"], cellular: true as const, above: [], below: [node], apart: [], ties: [] };
+    const items = diagramItems(model, "edc", 32, 23);
+    expect(items.some((item) => item.group === "lan" || item.group === "firewall")).toBe(false);
+    const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words).toContain("Cellular (LTE) Connection");
+    expect(words).not.toContain("Physical Network Connection");
+    expect(items.some((item) => item.kind === "line" && item.group === "cams" && item.dash)).toBe(true);
   });
 
   it("grows a small job's diagram to fill the sheet, and leaves a full one at SEC-D01's size", () => {
