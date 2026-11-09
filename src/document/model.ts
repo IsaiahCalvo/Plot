@@ -3450,7 +3450,9 @@ function applyActionCore(input: {
       const devices = swapped.map((device) => {
         if (!ids.has(device.id) || device.typical?.override !== true) return device;
         const block = document.stencil.blocks.find((item) => item.id === device.blockId);
-        return block?.defaultTypicalId ? { ...device, typical: null, cable: device.cable?.override ? device.cable : null } : device;
+        // Only a default that is a Typical of this job: one still waiting in the library would leave the Device with none, and no cable.
+        const has = block?.defaultTypicalId && document.typicals.some((item) => item.id === block.defaultTypicalId);
+        return has ? { ...device, typical: null, cable: device.cable?.override ? device.cable : null } : device;
       });
       return withDevices(document, devices, input.now);
     }

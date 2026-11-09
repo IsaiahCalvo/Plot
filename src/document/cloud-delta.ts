@@ -102,6 +102,27 @@ export function cloudsFromPastIssues(host: PlotLike & { readonly issues?: readon
   });
 }
 
+/**
+ * One step that sets every such cloud to the issue being recorded (week-two walk, 2026-11-09:
+ * ten clouds were ten trips out of the Issue dialog). Clouds on Sheets out of the set stay.
+ */
+export function pastCloudActions(host: PlotLike & { readonly issues?: readonly { readonly number: string }[] }, next: string): { type: "setCloudRevision"; sheetId: string; shapeId: string; revision: string }[] {
+  const revision = cleanRevision(next);
+  const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)).filter(Boolean));
+  if (!revision || issued.size === 0) return [];
+  return setSheets(host).flatMap((sheet) =>
+    sheet.shapes
+      .filter((shape) => drawsCloud(shape) && issued.has(cleanRevision(shape.revision)))
+      .map((shape) => ({ type: "setCloudRevision" as const, sheetId: sheet.id, shapeId: shape.id, revision })),
+  );
+}
+
+/** The button beside the words: "Set it to revision 1" or "Set them to revision 1". */
+export function pastCloudsFixWords(list: readonly PastClouds[], next: string): string {
+  const one = list.reduce((sum, item) => sum + item.count, 0) === 1;
+  return `Set ${one ? "it" : "them"} to revision ${next.trim()}`;
+}
+
 /** What the Issue dialog says about them, by writing-rules.md. */
 export function pastCloudsText(list: readonly PastClouds[], next: string): string {
   const pages = list.map((item) => item.number);

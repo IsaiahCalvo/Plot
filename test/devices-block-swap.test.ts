@@ -38,4 +38,23 @@ describe("a model swapped on many Devices in one step", () => {
     expect(() => applyAction({ document, action: { type: "setDevicesBlock", deviceIds: ids, value: "No such model" } })).toThrow(/doesn't know/);
     expect(() => applyAction({ document, action: { type: "setDevicesBlock", deviceIds: [], value: "x" } })).toThrow(/Pick the Devices/);
   });
+
+  it("keeps a Typical set by hand unless the new Block's default is a Typical of this job", () => {
+    const { document, from, to } = job();
+    const ids = document.devices.filter((device) => device.blockId === from.id).map((device) => device.id);
+    let doc = applyAction({ document, action: { type: "addTypical", kind: "camera", id: "typ-hand" } });
+    doc = applyAction({ document: doc, action: { type: "addTypical", kind: "camera", id: "typ-default" } });
+    doc = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: ids, value: { kind: "ref", typicalId: "typ-hand" } } });
+    // The new Block's default waits in the library (or is none): the hand choice stays, and so does its cable.
+    doc = applyAction({ document: doc, action: { type: "setBlockDefaultTypical", blockId: to.id, typicalId: null } });
+    const kept = applyAction({ document: doc, action: { type: "setDevicesBlock", deviceIds: ids, value: to.name } });
+    expect(kept.devices.filter((device) => ids.includes(device.id)).map((device) => device.typical)).toEqual(ids.map(() => ({ kind: "ref", typicalId: "typ-hand", override: true })));
+    // The new Block brings a Typical of this job: the Devices follow it.
+    doc = applyAction({ document: doc, action: { type: "setBlockDefaultTypical", blockId: to.id, typicalId: "typ-default" } });
+    const followed = applyAction({ document: doc, action: { type: "setDevicesBlock", deviceIds: ids, value: to.name } });
+    for (const device of followed.devices.filter((item) => ids.includes(item.id))) {
+      expect(device.typical).toMatchObject({ kind: "ref", typicalId: "typ-default" });
+      expect(device.typical?.override).toBeUndefined();
+    }
+  });
 });

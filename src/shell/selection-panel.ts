@@ -1033,7 +1033,8 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.ppBlockJob !== undefined && field.value && panelPinHost) {
     const deviceIds = panelPinHost.document.devices.filter((device) => device.blockId === field.dataset.ppBlockJob).map((device) => device.id);
     const target = panelPinHost.document.stencil.blocks.find((block) => block.name === field.value);
-    const byHand = !target?.defaultTypicalId && panelPinHost.document.devices.some((device) => device.blockId === field.dataset.ppBlockJob && device.typical?.override === true);
+    const follows = Boolean(target?.defaultTypicalId) && panelPinHost.document.typicals.some((item) => item.id === target?.defaultTypicalId);
+    const byHand = !follows && panelPinHost.document.devices.some((device) => device.blockId === field.dataset.ppBlockJob && device.typical?.override === true);
     if (deviceIds.length > 0) send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Swapped ${deviceIds.length} Devices for ${field.value} on every Sheet${byHand ? ". They keep the Typical set by hand; check it suits the new model" : ""}`);
   } else if (field.dataset.pathwayKindSelect !== undefined) {
     const edit = pathwaySelectAction(field);
