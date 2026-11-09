@@ -89,6 +89,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   box.stack.forEach((item, index) => {
     const at = centers[index];
     if (!item.direct || !at) return;
+    // Gear with no cable on it yet (Hazlet's amplifier with no speakers) is its box alone: a run would end in the air.
+    if (!item.direct.code.trim()) return;
     const cy = at.y + at.h / 2;
     out.push(roundedPath([[u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(at.x), u.x(cy)]], u.x(U.bend / 2), lw, trace));
     // Two or more codes (the alarm's "(1) L3, (2) D3, (1) D4") stack one per line above the hook, the tick by the

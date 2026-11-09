@@ -5,6 +5,8 @@ import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Devic
 import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
+import { planLegend, planLegendOn } from "./plan-legend.ts";
+import type { FrontHost } from "./front-data.ts";
 import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators, screened } from "./print-figures.ts";
@@ -612,6 +614,13 @@ function planIsCrowded(sheet: Sheet, tagged: readonly Placed[], diameterIn: numb
   return crowded;
 }
 
+/** The on-plan legend's box (plan-legend.ts), as words of Plot's own: a bubble never sits on it. */
+function planLegendBox(document: TagDocument, sheet: Sheet): PlanTextBox[] {
+  if (!planLegendOn(sheet)) return [];
+  const box = planLegend(document as unknown as FrontHost, sheet)?.box;
+  return box ? [{ text: "LEGEND", own: true, x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h }] : [];
+}
+
 /**
  * The desk's tag layout: the same paper-inch answer the PDF prints, keyed by
  * Device id. Worked out once per change to the Sheet or the Devices, never per
@@ -629,7 +638,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = taggedDevices(document, shown);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...bareSymbols(shown, devices)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(shown, devices)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn: tag.box.right - tag.box.left } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -664,7 +673,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
   const tagged = taggedDevices(document, devices);
   const bubbleIn = sheetBubbleIn(document, tagged);
-  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
+  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     const wordPt = sheetBubbleWordPt(document, tagged, bubbleIn);
@@ -717,12 +726,14 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const cx = tag.xIn + r;
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
   const text = bubbleWordsIn(bubbleWordsOf(document, tag.device), diameterIn, tag.sizePt, wordPt);
-  const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt, Boolean(text.nameOnly));
+  const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt, Boolean(text.nameOnly), text);
   const ink = tagInk(tag.device);
   page.fillRgb(TAG_HALO).strokeRgb(ink).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   if (!text.nameOnly) {
     page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
-    page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+    const hx = layout.halfLineDx;
+    const reach = r - BUBBLE_STROKE_IN / 2;
+    if (hx !== null) page.lineIn(cx + hx, centerY, cx + hx, centerY + Math.sqrt(Math.max(0, reach * reach - hx * hx)));
   }
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }, press = 1): void => {
     if (!value) return;

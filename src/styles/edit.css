@@ -251,6 +251,39 @@
   pointer-events: none;
 }
 
+/* Sheet mode's frame pick says how to get to the Devices (frame-pick.ts): the selection bar's card, words only. */
+.frame-pick-hint {
+  position: fixed;
+  z-index: 290;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-bar);
+  padding: 5px 10px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  letter-spacing: var(--tracking-ui);
+  font-weight: var(--weight-medium);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.frame-pick-how {
+  margin-left: var(--sp-1);
+  font-weight: var(--weight-regular, 400);
+  opacity: 0.6;
+}
+
+body:has(> .dialog-backdrop) .frame-pick-hint {
+  display: none;
+}
+
 .selection-bar .sel-bar-btn {
   pointer-events: auto;
 }

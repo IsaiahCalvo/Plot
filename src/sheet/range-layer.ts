@@ -6,7 +6,7 @@ import { deviceCoverageShape } from "../document/range-resolve.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
-import { handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
+import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { HANDLE_REACH_PX } from "./view-cone-layer.ts";
 
 /**
@@ -57,6 +57,7 @@ export function renderRangeLayerHtml(input: { document: PlotDocument; sheet: She
       const ty = ay + (shape.tip.yIn * px - ay) * near;
       handle =
         `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${tx}" y2="${ty}" />` +
+        gripPadSvg(`data-range-handle="${esc(device.id)}"`, tx, ty, ROTATE_R_PX * 2, zoom) +
         `<circle class="handle handle-endpoint view-cone-handle" data-range-handle="${esc(device.id)}" cx="${tx}" cy="${ty}" r="${handleSize(ROTATE_R_PX, zoom)}" stroke-width="${handleSize(RING_PX, zoom)}"><title>Drag to turn the radio. Shift snaps to 15°.</title></circle>`;
     }
   }

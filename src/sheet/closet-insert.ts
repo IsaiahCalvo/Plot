@@ -47,6 +47,23 @@ export function armClosetInsert(insert: Insert): boolean {
   ghost.textContent = closetSpotText(insert.closet);
   ghost.hidden = true;
   document.body.append(ghost);
+  // Say what the next click does, before the pointer reaches the plan (week-two walk, 2026-11-09:
+  // the button seemed to do nothing). The frame pick's card, on the plan's top edge.
+  const hint = document.createElement("div");
+  hint.dataset.closetInsertHint = "";
+  hint.className = "frame-pick-hint";
+  hint.setAttribute("role", "status");
+  const lead = document.createElement("span");
+  lead.className = "sel-bar-lead";
+  lead.textContent = "Placing";
+  const how = document.createElement("span");
+  how.className = "frame-pick-how";
+  how.textContent = "Click in its room. Esc cancels";
+  hint.append(lead, ` ${closetSpotText(insert.closet)} `, how);
+  const planBox = liveViewport(insert.sheet.id)!.el.getBoundingClientRect();
+  hint.style.left = `${Math.round(planBox.left + planBox.width / 2)}px`;
+  hint.style.top = `${Math.round(Math.max(8, planBox.top + 12))}px`;
+  document.body.append(hint);
 
   const inPlan = (event: PointerEvent): { el: HTMLElement; zoom: number } | null => {
     const live = liveViewport(insert.sheet.id);
@@ -92,6 +109,7 @@ export function armClosetInsert(insert: Insert): boolean {
     window.removeEventListener("keydown", key, true);
     document.documentElement.classList.remove("is-closet-inserting");
     ghost.remove();
+    hint.remove();
     disarm = null;
   };
   window.addEventListener("pointermove", move, true);

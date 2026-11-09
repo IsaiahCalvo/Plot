@@ -33,15 +33,35 @@ export const WALL_FIELD_TITLE = "Wall Layouts and Rack Elevations";
 /** Most columns a G Sheet holds: one closet's wall layout and rack elevation. */
 export const WALL_FIELD_COLUMNS = 2;
 
-/** Entries grouped a Sheet each: one closet's columns, in the set's order. */
-export function wallPageGroups<T extends { readonly id: string }>(entries: readonly T[]): T[][] {
+/** Most boxes on a wall that still shares its Sheet with another closet's wall. */
+export const LIGHT_WALL_ITEMS = 4;
+
+type Groupable = { readonly id: string; readonly gear?: { readonly wall: readonly unknown[] } };
+
+const closetOf = (id: string): string => id.slice(0, id.lastIndexOf(":"));
+
+/**
+ * Entries grouped a Sheet each, in the set's order: one closet's wall layout and rack
+ * elevation side by side. A closet with one light drawing (a wall of a few boxes and no rack)
+ * shares its Sheet with the next such closet: four schools with one amplifier each printed
+ * four near-empty pages (Hazlet walk, 2026-11-09), where SE-011 puts two or three walls on a Sheet.
+ */
+export function wallPageGroups<T extends Groupable>(entries: readonly T[]): T[][] {
+  const count = new Map<string, number>();
+  for (const e of entries) count.set(closetOf(e.id), (count.get(closetOf(e.id)) ?? 0) + 1);
+  const light = (e: T): boolean => count.get(closetOf(e.id)) === 1 && e.gear !== undefined && e.gear.wall.length <= LIGHT_WALL_ITEMS;
   const pages: T[][] = [];
   let last = "";
+  let sharing = false;
   for (const e of entries) {
-    const closet = e.id.slice(0, e.id.lastIndexOf(":"));
+    const closet = closetOf(e.id);
     const page = pages.at(-1);
     if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
-    else pages.push([e]);
+    else if (page && sharing && light(e) && page.length < WALL_FIELD_COLUMNS) page.push(e);
+    else {
+      pages.push([e]);
+      sharing = light(e);
+    }
     last = closet;
   }
   return pages;
@@ -184,7 +204,9 @@ function wallPageIndex(host: Omit<WallFieldHost, "sections"> & { readonly sectio
 export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): readonly WallColumn[] {
   const index = wallPageIndex(host, sheet);
   if (index < 0) return [];
-  return wallPageGroups(wallFieldSet(host).columns)[index] ?? [];
+  // Grouped by the plan's entries, which know how full each wall is, then drawn.
+  const ids = new Set((wallPageGroups(wallFieldPlan(host).entries)[index] ?? []).map((entry) => entry.id));
+  return wallFieldSet(host).columns.filter((column) => ids.has(column.id));
 }
 
 /**

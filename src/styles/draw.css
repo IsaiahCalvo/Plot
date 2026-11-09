@@ -676,7 +676,8 @@
 }
 
 .handle-square:hover,
-.handle-endpoint:hover {
+.handle-endpoint:hover,
+.grip-pad:hover + .handle-endpoint {
   fill: var(--accent-wash);
 }
 
@@ -1475,6 +1476,19 @@
 .pathway-grips .pathway-grip {
   pointer-events: auto;
   cursor: grab;
+}
+
+/* The unseen pad under a lone round grip (handles.ts gripPadSvg): Survey's 20 px
+   target, so an 8 px dot does not ask for a steady hand. */
+.grip-pad {
+  fill: transparent;
+  stroke: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.grip-pad:active {
+  cursor: grabbing;
 }
 
 .pathway-grips .pathway-grip:active {

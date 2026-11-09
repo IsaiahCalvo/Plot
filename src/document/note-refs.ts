@@ -16,6 +16,7 @@ import { riserLayout } from "./riser/riser-sheets.ts";
  * draw and print time; the note itself stores the token.
  *
  * - `{sheet:riser}`, `{sheet:legend}`, `{sheet:cover}`, `{sheet:list}`: that page.
+ * - `{sheet:diagram}`: the System Diagram, Plot's or the one he drew.
  * - `{sheet:typical:A1}`: the detail Sheet that draws Typical A1.
  * - `{sheet:wall:MDF}`: the wall layout of the closet named MDF.
  * - `{sheet:<page key>}`: any page Plot draws, by what it shows (`riser:2`, `schedule:cable:1`).
@@ -43,7 +44,9 @@ export type NoteRefHost = {
  * with its cover, Legend and Drawing List, so a note that points at one he
  * deleted warns (bughunt 13).
  */
-const NAMED_PAGES = new Set(["riser"]);
+const NAMED_PAGES = new Set(["riser", "diagram", "system diagram"]);
+/** His own Sheet takes the place of Plot's System Diagram by its title (system-page/diagram-sheets.ts). */
+const DIAGRAM_TITLE = /\bsystems? diagram\b/i;
 
 const TOKEN = /\{(sheets?):([^{}\n]{1,80})\}/g;
 
@@ -100,6 +103,12 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
   // A page he detached is still that page to whoever reads the note (control sweep 2): Plot's own page first, then the detached one.
   // A one-closet job has no riser: its wall layout shows the closet and its head end instead (bughunt 27).
   if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "riser") ?? bySetOrder(host, (sheet) => isInSet(sheet) && sheet.generated?.recipe === "wallLayout");
+  if (lower === "diagram" || lower === "system diagram")
+    return (
+      bySetOrder(host, (sheet) => sheet.kind === "diagram" || sheet.generated?.recipe === "systemDiagram") ??
+      bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "systemDiagram") ??
+      bySetOrder(host, (sheet) => !sheet.generated && DIAGRAM_TITLE.test(`${sheet.name} ${sheet.titleBlock.drawingTitle}`))
+    );
   if (lower === "legend" || lower === "cover") return frontSheetOf(host.sections, lower) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === lower);
   if (lower === "list" || lower === "drawing list") return frontSheetOf(host.sections, "drawingList") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "drawingList") ?? frontSheetOf(host.sections, "legend");
   const typical = /^typical:(.+)$/i.exec(key);
@@ -122,10 +131,21 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
     if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
   }
   const exact = bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
-  if (exact || /:\d+$/.test(key)) return exact;
+  if (exact) return exact;
   // "schedule:intrusion" with no page number is its first page (ClickUp rebuilds, Davion gap 23).
-  const first = `${key}:1`;
-  return bySetOrder(host, (sheet) => sheet.generated?.key === first) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === first);
+  const first = /:\d+$/.test(key) ? key : `${key}:1`;
+  const own = first === key ? undefined : bySetOrder(host, (sheet) => sheet.generated?.key === first) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === first);
+  if (own) return own;
+  // A short schedule that shares a Sheet has no page of its own: it prints on the Sheet it sits under
+  // (set-schedules/sheets.ts). Watchung's notes pointed at {sheet:schedule:zones} and found nothing (Nov 9 re-issue).
+  const riding = /^schedule:([a-z]+):1$/i.exec(first);
+  if (riding) {
+    const kind = riding[1]!.toLowerCase();
+    return bySetOrder(host, (sheet) => (sheet.alsoSchedules ?? []).some((one) => one.toLowerCase() === kind));
+  }
+  // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its page is that Sheet.
+  if (/^boardSchedule:1$/i.test(first)) return bySetOrder(host, (sheet) => sheet.generated?.recipe === "enclosureSchedule");
+  return undefined;
 }
 
 /** The words a reference to nothing prints: "the riser", "the A1 detail". */
@@ -133,6 +153,7 @@ function plainWords(what: string): string {
   const key = what.trim();
   const lower = key.toLowerCase();
   if (lower === "riser") return "the riser";
+  if (lower === "diagram" || lower === "system diagram") return "the system diagram";
   if (lower === "legend") return "the Legend";
   if (lower === "cover") return "the cover";
   if (lower === "list" || lower === "drawing list") return "the Drawing List";

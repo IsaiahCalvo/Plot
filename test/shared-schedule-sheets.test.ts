@@ -3,6 +3,7 @@ import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument
 import { allSheets, type Sheet } from "../src/document/sheet.ts";
 import { historyLabel } from "../src/document/history.ts";
 import { scheduleRowHits } from "../src/document/page-sources.ts";
+import { resolveRef } from "../src/document/note-refs.ts";
 import { detailSheetPlacements } from "../src/document/print-details.ts";
 import { isScheduleAlone } from "../src/document/schedule-placement.ts";
 import { SHARE_GAP_IN, setScheduleBlocks, setScheduleKindOfSheet, setScheduleKindsOnSheet, setScheduleRiders, setScheduleSheetItems, setScheduleSheetsOf } from "../src/document/set-schedules/sheets.ts";
@@ -124,6 +125,24 @@ describe("a recorded revision follows a schedule to the Sheet it prints on", () 
     // And it reads back the same.
     expect(inG(parsePlot(serializePlot(opened)))).toEqual(["G1 Schedules"]);
     expect(setScheduleRiders(sheet(parsePlot(serializePlot(opened)), "G1"))).toEqual(["bom"]);
+  });
+});
+
+describe("a note that points at a schedule sharing a Sheet", () => {
+  it("names the Sheet the schedule prints on, with or without its page number, for every kind that rides", () => {
+    const doc = drop(job(), "block-c", 4);
+    expect(setScheduleRiders(sheet(doc, "G1"))).toEqual(["bom"]);
+    expect(resolveRef(doc, "sheet", "schedule:bom")).toMatchObject({ text: "G01", ok: true });
+    expect(resolveRef(doc, "sheet", "schedule:bom:1")).toMatchObject({ text: "G01", ok: true });
+    expect(resolveRef(doc, "sheet", "schedule:cable")).toMatchObject({ text: "G01", ok: true });
+    // A schedule with no rows is on no Sheet, and a second page that does not exist is still nothing.
+    expect(resolveRef(doc, "sheet", "schedule:zones").ok).toBe(false);
+    expect(resolveRef(doc, "sheet", "schedule:bom:2").ok).toBe(false);
+  });
+
+  it("follows the schedule back to its own Sheet", () => {
+    const doc = step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "bom", alone: true });
+    expect(resolveRef(doc, "sheet", "schedule:bom")).toMatchObject({ text: "G02", ok: true });
   });
 });
 

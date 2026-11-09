@@ -37,7 +37,7 @@ import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
-import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, type Pin } from "./handle-kit.ts";
+import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, snapTurn, type Pin } from "./handle-kit.ts";
 import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin, shapePin } from "./pin-state.ts";
 import { bindPinShow, holdPin } from "./pin-show.ts";
 import { PIN_MOVED_EVENT } from "./pin-pos.ts";
@@ -1269,7 +1269,7 @@ type EditDrag =
       held: boolean;
     }
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }
-  | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
+  | { kind: "rotate"; id: string; center: ScalePoint; from: number; /** The Shape's own turn at the press. */ start: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
   | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame; shapeId?: string }
   | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
@@ -1289,7 +1289,7 @@ type EditDrag =
   | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
   /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
   | { kind: "groupScale"; anchor: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; handle: HandleId }
-  | { kind: "groupRotate"; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; last: number; key: string }
+  | { kind: "groupRotate"; center: ScalePoint; from: number; /** A lone Device's turn at the press; 0 for a pick of several. */ start: number; press: ScalePoint; moved: boolean; last: number; key: string }
   | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
@@ -1689,7 +1689,7 @@ export function bindShapeEditing(input: {
         paintGuides([], pillSvg(at, words, 0, screenScale()));
       } else {
         // A Device keeps whole degrees (device.ts normalRotation), so the swing round the pin does too.
-        const t = turnOf(drag, point, event.shiftKey);
+        const t = turnOf(drag, point, event);
         drag.last = selected().some((item) => item.kind === "device") ? Math.round(t) : t;
         setGroupTurn(drag.last);
         input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center, turnDevices: true }, "skip");
@@ -1785,7 +1785,7 @@ export function bindShapeEditing(input: {
       drag.moved = true;
       // The whole turn from the press, snapped as a whole: Shift holds it to
       // 15 degree steps (spec 5.5), and the pill says the angle (feel audit 16).
-      const total = turnOf(drag, point, event.shiftKey);
+      const total = turnOf(drag, point, event);
       input.onRotateShape?.(drag.id, total - drag.applied, "skip", drag.center);
       drag.applied = total;
       paintGuides([], pillSvg({ x: point.xIn * PX_PER_IN + 22 / screenScale(), y: point.yIn * PX_PER_IN - 22 / screenScale() }, `${Math.round(normalDeg(total))}°`, 0, screenScale()));
@@ -1806,9 +1806,10 @@ export function bindShapeEditing(input: {
     input.onBendShape?.(drag.id, point, "skip");
   };
 
-  const turnOf = (state: { center: ScalePoint; from: number }, point: ScalePoint, shiftKey: boolean): number => {
+  const turnOf = (state: { center: ScalePoint; from: number; start?: number }, point: ScalePoint, event: { shiftKey: boolean; altKey: boolean }): number => {
     const raw = normalDeg(rotationDeg(state.center, point) - state.from);
-    return shiftKey ? Math.round(raw / 15) * 15 : raw;
+    // Survey's rule: whole degrees, settling on a right angle within 4; Shift steps 15; Alt or snapping off is free.
+    return snapTurn(raw, state.start ?? 0, { shift: event.shiftKey, free: event.altKey || !isSnapping() });
   };
 
   const finish = (event: PointerEvent): void => {
@@ -2067,7 +2068,8 @@ export function bindShapeEditing(input: {
         if (which === "pin") {
           drag = { kind: "pin", key, box, press: point, moved: false, from: center, pin, target, point: center };
         } else if (which === "mtr") {
-          drag = { kind: "groupRotate", center, from: rotationDeg(center, point), press: point, moved: false, last: 0, key };
+          const lone = selected().length === 1 && selected()[0]!.kind === "device" ? input.document?.devices.find((device) => device.id === selected()[0]!.id) : undefined;
+          drag = { kind: "groupRotate", center, from: rotationDeg(center, point), start: lone?.rotationDeg ?? 0, press: point, moved: false, last: 0, key };
           // Survey: a pick of several things turns its box with it; a lone Device's frame turns on its own.
           if (selected().length > 1) beginGroupTurn(key, box, center);
         } else {
@@ -2250,7 +2252,7 @@ export function bindShapeEditing(input: {
       if (vertexSpec(shape.geom) || shape.geom.kind === "rectangle") holdBoxMode(id);
       // A kind that keeps its turn keeps its box turned, so its pin stays a share of that box.
       const framed = keepsTurn(shape.geom) || shape.geom.kind === "symbol";
-      return { kind: "rotate", id, center, from: rotationDeg(center, press), press, moved: false, applied: 0, key, framed };
+      return { kind: "rotate", id, center, from: rotationDeg(center, press), start: frame.deg, press, moved: false, applied: 0, key, framed };
     }
     if ((which === "p1" || which === "p2") && "a" in shape.geom && "b" in shape.geom) {
       const geom = shape.geom as { a: ScalePoint; b: ScalePoint };

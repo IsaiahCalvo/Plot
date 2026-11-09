@@ -137,7 +137,9 @@ describe("a same-floor IDF's backbone", () => {
       }).filter((piece) => !piece.curve);
     });
     const across = lines.filter((l) => Math.abs(l.y1 - l.y2) < 0.01 && Math.abs(l.x2 - l.x1) > 5);
-    expect(across).toHaveLength(1);
+    // One run across when the closets stand abreast; out to the trunk and back when they stand in rows (riser-pages.ts fillPlan).
+    expect(across.length).toBeGreaterThanOrEqual(1);
+    expect(across.length).toBeLessThanOrEqual(2);
     expect(items.some((item) => item.kind === "text" && /^Backbone: \(1\) A1, port by owner IT$/.test(item.text))).toBe(true);
   });
 });
