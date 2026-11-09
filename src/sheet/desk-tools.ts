@@ -2274,6 +2274,9 @@ export function bindShapeEditing(input: {
     }
     if (event.key === "Escape" && drag) {
       event.preventDefault();
+      // This Esc is spent on the drag: the thing goes back and stays picked, as in Visio and
+      // Figma. It used to go on to the desk's own Esc, which let go of the pick as well.
+      event.stopImmediatePropagation();
       abandon();
       return;
     }
