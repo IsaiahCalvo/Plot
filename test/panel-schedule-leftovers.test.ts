@@ -39,7 +39,7 @@ beforeAll(() => {
 }, 180000);
 
 describe("the Termination Schedule table", { timeout: 60000 }, () => {
-  it("is in the Schedules pane and reads H02's own rows, under each panel's tag", () => {
+  it("is in the Schedules pane and reads H01's own rows, under each panel's tag", () => {
     const doc = sample();
     expect(tableSpecsOf(doc).map((spec) => spec.id)).toContain("termination");
     const data = tableData(doc, "termination");
@@ -116,12 +116,12 @@ const boxOf = (p: Text) => {
 const apart = (a: ReturnType<typeof boxOf>, b: ReturnType<typeof boxOf>) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
 
 describe("board letters on a panel with a door backplate", { timeout: 60000 }, () => {
-  it("keep clear of each board's tag and model, measured on H02", () => {
+  it("keep clear of each board's tag and model, measured on H01", () => {
     let doc = sample();
     const panelId = acp(doc).panel.device.id;
     for (let i = 0; i < 2; i += 1) doc = applyAction({ document: doc, action: { type: "addPanelBoard", panelId, model: "MR52" } });
     expect(acp(doc).boards.filter((board) => board.where === "door").map((board) => board.position)).toEqual(["D", "E"]);
-    const h2 = doc.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "H2")!;
+    const h2 = doc.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "H1")!;
     const prims = panelSheetColumn(doc, h2, () => null)!.drawing.prims as readonly { t: string }[];
     const gaps: number[] = [];
     prims.forEach((prim, at) => {

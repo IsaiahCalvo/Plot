@@ -144,6 +144,13 @@ describe("a note that points at a schedule sharing a Sheet", () => {
     const doc = step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "bom", alone: true });
     expect(resolveRef(doc, "sheet", "schedule:bom")).toMatchObject({ text: "G02", ok: true });
   });
+
+  it("names G01 for the Board Schedule under the Enclosure Schedule", () => {
+    const doc = drop(drop(job(), "block-acp", 4), "block-cr", 8);
+    expect(resolveRef(doc, "sheet", "boardSchedule:1")).toMatchObject({ text: "G01", ok: true });
+    const own = step(doc, { type: "setScheduleAlone", kind: "board", alone: true });
+    expect(resolveRef(own, "sheet", "boardSchedule:1")).toMatchObject({ text: "H01", ok: true });
+  });
 });
 
 describe("the Enclosure Schedule leads Section G's shared Sheet", () => {

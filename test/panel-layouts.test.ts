@@ -61,12 +61,15 @@ describe("panel layouts come from the job's doors", () => {
 });
 
 describe("Section H lays itself out", () => {
-  it("adds a Board Schedule Sheet and one Sheet per Panel Type", async () => {
+  it("adds one Sheet per Panel Type, and a Board Schedule Sheet when it does not share G01", async () => {
     const { panelSheetColumn } = await import("../src/document/panel-sheets.ts");
     const { typicalSheetOf } = await import("../src/document/detail-sheets.ts");
     const doc = panelJobDoc(4);
     const h = doc.sections.find((s) => s.letter === "H")!;
-    expect(h.sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Access Control Board Schedule", "Panel Type A Layout Details"]);
+    expect(h.sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Panel Type A Layout Details"]);
+    // The Board Schedule sits under the Enclosure Schedule on G01 while both fit (panel-sheets.ts); alone, it leads H.
+    const own = applyAction({ document: doc, action: { type: "setScheduleAlone", kind: "board", alone: true } });
+    expect(own.sections.find((s) => s.letter === "H")!.sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Access Control Board Schedule", "Panel Type A Layout Details"]);
     expect(h.title).toBe("Panel Layouts");
     for (const sheet of h.sheets) {
       const column = panelSheetColumn(doc, sheet, (id) => typicalSheetOf(doc, id));
@@ -97,7 +100,7 @@ describe("panel layouts hold up to mistakes", () => {
     expect(job.types).toHaveLength(1);
     expect(job.types[0]!.builds.map((b) => b.panel.tag)).toEqual(["ACP-1-01", second.name]);
     const h = doc.sections.find((s) => s.letter === "H")!;
-    expect(h.sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Access Control Board Schedule", "Panel Type A Layout Details"]);
+    expect(h.sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Panel Type A Layout Details"]);
   });
 
   it("drops Section H when the last ACP goes, and issues its pages in the PDF", async () => {
