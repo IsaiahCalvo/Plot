@@ -70,7 +70,7 @@ export function titleBlockPanelHtml(sheet: Sheet, issues: readonly SetIssue[] = 
       : fit && fit.scale < 1
         ? `<p class="pp-note">${fit.lines === 2 ? "Two lines" : "Shrunk"} at ${Math.round(fit.scale * 100)}% to fit its box.</p>`
         : "";
-    const input = ppKit.row(label, ppKit.input({ edit: "tb-field", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
+    const input = ppKit.row(label, ppKit.input({ edit: "tb-field", kind: field === "companyPhone" ? "phone" : "name", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
     return field === "address" ? input + ownSiteHtml(sheet) : input;
   }).join("");
   return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet, issues);

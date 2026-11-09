@@ -13,7 +13,7 @@ const DRAFT = "fp-abbr-draft";
 
 function draftHtml(): string {
   const field = (edit: string, label: string, placeholder: string, max: number): string =>
-    `<label class="pp-input"><input type="text" spellcheck="false" autocomplete="off" maxlength="${max}" data-pp-edit="${edit}" value="" data-pp-was="" aria-label="${label}" placeholder="${placeholder}" /></label>`;
+    `<label class="pp-input"><input type="text" data-kind="name" spellcheck="false" autocomplete="off" maxlength="${max}" data-pp-edit="${edit}" value="" data-pp-was="" aria-label="${label}" placeholder="${placeholder}" /></label>`;
   return `<div class="pp-row fp-row fp-abbr ${DRAFT}" role="listitem">${field("front-abbr-code", "New abbreviation code", "EOL", 12)}${field("front-abbr-meaning", "What the code means. Enter adds it", "End of Line Resistor", 80)}<button type="button" class="row-toggle fp-toggle" data-abbr-draft-cancel aria-label="Don't add it" title="Don't add it">${icon("x", 14)}</button></div>`;
 }
 

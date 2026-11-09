@@ -90,7 +90,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
   // A view on the right half opens its card leftward, so it stays on the paper.
   const right = vp.frame.xIn + vp.frame.widthIn / 2 > sheet.template.paper.widthIn / 2 ? " is-right" : "";
   return `<div class="enlarged-plan-card${right}" data-enlarged-card>
-    <label>Name<input data-enlarged-name type="text" value="${esc(vp.title)}" placeholder="MDF (120)" maxlength="60"></label>
+    <label>Name<input data-enlarged-name data-kind="name" type="text" value="${esc(vp.title)}" placeholder="MDF (120)" maxlength="60"></label>
     ${closets.length ? `<label>Closet<select data-enlarged-closet>${closetOptions}</select></label>` : ""}
     <label>Scale<select data-enlarged-scale${scaled && !vp.locked ? "" : " disabled"}${vp.locked ? ' title="Unlock the view to change its scale"' : ""}>${scaleOptions}</select></label>
     <label>Turn<select data-viewport-turn${locked}>${turnOptions}</select></label>

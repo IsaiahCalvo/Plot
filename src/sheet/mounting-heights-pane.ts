@@ -37,7 +37,7 @@ function heightRow(document: PlotDocument, item: HeightKind, edit: boolean): str
     : "";
   return `<div class="ty-height-row${changed ? " is-changed" : ""}">
       <span class="ty-name"><span class="ty-height-name">${esc(cap(item.name))}</span><span class="ty-facts">${esc(facts)}</span></span>
-      <label class="pp-input ty-height-in"><input type="text" inputmode="decimal" ${edit ? "" : "readonly"} data-ty-key="height-${item.kind}" data-ty-height="${item.kind}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${cap(item.name)} height in inches ${refWords(item, mount.ref)}`)}" autocomplete="off" /></label>
+      <label class="pp-input ty-height-in"><input type="text" data-kind="length" inputmode="decimal" ${edit ? "" : "readonly"} data-ty-key="height-${item.kind}" data-ty-height="${item.kind}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${cap(item.name)} height in inches ${refWords(item, mount.ref)}`)}" autocomplete="off" /></label>
       <span class="ty-height-ref">in ${esc(refWords(item, mount.ref))}</span>
       ${reset}
     </div>`;

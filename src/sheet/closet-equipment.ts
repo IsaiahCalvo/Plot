@@ -40,8 +40,8 @@ function typedFormHtml(row: BoxRow): string {
   const g = row.item;
   const t = g.typed;
   const size = g.plot?.size ?? g.size;
-  const field = (name: string, label: string, value: string, more = "") => `<label class="ce-tf"><span>${esc(label)}</span><input type="text" data-ce-tf="${name}" value="${esc(value)}" ${more}></label>`;
-  const number = (name: string, label: string, value: number, min: number, max: number, step: string) => `<label class="ce-tf ce-tf-n"><span>${esc(label)}</span><input type="number" data-ce-tf="${name}" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
+  const field = (name: string, label: string, value: string, more = "") => `<label class="ce-tf"><span>${esc(label)}</span><input type="text" data-kind="name" data-ce-tf="${name}" value="${esc(value)}" ${more}></label>`;
+  const number = (name: string, label: string, value: number, min: number, max: number, step: string) => `<label class="ce-tf ce-tf-n"><span>${esc(label)}</span><input type="text" inputmode="decimal" data-kind="${step === "1" ? "whole" : "number"}" data-ce-tf="${name}" value="${value}" data-min="${min}" data-max="${max}" data-step="${step}"></label>`;
   const units = inRackUnits(g);
   const sizeFields = units
     ? number("units", "Rack units", t?.units ?? g.plot?.units ?? g.units ?? 1, 1, TYPED_LIMITS.maxUnits, "1")
@@ -54,7 +54,7 @@ function typedFormHtml(row: BoxRow): string {
       ${field("partNumber", "Part number", t?.partNumber ?? "", `maxlength="${TYPED_LIMITS.part}" placeholder="5PX1500RT2U" required`)}
       ${field("description", "What it is", t?.description ?? "", `maxlength="${TYPED_LIMITS.description}" placeholder="${esc(g.label)}"`)}
       ${sizeFields}
-      <label class="ce-tf ce-tf-n"><span>Amps at 120 VAC</span><input type="number" data-ce-tf="amps" value="${t?.amps ?? ""}" min="0" max="${TYPED_LIMITS.maxAmps}" step="0.1" placeholder="${g.amps ?? ""}"></label>
+      <label class="ce-tf ce-tf-n"><span>Amps at 120 VAC</span><input type="text" inputmode="decimal" data-kind="number" data-ce-tf="amps" value="${t?.amps ?? ""}" data-min="0" data-max="${TYPED_LIMITS.maxAmps}" data-step="0.1" placeholder="${g.amps ?? ""}"></label>
     </div>
     <p class="ce-tf-say" role="alert" data-ce-tf-say></p>
     <div class="ce-tf-actions"><button type="button" class="pp-btn" data-ce-tf-cancel>Cancel</button><button type="button" class="p-btn is-primary" data-ce-tf-save>Use this part</button></div>
@@ -65,7 +65,7 @@ function moveCell(row: BoxRow): string {
   const g = row.item;
   if (row.where !== "wall" || row.hidden) return `<span class="ce-none" title="${row.where === "rack" ? "A box in the rack sits by rack unit." : ""}">-</span>`;
   const off = g.offset ?? { dxIn: 0, dyIn: 0 };
-  const box = (axis: "x" | "y", value: number, words: string) => `<input type="number" step="1" class="ce-move" data-ce-move="${esc(g.key)}" data-axis="${axis}" value="${value}" aria-label="${esc(`${boxName(g)}: inches ${words}`)}" title="Inches ${words}">`;
+  const box = (axis: "x" | "y", value: number, words: string) => `<input type="text" inputmode="decimal" data-kind="signed" data-step="1" class="ce-move" data-ce-move="${esc(g.key)}" data-axis="${axis}" value="${value}" aria-label="${esc(`${boxName(g)}: inches ${words}`)}" title="Inches ${words}">`;
   return `${box("x", off.dxIn, "right")}${box("y", off.dyIn, "down")}`;
 }
 

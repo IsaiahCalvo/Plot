@@ -1,3 +1,4 @@
+import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
 import { kindWord } from "./kind-word.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
@@ -131,16 +132,25 @@ type InputSpec = {
   readonly label: string;
   readonly unit?: string;
   readonly numeric?: boolean;
+  /** What the field may hold (field-kinds.ts). Left out: a number reads its unit, anything else is one line of text. */
+  readonly kind?: FieldKind;
   readonly placeholder?: string;
   readonly data?: string;
 };
+
+/** A number field's kind from its unit: degrees, feet, points, or a length that may be typed as feet and inches. */
+function kindOf(spec: InputSpec): FieldKind {
+  if (spec.kind) return spec.kind;
+  if (!spec.numeric) return "name";
+  return spec.unit === "°" ? "degrees" : spec.unit === "ft" ? "feet" : spec.unit === "pt" ? "number" : spec.unit === "%" ? "percent" : "length";
+}
 
 function input(spec: InputSpec): string {
   const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const mode = spec.numeric ? `inputmode="decimal"` : "";
   const unit = spec.unit ? `<span class="pp-unit">${esc(spec.unit)}</span>` : "";
   const whole = !spec.numeric && spec.value.length > 24 ? `title="${esc(spec.value)}"` : "";
-  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} ${whole} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
+  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" data-kind="${kindOf(spec)}" ${mode} ${ro} ${whole} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
 }
 
 /**
@@ -152,7 +162,7 @@ function input(spec: InputSpec): string {
 function area(spec: InputSpec): string {
   const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const lines = Math.min(8, Math.max(1, spec.value.split("\n").length));
-  return `<label class="pp-input pp-text pp-grow"><textarea rows="${lines}" ${ro} spellcheck="true" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}">${esc(spec.value)}</textarea></label>`;
+  return `<label class="pp-input pp-text pp-grow"><textarea data-kind="text" rows="${lines}" ${ro} spellcheck="true" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}">${esc(spec.value)}</textarea></label>`;
 }
 
 function pair(a: InputSpec, b: InputSpec): string {
@@ -469,7 +479,7 @@ function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale
   const data = `${who} data-pp-scale="${scale}"`;
   const w = formatSpan(box.widthIn, scale);
   const h = formatSpan(box.heightIn, scale);
-  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", data }), input({ edit: "shape-h", value: h, label: "Height", data }), [w, h]);
+  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data }), [w, h]);
 }
 
 /** A size field in paper inches: feet and inches on a scaled Sheet, a number otherwise. */
@@ -497,7 +507,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   // Rayon and draw.io show a text object's words in the panel too. It writes on
   // leaving the field, one undo step, the same as typing on the canvas.
   const textRow = textGeom
-    ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : `readonly tabindex="-1"`}>${esc(textGeom.text)}</textarea></label>`)
+    ? row("Text", `<label class="pp-input pp-text"><textarea data-kind="text" rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : `readonly tabindex="-1"`}>${esc(textGeom.text)}</textarea></label>`)
     : "";
   const selectionRows = `
     ${row("Layer", layerValue(document, shape.layerId, [{ kind: "shape", id: shape.id }]))}${textRow}`;
@@ -511,7 +521,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
   const revisionRow = drawsCloud(shape)
-    ? row("Revision", input({ edit: "shape-revision", value: shape.revision ?? "", label: "Revision number in the cloud's triangle", placeholder: "None", data: who }))
+    ? row("Revision", input({ edit: "shape-revision", kind: "code", value: shape.revision ?? "", label: "Revision number in the cloud's triangle", placeholder: "None", data: who }))
     : "";
   const styleRows = `${styleRowsHtml([shape])}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);

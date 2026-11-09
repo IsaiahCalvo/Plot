@@ -1,4 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
+import { wattsText } from "./tap-text.ts";
+
+export { wattsText };
 import { isWork } from "../device-status.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
@@ -50,14 +53,6 @@ const SPEAKER_KINDS = new Set(["speaker", "horn"]);
 
 function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
   return typicalOfDevice(host, device)?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
-}
-
-/** "1/2" -> 0.5, "4 W" -> 4; null when it is no number. */
-export function wattsText(text: string): number | null {
-  const m = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(?:w|watts?)?\s*$/i.exec(text);
-  if (!m) return null;
-  const w = m[2] ? Number(m[1]) / Number(m[2]) : Number(m[1]);
-  return Number.isFinite(w) && w > 0 ? w : null;
 }
 
 /** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */

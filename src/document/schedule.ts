@@ -1,4 +1,5 @@
 import { mountHeightProblem } from "./systems/clock-heights.ts";
+import { tapProblem } from "./systems/tap-text.ts";
 import { FLOOR_IN_TAG, parseFloor } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
 import { drawingNumber } from "./sheet.ts";
@@ -655,7 +656,7 @@ export function applyScheduleExcelOn(input: {
 
 /** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
 function badCell(field: string, value: string): string | null {
-  return field === "mountHeight" ? mountHeightProblem(value) : null;
+  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : null;
 }
 
 export function editScheduleFieldOn(input: {
@@ -678,7 +679,7 @@ export function editScheduleFieldOn(input: {
   }
   if (isDeviceFieldKey(input.field)) {
     const key = input.field;
-    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : null;
+    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : null;
     if (problem) throw new Error(problem);
     return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, input.value.trim()) : item));
   }

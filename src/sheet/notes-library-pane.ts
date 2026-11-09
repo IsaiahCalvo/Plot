@@ -44,7 +44,7 @@ export function notesLibraryHtml(sheet: Sheet, pickedNoteId: string | null): str
   const removable = Boolean(notes[0]?.mine);
   const picked = frame.notes.find((note) => note.id === pickedNoteId);
   const save = picked?.text.trim()
-    ? `<div class="nl-lib-row"><label class="pp-input nl-lib-name"><input type="text" data-nl-lib-name spellcheck="false" autocomplete="off" maxlength="60" placeholder="Name, like Field verify" aria-label="Name for note ${picked.number} in the library" /></label><button type="button" class="p-btn" data-nl-lib-save="${esc(picked.id)}">Save note ${picked.number}</button></div>`
+    ? `<div class="nl-lib-row"><label class="pp-input nl-lib-name"><input type="text" data-kind="name" data-nl-lib-name spellcheck="false" autocomplete="off" maxlength="60" placeholder="Name, like Field verify" aria-label="Name for note ${picked.number} in the library" /></label><button type="button" class="p-btn" data-nl-lib-save="${esc(picked.id)}">Save note ${picked.number}</button></div>`
     : `<p class="nl-hint">Pick a note to save it to the library.</p>`;
   return `
     <div class="nl-lib" data-notes-library data-sheet-id="${esc(sheet.id)}">

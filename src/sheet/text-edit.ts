@@ -162,6 +162,7 @@ export function openTextEditor(input: {
   }
   const field = document.createElement("textarea");
   field.className = "shape-text-edit";
+  field.dataset.kind = "text";
   field.rows = 1;
   field.spellcheck = true;
   field.setAttribute("aria-label", input.label);
