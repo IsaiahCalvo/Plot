@@ -1,5 +1,5 @@
 import type { CableType } from "../cable-types.ts";
-import type { BandColumn, GroupRow } from "./riser-bands.ts";
+import { widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks } from "./riser-draw-links.ts";
 import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
@@ -201,7 +201,11 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const bare = (index: number): Set<number> => new Set(strips[index]!.bands.map((band) => band.floor).filter((floor) => strips.slice(index + 1).some((later) => later.bands.some((band) => band.floor === floor))));
   const drawn = strips.map((strip, index) => drawStrip({ ...input, rowJoined, bareFloors: bare(index) }, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }));
   const out = strips.flatMap((strip, index) => drawn[index]!.items.map((item) => movedDown(item, u.x(strip.top))));
-  const trunkX = u.w / u.k - ROW_TRUNK_U / 2;
+  // The trunk stands just right of everything the rows draw, not out at the Sheet's edge: two short rows made
+  // an empty loop across half the Sheet (South Amboy C02).
+  const floorMark = (item: RiserItem): boolean => (item.kind === "line" && !item.trace && Math.abs(item.x2 - item.x1) > u.w * 0.8) || (item.kind === "text" && item.italic === true && item.anchor === "end" && !item.trace);
+  const reach = Math.max(0, ...out.filter((item) => !floorMark(item)).map((item) => rightOf(item, u))) / u.k;
+  const trunkX = Math.min(u.w / u.k - ROW_TRUNK_U / 2, reach + ROW_TRUNK_U / 2);
   for (const backbone of between) {
     // From each closet's stub down its lane to the clear room over its floor line, out to the trunk, and along it.
     const ends = [backbone.fromClosetId, backbone.toClosetId].map((id) => {
@@ -220,6 +224,16 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     out.push(roundedPath(points.map(([x, y]) => [u.x(x), u.x(y)] as const), u.x(U.bend), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
   }
   return out;
+}
+
+/** An item's right edge, Sheet inches. */
+function rightOf(item: RiserItem, u: Units): number {
+  if (item.kind === "line") return Math.max(item.x1, item.x2);
+  if (item.kind === "tick") return item.cx + item.rx;
+  if (item.kind === "path") return Math.max(item.x, ...item.segments.map((seg) => seg.x));
+  if (item.kind === "box") return item.x + item.w;
+  const w = widthU(item.text, item.bold === true) * (item.sizePt / u.pt(U.textPt)) * u.k;
+  return item.x + (item.anchor === "end" ? 0 : item.anchor === "middle" ? w / 2 : w);
 }
 
 function movedRight(item: RiserItem, dx: number): RiserItem {

@@ -29,7 +29,7 @@ export type ColumnGeom = {
 export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
 /** `direct`: gear a non-data run lands on (the LENS cabinet, the amplifier), fed straight off the closet's feed, not from the patch panel. */
 export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun; /** Gear from his own layout: a box with words, no runs. */ readonly hand?: true };
-export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number; readonly headsBelow?: true };
+export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number; readonly headsBelow?: true; /** Columns the head-end gear stands in (headColumns); absent: one. */ readonly headCols?: number };
 export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
 export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number; /** Clear room kept over the floor line (u), in `h`: backbones between rows of closets run there. */ readonly foot?: number };
 export type BuildingLayout = {
@@ -145,13 +145,38 @@ export function headsBelowTop(stack: readonly StackItem[]): number {
  * under the switch instead, so it stays inside its closet's box and the last box never runs into the title block
  * (Watchung Hills and Kent, Nov 9 audit).
  */
-export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity): { w: number; h: number; stack: StackItem[]; headsBelow?: true } {
+/** The most head-end gear in one column: past it the gear stands in more columns, side by side. */
+export const HEAD_COL_MAX = 8;
+/** Room between two columns of head-end gear for the feed lane, its tick and code (u). */
+export const HEAD_COL_GAP = 44;
+/** Room under the columns for the run that feeds the later ones (u). */
+export const HEAD_BUS_U = 10;
+
+/**
+ * Columns and rows for a closet's head-end gear. One column to eight; more stand in columns of equal height, so
+ * Cape May PD's 23 panels are three columns of eight, not one column the height of the Sheet.
+ */
+export function headColumns(count: number): { cols: number; rows: number } {
+  const cols = Math.max(1, Math.ceil(count / HEAD_COL_MAX));
+  return { cols, rows: Math.ceil(count / cols) };
+}
+
+export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity): { w: number; h: number; stack: StackItem[]; headsBelow?: true; headCols?: number } {
   const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
   const heads = info.headEnd.length;
   const top = heads > 0 ? U.stackTopHead : U.stackTop;
   const stackH = stackExtent(stack).h;
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
-  const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
+  const one = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
+  const { cols, rows } = headColumns(heads);
+  const wide = one + (cols - 1) * (headW + HEAD_COL_GAP);
+  // Columns side by side when they fit the closet's column; else one column, as before.
+  const many = cols > 1 && wide <= maxW + 0.01;
+  const inner = many ? wide : one;
+  if (many) {
+    const h = Math.max(top + stackH, U.headTop + (rows - 1) * U.headPitch + U.headH + HEAD_BUS_U) + U.closetPad;
+    return { w: inner, h: Math.max(h, U.closetMinH), stack, headCols: cols };
+  }
   if (heads > 0 && inner > maxW + 0.01) {
     const h = headsBelowTop(stack) + (heads - 1) * U.headPitch + U.headH + U.closetPad;
     return { w: U.stackX * f + Math.max(stackWidth(stack), headW) + 6, h: Math.max(h, U.closetMinH), stack, headsBelow: true };
@@ -255,7 +280,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
       return {
         left: rows(groups.filter((group) => group.side === "left"), geom.labelRight - geom.x0 - 8),
         right: rows(groups.filter((group) => group.side === "right"), geom.end - geom.labelLeft - 8),
-        box: info && size ? { info, stack: size.stack, w: geom.boxW, h: size.h, ...(size.headsBelow ? { headsBelow: true as const } : {}) } : null,
+        box: info && size ? { info, stack: size.stack, w: geom.boxW, h: size.h, ...(size.headsBelow ? { headsBelow: true as const } : {}), ...(size.headCols ? { headCols: size.headCols } : {}) } : null,
       };
     });
     const need = cols.map((col) =>
