@@ -323,7 +323,8 @@ function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: nu
 }
 
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
-const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number }>();
+/** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
+const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
 type DeskRect = { readonly left: number; readonly right: number; readonly height: number; readonly windowHeight: number };
 
 /**
@@ -1298,7 +1299,17 @@ export function bindDesk(input: {
   const glideFit = (): boolean => {
     const held = fitHolds.get(sheet.id);
     if (!held || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
-    if (!onlyLeftEdge(held.rect, rectNow()) || Math.abs(held.rect.left - rectNow().left) < 1) return false;
+    const now = rectNow();
+    // Not under a docked table: a left panel that closed there fitted the paper into the short
+    // desk, 820 px down to 456 (Nov 9 walk). There the paper holds, as the table's own opening does.
+    const left = onlyLeftEdge(held.rect, now) && Math.abs(held.rect.left - now.left) >= 1 && Math.abs(now.height - held.fit.height) < 1;
+    // A table closed under a paper that was fitted while it was open (a job that opens with its
+    // table docked): the paper stayed small on an empty desk until Ctrl+0 (Nov 9 walk).
+    // The same when a left panel closed while the table was up: back at full height, the desk is
+    // wider than the one the paper was fitted to.
+    const grew = now.height > held.fit.height + 1 || (Math.abs(now.height - held.fit.height) < 1 && Math.abs(now.left - held.fit.left) >= 1);
+    const taller = onlyBottomEdge(held.rect, now) && now.height > held.rect.height + 1 && grew;
+    if (!left && !taller) return false;
     fitSheet();
     return true;
   };
@@ -1566,7 +1577,7 @@ export function bindDesk(input: {
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
     const at = paperSlot.getBoundingClientRect();
-    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom });
+    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom, fit: rectNow() });
     else fitHolds.delete(sheet.id);
     flash();
   };

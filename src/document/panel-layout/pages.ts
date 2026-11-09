@@ -173,13 +173,39 @@ function twoColumns(tables: readonly Table[], kinds: readonly Landing[], top: nu
   return colW * 2 + GAP <= w - LEFT - MARGIN - 0.6 - w * VIEWS_MIN_TWO ? colW : 0;
 }
 
+/**
+ * "ACP-1-01 to ACP-1-23 in MDF (106)": the panels a type stands for, by room, with a run of tags
+ * that count up by one said as its first and last. 23 panels in one closet named the closet 23 times.
+ */
+export function typicalFor(panels: readonly { readonly tag: string; readonly room?: string }[]): string[] {
+  const rooms = new Map<string, string[]>();
+  for (const panel of panels) rooms.set(panel.room ?? "", [...(rooms.get(panel.room ?? "") ?? []), panel.tag]);
+  const split = (tag: string): { head: string; n: number; width: number } | null => {
+    const hit = /^(.*?)(\d+)$/.exec(tag);
+    return hit ? { head: hit[1]!, n: Number(hit[2]), width: hit[2]!.length } : null;
+  };
+  return [...rooms].map(([room, tags]) => {
+    const runs: string[][] = [];
+    for (const tag of tags) {
+      const last = runs.at(-1);
+      const a = last ? split(last.at(-1)!) : null;
+      const b = split(tag);
+      if (last && a && b && a.head === b.head && a.width === b.width && b.n === a.n + 1) last.push(tag);
+      else runs.push([tag]);
+    }
+    const words = runs.map((run) => (run.length > 2 ? `${run[0]} to ${run.at(-1)}` : run.join(", "))).join(", ");
+    return room ? `${words} in ${room}` : words;
+  });
+}
+
 function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
   const build = type.builds[0]!;
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
-  const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} in ${b.panel.room}` : b.panel.tag));
-  ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
+  const paraEnd = ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${typicalFor(type.builds.map((b) => b.panel)).join(", ")}.`, w * 0.9, PT.body);
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
-  const top = 0.6;
+  // Lines the list still wraps to push the page down: three lines printed over the Enclosure label
+  // and the Termination Schedule's head (look pass, Nov 9: Cape May PD H02).
+  const top = Math.max(0.6, paraEnd + 0.04);
   const kinds = doorTypes(build);
   const narrow = twoColumns(tables, kinds, top, w, h);
   const rightW = Math.max(WIRING_W, narrow ? narrow * 2 + GAP : 0, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));

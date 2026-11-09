@@ -138,7 +138,8 @@ function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
 
 function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const w = TABLE_W, h = 3.2;
-  const words = ["Existing conditions, field verify", "Plot has no survey of this wall or rack.", "Fit the equipment listed below.", "A photo of the wall can replace this box later."];
+  // A customer reads this sheet: no tool's name on it, and no note to ourselves (look pass, Nov 9: Englewood G03).
+  const words = ["Existing conditions, field verify", "This wall or rack was not surveyed.", "Fit the equipment listed below."];
   const box: Prim[] = [{ t: "rect", x: 0, y: 0, w, h, sw: WEIGHT.box, dash: [4, 3], tag: "existingBox" }];
   words.forEach((s, k) => box.push({ t: "text", x: w / 2, y: h / 2 - pt(10) + k * pt(9), s, size: k === 0 ? TEXT.name : TEXT.body, anchor: "middle", bold: k === 0, tag: "existingWords" }));
   const wallItems = gear.wall.filter((g) => g.kind !== "rack");
