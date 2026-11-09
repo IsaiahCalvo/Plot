@@ -75,10 +75,19 @@ describe("lifted scenes", () => {
   });
 
   it("checks Plot-set words against the scene, never the scene against itself", () => {
-    const spec: TypicalSpec = structuredClone(RC_N2);
-    spec.parts.find((p) => p.id === "CAM")!.keyText = "A very long key line that now runs right across the note and anything else beside it, ".repeat(3);
+    const spec: TypicalSpec = structuredClone(COL_N3);
+    const surge = spec.parts.find((p) => p.kind === "surgeProtector")!;
+    const k = surge.terminals.findIndex((t) => t.name === "GND");
+    surge.terminals[k] = { name: "A terminal name far too long for the room Schneider left it" };
     const kinds = findCollisions(generateTypical(spec).drawing).map((c) => c.kind);
     expect(kinds.length).toBeGreaterThan(0);
+  });
+
+  it("a key line that wraps to more lines moves the rows under it down (YMCA O02, third look pass)", () => {
+    const spec: TypicalSpec = structuredClone(RC_N2);
+    spec.parts.find((p) => p.id === "CAM")!.keyText = "A very long key line that now runs right across the note and anything else beside it, ".repeat(3);
+    const long = generateTypical(spec).drawing;
+    expect(findCollisions(long)).toEqual([]);
   });
 
   it("Verdana (550 Madison) words are fitted to the width Schneider's Verdana set", () => {

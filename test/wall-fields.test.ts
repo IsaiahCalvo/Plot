@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { noAutoSchedules } from "./no-auto-schedules.ts";
 import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
@@ -104,19 +105,19 @@ describe("closets and their gear come from the job", () => {
 describe("Section G lays itself out and follows the plan", () => {
   it("opens with the Enclosure Schedule on G01, then one closet a Sheet (its wall and rack), scale None, and adds a Sheet for a new closet", () => {
     let doc = schoolJob({ floor2Cameras: 3 });
-    expect(g(doc).sheets.map((s) => [s.id, s.titleBlock.drawingTitle])).toEqual([["G1", "Enclosure Schedule"], ["G2", "Wall Layouts and Rack Elevations 1 of 2"], ["G3", "Wall Layouts and Rack Elevations 2 of 2"]]);
+    expect(g(doc).sheets.map((s) => [s.id, s.titleBlock.drawingTitle])).toEqual([["G1", "Schedules"], ["G2", "Wall Layouts and Rack Elevations 1 of 2"], ["G3", "Wall Layouts and Rack Elevations 2 of 2"]]);
     expect(g(doc).title).toBe("Wall Layouts and Rack Elevations");
     expect(titleBlockScaleLabel(g(doc).sheets[1]!)).toBe("None");
     expect(wallColumnsOnSheet(doc, g(doc).sheets[0]!)).toEqual([]);
     expect(wallColumnsOnSheet(doc, g(doc).sheets[1]!).map((c) => c.title)).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05"]);
     expect(wallColumnsOnSheet(doc, g(doc).sheets[2]!).map((c) => c.title)).toEqual(["Wall Layout IDF 2-05", "Rack Elevation IDF 2-05"]);
     expect(enclosureScheduleRows(doc).map((r) => [r.floor, r.location, r.name, r.partNumber, r.panelType, r.drawing])).toEqual([
-      ["1", "IDF 1-05", "ACP-1-01-A", "AC43", "A", "H02"],
-      ["1", "IDF 1-05", "ACP-1-01-B", "AC43", "A", "H02"],
+      ["1", "IDF 1-05", "ACP-1-01-A", "AC43", "A", "H01"],
+      ["1", "IDF 1-05", "ACP-1-01-B", "AC43", "A", "H01"],
     ]);
     const sheet3 = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
     doc = drop(doc, sheet3, "block-sw", 30, 15, "MDF 1-01");
-    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Enclosure Schedule", "Wall Layouts and Rack Elevations 1 of 3", "Wall Layouts and Rack Elevations 2 of 3", "Wall Layouts and Rack Elevations 3 of 3"]);
+    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Schedules", "Wall Layouts and Rack Elevations 1 of 3", "Wall Layouts and Rack Elevations 2 of 3", "Wall Layouts and Rack Elevations 3 of 3"]);
     expect(() => act(doc, { type: "deleteSheet", sheetId: "G1", devices: "unplace" })).toThrow();
   });
 
@@ -130,12 +131,20 @@ describe("Section G lays itself out and follows the plan", () => {
     expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["Wall Rack, 18U", "AC43", "AC43"]);
   });
 
-  it("draws an existing closet as a field-verify box with only EDC's gear, and keeps the setting through save and reopen", () => {
+  it("draws an existing closet as field-verify words over only EDC's gear, and keeps the setting through save and reopen", () => {
     let doc = schoolJob({ floor2Cameras: 3 });
     doc = act(doc, { type: "setClosetSetting", closetKey: "IDF 2-05", wall: "existing" });
     const titles = wallFieldSet(doc).columns.map((c) => c.title);
     expect(titles).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05", "Wall Layout IDF 2-05, Existing Conditions"]);
     expect(texts(doc)).toContain("Existing conditions, field verify");
+    // A customer reads the sheet: no note to ourselves and no empty box where a drawing would go (look pass 2, item 6).
+    expect(texts(doc).some((word) => /not surveyed/i.test(word))).toBe(false);
+    const column = wallFieldSet(doc).columns.find((c) => c.title.endsWith("Existing Conditions"))!;
+    expect((column.column.drawing.prims as readonly { tag?: string }[]).some((prim) => prim.tag === "existingBox")).toBe(false);
+    // The reminder is the Issue box's, with the Sheet it is about.
+    const warning = setWarnings(doc).find((one) => one.kind === "wallNotSurveyed");
+    expect(warning).toMatchObject({ closet: "IDF 2-05", number: "G03" });
+    expect(setWarningText(warning!)).toBe(`IDF 2-05's wall is marked existing and has no layout: G03 prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`);
     const back = parsePlot(serializePlot(doc));
     expect(closetChoicesOf(back)).toEqual([{ key: "idf 2-05", wall: "existing" }]);
     expect(wallFieldSet(back).columns.map((c) => c.title)).toEqual(titles);

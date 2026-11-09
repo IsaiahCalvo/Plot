@@ -150,9 +150,14 @@ export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
   if (text.nameOnly) return text;
   const lone = loneHalfOf(host);
-  if (lone === "cable" && !text.typical) return { name: text.name, cable: text.cable, typical: "", lone };
-  if (lone === "typical" && !text.cable) return { name: text.name, cable: "", typical: text.typical, lone };
+  if (lone === "cable" && halfEmpty(text.typical)) return { name: text.name, cable: text.cable, typical: "", lone };
+  if (lone === "typical" && halfEmpty(text.cable)) return { name: text.name, cable: "", typical: text.typical, lone };
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
+}
+
+/** A half with nothing in it: no code, or the "--" a Device set to take no cable already carries (Avon's wireless locks, South Amboy's 91). */
+function halfEmpty(word: string): boolean {
+  return !word || word === EMPTY_HALF_TEXT;
 }
 
 const loneCache = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; lone: "cable" | "typical" | null }>();
@@ -177,8 +182,8 @@ export function loneHalfOf(host: BubbleHost): "cable" | "typical" | null {
     if (device.placement.kind !== "placed") continue;
     const text = bubbleTextOf(host, device);
     if (text.nameOnly) continue;
-    if (!text.cable) noCable = true;
-    if (!text.typical) noTypical = true;
+    if (halfEmpty(text.cable)) noCable = true;
+    if (halfEmpty(text.typical)) noTypical = true;
     if (noCable && noTypical) break;
   }
   const lone = noCable === noTypical ? null : noCable ? "typical" : "cable";
@@ -194,7 +199,9 @@ export function loneHalfOf(host: BubbleHost): "cable" | "typical" | null {
  * with no bubble; the riser and the closet's wall layout name it (SE-011
  * SEC-B06, SEC-B11). Plot used to print "See CR-1-03" and "See G02" in a
  * bubble for these, which no Schneider set does (Isaiah, 2026-11-03).
- * A part or panel with a cable or a Typical of its own keeps its bubble.
+ * A part or panel with a cable or a Typical of its own keeps its bubble, and
+ * so does head-end gear whose tag he set by hand: a tag he put somewhere
+ * always prints (South Amboy's MDF, look pass 2).
  * `bubbles` is bubblesOn(host), passed in when a caller asks for many Devices.
  */
 export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = bubblesOn(host)): boolean {
@@ -202,6 +209,7 @@ export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = 
   if (text.cable || text.typical) return true;
   if (isDoorPartHost(host) && readerDoorOf(host, device)) return false;
   if (!isWork(device)) return true;
+  if (device.tagAt) return true;
   if (bubbles && "stencil" in host && isHeadEnd(host as Parameters<typeof isHeadEnd>[0], device)) return false;
   return true;
 }
@@ -265,7 +273,7 @@ function wordRoomIn(r: number, sizePt: number, clear: boolean, nameOnly: boolean
 }
 
 /** The furthest the half line moves off center, as a share of a code's room. */
-const SPLIT_MOST = 0.5;
+const SPLIT_MOST = 0.75;
 
 /**
  * How far the half line moves (inches, right positive) so a code too long for
@@ -377,7 +385,7 @@ function countedCodes(list: string): string {
 }
 
 /** The narrowest a word is pressed before its type goes smaller instead. */
-const SQUEEZE_MIN = 0.6;
+const SQUEEZE_MIN = 0.8;
 
 /**
  * The words one bubble prints in the job's ring. Schneider's bubbles are one

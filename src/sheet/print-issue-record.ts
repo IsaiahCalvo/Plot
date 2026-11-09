@@ -3,6 +3,7 @@ import { nextIssueNumber, type IssueRecord } from "../document/front-actions.ts"
 import { frontOf } from "../document/front-matter.ts";
 import { revisionDate } from "../document/revisions.ts";
 import { pastCloudsFixWords, pastCloudsText, type PastClouds } from "../document/cloud-delta.ts";
+import { newDeviceCloudsText, type NewDeviceClouds } from "../document/new-device-clouds.ts";
 
 /**
  * The Issue dialog's revision fields (front-of-set decision 5): issuing the
@@ -55,12 +56,25 @@ function pastCloudsHtml(list: readonly PastClouds[] | undefined, next: string): 
   return `<div class="print-warn" role="alert" data-print-past-clouds="${esc(JSON.stringify(list))}"><p class="p-group">Revision clouds</p><ul><li><span data-print-past-clouds-words>${esc(pastCloudsText(list, next))}</span> <button type="button" class="p-link" data-print-sheet="${esc(list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-set ${next.trim() ? "" : "hidden"}>${esc(pastCloudsFixWords(list, next))}</button> <button type="button" class="p-link" data-print-clouds-off>Take ${list.reduce((sum, item) => sum + item.count, 0) === 1 ? "it" : "them"} off</button></li></ul></div>`;
 }
 
+/** New Devices with no cloud: the count, the way to them, and one button that clouds them all as this revision. */
+export type NewClouds = { readonly last: string; readonly list: readonly NewDeviceClouds[] };
+
+function newCloudsHtml(fresh: NewClouds | undefined, next: string): string {
+  if (!fresh?.list.length) return "";
+  const total = fresh.list.reduce((sum, item) => sum + item.count, 0);
+  return `<div class="print-warn" role="alert" data-print-new-clouds><p class="p-group">New since revision ${esc(fresh.last)}</p><ul><li><span>${esc(newDeviceCloudsText(fresh.list, fresh.last))}</span> <button type="button" class="p-link" data-print-sheet="${esc(fresh.list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-new data-print-clouds-new-one="${total === 1 ? "1" : ""}" ${next.trim() ? "" : "hidden"}>${esc(newCloudsFixWords(total === 1, next))}</button></li></ul></div>`;
+}
+
+function newCloudsFixWords(one: boolean, next: string): string {
+  return `Cloud ${one ? "it" : "them"} as revision ${next.trim()}`;
+}
+
 /** The Description Plot fills in for a later revision; it follows the number he types until he types his own. */
 function autoDescription(number: string): string {
   return `Revision ${number}`;
 }
 
-export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: readonly PastClouds[], fileStem = "Job"): string {
+export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: readonly PastClouds[], fileStem = "Job", newClouds?: NewClouds): string {
   const auto = fields.revNumber.trim() !== "" && fields.revDescription === autoDescription(fields.revNumber.trim());
   const rows = FIELDS.map(
     (field) => `
@@ -74,6 +88,7 @@ export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: 
       <div class="print-record-fields" ${fields.record ? "" : "hidden"}>${rows}
         <p class="p-note">The PDF takes the revision in its name, like "${esc(fileStem)} Rev <span data-print-rev-hint>${esc(fields.revNumber.trim() || "0")}</span>.pdf". Older ones stay in the job folder.</p>
         ${pastCloudsHtml(pastClouds, fields.revNumber)}
+        ${newCloudsHtml(newClouds, fields.revNumber)}
       </div>
     </div>`;
 }
@@ -107,6 +122,11 @@ export function bindRecordToggle(root: ParentNode): void {
     const typed = (event.target as HTMLInputElement).value.trim();
     if (hint) hint.textContent = typed || "0";
     if (description?.hasAttribute("data-print-rev-auto") && typed) description.value = autoDescription(typed);
+    const cloudNew = root.querySelector<HTMLElement>("[data-print-clouds-new]");
+    if (cloudNew) {
+      cloudNew.hidden = !typed;
+      cloudNew.textContent = newCloudsFixWords(cloudNew.dataset.printCloudsNewOne === "1", typed);
+    }
     if (!clouds || !words) return;
     try {
       const list = JSON.parse(clouds.dataset.printPastClouds ?? "[]") as PastClouds[];

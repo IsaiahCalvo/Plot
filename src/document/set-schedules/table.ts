@@ -196,7 +196,27 @@ export function locationOf(device: Device, host?: Pick<SetScheduleHost, "devices
     hit = { sections: host.sections, rooms: zoneRoomsOf(host as Parameters<typeof zoneRoomsOf>[0]) };
     zoneCache.set(host.devices, hit);
   }
-  return hit.rooms[device.id] ?? "";
+  return hit.rooms[device.id] ?? buildingAsLocation(device, host);
+}
+
+/** The Device's room alone: typed or its Zone's, with no building standing in. Blank when the job names none. */
+export function roomOf(device: Device, host: Pick<SetScheduleHost, "devices" | "sections">): string {
+  const said = locationOf(device, host);
+  return said && said === buildingAsLocation(device, host) && !deviceField(device, "location") ? "" : said;
+}
+
+/**
+ * With no room to print, a job of several buildings prints the Device's building ("Beers Street School"):
+ * Hazlet's four schools share one Clock Schedule, and a blank cell did not say which school a clock is in
+ * (Hazlet walk T2; made by Claude, Isaiah may overrule). A one-building job stays blank.
+ */
+function buildingAsLocation(device: Device, host: Pick<SetScheduleHost, "devices" | "sections">): string {
+  const at = device.placement;
+  if (at.kind !== "placed") return "";
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  const names = new Set(sheets.filter((sheet) => sheet.kind === "plan").map((sheet) => (sheet.building ?? "").trim().toLowerCase()).filter(Boolean));
+  if (names.size < 2) return "";
+  return (sheets.find((sheet) => sheet.id === at.sheetId)?.building ?? "").trim();
 }
 
 export function floorText(floor: number): string {

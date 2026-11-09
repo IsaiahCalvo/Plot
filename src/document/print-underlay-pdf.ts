@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
-import { FADED_DISPLAY, underlayLevelsOf, type UnderlayDisplay } from "./underlay-display.ts";
+import { FADED_DISPLAY, UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, clampUnderlayWeight, underlayLevelsOf, underlayWeightOffsets, type UnderlayDisplay } from "./underlay-display.ts";
 
 /**
  * A PDF Underlay printed as vector artwork. pdf-lib (MIT) copies the placed
@@ -23,12 +23,16 @@ export type PdfUnderlaySource = {
 export type PdfUnderlayUse = {
   readonly name: string;
   readonly source: PdfUnderlaySource;
+  /** The page is drawn more than once with a Darken blend (added line weight), so its form must blend as one picture. */
+  readonly bold?: true;
 };
 
 export const UNDERLAY_FORM_NAME = "UL1";
 const SAT_GS = "ULsat";
 const SCREEN_GS = "ULscr";
 const BURN_GS = "ULburn";
+const MUTE_GS = "ULmute";
+const DARK_GS = "ULdark";
 const RESET_GS = "ULreset";
 
 /**
@@ -158,9 +162,24 @@ export function drawPdfUnderlay(
   place: RectIn,
   display: UnderlayDisplay = FADED_DISPLAY,
 ): PdfUnderlayUse {
+  const weight = clampUnderlayWeight(display.weight);
   // Six decimals: a plan 3,000 pt wide scaled by 0.776 would drift half a
   // point across the sheet at the three decimals the rest of the page uses.
-  const matrix = underlayFormMatrix(source, place).map((value) => fine(value)).join(" ");
+  const form = underlayFormMatrix(source, place);
+  const matrix = form.map((value) => fine(value)).join(" ");
+  // Added line weight: the page again, half the weight to each side, keeping the darkest. A line grows by the
+  // weight and white stays white. The form is made an isolated group (attachPdfUnderlays), so each copy darkens
+  // as one finished picture and a white fill inside the plan still hides what it covers.
+  const again = underlayWeightOffsets(weight).flatMap(([dx, dy]) => [
+    "q",
+    `${rePt(view)} W n`,
+    `${form.map((value, index) => fine(value + (index === 4 ? dx : index === 5 ? dy : 0))).join(" ")} cm`,
+    `/${RESET_GS} gs 0 g 0 G 1 w 0 J 0 j 10 M [] 0 d`,
+    "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts",
+    `/${DARK_GS} gs`,
+    `/${UNDERLAY_FORM_NAME} Do`,
+    "Q",
+  ]);
   const [r, g, b] = UNDERLAY_SCREEN_RGB.map((value) => n(value));
   const burn = underlayBurnGray(display);
   page.raw(
@@ -174,10 +193,23 @@ export function drawPdfUnderlay(
       "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts",
       `/${UNDERLAY_FORM_NAME} Do`,
       "Q",
+      ...again,
       // Color shows the page as drawn; Faded tones it to Underlay Gray.
       ...(display.tone === "color"
         ? []
-        : [
+        : display.tone === "photo"
+          ? [
+              // Photo: part of the color goes to gray, then black lifts to mid gray; the lights and darks stay apart.
+              "q",
+              `${rePt(view)} W n`,
+              `${rePt(place)} W n`,
+              `/${MUTE_GS} gs 0.5 g`,
+              `${rePt(place)} f`,
+              `/${SCREEN_GS} gs ${n(UNDERLAY_PHOTO_LIFT)} g`,
+              `${rePt(place)} f`,
+              "Q",
+            ]
+          : [
             "q",
             `${rePt(view)} W n`,
             `${rePt(place)} W n`,
@@ -190,7 +222,7 @@ export function drawPdfUnderlay(
           ]),
     ].join("\n"),
   );
-  return { name: UNDERLAY_FORM_NAME, source };
+  return { name: UNDERLAY_FORM_NAME, source, ...(again.length ? { bold: true as const } : {}) };
 }
 
 /** An optional content group's name: a text string, literal or hex, or a name from a loose writer. */
@@ -323,9 +355,16 @@ export async function attachPdfUnderlays(
     const source = use.source.doc.getPage(use.source.pageIndex);
     const embedded = await out.embedPage(source, { ...use.source.box });
     const hidden = hiddenLayerNames(use.source.doc);
-    if (hidden.size > 0) {
+    if (hidden.size > 0 || use.bold) {
       await embedded.embed();
+    }
+    if (hidden.size > 0) {
       hideCopiedLayers(out, embedded.ref, hidden);
+    }
+    if (use.bold) {
+      const form = out.context.lookup(embedded.ref);
+      const dict = form instanceof PDFStream ? form.dict : null;
+      dict?.set(PDFName.of("Group"), out.context.obj({ Type: "Group", S: "Transparency", I: true, CS: "DeviceRGB" }));
     }
     const resources = page.node.Resources() ?? out.context.obj({});
     page.node.set(PDFName.of("Resources"), resources);
@@ -338,8 +377,10 @@ export async function attachPdfUnderlays(
       out.context.obj({ Type: "ExtGState", BM: "Normal", CA: 1, ca: 1, SMask: "None", SA: false }),
     );
     states.set(PDFName.of(SAT_GS), out.context.obj({ Type: "ExtGState", BM: "Saturation" }));
-    states.set(PDFName.of(SCREEN_GS), out.context.obj({ Type: "ExtGState", BM: "Screen" }));
+    states.set(PDFName.of(MUTE_GS), out.context.obj({ Type: "ExtGState", BM: "Saturation", ca: UNDERLAY_PHOTO_MUTE }));
+    states.set(PDFName.of(SCREEN_GS), out.context.obj({ Type: "ExtGState", BM: "Screen", ca: 1 }));
     states.set(PDFName.of(BURN_GS), out.context.obj({ Type: "ExtGState", BM: "ColorBurn" }));
+    if (use.bold) states.set(PDFName.of(DARK_GS), out.context.obj({ Type: "ExtGState", BM: "Darken" }));
     resources.set(PDFName.of("ExtGState"), states);
   }
   return out.save({ useObjectStreams: false });

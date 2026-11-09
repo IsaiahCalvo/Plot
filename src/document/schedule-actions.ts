@@ -3,6 +3,9 @@ import { buildPatchingScheduleOn, isPatchingSheet, patchingLinesOf, PATCHING_KEY
 import { numberSections } from "./recipes/reconcile.ts";
 import { isScheduleAlone, isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleAlone, withScheduleKept, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-schedules/index.ts";
+import { withDetailSheets } from "./detail-sheets.ts";
+import { withWallFieldSheets } from "./wall-fields/sheets.ts";
+import { BOARD_SHARE } from "./panel-sheets.ts";
 import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
 import type { Sheet } from "./sheet.ts";
@@ -25,6 +28,7 @@ export const PRINTED_SCHEDULES: readonly string[] = [...SET_SCHEDULE_KINDS, "pat
 export function printedTitle(kind: string): string {
   if (kind === "patching") return PATCHING_TITLE;
   if (isCustomKind(kind)) return customSpec(kind).title;
+  if (kind === BOARD_SHARE) return "Board Schedule";
   return isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind;
 }
 
@@ -62,11 +66,26 @@ export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolea
  * schedules (set-schedules/sheets.ts). The Sheets lay out again in the same step.
  */
 export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boolean): PlotDocument {
-  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}.`);
+  if (kind === BOARD_SHARE) {
+    // The Board Schedule shares the Enclosure Schedule's Sheet or keeps H01 (panel-sheets.ts): G, H and the short G schedules all follow.
+    if (isScheduleAlone(document, kind) === alone) return document;
+    const marked: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
+    return withBoardPages(marked);
+  }
+  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule or the Board Schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}.`);
   if (isScheduleAlone(document, kind) === alone) return document;
-  const next: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
-  const sections = withSetScheduleSheets(next);
-  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+  // A schedule that rode Section G's Sheet from another Section changes that Sheet's name too (wall-fields/sheets.ts).
+  return withBoardPages({ ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) });
+}
+
+/** Sections G and H and the set schedules laid out again, after the Board Schedule moved between G's Sheet and its own. */
+export function withBoardPages(document: PlotDocument): PlotDocument {
+  let next = document;
+  for (const lay of [withDetailSheets, withWallFieldSheets, withSetScheduleSheets] as const) {
+    const sections = (lay as (host: PlotDocument) => readonly unknown[])(next);
+    if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
+  }
+  return next;
 }
 
 /** Save what a schedule prints (columns, order, sort); null puts Plot's back. Its Sheets lay out again. */

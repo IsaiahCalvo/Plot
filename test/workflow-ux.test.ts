@@ -37,15 +37,17 @@ describe("a new Sheet takes the set-wide title lines", () => {
 describe("Issue lists gaps in the set", () => {
   it("names Unplaced Devices and blank Systems Description", () => {
     let document = job();
+    expect(setWarnings(document).map(setWarningText).some((text) => text.startsWith("Systems Description is blank on B01"))).toBe(true);
     const blockId = document.stencil.blocks[0]!.id;
     document = applyAction({ document, action: { type: "createUnplacedDevice", blockId } });
     const warnings = setWarnings(document);
     const texts = warnings.map(setWarningText);
     expect(texts.some((text) => /1 Device is Unplaced, so no plan shows it: /.test(text))).toBe(true);
-    expect(texts).toContain("Systems Description is blank on B01.");
-    const html = renderPrintDialogHtml(printPromptFrom(document));
-    expect(html).toContain("data-print-set-list");
-    expect(html).toContain('data-print-field="systemsDescription"');
+    // The first Device fills a blank Systems Description with its system (Hazlet walk T1).
+    expect(texts.some((text) => text.startsWith("Systems Description is blank"))).toBe(false);
+    expect(findSheet(document, "B1")!.titleBlock.systemsDescription).not.toBe("");
+    expect(renderPrintDialogHtml(printPromptFrom(document))).toContain("data-print-set-list");
+    expect(renderPrintDialogHtml(printPromptFrom(job()))).toContain('data-print-field="systemsDescription"');
   });
 
   it("says nothing once the set is whole", () => {
@@ -64,6 +66,6 @@ describe("a Device's Typical picker in a job with no Typicals", () => {
     document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId, xIn: 3, yIn: 3 } });
     expect(document.typicals).toHaveLength(0);
     panelAction.provide(() => undefined);
-    expect(deviceLinksSection(document, document.devices[0]!)).toContain("Add them in the Typicals panel");
+    expect(deviceLinksSection(document, document.devices[0]!)).toContain("Pick one here and Plot adds it to the job");
   });
 });

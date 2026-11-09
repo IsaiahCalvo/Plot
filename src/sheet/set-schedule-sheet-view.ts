@@ -30,7 +30,7 @@ export function itemSvg(item: ScheduleItem): string {
       // Body rows print in Arial Narrow (82 % wide); headers and the title in bold Arial.
       const squeeze = item.bold ? "" : ` transform="translate(${r(item.x)} ${r(item.y)}) scale(0.82 1)"`;
       const at = item.bold ? ` x="${r(item.x)}" y="${r(item.y)}"` : ` x="0" y="0"`;
-      return `<text class="ds-text${item.bold ? " is-bold" : ""}"${at}${squeeze} font-size="${size}">${esc(item.text)}</text>`;
+      return `<text class="ds-text${item.bold ? " is-bold" : ""}"${at}${squeeze} font-size="${size}">${esc(item.text)}${item.screenTail ? `<tspan class="ds-screen-only" fill="#8a8f98">${esc(item.screenTail)}</tspan>` : ""}</text>`;
     }
   }
 }

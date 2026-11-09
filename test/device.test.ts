@@ -1,3 +1,4 @@
+import { DEFAULT_SYMBOL_SIZE_IN } from "../src/document/device.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -257,9 +258,9 @@ describe("drop Device", () => {
     const placed = scaled.devices[0]?.placement;
     expect(placed?.kind).toBe("placed");
     if (placed?.kind === "placed") {
-      // A symbol is annotation: the same 1/4 in on paper whatever the Drawing Scale.
-      expect(placed.widthIn).toBeCloseTo(0.25, 9);
-      expect(placed.heightIn).toBeCloseTo(0.25, 9);
+      // A symbol is annotation: the same size on paper whatever the Drawing Scale.
+      expect(placed.widthIn).toBeCloseTo(DEFAULT_SYMBOL_SIZE_IN, 9);
+      expect(placed.heightIn).toBeCloseTo(DEFAULT_SYMBOL_SIZE_IN, 9);
       expect(placed.widthIn).not.toBe(UNSCALED_DROP_IN);
     }
   });
@@ -402,7 +403,7 @@ describe("Annotative symbols (critique 3, findings 1 and 2)", () => {
     legacy.devices[0].placement.widthIn = 0.11;
     legacy.devices[0].placement.heightIn = 0.11;
     const reopened = parsePlot(JSON.stringify(legacy));
-    expect(sizeOf(reopened, 0).widthIn).toBeCloseTo(0.25, 9);
+    expect(sizeOf(reopened, 0).widthIn).toBeCloseTo(DEFAULT_SYMBOL_SIZE_IN, 9);
     expect(reopened.tagSizePt).toBe(9);
   });
 });

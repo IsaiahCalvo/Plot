@@ -129,6 +129,8 @@ describe("Lower Level (St Leos gap 13)", () => {
 describe("empty schedule page (Calvary gap 13)", () => {
   it("drops the AV page when its last row goes, and keeps one he puts in by hand", async () => {
     await ok("closet", "add", JOB, "--floor", "1");
+    // On its own Sheet: by default a short AV schedule rides G01 with the short G schedules.
+    await ok("schedule", "sheets", JOB, "av", "--own-sheet");
     await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "5,5");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,5");
     const sheets = async () => (await ok("sheet", "list", JOB)).map((sheet: any) => sheet.sheet);

@@ -81,7 +81,8 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
   const pages = wants.length ? riserLayout(host as unknown as RiserHost).pages : [];
   const buildingOf = (want: PageWant): string | undefined => {
     const page = pages[Number(/^riser:(\d+)$/.exec(want.key)?.[1] ?? 0) - 1];
-    return page?.kind === "building" ? page.building : undefined;
+    // A Sheet several buildings share prints the set's own site.
+    return page?.kind === "building" && !page.shared ? page.building : undefined;
   };
   const sheets = reconcilePages(byWhatTheyShowed(section, wants), {
     wants,
@@ -169,7 +170,7 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const numbers = (section?.sheets.filter(isRiserSheet) ?? []).map((one) => drawingNumber(one.id));
   const box = viewportBoxInches(sheet);
   const page = pages[pageIndex];
-  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.kind === "building" ? page.zoom : 1), offsets: riserLabelOffsets(host) };
+  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.zoom ?? 1), offsets: riserLabelOffsets(host) };
   const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   cache.set(sheet, { key, items });
   return items;

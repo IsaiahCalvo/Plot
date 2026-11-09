@@ -66,6 +66,7 @@ import {
 } from "./shell/contracts.ts";
 import {
   applyAction,
+  previewAction,
   PatchingClashError,
   ScheduleClashError,
   selectedDeviceIds,
@@ -98,6 +99,7 @@ import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts"
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
 import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
+import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
@@ -130,14 +132,16 @@ import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDi
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
-import { repaintPathways } from "./sheet/pathway-layer.ts";
+import { editPathwayOn } from "./document/pathway-actions.ts";
+import { holdOverRuns, repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { layoutViewTags } from "./sheet/view-tags.ts";
-import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
+import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
+import { liveExtraViewport } from "./sheet/live-viewport.ts";
 import { paperTagsFor, tagDropFor, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
@@ -200,14 +204,18 @@ import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
-import { lineToneOfPlaceInput } from "./sheet/underlay-measure.ts";
+import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
+import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
 import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./document/cloud-delta.ts";
-import { putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
+import { landAllPlans } from "./document/land-all.ts";
+import { modelProblems } from "./document/links/document.ts";
+import { cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -443,6 +451,29 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
 }
 
 /**
+ * A frame of the pick box's scale or turn, painted in place: the plan's own layers and the pick's
+ * frame, nothing else. A full paint of the desk took 25 ms of every frame on a real job, a turn at
+ * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
+ * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
+ */
+function paintTransformFrame(base: PlotDocument, sheetId: string): boolean {
+  const doc = state.document;
+  const sheet = doc ? findSheet(doc, sheetId) : undefined;
+  const was = findSheet(base, sheetId);
+  if (!doc || !sheet || !was || state.focus !== "viewport" || liveExtraViewport(sheet) || !updateDeskLive(sheet, doc)) return false;
+  const zoom = layerZoomFor(sheet.id);
+  renderDeviceLayerHtml({ document: doc, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+  if (!patchDeviceLayer(document)) return false;
+  markSlotDirty("devices");
+  repaintShapeLayers(sheet, doc.selection);
+  repaintViewCones({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintRanges({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: { document: base, sheet: was } });
+  repaintPickFrame(sheet, doc);
+  return true;
+}
+
+/**
  * The multi-selection box's handles (feel audit 9): every frame scales or turns
  * the pick from where it stood when the drag began, as one Scale or Rotate, and
  * the release is the one undo step.
@@ -458,11 +489,28 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
     gestureStart = null;
   }
   try {
-    state.document = applyTracked({ document: base, action: { type: "editVerb", sheetId, edit: { ...edit, items } }, policy });
+    const action: PlotAction = { type: "editVerb", sheetId, edit: { ...edit, items } };
+    // A frame paints from the edit alone; the release works the schedules and drawn pages out, once.
+    if (policy === "skip") {
+      if (blocksEdits()) return;
+      if (fieldSession) closeFieldSession();
+      state.document = previewAction({ document: base, action });
+    } else {
+      state.document = applyTracked({ document: base, action, policy });
+    }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change the pick", "error");
   }
-  render();
+  if (policy === "skip" && paintTransformFrame(base, sheetId)) return;
+  // A frame's paint reads the too-long runs from the job as it stood at the press, not the whole
+  // Cable Schedule again (a third of each frame on a real job); the release reads them fresh.
+  const heldSheet = policy === "skip" ? findSheet(base, sheetId) : undefined;
+  holdOverRuns(heldSheet ? { document: base, sheet: heldSheet } : null);
+  try {
+    render();
+  } finally {
+    holdOverRuns(null);
+  }
   if (policy !== "skip") {
     saveSoon("Saved");
   }
@@ -559,17 +607,77 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     window.addEventListener("pointerup", close, { once: true });
   }
 }
-/** Bring an open schedule grid up to date on the next frame: a drag writes many frames. */
-let scheduleGridFrame = 0;
-function scheduleGridSoon(): void {
-  if (scheduleGridFrame) return;
-  scheduleGridFrame = window.requestAnimationFrame(() => {
-    scheduleGridFrame = 0;
-    if (state.document) refreshScheduleGrid(state.document);
-  });
+
+/**
+ * A drag that turns or sizes one Device: each frame paints from a light copy of the job (the edit
+ * alone, no schedules or drawn pages worked out again) and the release writes the one real step
+ * from the job as it stood at the press. A written frame cost over 30 ms on a real job, because
+ * every schedule follows a Device (drag audit, 2026-11-09).
+ */
+let lightDrag: { key: string; base: PlotDocument; action: PlotAction; label: string } | null = null;
+
+function dragPreview(key: string, action: PlotAction, label: string): void {
+  if (!state.document || blocksEdits()) return;
+  if (lightDrag?.key !== key) {
+    settleLightDrag();
+    if (!state.document) return;
+    closeFieldSession();
+    lightDrag = { key, base: state.document, action, label };
+    window.addEventListener("pointerup", settleLightDrag, { once: true });
+  }
+  lightDrag.action = action;
+  state.document = previewAction({ document: lightDrag.base, action });
+}
+
+/** The release: one undo step, or none when the Device is back as it was (Esc in a turn). */
+function settleLightDrag(): void {
+  const live = lightDrag;
+  lightDrag = null;
+  window.removeEventListener("pointerup", settleLightDrag);
+  if (!live || !state.document) return;
+  const id = "deviceId" in live.action ? live.action.deviceId : null;
+  const of = (from: PlotDocument): string => JSON.stringify(from.devices.find((device) => device.id === id) ?? null);
+  const moved = id === null || of(state.document) !== of(live.base);
+  state.document = live.base;
+  if (moved) {
+    try {
+      state.document = applyTracked({ document: live.base, action: live.action, label: live.label });
+      saveSoon("Saved");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+    }
+  }
+  render();
+}
+
+/** Esc in a handle drag: the job is already back as it was, so the release has nothing to write. */
+function dropLightDrag(): void {
+  lightDrag = null;
+  window.removeEventListener("pointerup", settleLightDrag);
 }
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
+/** The last frame of a route point drag: what the release writes (onEditPathway). */
+let pathwayLive: { action: Extract<PlotAction, { type: "editPathway" }> } | null = null;
+
+/** The release of a route point drag: one undo step, or nothing when the point is back where it was (Esc). */
+function commitPathwayDrag(): void {
+  const live = pathwayLive;
+  pathwayLive = null;
+  if (!live || !state.document) return;
+  const sheet = findSheet(state.document, live.action.sheetId);
+  if (!sheet) return;
+  try {
+    const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
+    if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
+      state.document = applyTracked({ document: state.document, action: live.action, label: "Move pathway point" });
+      saveSoon("Saved pathway");
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
+  }
+  render();
+}
 /** The document as it was when a handle drag started, for `Esc` to put back. */
 let gestureStart: PlotDocument | null = null;
 /**
@@ -2431,6 +2539,7 @@ function bind(): void {
         gestureOwesRender = false;
       },
       onEditCancel: () => {
+        dropLightDrag();
         if (gestureStart) {
           state.document = gestureStart;
           gestureStart = null;
@@ -2488,17 +2597,26 @@ function bind(): void {
       onResizeDevice: (deviceId, widthIn, heightIn, center) => {
         void resizeDevice(deviceId, widthIn, heightIn, center);
       },
+      onCancelDeviceDrag: () => {
+        const live = lightDrag;
+        dropLightDrag();
+        if (live) state.document = live.base;
+        render();
+      },
       onEditPathway: (pathwayId, patch) => {
         const sheet = selectedSheet();
         if (!state.document || !sheet) return;
         try {
-          // Every frame of the drag writes; the release is the one undo step.
-          dragWrite(`drag:pathway:${pathwayId}`, { type: "editPathway", sheetId: sheet.id, pathwayId, patch }, "Move pathway point");
-          saveSoon("Saved pathway");
-          const now = findSheet(state.document, sheet.id);
-          if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
-          // An open schedule's Cable length cells follow the drag too, once a frame.
-          scheduleGridSoon();
+          // A frame of the drag paints the route as the step would leave it and writes nothing;
+          // the release writes the one undo step (commitPathwayDrag). Writing each frame worked
+          // every schedule in the set out again: 33 ms a frame with 46 Devices, a drag at under
+          // 30 frames a second (drag audit, 2026-11-09). A Device drag previews the same way.
+          const action = { type: "editPathway" as const, sheetId: sheet.id, pathwayId, patch };
+          const shown = editPathwayOn(sheet, state.document.devices, action);
+          if (!pathwayLive) window.addEventListener("pointerup", commitPathwayDrag, { once: true });
+          pathwayLive = { action };
+          // Which runs are too long is read from the job as it stands, and settled again on release.
+          repaintPathways({ document: state.document, sheet: shown, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id), overFrom: { document: state.document, sheet } });
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
         }
@@ -2507,8 +2625,7 @@ function bind(): void {
         if (!state.document) return;
         if (what === "beam") {
           try {
-            dragWrite(`drag:radio-turn:${deviceId}`, { type: "setDeviceRange", deviceId, range: { headingDeg } }, "Turn radio");
-            saveSoon("Saved heading");
+            dragPreview(`drag:radio-turn:${deviceId}`, { type: "setDeviceRange", deviceId, range: { headingDeg } }, "Turn radio");
             const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
             if (sheet) repaintRanges({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
           } catch (error) {
@@ -2517,9 +2634,8 @@ function bind(): void {
           return;
         }
         try {
-          // Every frame of the turn writes; the release is the one undo step.
-          dragWrite(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
-          saveSoon("Saved heading");
+          // A frame of the turn paints the cone; the release is the one undo step.
+          dragPreview(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
           const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
           if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
         } catch (error) {
@@ -3135,7 +3251,10 @@ async function placeUnderlay(file: File): Promise<void> {
     // The plan's own line tone, measured once here: a plan that is not black then fades to the gray a black one does (underlay-display.ts).
     const oldPlan = before?.viewport.underlay;
     const carriedClip = oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: source.sourceWidth, height: source.sourceHeight }) ? oldPlan.clip : null;
-    const levels = source.levels ?? (await lineToneOfPlaceInput(source, carriedClip));
+    // The same look tells a photo from a line drawing: an aerial goes in as Photo, not as one flat gray.
+    const measured = source.levels === undefined ? await measureOfPlaceInput(source, carriedClip) : undefined;
+    const levels = source.levels ?? measured?.levels;
+    const photo = measured?.look === "photo";
     if (!state.document || !state.selectedSheetId) {
       return;
     }
@@ -3143,7 +3262,7 @@ async function placeUnderlay(file: File): Promise<void> {
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}) },
+      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}), ...(photo ? { tone: "photo" as const } : {}) },
     });
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
@@ -3671,7 +3790,7 @@ async function putScheduleOnSheets(): Promise<void> {
     const spec = tableSpec(kind);
     const details = state.document.sections.find((section) => section.letter === spec.section)?.sheets.filter((one) => one.kind === "detail") ?? [];
     // H01 carries the Board Schedule; the first panel's Termination Schedule is on H02.
-    const sheet = kind === "termination" ? (details[1] ?? details[0]) : details[0];
+    const sheet = panelTableSheet(state.document, kind) ?? (kind === "termination" ? (details[1] ?? details[0]) : details[0]);
     if (sheet) openSheet(sheet.id);
     setStatus(sheet ? `${spec.title}: Sheet ${drawingNumber(sheet.id)}` : `Plot prints the ${spec.title} once a closet has an ACP.`, sheet ? "ok" : "error", sheet?.id ?? null);
     render();
@@ -3692,10 +3811,13 @@ async function putScheduleOnSheets(): Promise<void> {
     const first = after[0] ?? null;
     if (first) openSheet(first);
     const list = after.map(drawingNumber).join(", ");
-    const section = SET_SCHEDULE_INFO[printed].section;
+    // A short schedule may print on Section G's shared Sheet in place of its own Section's (set-schedules/sheets.ts).
+    const section = first?.[0] ?? SET_SCHEDULE_INFO[printed].section;
     setStatus(
       before.length === 0
-        ? `Added ${after.length === 1 ? "Sheet" : "Sheets"} ${list} in Section ${section}. ${after.length === 1 ? "It prints" : "They print"} with the set and update with every edit.`
+        ? after.length === 1
+          ? `It prints on Sheet ${list} with the set and updates with every edit.`
+          : `Added Sheets ${list} in Section ${section}. They print with the set and update with every edit.`
         : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
       "ok",
       first,
@@ -5705,16 +5827,12 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
     return;
   }
   try {
-    // Every frame of the corner drag writes; the release is the one undo step.
-    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
+    // A frame of the corner drag paints the symbol; the release is the one undo step.
+    dragPreview(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
     // The frame, its grips and the tag ride the symbol as it grows (Survey).
     const sheet = selectedSheet();
     // Only its own tag moves under the drag; the others settle on the release.
     if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved size");
-    }, 280);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't resize that Device", "error");
     render();
@@ -6492,6 +6610,17 @@ async function openExisting(relativePath: string): Promise<void> {
   }
 }
 
+/** The job with its unmeasured plans settled (document/underlay-settle.ts), or null when every plan is already marked. */
+async function settlePlansOnOpen(document: PlotDocument): Promise<PlotDocument | null> {
+  try {
+    const steps = await unmeasuredPlanSteps(document, measureOfUnderlay);
+    if (!steps.length) return null;
+    return steps.reduce((current, action) => applyAction({ document: current, action }), document);
+  } catch {
+    return null;
+  }
+}
+
 async function openJob(relativePath: string): Promise<void> {
   if (state.busy) {
     return;
@@ -6515,6 +6644,11 @@ async function openJob(relativePath: string): Promise<void> {
     clearNotesLiveReport();
     liveDue = !state.document.notesLive;
     if (liveDue) state.document = { ...state.document, notesLive: true };
+    // A job from before Contrast: its plans are measured here, once, while the job is still opening, so the
+    // desk's first paint is already the settled tone (no pale plan that darkens a moment later). The marks go
+    // in before the history starts, as the notes mark does, and the job saves once it is on screen.
+    const plansSettled = await settlePlansOnOpen(state.document);
+    if (plansSettled) state.document = plansSettled;
     history.reset(state.document);
     // A reload opens the same path again with no views in memory: seed then too.
     if (opened.path !== state.openPath || !viewsSeeded) {
@@ -6541,6 +6675,7 @@ async function openJob(relativePath: string): Promise<void> {
     state.fileDialog = null;
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
+    if (plansSettled && !blocksEdits()) void persistOpen("");
   } catch (error) {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
     // The banner says it once, with the backup; a toast on top said it twice (critique 6).
@@ -6924,6 +7059,35 @@ function provideSlots(): void {
     const many = actions.length > 1;
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
+    render();
+  });
+  pickDevicesNow.provide((sheetId, deviceIds) => {
+    if (!state.document || deviceIds.length === 0) return;
+    if (sheetId !== state.selectedSheetId) openSheet(sheetId);
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) } });
+    syncSelectedDevice();
+    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. Choose in the Typical row.`);
+    render();
+  });
+  landAllNow.provide((closetId) => {
+    const doc = state.document;
+    const plan = doc ? landAllPlans(doc).find((item) => item.closet.id === closetId) : undefined;
+    if (!doc || !plan) return;
+    const what = `${plan.count} cable${plan.count === 1 ? "" : "s"}`;
+    if (!runSheetEdit([plan.action as PlotAction], `Land ${what} on ${plan.switchName}`, `${what} landed on ${plan.switchName}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, links: modelProblems(state.document), landOffers: landOffersOf(state.document), sets: setWarnings(state.document) };
+    render();
+  });
+  cloudNewDevicesNow.provide((revision) => {
+    const doc = state.document;
+    const fresh = doc ? newCloudsOf(doc) : undefined;
+    if (!doc || !fresh) return;
+    const actions = newDeviceCloudActions(fresh.list, revision);
+    if (actions.length === 0) return;
+    const count = fresh.list.reduce((sum, item) => sum + item.count, 0);
+    // One undo step, however many clouds and Sheets.
+    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? "a new Device" : "new Devices"}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} new ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, newClouds: newCloudsOf(state.document), pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
   removePastCloudsNow.provide(() => {

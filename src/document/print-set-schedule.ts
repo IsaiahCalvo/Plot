@@ -42,7 +42,8 @@ export function drawScheduleItemsIn(page: PdfPageBuilder, view: { readonly x: nu
       page.fillRgb(item.color).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "f");
     } else if (item.kind === "rule") {
       page.strokeRgb(INK).lineWidthIn(TABLE_RULE_IN).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);
-    } else {
+    } else if (item.text) {
+      // `screenTail` ("(auto)") is the desk's alone.
       page.textIn({ xIn: view.x + item.x, yIn: view.y + item.y, text: pdfSafe(item.text), sizePt: item.sizePt, font: item.bold ? "F2" : "ArialNarrow", color: INK });
     }
   }

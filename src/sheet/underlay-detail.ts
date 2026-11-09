@@ -1,6 +1,6 @@
 import type { Underlay } from "../document/model.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
-import { underlayDisplayOf, underlayLevelsOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { keepRawRaster, paintTone } from "./underlay-tone.ts";
@@ -16,7 +16,7 @@ import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-ca
  * zoom shows, so thin lines are not lost to the browser's shrinking.
  */
 
-type Detail = { key: string; band: number; x: number; y: number; w: number; h: number; tone: UnderlayTone; levels: number; canvas: HTMLCanvasElement };
+type Detail = { key: string; band: number; x: number; y: number; w: number; h: number; tone: UnderlayTone; levels: number; weight: number; canvas: HTMLCanvasElement };
 
 const kept: Detail[] = [];
 const KEEP = 4;
@@ -112,21 +112,23 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
   const key = base.dataset.underlayKey ?? "";
   const tone = underlayDisplayOf(underlay).tone;
   const levels = underlayLevelsOf(underlayDisplayOf(underlay));
+  const weight = underlayWeightOf(underlay);
   // A kept detail holds its own raster, so a new tone or new levels repaint it in place.
   const covers = (d: Detail): boolean => d.key === key && d.band === band && d.x <= left && d.y <= top && d.x + d.w >= right && d.y + d.h >= bottom;
   const shown = [...host.querySelectorAll<HTMLCanvasElement>(".underlay-detail")];
   const hit = kept.find(covers);
   if (hit) {
-    paintTone(hit.canvas, tone, levels);
+    paintTone(hit.canvas, tone, levels, weight);
     hit.tone = tone;
     hit.levels = levels;
+    hit.weight = weight;
     shown.filter((node) => node !== hit.canvas).forEach((node) => node.remove());
     place(hit.canvas, base, hit);
     if (hit.canvas.parentElement !== host) host.append(hit.canvas);
     return;
   }
   const mine = ++serial;
-  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, levels, canvas: document.createElement("canvas") }, scale, cssW).then((detail) => {
+  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, levels, weight, canvas: document.createElement("canvas") }, scale, cssW).then((detail) => {
     if (!detail || mine !== serial || !base.isConnected) return;
     kept.unshift(detail);
     kept.splice(KEEP);
@@ -153,8 +155,8 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
     context.fillStyle = "#fff";
     context.fillRect(0, 0, raw.width, raw.height);
     await page.render({ canvasContext: context, canvas: raw, viewport, ...pdfRenderOptions() }).promise;
-    keepRawRaster(d.canvas, raw);
-    paintTone(d.canvas, d.tone, d.levels);
+    keepRawRaster(d.canvas, raw, (scale * cssW) / Math.max(0.01, underlay.placement.widthIn));
+    paintTone(d.canvas, d.tone, d.levels, d.weight);
     return d;
   } catch {
     return null;

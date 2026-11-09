@@ -45,19 +45,19 @@ describe("a door's board and port", { timeout: 60000 }, () => {
     expect(findings(sample())).toEqual([]);
   });
 
-  it("moves CR-1-02 to Reader 1 on board B: H02, its Termination Schedule, I01 and the door's panel follow", () => {
+  it("moves CR-1-02 to Reader 1 on board B: H01, its Termination Schedule, I01 and the door's panel follow", () => {
     const before = sample();
     const doc = move(before, "CR-1-02", "B", 1);
     // His pick takes the port; Plot moves its own pick (CR-1-03) to the port he freed.
     expect(ports(doc)).toBe("CR-1-06:A1 CR-1-03:A2 CR-1-02:B1 CR-1-04:B2 CR-1-05:C1 CR-1-01:C2");
     expect(acp(doc).landings.find((l) => l.door.lead.name === "CR-1-02")!.pinned).toBe(true);
     expect(findings(doc)).toEqual([]);
-    // H02's Termination Schedule and its drawing.
+    // H01's Termination Schedule and its drawing.
     const row = terminationTable(acp(doc), () => null).rows.find((one) => one[2] === "D-1-02")!;
     expect(row.slice(0, 4)).toEqual(["B", "MR52", "D-1-02", "Reader 1"]);
-    const h2 = (one: PlotDocument) => panelSheetColumn(one, sheet(one, "H2"), () => null)!.hash;
+    const h2 = (one: PlotDocument) => panelSheetColumn(one, sheet(one, "H1"), () => null)!.hash;
     expect(h2(doc)).not.toBe(h2(before));
-    expect(whereShown(doc, refOfDevice(id(doc, "CR-1-02"))).find((place) => place.number === "H02")?.words).toBe("Board B, Reader 1");
+    expect(whereShown(doc, refOfDevice(id(doc, "CR-1-02"))).find((place) => place.number === "H01")?.words).toBe("Board B, Reader 1");
     // I01: the Access schedule's board and its terminations (Reader 1 takes inputs 1 and 2).
     const access = accessRow(doc, "D-1-02");
     expect(access).toContain("B (MR52)");
@@ -117,7 +117,7 @@ describe("a supply's model and the boards", { timeout: 60000 }, () => {
     expect(lps.product.model).toBe("FPO250-M8");
     expect(lps.plot?.model).toBe("AL600ULACM");
     expect(powerBudget(acp(doc)).find((row) => row.supply === "LPS1-1-01")).toMatchObject({ product: "LifeSafety Power FPO250-M8", capacityMa: 20000 });
-    expect(overridesOnSheet(doc, sheet(doc, "H2")).map((row) => row.words)).toEqual(["Supply model: LPS1-1-01 is LifeSafety Power FPO250-M8 (Plot's: AL600ULACM)"]);
+    expect(overridesOnSheet(doc, sheet(doc, "H1")).map((row) => row.words)).toEqual(["Supply model: LPS1-1-01 is LifeSafety Power FPO250-M8 (Plot's: AL600ULACM)"]);
     // Picking Plot's own model again is no change: it follows Plot.
     const back = act(doc, { type: "setPanelSupply", panelId: "ACP-1-01", supply: "LPS1-1-01", model: "Altronix AL600ULACM" });
     expect(back.overrides).toBeUndefined();
@@ -142,9 +142,9 @@ describe("a supply's model and the boards", { timeout: 60000 }, () => {
     expect(() => act(doc, { type: "addPanelBoard", panelId, model: "AC42" })).toThrow("ACP-1-01 takes LP1502, MP1502, LP1501, MR52 and MR16IN. Pick one of them.");
   });
 
-  it("lists his panel changes on H02's page card and in the ACP's panel", () => {
+  it("lists his panel changes on H01's page card and in the ACP's panel", () => {
     const doc = move(sample(), "CR-1-02", "B", 1);
-    expect(overridesOnSheet(doc, sheet(doc, "H2")).map((row) => row.words)).toEqual(["Moved door: CR-1-02 (D-1-02) to Reader 1 on board B"]);
+    expect(overridesOnSheet(doc, sheet(doc, "H1")).map((row) => row.words)).toEqual(["Moved door: CR-1-02 (D-1-02) to Reader 1 on board B"]);
     const acpCard = panelSection(doc, doc.devices.find((device) => device.name === "ACP-1-01")!);
     expect(acpCard).toContain("Moved door: CR-1-02 (D-1-02) to Reader 1 on board B");
     expect(acpCard).toContain('data-panel-hand="supply"');

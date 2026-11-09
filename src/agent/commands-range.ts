@@ -8,8 +8,8 @@ import { arg, ArgsError, bool, flag, num, type Args } from "./args.ts";
 import { findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
-import { MAX_UNDERLAY_LEVELS, underlayDisplayOf } from "../document/underlay-display.ts";
-import { underlayLineTone } from "./plan-tone.ts";
+import { MAX_UNDERLAY_LEVELS, MAX_UNDERLAY_WEIGHT_PT, isUnderlayTone, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { underlayMeasure } from "./plan-tone.ts";
 import { cameraOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
 import { DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
 
@@ -178,17 +178,19 @@ export const RANGE_COMMANDS: Command[] = [
   },
   {
     name: "sheet display",
-    usage: "plot sheet display <job> <sheet[,sheet]|all> [--tone faded|color] [--opacity 60] [--contrast auto|0..90]",
+    usage: "plot sheet display <job> <sheet[,sheet]|all> [--tone auto|faded|photo|color] [--opacity 60] [--contrast auto|0..90] [--weight 0..2]",
     summary:
-      "How the floor plan shows and prints, as the Sheet panel's Display, Contrast and Opacity: Faded screens it gray behind the drawing, Color keeps its own colors (a school's colored zone map, an aerial). --contrast is for a Faded plan that prints too pale because its own lines are not black (gray line work, a scan, a pre-screened PDF): the plan's levels stretch so its line tone lands on black before the fade, and it prints at the same gray a black line drawing does. auto measures each plan's line tone (a plan placed with sheet plan is measured then; run auto once on a job placed before this); a percent (0 to 90) sets it by hand, 0 for the plain fade. --opacity (10 to 100, percent) washes it toward the paper, so Color at 50 prints the colors light, as AutoCAD's plot screening does. With no flag, gives each Sheet's display. One undo step for every Sheet named; all means every plan Sheet with a floor plan.",
+      "How the floor plan shows and prints, as the Sheet panel's Display, Contrast and Opacity: Faded screens it gray behind the drawing, for a line drawing. Photo is for an aerial or any photograph: it mutes the colors and lifts the picture toward the paper but keeps its lights and darks, where Faded would press roofs, trees and water into one flat gray. Color keeps the file's own colors (a school's colored zone map). --tone auto looks at each plan's pixels and picks: a photo takes Photo, a line drawing takes Faded with its measured Contrast, a colored plan keeps the tone it has; run it once over a job whose plans were set by hand before Photo. --contrast is for a Faded plan that prints too pale because its own lines are not black (gray line work, a scan, a pre-screened PDF): the plan's levels stretch so its line tone lands on black before the fade, and it prints at the same gray a black line drawing does. auto measures each plan's line tone (a plan placed with sheet plan is measured then; run auto once on a job placed before this); a percent (0 to 90) sets it by hand, 0 for the plain fade. --opacity (10 to 100, percent) washes it toward the paper, so Color at 50 prints the colors light, as AutoCAD's plot screening does. --weight (0 to 2, points on the printed sheet; PDF plans only) adds that much to every line of the plan, for an architect's plan plotted in hairlines that is at the right gray and still too faint to read; 0.5 is a good first try, 0 is the plan as drawn. With no flag, gives each Sheet's display. One undo step for every Sheet named; all means every plan Sheet with a floor plan.",
     run: async (ctx, args) => {
       const toneWord = flag(args, "tone")?.trim().toLowerCase();
-      if (toneWord !== undefined && toneWord !== "faded" && toneWord !== "color") throw new ArgsError(`--tone takes faded or color, not "${toneWord}".`);
+      if (toneWord !== undefined && toneWord !== "auto" && !isUnderlayTone(toneWord)) throw new ArgsError(`--tone takes auto, faded, photo or color, not "${toneWord}".`);
       const percent = num(args, "opacity");
       if (percent !== undefined && (percent < 10 || percent > 100)) throw new ArgsError("--opacity takes a percent from 10 to 100.");
       const contrastWord = flag(args, "contrast")?.trim().toLowerCase();
       const contrast = contrastWord === undefined || contrastWord === "auto" ? undefined : Number(contrastWord);
       if (contrast !== undefined && !(contrast >= 0 && contrast <= MAX_UNDERLAY_LEVELS * 100)) throw new ArgsError(`--contrast takes auto or a percent from 0 to ${MAX_UNDERLAY_LEVELS * 100}, not "${contrastWord}".`);
+      const weight = num(args, "weight");
+      if (weight !== undefined && !(weight >= 0 && weight <= MAX_UNDERLAY_WEIGHT_PT)) throw new ArgsError(`--weight takes points from 0 to ${MAX_UNDERLAY_WEIGHT_PT}, like 0.5.`);
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
       const sheetsOf = (doc: PlotDocument): Sheet[] => {
         const list = ref.trim().toLowerCase() === "all" ? allSheets(doc).filter((s) => s.viewport.underlay) : ref.split(",").map((one) => findSheetRef(doc, one.trim()));
@@ -200,30 +202,41 @@ export const RANGE_COMMANDS: Command[] = [
       const rows = (doc: PlotDocument) =>
         sheetsOf(doc).map((s) => {
           const display = underlayDisplayOf(s.viewport.underlay!);
-          return { sheet: drawingNumber(s.id), tone: display.tone, opacity: Math.round(display.opacity * 100), contrast: Math.round((display.levels ?? 0) * 100) };
+          return { sheet: drawingNumber(s.id), tone: display.tone, opacity: Math.round(display.opacity * 100), contrast: Math.round((display.levels ?? 0) * 100), ...(display.weight ? { weight: display.weight } : {}) };
         });
-      if (toneWord === undefined && percent === undefined && contrastWord === undefined) return read(ctx, args, rows);
+      if (toneWord === undefined && percent === undefined && contrastWord === undefined && weight === undefined) return read(ctx, args, rows);
       // auto: each plan's own line tone, measured here once and stored (plan-tone.ts).
-      const measured = new Map<string, number>();
+      const measured = new Map<string, { tone?: UnderlayTone; levels?: number }>();
       const unread: string[] = [];
-      if (contrastWord === "auto") {
+      if (contrastWord === "auto" || toneWord === "auto") {
         for (const sheet of sheetsOf(openJob(ctx.root, arg(args, 0, "the job")).document)) {
-          const tone = await underlayLineTone(sheet.viewport.underlay!);
-          if (tone === null) unread.push(drawingNumber(sheet.id));
-          else measured.set(sheet.id, tone);
+          const found = await underlayMeasure(sheet.viewport.underlay!);
+          if (found === null) unread.push(drawingNumber(sheet.id));
+          else if (toneWord === "auto") {
+            // A photo takes Photo; a line drawing fades at its own line tone; a colored plan keeps the tone it has.
+            const now = underlayDisplayOf(sheet.viewport.underlay!);
+            const tone = found.look === "photo" ? "photo" : found.look === "line" ? "faded" : now.tone;
+            measured.set(sheet.id, { tone, ...(contrast === undefined && (contrastWord === "auto" || (found.look === "line" && (now.tone !== "faded" || !now.levels))) ? { levels: found.levels } : {}) });
+          } else measured.set(sheet.id, { levels: found.levels });
         }
       }
-      const display = { ...(toneWord ? { tone: toneWord === "faded" ? ("faded" as const) : ("color" as const) } : {}), ...(percent !== undefined ? { opacity: percent / 100 } : {}), ...(contrast !== undefined ? { levels: contrast / 100 } : {}) };
+      const display = { ...(toneWord && toneWord !== "auto" ? { tone: toneWord as UnderlayTone } : {}), ...(percent !== undefined ? { opacity: percent / 100 } : {}), ...(contrast !== undefined ? { levels: contrast / 100 } : {}), ...(weight !== undefined ? { weight } : {}) };
       const result = write(
         ctx,
         args,
         (doc) =>
           sheetsOf(doc)
-            .map((s) => ({ type: "setUnderlayDisplay" as const, sheetId: s.id, display: { ...display, ...(measured.has(s.id) ? { levels: measured.get(s.id)! } : {}) } }))
+            .map((s) => ({ type: "setUnderlayDisplay" as const, sheetId: s.id, display: { ...display, ...(measured.get(s.id) ?? {}) } }))
             .filter((action) => Object.keys(action.display).length > 0),
         "Plan display",
       );
-      const note = unread.length ? { note: `Plot could not draw ${unread.join(", ")} here to measure it, so its contrast stays as it was. Give --contrast a percent.` } : {};
+      // Contrast is Faded's alone: say so, where he asked for it on a plan that will not show it.
+      const deaf = contrastWord !== undefined && toneWord === undefined ? sheetsOf(openJob(ctx.root, arg(args, 0, "the job")).document).filter((s) => underlayDisplayOf(s.viewport.underlay!).tone !== "faded").map((s) => drawingNumber(s.id)) : [];
+      const notes = [
+        ...(unread.length ? [`Plot could not draw ${unread.join(", ")} here to measure it, so it stays as it was. Give --tone and --contrast by hand.`] : []),
+        ...(deaf.length ? [`${deaf.join(", ")} ${deaf.length === 1 ? "is" : "are"} not Faded, and only a Faded plan shows Contrast, so ${deaf.length === 1 ? "it prints" : "they print"} as before. Add --tone auto to let Plot pick the tone from the plan (Photo for an aerial, Faded for a line drawing).`] : []),
+      ];
+      const note = notes.length ? { note: notes.join(" ") } : {};
       if (flag(args, "dry-run") !== undefined) return { ...result, ...note };
       return { ...result, display: read(ctx, args, rows), ...note };
 

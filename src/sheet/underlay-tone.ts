@@ -1,4 +1,4 @@
-import { UNDERLAY_FADED_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
+import { UNDERLAY_FADED_MATRIX, UNDERLAY_PHOTO_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevelsOf, underlayToneMatrix, underlayWeightOffsets, type UnderlayDisplay, type UnderlayTone } from "../document/underlay-display.ts";
 
 /**
  * The Faded tone, baked into a PDF Underlay's pixels once, instead of a CSS
@@ -9,14 +9,14 @@ import { UNDERLAY_FADED_MATRIX, stretchLuma, underlayLevelsMatrix, underlayLevel
  */
 
 const MATRIX = UNDERLAY_FADED_MATRIX.split(/\s+/).map(Number);
+const PHOTO = UNDERLAY_PHOTO_MATRIX.split(/\s+/).map(Number);
 
 /**
  * The Faded matrix over RGBA bytes, in place: the same sums as the SVG
  * feColorMatrix. With `levels`, each pixel's lightness is stretched first so
  * the plan's own line tone lands on black (underlay-display.ts).
  */
-export function toneFadedPixels(data: Uint8ClampedArray, levels = 0): void {
-  const m = MATRIX;
+export function toneFadedPixels(data: Uint8ClampedArray, levels = 0, m: readonly number[] = MATRIX): void {
   const or = m[4]! * 255;
   const og = m[9]! * 255;
   const ob = m[14]! * 255;
@@ -52,11 +52,16 @@ export function toneFadedPixels(data: Uint8ClampedArray, levels = 0): void {
   }
 }
 
-type Toned = HTMLCanvasElement & { __plotRaw?: HTMLCanvasElement };
+type Toned = HTMLCanvasElement & { __plotRaw?: HTMLCanvasElement; __plotPxPerIn?: number };
 
-/** Keep the untoned raster beside the canvas, so a tone change repaints without pdf.js. */
-export function keepRawRaster(canvas: HTMLCanvasElement, raw: HTMLCanvasElement): void {
+/**
+ * Keep the untoned raster beside the canvas, so a tone change repaints without
+ * pdf.js. `pxPerIn` is the raster's pixels to an inch of the printed sheet,
+ * which is what turns the plan's added line weight (points) into pixels.
+ */
+export function keepRawRaster(canvas: HTMLCanvasElement, raw: HTMLCanvasElement, pxPerIn = 0): void {
   (canvas as Toned).__plotRaw = raw;
+  (canvas as Toned).__plotPxPerIn = pxPerIn;
 }
 
 export function rawRasterOf(canvas: HTMLCanvasElement): HTMLCanvasElement | undefined {
@@ -68,28 +73,49 @@ export function levelsMark(levels: number): string {
   return levels > 0 ? String(levels) : "";
 }
 
+/**
+ * The plan's added line weight on a raster: the picture drawn again half the
+ * weight to each side, keeping the darkest, as the issued PDF draws the page
+ * again with a Darken blend (print-underlay-pdf.ts). `context` already holds
+ * the picture once.
+ */
+export function thickenRaster(context: CanvasRenderingContext2D, source: CanvasImageSource, weightPt: number, pxPerIn: number): void {
+  const px = (weightPt / 72) * pxPerIn;
+  if (!(px > 0)) return;
+  context.save();
+  context.globalCompositeOperation = "darken";
+  for (const [dx, dy] of underlayWeightOffsets(px)) context.drawImage(source, dx, dy);
+  context.restore();
+}
+
 /** Paint the raw raster onto `canvas` in `tone`, and mark it baked so the CSS filter stays off. */
-export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels = 0): void {
+export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels = 0, weightPt = 0): void {
   const raw = rawRasterOf(canvas);
   const stretch = tone === "faded" ? levels : 0;
-  if (!raw || (canvas.dataset.baked === tone && (canvas.dataset.levels ?? "") === levelsMark(stretch))) {
+  const baked = tone !== "color";
+  const weight = weightPt > 0 && ((canvas as Toned).__plotPxPerIn ?? 0) > 0 ? weightPt : 0;
+  if (!raw || (canvas.dataset.baked === tone && (canvas.dataset.levels ?? "") === levelsMark(stretch) && (canvas.dataset.weight ?? "") === levelsMark(weight))) {
     return;
   }
   if (canvas.width !== raw.width) canvas.width = raw.width;
   if (canvas.height !== raw.height) canvas.height = raw.height;
-  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: tone === "faded" });
+  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: baked });
   if (!context) {
     return;
   }
   context.drawImage(raw, 0, 0);
-  if (tone === "faded") {
+  thickenRaster(context, raw, weight, (canvas as Toned).__plotPxPerIn ?? 0);
+  if (baked) {
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    toneFadedPixels(image.data, stretch);
+    // Photo is the same kind of matrix with its own numbers, and no levels.
+    toneFadedPixels(image.data, stretch, tone === "photo" ? PHOTO : MATRIX);
     context.putImageData(image, 0, 0);
   }
   canvas.dataset.baked = tone;
   if (stretch > 0) canvas.dataset.levels = levelsMark(stretch);
   else delete canvas.dataset.levels;
+  if (weight > 0) canvas.dataset.weight = levelsMark(weight);
+  else delete canvas.dataset.weight;
 }
 
 /**
@@ -102,11 +128,15 @@ export function syncToneFilter(display: UnderlayDisplay): void {
   const stage = document.querySelector("#underlay-tone [data-tone-levels]");
   const values = underlayLevelsMatrix(underlayLevelsOf(display));
   if (stage && stage.getAttribute("values") !== values) stage.setAttribute("values", values);
+  // The second stage is the tone itself: Faded's matrix or Photo's. Color takes no filter (desk.css).
+  const fade = document.querySelector("#underlay-tone [data-tone-fade]");
+  const matrix = underlayToneMatrix(display.tone) ?? UNDERLAY_FADED_MATRIX;
+  if (fade && fade.getAttribute("values") !== matrix) fade.setAttribute("values", matrix);
 }
 
 /** The filter's two stages, for the desk's first paint. */
-export function toneFilterStagesHtml(levels: number): string {
-  return `<feColorMatrix data-tone-levels type="matrix" values="${underlayLevelsMatrix(levels)}" /><feColorMatrix type="matrix" values="${UNDERLAY_FADED_MATRIX}" />`;
+export function toneFilterStagesHtml(levels: number, tone: UnderlayTone = "faded"): string {
+  return `<feColorMatrix data-tone-levels type="matrix" values="${underlayLevelsMatrix(levels)}" /><feColorMatrix data-tone-fade type="matrix" values="${underlayToneMatrix(tone) ?? UNDERLAY_FADED_MATRIX}" />`;
 }
 
 let levelsFrame = 0;
@@ -124,7 +154,7 @@ export function previewUnderlayLevels(levels: number): void {
     levelsFrame = 0;
     const host = document.querySelector<HTMLElement>("[data-underlay-host]");
     host?.querySelectorAll<HTMLCanvasElement>("canvas.underlay-graphic").forEach((canvas) => {
-      if (canvas.dataset.tone !== "color") paintTone(canvas, "faded", levelsWanted);
+      if (canvas.dataset.tone === "faded") paintTone(canvas, "faded", levelsWanted);
     });
     syncToneFilter({ tone: "faded", opacity: 1, levels: levelsWanted });
   });

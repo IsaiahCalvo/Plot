@@ -162,6 +162,8 @@ export function renderNotesFrameHtml(input: {
   words?: (text: string) => string;
   /** The plan prints under the frame, so the words sit on white, as on paper (notesNeedBacking). */
   backing?: boolean;
+  /** The Sheet's frame, paper inches: the backing stays inside its line. */
+  view?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 }): string {
   if (input.hidden) {
     return "";
@@ -187,7 +189,7 @@ export function renderNotesFrameHtml(input: {
   // One layout for screen and paper (notes-layout.ts): draw.css reads these sizes, in paper inches.
   const vars = `--nt-size:${L.textIn}in;--nt-line:${L.lineIn}in;--nt-head:${L.headPitchIn - L.lineIn}in;--nt-num:${L.numberIndentIn}in;--nt-text:${L.textIndentIn - L.numberIndentIn}in;--nt-pad:${L.padIn}in`;
   const picked = selectedId !== null && input.frame.notes.some((note) => note.id === selectedId);
-  const box = input.backing ? notesBackingBox(input.frame, input.words) : null;
+  const box = input.backing ? notesBackingBox(input.frame, input.words, input.view) : null;
   const px = input.pxPerIn;
   const backing = box
     ? `<div class="notes-backing" data-notes-backing aria-hidden="true" style="left:${(box.xIn - input.frame.xIn) * px}px;top:${(box.yIn - input.frame.yIn) * px}px;width:${box.widthIn * px}px;height:${box.heightIn * px}px"></div>`

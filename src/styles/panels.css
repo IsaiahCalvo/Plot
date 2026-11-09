@@ -2565,6 +2565,12 @@ button.sc-sync:hover > span {
 
 /* UI audit 38: stacked groups sit as far apart as every other row (the
    body's gap plus one margin), not both margins and the gap. */
+.print-warn .print-fix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
 .print-warn + .print-warn {
   margin-top: 0;
 }
@@ -3976,6 +3982,16 @@ button.sc-sync:hover > span {
 }
 .pp-next-btn:hover:not(:disabled) {
   color: var(--accent);
+}
+/* The whole card is the button: a press on its words or its edge did nothing (first-job walk, 2026-11-09). */
+.pp-next {
+  position: relative;
+}
+.pp-next-btn:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
 }
 .pp-next-btn:disabled {
   cursor: default;

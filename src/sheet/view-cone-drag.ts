@@ -46,6 +46,8 @@ export function bindViewConeDrag(input: {
   desk: HTMLElement;
   /** `beam` when the handle is a radio's (range-layer.ts), else a camera's. */
   onTurn: (deviceId: string, headingDeg: number, what: "camera" | "beam") => void;
+  /** Esc called a turn off: the job goes back as it was and the release writes nothing. */
+  onCancel?: () => void;
 }): void {
   let live: { deviceId: string; apex: { x: number; y: number }; last: number | null; what: "camera" | "beam"; offDeg: number; startDeg: number; downX: number; downY: number; moved: boolean } | null = null;
 
@@ -80,9 +82,10 @@ export function bindViewConeDrag(input: {
     event.preventDefault();
     event.stopPropagation();
     const was = live;
-    // The write goes first, while the turn's undo step is still open.
+    // The cone goes back first; then the job itself, so the release has nothing to write.
     if (was.moved && was.last !== null && was.last !== was.startDeg) input.onTurn(was.deviceId, was.startDeg, was.what);
     end();
+    if (was.moved) input.onCancel?.();
   };
 
   input.viewport.addEventListener(

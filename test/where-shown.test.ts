@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { PlotDocument } from "../src/document/model.ts";
+import { applyAction, type PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 // One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
@@ -17,7 +17,12 @@ import { typicalSheetOf } from "../src/document/detail-sheets.ts";
 /** Slice 3 of docs/ui/ux-architecture/BUILD-PLAN.md: Show on… links and one selection. */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
+// A short schedule of another Section would ride G01 with the short G schedules: these tests look at each on its own Sheet (I01, K01, N01).
+const sample = (): PlotDocument =>
+  (school ??= (["access", "av", "camera"] as const).reduce(
+    (document, kind) => applyAction({ document, action: { type: "setScheduleAlone", kind, alone: true } }),
+    onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))),
+  ));
 const sheet = (doc: PlotDocument, id: string): Sheet => doc.sections.flatMap((section) => section.sheets).find((one) => one.id === id)!;
 const named = (doc: PlotDocument, name: string) => doc.devices.find((device) => device.name === name)!;
 /** The elements of an SVG string whose attribute is a word list holding this word. */
@@ -40,7 +45,7 @@ describe("whereShown", () => {
       ["riser", "C01"],
       ["wall", "G02"],
       ["schedule", "G04"],
-      ["panel", "H02"],
+      ["panel", "H01"],
       ["schedule", "I01"],
       ["detail", "L01"],
       ["table", ""],
@@ -48,7 +53,7 @@ describe("whereShown", () => {
     const by = (number: string) => places.find((place) => place.number === number)!;
     expect(by("C01").words).toBe("MDF (120), Card Readers");
     expect(by("G02").words).toBe("ACP-1-01 and LPS-1-01");
-    expect(by("H02").words).toBe("Board C, Reader 2");
+    expect(by("H01").words).toBe("Board C, Reader 2");
     expect(by("I01")).toMatchObject({ title: "Access Control Point Schedule", words: "row 6", table: "access" });
     expect(by("G04")).toMatchObject({ title: "Cable Schedule", table: "cable" });
     // The main entry is a plain A1 door since 2026-11-03 (card reader, door contact, lock, no REX).
@@ -110,7 +115,7 @@ describe("one selection: each page outlines the pick and picks the same Device",
     }
   });
 
-  it("the riser group, the G02 box, the H02 row and the I01 row each pick CR-1-01's own Devices", () => {
+  it("the riser group, the G02 box, the H01 row and the I01 row each pick CR-1-01's own Devices", () => {
     const doc = sample();
     const cr = named(doc, "CR-1-01");
     const acp = named(doc, "ACP-1-01");
@@ -122,8 +127,8 @@ describe("one selection: each page outlines the pick and picks the same Device",
     const boxes = wordIn(g02, "data-shows", cr.id).filter((el) => el.includes("data-wall-box"));
     expect(boxes.map((el) => /data-wall-box="([^"]*)"/.exec(el)![1])).toEqual(["closet-mdf/acp:ACP-1-01", "closet-mdf/acp:LPS-1-01"]);
     expect(boxes[0]).toContain(`data-pick-device="${acp.id}"`);
-    // H02: board C and CR-1-01's Termination row; the row opens and picks CR-1-01.
-    const h02 = wordIn(render(doc, "H2"), "data-shows", cr.id);
+    // H01: board C and CR-1-01's Termination row; the row opens and picks CR-1-01.
+    const h02 = wordIn(render(doc, "H1"), "data-shows", cr.id);
     expect(h02.map((el) => /data-hit-kind="(\w+)"/.exec(el)![1])).toEqual(["board", "door"]);
     expect(h02[1]).toContain(`data-open-device="${cr.id}"`);
     // I01: its row picks CR-1-01.
@@ -136,7 +141,7 @@ describe("one selection: each page outlines the pick and picks the same Device",
 
   it("the hits never reach the paper: the panel drawing prints the same", () => {
     const doc = sample();
-    const column = panelSheetColumn(doc, sheet(doc, "H2"), (id) => typicalSheetOf(doc, id))!;
+    const column = panelSheetColumn(doc, sheet(doc, "H1"), (id) => typicalSheetOf(doc, id))!;
     expect(JSON.stringify(column.drawing.prims)).not.toContain(`"shows":`);
     expect(column.drawing.hits?.some((hit) => hit.shows?.length)).toBe(true);
   });

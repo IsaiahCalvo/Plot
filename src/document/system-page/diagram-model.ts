@@ -26,7 +26,7 @@ export type DiagramHost = HomeHost & {
 };
 
 /** SEC-D01's legend: a heavy line is the network, a thin one any other cable, a dotted one a radio link. */
-export type LinkKind = "network" | "cable" | "wireless";
+export type LinkKind = "network" | "cable" | "wireless" | "cell";
 
 export type DiagramNode = {
   readonly key: string;
@@ -68,6 +68,8 @@ export type DiagramModel = {
   readonly byOthers: boolean;
   /** The cloud services the job's products report to, named under the WAN cloud; empty: no WAN is drawn. */
   readonly cloud: readonly string[];
+  /** Every group reaches the cloud over the cell network (a solar LTE camera): no LAN bar and no firewall stand between. */
+  readonly cellular?: true;
   /** Workstations and servers, over the bar. */
   readonly above: readonly DiagramNode[];
   /** Field gear on the network, under the bar, each with what hangs off it. */
@@ -116,11 +118,16 @@ const DESK = new Set<PlanSymbolId>(["viewingStation", "deskStation"]);
 const RADIO = /\bptp\b|point[- ]to[- ]point|wireless bridge|nanostation|\bns-5ac\b|airfiber/i;
 /** What stands at a door: it lands on the door's panel, even when its Typical also holds a network part. */
 const AT_DOOR = new Set<PlanSymbolId>(["cardReader", "door", "contact", "rex", "keypad", "lock"]);
+/** Gear that reaches the cloud by cell. Plot reads it from the model (Verkada's GS2-LTE solar kit, GC31 cellular gateway and CR63 remote camera) or from "LTE" or "Cellular" typed in the Device's Model or its Typical's title. */
+export const CELL = /\blte\b|\bcellular\b|\bcell (modem|link|gateway|router)\b|\b[45]g\b|\bgc31\b|\bcr6\d\b/i;
+/** A cell link that only stands by for the wired one. */
+const CELL_BACKUP = /backup|back-up|failover|fail-over|secondary/i;
 const SERVER = /\b(svr|server|nvr|recorder|workstation)\b/i;
 
 /** The cloud service a maker's products report to. Only the ones we can name for sure. */
 const CLOUDS: readonly (readonly [RegExp, string])[] = [
-  [/\bverkada\b/i, "Verkada Command"],
+  // Verkada's door controllers are named by model alone on most jobs.
+  [/\bverkada\b|\bAC(12|41|42|62)\b/i, "Verkada Command"],
   [/\bmeraki\b/i, "Meraki Dashboard"],
   [/\brhombus\b/i, "Rhombus Console"],
   [/\bbrivo\b/i, "Brivo Access"],
@@ -210,6 +217,8 @@ function namesOf(fact: Fact, host: DiagramHost): Names {
     if (SERVER.test(fact.words)) return [`${title(RISER_SYSTEM_LABELS[fact.system])} Server`, `${title(RISER_SYSTEM_LABELS[fact.system])} Servers`];
   }
   if (fact.id === "equipment" && RADIO.test(fact.words)) return ["Point-to-Point Radio", "Point-to-Point Radios"];
+  // A solar kit filed under its system's Category (Camden's "SOL" Block) still reads as what it is.
+  if (fact.id === "equipment" && /^sol\b/i.test(fact.block?.name ?? "")) return ["Solar Power", "Solar Power"];
   if (fact.id === "hub" && fact.system === "access") return ["Wireless Lock Hub", "Wireless Lock Hubs"];
   if (fact.id === "keypad" && fact.system === "intrusion") return ["Alarm Keypad", "Alarm Keypads"];
   const known = NAMES[fact.id];
@@ -311,7 +320,7 @@ const OUTSIDE_LETTERS: Record<TieEnd, string> = { intercom: "IC", paging: "PA", 
 const ALWAYS_OTHERS = new Set<TieEnd>(["phone", "line", "fire"]);
 
 /** A row's nodes with each tie's two ends side by side: a tied run reads as a path, where the first of them stood. */
-function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[]): DiagramNode[] {
+function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[], outsideLast = false): DiagramNode[] {
   const byKey = new Map(nodes.map((node) => [node.key, node] as const));
   const next = new Map<string, string[]>();
   for (const tie of ties) {
@@ -341,7 +350,10 @@ function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[]):
     const run = [...runOf(node.key)];
     // Start a run at one of its ends (a node with one tie), our own gear before another trade's.
     const ends = run.filter((key) => (next.get(key)?.length ?? 0) === 1).sort((a, b) => Number(outside(a)) - Number(outside(b)));
+    const from = out.length;
     walk(ends[0] ?? node.key);
+    // Under the bar every outside end of a run stands after our own gear, so the bar can end before them all.
+    if (outsideLast) out.splice(from, out.length - from, ...out.slice(from).sort((a, b) => Number(a.bar === false) - Number(b.bar === false)));
   }
   return out;
 }
@@ -414,7 +426,13 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const name = `${count === 1 ? group.names[0] : group.names[1]}${first.existing ? " (Existing)" : ""}`;
     const key = deviceSymbol(host, first.device, first.block!);
     // The lock at the far end of a radio link draws as a lock, whatever its reader's symbol.
-    const figure: SymbolKey = first.id === "wirelessLock" ? "wirelessLock" : key;
+    const keys = new Set(group.facts.map((fact) => deviceSymbol(host, fact.device, fact.block!)));
+    const parts = parseSymbolKey(key);
+    // One camera symbol for a group of several camera shapes, and the plain "PA" box for a head end whose Block tag is too long for it.
+    const plain: SymbolKey | null = keys.size > 1 && /^camera/.test(parts.id) ? ("camera" as SymbolKey) : parts.id === "equipment" && first.system === "paging" && first.isHead && parts.model.length > 3 ? ("equipment@PA" as SymbolKey) : null;
+    // A keypad needs no corner "K" to say it has keys.
+    const bare: SymbolKey | null = parts.id === "keypad" && parts.marks ? ("keypad" as SymbolKey) : null;
+    const figure: SymbolKey = first.id === "wirelessLock" ? "wirelessLock" : plain ?? bare ?? key;
     return {
       key: group.key,
       name,
@@ -498,20 +516,28 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     for (const key of run) if (!rowOf.has(key)) rowOf.set(key, allApart ? "apart" : row);
   }
   const made = (row: Row): DiagramNode[] =>
-    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied);
+    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied, row !== "above");
   // The owner's switches carry the network unless the job brings its own.
   const switches = (host.equipment ?? []).filter((item) => item.kind === "switch");
   const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);
   const saidByOthers = switches.some((item) => item.byOthers) || closetPlanOf(host).closets.some((closet) => closet.contents.some((item) => /^\s*SW\b.*by others/i.test(item)));
   const byOthers = !ownSwitch && saidByOthers;
+  const [above, below, apart] = [made("above"), made("below"), made("apart")];
+  const cellKeys = new Set(all.filter((group) => group.facts.some((fact) => CELL.test(fact.words) && !CELL_BACKUP.test(fact.words))).map((group) => group.key));
+  const onCell = (one: DiagramNode): boolean => cellKeys.has(one.key) || one.children.some(onCell);
+  // Only a job whose every group is on a cell link, and that names no switch, loses its bar: one camera on the owner's switch keeps the LAN for all.
+  const cellular = clouds.size > 0 && !switches.some((item) => /^SW\b/i.test(item.name)) && !saidByOthers && above.length === 0 && tied.length === 0 && below.length + apart.length > 0 && [...below, ...apart].every(onCell);
+  // Schneider names what carries the network: the count of closet switches the job knows (a head end or a solar kit filed as a switch is not one).
+  const named = switches.filter((item) => /^SW\b/i.test(item.name)).length;
   return {
     title: titleOf(systems),
-    lanLabel: `Local Area Network (LAN)${byOthers ? " (By Others)" : ""}`,
+    lanLabel: `Local Area Network (LAN)${named > 1 ? `, ${named} Switches` : ""}${byOthers ? " (By Others)" : ""}`,
     byOthers,
     cloud: [...clouds],
-    above: made("above"),
-    below: made("below"),
-    apart: made("apart"),
+    ...(cellular ? { cellular: true as const } : {}),
+    above,
+    below: cellular ? [...below, ...apart] : below,
+    apart: cellular ? [] : apart,
     ties: tied,
   };
 }

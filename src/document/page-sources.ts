@@ -12,7 +12,7 @@ import { buildRiserModel } from "./riser/riser-model.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
-import { PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
+import { boardRideOf, PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
 import { setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
@@ -178,7 +178,11 @@ function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "en
   if (recipe === "enclosureSchedule") {
     const section = sectionOf(doc, sheet);
     const walls = (section?.sheets ?? []).filter((one) => isWallFieldSheet(one) && one.id !== sheet.id);
-    return made(recipe, "Plot lists every box from the wall layouts.", walls.map((one) => ({ label: drawingNumber(one.id), words: one.titleBlock.drawingTitle || one.name, go: { kind: "sheet", sheetId: one.id } })), "");
+    // The Board Schedule's tables print under it when both fit (panel-sheets.ts); the card's box splits them (page-card.ts).
+    const how = boardRideOf(doc) ? "Plot lists every box from the wall layouts, and every board and supply under them." : "Plot lists every box from the wall layouts.";
+    // The short schedules that print under it open their own tables, as on any shared schedule Sheet.
+    const riders: PageLink[] = setScheduleRiders(sheet).map((rider) => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } }));
+    return made(recipe, how, [...walls.map((one): PageLink => ({ label: drawingNumber(one.id), words: one.titleBlock.drawingTitle || one.name, go: { kind: "sheet", sheetId: one.id } })), ...riders], "");
   }
   const keys = wallClosetKeysOnSheet(doc, sheet);
   const closets = closetsOf(doc);

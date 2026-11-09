@@ -1,5 +1,5 @@
 import { closetLabel } from "../closets.ts";
-import { headOffset, headsBelowTop, stackSlots, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
+import { HEAD_COL_GAP, headOffset, headsBelowTop, stackSlots, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 
@@ -129,13 +129,38 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     });
     return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
   }
-  heads.forEach((head, index) => {
+  // More gear than one column holds stands in columns side by side (riser-bands.ts headColumns).
+  const cols = box.headCols ?? 1;
+  const rows = Math.ceil(heads.length / cols);
+  const headW = Math.max(U.itemW, ...heads.map((head) => widthU(head.name) + 6));
+  const hx0 = hx;
+  const busY = y + U.headTop + (rows - 1) * U.headPitch + U.headH + 6;
+  heads.forEach((head, at) => {
+    const col = Math.floor(at / rows);
+    const index = at % rows;
+    const hx = hx0 + col * (headW + HEAD_COL_GAP);
     const hw = Math.max(U.itemW, widthU(head.name) + 6);
     const hy = y + U.headTop + index * U.headPitch;
     const cy = hy + U.headH / 2;
     out.push({ kind: "box", x: u.x(hx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
     out.push(text(u.x(hx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
     const tx = hx - (U.headX - U.headTick);
+    if (col > 0) {
+      // A later column is fed down the first column's lane, along under the columns, and up its own lane.
+      const lane0 = x + U.headBend * f;
+      const lane = hx - (U.headX - U.headBend);
+      const run: [number, number][] = [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, busY], [lane, busY], [lane, cy], [hx, cy]];
+      out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
+      out.push(tick(u, tx, cy, false, trace));
+      const codes = head.codes || patch;
+      if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
+      // Access runs leave the box from the last column's top panel, so they cross no other column.
+      if (!head.system && col === cols - 1 && index === 0) right = { x: hx + hw, y: cy };
+      return;
+    }
+    // Gear alone in its closet with no cable on it yet (Hazlet's amplifier with no speakers) is its box alone:
+    // a run would start in the air and say nothing.
+    if (centers.length === 0 && !(head.codes || patch)) return;
     // The first runs up off the patch panel's top; the rest bend off its right side.
     const run: [number, number][] = index === 0
       ? [[pp.x + pp.w / 2, pp.y], [pp.x + pp.w / 2, cy], [hx, cy]]
@@ -146,7 +171,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const codes = head.codes || patch;
     if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
     // Access runs leave from the first ACP; a paging adapter or master clock (bughunt 2) feeds no door.
-    if (!head.system && heads.findIndex((h) => !h.system) === index) right = { x: hx + hw, y: cy };
+    if (!head.system && cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
   });
   return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
 }

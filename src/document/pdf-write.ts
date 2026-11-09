@@ -214,9 +214,11 @@ export class PdfPageBuilder {
    * (`/BMScreen gs`). The Underlay's levels and fade over a picture plan use it
    * (print.ts), as the vector plan's blend fills do (print-underlay-pdf.ts).
    */
-  blend(mode: "Saturation" | "ColorBurn" | "Screen"): this {
-    const name = `BM${mode}`;
-    this.alphas.set(name, 1);
+  blend(mode: "Saturation" | "ColorBurn" | "Screen", alpha = 1): this {
+    // A part-strength blend (the Photo tone's mute) names its alpha; the state then sets it, and a full one sets it back.
+    const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
+    const name = value < 1 ? `BM${mode}A${Math.round(value * 1000)}` : `BM${mode}`;
+    this.alphas.set(name, value);
     this.chunks.push(`/${name} gs`);
     return this;
   }
@@ -814,7 +816,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
     if (content.alphas && content.alphas.size > 0) {
       const states = context.obj({});
       // GA names set the fill alpha (ca), SA names the stroke alpha (CA), BM names a blend mode.
-      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj(name.startsWith("BM") ? { Type: "ExtGState", BM: name.slice(2) } : name.startsWith("SA") ? { Type: "ExtGState", CA: Number(n(alpha)) } : { Type: "ExtGState", ca: Number(n(alpha)) }));
+      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj(name.startsWith("BM") ? { Type: "ExtGState", BM: name.slice(2).replace(/A\d+$/, ""), ca: Number(n(alpha)) } : name.startsWith("SA") ? { Type: "ExtGState", CA: Number(n(alpha)) } : { Type: "ExtGState", ca: Number(n(alpha)) }));
       resources.set(PDFName.of("ExtGState"), states);
     }
     page.node.set(PDFName.of("Resources"), resources);

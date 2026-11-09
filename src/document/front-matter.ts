@@ -85,10 +85,19 @@ export type SetIssue = {
   readonly by: string;
   /** The Sheets that went out in this issue. */
   readonly sheetIds: readonly string[];
+  /**
+   * What the pages Plot draws showed when this issue went out, as recipe and key ("schedule|schedule:clock:1"),
+   * the short schedules that shared a Sheet among them. A schedule that later moves to a Sheet of its own
+   * takes the issue along only when it is listed here (model.ts issuesFollowPages). Missing on older issues
+   * until the set's pages next change.
+   */
+  readonly pageKeys?: readonly string[];
   /** Every Device's cable tags as this issue printed them, by Device id (cable-tag-changes.ts). Missing on older issues. */
   readonly cableTags?: Readonly<Record<string, readonly string[]>>;
   /** The panel port each door went out on, by door lead id (issued-ports.ts, bughunt 38). Missing on older issues. */
   readonly doorPorts?: PortSnapshot;
+  /** Every Device on the job when this issue went out, so the next one can cloud what is new (new-device-clouds.ts). Missing on older issues. */
+  readonly deviceIds?: readonly string[];
 };
 
 export function defaultFrontMatter(): FrontMatter {
@@ -230,7 +239,7 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     if (!id) return [];
     const tags = parseTagSnapshot(raw.cableTags);
     const ports = parsePortSnapshot(raw.doorPorts);
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}) }];
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}) }];
   });
 }
 

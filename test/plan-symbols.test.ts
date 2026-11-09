@@ -65,12 +65,17 @@ describe("each camera draws its kind, inside or out", () => {
     const edc = legendSymbolRows(doc);
     expect(edc.style).toBe("edc");
     expect(edc.rows.map((row) => row.figure)).toHaveLength(8);
-    // The Line set draws models alike: two fixed interior domes share a row, which still names both (Isaiah, 2026-10-21).
+    // The Line set draws models alike, and each model still has its own row and count: two fixed interior domes
+    // are two rows, never one row that names one model for both (Isaiah, 2026-10-21; week-two walk L1).
     const line = legendSymbolRows({ ...doc, lineSymbols: true });
     expect(line.style).toBe("line");
-    expect(line.rows.map((row) => row.figure)).toEqual(["camera", "camera-ext", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
-    expect(line.rows[0]!.placed).toBe(2);
-    expect(line.rows[0]!.name).toBe("Fixed camera, interior (CD43, CM42)");
+    expect(line.rows).toHaveLength(8);
+    expect([...new Set(line.rows.map((row) => row.figure))].sort()).toEqual(["camera", "camera-ext", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
+    // Rows of one symbol sit together.
+    expect(line.rows.map((row) => row.figure)).toEqual(["camera", "camera", "camera-ext", "camera360", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
+    const domes = line.rows.filter((row) => row.figure === "camera");
+    expect(domes.map((row) => row.name).sort()).toEqual(["Fixed camera, interior (CD43)", "Fixed camera, interior (CM42)"]);
+    expect(domes.map((row) => row.placed)).toEqual([1, 1]);
   });
 });
 

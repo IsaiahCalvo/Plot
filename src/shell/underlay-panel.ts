@@ -6,7 +6,7 @@ import { turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
-import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, clampUnderlayWeight, isUnderlayTone, underlayDisplayOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
 import { findSheet } from "../document/sheet.ts";
@@ -30,8 +30,24 @@ import { traceSectionHtml } from "./trace-panel.ts";
 
 const TONES: readonly { value: UnderlayTone; label: string; tip: string }[] = [
   { value: "faded", label: "Faded", tip: "Gray, for line drawings, so your work stands out" },
-  { value: "color", label: "Color", tip: "True color, for an aerial or a colored plan" },
+  { value: "photo", label: "Photo", tip: "For an aerial or a photo: muted and light, with its roofs, roads and lawns still apart" },
+  { value: "color", label: "Color", tip: "True color, for a colored plan" },
 ];
+
+const WEIGHTS: readonly number[] = [0, 0.25, 0.5, 0.75, 1, 1.5, 2];
+
+/**
+ * Line weight, PDF plans only: points added to every line of the plan, for an
+ * architect's plan plotted in hairlines. A choice, not a slider: each step
+ * draws the plan again, and seven named weights are all a plot style offers.
+ */
+function weightRow(sheet: Sheet, off: string): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "pdf") return "";
+  const now = underlayWeightOf(underlay);
+  const options = WEIGHTS.map((w) => ({ value: String(w), label: w === 0 ? "As drawn" : `+${w} pt`, on: w === now }));
+  return ppKit.row("Line weight", ppKit.selectBox(`data-underlay-weight title="Thickens every line of the plan, for a plan drawn in hairlines that is too faint to read" ${off}`, options, "Plan line weight"));
+}
 
 function percent(opacity: number): string {
   return `${Math.round(opacity * 100)}%`;
@@ -105,6 +121,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Crop", cropButtons(sheet, off))}
     ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
+    ${weightRow(sheet, off)}
     ${turnRow(sheet, off)}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
@@ -237,10 +254,10 @@ function onClick(event: MouseEvent): void {
   }
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-underlay-tone]") : null;
   const tone = button?.dataset.underlayTone;
-  if (!button || button.disabled || (tone !== "faded" && tone !== "color") || button.getAttribute("aria-pressed") === "true") {
+  if (!button || button.disabled || !isUnderlayTone(tone) || button.getAttribute("aria-pressed") === "true") {
     return;
   }
-  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : "Underlay faded");
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : tone === "photo" ? "Underlay as a photo" : "Underlay faded");
 }
 
 /** Set from plan: the plan's own line tone, measured again (after a crop, or on a job placed before Contrast). */
@@ -342,6 +359,11 @@ function onChange(event: Event): void {
       opacityTimer = 0;
       commitOpacity(field);
     }, 350);
+    return;
+  }
+  if (field instanceof HTMLSelectElement && field.dataset.underlayWeight !== undefined) {
+    const weight = clampUnderlayWeight(Number(field.value));
+    send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { weight } }, weight > 0 ? `Plan lines ${weight} pt heavier` : "Plan lines as drawn");
     return;
   }
   if (field instanceof HTMLSelectElement && field.dataset.textSize !== undefined) {

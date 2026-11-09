@@ -202,6 +202,7 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   }
   // Bound words: Schneider's lines while the data agrees; set again (after `lifted`) when it does not.
   const dropped = new Set<number>();
+  const drawnBy = new Map<string, Prim[]>();
   for (const [src, lines] of groups) {
     const at = slots.get(src)!;
     const centered = src === "title" || src.startsWith("label:") || src.startsWith("term:");
@@ -211,18 +212,109 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
     if (res.same) {
       lifted[at] = lines[0]!;
       lifted.push(...lines.slice(1));
+      drawnBy.set(src, lines);
     } else {
       dropped.add(at);
-      later.push(...res.prims.map((q) => ({ ...q, tag: q.tag ?? `bound:${src}` })));
+      const set = res.prims.map((q) => ({ ...q, tag: q.tag ?? `bound:${src}` }));
+      later.push(...set);
+      drawnBy.set(src, set);
     }
   }
-  later.push(...extraNotes(spec, scene, groups));
+  const extraNote = extraNotes(spec, scene, groups);
+  later.push(...extraNote);
   let kept = lifted.filter((_, k) => !dropped.has(k));
-  const keys = extraKeys(spec, scene, groups);
-  if (!keys) return { width: scene.size[0], height: scene.size[1], prims: [...kept, ...later], lifted: kept.length };
-  const notes = new Set<Prim>([...groups].filter(([k]) => k.startsWith("note:")).flatMap(([, lines]) => lines));
+  const keys0 = extraKeys(spec, scene, groups);
+  // A key or note whose words now take more lines than Schneider's pushes the rows under it down.
+  const flow = reflow(groups, drawnBy, kept);
+  if (flow) {
+    kept = kept.map(flow.move);
+    for (let k = 0; k < later.length; k++) later[k] = extraNote.includes(later[k]!) ? flow.under(later[k]!) : flow.move(later[k]!);
+  }
+  const grown = flow && keys0 ? flow.grownAt(keys0.left + 0.25) : 0;
+  const keys = keys0 && grown ? { ...keys0, below: keys0.below + grown, prims: keys0.prims.map((p) => shifted(p, grown)) } : keys0;
+  if (!keys) {
+    const low = flow ? Math.max(...[...kept, ...later].flatMap((p) => (p.t === "text" ? [p.y + 0.05] : []))) : 0;
+    return { width: scene.size[0], height: Math.max(scene.size[1], low), prims: [...kept, ...later], lifted: kept.length };
+  }
+  const notes = new Set<Prim>([...kept, ...later].filter((p) => p.t === "text" && (p.tag?.startsWith("bound:note:") || flow?.isNote(p))));
+  for (const [k, lines] of groups) if (k.startsWith("note:") && !flow) for (const line of lines) notes.add(line);
   kept = lower(kept, keys, notes);
   const set = [...lower(later, keys, notes), ...keys.prims];
   const bottom = Math.max(...[...kept, ...set].flatMap((p) => (p.t === "text" ? [p.y + 0.05] : [])));
   return { width: scene.size[0], height: Math.max(scene.size[1], bottom), prims: [...kept, ...set], lifted: kept.length };
+}
+
+function shifted(p: Prim, dy: number): Prim {
+  if (!dy) return p;
+  if (p.t === "text") return { ...p, y: p.y + dy };
+  if (p.t === "path") return { ...p, segs: p.segs.map((sg) => (sg[0] === "Z" ? sg : sg[0] === "C" ? (["C", sg[1], sg[2] + dy, sg[3], sg[4] + dy, sg[5], sg[6] + dy] as PathSeg) : ([sg[0], sg[1], sg[2] + dy] as PathSeg))) };
+  return p;
+}
+
+/** One column of key rows and notes sits within this many inches of x. */
+const COLUMN_IN = 0.5;
+
+/**
+ * Rows of the key and the notes that now wrap to more lines than the scene's
+ * own (an EDC part name is longer than Schneider's: YMCA R2's "Four-Camera
+ * Multisensor Pendant Cap Mount, ACC-MNT-HPEND-1" printed under key 3). Every
+ * row below such a row in its column moves down by the lines added, with its
+ * circle and number. Null when nothing grew.
+ */
+function reflow(groups: Map<string, Text[]>, drawnBy: Map<string, Prim[]>, kept: readonly Prim[]): { move: (p: Prim) => Prim; under: (p: Prim) => Prim; grownAt: (x: number) => number; isNote: (p: Prim) => boolean } | null {
+  type Row = { key: boolean; orig: Text[]; drawn: Prim[]; dy: number };
+  const rows: Row[] = [...groups]
+    .filter(([k, lines]) => (k.startsWith("key:") || k.startsWith("note:")) && !lines[0]!.rot && (drawnBy.get(k)?.length ?? 0) > 0)
+    .map(([k, lines]) => ({ key: k.startsWith("key:"), orig: lines, drawn: drawnBy.get(k)!, dy: 0 }))
+    .sort((a, b) => a.orig[0]!.y - b.orig[0]!.y);
+  const columns: { x: number; rows: Row[]; grown: number }[] = [];
+  for (const row of rows) {
+    const col = columns.find((c) => Math.abs(c.x - row.orig[0]!.x) < COLUMN_IN) ?? columns[columns.push({ x: row.orig[0]!.x, rows: [], grown: 0 }) - 1]!;
+    row.dy = col.grown;
+    const first = row.orig[0]!;
+    const lineH = row.orig.length > 1 ? row.orig[1]!.y - first.y : (first.size / 72) * 1.2;
+    col.grown += Math.max(0, row.drawn.length - row.orig.length) * lineH;
+    col.rows.push(row);
+  }
+  if (!columns.some((c) => c.grown > 0)) return null;
+  const dyOf = new Map<Prim, number>();
+  const noteLines = new Set<Prim>();
+  for (const row of rows) for (const p of row.drawn) {
+    if (row.dy) dyOf.set(p, row.dy);
+    if (!row.key) noteLines.add(p);
+  }
+  // Each moved key row's circle and its number, found where Schneider drew them: 6.77 pt left of the words.
+  for (const row of rows) {
+    if (!row.key || !row.dy) continue;
+    const first = row.orig[0]!;
+    const cx = first.x - pt(6.77);
+    const cy = first.y - digitBaseline(first.size);
+    for (const p of kept) {
+      if (p.t === "text" && /^\d+$/.test(p.s.trim()) && Math.abs(p.y - first.y) < 0.03 && Math.abs(p.x - cx) < 0.08) dyOf.set(p, row.dy);
+      if (p.t !== "path") continue;
+      const pts = p.segs.flatMap((sg) => (sg[0] === "Z" ? [] : sg[0] === "C" ? [[sg[1], sg[2]], [sg[3], sg[4]], [sg[5], sg[6]]] : [[sg[1], sg[2]]]));
+      if (!pts.length) continue;
+      const xs = pts.map((q) => q[0]!);
+      const ys = pts.map((q) => q[1]!);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      if (x1 - x0 < 0.3 && y1 - y0 < 0.3 && Math.abs((x0 + x1) / 2 - cx) < 0.05 && Math.abs((y0 + y1) / 2 - cy) < 0.05) dyOf.set(p, row.dy);
+    }
+  }
+  // A "Note:" heading goes with the first note under it.
+  const headingDy = (p: Prim): number => {
+    if (p.t !== "text" || !/^Notes?:$/.test(p.s.trim())) return 0;
+    const next = rows.filter((row) => !row.key && row.orig[0]!.y > p.y && Math.abs(row.orig[0]!.x - p.x) < COLUMN_IN).sort((a, b) => a.orig[0]!.y - b.orig[0]!.y)[0];
+    return next?.dy ?? 0;
+  };
+  const grownAt = (x: number): number => columns.find((c) => Math.abs(c.x - x) < COLUMN_IN)?.grown ?? 0;
+  return {
+    move: (p) => {
+      const out = shifted(p, dyOf.get(p) ?? headingDy(p));
+      if (out !== p && noteLines.has(p)) noteLines.add(out);
+      return out;
+    },
+    under: (p) => (p.t === "text" ? shifted(p, grownAt(p.x)) : p),
+    grownAt,
+    isNote: (p) => noteLines.has(p),
+  };
 }

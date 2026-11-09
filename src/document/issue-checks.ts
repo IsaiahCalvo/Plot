@@ -12,10 +12,13 @@ import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { scaleOffPrinted, type ScaleOffPrinted } from "./printed-check.ts";
 import { planScaleOf, polylineToBox } from "./pathways.ts";
-import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { wallFieldPlan } from "./wall-fields/columns.ts";
+import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
-import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { roomOf, type SetScheduleHost } from "./set-schedules/table.ts";
+import { deviceSystem, isHeadEnd } from "./closet-homes.ts";
 import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
@@ -51,6 +54,11 @@ export type SetWarning =
   /** A Drawing Scale more than a tenth off the scale the plan's PDF prints, as from a typo in Set scale (bughunt 35). */
   | { readonly kind: "scaleOffPlan"; readonly sheetId: string; readonly number: string; readonly off: ScaleOffPrinted }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
+  /**
+   * Devices whose Location (a schedule's Room) prints blank on a plan Plot cannot read rooms off: a picture
+   * or a scan, with no room Zone under them (Hazlet walk T2). A PDF plan with its words is read at Issue.
+   */
+  | { readonly kind: "noRooms"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
@@ -99,7 +107,7 @@ export type SetWarning =
   /** A Cable Type the set uses with no description, application or part number: its Legend row prints only its code (bughunt 33). */
   | { readonly kind: "blankCable"; readonly codes: readonly string[] }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
-  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly otherFloor?: true }
+  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
@@ -122,6 +130,8 @@ export type SetWarning =
   /** A closet's tag on a plan of another floor or building, as after its floor changed (bughunt 36). */
   | { readonly kind: "closetTagAway"; readonly sheetId: string; readonly away: ClosetTagAway }
   /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
+  /** A closet whose wall is marked existing: its G Sheet prints only the equipment to fit, no layout (look pass 2, item 6). A reminder, never a stop. */
+  | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
@@ -220,6 +230,21 @@ export function setWarnings(host: Host): SetWarning[] {
       for (const gap of coverageGapsOn(doc, sheet)) out.push({ kind: "coverage", sheetId: sheet.id, number: drawingNumber(sheet.id), gap });
     }
   }
+  if (host.stencil) {
+    const roomHost = host as unknown as Parameters<typeof deviceSystem>[0] & Parameters<typeof isHeadEnd>[0] & SetScheduleHost;
+    for (const sheet of sheets) {
+      if (sheet.kind !== "plan" || sheet.viewport.underlay?.source.kind !== "image") continue;
+      const tags = printed
+        .filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id)
+        .filter((device) => {
+          const system = deviceSystem(roomHost, device);
+          return !!system && system !== "network" && !isHeadEnd(roomHost, device) && !roomOf(device, roomHost);
+        })
+        .map((device) => device.name)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      if (tags.length > 0) out.push({ kind: "noRooms", sheetId: sheet.id, number: drawingNumber(sheet.id), tags });
+    }
+  }
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
   if (blank.length > 0) {
     out.push({ kind: "noSystems", sheetId: blank[0]!.id, numbers: blank.map((sheet) => drawingNumber(sheet.id)) });
@@ -249,6 +274,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
+  out.push(...wallsNotSurveyed(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -259,6 +285,22 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.cableTypes) {
     const blank = cablesInSet(host as FrontHost).filter((type) => !type.description.trim() && !type.application.trim() && !type.partNumber.trim());
     if (blank.length > 0) out.push({ kind: "blankCable", codes: blank.map((type) => type.code) });
+  }
+  return out;
+}
+
+/** Closets whose wall is marked existing and so has no layout drawn: one reminder each, with the G Sheet that lists its equipment. */
+function wallsNotSurveyed(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const walls = host as unknown as Parameters<typeof wallFieldPlan>[0] & Parameters<typeof wallClosetKeysOnSheet>[0];
+  const sheets = (host.sections as readonly { readonly letter?: string; readonly sheets: readonly Sheet[] }[]).find((section) => section.letter === WALL_FIELD_SECTION)?.sheets ?? [];
+  const out: SetWarning[] = [];
+  for (const entry of wallFieldPlan(walls).entries) {
+    if (entry.kind !== "existing") continue;
+    const key = entry.gear.closet.key;
+    const sheet = sheets.find((one) => isInSet(one) && wallClosetKeysOnSheet(walls, one).includes(key));
+    // A page he keeps as a draft goes to no customer: nothing to remind him of.
+    if (sheet) out.push({ kind: "wallNotSurveyed", closet: entry.gear.closet.name, number: drawingNumber(sheet.id), sheetId: sheet.id });
   }
   return out;
 }
@@ -310,7 +352,7 @@ function offPlan(devices: readonly Device[], sheets: readonly Sheet[], layers: r
 }
 
 /** Placed cables G04 can give no length, one warning per plan Sheet, in tag order. */
-function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
+export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
   const sheetOf = new Map(host.devices.flatMap((device) => (device.placement.kind === "placed" ? [[device.id, device.placement.sheetId] as const] : [])));
   const bySheet = new Map<string, { tags: string[]; closets: Set<string>; deviceId: string }>();
   for (const run of cableRunsOf(host)) {
@@ -332,7 +374,7 @@ function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[
     const named = [...names].map((name) => closets.find((closet) => namesCloset(name, closet)));
     return !!sheet && named.length > 0 && named.every((closet) => closet && closet.buildingFloor !== sheet.buildingFloor);
   };
-  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const } : {}) }));
+  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(sheets.some((sheet) => sheet.id === sheetId && sheet.viewport.underlay) ? { hasPlan: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const } : {}) }));
 }
 
 /**
@@ -479,6 +521,10 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
     case "scaleOffPlan":
       return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
+    case "noRooms": {
+      const n = warning.tags.length;
+      return `${n === 1 ? "1 Device" : `${n} Devices`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw room Zones on ${warning.number}, or type each Location.`;
+    }
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":
@@ -541,7 +587,7 @@ export function setWarningText(warning: SetWarning): string {
       const many = warning.closets.length > 1;
       const closets = warning.closets.length === 0 ? "its closet" : many ? `${warning.closets.slice(0, -1).join(", ")} or ${warning.closets.at(-1)}` : warning.closets[0]!;
       const head = `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule.`;
-      if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. Place a floor plan on ${warning.number} and set its scale.`;
+      if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. ${warning.hasPlan ? `Set the scale on ${warning.number}` : `Place a floor plan on ${warning.number} and set its scale`}.`;
       if (warning.otherFloor) return `${head} ${closets} is on another floor, and ${warning.number} shows no home run to it. Draw a home run to ${many ? "each" : closets} on ${warning.number}, ending where the riser goes down; Plot adds ${FLOOR_TO_FLOOR_FT} ft a floor.`;
       return `${head} ${warning.number} shows no home run and no tag for ${closets}, so Plot has nothing to measure from. Draw a home run to ${many ? "each" : "it"}, or place ${many ? "their tags" : "its tag"} on ${warning.number}.`;
     }
@@ -589,6 +635,8 @@ export function setWarningText(warning: SetWarning): string {
       return `The home run to ${warning.closet} on ${warning.number} ends ${warning.feet} ft from ${warning.closet}'s tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back.`;
     case "closetTagAway":
       return closetTagAwayText(warning.away);
+    case "wallNotSurveyed":
+      return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "runNoCloset":

@@ -13,6 +13,8 @@ import { bubbleCableText } from "../src/document/set-schedules/table.ts";
 import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
+/** A short schedule of another Section rides Section G's Sheet by default (guest-schedules.test.ts): this one keeps its own. */
+const ownSheet = (document: PlotDocument, kind: string): PlotDocument => applyAction({ document, action: { type: "setScheduleAlone", kind, alone: true } });
 const device = (document: PlotDocument, name: string) => document.devices.find((item) => item.name === name)!;
 const cells = (document: PlotDocument, kind: (typeof SET_SCHEDULE_KINDS)[number]) => tableRows(setScheduleOf(document, kind));
 
@@ -149,7 +151,7 @@ describe("the sync check", () => {
 
 describe("schedule Sheets", () => {
   it("puts a schedule on its own Sheets, and they survive a save", () => {
-    let document = demo();
+    let document = ownSheet(demo(), "camera");
     document = applyAction({ document, action: { type: "putScheduleOnSheets", kind: "camera" } });
     const sheets = allSheets(document).filter((sheet) => setScheduleKindOfSheet(sheet) === "camera");
     expect(sheets.map((sheet) => drawingNumber(sheet.id))).toEqual(["N01"]);
@@ -160,7 +162,7 @@ describe("schedule Sheets", () => {
 
   it("adds a Sheet when the rows run over, and takes it away when they shrink", () => {
     // Only the Camera Schedule in the set, so the 180 steps lay out that schedule alone (slice 12).
-    let document = noAutoSchedules(demo());
+    let document = ownSheet(noAutoSchedules(demo()), "camera");
     document = applyAction({ document, action: { type: "putScheduleOnSheets", kind: "camera" } });
     for (let n = 0; n < 90; n += 1) document = applyAction({ document, action: { type: "createUnplacedDevice", blockId: "block-c", buildingFloor: 2 } });
     const grown = allSheets(document).filter((sheet) => setScheduleKindOfSheet(sheet) === "camera");
@@ -180,7 +182,7 @@ describe("schedule Sheets", () => {
   });
 
   it("keeps a title he typed, refuses a duplicate, and drops the whole schedule on delete", () => {
-    let document = demo();
+    let document = ownSheet(demo(), "access");
     document = applyAction({ document, action: { type: "putScheduleOnSheets", kind: "access" } });
     document = applyAction({ document, action: { type: "editTitleBlockField", sheetId: "I1", edit: { field: "drawingTitle", value: "Points, Level 1" } } });
     document = applyAction({ document, action: { type: "renameProject", name: "Renamed" } });

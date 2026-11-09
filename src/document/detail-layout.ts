@@ -24,6 +24,14 @@ import { partQty, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalI
 export const MAX_DETAIL_SCALE = 2.3;
 
 /**
+ * The most a detail alone on its Sheet grows. At the usual cap one door detail
+ * drew in the middle 60% of the paper with a quarter of the page blank under it
+ * (week-two walk, Elm Street L01); Schneider's one-detail pages fill theirs.
+ * Body words near 6.9 pt on 11x17, still one size on the Sheet.
+ */
+export const LONE_DETAIL_SCALE = 3;
+
+/**
  * The scale at which a generated detail's body words print at Schneider's
  * 5.04 pt on 11x17: its drawing sets them at 5.04 drawing points, so this is
  * the canvas's 24/11. Below it the words print smaller (height-bound columns,
@@ -156,12 +164,12 @@ function drawingTopOf(titleRows: number): number {
  * would be a thin strip down the page. `box` is the drawing's size in its own
  * units, `fixed` the paper between the halves.
  */
-export function fitColumn(column: GeneratedColumn, inner: number, tall: number, alone: boolean): { scale: number; box: { w: number; h: number }; fixed: number; halves: readonly [GeneratedColumn, GeneratedColumn] | null } {
+export function fitColumn(column: GeneratedColumn, inner: number, tall: number, alone: boolean, most = MAX_DETAIL_SCALE): { scale: number; box: { w: number; h: number }; fixed: number; halves: readonly [GeneratedColumn, GeneratedColumn] | null } {
   const box = column.box;
-  const scale = Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE);
+  const scale = Math.min(inner / box.w, tall / box.h, most);
   const halves = scale < SCHNEIDER_BODY_SCALE * 0.999 || alone ? splitColumn(column) : null;
   if (halves) {
-    const side = sideBySideScale(halves, inner, tall, MAX_DETAIL_SCALE);
+    const side = sideBySideScale(halves, inner, tall, most);
     const short = scale < SCHNEIDER_BODY_SCALE * 0.999 && side > scale * 1.02;
     const narrow = alone && box.w * scale < inner * NARROW_SHARE;
     if (side >= scale * 0.999 && (narrow || short)) {
@@ -289,7 +297,8 @@ export function detailItems(input: {
   for (const [x] of layout.edges.slice(1)) {
     items.push({ kind: "rule", x1: x, y1: PAD_IN, x2: x, y2: input.h - PAD_IN });
   }
-  const shared = layout.scale ?? MAX_DETAIL_SCALE;
+  const alone = input.typicals.length === 1 && input.columns === 1;
+  const shared = layout.scale ?? (alone ? LONE_DETAIL_SCALE : MAX_DETAIL_SCALE);
   const colW = input.w / Math.max(1, input.columns);
   const edgeOf = (index: number): readonly [number, number] => layout.edges[index] ?? [index * colW, (index + 1) * colW];
   const innerOf = (index: number): number => edgeOf(index)[1] - edgeOf(index)[0] - PAD_IN * 2;
@@ -318,7 +327,7 @@ export function detailItems(input: {
       const tall = Math.max(0.5, input.h - PAD_IN - y);
       const scale = Math.min(inner / box.w, tall / box.h, shared);
       // A tall stack beside its neighbours, or a thin strip alone: the mounting view beside the wiring (fitColumn).
-      const fit = fitColumn(generated.column, inner, tall, input.typicals.length === 1 && input.columns === 1);
+      const fit = fitColumn(generated.column, inner, tall, alone, shared);
       // A column widened for its halves (detailColumns) stands them side by side at the Sheet's one scale.
       const cut = !layout.stacked && !fit.halves && scale < shared * 0.999 ? splitColumn(generated.column) : null;
       const halves = layout.stacked ? null : (fit.halves ?? (cut && sideBySideScale(cut, inner, tall, MAX_DETAIL_SCALE) >= shared * 0.999 ? cut : null));

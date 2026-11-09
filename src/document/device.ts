@@ -340,9 +340,16 @@ export const UNSCALED_DROP_IN = 1.1;
 /**
  * A Device symbol is annotation, not building: like an AutoCAD annotative Block
  * or a Bluebeam stamp it keeps one paper size on every Sheet, whatever the
- * Drawing Scale. 1/4 inch is the usual low-voltage symbol on a plan.
+ * Drawing Scale.
  */
-export const DEFAULT_SYMBOL_SIZE_IN = 0.25;
+/**
+ * 0.375 canvas in. A symbol's ink fills about two thirds of its box (16 of 24 units), so this prints the
+ * ink about 0.11 in (2.8 mm) on 11x17, the size of Schneider's SE-011 plan symbols (page 7, measured
+ * 2026-11-09). The old 0.25 printed the ink 1.5 to 2 mm.
+ */
+export const DEFAULT_SYMBOL_SIZE_IN = 0.375;
+/** The default until 2026-11-09. A job saved at it takes the new default when it opens (model.ts). */
+export const OLD_DEFAULT_SYMBOL_SIZE_IN = 0.25;
 export const MIN_SYMBOL_SIZE_IN = 0.08;
 export const MAX_SYMBOL_SIZE_IN = 2;
 

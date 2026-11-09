@@ -13,7 +13,14 @@ import { canvasPt, CONTENT_LEFT_PT, LINE, sheetIn, SPACING, TYPE } from "../pape
 export type ScheduleItem =
   | { readonly kind: "fill"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly color: string }
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly heavy?: boolean }
-  | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean };
+  | {
+      readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean;
+      /** Words the desk shows after `text` and paper never prints: " (auto)" on a zone or supply Plot picked. */
+      readonly screenTail?: string;
+    };
+
+/** Plot's mark on a pick it made ("BP-1-01 Z13 (auto)"): a note to the drafter, shown on the desk and left off the printed page and the issued PDF (Davion walk, Nov 9). */
+const SCREEN_TAIL = /(^| )\(auto\)$/;
 
 /** Arial Narrow is Helvetica at 82 % width, as pdf-write.ts sets it. */
 const NARROW = 0.82;
@@ -268,8 +275,11 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
         const bold = line.kind !== "row";
         const left = lefts[col] ?? x0;
         // Schneider's 1.9 pt is measured from the rule's inside edge: half the 0.75 pt rule sits in the cell (UI audit 16, Left 5).
-        const x = middle ? left + Math.max(LEFT_INSET, ((layout.widths[col] ?? 0) - widthIn(text, layout.typePt, bold)) / 2) : left + LEFT_INSET;
-        items.push({ kind: "text", x, y: top + CELL_PAD_Y + shift + layout.lineIn * (at + 0.78), text, sizePt: layout.typePt, bold });
+        // The words that print sit where they would with no mark; the mark trails them on the desk.
+        const tail = line.kind === "row" ? SCREEN_TAIL.exec(text)?.[0] ?? "" : "";
+        const plain = tail ? text.slice(0, -tail.length) : text;
+        const x = middle ? left + Math.max(LEFT_INSET, ((layout.widths[col] ?? 0) - widthIn(plain, layout.typePt, bold)) / 2) : left + LEFT_INSET;
+        items.push({ kind: "text", x, y: top + CELL_PAD_Y + shift + layout.lineIn * (at + 0.78), text: plain, sizePt: layout.typePt, bold, ...(tail ? { screenTail: tail } : {}) });
       });
     });
   };
