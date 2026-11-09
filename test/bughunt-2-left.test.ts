@@ -93,7 +93,7 @@ describe("speaker lines run to the AMP that feeds their zone (finding 13)", () =
 
   it("points the IDF's speaker feed at the AMP in the MDF on the riser", () => {
     const idf = buildRiserModel(zonedSchool()).closets.find((c) => c.closet.name === "IDF 2")!;
-    expect(idf.direct?.map((d) => `${d.code} -> ${d.lines.join(" ")}`)).toContain("(2) U1 -> To AMP-1-01 (MDF)");
+    expect(idf.direct?.map((d) => `${d.code} -> ${d.lines.join(" ")}`)).toContain("(1) U1 -> To AMP-1-01 (MDF)"); // one looped line for the zone's two speakers up here, not a home run each
   });
 });
 
