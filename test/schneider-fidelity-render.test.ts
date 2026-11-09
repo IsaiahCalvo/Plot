@@ -32,9 +32,8 @@ describe("plan bubbles", () => {
   it("keeps the Sheet's bubbles their size when one head end runs three cable codes, and counts them in its bubble", () => {
     const plain = [{ name: "C-1-01", cable: "A1", typical: "N1" }, { name: "SPK-1-01", cable: "U1", typical: "V11" }];
     const head = { name: "PA-1-01", cable: "A1,U1,U3", typical: "V17" };
-    const d = bubbleDiameterIn([...plain, head], 9);
-    // Before: 1.065 in on the audit's B01, two thirds bigger than its 0.65 in neighbours.
-    expect(d).toBeLessThan(bubbleDiameterIn(plain, 9) * 1.15);
+    // Before: 1.065 in on the audit's B01, two thirds bigger than its 0.65 in neighbours. The ring is fixed now.
+    const d = bubbleDiameterIn(9);
     expect(bubbleWordsIn(head, d, 9).cable).toBe("A1+2");
     expect(bubbleWordsIn(plain[0]!, d, 9)).toEqual(plain[0]);
     // A pair of codes, Schneider's "L,A1", still prints whole.

@@ -30,6 +30,11 @@ export type BubbleText = {
    * tag, centered, with no cross line and no "-- | --" halves (River Edge gap 7).
    */
   readonly nameOnly?: true;
+  /**
+   * A word still too long at the smallest type prints narrower, to this share
+   * of its own length, so no word ever runs past its cell (look gap 3).
+   */
+  readonly squeeze?: { readonly name?: number; readonly cable?: number; readonly typical?: number };
 };
 
 export type BubbleHost = {
@@ -64,20 +69,23 @@ const NAME_ROW = 0.37;
 const CODE_ROW = 0.4;
 
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
-  // An Existing or Remove Device gets no cable and no Typical from EDC: its halves print "--" (bughunt 25).
+  // An Existing or Remove Device gets no cable and no Typical from EDC (bughunt 25).
   // A later phase's Device keeps its whole tag: it is planned work, only not in this contract.
   // An Existing paging Device the new system ties into says which zone it rides and its tap ("SPK-1-01 | ZN7 | 1W"),
   // so the plan shows the zoning it keeps; the "--" halves told nothing on 447 Watchung speakers (S29-1).
   if (!isWork(device) && !isFuture(device)) {
     const zone = isRemoved(device) ? "" : zoneBubbleText(device);
     if (zone) return { name: device.name, cable: zone, typical: tapBubbleText(device) };
-    return { name: device.name, cable: "", typical: "", ...(isRemoved(device) ? { nameOnly: true as const } : {}) };
+    return { name: device.name, cable: "", typical: "", nameOnly: true };
   }
-  return {
-    name: device.name,
-    cable: compactCableText(cableSpecText(device.cable, host.cableTypes ?? []), host.cableTypes ?? []),
-    typical: bubbleTypicalText(device.typical, host.typicals ?? []),
-  };
+  const cable = compactCableText(cableSpecText(device.cable, host.cableTypes ?? []), host.cableTypes ?? []);
+  const typical = bubbleTypicalText(device.typical, host.typicals ?? []);
+  // Nothing to say under the name: the ring prints the tag alone, with no cross
+  // line and no "-- | --" halves, which read as unfinished on six issued sets
+  // (Nov 9 look pass, gap 4). One empty half keeps Schneider's "--", so the
+  // other code stays on its own side ("CEL-01 | -- | O1", Galaxy SEC-B03B).
+  if (!cable && !typical) return { name: device.name, cable: "", typical: "", nameOnly: true };
+  return { name: device.name, cable, typical };
 }
 
 /**
@@ -199,56 +207,101 @@ function codeReachIn(r: number, sizePt: number, extra = 0): number {
  */
 const RING_CLEAR_IN = BUBBLE_STROKE_IN / 2 + BUBBLE_WORD_STROKE_PT / 144;
 
+/** The length each word may run inside a bubble of radius `r` at `sizePt`: the name's row and one code's quarter. */
+function wordRoomIn(r: number, sizePt: number, clear: boolean, nameOnly: boolean): { name: number; code: number } {
+  const extra = clear ? RING_CLEAR_IN : 0;
+  const inner = r - airIn(sizePt) - extra;
+  const half = ((sizePt / 72) * CAP) / 2;
+  // A lone name sits on the ring's middle; a split bubble's name sits above the cross line.
+  const top = nameOnly ? half : r * NAME_ROW + half;
+  const name = top < inner ? 2 * Math.sqrt(inner * inner - top * top) : 0;
+  return { name, code: Math.max(0, codeReachIn(r, sizePt, extra) - lineAirIn(sizePt)) };
+}
+
 /**
  * Whether every word fits its part of a bubble of radius `r` inches, all at
  * `sizePt`. `clear` keeps the words off the ring's line, for a long tag set smaller.
  */
 export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number, clear = false): boolean {
-  const extra = clear ? RING_CLEAR_IN : 0;
-  const air = airIn(sizePt) + extra;
-  const inner = r - air;
+  const room = wordRoomIn(r, sizePt, clear, Boolean(text.nameOnly));
+  if (text.nameOnly) return bubbleWordWidthIn(text.name, sizePt) <= room.name;
   const half = ((sizePt / 72) * CAP) / 2;
-  // The name above the cross line: clear of it, its top corners inside the ring.
+  // The name above the cross line and the codes below it: clear of it.
   if (r * NAME_ROW - half < lineAirIn(sizePt) || r * CODE_ROW - half < lineAirIn(sizePt)) return false;
-  const top = r * NAME_ROW + half;
-  const nameHalf = bubbleWordWidthIn(text.name, sizePt) / 2;
-  if (top >= inner || nameHalf * nameHalf + top * top > inner * inner) return false;
+  if (bubbleWordWidthIn(text.name, sizePt) > room.name) return false;
   // Each code in its quarter: clear of the half line and inside the ring.
-  const room = codeReachIn(r, sizePt, extra) - lineAirIn(sizePt);
-  return bubbleWordWidthIn(text.cable, sizePt) <= room && bubbleWordWidthIn(text.typical, sizePt) <= room;
+  return bubbleWordWidthIn(text.cable, sizePt) <= room.code && bubbleWordWidthIn(text.typical, sizePt) <= room.code;
 }
 
 /**
- * The diameter every bubble on a Sheet shares, in paper inches, for words of
- * `sizePt`: the smallest circle, never under BUBBLE_MIN_DIAMETER_RATIO times
- * the type, where the name fits above the cross line and each code its quarter.
+ * How large a job's bubbles print. Schneider draws one ring size through a
+ * whole set and has two: 27.1 pt on an open plan (SE-011, Columbia Site O; up
+ * to 62 bubbles a sheet) and 20.2 to 20.7 pt on a crowded one (Project Galaxy
+ * at 3/64", 132 bubbles on SEC-B03B; 550 Madison, 86 on SEC-B04). It never
+ * drops a tag to make room. System Surveyor does the same with one "Element
+ * Icon Size" slider for the whole survey. Measured Nov 9 2026 with PyMuPDF
+ * over every plan in references/schneider (180 pages).
  */
-export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): number {
-  const least = (sizePt / 72) * (BUBBLE_MIN_DIAMETER_RATIO / 2);
-  // A list of three codes never sets the Sheet's size: it prints counted (bubbleWordsIn).
-  const sized = texts.map((text) => ({ ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) }));
-  const radiusFor = (text: BubbleText, pt: number, from: number, clear = false): number => {
-    let radius = from;
-    while (!bubbleWordsFit(text, radius, pt, clear)) radius += 0.0025;
-    return radius;
-  };
-  // The size most of the Sheet's tags need: one long tag (LENS-1-01, ST-E-1-01)
-  // no longer grows every bubble, so short tags keep Schneider's quarter.
-  const needs = sized.map((text) => radiusFor(text, sizePt, least)).sort((a, b) => a - b);
-  let radius = needs.length > 0 ? needs[Math.floor(needs.length / 2)]! : least;
-  // A longer tag prints its words smaller (bubbleWordsIn); only a tag too long even at the floor grows the bubble.
-  // Words set smaller keep off the ring's line (RING_CLEAR_IN); a tag already at the Sheet's type does not shrink.
-  const floor = longTagFloorPt(sizePt);
-  for (const text of sized) {
-    if (bubbleWordsFit(text, radius, sizePt)) continue;
-    radius = radiusFor(text, floor, radius, floor < sizePt);
-  }
-  return Math.round(radius * 2 * 1000) / 1000;
+export type TagFit = "regular" | "compact";
+/** Schneider's crowded-plan ring beside its usual one: 20.2 of 27.1 pt. */
+export const COMPACT_BUBBLE = 0.75;
+
+/**
+ * The diameter every bubble in a job shares, in paper inches, for a Tags size
+ * of `sizePt`: BUBBLE_MIN_DIAMETER_RATIO times the type, or three quarters of
+ * that on a crowded job. The ring is the constant, as Schneider's is: SE-011
+ * sets "D-3-11" at 6.29 pt in it, Galaxy "B1B-40" at 3.54 pt and 550 Madison
+ * "DC-01-07A" at 3.22 pt. It used to grow with the Sheet's tags, so a paging
+ * plan's "SPK-1-100" drew 38 pt rings beside the security plan's 28 pt (Kent
+ * Place B02, Nov 9 look pass, gap 1).
+ */
+export function bubbleDiameterIn(sizePt: number, fit: TagFit = "regular"): number {
+  const whole = (sizePt / 72) * BUBBLE_MIN_DIAMETER_RATIO;
+  return Math.round(whole * (fit === "compact" ? COMPACT_BUBBLE : 1) * 1000) / 1000;
 }
 
-/** How small a long tag's words may go: three quarters of the Sheet's type, never under the 3/32 in (6.75 pt) floor. */
+/** The smallest a bubble's words go: 6.75 pt on the layout, 3.2 pt on 11x17, 550 Madison's size. */
+export const BUBBLE_WORD_FLOOR_PT = 6.75;
+
+/** How small a long tag's words may go under a Tags size of `sizePt`. */
 export function longTagFloorPt(sizePt: number): number {
-  return Math.min(sizePt, Math.max(sizePt * 0.75, 6.75));
+  return Math.min(sizePt, BUBBLE_WORD_FLOOR_PT);
+}
+
+/** The share of a Sheet's tags that must fit before its words stop shrinking. */
+const SHEET_FIT_SHARE = 0.9;
+
+/**
+ * The one size a Sheet's bubble words print at: the Tags size, or the largest
+ * size under it at which nine tags in ten fit the ring whole. One long tag
+ * does not shrink the Sheet; it alone goes smaller (bubbleWordsIn). Tags of
+ * mixed sizes on one plan read as a mistake (River Edge, Specialty Steel).
+ */
+export function sheetWordPt(texts: readonly BubbleText[], diameterIn: number, sizePt: number): number {
+  if (texts.length === 0) return sizePt;
+  const r = diameterIn / 2;
+  // One tag in ten may be long, and on a small Sheet always one.
+  const need = Math.max(1, texts.length - Math.max(1, Math.floor(texts.length * (1 - SHEET_FIT_SHARE))));
+  const floor = longTagFloorPt(sizePt);
+  for (let pt = sizePt; pt > floor; pt -= 0.25) {
+    let fits = 0;
+    for (const text of texts) if (fitsAt(text, r, pt, sizePt)) fits += 1;
+    if (fits >= need) return pt;
+  }
+  return floor;
+}
+
+/**
+ * A tag fits whole or counted ("A1+2"), its words off the ring's line. The ring
+ * no longer grows to suit the words, so they keep clear of it at every size.
+ */
+function fitsAt(text: BubbleText, r: number, pt: number, sizePt: number): boolean {
+  void sizePt;
+  return bubbleWordsFit(text, r, pt, true) || bubbleWordsFit(counted(text), r, pt, true);
+}
+
+function counted(text: BubbleText): BubbleText {
+  return { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
 }
 
 /** Codes in one half past two keep their first and count the rest: "A1,U1,U3" prints "A1+2". */
@@ -257,45 +310,49 @@ function countedCodes(list: string): string {
   return codes.length > 2 ? `${codes[0]}+${codes.length - 1}` : list;
 }
 
-/**
- * How much larger than the Sheet's ring a long tag's own bubble may grow
- * before its words shrink (UI audit 22).
- */
-export const LONG_TAG_GROW = 1.3;
+/** The narrowest a word is pressed before its type goes smaller instead. */
+const SQUEEZE_MIN = 0.6;
 
 /**
- * The diameter one bubble draws: the Sheet's, or for a tag whose words do not
- * fit it (even counted, "A1+2"), a ring of its own just large enough to keep
- * the Sheet's type, up to LONG_TAG_GROW times the Sheet's. Schneider keeps
- * every tag at 6.29 pt; past the cap the words shrink (bubbleWordsIn).
+ * The words one bubble prints in the job's ring. Schneider's bubbles are one
+ * size with the words filling them. `sheetPt` is the Sheet's word size
+ * (sheetWordPt). A tag that does not fit at it prints its code lists counted
+ * ("A1+2"; the schedules keep every code), then its three words smaller, and
+ * at the floor a word still too long is pressed narrower to its cell's width,
+ * so nothing ever crosses a line ("A1,(2)F1", "L1+2": Nov 9 look pass, gap 3).
  */
-export function bubbleOwnDiameterIn(text: BubbleText, diameterIn: number, sizePt: number): number {
+export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number, sheetPt: number = sizePt): BubbleText {
   const r = diameterIn / 2;
-  const counted = { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
-  if (bubbleWordsFit(text, r, sizePt) || bubbleWordsFit(counted, r, sizePt)) return diameterIn;
-  const most = r * LONG_TAG_GROW;
-  let radius = r;
-  while (radius < most && !bubbleWordsFit(counted, radius, sizePt)) radius += 0.0025;
-  return Math.round(Math.min(radius, most) * 2 * 1000) / 1000;
+  const sized = (words: BubbleText, pt: number): BubbleText => (pt === sizePt ? words : { ...words, sizePt: pt });
+  if (bubbleWordsFit(text, r, sheetPt, true)) return sized(text, sheetPt);
+  const short = counted(text);
+  if (bubbleWordsFit(short, r, sheetPt, true)) return sized(short, sheetPt);
+  // Pressed narrower at the Sheet's size first, so its words stay as tall as its neighbours'.
+  const floor = longTagFloorPt(sizePt);
+  for (let pt = sheetPt; pt > floor; pt -= 0.25) {
+    const pressed = pressedAt(short, r, pt, true, false);
+    if (pressed) return sized(pressed, pt);
+  }
+  return sized(pressedAt(short, r, floor, true, true)!, floor);
 }
 
-/**
- * The words one bubble prints at the Sheet's shared size. Schneider's bubbles
- * are one size with the words filling them; one head end's "A1,U1,U3" grew
- * every bubble on a plan by two thirds (Schneider fidelity audit). A code list
- * that does not fit prints counted ("A1+2"); the schedules keep every code.
- */
-export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number): BubbleText {
-  const r = diameterIn / 2;
-  if (bubbleWordsFit(text, r, sizePt)) return text;
-  const counted = { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
-  if (bubbleWordsFit(counted, r, sizePt)) return counted;
-  // A tag longer than most on the Sheet: its three words one size smaller, as large as fit.
-  const floor = longTagFloorPt(sizePt);
-  for (let pt = sizePt - 0.25; pt > floor; pt -= 0.25) {
-    if (bubbleWordsFit(counted, r, pt, true)) return { ...counted, sizePt: pt };
-  }
-  return { ...counted, sizePt: floor };
+/** `text` with each word too long for its cell pressed to the cell's width; null when one needs more than SQUEEZE_MIN, unless `force`. */
+function pressedAt(text: BubbleText, r: number, pt: number, clear: boolean, force: boolean): BubbleText | null {
+  const room = wordRoomIn(r, pt, clear, Boolean(text.nameOnly));
+  let tight = false;
+  const press = (word: string, most: number): number | undefined => {
+    const width = bubbleWordWidthIn(word, pt);
+    if (width <= most || width <= 0) return undefined;
+    if (most / width < SQUEEZE_MIN) tight = true;
+    // At the floor (`force`) a word is pressed as far as its cell needs: it never crosses the ring.
+    return force ? most / width : Math.max(SQUEEZE_MIN, most / width);
+  };
+  const name = press(text.name, room.name);
+  const cable = text.nameOnly ? undefined : press(text.cable, room.code);
+  const typical = text.nameOnly ? undefined : press(text.typical, room.code);
+  if (tight && !force) return null;
+  if (!name && !cable && !typical) return text;
+  return { ...text, squeeze: { ...(name ? { name } : {}), ...(cable ? { cable } : {}), ...(typical ? { typical } : {}) } };
 }
 
 export type BubbleLayout = {
@@ -332,12 +389,12 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const layout = bubbleLayout(diameterIn, text.sizePt ?? sizePt, Boolean(text.nameOnly));
   const c = px / 2;
   const r = c - (BUBBLE_STROKE_IN * unit) / 2;
-  const word = (value: string, at: BubbleLayout["name"], cls: string): string => {
+  const word = (value: string, at: BubbleLayout["name"], cls: string, press = 1): string => {
     if (!value) return "";
     const size = r2((at.sizePt / sizePt) * 10);
     const x = r2(c + at.dx * unit);
     const y = r2(c + at.dy * unit + size * 0.36);
-    const length = r2(bubbleWordWidthIn(value, at.sizePt) * unit);
+    const length = r2(bubbleWordWidthIn(value, at.sizePt) * press * unit);
     // Fill only on screen: a stroke laid over the fill doubles each letter's
     // edge wherever the browser hints or smooths the fill and not the stroke
     // (Isaiah, Nov 3: "shadow or double text" at every zoom). The PDF keeps
@@ -349,9 +406,9 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" style="--ring-w:${w}px" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
     (text.nameOnly ? "" : `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>`) +
-    word(text.name, layout.name, "tb-name") +
-    word(text.cable, layout.cable, "tb-cable") +
-    word(text.typical, layout.typical, "tb-typical") +
+    word(text.name, layout.name, "tb-name", text.squeeze?.name) +
+    word(text.cable, layout.cable, "tb-cable", text.squeeze?.cable) +
+    word(text.typical, layout.typical, "tb-typical", text.squeeze?.typical) +
     `</svg>`;
   return { svg, px };
 }

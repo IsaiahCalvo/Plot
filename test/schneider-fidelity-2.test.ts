@@ -182,7 +182,7 @@ describe("small words", () => {
 describe("bubble words", () => {
   it("print about a quarter of the circle, in a medium weight", () => {
     expect(BUBBLE_WORD_STROKE_PT).toBeGreaterThan(0);
-    const d = bubbleDiameterIn([{ name: "C-6-01", cable: "A1", typical: "N1" }], 9) * 72;
+    const d = bubbleDiameterIn(9) * 72;
     // Schneider's B02: 6.29 pt words in a 27 pt ring, 23 percent; Plot's floor is 6.19 in 27.5 (UI audit 21).
     expect(9 / d).toBeGreaterThanOrEqual(0.22);
     expect(9 / d).toBeLessThanOrEqual(0.25);

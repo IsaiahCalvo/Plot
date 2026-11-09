@@ -10,7 +10,7 @@ import { renderTextLayerHtml } from "../src/sheet/draw-ui.ts";
 import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
-import { bubbleOwnDiameterIn, bubbleWordsIn, bubbleWordsOf, LONG_TAG_GROW } from "../src/document/tag-bubble.ts";
+import "../src/document/tag-bubble.ts";
 import { paperTagsFor, sheetBubbleIn, shownDevices, taggedDevices, tagSizePt } from "../src/document/print-devices.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";

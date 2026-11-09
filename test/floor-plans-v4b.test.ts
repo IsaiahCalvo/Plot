@@ -210,12 +210,14 @@ describe("a copy keeps its original's properties", () => {
 });
 
 describe("an empty bubble half", () => {
-  it("prints -- as Schneider's do, and still counts as empty for turning bubbles on", async () => {
+  it("prints -- as Schneider's do beside a code, the name alone when both are empty, and still counts as empty for turning bubbles on", async () => {
     const { bubbleWordsOf, bubbleTextOf } = await import("../src/document/tag-bubble.ts");
     const device = { ...demo().devices[0]!, cable: null, typical: null };
     expect(bubbleTextOf({ devices: [device] } as never, device).cable).toBe("");
     const words = bubbleWordsOf({ devices: [device], typicals: [], cableTypes: [] } as never, device);
-    expect(words).toEqual({ name: device.name, cable: "--", typical: "--" });
+    expect(words).toEqual({ name: device.name, cable: "", typical: "", nameOnly: true });
+    const zoned = { ...device, status: "existing", fields: { ...device.fields, zone: "7 Pink" } };
+    expect(bubbleWordsOf({ devices: [zoned], typicals: [], cableTypes: [] } as never, zoned as never)).toEqual({ name: device.name, cable: "ZN7", typical: "--" });
   });
 });
 
