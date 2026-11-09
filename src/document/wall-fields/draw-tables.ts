@@ -55,6 +55,9 @@ export function table(title: string, head: [string, string], rows: readonly [str
 
 export const amps = (n: number) => `${n.toFixed(2)} A`;
 
+/** This many boxes of one part with the same draw share one Current row. */
+export const SAME_PART_ROW = 4;
+
 /** Every powered thing in the closet, the rack as its UPS. */
 export function currentRows(gear: ClosetGear): { rows: [string, string][]; total: number } {
   const rows: [string, string][] = [];
@@ -67,8 +70,24 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
   // With a UPS in the rack they plug into it instead, and its row carries them.
   const onUps = injectorsOnUps(gear);
   const injectors = injectorGroups(gear.wall);
+  // Many boxes of one part that draw the same (23 one-door controllers on PoE) take one row together too: a row
+  // each made the wall's tables a third longer than the wall and shrank the whole column (look pass 3, Cape May PD G02).
+  const alike = new Map<string, GearItem[]>();
+  const likeKey = (g: GearItem) => `${g.partNumber}|${g.amps ?? ""}|${g.power ?? ""}`;
+  for (const g of gear.wall) {
+    if (g.kind === "rack" || g.kind === "poeInjector" || onUps.includes(g) || !g.partNumber || (g.amps === undefined && !g.power)) continue;
+    alike.set(likeKey(g), [...(alike.get(likeKey(g)) ?? []), g]);
+  }
   for (const g of gear.wall) {
     if (g.kind === "rack" || onUps.includes(g) || (g.kind === "poeInjector" && injectors.get(g.partNumber)!.length > 1 && injectors.get(g.partNumber)![0] !== g)) continue;
+    const same = g.kind === "poeInjector" ? [] : alike.get(likeKey(g)) ?? [];
+    if (same.length >= SAME_PART_ROW) {
+      if (same[0] !== g) continue;
+      const sum = same.reduce((t, i) => t + (i.amps ?? 0), 0);
+      rows.push([`${tagRanges(same.map((i) => i.tag))}, ${g.partNumber} (${same.length})`, g.amps !== undefined ? amps(sum) : g.power!]);
+      total += sum;
+      continue;
+    }
     const group = g.kind === "poeInjector" ? injectors.get(g.partNumber)! : [g];
     if (group.length > 1) {
       const sum = group.reduce((t, i) => t + (i.amps ?? 0), 0);

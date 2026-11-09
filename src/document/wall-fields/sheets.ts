@@ -33,6 +33,9 @@ export const WALL_FIELD_TITLE = "Wall Layouts and Rack Elevations";
 /** Most columns a G Sheet holds: one closet's wall layout and rack elevation. */
 export const WALL_FIELD_COLUMNS = 2;
 
+/** Most existing walls on one G Sheet: each is a column of tables about a third of the Sheet wide. */
+export const EXISTING_WALL_COLUMNS = 3;
+
 /** Most boxes on a wall that still shares its Sheet with another closet's wall. */
 export const LIGHT_WALL_ITEMS = 4;
 
@@ -50,13 +53,17 @@ export function wallPageGroups<T extends Groupable>(entries: readonly T[]): T[][
   const count = new Map<string, number>();
   for (const e of entries) count.set(closetOf(e.id), (count.get(closetOf(e.id)) ?? 0) + 1);
   const light = (e: T): boolean => count.get(closetOf(e.id)) === 1 && e.gear !== undefined && e.gear.wall.length <= LIGHT_WALL_ITEMS;
+  // An existing wall's page is a column of tables with no drawing: three share a Sheet, where one each left
+  // three sheets two thirds blank (look pass 3: Hillsdale G02 to G04, CPC G02 and G03).
+  const existing = (e: T): boolean => e.id.endsWith(":existing");
   const pages: T[][] = [];
   let last = "";
   let sharing = false;
   for (const e of entries) {
     const closet = closetOf(e.id);
     const page = pages.at(-1);
-    if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
+    if (page && existing(e) && page.every(existing) && page.length < EXISTING_WALL_COLUMNS) page.push(e);
+    else if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else if (page && sharing && light(e) && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else {
       pages.push([e]);

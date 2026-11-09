@@ -105,7 +105,7 @@ function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const onUps = injectorsOnUps(gear);
   return stack(wallPrims(gear, keyOf), [
     keyBlock(gear.wall, keys),
-    (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
+    (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
     // Injectors on the UPS print in the rack's tables with the cameras they feed; their camera cables land on the patch panel.
     termBlock(gear.wall.filter((g) => !onUps.includes(g)), noChannelRows(gear)),
   ]);
@@ -136,6 +136,20 @@ function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   ]);
 }
 
+/**
+ * The Current table's foot. No total when no row carries a current (every row reads "Existing" or
+ * "On the UPS"): "Total of published currents 0.00 A" read as a measured zero (look pass 3, Hazlet, Fort Lee).
+ */
+function currentTotal(rows: readonly [string, string][], total: number): [string, string] | null {
+  if (!rows.some((r) => / A$/.test(r[1]))) return null;
+  return [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)];
+}
+
+/** True when an existing wall's page has something to list: gear to fit, a current, a key or a termination. */
+function existingLists(gear: ClosetGear): boolean {
+  return gear.wall.length > 0 || (gear.rack?.items.length ?? 0) > 0 || currentRows(gear).rows.length > 0 || noChannelRows(gear).length > 0;
+}
+
 function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const w = TABLE_W;
   // A customer reads this sheet: no tool's name on it, no note to ourselves, and no empty box where a drawing
@@ -161,7 +175,7 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const { rows, total } = currentRows(gear);
   return stack(box, [
     (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
-    (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
+    (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
     keyBlock([...gear.wall, ...rackItems], keys),
     termBlock([...gear.wall, ...rackItems], noChannelRows(gear)),
   ]);
@@ -211,6 +225,9 @@ function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: Wa
       continue;
     }
     if (c.setting.wall === "existing") {
+      // Nothing to fit, nothing to list: no page. A sheet with only "Fit the equipment listed below." is a blank
+      // customer sheet (look pass 3, Specialty Steel G01, Englewood's Rink IDF).
+      if (!existingLists(g)) continue;
       entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
       continue;
     }

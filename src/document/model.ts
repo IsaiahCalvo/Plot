@@ -4149,6 +4149,8 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   Object.assign(parsed, { sections: withRiserSheets(parsed) });
   // And its System Diagram (SE-011 SEC-D01): a job saved before Plot drew one gets it on opening, after the risers.
   Object.assign(parsed, { sections: withDiagramSheets(parsed) });
+  // A page today's rules drop (an existing wall's page with nothing to list) leaves no gap in its Section's numbers.
+  if (!asLockCopy && parsed.sections !== unpacked.sections) Object.assign(parsed, { sections: numberSections(parsed.sections) });
   // A revision already recorded follows each schedule to the Sheet it shares now, and each page to its new number.
   if (!asLockCopy && parsed.issues?.length && parsed.sections !== unpacked.sections) Object.assign(parsed, { issues: issuesFollowPages(unpacked, { ...parsed }).issues });
   // A riser page today's rules add to a job already issued goes out in its newest revision (Nov 9 audit X2).

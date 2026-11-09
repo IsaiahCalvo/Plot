@@ -111,7 +111,7 @@ function wallSide(b: HandBox, p: HandPart, r: Rect): Prim[] {
 
 function ampBlock(t: AmpTable, x: number, y: number, w: number) {
   const rows = t.rows.map((r): [string, string] => [r.name, r.amps !== undefined ? amps(r.amps) : r.words ?? ""]);
-  return table(t.title, ["Equipment", "Max. Amps"], rows, [t.totalLabel, amps(t.total)], x, y, w);
+  return table(t.title, ["Equipment", "Max. Amps"], rows, t.rows.some((r) => r.amps !== undefined) ? [t.totalLabel, amps(t.total)] : null, x, y, w);
 }
 
 /** The whole page's drawing, in the wall pages' units, placed at HAND_WORDS_SCALE from the Viewport's top-left. */
