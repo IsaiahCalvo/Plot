@@ -44,9 +44,9 @@ export function diagramModel(host: DiagramHost): DiagramModel {
 
 export function diagramWants(host: DiagramHost): PageWant[] {
   if (hasOwnDiagram(host.sections)) return [];
-  // It follows the riser, as SEC-D01 follows SE-011's C sheets: a job with no riser yet (no closet, or nothing placed) is too young for one.
-  if (!host.sections.some((section) => section.sheets.some((sheet) => sheet.kind === "riser"))) return [];
   const model = diagramModel(host);
+  // It follows the riser, as SEC-D01 follows SE-011's C sheets. A job with no riser (a few cameras on the owner's switch, a solar camera) still carries the page when its gear reports to a cloud service: the cameras, the LAN, the firewall and the cloud are then worth a page.
+  if (model.cloud.length === 0 && !host.sections.some((section) => section.sheets.some((sheet) => sheet.kind === "riser"))) return [];
   return model.above.length + model.below.length + model.apart.length > 0 ? [{ recipe: DIAGRAM_RECIPE, key: KEY, title: model.title }] : [];
 }
 

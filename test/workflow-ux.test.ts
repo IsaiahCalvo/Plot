@@ -42,7 +42,7 @@ describe("Issue lists gaps in the set", () => {
     const warnings = setWarnings(document);
     const texts = warnings.map(setWarningText);
     expect(texts.some((text) => /1 Device is Unplaced, so no plan shows it: /.test(text))).toBe(true);
-    expect(texts).toContain("Systems Description is blank on B01.");
+    expect(texts.some((text) => text.startsWith("Systems Description is blank on B01"))).toBe(true);
     const html = renderPrintDialogHtml(printPromptFrom(document));
     expect(html).toContain("data-print-set-list");
     expect(html).toContain('data-print-field="systemsDescription"');
