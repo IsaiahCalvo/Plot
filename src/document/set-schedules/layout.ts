@@ -209,6 +209,11 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
   }
 }
 
+/** A last page under this share of the Sheet's rows is a few rows alone. */
+const ORPHAN_SHARE = 0.12;
+/** How far the line pitch may close up to take those rows back onto the page before. */
+const TIGHTER_PITCHES = [0.02, 0.04, 0.06, 0.08] as const;
+
 /** The whole schedule cut into pages that fit a `w` by `h` Viewport. */
 export function layoutSchedule(table: SetTable, box: { readonly w: number; readonly h: number }, empty = "No rows yet."): ScheduleLayout {
   stackedNow = table.columns.map((column) => column.stack === true);
@@ -220,28 +225,49 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
   const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);
   const top = SCHEDULE_TABLE_TOP_IN;
   const room = box.h - top - PAGE_PAD_IN - header.h;
-  const lines = linesOf(table, widths, typePt, lineIn);
-  const all = lines.length > 0 ? lines : [lineOf("row", [empty, ...widths.slice(1).map(() => "")], widths, typePt, lineIn)];
-  const pages: SchedulePage[] = [];
-  let page: Line[] = [];
-  let used = 0;
-  for (const [index, line] of all.entries()) {
-    // A group heading keeps with its first row, as Word's "Keep with next" keeps a heading with its
-    // paragraph: never a heading alone at the foot of a page (Davion G06 left "Other Items" there).
-    const next = line.kind === "band" ? all[index + 1] : undefined;
-    if (page.length > 0 && (used + line.h > room || (next && used + line.h + next.h > room))) {
-      pages.push({ lines: page });
-      // A merged run carries on onto the next page with its words shown again.
-      page = [];
-      used = 0;
+  /** The rows at one line pitch, cut into pages; `roomOf` gives a page less room than the Sheet has. */
+  const paged = (pitch: number, roomOf: (index: number) => number = () => room): SchedulePage[] => {
+    const lines = linesOf(table, widths, typePt, pitch);
+    const all = lines.length > 0 ? lines : [lineOf("row", [empty, ...widths.slice(1).map(() => "")], widths, typePt, pitch)];
+    const out: SchedulePage[] = [];
+    let page: Line[] = [];
+    let used = 0;
+    for (const [index, line] of all.entries()) {
+      // A group heading keeps with its first row, as Word's "Keep with next" keeps a heading with its
+      // paragraph: never a heading alone at the foot of a page (Davion G06 left "Other Items" there).
+      const next = line.kind === "band" ? all[index + 1] : undefined;
+      const fits = roomOf(out.length);
+      if (page.length > 0 && (used + line.h > fits || (next && used + line.h + next.h > fits))) {
+        out.push({ lines: page });
+        // A merged run carries on onto the next page with its words shown again.
+        page = [];
+        used = 0;
+      }
+      const shown = page.length === 0 && line.merged.some(Boolean) ? lineOf(line.kind, line.raw, widths, typePt, pitch) : line;
+      page.push(shown);
+      used += shown.h;
     }
-    const shown = page.length === 0 && line.merged.some(Boolean) ? lineOf(line.kind, line.raw, widths, typePt, lineIn) : line;
-    page.push(shown);
-    used += shown.h;
+    out.push({ lines: page });
+    return out;
+  };
+  const heightOf = (page: SchedulePage): number => page.lines.reduce((sum, line) => sum + line.h, 0);
+  let pitch = lineIn;
+  let pages = paged(pitch);
+  // No table leaves a few rows alone on its last page (Elm Street's Cable Schedule spilled one row onto a second
+  // Sheet; South Amboy G07 one, Watchung G13 four). First the rows close up a little, as Word's "shrink one page"
+  // does: at most 8 % off the line pitch. When that is not enough, the last two pages share their rows evenly.
+  if (pages.length > 1 && heightOf(pages.at(-1)!) < room * ORPHAN_SHARE) {
+    const tight = TIGHTER_PITCHES.map((cut) => ({ pitch: lineIn * (1 - cut), pages: paged(lineIn * (1 - cut)) })).find((one) => one.pages.length < pages.length);
+    if (tight) ({ pitch, pages } = tight);
+    else {
+      const half = (heightOf(pages.at(-2)!) + heightOf(pages.at(-1)!)) / 2;
+      const tallest = Math.max(...pages.at(-2)!.lines.map((line) => line.h));
+      const even = paged(pitch, (index) => (index === pages.length - 2 ? Math.min(room, half + tallest) : room));
+      if (even.length === pages.length) pages = even;
+    }
   }
-  pages.push({ lines: page });
   stackedNow = [];
-  return { typePt, lineIn, widths, header, pages, top, title: table.title, centered };
+  return { typePt, lineIn: pitch, widths, header, pages, top, title: table.title, centered };
 }
 
 /** Items moved down the Sheet by `dy`: a schedule that shares a Sheet sits under the one above it. */
