@@ -55,6 +55,20 @@ export const HAND_TABLES_IN = 7.6;
 export const GRID_IN: Record<HandKind, number> = { wall: 2, panel: 0.5 };
 export const U_IN = 1.75;
 
+/**
+ * The grid step a drag snaps to, real inches. Visio's variable grid: the step
+ * halves while one step is more than 8 px on screen, down to an eighth of the
+ * grid (a quarter inch on a wall, a sixteenth on a panel), so a box follows the
+ * hand at any zoom. A fixed
+ * 2" step hopped 8 px at fit and 27 px at 100% (drag audit, 2026-11-09).
+ */
+export function dragStepIn(gridIn: number, pxPerRealIn: number): number {
+  let step = gridIn;
+  const least = gridIn / 8;
+  while (step * pxPerRealIn > 8 && step > least) step /= 2;
+  return step;
+}
+
 type ViewBox = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
 /** The drawing area: its top-left in Viewport inches, its size in real inches, and paper inches per real inch. */

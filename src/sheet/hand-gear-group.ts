@@ -9,7 +9,7 @@ import { sheetHost } from "./sheet-manage.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { handPicks, handSheetOf, runHand, setHandPick, setHandPicks } from "./hand-gear-pick.ts";
-import { landingAt, markDragging, paintLive, setCancelDrag, svgPoint, type DragStart } from "./hand-gear-desk.ts";
+import { dragStepFor, landingAt, markDragging, paintLive, setCancelDrag, svgPoint, type DragStart } from "./hand-gear-desk.ts";
 import { watchCopyKey } from "./copy-drag.ts";
 import { handCopyAt, type HandCopy } from "./hand-gear-copy.ts";
 
@@ -22,7 +22,7 @@ import { handCopyAt, type HandCopy } from "./hand-gear-copy.ts";
  * as one undo step. Gear in a picked rack rides with its rack.
  */
 
-const SLOP_PX = 3;
+const SLOP_PX = 4;
 type Sheetish = NonNullable<ReturnType<typeof handSheetOf>>;
 
 /** The picked boxes that move themselves: gear whose rack is picked too rides with the rack. */
@@ -33,7 +33,7 @@ function movers(layout: HandLayout, ids: readonly string[], lead: string): HandB
 }
 
 /** The layout with each mover shifted by (dx, dy) Viewport inches from where its hit started, and each landing. */
-function shifted(sheet: Sheetish, boxes: readonly HandBox[], from: ReadonlyMap<string, { x: number; y: number }>, dx: number, dy: number): { layout: HandLayout; spots: { id: string; x: number; y: number }[] } {
+function shifted(sheet: Sheetish, boxes: readonly HandBox[], from: ReadonlyMap<string, { x: number; y: number }>, dx: number, dy: number, step?: number): { layout: HandLayout; spots: { id: string; x: number; y: number }[] } {
   let layout = sheet.handLayout;
   const view = viewportBoxInches(sheet);
   const spots: { id: string; x: number; y: number }[] = [];
@@ -42,8 +42,8 @@ function shifted(sheet: Sheetish, boxes: readonly HandBox[], from: ReadonlyMap<s
     const at = from.get(box.id);
     const now = findBox(layout, box.id);
     if (!part || !at || !now) continue;
-    const land = landingAt({ ...sheet, handLayout: layout }, part, at.x + dx, at.y + dy, box.id);
-    layout = movedLayout(layout, view, now, land.real.x, land.real.y).layout;
+    const land = landingAt({ ...sheet, handLayout: layout }, part, at.x + dx, at.y + dy, box.id, step);
+    layout = movedLayout(layout, view, now, land.real.x, land.real.y, undefined, step).layout;
     spots.push({ id: box.id, x: land.real.x, y: land.real.y });
   }
   return { layout, spots };
@@ -66,6 +66,7 @@ export function startGroupDrag(event: PointerEvent, svg: SVGSVGElement, lead: st
   let seen: { dx: number; dy: number } | null = null;
   let copied: HandCopy | null = null;
   const scale = handArea(sheet.handLayout, viewportBoxInches(sheet)).s;
+  const step = dragStepFor(svg, sheet);
   // Ctrl/Cmd pressed or let go mid-drag swaps copy and move at once (draw.io's key handler).
   const keys = watchCopyKey(Boolean(how.copy), () => {
     shown = "";
@@ -85,7 +86,7 @@ export function startGroupDrag(event: PointerEvent, svg: SVGSVGElement, lead: st
       markDragging(svg, copied.ids);
       return;
     }
-    last = shifted(sheet, boxes, from, pending.dx, pending.dy);
+    last = shifted(sheet, boxes, from, pending.dx, pending.dy, step);
     pending = null;
     const key = JSON.stringify(last.spots);
     if (key === shown) return;
@@ -144,7 +145,7 @@ export function startGroupDrag(event: PointerEvent, svg: SVGSVGElement, lead: st
     }
     if (!last) { putBack(); return; }
     setHandPicks(sheet.id, ids, false);
-    const ok = runHand(last.spots.map((s) => ({ type: "moveHandBox" as const, sheetId: sheet.id, box: s.id, xIn: s.x, yIn: s.y })), "Move boxes", `Moved ${ids.length} boxes`);
+    const ok = runHand(last.spots.map((s) => ({ type: "moveHandBox" as const, sheetId: sheet.id, box: s.id, xIn: s.x, yIn: s.y, step })), "Move boxes", `Moved ${ids.length} boxes`);
     if (!ok) putBack();
   };
   setCancelDrag(putBack);

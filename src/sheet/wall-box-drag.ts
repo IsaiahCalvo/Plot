@@ -11,7 +11,7 @@ import { boxName, findBox, GearError, hideActions, offsetActions, type BoxRow } 
 import { gearKey, type WallOffset } from "../document/wall-fields/gear-overrides.ts";
 import type { ClosetGear } from "../document/wall-fields/gear.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
-import { GRID_IN } from "../document/hand-gear.ts";
+import { dragStepIn, GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
@@ -35,7 +35,7 @@ import { writeSheetCss } from "./write-sheet-css.ts";
  * this page a click picks the box (show-on.ts), as Visio does.
  */
 
-const SLOP_PX = 3;
+const SLOP_PX = 4;
 const GRID = GRID_IN.wall;
 
 export type Spot = {
@@ -403,6 +403,10 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
     const a = toSvg(svg, 0, 0), b = toSvg(svg, ALIGN_PX, 0);
     return a && b ? Math.abs(b.x - a.x) : 0;
   })();
+  // Visio's variable grid: the step halves while one step is more than 8 px on screen, down to a
+  // quarter inch, so a box follows the hand at any zoom. A fixed 2" step hopped 8 px at fit and
+  // 27 px at 100% (drag audit, 2026-11-09).
+  const step = dragStepIn(GRID, reach > 0 ? (scale * R * ALIGN_PX) / reach : 0);
   const sx = event.clientX, sy = event.clientY;
   let dragging = false;
   let want: WallOffset = { dxIn: 0, dyIn: 0 };
@@ -436,7 +440,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
     // The pressed box snaps to the grid; the others keep their places beside it.
     const lead = offsetOf(spots[0]!);
     // An axis Shift holds still stays still, even when the box sits off the grid (a guide put it there).
-    want = { dxIn: dx === 0 ? 0 : snap(lead.dxIn + dx, GRID) - lead.dxIn, dyIn: dy === 0 ? 0 : snap(lead.dyIn + dy, GRID) - lead.dyIn };
+    want = { dxIn: dx === 0 ? 0 : snap(lead.dxIn + dx, step) - lead.dxIn, dyIn: dy === 0 ? 0 : snap(lead.dyIn + dy, step) - lead.dyIn };
     // Then onto another box's side or center when one is near (dynamic grid); Alt drags free of both.
     let gx: number | null = null, gy: number | null = null;
     if (e.altKey) want = { dxIn: Math.round(dx * 16) / 16, dyIn: Math.round(dy * 16) / 16 };
@@ -445,8 +449,15 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
       const fx = (dxIn: number): number[] => { const x = leadRect.x + dxIn * k; return [x, x + leadRect.w / 2, x + leadRect.w]; };
       const fy = (dyIn: number): number[] => { const y = leadRect.y + dyIn * k; return [y, y + leadRect.h / 2, y + leadRect.h]; };
       const rawX = dx, rawY = dy;
-      const hx = e.shiftKey && rawX === 0 ? null : nearestLine(fx(rawX), guides.flatMap((g) => [g.x, g.x + g.w / 2, g.x + g.w]), reach);
-      const hy = e.shiftKey && rawY === 0 ? null : nearestLine(fy(rawY), guides.flatMap((g) => [g.y, g.y + g.h / 2, g.y + g.h]), reach);
+      // Like with like, as Survey's guides pair them: a side lines up with a side and a middle with a
+      // middle. A side against a middle held the box on lines nobody reads (drag audit, 2026-11-09).
+      const like = (mine: number[], sides: number[], middles: number[]): ReturnType<typeof nearestLine> => {
+        const side = nearestLine([mine[0]!, mine[2]!], sides, reach);
+        const middle = nearestLine([mine[1]!], middles, reach);
+        return side && middle ? (Math.abs(middle.shift) < Math.abs(side.shift) ? middle : side) : side ?? middle;
+      };
+      const hx = e.shiftKey && rawX === 0 ? null : like(fx(rawX), guides.flatMap((g) => [g.x, g.x + g.w]), guides.map((g) => g.x + g.w / 2));
+      const hy = e.shiftKey && rawY === 0 ? null : like(fy(rawY), guides.flatMap((g) => [g.y, g.y + g.h]), guides.map((g) => g.y + g.h / 2));
       // The nearer snap wins: a guide takes the box only when it is closer than the grid line.
       if (hx && Math.abs(hx.shift / k) <= Math.abs(want.dxIn - rawX)) { want = { ...want, dxIn: Math.round((rawX + hx.shift / k) * 16) / 16 }; gx = hx.line; }
       if (hy && Math.abs(hy.shift / k) <= Math.abs(want.dyIn - rawY)) { want = { ...want, dyIn: Math.round((rawY + hy.shift / k) * 16) / 16 }; gy = hy.line; }
