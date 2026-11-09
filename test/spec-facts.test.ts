@@ -31,6 +31,13 @@ describe("the spec's shop drawing facts", () => {
     expect(gaps.map((gap) => gap.tags)).toEqual(gaps.map(() => [camera!.name]));
   });
 
+  it("asks nothing of an intercom desk station: an iPad on a stand, on Wi-Fi and its own charger (Hillsdale scope)", () => {
+    const withDesk = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-ds", xIn: 12, yIn: 3 } });
+    const desk = withDesk.devices.at(-1)!;
+    expect(desk.name).toMatch(/^DS/);
+    expect(specGaps(withDesk).flatMap((gap) => gap.tags)).not.toContain(desk.name);
+  });
+
   it("fills a fact from the Device's own field", () => {
     const typed = { ...camera!, fields: { mountHeight: "10 ft", model: "Verkada CD43" } };
     expect(missingFacts(doc, typed)).not.toContain("mountHeight");
