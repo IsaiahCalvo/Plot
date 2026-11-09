@@ -49,3 +49,15 @@ describe("the next step of a new job", () => {
     expect(firstTextSizePt(null)).toBe(DEFAULT_TEXT_SIZE_PT);
   });
 });
+
+describe("the Next card leads through the closet's tag and its cables", () => {
+  const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
+  const done = { sheets, deviceCount: 6, closetCount: 1, hasAddress: false };
+
+  it("asks for the closet on the plan, then the cables, then the address", () => {
+    expect(nextStep({ ...done, closetOffPlan: "MDF", cablesToLand: 6, landOn: "SW-MDF" })).toMatchObject({ kind: "spot", label: "Show MDF on the plan" });
+    expect(nextStep({ ...done, cablesToLand: 6, landOn: "SW-MDF" })).toMatchObject({ kind: "land", label: "Land 6 cables on SW-MDF" });
+    expect(nextStep({ ...done, cablesToLand: 1 })).toMatchObject({ kind: "land", label: "Land 1 cable" });
+    expect(nextStep({ ...done, cablesToLand: 0 })?.kind).toBe("address");
+  });
+});

@@ -13,6 +13,8 @@ import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
+import { landAllPlans } from "../document/land-all.ts";
+import { closetSpotsOf } from "../document/links/types.ts";
 import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
 
 /**
@@ -68,6 +70,25 @@ function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
   return second < 0 ? html : html.slice(0, second) + ppKit.spill(html.slice(second), 1);
 }
 
+/** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
+const closetStepCache = new WeakMap<PlotDocument, { closetOffPlan?: string; cablesToLand?: number; landOn?: string }>();
+
+function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): { closetOffPlan?: string; cablesToLand?: number; landOn?: string } {
+  const hit = closetStepCache.get(document);
+  if (hit) return hit;
+  const closets = document.closets ?? [];
+  // A job with a home run drawn measures from it; only a job with neither is asked for the tag.
+  const drawn = sheets.some((sheet) => (sheet.pathways ?? []).length > 0);
+  const off = drawn || document.devices.length === 0 ? undefined : closets.find((closet) => closetSpotsOf(closet).length === 0);
+  const plans = off ? [] : landAllPlans(document);
+  const made = {
+    ...(off ? { closetOffPlan: off.name } : {}),
+    ...(plans.length > 0 ? { cablesToLand: plans.reduce((sum, plan) => sum + plan.count, 0), ...(plans.length === 1 ? { landOn: plans[0]!.switchName } : {}) } : {}),
+  };
+  closetStepCache.set(document, made);
+  return made;
+}
+
 /**
  * The job's one next step, on top of the rail while nothing is picked. It
  * presses the control that does the step; on another Sheet it names the Sheet.
@@ -78,7 +99,7 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
   const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
   const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
-  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}) });
+  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";

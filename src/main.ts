@@ -208,7 +208,9 @@ import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
 import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./document/cloud-delta.ts";
 import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
-import { cloudNewDevicesNow, newCloudsOf, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { landAllPlans } from "./document/land-all.ts";
+import { modelProblems } from "./document/links/document.ts";
+import { cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -6922,6 +6924,15 @@ function provideSlots(): void {
     const many = actions.length > 1;
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
+    render();
+  });
+  landAllNow.provide((closetId) => {
+    const doc = state.document;
+    const plan = doc ? landAllPlans(doc).find((item) => item.closet.id === closetId) : undefined;
+    if (!doc || !plan) return;
+    const what = `${plan.count} cable${plan.count === 1 ? "" : "s"}`;
+    if (!runSheetEdit([plan.action as PlotAction], `Land ${what} on ${plan.switchName}`, `${what} landed on ${plan.switchName}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, links: modelProblems(state.document), landOffers: landOffersOf(state.document), sets: setWarnings(state.document) };
     render();
   });
   cloudNewDevicesNow.provide((revision) => {

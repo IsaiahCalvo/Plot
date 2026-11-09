@@ -2,13 +2,14 @@ import type { Sheet } from "./sheet.ts";
 
 /**
  * The one next step of a new job, in the order a set gets made: floor plan,
- * scale, Devices, the main closet, the site address, Issue. A first-job walk (2026-11-09) found
+ * scale, Devices, the main closet, its tag on the plan, the cables landed, the
+ * site address, Issue. A first-job walk (2026-11-09) found
  * nothing on screen said what came next until the Issue box listed what was
  * missing. Plan-and-design tools that sell a straight line from plan to
  * hand-over (System Surveyor, CCTV Design Tool) name the step the same way.
  */
 
-export type NextStepKind = "plan" | "scale" | "devices" | "closet" | "panel" | "address" | "issue";
+export type NextStepKind = "plan" | "scale" | "devices" | "closet" | "spot" | "land" | "panel" | "address" | "issue";
 
 export type NextStep = {
   readonly kind: NextStepKind;
@@ -27,6 +28,11 @@ export type NextStepHost = {
   /** Doors with no port because their access panel is full, and that panel's tag. Left out or 0, the step is skipped. */
   readonly doorsWithNoPort?: number;
   readonly fullPanel?: string;
+  /** A closet shown on no plan, on a job with no home run drawn: cables have nothing to measure to. Left out, the step is skipped. */
+  readonly closetOffPlan?: string;
+  /** Data cables with no far end that Land all can land, and the switch they go on. Left out or 0, the step is skipped. */
+  readonly cablesToLand?: number;
+  readonly landOn?: string;
   /** False when no Sheet has a site or an address typed. Left out, the step is skipped. */
   readonly hasAddress?: boolean;
 };
@@ -48,6 +54,15 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (host.closetCount === 0) {
     return { kind: "closet", label: "Add the main closet", why: "Cables run to it, and Plot draws the riser from it." };
   }
+  // A third new-job walk (2026-11-09): from the closet the card went to Issue, and the Issue box then listed
+  // cables with no length (the closet was on no plan) and six cables with no far end.
+  if (host.closetOffPlan) {
+    return { kind: "spot", label: `Show ${host.closetOffPlan} on the plan`, why: "Click its room. Cable lengths measure to it." };
+  }
+  if ((host.cablesToLand ?? 0) > 0) {
+    const n = host.cablesToLand!;
+    return { kind: "land", label: `Land ${n} ${n === 1 ? "cable" : "cables"}${host.landOn ? ` on ${host.landOn}` : ""}`, why: "Each takes a switch port on the Patching Schedule." };
+  }
   // Doors added later (a new floor in week two, 2026-11-09) landed on a full panel, and only the Issue box said so.
   if ((host.doorsWithNoPort ?? 0) > 0) {
     const n = host.doorsWithNoPort!;
@@ -67,6 +82,8 @@ export const NEXT_STEP_TARGET: Readonly<Record<NextStepKind, string>> = {
   scale: "[data-calibrate-start]",
   devices: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   closet: '[data-left-panel="closets"][aria-pressed="false"], [data-cl-add]',
+  spot: '[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot]',
+  land: '[data-left-panel="closets"][aria-pressed="false"], [data-link-land-all]',
   panel: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   // Pressed through the title block's own field (page-rail.ts `data-next-title-field`).
   address: "",
