@@ -126,7 +126,7 @@ async function lift(page, box, dy) {
   await page.keyboard.press("Escape");
   await wait(page, 300);
   const p0 = await page.evaluate(() => globalThis.__plotPaints.full);
-  await page.locator("button", { hasText: "37 cable types" }).click();
+  await page.locator("button", { hasText: /\d+ cable types/ }).click();
   await wait(page, 700);
   check("37 cable types: no full paint", (await page.evaluate(() => globalThis.__plotPaints.full)) === p0);
   check("37 cable types: Cable Types unfolded", await page.evaluate(() => document.querySelector('[data-ty-fold="cables"]')?.open === true));
