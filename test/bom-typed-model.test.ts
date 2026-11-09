@@ -52,3 +52,22 @@ describe("Bill of Materials typed Model, the rows it never takes (Camden, Somers
     expect(rows(doc, "Parts").map((cells) => cells[4])).toEqual(before);
   });
 });
+
+describe("Bill of Materials typed Model on paging and readers (Nov 9 audit: Kent Place, Cape May PD)", () => {
+  it("buys a speaker's and an amplifier's typed model, even one that shares the maker prefix (NQ-GA40P3 vs NQ-A4060-G2)", () => {
+    let doc = act(newProjectDocument({ name: "Paging" }), drop("block-spk", 3), drop("block-spk", 5), drop("block-amp", 7));
+    doc = model(doc, 0, "CSD2X2VRU");
+    doc = model(doc, 2, "NQ-GA40P3");
+    const parts = rows(doc, "Devices").map((cells) => cells[4]);
+    expect(parts).toContain("CSD2X2VRU");
+    expect(parts).toContain("NQ-GA40P3");
+  });
+
+  it("buys a door's typed reader model (AD64), but never an intercom model typed on a door", () => {
+    const base = act(newProjectDocument({ name: "Doors" }), drop("block-cr", 3), drop("block-cr", 5));
+    const reader = model(base, 0, "AD64");
+    expect(rows(reader, "Parts").map((cells) => cells[4])).toContain("AD64");
+    const intercom = model(base, 0, "TD53");
+    expect(rows(intercom, "Parts").map((cells) => cells[4])).not.toContain("TD53");
+  });
+});
