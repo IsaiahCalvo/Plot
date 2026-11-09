@@ -8,7 +8,7 @@ import type { Sheet } from "./sheet.ts";
  * hand-over (System Surveyor, CCTV Design Tool) name the step the same way.
  */
 
-export type NextStepKind = "plan" | "scale" | "devices" | "closet" | "address" | "issue";
+export type NextStepKind = "plan" | "scale" | "devices" | "closet" | "panel" | "address" | "issue";
 
 export type NextStep = {
   readonly kind: NextStepKind;
@@ -24,6 +24,9 @@ export type NextStepHost = {
   readonly sheets: readonly Sheet[];
   readonly deviceCount: number;
   readonly closetCount: number;
+  /** Doors with no port because their access panel is full, and that panel's tag. Left out or 0, the step is skipped. */
+  readonly doorsWithNoPort?: number;
+  readonly fullPanel?: string;
   /** False when no Sheet has a site or an address typed. Left out, the step is skipped. */
   readonly hasAddress?: boolean;
 };
@@ -45,6 +48,11 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (host.closetCount === 0) {
     return { kind: "closet", label: "Add the main closet", why: "Cables run to it, and Plot draws the riser from it." };
   }
+  // Doors added later (a new floor in week two, 2026-11-09) landed on a full panel, and only the Issue box said so.
+  if ((host.doorsWithNoPort ?? 0) > 0) {
+    const n = host.doorsWithNoPort!;
+    return { kind: "panel", label: `Add a panel for ${n} ${n === 1 ? "door" : "doors"}`, why: `${host.fullPanel ? `${host.fullPanel} is full` : "The panel is full"}. Drop an Access panel from the Stencil, or use a bigger controller.` };
+  }
   // A second new-job walk (2026-11-09) went from the closet straight to Issue: the cover and
   // every title block printed with no site address, where SE-011's cover leads with it.
   if (host.hasAddress === false) {
@@ -59,6 +67,7 @@ export const NEXT_STEP_TARGET: Readonly<Record<NextStepKind, string>> = {
   scale: "[data-calibrate-start]",
   devices: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   closet: '[data-left-panel="closets"][aria-pressed="false"], [data-cl-add]',
+  panel: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   // Pressed through the title block's own field (page-rail.ts `data-next-title-field`).
   address: "",
   issue: "#print-set",

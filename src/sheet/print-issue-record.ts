@@ -52,7 +52,7 @@ const FIELDS: readonly { key: keyof Omit<RecordFields, "record">; attr: string; 
 function pastCloudsHtml(list: readonly PastClouds[] | undefined, next: string): string {
   if (!list?.length) return "";
   // Laid out as the Sheets group above it: the words, then Show me (the first Sheet named).
-  return `<div class="print-warn" role="alert" data-print-past-clouds="${esc(JSON.stringify(list))}"><p class="p-group">Revision clouds</p><ul><li><span data-print-past-clouds-words>${esc(pastCloudsText(list, next))}</span> <button type="button" class="p-link" data-print-sheet="${esc(list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-set ${next.trim() ? "" : "hidden"}>${esc(pastCloudsFixWords(list, next))}</button></li></ul></div>`;
+  return `<div class="print-warn" role="alert" data-print-past-clouds="${esc(JSON.stringify(list))}"><p class="p-group">Revision clouds</p><ul><li><span data-print-past-clouds-words>${esc(pastCloudsText(list, next))}</span> <button type="button" class="p-link" data-print-sheet="${esc(list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-set ${next.trim() ? "" : "hidden"}>${esc(pastCloudsFixWords(list, next))}</button> <button type="button" class="p-link" data-print-clouds-off>Take ${list.reduce((sum, item) => sum + item.count, 0) === 1 ? "it" : "them"} off</button></li></ul></div>`;
 }
 
 /** The Description Plot fills in for a later revision; it follows the number he types until he types his own. */

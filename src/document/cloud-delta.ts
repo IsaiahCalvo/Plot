@@ -117,6 +117,29 @@ export function pastCloudActions(host: PlotLike & { readonly issues?: readonly {
   );
 }
 
+/**
+ * The other way out: the old clouds come off, as most firms clear the last issue's clouds when
+ * the next goes out. A drawn cloud is deleted; a Shape with a cloud border keeps its Shape and
+ * takes a plain border. Steps for one undo, Sheet by Sheet.
+ */
+export function pastCloudRemovals(host: PlotLike & { readonly issues?: readonly { readonly number: string }[] }): (
+  | { type: "selectItems"; sheetId: string; items: { kind: "shape"; id: string }[] }
+  | { type: "deleteSelection" }
+  | { type: "setShapeStroke"; sheetId: string; shapeId: string; border: "line" }
+)[] {
+  const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)).filter(Boolean));
+  if (issued.size === 0) return [];
+  return setSheets(host).flatMap((sheet) => {
+    const old = sheet.shapes.filter((shape) => drawsCloud(shape) && issued.has(cleanRevision(shape.revision)));
+    const drawn = old.filter((shape) => shape.geom.kind === "cloud");
+    const bordered = old.filter((shape) => shape.geom.kind !== "cloud");
+    return [
+      ...bordered.map((shape) => ({ type: "setShapeStroke" as const, sheetId: sheet.id, shapeId: shape.id, border: "line" as const })),
+      ...(drawn.length ? [{ type: "selectItems" as const, sheetId: sheet.id, items: drawn.map((shape) => ({ kind: "shape" as const, id: shape.id })) }, { type: "deleteSelection" as const }] : []),
+    ];
+  });
+}
+
 /** The button beside the words: "Set it to revision 1" or "Set them to revision 1". */
 export function pastCloudsFixWords(list: readonly PastClouds[], next: string): string {
   const one = list.reduce((sum, item) => sum + item.count, 0) === 1;
