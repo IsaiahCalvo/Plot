@@ -31,7 +31,7 @@ function firstVisit(): boolean {
  * ones and keeps each old copy beside it (demo-api.ts). 11x17: the samples
  * print on 11x17 at Schneider's sizes (2026-10-04).
  */
-const SEED_EDITION = { id: "door-tags-2026-11-03", keepOldAs: "before door tags" } as const;
+const SEED_EDITION = { id: "coverage-2026-11-09", keepOldAs: "before coverage toggles" } as const;
 
 async function loadSamples(): Promise<Record<string, unknown>> {
   if (!firstVisit() && storedSeedEdition(PREFIX) === SEED_EDITION.id) return {};

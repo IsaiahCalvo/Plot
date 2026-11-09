@@ -505,7 +505,7 @@ export function defaultStencil(): Stencil {
         id: "doors",
         name: "Doors",
         ip: false,
-        seriesIds: ["series-d", "series-dc", "series-cr"],
+        seriesIds: ["series-d", "series-dc", "series-cr", "series-gw"],
       }),
       defaultCategory({ id: "motions", name: "Motions", ip: false, seriesIds: ["series-md"] }),
       defaultCategory({ id: "buttons", name: "Buttons", ip: false, seriesIds: ["series-pb"] }),
@@ -543,6 +543,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-pb", "PB"),
       defaultSeries("series-acp", "ACP"),
       defaultSeries("series-ic", "IC"),
+      defaultSeries("series-gw", "GW"),
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
       defaultSeries("series-do", "DO"),
@@ -596,6 +597,9 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-pb", name: "PB", categoryId: "buttons", seriesId: "series-pb", figure: "button" }),
       defaultBlock({ id: "block-acp", name: "ACP", categoryId: "acp", seriesId: "series-acp", figure: "acp" }),
       defaultBlock({ id: "block-ic", name: "IC", categoryId: "intercoms", seriesId: "series-ic", figure: "intercom" }),
+      // A wireless lock gateway (Schlage PIM400-485 by default, M4) in the ceiling near its locks: the plan
+      // draws its reach circle from the data sheet when the Sheet shows Gateway reach (radio-range.ts).
+      defaultBlock({ id: "block-gw", name: "GW", categoryId: "doors", seriesId: "series-gw", figure: "equipment" }),
       defaultBlock({
         id: "block-sw",
         name: "Switch",
@@ -1293,6 +1297,7 @@ function withParsedFields(value: unknown): { fields?: DeviceFields } {
 const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-do": "lib-net-j1",
   "block-sol": "lib-misc-m11",
+  "block-gw": "lib-misc-m4",
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8",
 };

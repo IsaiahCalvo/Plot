@@ -11,6 +11,8 @@ import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
 import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
+import { isLayerHidden, LAYER_COVERAGE, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { deviceCoverage } from "../document/range-resolve.ts";
 
 /**
  * The right panel's "Made by Plot" card (ux-architecture, slice 2): on every
@@ -102,6 +104,34 @@ export function inSetHtml(sheet: Sheet): string {
 }
 
 /**
+ * Coverage on a plan (Isaiah, 2026-11-09: "Can we toggle that on and off?"):
+ * one box for the cameras' view cones and one for the wireless gateways'
+ * reach circles, each the Sheet's own Layer, as CCTV Design Tool's Layers
+ * button hides "Camera FOV" and AutoCAD turns a Layer off. Off, it neither
+ * shows nor prints, the same as hiding the Layer in the Layers pane.
+ */
+export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
+  if (sheet.kind !== "plan") return "";
+  const cameraBlocks = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+  let cameras = 0;
+  let gear = 0;
+  for (const device of document.devices) {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
+    if (cameraBlocks.has(device.blockId)) cameras += 1;
+    else if (deviceCoverage(document, device)) gear += 1;
+  }
+  if (cameras === 0 && gear === 0) return "";
+  const off = canEdit() ? "" : "disabled";
+  const box = (layerId: string, words: string, count: number, tip: string): string =>
+    `<label class="p-check pc-check" title="${esc(tip)}"><input type="checkbox" data-pc-layer-show="${layerId}" data-pc-sheet="${esc(sheet.id)}" ${isLayerHidden(sheet.layerStates, layerId) ? "" : "checked"} ${off} /><span>${esc(words)} (${count})</span></label>`;
+  const boxes = [
+    cameras > 0 ? box(LAYER_VIEW_CONES, "Camera views", cameras, "Each camera's view cone, from its lens. It prints while it shows.") : "",
+    gear > 0 ? box(LAYER_COVERAGE, "Gateway reach", gear, "Each wireless gateway's reach circle, from the product's data sheet. It prints while it shows.") : "",
+  ].join("");
+  return ppKit.row("Show", `<div class="pc-checks" role="group" aria-label="Coverage this plan shows">${boxes}</div>`);
+}
+
+/**
  * A layout he draws himself, tied to a closet (hand-gear-feed.ts): "This is
  * the wall for: MDF". Tied, its enclosures list under that closet on G01 and
  * its gear shows in that closet's box on the riser.
@@ -131,7 +161,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${coverageShowHtml(document, sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -148,7 +178,7 @@ export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: 
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
-  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}`;
+  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${coverageShowHtml(document, sheet)}`;
   const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
   return {
     heading: page.heading,
@@ -228,6 +258,11 @@ export function installPageCard(): void {
       const closetId = field.value || null;
       const name = closetId ? field.selectedOptions[0]?.textContent ?? "" : "";
       panelAction.peek()?.({ type: "setHandCloset", sheetId: field.dataset.pcHandCloset, closetId }, closetId ? `G01 and the riser list this gear under ${name}` : "This layout is not tied to a closet now");
+    } else if (field instanceof HTMLInputElement && field.dataset.pcLayerShow && field.dataset.pcSheet) {
+      const layerId = field.dataset.pcLayerShow;
+      const cones = layerId === LAYER_VIEW_CONES;
+      const words = cones ? "Camera views" : "Gateway reach";
+      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${field.checked ? "They print" : "They do not print"}.`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");

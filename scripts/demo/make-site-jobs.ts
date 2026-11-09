@@ -77,6 +77,29 @@ const APS_1: Drop[] = [
 // a reader cable (about 270 ft on a 250 ft cable, bughunt 35), so a drafter hangs a panel in the wing's closet.
 const OTHER_1: Drop[] = [["block-acp", 236, 3], ["block-sw", 229, 3], ["block-sw", 126, 52], ["block-ic", 211, -2.5], ["block-acp", 124, 56]];
 
+// Wireless classroom locks (Isaiah, 2026-11-09: "see the radius" of the gateways): Schlage LE ENGAGE
+// locks on the wing's first eight classroom doors (make-school-plan.mjs), each within the 30 ft of a
+// Schlage GWE in the corridor ceiling (data sheet 110842), four locks a gateway (up to 5 allowed).
+const GATEWAYS_1: Drop[] = [["block-gw", 30, 35], ["block-gw", 97, 35]];
+const WIRELESS_LOCKS_1: Drop[] = [
+  ...[25, 55, 85, 115].map((x): Drop => ["block-cr", x - 1.5, 30.5]),
+  ...[22, 52, 82, 112].map((x): Drop => ["block-cr", x + 1.5, 43.5]),
+];
+
+/** The gateways and wireless locks, on the sample's own GWE (M10) and LE lock (C3) Typicals. Returns their ids. */
+function wirelessLocks(document: PlotDocument): { doc: PlotDocument; ids: string[] } {
+  let doc = document;
+  for (const libId of ["lib-misc-m10", "lib-door-c3"]) {
+    const typical = library.typicals.find((t) => t.id === libId)!;
+    doc = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id: `sample-${libId.replace(/^lib-/, "")}` });
+  }
+  doc = act(doc, { type: "setBlockDefaultTypical", blockId: "block-gw", typicalId: "sample-misc-m10" });
+  const gateways = dropAll(doc, "B1", 1, GATEWAYS_1);
+  const locks = dropAll(gateways.doc, "B1", 1, WIRELESS_LOCKS_1);
+  doc = act(locks.doc, { type: "setDeviceTypical", deviceIds: locks.ids, value: { kind: "ref", typicalId: "sample-door-c3" } } as PlotAction);
+  return { doc, ids: [...gateways.ids, ...locks.ids] };
+}
+
 const DOORS_2: Drop[] = [["block-cr", 2.5, 44], ["block-dc", 1.4, 39], ["block-cr", 120.5, 40.3], ["block-dc", 123.5, 43.6]];
 const CAMERAS_2: Drop[] = [["block-c", 10, 37], ["block-vk-cd53", 45, 37], ["block-c", 80, 37], ["block-vk-cd53", 115, 37], ["block-vk-cd53", 145, 37], ["block-vk-cb53", -2, 76]];
 const APS_2: Drop[] = [...[15, 45, 75, 105, 135].map((x): Drop => ["block-wap", x, 24]), ...[15, 45, 75, 105].map((x): Drop => ["block-wap", x, 50])];
@@ -145,6 +168,22 @@ function landOnSwitches(document: PlotDocument): PlotDocument {
   return doc;
 }
 
+/**
+ * What the plan shows (Isaiah, 2026-11-09): the first camera turns View cones on, and sixteen cones
+ * buried the sample's plan, so it opens with Camera views off and Gateway reach on. Both are a box
+ * under the Sheet's card (Show), and each prints only while it shows.
+ */
+function coverageShown(document: PlotDocument): PlotDocument {
+  const plans = document.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.kind === "plan");
+  return act(
+    document,
+    ...plans.map((sheet) => sheet.id).flatMap((sheetId) => [
+      { type: "setSheetLayerHidden", sheetId, layerId: "layer-view-cones", hidden: true } as PlotAction,
+      { type: "setSheetLayerHidden", sheetId, layerId: "layer-coverage", hidden: false } as PlotAction,
+    ]),
+  );
+}
+
 /** Every Sheet says what systems it shows, so Issue has no blank Systems Description to report. */
 function systemsEverywhere(document: PlotDocument): PlotDocument {
   let doc = document;
@@ -193,7 +232,9 @@ function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wi
   for (const id of [dropped.ids[0]!, dropped.ids[1]!]) {
     doc = act(doc, { type: "editScheduleField", deviceId: id, field: "door", value: "Main Entry" });
   }
-  return { doc, wing, switches, panels };
+  const wireless = wirelessLocks(doc);
+  doc = wireless.doc;
+  return { doc, wing: [...wing, ...wireless.ids], switches, panels };
 }
 
 /**
@@ -223,7 +264,7 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   doc = landOnSwitches(addSitePlan(doc, aerial));
   doc = schedulesIn(doc);
   doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
-  return act(renumbered(systemsEverywhere(doc)), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  return act(renumbered(systemsEverywhere(coverageShown(doc))), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
@@ -236,7 +277,7 @@ export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
   const switches = { ...ground.switches, "closet-idf2": upstairs.ids.at(-2)! };
   doc = landOnSwitches(wingToIdf(closets(doc, 2, switches, ground.panels), ground.wing));
   doc = schedulesIn(homeRuns(doc));
-  return act(renumbered(systemsEverywhere(doc)), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  return act(renumbered(systemsEverywhere(coverageShown(doc))), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 const isMain = process.argv[1]?.endsWith("make-site-jobs.ts");
