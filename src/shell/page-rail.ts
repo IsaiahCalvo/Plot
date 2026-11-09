@@ -12,6 +12,7 @@ import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underla
 import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { panelJob } from "../document/panel-layout/index.ts";
 import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
 
 /**
@@ -74,7 +75,10 @@ function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
 function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const sheets = allSheets(document);
   const hasAddress = sheets.some((item) => Boolean(item.titleBlock.address?.trim() || item.titleBlock.site?.trim()));
-  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress });
+  // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
+  const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
+  const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
+  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}) });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";

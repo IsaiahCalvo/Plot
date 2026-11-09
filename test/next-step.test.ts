@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextStep } from "../src/document/next-step.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, NOTES_PAGE_TEXT_SIZE_PT } from "../src/document/text-size.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 
 function plan(id: string, underlay: boolean, scale: string | null): Sheet {
@@ -30,5 +31,21 @@ describe("the next step of a new job", () => {
 
   it("says nothing on a job with no floor plan Sheet", () => {
     expect(nextStep({ sheets: [], deviceCount: 0, closetCount: 0 })).toBeNull();
+  });
+
+  it("asks for a panel when doors have no port, before the address and Issue", () => {
+    const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
+    const step = nextStep({ sheets, deviceCount: 9, closetCount: 1, hasAddress: false, doorsWithNoPort: 2, fullPanel: "ACP-1-01" });
+    expect(step).toMatchObject({ kind: "panel", label: "Add a panel for 2 doors" });
+    expect(step?.why).toContain("ACP-1-01 is full");
+    expect(nextStep({ sheets, deviceCount: 9, closetCount: 1, doorsWithNoPort: 1 })?.label).toBe("Add a panel for 1 door");
+    expect(nextStep({ sheets, deviceCount: 9, closetCount: 1, doorsWithNoPort: 0 })?.kind).toBe("issue");
+  });
+
+  it("starts text on a blank Sheet at a notes-page size, and beside a plan at the plan note", () => {
+    expect(firstTextSizePt({ id: "E1", viewport: { underlay: null } } as never)).toBe(NOTES_PAGE_TEXT_SIZE_PT);
+    expect(firstTextSizePt({ id: "B2", viewport: { underlay: null } } as never)).toBe(DEFAULT_TEXT_SIZE_PT);
+    expect(firstTextSizePt({ id: "E1", viewport: { underlay: {} } } as never)).toBe(DEFAULT_TEXT_SIZE_PT);
+    expect(firstTextSizePt(null)).toBe(DEFAULT_TEXT_SIZE_PT);
   });
 });

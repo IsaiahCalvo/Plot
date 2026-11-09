@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
-import { cloudsFromPastIssues, pastCloudActions, pastCloudsFixWords } from "../src/document/cloud-delta.ts";
+import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals, pastCloudsFixWords } from "../src/document/cloud-delta.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { recordHtml } from "../src/sheet/print-issue-record.ts";
 
@@ -37,5 +37,14 @@ describe("clouds that say a past issue, fixed from the Issue dialog", () => {
     const html = recordHtml({ record: true, revNumber: "1", revDate: "", revDescription: "Revision 1", revBasis: "", revBy: "" }, "", many);
     expect(html).toContain("data-print-clouds-set");
     expect(html).toContain("Set them to revision 1");
+  });
+
+  it("takes the old clouds off instead, in steps that leave none", () => {
+    const { document } = clouded(2);
+    const steps = pastCloudRemovals(document as never);
+    expect(steps.map((step) => step.type)).toEqual(["selectItems", "deleteSelection"]);
+    const after = steps.reduce((doc, action) => applyAction({ document: doc, action: action as never }), document);
+    expect(cloudsFromPastIssues(after as never)).toEqual([]);
+    expect(allSheets(after).flatMap((sheet) => sheet.shapes.filter((shape) => shape.geom.kind === "cloud"))).toEqual([]);
   });
 });

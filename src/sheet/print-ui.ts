@@ -26,6 +26,8 @@ export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow")
 /** Puts Sheets that sit on no recorded revision into one, from the Issue box. */
 /** Set every cloud that says a past issue to the revision being recorded, without leaving the dialog. */
 export const setPastCloudsNow = createSlot<(revision: string) => void>("setPastCloudsNow");
+/** Take every cloud that says a past issue off its Sheet, without leaving the dialog. */
+export const removePastCloudsNow = createSlot<() => void>("removePastCloudsNow");
 export const putInRevisionNow = createSlot<(revision: string, numbers: readonly string[]) => void>("putInRevisionNow");
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -552,6 +554,10 @@ export function bindPrintDialog(input: {
     const fields = readFields(dialog);
     input.onChange(fields);
     setPastCloudsNow.peek()?.(dialog.querySelector<HTMLInputElement>("[data-print-rev-number]")?.value ?? "");
+  });
+  dialog.querySelector<HTMLElement>("[data-print-clouds-off]")?.addEventListener("click", () => {
+    input.onChange(readFields(dialog));
+    removePastCloudsNow.peek()?.();
   });
   dialog.querySelector<HTMLElement>("[data-print-renumber-typicals]")?.addEventListener("click", () => {
     input.onChange(readFields(dialog));

@@ -18,6 +18,18 @@ import { SHAPE_TEXT_PT, shapeTextHeightIn } from "./print-text.ts";
 /** The Text and Callout tools' size, canvas points: 6.29 pt on 11x17. */
 export const DEFAULT_TEXT_SIZE_PT = Math.round(canvasPt(TYPE.planNote) * 1000) / 1000;
 
+/** A blank Sheet's notes read at arm's length like a notes page, not squeezed beside a plan: 9.96 pt on 11x17. */
+export const NOTES_PAGE_TEXT_SIZE_PT = Math.round(canvasPt(9.96) * 1000) / 1000;
+
+/**
+ * The size the Text and Callout tools start at on this Sheet, until he picks one: the plan note
+ * beside a floor plan, the notes-page size on a blank Sheet he fills with words (week-two walk, 2026-11-09).
+ */
+export function firstTextSizePt(sheet: Pick<Sheet, "id" | "viewport"> | null | undefined): number {
+  // Section B holds the floor plans: one waiting for its plan still takes plan notes.
+  return sheet && !sheet.viewport.underlay && !sheet.id.startsWith("B") ? NOTES_PAGE_TEXT_SIZE_PT : DEFAULT_TEXT_SIZE_PT;
+}
+
 /** The sizes the Size list offers, in 11x17 points. */
 export const TEXT_SIZES_PT11: readonly number[] = [4.5, 5.04, 6.29, 8, 9.96, 12, 18, 24];
 

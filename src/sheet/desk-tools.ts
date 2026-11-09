@@ -134,7 +134,7 @@ import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
-import { DEFAULT_TEXT_SIZE_PT } from "../document/text-size.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "../document/text-size.ts";
 import { paintForTool } from "../document/tool-settings.ts";
 import { toolSettings } from "./tool-settings-client.ts";
 import { textTypeStart } from "./text-type-start.ts";
@@ -328,7 +328,7 @@ export function bindUnderlay(input: {
   const commitDraw = (commit: DrawCommit | "pending" | "close-polygon" | null): void => {
     if (commit && commit !== "pending" && commit !== "close-polygon") {
       if ((commit.type === "drawText" || commit.type === "drawCallout") && !commit.text) {
-        askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
+        askShapeTextIn(commit, input.sheet, (text) => input.onDraw?.({ ...commit, text }));
         return;
       }
       input.onDraw?.(commit);
@@ -348,7 +348,7 @@ export function bindUnderlay(input: {
   // One click, then type (critique 4, finding 10): text-type-start.ts opens the editor.
   textTypeStart.open = (commit, first) => {
     if (commit.type !== "drawText" && commit.type !== "drawCallout") return;
-    askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
+    askShapeTextIn(commit, input.sheet, (text) => input.onDraw?.({ ...commit, text }));
     const field = document.querySelector<HTMLTextAreaElement>("[data-text-editor] textarea");
     if (field) {
       field.value = first;
@@ -1100,7 +1100,7 @@ export function bindDrawGestures(input: {
     spendSnapOverride();
     if (commit && commit.type === "drawText" && !commit.text) {
       // A Text box drawn by drag still has to be told what it says.
-      askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
+      askShapeTextIn(commit, input.sheet, (text) => input.onDraw?.({ ...commit, text }));
     } else if (commit) {
       input.onDraw?.(commit);
     }
@@ -1233,7 +1233,7 @@ export function bindDrawGestures(input: {
  * click-per-point one in `bindUnderlay` and the drag-out one in
  * `bindDrawGestures`. Nothing is placed until he leaves the editor with text.
  */
-function askShapeTextIn(commit: DrawCommit, onDone: (text: string) => void): void {
+function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string) => void): void {
   if (commit.type !== "drawText" && commit.type !== "drawCallout") {
     return;
   }
@@ -1243,7 +1243,7 @@ function askShapeTextIn(commit: DrawCommit, onDone: (text: string) => void): voi
     widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
     heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
     // Typed at the size the box will print at (text-size.ts, UI audit 21).
-    sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? DEFAULT_TEXT_SIZE_PT,
+    sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? firstTextSizePt(sheet),
     regular: true,
   };
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
