@@ -93,6 +93,20 @@ try {
   console.log(`     resized corner: worst ${t.worst.toFixed(1)} px off, biggest hop ${t.biggestHop.toFixed(1)} px`);
   check(t.worst <= 6.5, "a resized corner stays within the 6 px edge snap of the pointer");
 
+  // Esc in the middle of a handle drag: the Shape goes back and stays picked.
+  const br2 = await rect(`.handle[data-handle="br"][data-handle-shape="${ids[0]}"]`);
+  const before = await rect(R);
+  await page.mouse.move(br2.cx, br2.cy);
+  await page.mouse.down();
+  await page.mouse.move(br2.cx + 25, br2.cy + 18, { steps: 5 });
+  await raf();
+  const grown = await rect(R);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const back = await rect(R);
+  check(grown.w > before.w + 5 && Math.abs(back.w - before.w) < 0.5 && !!(await rect(`.handle-layer[data-shape-id="${ids[0]}"]`)), "Esc in a corner drag puts the Shape back and keeps it picked");
+
   const dev = await page.evaluate(() => document.querySelector(".device-mark[data-device-id]")?.dataset.deviceId);
   const D = `.device-mark[data-device-id="${dev}"] .figure-svg`;
   const d = await rect(D);

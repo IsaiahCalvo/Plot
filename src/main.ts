@@ -66,6 +66,7 @@ import {
 } from "./shell/contracts.ts";
 import {
   applyAction,
+  previewAction,
   PatchingClashError,
   ScheduleClashError,
   selectedDeviceIds,
@@ -131,7 +132,8 @@ import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDi
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
-import { repaintPathways } from "./sheet/pathway-layer.ts";
+import { editPathwayOn } from "./document/pathway-actions.ts";
+import { holdOverRuns, repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
@@ -460,11 +462,27 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
     gestureStart = null;
   }
   try {
-    state.document = applyTracked({ document: base, action: { type: "editVerb", sheetId, edit: { ...edit, items } }, policy });
+    const action: PlotAction = { type: "editVerb", sheetId, edit: { ...edit, items } };
+    // A frame paints from the edit alone; the release works the schedules and drawn pages out, once.
+    if (policy === "skip") {
+      if (blocksEdits()) return;
+      if (fieldSession) closeFieldSession();
+      state.document = previewAction({ document: base, action });
+    } else {
+      state.document = applyTracked({ document: base, action, policy });
+    }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change the pick", "error");
   }
-  render();
+  // A frame's paint reads the too-long runs from the job as it stood at the press, not the whole
+  // Cable Schedule again (a third of each frame on a real job); the release reads them fresh.
+  const heldSheet = policy === "skip" ? findSheet(base, sheetId) : undefined;
+  holdOverRuns(heldSheet ? { document: base, sheet: heldSheet } : null);
+  try {
+    render();
+  } finally {
+    holdOverRuns(null);
+  }
   if (policy !== "skip") {
     saveSoon("Saved");
   }
@@ -561,17 +579,77 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     window.addEventListener("pointerup", close, { once: true });
   }
 }
-/** Bring an open schedule grid up to date on the next frame: a drag writes many frames. */
-let scheduleGridFrame = 0;
-function scheduleGridSoon(): void {
-  if (scheduleGridFrame) return;
-  scheduleGridFrame = window.requestAnimationFrame(() => {
-    scheduleGridFrame = 0;
-    if (state.document) refreshScheduleGrid(state.document);
-  });
+
+/**
+ * A drag that turns or sizes one Device: each frame paints from a light copy of the job (the edit
+ * alone, no schedules or drawn pages worked out again) and the release writes the one real step
+ * from the job as it stood at the press. A written frame cost over 30 ms on a real job, because
+ * every schedule follows a Device (drag audit, 2026-11-09).
+ */
+let lightDrag: { key: string; base: PlotDocument; action: PlotAction; label: string } | null = null;
+
+function dragPreview(key: string, action: PlotAction, label: string): void {
+  if (!state.document || blocksEdits()) return;
+  if (lightDrag?.key !== key) {
+    settleLightDrag();
+    if (!state.document) return;
+    closeFieldSession();
+    lightDrag = { key, base: state.document, action, label };
+    window.addEventListener("pointerup", settleLightDrag, { once: true });
+  }
+  lightDrag.action = action;
+  state.document = previewAction({ document: lightDrag.base, action });
+}
+
+/** The release: one undo step, or none when the Device is back as it was (Esc in a turn). */
+function settleLightDrag(): void {
+  const live = lightDrag;
+  lightDrag = null;
+  window.removeEventListener("pointerup", settleLightDrag);
+  if (!live || !state.document) return;
+  const id = "deviceId" in live.action ? live.action.deviceId : null;
+  const of = (from: PlotDocument): string => JSON.stringify(from.devices.find((device) => device.id === id) ?? null);
+  const moved = id === null || of(state.document) !== of(live.base);
+  state.document = live.base;
+  if (moved) {
+    try {
+      state.document = applyTracked({ document: live.base, action: live.action, label: live.label });
+      saveSoon("Saved");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+    }
+  }
+  render();
+}
+
+/** Esc in a handle drag: the job is already back as it was, so the release has nothing to write. */
+function dropLightDrag(): void {
+  lightDrag = null;
+  window.removeEventListener("pointerup", settleLightDrag);
 }
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
+/** The last frame of a route point drag: what the release writes (onEditPathway). */
+let pathwayLive: { action: Extract<PlotAction, { type: "editPathway" }> } | null = null;
+
+/** The release of a route point drag: one undo step, or nothing when the point is back where it was (Esc). */
+function commitPathwayDrag(): void {
+  const live = pathwayLive;
+  pathwayLive = null;
+  if (!live || !state.document) return;
+  const sheet = findSheet(state.document, live.action.sheetId);
+  if (!sheet) return;
+  try {
+    const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
+    if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
+      state.document = applyTracked({ document: state.document, action: live.action, label: "Move pathway point" });
+      saveSoon("Saved pathway");
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
+  }
+  render();
+}
 /** The document as it was when a handle drag started, for `Esc` to put back. */
 let gestureStart: PlotDocument | null = null;
 /**
@@ -2433,6 +2511,7 @@ function bind(): void {
         gestureOwesRender = false;
       },
       onEditCancel: () => {
+        dropLightDrag();
         if (gestureStart) {
           state.document = gestureStart;
           gestureStart = null;
@@ -2490,17 +2569,26 @@ function bind(): void {
       onResizeDevice: (deviceId, widthIn, heightIn, center) => {
         void resizeDevice(deviceId, widthIn, heightIn, center);
       },
+      onCancelDeviceDrag: () => {
+        const live = lightDrag;
+        dropLightDrag();
+        if (live) state.document = live.base;
+        render();
+      },
       onEditPathway: (pathwayId, patch) => {
         const sheet = selectedSheet();
         if (!state.document || !sheet) return;
         try {
-          // Every frame of the drag writes; the release is the one undo step.
-          dragWrite(`drag:pathway:${pathwayId}`, { type: "editPathway", sheetId: sheet.id, pathwayId, patch }, "Move pathway point");
-          saveSoon("Saved pathway");
-          const now = findSheet(state.document, sheet.id);
-          if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
-          // An open schedule's Cable length cells follow the drag too, once a frame.
-          scheduleGridSoon();
+          // A frame of the drag paints the route as the step would leave it and writes nothing;
+          // the release writes the one undo step (commitPathwayDrag). Writing each frame worked
+          // every schedule in the set out again: 33 ms a frame with 46 Devices, a drag at under
+          // 30 frames a second (drag audit, 2026-11-09). A Device drag previews the same way.
+          const action = { type: "editPathway" as const, sheetId: sheet.id, pathwayId, patch };
+          const shown = editPathwayOn(sheet, state.document.devices, action);
+          if (!pathwayLive) window.addEventListener("pointerup", commitPathwayDrag, { once: true });
+          pathwayLive = { action };
+          // Which runs are too long is read from the job as it stands, and settled again on release.
+          repaintPathways({ document: state.document, sheet: shown, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id), overFrom: { document: state.document, sheet } });
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
         }
@@ -2509,8 +2597,7 @@ function bind(): void {
         if (!state.document) return;
         if (what === "beam") {
           try {
-            dragWrite(`drag:radio-turn:${deviceId}`, { type: "setDeviceRange", deviceId, range: { headingDeg } }, "Turn radio");
-            saveSoon("Saved heading");
+            dragPreview(`drag:radio-turn:${deviceId}`, { type: "setDeviceRange", deviceId, range: { headingDeg } }, "Turn radio");
             const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
             if (sheet) repaintRanges({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
           } catch (error) {
@@ -2519,9 +2606,8 @@ function bind(): void {
           return;
         }
         try {
-          // Every frame of the turn writes; the release is the one undo step.
-          dragWrite(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
-          saveSoon("Saved heading");
+          // A frame of the turn paints the cone; the release is the one undo step.
+          dragPreview(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
           const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
           if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
         } catch (error) {
@@ -5710,16 +5796,12 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
     return;
   }
   try {
-    // Every frame of the corner drag writes; the release is the one undo step.
-    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
+    // A frame of the corner drag paints the symbol; the release is the one undo step.
+    dragPreview(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
     // The frame, its grips and the tag ride the symbol as it grows (Survey).
     const sheet = selectedSheet();
     // Only its own tag moves under the drag; the others settle on the release.
     if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved size");
-    }, 280);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't resize that Device", "error");
     render();

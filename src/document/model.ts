@@ -1946,6 +1946,16 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   return syncStep(input.document, held, input.action);
 }
 
+/**
+ * One edit alone, with none of what follows it in the step (no schedules, no pages Plot draws): what
+ * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
+ */
+export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
+  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
+  const mode = holdModeFor(input.action);
+  return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+}
+
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
@@ -2179,7 +2189,7 @@ function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const walled = withWallFieldSheets(after);
   if (walled === after.sections) return after;
   // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
@@ -2196,14 +2206,14 @@ function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   if (input === before) return input;
   const after = riserInStep(before, input);
-  if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.sections === before.sections && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
+  if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && samePagesFor(before, after) && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
   const sections = withRiserSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
 /** The System Diagram follows the Devices, their Typicals and cables, and the closets' switches (system-page/diagram-sheets.ts). */
 function diagramInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
   const sections = withDiagramSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2240,6 +2250,17 @@ function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["s
       return true;
     });
   });
+}
+
+/**
+ * True when no page Plot draws can have changed with the Sheets: they are the
+ * same, or differ only in drawing-only Shapes and Notes. The wall layouts, the
+ * risers, the System Diagram and the detail pages were each worked out again on
+ * every frame a rectangle was dragged or resized: 40 ms a frame with 46
+ * Devices, a drag at 15 to 25 frames a second (drag audit, 2026-11-09).
+ */
+function samePagesFor(before: PlotDocument, after: PlotDocument): boolean {
+  return after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections);
 }
 
 /** Every own field but the skipped ones is the same object. */
@@ -2317,7 +2338,7 @@ function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
 function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.overrides === before.overrides)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.overrides === before.overrides)) return after;
   const sections = withDetailSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2341,7 +2362,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
     after.closets !== before.closets ||
     after.closetFloorRules !== before.closetFloorRules ||
     after.riser !== before.riser ||
-    ((after.closets?.length ?? 0) > 1 && after.sections !== before.sections);
+    ((after.closets?.length ?? 0) > 1 && !samePagesFor(before, after));
   if (after === before || (after.devices === before.devices && !regrouped) || (!hasPatchingSheets(after) && !patchingInSet(after))) return after;
   const synced = withPatchingSheets(after);
   const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));

@@ -948,6 +948,7 @@ export function bindDesk(input: {
   /** Where a tag dragged by this much would land, and its leader there (print-devices.ts tagDropFor). */
   onTagDrop?: TagDropPreview;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number, center?: { xIn: number; yIn: number }) => void;
+  onCancelDeviceDrag?: () => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
@@ -2750,6 +2751,7 @@ export function bindDesk(input: {
     onEditShapeText: input.onEditShapeText,
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
+    onCancelDeviceDrag: input.onCancelDeviceDrag,
     onTurnCamera: input.onTurnCamera,
     onEditPathway: input.onEditPathway,
     onResizeBlock: input.onResizeBlock,
