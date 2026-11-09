@@ -160,7 +160,12 @@ export function screenedGray(hex: string): string {
   return `#${wash}${wash}${wash}`;
 }
 
-export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0, style: SymbolStyle = "edc", look: FigureLook = {}): string {
+/**
+ * `casingIn` above zero draws the symbol's white casing instead of the symbol: every shape in white, its
+ * outline grown that far each side. It hugs the ink, so a room name beside the symbol stays whole (a
+ * square plate the size of the symbol's box wiped "TRAINER" to "TR ER" on Kent Place; look pass 3).
+ */
+export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0, style: SymbolStyle = "edc", look: FigureLook = {}, casingIn = 0): string {
   const scaleIn = Math.min(wIn, hIn) / FIGURE_BOX;
   const s = scaleIn * PT_PER_IN;
   const left = (cxIn - (FIGURE_BOX / 2) * scaleIn) * PT_PER_IN;
@@ -174,6 +179,17 @@ export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, w
     ops.push(`1 0 0 1 ${n(cx)} ${n(cy)} cm`, `${Math.cos(a).toFixed(6)} ${Math.sin(a).toFixed(6)} ${(-Math.sin(a)).toFixed(6)} ${Math.cos(a).toFixed(6)} 0 0 cm`, `1 0 0 1 ${n(-cx)} ${n(-cy)} cm`);
   }
   ops.push(`${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`);
+  if (casingIn > 0) {
+    const grow = (casingIn * 2) / scaleIn;
+    ops.push("1 1 1 rg", "1 1 1 RG", "1 J", "1 j");
+    for (const element of figureElements(figure, style, turnDeg)) {
+      const { fill, stroke, width } = element.paint;
+      if (!fill && !stroke) continue;
+      ops.push(`${n((stroke ? width : 0) + grow)} w`, `${pathOps(element.segments)} ${fill ? "B" : "S"}`);
+    }
+    ops.push("Q");
+    return ops.join("\n");
+  }
   if (look.dashed) ops.push("[1.6 1.2] 0 d");
   // White stays white: a symbol's paper fill is not ink.
   const paint = (hex: string) => (look.screen && !/^#f{3}(f{3})?$/i.test(hex) ? screenedGray(hex) : hex);

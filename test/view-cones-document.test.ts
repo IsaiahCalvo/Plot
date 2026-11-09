@@ -1,3 +1,4 @@
+import { coneClipBox } from "../src/document/view-cone-colors.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -71,7 +72,12 @@ describe("view cones in a job", () => {
     // One fill per cone since the DORI tones, each the plain 0.2 while the bands are off.
     expect(new Set(on.alphas)).toEqual(new Set([0.2]));
     // The cones stop at the Viewport frame: the clip is set before the first one paints (look pass 2, item 5).
+    // And at the plan picture's edge inside it (Calvary Old Bridge, look pass 3).
     const view = viewportBoxInches(sheetOf(document, "B1"));
-    expect(on.clips[0]).toEqual([view.x, view.y, view.w, view.h, 0]);
+    const clip = coneClipBox(sheetOf(document, "B1"));
+    expect(on.clips[0]).toEqual([view.x + clip.x, view.y + clip.y, clip.w, clip.h, 0]);
+    expect(clip.x).toBeGreaterThanOrEqual(0);
+    expect(clip.x + clip.w).toBeLessThanOrEqual(view.w + 1e-9);
+    expect(clip.y + clip.h).toBeLessThanOrEqual(view.h + 1e-9);
   });
 });

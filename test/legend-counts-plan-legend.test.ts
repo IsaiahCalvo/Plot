@@ -100,6 +100,33 @@ describe("legend counts and the plan legend", { timeout: 120000 }, () => {
     expect(planLegend(doc, sheet(doc, "B02"))).toBeNull();
   });
 
+  it("slides the plan legend off a Device that sits in its corner", async () => {
+    let doc = docOf();
+    const first = planLegend(doc, sheet(doc, "B01"))!.box;
+    // A camera in the middle of where the box sat.
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", `${first.x + first.w / 2},${first.y + first.h / 2}`);
+    doc = docOf();
+    const moved = planLegend(doc, sheet(doc, "B01"))!.box;
+    expect(moved.x !== first.x || moved.y !== first.y).toBe(true);
+    for (const device of doc.devices) {
+      const p = device.placement;
+      if (p.kind !== "placed" || p.sheetId !== sheet(doc, "B01").id) continue;
+      const inside = p.xIn > moved.x && p.xIn < moved.x + moved.w && p.yIn > moved.y && p.yIn < moved.y + moved.h;
+      expect(inside).toBe(false);
+    }
+    await ok("undo", JOB);
+  });
+
+  it("gives a symbol a white casing that hugs its ink, never a square plate", () => {
+    const casing = figureOperators("speaker", 1, 1, 0.375, 0.375, "own", 0, "line", {}, 0.03);
+    expect(casing).toContain("1 1 1 rg");
+    expect(casing).not.toMatch(/ re\b/);
+    // The casing follows the symbol's own paths.
+    const own = figureOperators("speaker", 1, 1, 0.375, 0.375, "own", 0, "line");
+    const paths = (ops: string) => ops.split("\n").filter((line) => / [BfS]$/.test(line)).map((line) => line.replace(/ [BfS]$/, ""));
+    expect(paths(casing)).toEqual(paths(own));
+  });
+
   it("prints the plan legend on the issued page", async () => {
     const out = path.join(root, "b01.pdf");
     await ok("page", "render", JOB, "B01", "--pdf", out);

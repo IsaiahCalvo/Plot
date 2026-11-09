@@ -86,13 +86,13 @@ describe("casing over a Color Underlay", () => {
     expect(await content(faded)).not.toContain(`${casingPt} w`);
   });
 
-  it("sets each Device on a white plate, on the desk and in the PDF", async () => {
+  it("gives each Device a white casing, on the desk and in the PDF", async () => {
     const color = planOn("color");
     const layer = renderDeviceLayerHtml({ document: color, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
     expect(layer).toContain("device-layer is-cased");
     expect(renderDeviceLayerHtml({ document: planOn("faded"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).not.toContain("is-cased");
-    // Each plate prints inside its Device's PDF layer (pdf-layers.ts), so a layer mark may sit between the white and the plate.
-    const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n(?:\/OC \/PL\d+ BDC\n)?[^\n]* c f\n/g) ?? []).length;
+    // Each casing is the symbol's own shapes in white with a wider outline (print-figures.ts casingIn), so it hugs the ink.
+    const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n1 1 1 RG\n1 J\n1 j\n/g) ?? []).length;
     expect(plates(await content(color))).toBeGreaterThan(plates(await content(planOn("faded"))));
   });
 });

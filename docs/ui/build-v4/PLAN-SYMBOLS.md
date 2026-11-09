@@ -10,6 +10,14 @@ Since 2026-11-09 a new job starts in the **Line** set: small black symbols, as S
 
 **Horns.** A Device whose Typical hangs a horn draws the `horn` symbol in both sets: a flared bell with two sound arcs at its mouth, so it reads apart from a speaker and shows where it points. Turn it with Rotation, or `plot device aim <job> <device...> --deg 90` (clockwise from up). A head-end box keeps its letters (AMP, PA) in the Line set, on the plan and in the Legend.
 
+**Casing.** Over a Color Underlay a symbol wears a white casing 0.03 in wide that hugs its ink (print: `figureOperators(..., casingIn)`; desk: four white drop-shadows on `.figure-svg`). The old square plate the size of the symbol's box wiped room names and zone colors (Kent Place, Watchung; look pass 3).
+
+**Size on 11x17.** A job on 11x17 prints the canvas at 11/24, so its symbols measure about 0.12 in of ink. That is SE-011's size, not a fault. An Arch D job prints them at 0.25 in, the same share of its sheet.
+
+**No plan.** A Legend row he shows for a Block with nothing on a plan reads its Devices off the Schedule: kind, side, model and count (Cape May's satellites).
+
+**Plan legend.** The box sits lower left, or slides along the bottom, left and top edges to the first spot that covers no Device.
+
 **Cones.** Camera view cones stop at the Viewport frame on the desk and in the Issue, and their edge prints near the Layer's full color so they read on a grey aerial.
 
 Existing, future and to-remove Devices draw screened in gray in either set, so color (or full black) always means this contract's work. The Legend page counts each symbol under Qty and gives those Devices their own gray row ("Speaker, interior, existing 434"). A plan can carry its own legend box of what is on it, with counts: the Legend box in the Sheet card's Show row, or `plot sheet layer <job> <sheet> "Plan legend" --show`. It is off unless asked for; the Legend page is the key's home.

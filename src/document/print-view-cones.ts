@@ -6,7 +6,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
 import { doriAlphas } from "./view-cone.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
-import { coneColors } from "./view-cone-colors.ts";
+import { coneClipBox, coneColors } from "./view-cone-colors.ts";
 
 /**
  * Camera view cones on the printed Sheet, the desk's `.view-cone` look: a
@@ -76,9 +76,11 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
     [...(cone.bands ?? [])].reverse().forEach((band, index) => bands.push({ rings: onPaper(band.polygons), alpha: tones?.bands[index] ?? 0, color: bandColor }));
   }
   if (cones.length === 0) return;
+  // At the Viewport frame, and at the plan picture's edge when there is one.
+  const clip = coneClipBox(sheet);
   // The cones are their own PDF layer, View cones, as they are their own Layer here (pdf-layers.ts).
   page.inLayer(LAYER_VIEW_CONES, () => {
-    page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
+    page.save().rectIn(view.x + clip.x, view.y + clip.y, clip.w, clip.h, "W n");
     for (const cone of cones) {
       page.save().fillAlpha(cone.alpha).fillRgb(cone.color).ringsIn(cone.rings, "f*");
       page.restore();
@@ -92,7 +94,7 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   if (bands.length === 0) return;
   // The DORI bands are their own PDF layer too, over the cones they split.
   page.inLayer(LAYER_DORI, () => {
-    page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
+    page.save().rectIn(view.x + clip.x, view.y + clip.y, clip.w, clip.h, "W n");
     for (const band of bands) {
       page.save().fillAlpha(band.alpha).fillRgb(band.color).ringsIn(band.rings, "f*");
       page.restore();

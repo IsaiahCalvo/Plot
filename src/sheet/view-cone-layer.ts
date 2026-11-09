@@ -5,7 +5,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
 import { doriAlphas } from "../document/view-cone.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
-import { coneColors } from "../document/view-cone-colors.ts";
+import { coneClipBox, coneColors } from "../document/view-cone-colors.ts";
 import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 
@@ -83,7 +83,10 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   }
   if (fans.length === 0) return "";
   const style = `style="--cone:${esc(color)}"`;
-  const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} ${style} aria-hidden="true">${fans.join("")}</svg>`;
+  // Cut at the plan picture's edge too, as the Issue prints them: a nested svg is its own clip.
+  const clip = coneClipBox(sheet);
+  const cut = `x="${clip.x * px}" y="${clip.y * px}" width="${clip.w * px}" height="${clip.h * px}" viewBox="${clip.x * px} ${clip.y * px} ${clip.w * px} ${clip.h * px}"`;
+  const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} ${style} aria-hidden="true"><svg ${cut} overflow="hidden">${fans.join("")}</svg></svg>`;
   const grips = handle ? `<svg class="view-cone-handles" ${box} ${style}>${handle}</svg>` : "";
   return cones + grips;
 }
