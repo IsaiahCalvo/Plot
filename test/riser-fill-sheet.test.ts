@@ -137,6 +137,21 @@ describe("three closets on one floor", () => {
       if (item.kind === "text") expect(item.y).toBeLessThan(box.h);
     }
   });
+
+  it("stands the trunk between rows next to the drawing, not out at the Sheet's edge", () => {
+    const sheet = riserSheets(doc)[0]!;
+    const box = viewportBoxInches(sheet);
+    const items = riserItemsForSheet(doc, sheet);
+    const boxes = items.flatMap((item) => (item.kind === "box" ? [item.x + item.w] : []));
+    const runs = items.flatMap((item) => (item.kind === "path" && item.trace?.kind === "backbone" ? [Math.max(item.x, ...item.segments.map((seg) => seg.x))] : []));
+    expect(runs.length).toBeGreaterThan(0);
+    const trunk = Math.max(...runs);
+    // Right of every box, and no farther than a short step past the words (South Amboy C02's empty loop).
+    expect(trunk).toBeGreaterThan(Math.max(...boxes));
+    expect(trunk).toBeLessThan(box.w);
+    const words = Math.max(...texts(items).filter((item) => !item.italic).map((item) => item.x));
+    expect(trunk - Math.max(words, ...boxes)).toBeLessThan(box.w * 0.25);
+  });
 });
 
 describe("floors cut into Sheets", () => {
