@@ -16,10 +16,12 @@ import { drawingNumber, setSheets, viewportBoxInches, type PlotLike } from "./sh
 
 /** Devices closer than this, in the Viewport's inches, share a cloud (about 1.5 in on an 11x17 print). */
 const GROUP_GAP_IN = 3;
-/** Room around a group for its symbols. */
-const CLOUD_PAD_IN = 0.45;
-/** Room above it: a tag bubble sits over its symbol, and the cloud goes around both. */
-const CLOUD_PAD_TOP_IN = 0.95;
+/**
+ * Room around a group, in the Sheet's own inches: the tag bubble sits beside its symbol on whichever side has
+ * room, about an inch out, and the cloud goes around both (edit day walk, 2026-11-09: a bubble to the right of
+ * its door sat outside a cloud padded for a bubble above).
+ */
+const CLOUD_PAD_IN = 1.25;
 
 type Issue = { readonly number: string; readonly sheetIds?: readonly string[]; readonly deviceMarks?: Readonly<Record<string, string>>; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
 type Host = PlotLike & { readonly devices: readonly Device[]; readonly issues?: readonly Issue[] };
@@ -128,7 +130,7 @@ export function uncloudedNewDevices(host: Host): NewDeviceClouds[] {
     const box = viewportBoxInches(sheet);
     const clamp = (value: number, max: number): number => Math.min(max, Math.max(0, value));
     const boxes = groups(points).map((group) => ({
-      a: { xIn: clamp(Math.min(...group.map((p) => p.xIn)) - CLOUD_PAD_IN, box.w), yIn: clamp(Math.min(...group.map((p) => p.yIn)) - CLOUD_PAD_TOP_IN, box.h) },
+      a: { xIn: clamp(Math.min(...group.map((p) => p.xIn)) - CLOUD_PAD_IN, box.w), yIn: clamp(Math.min(...group.map((p) => p.yIn)) - CLOUD_PAD_IN, box.h) },
       b: { xIn: clamp(Math.max(...group.map((p) => p.xIn)) + CLOUD_PAD_IN, box.w), yIn: clamp(Math.max(...group.map((p) => p.yIn)) + CLOUD_PAD_IN, box.h) },
     }));
     const kinds: Partial<Record<ChangeKind, number>> = {};
