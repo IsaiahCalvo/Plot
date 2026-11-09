@@ -50,15 +50,21 @@ export const LAYER_VIEW_CONES = "layer-view-cones";
  * View cones, and off on every Sheet until he turns it on.
  */
 export const LAYER_COVERAGE = "layer-coverage";
+/**
+ * DORI bands on the view cones (IEC 62676-4: Detect, Observe, Recognize, Identify). Display
+ * only: it says whether each cone is split where the picture stops being good enough for the
+ * next stricter purpose. Off on every Sheet until he turns it on; it needs View cones on.
+ */
+export const LAYER_DORI = "layer-dori";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
 
 /** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
-const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE]);
+const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE, LAYER_DORI]);
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE;
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI;
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -108,6 +114,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_ZONES, name: "Zones" },
     { id: LAYER_VIEW_CONES, name: "View cones" },
     { id: LAYER_COVERAGE, name: "Coverage" },
+    { id: LAYER_DORI, name: "DORI bands" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
   ];
 }
@@ -140,6 +147,7 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_ZONES]: "#a16207",
   [LAYER_VIEW_CONES]: "#0891b2",
   [LAYER_COVERAGE]: "#15803d",
+  [LAYER_DORI]: "#0891b2",
   [LAYER_PATHWAYS]: "#ea580c",
 };
 

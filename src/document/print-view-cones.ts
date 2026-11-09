@@ -1,6 +1,6 @@
 import polygonClipping, { type Polygon } from "polygon-clipping";
 import type { Device, Stencil } from "./device.ts";
-import { isLayerHidden, layerColor, LAYER_VIEW_CONES, type Layer } from "./layers.ts";
+import { isLayerHidden, layerColor, LAYER_DORI, LAYER_VIEW_CONES, type Layer } from "./layers.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
@@ -21,6 +21,8 @@ type ConeDocument = {
 };
 
 const FILL_ALPHA = 0.16;
+/** Each DORI band's own layer of fill, as the desk's `.view-cone-band`. */
+const BAND_ALPHA = 0.13;
 /** The edge is the color mixed this far toward white: PDF strokes here carry no alpha. */
 const EDGE_TINT = 0.45;
 
@@ -52,12 +54,15 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   // One path per camera, as the desk draws it: a multi-head camera's overlapping fans fill once (nonzero),
   // never darker where two heads overlap (the YMCA CH53-E printed four dark wedge seams; floor walk, Nov 3).
   const cones: { xIn: number; yIn: number }[][][] = [];
+  const bands: { xIn: number; yIn: number }[][][] = [];
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
     if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
-    cones.push(outline(cone.polygons.map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn })))));
+    const onPaper = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => outline(rings.map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn }))));
+    cones.push(onPaper(cone.polygons));
+    for (const band of cone.bands ?? []) bands.push(onPaper(band.polygons));
   }
   if (cones.length === 0) return;
   // The cones are their own PDF layer, View cones, as they are their own Layer here (pdf-layers.ts).
@@ -67,6 +72,16 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
     page.restore();
     page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
     for (const rings of cones) page.ringsIn(rings, "s");
+    page.restore();
+  });
+  if (bands.length === 0) return;
+  // The DORI bands are their own PDF layer too, over the cones they split.
+  page.inLayer(LAYER_DORI, () => {
+    page.save().fillAlpha(BAND_ALPHA).fillRgb(color);
+    for (const rings of bands) page.ringsIn(rings, "f*");
+    page.restore();
+    page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.004);
+    for (const rings of bands) page.ringsIn(rings, "s");
     page.restore();
   });
 }

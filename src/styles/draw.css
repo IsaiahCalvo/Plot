@@ -1276,6 +1276,17 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* DORI bands inside a cone: each stricter band is one more pale layer, so the cone
+   steps darker toward the camera, with a hairline where each purpose ends. */
+.view-cone-band {
+  fill: var(--cone);
+  fill-opacity: 0.13;
+  stroke: var(--cone);
+  stroke-opacity: 0.5;
+  stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
+}
+
 .view-cone.is-picked {
   fill-opacity: 0.24;
   stroke-opacity: 0.9;

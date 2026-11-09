@@ -47,6 +47,10 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
     const d = cone.polygons.map((ring) => ringPath(ring, px)).join("");
     const chosen = picked.has(device.id) && picked.size === 1;
     fans.push(`<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}" d="${d}" />`);
+    // DORI bands (IEC 62676-4), farthest first so each nearer, stricter band lies on top and reads a step darker.
+    for (const band of [...(cone.bands ?? [])].reverse()) {
+      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
+    }
     const free = !isLayerLocked(sheet.layerStates, LAYER_VIEW_CONES) && !isLayerLocked(sheet.layerStates, device.layerId);
     if (chosen && free) {
       const zoom = input.zoom ?? 1;
