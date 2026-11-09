@@ -34,6 +34,7 @@ export type ScheduleSheetHost = Omit<SetScheduleHost, "sections"> & {
 const SECTION_TITLES: { readonly [Kind in SetScheduleKind]: string } = {
   access: "Access Control Schedules",
   camera: "Camera Schedules",
+  storage: "Camera Schedules",
   av: "Intercom and Paging Schedules",
   cable: "Schedules",
   bom: "Schedules",
@@ -109,6 +110,8 @@ export function setSchedulesInSet(host: ScheduleSheetHost & { readonly sections:
   }
   for (const kind of SET_SCHEDULE_KINDS) {
     if (isScheduleOff(host, kind)) continue;
+    // Storage and Bandwidth is his to put in (Schedules pane, or plot schedule sheets <job> storage): only a recorder job prints one.
+    if (kind === "storage" && !onSheets.has(kind)) continue;
     // A placed page whose last row went stays only if he put it in by hand while empty (Calvary gap 13).
     if (rowCount(tableOf(table, kind)) > 0 || (onSheets.has(kind) && isScheduleKept(host, kind))) on.add(kind);
   }

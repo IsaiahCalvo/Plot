@@ -17,6 +17,10 @@ export const LE_LOCK: PartSpec = {
   ...AD400_LOCK,
   keyText: "Schlage, Wireless Lock, LE Mortise with ENGAGE (Bluetooth), Card Reader, REX and Door Position Sensor in the Lock, 4 AA Batteries, LE Series",
   productId: "Schlage LE",
+  // Addison outside trim 2.125 x 9.53 in, 2.903 in projection (Schlage LE data sheet 111389 p.2), drawn from
+  // that sheet's stencil. It drew the AD-400's keypad trim before (Nov 9 audit).
+  size: { w: 2.125, h: 9.53, d: 2.903 },
+  stencil: { model: "schlage/LE", view: "front" },
 };
 
 export const LE_DPS: PartSpec = {

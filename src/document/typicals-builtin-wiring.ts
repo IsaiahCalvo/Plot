@@ -1,6 +1,7 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
+import { EDC_Q5 } from "./typical-gen/presets/camera-library.ts";
 import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/presets/schlage-door-parts.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
@@ -129,5 +130,7 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "schlage-m420p", name: "Magnetic lock, Schlage M420P (bond sensor, door position switch)", part: SCHLAGE_M420P, version: 1 },
     { id: "schlage-scan-ii", name: "REX motion sensor, Schlage SCAN II", part: SCHLAGE_SCAN_II, version: 1 },
     { id: "schlage-623rd-ex", name: "Push to exit button, Schlage 623RD-EX", part: SCHLAGE_623RD_EX, version: 1 },
+    // The CB62-E as library Typical Q5 draws it, so a Q1 drawn with the CB53-E can take it (YMCA Camp Mason, Nov 9 audit E1).
+    { id: "verkada-cb62-e", name: "Bullet camera, Verkada CB62-E", part: EDC_Q5.parts.find((p) => p.id === "CAM")!, version: 1 },
   ];
 }

@@ -45,6 +45,7 @@ const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
   zones: "Paging Zone Schedule",
   lens: "LENS Device Schedule",
   intrusion: "Intrusion Zone Schedule",
+  storage: "Storage and Bandwidth",
   demo: "Demolition List",
 };
 

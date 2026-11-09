@@ -3,10 +3,11 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
-import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
-import type { TypicalSpec } from "../document/typical-gen/types.ts";
+import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
+import { typicalGenInput, typicalWiring } from "../document/typical-gen-input.ts";
+import type { LibraryPart } from "../document/typicals-library-parts.ts";
 import { rowWords, type TypicalPatch } from "../document/typical-actions.ts";
 import { libraryIdOf, saveTypicalToLibrary } from "../document/typicals-library.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
@@ -221,6 +222,25 @@ export const TYPICAL_COMMANDS: Command[] = [
     },
   },
   {
+    name: "typical swap-part",
+    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name> | --from <library Typical code>[:<part id>])",
+    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn.",
+    run: (ctx, args) => {
+      const library = shownLibrary(ctx.root);
+      const named = flag(args, "part");
+      const from = flag(args, "from");
+      if (!named === !from) throw new Error("Say which library part to draw: --part <library part id or name>, or --from <library Typical code> (Q5, or Q5:CAM).");
+      return write(ctx, args, (doc) => {
+        const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
+        const wiring = typicalWiring(typical);
+        if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
+        const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
+        const chosen = named ? libraryPartNamed(library.parts ?? [], named) : libraryTypicalPart(library.typicals, from!, drawn);
+        return [{ type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction];
+      });
+    },
+  },
+  {
     name: "typical code",
     usage: "plot typical code <job> <code> (--to A10 | --family A --number 3)",
     summary: "Renumber one Typical. Devices keep pointing at it.",
@@ -300,3 +320,35 @@ export const TYPICAL_COMMANDS: Command[] = [
       }),
   },
 ];
+
+/** The wiring part a swap names: its key number ("1"), its id ("CAM") or a word of its model ("CB53-E"). */
+function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
+  const want = ref.trim();
+  const keys = keyNumbers(wiring);
+  const byKey = /^\d+$/.test(want) ? wiring.parts.find((part) => keys.get(part.id) === Number(want)) : undefined;
+  const squash = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const hit =
+    byKey ??
+    wiring.parts.find((part) => part.id.toUpperCase() === want.toUpperCase()) ??
+    wiring.parts.find((part) => squash(want).length > 2 && squash(`${part.productId ?? ""} ${part.keyText ?? ""}`).includes(squash(want)));
+  if (!hit) throw new Error(`The wiring draws no part "${ref}". It draws: ${wiring.parts.map((part) => `${keys.get(part.id) ?? "-"} ${part.id} (${part.productId ?? part.label})`).join(", ")}.`);
+  return hit;
+}
+
+function libraryPartNamed(parts: readonly LibraryPart[], name: string): PartSpec {
+  const want = name.trim().toLowerCase();
+  const hit = parts.find((part) => part.id === want || part.name.toLowerCase() === want) ?? parts.find((part) => part.name.toLowerCase().includes(want) || (part.part.productId ?? "").toLowerCase().includes(want));
+  if (!hit) throw new Error(`The library has no part "${name}". It has: ${parts.map((part) => part.id).join(", ")}. See plot library list.`);
+  return hit.part;
+}
+
+/** "Q5" or "Q5:CAM": a library Typical's part, the one with the drawn part's id, else its kind. */
+function libraryTypicalPart(typicals: readonly Typical[], ref: string, drawn: PartSpec): PartSpec {
+  const [code, partId] = ref.split(":").map((bit) => bit.trim());
+  const typical = typicals.find((item) => typicalCode(item).toUpperCase() === code!.toUpperCase());
+  if (!typical) throw new Error(`The library has no Typical ${code}. See plot library list.`);
+  const parts = typicalWiring(typical)?.parts ?? [];
+  const hit = partId ? parts.find((part) => part.id.toUpperCase() === partId.toUpperCase()) : parts.find((part) => part.id === drawn.id) ?? parts.find((part) => part.kind === drawn.kind);
+  if (!hit) throw new Error(`Library Typical ${typicalCode(typical)} draws no part like that. It draws: ${parts.map((part) => part.id).join(", ")}. Name one: --from ${typicalCode(typical)}:<id>.`);
+  return hit;
+}
