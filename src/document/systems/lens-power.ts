@@ -104,6 +104,8 @@ export function lensPower(list: readonly LensDevice[]): LensPower {
   const unknown: Device[] = [];
   const orphans: Device[] = [];
   const strobes = list.filter((x) => isStrobe(x.role)).map((x) => x.device);
+  const buildingOf = new Map(list.map((x) => [x.device.id, (x.building ?? "").trim().toLowerCase()]));
+  const building = (device: Device) => buildingOf.get(device.id) ?? "";
   const add = (load: SupplyLoad, device: Device, amps: number, kind: "strobe" | "led") => {
     const mutable = load as { -readonly [K in keyof SupplyLoad]: SupplyLoad[K] };
     if (kind === "led") load.leds.push(device);
@@ -128,8 +130,14 @@ export function lensPower(list: readonly LensDevice[]): LensPower {
   }
   for (const device of auto) {
     const amps = strobeProduct(device).steadyA!;
-    const fits = loads.find((l) => l.totalA + amps <= l.model.ratingA * 0.8 && Math.min(...l.outputAmps) + amps <= l.model.outputA);
-    const target = fits ?? [...loads].sort((a, b) => (a.totalA / a.model.ratingA) - (b.totalA / b.model.ratingA))[0];
+    // A strobe's home run stays in its building: a supply in the strobe's own building first
+    // (CPC High Point: Health Services strobes went to the MDF in Admin). A building with no
+    // supply of its own runs to the head end's, as the campus backbone carries it.
+    const here = building(device);
+    const own = here ? loads.filter((l) => building(l.supply.device) === here) : [];
+    const pool = own.length ? own : loads;
+    const fits = pool.find((l) => l.totalA + amps <= l.model.ratingA * 0.8 && Math.min(...l.outputAmps) + amps <= l.model.outputA);
+    const target = fits ?? [...pool].sort((a, b) => (a.totalA / a.model.ratingA) - (b.totalA / b.model.ratingA))[0];
     if (target) add(target, device, amps, "strobe");
     else orphans.push(device);
   }
@@ -220,10 +228,11 @@ export function lensPlan(list: readonly LensDevice[], floorOverride?: number): L
   const canGrow = heads.length > 0 && autoAllowed && list.some((x) => isStrobe(x.role));
   while (canGrow && lensOver(power) && added.length < MAX_AUTO_EXP) {
     const exp = virtualDevice(heads[0]!.device, nextTag());
-    const next = lensPower([...work, { device: exp, role: "exp" }]);
+    const added1: LensDevice = { device: exp, role: "exp", building: heads[0]!.building };
+    const next = lensPower([...work, added1]);
     // An expansion nothing lands on fixes nothing (strobes pinned by Panel): stop.
     if (!next.loads.find((l) => l.supply.device.id === exp.id)?.strobes.length) break;
-    work.push({ device: exp, role: "exp" });
+    work.push(added1);
     added.push(exp);
     power = next;
   }

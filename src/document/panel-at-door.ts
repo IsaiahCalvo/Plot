@@ -8,8 +8,14 @@ import { deviceField, type Device } from "./device.ts";
  * on a panel placed on a plan; an AC12 left off the plans stays closet gear, as before.
  */
 export function panelAtDoor(device: Pick<Device, "placement" | "fields">): boolean {
-  return device.placement.kind === "placed" && /^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"));
+  if (device.placement.kind !== "placed" || !/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
+  // An AC12 whose Location names a closet ("MDF (201A)") is drawn at its closet and hangs on that wall,
+  // with its gateways' cables run home to it (Avon, Nov 9 audit).
+  return !CLOSET_WORDS.test(deviceField(device, "location"));
 }
+
+/** Location words that name a closet, not a door. */
+const CLOSET_WORDS = /\b(?:MDF|IDF|BDF|closet|telecom|TR|head[\s-]?end|server room|data room|comm(?:unications?)? room|equipment room)\b/i;
 
 /** The Pathway of a door cable that runs to its panel over the door. */
 export const TO_THE_DOOR_PANEL = "Estimate: to the controller at the door";

@@ -59,6 +59,8 @@ const GATEWAYS: readonly (readonly [RegExp, GatewayProduct])[] = [
   [/PIM400/i, PIM400_GATEWAY],
   [/\bGWE\b|ENGAGE Gateway/i, GWE_GATEWAY],
 ];
+/** "(PIM400 mode)", "in PIM400-485 emulation": a GWE's RS-485 setting, not the part it is. */
+const MODE_WORDS = /\(?\b(?:in\s+)?PIM400(?:-?485)?\s+(?:mode|emulation)\)?/gi;
 /** A lock gateway Plot has no row for: a part named a lock gateway, a lock hub or a panel interface module. */
 const GATEWAY_WORDS = /\block\b.*\b(gateway|hub)\b|\b(gateway|hub)\b.*\block|\bpanel interface module\b/i;
 
@@ -94,10 +96,14 @@ function gatewayPart(spec: TypicalSpec): FoundGateway {
 }
 
 function findGateway(spec: TypicalSpec): FoundGateway {
-  for (const part of spec.parts) {
-    if (part.kind === "lock") continue;
-    const known = GATEWAYS.find(([re]) => re.test(words(part)));
-    if (known) return { part, product: known[1] };
+  // The part number speaks first: "MC-GWE" is a GWE even when its key text says it runs in
+  // "PIM400 mode" (South Amboy M1, Nov 9 audit). Key text is read with that mode phrase cut out.
+  for (const read of [(p: PartSpec) => p.productId ?? "", (p: PartSpec) => `${words(p)} ${p.label}`.replace(MODE_WORDS, " ")]) {
+    for (const part of spec.parts) {
+      if (part.kind === "lock") continue;
+      const known = GATEWAYS.find(([re]) => re.test(read(part)));
+      if (known) return { part, product: known[1] };
+    }
   }
   const part = spec.parts.find((p) => p.kind !== "lock" && GATEWAY_WORDS.test(`${p.label} ${words(p)}`));
   if (!part) return null;

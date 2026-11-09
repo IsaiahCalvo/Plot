@@ -228,7 +228,11 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device)) continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, device.seriesId, cableKey].join("|");
+    // PIMs and GWEs share a GW tag series but are not the same gateway: each gets its own group and
+    // heading (Avon, Nov 9 audit: "To Schlage GWE Gateways" listed two PIM400s).
+    const gear = deviceCoverage(host, device);
+    const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
+    const key = [building.toLowerCase(), floor, system, home.closet.id, device.seriesId, cableKey, gatewayKey].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
