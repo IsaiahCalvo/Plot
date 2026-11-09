@@ -5,6 +5,7 @@ import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
+import { statusOf, type DeviceStatus } from "./device-status.ts";
 import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
@@ -131,7 +132,18 @@ export type LegendSymbol = {
   readonly symbol?: SymbolKey;
   /** How many rows its Block prints: his words go on this one row when it is one of several. */
   readonly lines?: number;
+  /** How many of `placed` are not New, by status: the Legend counts and draws them apart (existing in gray). */
+  readonly byStatus?: StatusCounts;
 };
+
+export type StatusCounts = { readonly [Key in Exclude<DeviceStatus, "new">]?: number };
+
+function addStatus(a: StatusCounts | undefined, b: StatusCounts | undefined): StatusCounts | undefined {
+  if (!a || !b) return a ?? b;
+  const out: { [key: string]: number } = { ...a };
+  for (const [key, count] of Object.entries(b)) out[key] = (out[key] ?? 0) + count;
+  return out as StatusCounts;
+}
 
 /** Devices on Sheets of the set, per Block. */
 export function placedCounts(host: FrontHost): Map<string, number> {
@@ -176,6 +188,14 @@ export function legendSymbols(host: FrontHost): LegendSymbol[] {
  * in the job's set, so a fixed camera inside and a PTZ outside get a row each
  * (plan-symbols.ts). A Block added by hand with nothing placed keeps one row.
  */
+/**
+ * One plan Sheet's own rows, for a legend on that plan (plan-legend.ts): only
+ * the symbols placed on it, each with its count there.
+ */
+export function sheetSymbolRows(host: FrontHost, sheetId: string): { rows: LegendSymbol[]; style: SymbolStyle } {
+  return symbolRowsOf(host, true, sheetId);
+}
+
 export function legendSymbolRows(host: FrontHost, options: { readonly merge?: boolean } = {}): { rows: LegendSymbol[]; style: SymbolStyle } {
   // A job is never changed in place, so its rows are worked out once: one A02
   // paint asked three times, 3 ms each (control check 2026-10-22).
@@ -192,9 +212,9 @@ export function legendSymbolRows(host: FrontHost, options: { readonly merge?: bo
 type SymbolRows = { rows: LegendSymbol[]; style: SymbolStyle };
 const symbolRowsCache = new WeakMap<FrontHost, [SymbolRows | undefined, SymbolRows | undefined]>();
 
-function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
+function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): SymbolRows {
   const style = symbolStyleOf(host);
-  const sheets = new Set(authoredSheets(host).map((sheet) => sheet.id));
+  const sheets = new Set(onlySheet ? [onlySheet] : authoredSheets(host).map((sheet) => sheet.id));
   const rows = legendSymbols(host).flatMap((row) => {
     const block = host.stencil.blocks.find((item) => item.id === row.blockId);
     if (!block) return [row];
@@ -211,17 +231,26 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
     };
     // Whether each printed key's Devices are all horns (Fort Lee gap 6, Specialty Steel gap 9): "Horn", not "Speaker".
     const horns = new Map<SymbolKey, boolean>();
+    const statuses = new Map<SymbolKey, { [key: string]: number }>();
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
       const raw = deviceSymbol(host, device, block);
       const key = styleKey(raw, symbolStyleOf(host, block.id));
       keys.set(key, (keys.get(key) ?? 0) + 1);
+      const status = statusOf(device);
+      if (status !== "new") {
+        const counts = statuses.get(key) ?? {};
+        counts[status] = (counts[status] ?? 0) + 1;
+        statuses.set(key, counts);
+      }
       if (parseSymbolKey(key).id === "speaker") horns.set(key, (horns.get(key) ?? true) && isHornDevice(host, device));
       if (!full.has(key)) full.set(key, raw);
       const model = parseSymbolKey(raw).model;
       if (model) models.set(key, [...new Set([...(models.get(key) ?? []), model])]);
     }
     if (keys.size === 0) {
+      // A plan's own legend lists only what is on that plan.
+      if (onlySheet) return [];
       const raw = blockSymbol(host, block);
       return [{ ...row, figure: styleKey(raw, symbolStyleOf(host, block.id)), symbol: raw, lines: 1, style: symbolStyleOf(host, block.id) }];
     }
@@ -248,7 +277,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean): SymbolRows {
     return [...keys].map(([key, placed]) => {
       const name = named(key);
       const plotName = plotNamed(key);
-      return { ...row, figure: key, symbol: full.get(key) ?? key, placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id) };
+      return { ...row, figure: key, symbol: full.get(key) ?? key, placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id), ...(statuses.has(key) ? { byStatus: statuses.get(key) as StatusCounts } : {}) };
     });
   });
   // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.
@@ -281,7 +310,10 @@ function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
   for (const row of rows) {
     const twin = out.findIndex((kept) => kept.figure === row.figure && kept.name === row.name);
     if (twin < 0) out.push(row);
-    else out[twin] = { ...out[twin]!, placed: out[twin]!.placed + row.placed };
+    else {
+      const byStatus = addStatus(out[twin]!.byStatus, row.byStatus);
+      out[twin] = { ...out[twin]!, placed: out[twin]!.placed + row.placed, ...(byStatus ? { byStatus } : {}) };
+    }
   }
   return out;
 }

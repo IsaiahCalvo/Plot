@@ -17,7 +17,8 @@ import { CAMERAS } from "../src/document/typical-gen/camera-catalog.ts";
  */
 
 let school: PlotDocument | undefined;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+// The sample starts in the Line set like every new job (2026-11-09); these checks are about EDC's colored set.
+const sample = (): PlotDocument => (school ??= applyAction({ document: sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")), action: { type: "setSymbolStyle", lineSymbols: false } }));
 const run = (doc: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document: doc, action });
 const legendSheet = (doc: PlotDocument) => allSheets(doc).find((sheet) => sheet.kind === "legend")!;
 

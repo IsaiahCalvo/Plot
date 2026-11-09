@@ -16,7 +16,7 @@ import {
   allSheets,
   type Sheet,
 } from "./sheet.ts";
-import { defaultLayers, isLayerHidden } from "./layers.ts";
+import { LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
 import { underlayPrints } from "./trace.ts";
@@ -62,6 +62,8 @@ import { drawDetailSheet } from "./print-details.ts";
 import { drawHandLayoutSheet } from "./print-hand-gear.ts";
 import { isHandLayoutSheet } from "./hand-gear.ts";
 import { planFurniture } from "./plan-furniture.ts";
+import { planLegend } from "./plan-legend.ts";
+import { drawFrontItems } from "./print-front.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
@@ -496,6 +498,15 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
     if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, drawPlanIn);
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
+    // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
+    const legend = planLegend(document as unknown as FrontHost, sheet);
+    if (legend) {
+      const view = viewportBoxInches(sheet);
+      page.inLayer(LAYER_PLAN_LEGEND, () => {
+        page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
+        drawFrontItems(page, legend.items, view);
+      });
+    }
   }
   return { page: page.build(), use };
 }

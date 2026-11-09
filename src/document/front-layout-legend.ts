@@ -3,6 +3,7 @@ import type { Abbreviation } from "./front-matter.ts";
 import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
+import type { FigureLook } from "./figure-look.ts";
 import { STATUS_LEGEND, STATUS_MARK, type DeviceStatus } from "./device-status.ts";
 import { DORI_PURPOSES, DORI_TONE, type ViewPurpose } from "./view-cone.ts";
 import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
@@ -39,7 +40,32 @@ const BODY_PT = canvasPt(8.04);
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
 const LEAD = 0.022;
 
-function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"]): void {
+/** A printed Legend line: a symbol row, or the part of one whose Devices share a status that is not New. */
+export type LegendLine = LegendSymbol & { readonly status?: Exclude<DeviceStatus, "new" | "relocate">; readonly look?: FigureLook };
+
+const STATUS_SUFFIX = { existing: "existing", future: "future", remove: "to remove" } as const;
+
+/**
+ * Each symbol row as it prints: this contract's Devices on one line, and a
+ * line more for those that are existing, a later phase's or coming out, drawn
+ * screened gray as on the plan, each with its own count. A relocated Device
+ * is this contract's work and counts with the new ones.
+ */
+export function legendLines(rows: readonly LegendSymbol[]): LegendLine[] {
+  return rows.flatMap((row): LegendLine[] => {
+    const by = row.byStatus ?? {};
+    const apart = (["existing", "future", "remove"] as const).filter((status) => (by[status] ?? 0) > 0);
+    if (apart.length === 0) return [row];
+    const work = row.placed - apart.reduce((sum, status) => sum + (by[status] ?? 0), 0);
+    const { byStatus: _all, ...plain } = row;
+    return [
+      ...(work > 0 ? [{ ...plain, placed: work }] : []),
+      ...apart.map((status): LegendLine => ({ ...plain, placed: by[status] ?? 0, name: `${row.name}, ${STATUS_SUFFIX[status]}`, status, look: status === "remove" ? { screen: true, dashed: true } : { screen: true } })),
+    ];
+  });
+}
+
+function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"]): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   // The status marks take their rows at the foot of the column, only for the statuses the job uses.
   const marks = statuses.filter((status) => status !== "new");
@@ -47,6 +73,7 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
   // So does the key to the DORI bands, only while a plan draws them.
   const zones = dori ? DORI_PURPOSES.filter((item) => dori.purposes.includes(item.id)).reverse() : [];
   h -= zones.length > 0 ? 0.4 + zones.length * DORI_ROW : 0;
+  const rows = legendLines(symbols);
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
@@ -65,17 +92,22 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
   const top = y;
   let bottom = y;
+  // The count column, as EDC's own plan legends carry one beside each symbol.
+  const qtyW = 0.75;
+  for (let col = 0; col < cols; col += 1) out.push(text(x + (col + 1) * colW - (cols > 1 && col < cols - 1 ? 0.3 : 0), TOP + HEAD_PT / 72, "Qty", body, true, "end"));
   rows.forEach((row, index) => {
     const left = x + Math.floor(index / per) * colW;
+    const right = left + colW - (cols > 1 && left + colW < x + w - 0.01 ? 0.3 : 0);
     if (index > 0 && index % per === 0) y = top;
     const mid = y + rowH / 2;
     y += rowH;
     bottom = Math.max(bottom, y);
     // A row's key, so the desk slides it to its new place when he moves it (Isaiah, 2026-10-20).
-    const flip = `legend:${row.blockId}:${row.figure}`;
-    out.push({ kind: "figure", figure: row.figure, style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol` });
+    const flip = `legend:${row.blockId}:${row.figure}${row.status ? `:${row.status}` : ""}`;
+    out.push({ kind: "figure", figure: row.figure, style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol`, ...(row.look ? { look: row.look } : {}) });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, colW - (cols > 1 ? 1.15 : 1.05), body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
+    out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, right - left - 0.95 - qtyW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
+    if (row.placed > 0) out.push({ ...(text(right, mid + (body / 72) * 0.35, String(row.placed), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty` });
   });
   y = bottom;
   if (marks.length > 0) {
