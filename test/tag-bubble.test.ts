@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, type PlotAction, type PlotDocument } from "../src/document/model.ts";
-import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleSvg, bubbleTextOf, bubbleWordsFit } from "../src/document/tag-bubble.ts";
+import { BUBBLE_MIN_DIAMETER_RATIO, BUBBLE_STROKE_IN, COMPACT_BUBBLE, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleSvg, bubbleTextOf, bubbleWordsIn, bubbleWordsOf, sheetWordPt } from "../src/document/tag-bubble.ts";
 import { bubbleWordWidthIn } from "../src/document/print-tag-font.ts";
 import { MIN_TAG_PT } from "../src/document/device.ts";
 import { paperTagsFor, sheetBubbleIn } from "../src/document/print-devices.ts";
@@ -28,15 +28,15 @@ describe("the split bubble", () => {
     expect(bubblesOn(doc)).toBe(true);
     expect(bubbleTextOf(doc, doc.devices[0]!)).toEqual({ name: "D-1-01", cable: "L", typical: "A1" });
     // The other Device is blank on both halves: not used on this job.
-    expect(bubbleTextOf(doc, doc.devices[1]!)).toEqual({ name: "C-1-01", cable: "", typical: "" });
+    expect(bubbleTextOf(doc, doc.devices[1]!)).toEqual({ name: "C-1-01", cable: "", typical: "", nameOnly: true });
     expect(bubblesOn(act(doc, { type: "setTagStyle", style: "name" }))).toBe(false);
     expect(bubblesOn(act(job(), { type: "setTagStyle", style: "bubble" }))).toBe(true);
   });
 
-  it("gives every bubble on a Sheet one size, the size its longest words need", () => {
-    const small = bubbleDiameterIn([{ name: "C-1-01", cable: "A1", typical: "N1" }], 9);
-    const long = bubbleDiameterIn([{ name: "C-1-01", cable: "A1", typical: "N1" }, { name: "WAP-12-104", cable: "(2)E1", typical: "TBD" }], 9);
-    expect(long).toBeGreaterThan(small);
+  it("gives every bubble in a job one size, Schneider's ring or its small one, whatever the tags say", () => {
+    // SE-011: 27.1 pt round 6.29 pt words. Galaxy and 550 Madison: 20.2 to 20.7 pt, three quarters of it.
+    expect(bubbleDiameterIn(9)).toBeCloseTo((9 / 72) * BUBBLE_MIN_DIAMETER_RATIO, 3);
+    expect(bubbleDiameterIn(9, "compact") / bubbleDiameterIn(9)).toBeCloseTo(COMPACT_BUBBLE, 2);
     let doc = act(job(), { type: "setTagStyle", style: "bubble" });
     const sheet = findSheet(doc, "B1")!;
     const tags = paperTagsFor(doc, sheet);
@@ -60,7 +60,7 @@ describe("the split bubble", () => {
     // Ring 1.0 to 1.8 pt on Arch D, never lighter than the symbols' 1.2 pt.
     expect(BUBBLE_STROKE_IN * 72).toBeGreaterThanOrEqual(1.1);
     expect(BUBBLE_STROKE_IN * 72).toBeLessThanOrEqual(1.8);
-    const d = bubbleDiameterIn([{ name: "D-1-01", cable: "L", typical: "A1" }], 9) * 72;
+    const d = bubbleDiameterIn(9) * 72;
     // Schneider's B02: 6.29 pt words in a 27 pt ring; Plot's default 6.19 pt tags in 27.5 (UI audit 21).
     expect(9 / d).toBeGreaterThanOrEqual(0.22);
     expect(9 / d).toBeLessThanOrEqual(0.26);
@@ -69,20 +69,49 @@ describe("the split bubble", () => {
     expect(new Set([layout.name.sizePt, layout.cable.sizePt, layout.typical.sizePt])).toEqual(new Set([9]));
   });
 
-  it("grows the circle until every word fits its part, at the smallest tag size too", () => {
-    for (const size of [MIN_TAG_PT, 9, 12]) {
-      const text = { name: "WAP-12-104", cable: "(2)E1", typical: "TBD" };
-      const d = bubbleDiameterIn([text], size);
-      expect(bubbleWordsFit(text, d / 2, size)).toBe(true);
-      const r = d / 2;
-      const layout = bubbleLayout(d, size);
-      // Each code stays right of the half line and inside the ring.
-      const w = bubbleWordWidthIn(text.cable, size);
-      expect(-layout.cable.dx - w / 2).toBeGreaterThan(0);
-      expect(Math.hypot(-layout.cable.dx + w / 2, layout.cable.dy + ((size / 72) * 0.72) / 2)).toBeLessThan(r);
-      const nameW = bubbleWordWidthIn(text.name, size);
-      expect(Math.hypot(nameW / 2, -layout.name.dy + ((size / 72) * 0.72) / 2)).toBeLessThan(r);
+  it("fits every word in its part of the fixed ring: smaller, then pressed narrower, at both ring sizes", () => {
+    for (const fit of ["regular", "compact"] as const) {
+      for (const size of [MIN_TAG_PT, 9, 13.5]) {
+        for (const text of [{ name: "WAP-12-104", cable: "(2)E1", typical: "TBD" }, { name: "IC-1-01", cable: "A1,(2)F1", typical: "A1" }, { name: "CR-1-05", cable: "L1+2", typical: "A1" }]) {
+          const d = bubbleDiameterIn(size, fit);
+          const r = d / 2;
+          const words = bubbleWordsIn(text, d, size);
+          const pt = words.sizePt ?? size;
+          const layout = bubbleLayout(d, pt);
+          // Each code stays clear of the half line and inside the ring.
+          const w = bubbleWordWidthIn(words.cable, pt) * (words.squeeze?.cable ?? 1);
+          expect(-layout.cable.dx - w / 2, `${fit} ${size} ${text.name}`).toBeGreaterThan(0);
+          expect(Math.hypot(-layout.cable.dx + w / 2, layout.cable.dy + ((pt / 72) * 0.72) / 2)).toBeLessThan(r);
+          const nameW = bubbleWordWidthIn(words.name, pt) * (words.squeeze?.name ?? 1);
+          expect(Math.hypot(nameW / 2, -layout.name.dy + ((pt / 72) * 0.72) / 2)).toBeLessThan(r);
+        }
+      }
     }
+  });
+
+  it("sets a Sheet's words one size, and presses a lone long code narrower instead of shrinking its tag", () => {
+    const d = bubbleDiameterIn(13.5);
+    const speakers = Array.from({ length: 20 }, (_, n) => ({ name: `SPK-1-${String(n + 1).padStart(2, "0")}`, cable: "U1", typical: "V4" }));
+    const amp = { name: "AMP-1-01", cable: "A1,(2)U1", typical: "V6" };
+    const sheetPt = sheetWordPt([...speakers, amp], d, 13.5);
+    expect(sheetPt).toBeLessThanOrEqual(13.5);
+    // Nine in ten set the size: one amplifier does not shrink the speakers.
+    expect(sheetWordPt(speakers, d, 13.5)).toBe(sheetPt);
+    for (const speaker of speakers) expect(bubbleWordsIn(speaker, d, 13.5, sheetPt).sizePt ?? 13.5).toBe(sheetPt);
+    // Its long code is pressed narrower, and its name is left alone.
+    const words = bubbleWordsIn(amp, d, 13.5, sheetPt);
+    expect(words.sizePt ?? 13.5).toBeGreaterThanOrEqual(6.75);
+    expect(words.squeeze?.cable).toBeLessThan(1);
+    expect(words.squeeze?.name).toBeUndefined();
+  });
+
+  it("prints a tag with no cable and no Typical as its name alone, and keeps -- for one empty half", () => {
+    const made = act(job(), { type: "setTagStyle", style: "bubble" });
+    const doc = act(made, { type: "setDeviceTypical", deviceIds: [made.devices[0]!.id], value: { kind: "ref", typicalId: "t-a1" } });
+    expect(bubbleWordsOf(doc, doc.devices[1]!)).toEqual({ name: "C-1-01", cable: "", typical: "", nameOnly: true });
+    const svg = bubbleSvg(bubbleWordsOf(doc, doc.devices[1]!), 0.5, 9).svg;
+    expect(svg).not.toContain("<path");
+    expect(svg).not.toContain(">--<");
   });
 
   it("draws each word on the desk at its printed length", () => {

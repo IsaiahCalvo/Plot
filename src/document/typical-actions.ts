@@ -41,6 +41,8 @@ import {
  */
 
 export type TagStyle = "auto" | "name" | "bubble";
+/** His pick for the job's bubble ring; Auto (or none saved) lets Plot choose. */
+export type TagFitPick = "auto" | "regular" | "compact";
 
 export type TypicalPatch = Partial<{
   title: string;
@@ -83,11 +85,13 @@ export type TypicalAction =
   | { readonly type: "deleteBlock"; readonly blockId: string }
   /** Move placed Devices to another Block, keeping their tags. */
   | { readonly type: "setDeviceBlock"; readonly deviceIds: readonly string[]; readonly blockId: string }
-  | { readonly type: "setTagStyle"; readonly style: TagStyle };
+  | { readonly type: "setTagStyle"; readonly style: TagStyle }
+  /** The job's bubble ring: Auto picks by plan scale and crowding (print-devices.ts `tagFitOf`). */
+  | { readonly type: "setTagFit"; readonly fit: TagFitPick };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
   "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
-  "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
+  "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle", "setTagFit",
   "addBlock", "editBlock", "deleteBlock", "setDeviceBlock",
 ];
 
@@ -101,6 +105,7 @@ export type TypicalHost = {
   readonly devices: readonly Device[];
   readonly stencil: Stencil;
   readonly tagStyle?: TagStyle;
+  readonly tagFit?: TagFitPick;
 };
 
 export class TypicalActionError extends Error {
@@ -393,6 +398,9 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
     case "setTagStyle":
       if (action.style !== "auto" && action.style !== "name" && action.style !== "bubble") throw new TypicalActionError("Pick a tag style");
       return { tagStyle: action.style };
+    case "setTagFit":
+      if (action.fit !== "auto" && action.fit !== "regular" && action.fit !== "compact") throw new TypicalActionError("Pick a bubble size");
+      return { tagFit: action.fit };
     default:
       throw new TypicalActionError(`Unknown Typical edit ${(action as { type: string }).type}`);
   }

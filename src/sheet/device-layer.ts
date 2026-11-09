@@ -6,7 +6,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
 import { drawnSymbol } from "../document/plan-symbols.ts";
 import { tileWords } from "./stencil.ts";
-import { sheetBubbleIn, tagSizePt, taggedDevices } from "../document/print-devices.ts";
+import { sheetBubbleIn, sheetBubbleWordPt, tagSizePt, taggedDevices } from "../document/print-devices.ts";
 import { bubbleSvg, bubbleWordsIn, bubbleWordsOf } from "../document/tag-bubble.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { statusAttr, statusKey, statusMarksHtml } from "./device-status-marks.ts";
@@ -43,7 +43,7 @@ let lastLayer: { className: string; style: string; marks: MarkPart[] } | null = 
 type Cached = { name: string; blockId: string; w: number; h: number; location: string | undefined; block: Block | undefined; px: number; bubble: string; body: Body };
 
 /** The open Sheet's split bubble, when bubbles are on: its shared diameter and the tag size. */
-type BubbleOn = { diameterIn: number; sizePt: number } | null;
+type BubbleOn = { diameterIn: number; sizePt: number; wordPt: number } | null;
 const bodyCache = new Map<string, Cached>();
 
 function cachedBody(device: Placed, block: Block | undefined, pxPerIn: number, bubble: string): Body | null {
@@ -70,9 +70,9 @@ function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn, tag
   // print-devices.ts, Isaiah 2026-10-20). The desk still grew DC-1-06's ring a third past its neighbours'.
   const words = bubbleWordsOf(document, device);
   const diameterIn = bubble.diameterIn;
-  const text = bubbleWordsIn(words, diameterIn, bubble.sizePt);
+  const text = bubbleWordsIn(words, diameterIn, bubble.sizePt, bubble.wordPt);
   const drawn = bubbleSvg(text, diameterIn, bubble.sizePt);
-  const key = `${text.cable}|${text.typical}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}`;
+  const key = `${text.cable}|${text.typical}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}|${text.squeeze ? JSON.stringify(text.squeeze) : ""}`;
   return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
 }
 
@@ -129,7 +129,7 @@ export function renderDeviceLayerHtml(input: {
     .map((device) => drawnAt(device, shifts));
   const tagged = new Set(taggedDevices(input.document, shown));
   const diameterIn = sheetBubbleIn(input.document, [...tagged]);
-  const bubble: BubbleOn = diameterIn ? { diameterIn, sizePt: tagSizePt(input.document.tagSizePt) } : null;
+  const bubble: BubbleOn = diameterIn ? { diameterIn, sizePt: tagSizePt(input.document.tagSizePt), wordPt: sheetBubbleWordPt(input.document, [...tagged], diameterIn) } : null;
   const marks: MarkPart[] = shown
     .map((device) => ({
       id: device.id,

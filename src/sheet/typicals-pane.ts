@@ -6,6 +6,7 @@ import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical } from "../document/typicals.ts";
 import { bubblesOn } from "../document/tag-bubble.ts";
+import { tagFitOf } from "../document/print-devices.ts";
 import { icon } from "../shell/icons.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
 import { hayMatches, queryWords } from "./block-search.ts";
@@ -153,8 +154,16 @@ function tagStyleHtml(document: PlotDocument, edit: boolean): string {
   const shown = bubblesOn(document) ? "split bubbles" : "names";
   const item = (value: string, label: string): string =>
     `<button type="button" class="seg-item" data-ty-tag-style="${value}" aria-pressed="${style === value}" ${edit ? "" : "disabled"}>${label}</button>`;
+  const fit = document.tagFit ?? "auto";
+  const small = tagFitOf(document) === "compact";
+  const size = (value: string, label: string): string =>
+    `<button type="button" class="seg-item" data-ty-tag-fit="${value}" aria-pressed="${fit === value}" ${edit ? "" : "disabled"}>${label}</button>`;
+  const sizeRow = bubblesOn(document)
+    ? `<div class="pp-row"><span class="pp-label">Bubbles</span><div class="pp-val"><div class="seg pp-seg" role="group" aria-label="Bubble size">${size("auto", "Auto")}${size("regular", "Regular")}${size("compact", "Small")}</div></div></div>
+    <p class="ty-hint">Bubbles are ${small ? "small" : "regular"} on every plan. Auto picks small when the plans print smaller than 1/16" = 1'-0" or a plan is crowded.</p>`
+    : "";
   return `<div class="pp-row"><span class="pp-label">Tags</span><div class="pp-val"><div class="seg pp-seg" role="group" aria-label="Tag style">${item("auto", "Auto")}${item("name", "Name")}${item("bubble", "Bubble")}</div></div></div>
-    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>`;
+    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>${sizeRow}`;
 }
 
 /** The pane body: tag style, the job's Typicals, the library, the Cable Types; or the open Typical alone. */

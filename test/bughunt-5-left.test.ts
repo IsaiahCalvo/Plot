@@ -21,7 +21,7 @@ function nameReachIn(text: BubbleText, diameterIn: number, sheetPt: number): num
   const words = bubbleWordsIn(text, diameterIn, sheetPt);
   const pt = words.sizePt ?? sheetPt;
   const layout = bubbleLayout(diameterIn, pt);
-  const half = bubbleWordWidthIn(words.name, pt) / 2 + BUBBLE_WORD_STROKE_PT / 144;
+  const half = (bubbleWordWidthIn(words.name, pt) * (words.squeeze?.name ?? 1)) / 2 + BUBBLE_WORD_STROKE_PT / 144;
   const top = -layout.name.dy + ((pt / 72) * 0.72) / 2;
   return Math.hypot(half, top);
 }
@@ -30,23 +30,19 @@ describe("bughunt 5, item 9: a long tag's words stay inside its ring", () => {
   for (const sheetPt of [9, 12]) {
     it(`at ${sheetPt} pt tags, on the desk and in the PDF (one layout)`, () => {
       const names = [LONG, "CAMERA-NORTH-STAIR", ...SHORT];
-      const d = bubbleDiameterIn(names.map(tag), sheetPt);
+      const d = bubbleDiameterIn(sheetPt);
       for (const name of names) {
-        expect(nameReachIn(tag(name), d, sheetPt), name).toBeLessThanOrEqual(d / 2 - BUBBLE_STROKE_IN / 2);
+        expect(nameReachIn(tag(name), d, sheetPt), name).toBeLessThanOrEqual(d / 2 - BUBBLE_STROKE_IN / 2 + 1e-9);
       }
     });
   }
 
-  it("keeps round 3: short tags print at the Sheet's type, the long one smaller, never under 6.75 pt", () => {
-    const short = bubbleDiameterIn(SHORT.map(tag), 9);
-    const all = bubbleDiameterIn([...SHORT, LONG].map(tag), 9);
-    expect(all).toBeGreaterThan(short);
-    for (const name of SHORT) expect(bubbleWordsIn(tag(name), all, 9).sizePt).toBeUndefined();
-    expect(bubbleWordsIn(tag(LONG), all, 9).sizePt).toBe(6.75);
-  });
-
-  it("leaves a Sheet of short tags its old size", () => {
-    expect(bubbleDiameterIn(SHORT.map(tag), 9)).toBe(bubbleDiameterIn(SHORT.slice(0, 3).map(tag), 9));
+  it("keeps round 3: short tags print at the Sheet's type, the long one at the floor and pressed to fit", () => {
+    const d = bubbleDiameterIn(9);
+    for (const name of SHORT) expect(bubbleWordsIn(tag(name), d, 9).sizePt).toBeUndefined();
+    const long = bubbleWordsIn(tag(LONG), d, 9);
+    expect(long.sizePt).toBe(6.75);
+    expect(long.squeeze?.name).toBeLessThan(1);
   });
 });
 

@@ -425,6 +425,7 @@ const LABELS: Record<string, string | null> = {
   deleteBlock: "Delete Block",
   setDeviceBlock: "Move to Block",
   setTagStyle: "Change tag style",
+  setTagFit: "Change bubble size",
 };
 
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */

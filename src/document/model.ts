@@ -274,6 +274,7 @@ import {
   isTypicalAction,
   syncAllDeviceLinks,
   TypicalActionError,
+  type TagFitPick,
   type TagStyle,
   type TypicalAction,
 } from "./typical-actions.ts";
@@ -512,6 +513,8 @@ export type PlotDocument = {
   readonly typicals: readonly Typical[];
   /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
   readonly tagStyle?: TagStyle;
+  /** The bubble ring he picked for the job; absent or "auto": Plot picks (print-devices.ts `tagFitOf`). */
+  readonly tagFit?: TagFitPick;
   /** Closets, the equipment in them, and every cable run with both ends (links/, docs/spec/v2/model-linking.md). Absent in a PLT from before. */
   readonly closets?: readonly Closet[];
   readonly equipment?: readonly Equipment[];
@@ -4116,10 +4119,11 @@ function parseSymbolStyles(value: unknown): { symbolStyles?: BlockSymbolStyles }
   return Object.keys(styles).length ? { symbolStyles: styles } : {};
 }
 
-function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {
+function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle; tagFit?: TagFitPick } {
   try {
     const tagStyle = raw.tagStyle === "name" || raw.tagStyle === "bubble" ? raw.tagStyle : "auto";
-    return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle };
+    const tagFit = raw.tagFit === "regular" || raw.tagFit === "compact" ? { tagFit: raw.tagFit as TagFitPick } : {};
+    return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle, ...tagFit };
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The Typicals are damaged.");
   }
