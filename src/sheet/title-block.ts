@@ -1,5 +1,6 @@
 import { drawingTitleClipIn, drawingTitleIsCut, drawingTitleLineLimit, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
+import { revisionCellCss } from "../document/revision-cell-fit.ts";
 import {
   titleBlockScaleLabel,
   drawingSizeLabel,
@@ -55,11 +56,17 @@ function titleFit(text: string): string {
 }
 
 /** The strip's rows: read from the set's issues (slice 14), as the PDF prints them. */
+/** A long revision cell shrinks to its one line, as the PDF prints it. */
+function revFit(text: string, col: number): string {
+  const css = revisionCellCss(text, col);
+  return css ? ` style="${css}"` : "";
+}
+
 function revisionRows(sheet: Sheet, document: PlotDocument): string {
   return sheetRevisionRows(sheet, document.issues)
     .map((row, index) => {
       const cells = REVISION_COLUMNS.map(
-        (column) => `<td${field(revisionFieldName(index, column.key))}>${esc(row[column.key])}</td>`,
+        (column, col) => `<td${field(revisionFieldName(index, column.key))}${revFit(row[column.key], col)}>${esc(row[column.key])}</td>`,
       ).join("");
       return `<tr>${cells}</tr>`;
     })

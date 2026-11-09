@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JOB, useJob } from "./agent-cli-kit.ts";
-import { resolutionOf } from "../src/document/set-schedules/storage.ts";
+import { resolutionOf, verkadaKbps } from "../src/document/set-schedules/storage.ts";
+import { CAMERA_LENSES } from "../src/document/typical-gen/camera-lens.ts";
 import { hasTrimArt, trimModelOf } from "../src/document/typical-gen/door-lock-art.ts";
 import { LE_LOCK } from "../src/document/typical-gen/presets/door-wireless-le.ts";
 import { AD400_LOCK } from "../src/document/typical-gen/presets/door-wireless-pim.ts";
@@ -20,23 +21,34 @@ const { ok, fails } = useJob(async (cli) => {
 const rowsOf = (table: any): any[] => table.groups.flatMap((group: any) => group.rows);
 
 describe("Storage and Bandwidth", () => {
-  it("groups the recorder cameras and works out bandwidth and storage as EDC's calculator does; Verkada stays off", async () => {
+  it("groups the recorder cameras and works out bandwidth and storage as EDC's calculator does; a Verkada camera stores on itself", async () => {
     const table = await ok("schedule", "show", JOB, "storage");
     // Not in the set until he puts it there; then it prints under the Camera Schedule, on its Sheet.
     expect(table.sheets).toEqual([]);
     await ok("schedule", "sheets", JOB, "storage");
     expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["N01"]);
     const rows = rowsOf(table);
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
+    // Verkada's published default HQ rate for the CB53-E, and no recorder storage.
+    expect(rows[1].cells).toMatchObject({ Qty: "1", "Data Rate (Kbps)": "3000", FPS: "", "Bandwidth (Mbps)": "3.00", "Storage (GB)": "On camera" });
     // 3 heads x 3010 Kbps (5M, H.265, 10 FPS); 2 cameras = 18.06 Mbps; 30 days at 100 % = 5,851.44 GB.
     expect(rows[0].cells).toMatchObject({ Qty: "2", Resolution: "5M x 3", "Data Rate (Kbps)": "9030", "Bandwidth (Mbps)": "18.06", "Storage (GB)": "5,851.44" });
-    expect(table.total).toEqual(["2", "", "", "", "", "", "", "", "18.1 Mbps", "5.85 TB"]);
+    expect(table.total).toEqual(["3", "", "", "", "", "", "", "", "21.1 Mbps", "5.85 TB"]);
   });
 
   it("takes a typed data rate, motion and days per camera (the Calvary calculator's 4 x 3010 at 40 % = 1,560.38 GB)", async () => {
     await ok("device", "set", JOB, "C-1-01", "C-1-02", "--recordKbps", "6020", "--motion", "40");
     const rows = rowsOf(await ok("schedule", "show", JOB, "storage"));
     expect(rows[0].cells).toMatchObject({ Qty: "2", Compression: "", "Data Rate (Kbps)": "6020", "Motion %": "40", "Bandwidth (Mbps)": "12.04", "Storage (GB)": "1,560.38" });
+  });
+
+  it("knows Verkada's published HQ rate for every Verkada camera in the lens table", () => {
+    for (const product of Object.keys(CAMERA_LENSES).filter((name) => name.startsWith("Verkada "))) expect(verkadaKbps(product), product).toBeGreaterThan(0);
+    expect(verkadaKbps("Verkada CD63-E")).toBe(4500);
+    expect(verkadaKbps("Verkada CD43-E")).toBe(3000);
+    expect(verkadaKbps("Verkada CH53-E")).toBe(4500);
+    expect(verkadaKbps("Verkada CP63-E")).toBe(5000);
+    expect(verkadaKbps("Axis P3265-LV")).toBeNull();
   });
 
   it("names the calculator's resolutions from the lens table", () => {

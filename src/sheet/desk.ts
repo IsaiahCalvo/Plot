@@ -323,7 +323,8 @@ function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: nu
 }
 
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
-const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number }>();
+/** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
+const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
 type DeskRect = { readonly left: number; readonly right: number; readonly height: number; readonly windowHeight: number };
 
 /**
@@ -1298,9 +1299,48 @@ export function bindDesk(input: {
   const glideFit = (): boolean => {
     const held = fitHolds.get(sheet.id);
     if (!held || !paperSlot || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
-    if (!onlyLeftEdge(held.rect, rectNow()) || Math.abs(held.rect.left - rectNow().left) < 1) return false;
+    const now = rectNow();
+    // Not under a docked table: a left panel that closed there fitted the paper into the short
+    // desk, 820 px down to 456 (Nov 9 walk). There the paper holds, as the table's own opening does.
+    const left = onlyLeftEdge(held.rect, now) && Math.abs(held.rect.left - now.left) >= 1 && Math.abs(now.height - held.fit.height) < 1;
+    // A table closed under a paper that was fitted while it was open (a job that opens with its
+    // table docked): the paper stayed small on an empty desk until Ctrl+0 (Nov 9 walk).
+    // The same when a left panel closed while the table was up: back at full height, the desk is
+    // wider than the one the paper was fitted to.
+    const grew = now.height > held.fit.height + 1 || (Math.abs(now.height - held.fit.height) < 1 && Math.abs(now.left - held.fit.left) >= 1);
+    const taller = onlyBottomEdge(held.rect, now) && now.height > held.rect.height + 1 && grew;
+    if (!left && !taller) return false;
+    // A table closes in one frame, so the fit would snap the paper from 820 to 1084 px. It is
+    // fitted at once and eased from where it stood (FLIP). A left panel slides, and each of its
+    // steps is its own small fit, so that case needs no ease.
+    const from = taller ? { left: held.paperLeft, top: held.paperTop, width: paperSlot.getBoundingClientRect().width } : null;
     fitSheet();
+    if (from) easePaperFrom(from);
     return true;
+  };
+
+  let easeFrame = 0;
+  const easePaperFrom = (from: { left: number; top: number; width: number }): void => {
+    if (!paperSlot || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const slot = paperSlot;
+    const to = slot.getBoundingClientRect();
+    if (to.width < 1 || (Math.abs(to.left - from.left) < 1 && Math.abs(to.top - from.top) < 1 && Math.abs(to.width - from.width) < 1)) return;
+    cancelAnimationFrame(easeFrame);
+    slot.style.transition = "none";
+    slot.style.transformOrigin = "0 0";
+    slot.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+    easeFrame = requestAnimationFrame(() => {
+      slot.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+      slot.style.transform = "";
+      const done = (): void => {
+        slot.style.transition = "";
+        slot.style.transformOrigin = "";
+        slot.removeEventListener("transitionend", done);
+      };
+      slot.addEventListener("transitionend", done);
+      // A transition that never runs (a hidden tab) still lets go.
+      window.setTimeout(done, 260);
+    });
   };
 
   /** The desk size the paper and its margin were last laid out for. */
@@ -1566,7 +1606,7 @@ export function bindDesk(input: {
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
     const at = paperSlot.getBoundingClientRect();
-    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom });
+    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom, fit: rectNow() });
     else fitHolds.delete(sheet.id);
     flash();
   };

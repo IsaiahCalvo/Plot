@@ -18,7 +18,8 @@ import type { SetColumn, SetRow, SetScheduleHost, SetTable } from "./table.ts";
  * 100 % for 30 days 36,640.51 GB; 4 x 3010 at 40 % = 1,560.38 GB).
  *
  * Verkada cameras keep their video on the camera (and its cloud), so they need
- * no recorder storage and stay off the table; a Verkada-only job prints none.
+ * no recorder storage: their rows carry Verkada's published stream rate, for
+ * the network, and "On camera" for storage, and stay out of the storage total.
  */
 
 /** Seconds in a day: the calculator records around the clock. */
@@ -36,6 +37,38 @@ export const DEFAULT_DAYS = 30;
  * Camera Schedule, or plot device set --recordKbps).
  */
 const RATES: Readonly<Record<string, number>> = { "4K@10": 7068, "4K@15": 9486, "5M@10": 3010 };
+
+/**
+ * Verkada's published video rates, Kbps, read 2026-11-09 from help.verkada.com:
+ * "Modify High Quality Video Bitrates" (the HQ presets; Enhanced is the default,
+ * variable, and its figure is the ceiling), "Camera Video Resolution" (HQ "up
+ * to" and SQ by model) and "Bandwidth Consumption & Uplink Requirements for
+ * Video" (HQ per camera). The table holds the default HQ rate: what a camera
+ * sends while someone watches it or plays back motion. Left alone it sends 20
+ * to 50 Kbps (80 to 200 for a four-head CH), and SQ is 300 or 600.
+ *
+ * Verkada prints one figure for a whole multi-sensor camera, so it is not
+ * multiplied by heads. Where its pages differ (CH53-E: 3,000 on the bitrate
+ * page, 4.5 Mbps on the uplink page; CY63-E: 4,500 and 3 Mbps) the table takes
+ * the higher. The CP63-E is its HQ rate while it moves (3 Mbps held still).
+ * Verkada publishes no frame rate or codec per rate, so those cells stay blank.
+ */
+const VERKADA_HQ: readonly (readonly [RegExp, number])[] = [
+  [/^CP63/, 5000],
+  [/^CH53-E$/, 4500],
+  // The 4K line (CD6x, CB6x, CY63-E, CH63-E, CR63) and both fisheyes.
+  [/^(C[DBYHR]6\d|CF8\d)/, 4500],
+  // The 5MP, 3MP and 2MP line: CD5x to CD2x, CB5x, CY53-E, CH52-E, the CM4x mini domes.
+  [/^(C[DBYH][2-5]\d|CM4\d)/, 3000],
+  [/^CM22/, 1500],
+];
+
+/** Verkada's default HQ rate for a product ("Verkada CD43-E"), or null when it is not a Verkada camera Verkada lists. */
+export function verkadaKbps(product: string): number | null {
+  const model = /verkada\s+([A-Z]{2}\d{2}\S*)/i.exec(product)?.[1]?.toUpperCase();
+  if (!model) return null;
+  return VERKADA_HQ.find(([pattern]) => pattern.test(model))?.[1] ?? null;
+}
 
 const COLUMNS: readonly SetColumn[] = [
   { key: "qty", header: "Qty", weight: 0.4, align: "center" },
@@ -65,9 +98,9 @@ function positive(text: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-type Setting = { model: string; resolution: string; compression: string; kbps: number | null; fps: number; motion: number; days: number };
+type Setting = { model: string; resolution: string; compression: string; kbps: number | null; fps: number; motion: number; days: number; /** A Verkada camera: it records on itself, so no recorder storage. */ onCamera?: true };
 
-/** What one camera records at: what he typed, else the calculator's figure for its resolution. Null for a camera with no recorder (Verkada) or no lens. */
+/** What one camera sends: what he typed, else Verkada's published rate, else the calculator's figure for its resolution. Null for a Device that is no camera. */
 export function recordingOf(host: SetScheduleHost, device: Device): Setting | null {
   const optics = cameraOptics(host, device);
   const typed = positive(deviceField(device, "recordKbps"));
@@ -75,7 +108,7 @@ export function recordingOf(host: SetScheduleHost, device: Device): Setting | nu
   if (optics.kind === "none" && typed === null) return null;
   const product = optics.kind === "none" ? "" : optics.product;
   const model = deviceField(device, "model").trim() || product || device.description.trim() || device.name;
-  if (/verkada/i.test(`${product} ${model}`)) return null;
+  const verkada = /verkada/i.test(`${product} ${model}`);
   const fps = positive(deviceField(device, "fps")) ?? DEFAULT_FPS;
   const motion = Math.min(100, positive(deviceField(device, "motion")) ?? DEFAULT_MOTION);
   const days = positive(deviceField(device, "recordDays")) ?? DEFAULT_DAYS;
@@ -84,14 +117,18 @@ export function recordingOf(host: SetScheduleHost, device: Device): Setting | nu
   // Each head of a multi-sensor camera sends its own stream.
   const heads = lens?.layout === "heads" ? (lens.sensors ?? 1) : 1;
   const table = resolution ? RATES[`${resolution}@${fps}`] : undefined;
-  const kbps = typed ?? (table !== undefined ? table * heads : null);
   const shown = resolution && heads > 1 ? `${resolution} x ${heads}` : resolution;
+  if (verkada) {
+    const published = verkadaKbps(/verkada/i.test(product) ? product : `Verkada ${model}`);
+    return { model, resolution: shown, compression: "", kbps: typed ?? published, fps: DEFAULT_FPS, motion: DEFAULT_MOTION, days: DEFAULT_DAYS, onCamera: true };
+  }
+  const kbps = typed ?? (table !== undefined ? table * heads : null);
   return { model, resolution: shown, compression: typed === null && table !== undefined ? "H.265" : "", kbps, fps, motion, days };
 }
 
 const fixed = (value: number, places: number): string => value.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
 
-/** The cameras that record to the job's recorder: not Verkada, not removed, not a later phase. */
+/** The cameras the table counts: not removed, not a later phase. */
 export function storageDevices(host: SetScheduleHost): Device[] {
   return cameraDevices(host).filter((device) => !isRemoved(device) && !isFuture(device) && recordingOf(host, device) !== null);
 }
@@ -109,15 +146,17 @@ export function storageSchedule(host: SetScheduleHost): SetTable {
   let mbpsTotal = 0;
   let gbTotal = 0;
   let unknown = 0;
+  let recorded = 0;
   const rows: SetRow[] = [...groups.values()].map(({ setting, ids }) => {
     count += ids.length;
     const mbps = setting.kbps === null ? null : (ids.length * setting.kbps) / 1000;
     // Megabits a second to megabytes over the days, then to the calculator's (decimal) gigabytes.
-    const gb = mbps === null ? null : (mbps * (setting.motion / 100) * setting.days * SECONDS_A_DAY) / 8 / 1000;
-    if (mbps === null || gb === null) unknown += ids.length;
-    else {
-      mbpsTotal += mbps;
+    const gb = mbps === null || setting.onCamera ? null : (mbps * (setting.motion / 100) * setting.days * SECONDS_A_DAY) / 8 / 1000;
+    if (mbps === null) unknown += ids.length;
+    else mbpsTotal += mbps;
+    if (gb !== null) {
       gbTotal += gb;
+      recorded += ids.length;
     }
     return {
       deviceIds: ids,
@@ -127,16 +166,16 @@ export function storageSchedule(host: SetScheduleHost): SetTable {
         setting.resolution,
         setting.compression,
         setting.kbps === null ? "Type it" : String(Math.round(setting.kbps)),
-        String(setting.fps),
-        String(setting.motion),
-        String(setting.days),
+        setting.onCamera ? "" : String(setting.fps),
+        setting.onCamera ? "" : String(setting.motion),
+        setting.onCamera ? "" : String(setting.days),
         mbps === null ? "" : fixed(mbps, 2),
-        gb === null ? "" : fixed(gb, 2),
+        setting.onCamera ? "On camera" : gb === null ? "" : fixed(gb, 2),
       ],
     };
   });
   const table: SetTable = { title: "Storage and Bandwidth", columns: COLUMNS, groups: [{ heading: "", rows }] };
   if (rows.length === 0) return table;
   const left = unknown > 0 ? `${count} (${unknown} with no data rate)` : String(count);
-  return { ...table, total: [left, "", "", "", "", "", "", "", `${fixed(mbpsTotal, 1)} Mbps`, `${fixed(gbTotal / 1000, 2)} TB`] };
+  return { ...table, total: [left, "", "", "", "", "", "", "", `${fixed(mbpsTotal, 1)} Mbps`, recorded > 0 ? `${fixed(gbTotal / 1000, 2)} TB` : "On camera"] };
 }

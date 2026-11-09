@@ -32,6 +32,10 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
         page.strokeRgb(INK).lineWidthIn(GRID).circleIn(view.x + item.cx, view.y + item.cy, item.r, "s");
         break;
       case "ring":
+        if (item.fill) {
+          page.save().fillAlpha(item.fill.alpha).fillRgb(item.fill.color).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "f");
+          page.restore();
+        }
         page.strokeRgb(INK).lineWidthIn(item.weight).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "s");
         break;
       case "figure":

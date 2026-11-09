@@ -1,3 +1,4 @@
+import type { Layer } from "./layers.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
 import { blockPlainName, isBlockCode } from "./block-words.ts";
 import type { CableType } from "./cable-types.ts";
@@ -36,6 +37,8 @@ export type FrontHost = {
   readonly overrides?: Overrides;
   readonly issues?: readonly SetIssue[];
   readonly lineSymbols?: true;
+  /** The job's Layers: the Legend's DORI key takes the Camera views color from them. */
+  readonly layers?: readonly Layer[];
   readonly symbolStyles?: BlockSymbolStyles;
   /** The riser's backbones: their cables print on C01, so the Legend lists their codes (bughunt 20). */
   readonly riser?: ClosetSource["riser"];

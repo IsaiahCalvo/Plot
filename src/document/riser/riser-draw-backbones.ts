@@ -1,7 +1,7 @@
 import { floorAbove, floorBelow } from "../floor-label.ts";
 import { findCableType } from "../cable-types.ts";
 import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../closets.ts";
-import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
+import type { BuildingPage, DrawInput, Placed, PlacedBox, PlacedRow } from "./riser-draw.ts";
 import type { RiserClosetInfo } from "./riser-model.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { widthU } from "./riser-bands.ts";
@@ -46,9 +46,12 @@ const TWIN_LANE = 5;
  * The y (u) a same-floor run between two columns crosses at: halfway between the lower closet's
  * second line of words and the floor's name over the floor line. Null when no room is left there.
  */
-function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly bottom: number } | undefined, extra = 0): number | null {
+function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly top?: number; readonly bottom: number } | undefined, extra = 0, rows: readonly PlacedRow[] = []): number | null {
   if (!band) return null;
-  const words = Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch * (1 + extra) + 2;
+  // Group words in the columns the run passes under hang lower than the closets' own words when they are long.
+  const [c0, c1] = [Math.min(pa.col, pb.col), Math.max(pa.col, pb.col)];
+  const hung = rows.filter((row) => row.col >= c0 && row.col <= c1 && row.wordsBottom !== undefined && row.y > (band.top ?? -Infinity) && row.y < band.bottom).map((row) => row.wordsBottom! + 2);
+  const words = Math.max(Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch * (1 + extra) + 2, ...hung);
   const floorWords = band.bottom - U.floorText - 5;
   return floorWords - words >= 3 ? (words + floorWords) / 2 : null;
 }
@@ -157,7 +160,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Between two columns on one floor the run goes down each lane and across the band's foot, under the
     // closets' words (CLI-E2E-2). Elsewhere no line is drawn along the floor: each end's label names the other closet.
     const [pa, pb] = boxes;
-    const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor)) : null;
+    const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor), 0, placed.rows) : null;
     if (pa && pb && foot !== null) {
       joined.push([pa, pb, backbone, foot, placed.bands.get(a.buildingFloor), [a.id, b.id], twin]);
     } else if (pa && pb && pa.col !== pb.col) {
@@ -248,7 +251,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const extra = Math.max(...ends.map((id) => extraLines.get(id) ?? 0));
     const lowest = band ? band.bottom - U.floorText - 5 : Infinity;
     // A twin's run crosses a little lower than the first's, never into the floor's name.
-    const foot = Math.min(((extra > 0 ? footed(pa, pb, band, extra) : null) ?? first) + twin * 2.5, lowest);
+    const foot = Math.min(((extra > 0 ? footed(pa, pb, band, extra, placed.rows) : null) ?? first) + twin * 2.5, lowest);
     const trace: RiserTrace = { kind: "backbone", id: backbone.id };
     const xs = [pa, pb].map((box) => {
       const x = laneOf(box.col, twin).x;

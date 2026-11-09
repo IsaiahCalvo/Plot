@@ -154,7 +154,8 @@ describe("bughunt 20: a colocation suite", { timeout: 300000 }, () => {
     const bom = await cells(JOB, "bom");
     const n1 = bom.find((r) => r.Item === "N1")!;
     expect([n1.Qty, n1.Where]).toEqual(["2", "2 runs (2 on backbones)"]);
-    expect(bom.find((r) => r.Item === "A1")!.Where).toBe("5 runs (4 on backbones)");
+    // The two landed panels' own network drops count too, as they did before they were landed (Nov 9 walk).
+    expect(bom.find((r) => r.Item === "A1")!.Where).toBe("7 runs (4 on backbones)");
     expect(cablesInSet(docOf(JOB)).map((type) => type.code)).toContain("N1");
   });
 
