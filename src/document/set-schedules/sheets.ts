@@ -9,7 +9,6 @@ import { PAGE_DRAWING_SCALE, sheetIn } from "../paper-tokens.ts";
 import { enclosureScheduleHeightIn11 } from "../gear-model/enclosure-schedule.ts";
 import { enclosureScheduleInSet, enclosureScheduleRows, WALL_FIELD_SECTION } from "../wall-fields/sheets.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
-import { boardRideOf, type PanelSheetHost } from "../panel-sheets.ts";
 import { many } from "../tables/spec.ts";
 import { avScheduleTitle, INTERCOM_SCHEDULE_TITLE } from "./av.ts";
 
@@ -160,9 +159,7 @@ type EnclosureHost = Parameters<typeof enclosureScheduleInSet>[0];
 
 /** How far down G01 the Enclosure Schedule reaches, in Viewport inches. */
 function enclosureBlockHeightIn(host: EnclosureHost): number {
-  // The Board Schedule's tables sit right under it when they share its Sheet (panel-sheets.ts): the G schedules follow those.
-  const board = boardRideOf(host as unknown as PanelSheetHost);
-  return (board ? board.bottom : enclosureScheduleHeightIn11(enclosureScheduleRows(host).length)) * PAGE_DRAWING_SCALE;
+  return enclosureScheduleHeightIn11(enclosureScheduleRows(host).length) * PAGE_DRAWING_SCALE;
 }
 
 /** The short G schedules that ride under the Enclosure Schedule on its Sheet, top to bottom. */

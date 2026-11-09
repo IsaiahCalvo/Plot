@@ -217,7 +217,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
   {
     name: "schedule sheets",
     usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off] [--own-sheet|--share]  |  plot schedule sheets <job> door --remove --sheet I02 (takes an old table off a Sheet)`,
-    summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. Short schedules of one Section share a Sheet, each under the one above (the Cable Schedule, Bill of Materials and Demolition List on one G Sheet): --own-sheet gives this one its own Sheet, --share lets it share again. The Board Schedule shares the Enclosure Schedule's Sheet the same way when both fit: plot schedule sheets <job> board --own-sheet puts it back on H01. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
+    summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. Short schedules of one Section share a Sheet, each under the one above (the Cable Schedule, Bill of Materials and Demolition List on one G Sheet): --own-sheet gives this one its own Sheet, --share lets it share again. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the schedule");
@@ -227,9 +227,8 @@ export const SCHEDULE_COMMANDS: Command[] = [
           return [{ type: "removeSheetTable", sheetId: sheet.id }];
         }
         if (flag(args, "sheet") !== undefined) throw new ArgsError("Each schedule makes its own Sheets in its Section. Leave out --sheet.");
+        const kind = printedKindOfName(ref);
         const own = bool(args, "own-sheet");
-        // The Board Schedule is no set schedule, but it shares the Enclosure Schedule's Sheet when both fit (panel-sheets.ts).
-        const kind = (own || bool(args, "share")) && /^board( schedule)?$/i.test(ref.trim()) ? "board" : printedKindOfName(ref);
         if (own || bool(args, "share")) {
           if (own && bool(args, "share")) throw new ArgsError("Give --own-sheet or --share, not both.");
           if (off) throw new ArgsError("Give --off by itself: a schedule off the set prints on no Sheet.");

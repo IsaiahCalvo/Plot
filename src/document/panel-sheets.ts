@@ -2,12 +2,7 @@ import type { Sheet } from "./sheet.ts";
 import { TITLE_STRIP_DEPTH_IN, viewportBoxInches, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN } from "./sheet.ts";
 import { PAGE_DRAWING_SCALE } from "./paper-tokens.ts";
 import { panelJob, type PanelHost } from "./panel-layout/index.ts";
-import { boardScheduleUnder, panelPageDrawing, panelPages, panelPageTitle, type PanelPage } from "./panel-layout/pages.ts";
-import { handWorkOf } from "./recipes/generated.ts";
-import { typicalSheetOf } from "./detail-sheets.ts";
-import { isScheduleAlone } from "./schedule-placement.ts";
-import { enclosureScheduleHeightIn11 } from "./gear-model/enclosure-schedule.ts";
-import { enclosureScheduleInSet, enclosureScheduleRowCount, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
+import { panelPageDrawing, panelPages, panelPageTitle, type PanelPage } from "./panel-layout/pages.ts";
 import { contentHash, type GeneratedColumn } from "./typical-drawing.ts";
 import { drawingNumber } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
@@ -29,64 +24,8 @@ const PAGE_W = (EDC_ARCH_D_TEMPLATE.paper.widthIn - TITLE_STRIP_DEPTH_IN - VIEWP
 
 export type PanelSheetHost = Omit<PanelHost, "sections"> & { readonly sections: readonly { readonly letter: string; readonly sheets: readonly Sheet[] }[] };
 
-/** Section H's pages. A Board Schedule that sits under the Enclosure Schedule on G's Sheet (`boardRide`) is no H page. */
 export function panelLayoutPages(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null): PanelPage[] {
-  const pages = panelPages(panelJob(host), sheetOf, PAGE_H, PAGE_W);
-  return boardRide(host, sheetOf, pages) ? pages.filter((page) => page.kind !== "schedule") : pages;
-}
-
-/** The own-Sheet mark's name for the Board Schedule (schedule-placement.ts, `isScheduleAlone`). */
-export const BOARD_SHARE = "board";
-
-type SchedulePage = Extract<PanelPage, { kind: "schedule" }>;
-/** The Board Schedule on the Enclosure Schedule's Sheet: its page, and where it starts and ends, in 11x17 inches. */
-export type BoardRide = { readonly page: SchedulePage; readonly top: number; readonly bottom: number };
-
-const held = (sheet: Sheet): boolean => handWorkOf(sheet) !== null || sheet.generated?.state === "locked";
-
-/**
- * Does the Board Schedule print under the Enclosure Schedule on G's first Sheet? Schneider's small
- * packages set them so (Columbia SEC-I02: Enclosure Schedule, ACS Board Schedule, Power Supply and
- * Power Distribution down one sheet), and a new job's H01 was three short tables alone in a corner
- * (Oak Ridge walk, Nov 9, W4). It does when the set prints the Enclosure Schedule, the board tables
- * make one page, and both fit one Sheet. It keeps its own H Sheet when he asked for that
- * (`plot schedule sheets <job> board --own-sheet`), when its H Sheet holds his notes or a lock, or
- * when G's Sheet holds his notes and the tables are not on it yet.
- */
-export function boardRide(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null, all?: readonly PanelPage[]): BoardRide | null {
-  const marks = host as { readonly schedulesOff?: readonly string[] };
-  if (isScheduleAlone(marks, BOARD_SHARE) || isScheduleAlone(marks, "enclosure")) return null;
-  const g = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
-  const h = host.sections.find((item) => item.letter === PANEL_SECTION);
-  if (g?.sheets.some((sheet) => sheet.detachedFrom?.recipe === "enclosureSchedule") || h?.sheets.some((sheet) => sheet.detachedFrom?.recipe === "boardSchedule")) return null;
-  const own = h?.sheets.filter((sheet) => sheet.generated?.recipe === "boardSchedule") ?? [];
-  if (own.some(held)) return null;
-  const lead = g?.sheets.find((sheet) => sheet.generated?.recipe === "enclosureSchedule");
-  if (lead && held(lead) && own.length > 0) return null;
-  const wall = host as unknown as Parameters<typeof enclosureScheduleInSet>[0];
-  if (!enclosureScheduleInSet(wall)) return null;
-  const pages = (all ?? panelPages(panelJob(host), sheetOf, PAGE_H, PAGE_W)).filter((page): page is SchedulePage => page.kind === "schedule");
-  if (pages.length !== 1) return null;
-  const top = enclosureScheduleHeightIn11(enclosureScheduleRowCount(wall));
-  const { bottom } = boardScheduleUnder(pages[0]!, PAGE_W, PAGE_H, top);
-  if (bottom > PAGE_H - BOARD_FOOT_PAD_IN) return null;
-  return { page: pages[0]!, top, bottom };
-}
-
-/** Clear paper kept under the last table of a shared Sheet, in 11x17 inches. */
-const BOARD_FOOT_PAD_IN = 0.25;
-
-/** `boardRide` with the job's own Typical Sheet numbers, as every page of the set reads them. */
-export function boardRideOf(host: PanelSheetHost): BoardRide | null {
-  return boardRide(host, (id) => typicalSheetOf(host as unknown as Parameters<typeof typicalSheetOf>[0], id));
-}
-
-/** The Board Schedule's drawing for the Enclosure Schedule's Sheet, laid out at 11x17 size, or null when it has its own Sheet. */
-export function boardRideColumn(host: PanelSheetHost): (GeneratedColumn & { readonly bottom: number }) | null {
-  const ride = boardRideOf(host);
-  if (!ride) return null;
-  const { drawing, bottom } = boardScheduleUnder(ride.page, PAGE_W, PAGE_H, ride.top);
-  return { drawing, box: { x: 0, y: 0, w: PAGE_W, h: PAGE_H }, hash: contentHash(JSON.stringify(drawing.prims)), bottom };
+  return panelPages(panelJob(host), sheetOf, PAGE_H, PAGE_W);
 }
 
 /** What a panel page shows, as its key: "panelType:<ACP id>" or "boardSchedule:1" (detail-sheets.ts wants these). */
@@ -139,16 +78,4 @@ export function panelTypeSheet(host: PanelSheetHost, letter: string, sheetOf: (t
   const page = pages[index];
   const sheet = (page && section?.sheets.find((one) => one.kind === "detail" && one.generated?.key === panelPageKey(page))) ?? section?.sheets.filter((one) => one.kind === "detail")[index];
   return sheet ? drawingNumber(sheet.id) : null;
-}
-
-/**
- * The Sheet the Tables pane's Board Schedule or Termination Schedule button opens: the Board Schedule's own H Sheet,
- * or G's Sheet when it sits under the Enclosure Schedule; the first Panel Type page for the terminations. Null for
- * any other table, or an old job whose pages carry no mark.
- */
-export function panelTableSheet(host: PanelSheetHost, kind: string): Sheet | null {
-  const find = (letter: string, recipe: string): Sheet | null => host.sections.find((item) => item.letter === letter)?.sheets.find((sheet) => sheet.generated?.recipe === recipe) ?? null;
-  if (kind === "board") return find(PANEL_SECTION, "boardSchedule") ?? (boardRideOf(host) ? find(WALL_FIELD_SECTION, "enclosureSchedule") : null);
-  if (kind === "termination") return find(PANEL_SECTION, "panelType");
-  return null;
 }
