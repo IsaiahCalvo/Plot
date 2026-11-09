@@ -14,7 +14,7 @@
 | Enclosure Schedule (G01) | `gear-model/enclosure-schedule.ts` | Not editable |
 | Hand Shapes and Notes | On the G Sheet | Bottom dock tools |
 
-Generated. "Existing conditions, field verify" prints when the wall is marked existing (wall decision 1).
+Generated. "Existing conditions, field verify" prints when the wall is marked existing (wall decision 1). No empty box and no note to ourselves print with it (Nov 9, look pass 2): the survey reminder is in the Issue box.
 
 ## 2. The four modes
 
