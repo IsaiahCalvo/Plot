@@ -83,7 +83,11 @@ export type Units = {
   readonly pt: (u: number) => number;
 };
 
-export function unitsFor(w: number, h: number): Units {
-  const k = Math.min(w / SCHNEIDER_W, h / SCHNEIDER_H);
+/**
+ * `zoom` draws every u that much bigger: a riser of one closet and a few groups is drawn larger
+ * (riser-pages.ts `fitZoom`), so it fills more of its Sheet and reads from farther off.
+ */
+export function unitsFor(w: number, h: number, zoom = 1): Units {
+  const k = Math.min(w / SCHNEIDER_W, h / SCHNEIDER_H) * zoom;
   return { k, w, h, x: (u: number) => u * k, pt: (u: number) => u * k * 72 };
 }

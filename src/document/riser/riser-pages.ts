@@ -1,5 +1,5 @@
 import { RISER_SYSTEM_LABELS, RISER_SYSTEMS } from "../closets.ts";
-import { buildingLayout, type Band, type ColumnGeom } from "./riser-bands.ts";
+import { buildingLayout, type Band, type BuildingLayout, type ClosetPart, type ColumnGeom } from "./riser-bands.ts";
 import type { Units } from "./riser-geom.ts";
 import type { RiserModel } from "./riser-model.ts";
 
@@ -23,13 +23,32 @@ export type RiserPage =
       readonly index: number;
       readonly count: number;
       readonly title: string;
+      /** How much bigger than Schneider's sizes this building's riser is drawn (1 = his). */
+      readonly zoom: number;
+      /**
+       * More closets on one floor than stand abreast: the rest go under the first, each row with its own floor
+       * lines and columns, `top` u down the Sheet. `bands` then lists every row's floors.
+       */
+      readonly strips?: readonly RiserStrip[];
     };
+
+export type RiserStrip = { readonly top: number; readonly bands: readonly Band[]; readonly columns: readonly ColumnGeom[]; readonly columnOf: ReadonlyMap<string, number> };
 
 /** The u under the last floor line, as C01 leaves under its Sub Cellar. */
 export const FOOT_U = 11;
 export const BELOW_NOTE_U = 28;
-/** No band runs taller than 550 Madison's tallest (252 u); a Sheet of few floors keeps the rest blank above. */
-export const BAND_MAX_U = 252;
+/**
+ * The most a small riser is drawn bigger than Schneider's sizes. SE-011's risers fill their Sheets because the
+ * hotel has floors to fill them; a school of one or two floors drawn at his sizes left three quarters of the
+ * Sheet blank (Nov 9 look pass, gap 7), so its riser grows until its one column is as wide as the Sheet.
+ */
+export const ZOOM_MAX = 1.6;
+/**
+ * Columns never shrink below half of C01's widths: under that a group's words wrap a word a line (Watchung's ten
+ * closets on one floor left 17 u for "To Zone 3 Light Red, PA-1-01 Ch 1"). More closets abreast than fit go on to
+ * the next Sheet, as Schneider runs a long riser over C01 to C05.
+ */
+export const COLUMN_F_MIN = 0.5;
 
 export function buildingName(name: string): string {
   return name || "Main Building";
@@ -105,7 +124,65 @@ export function shareHeight(bands: readonly Band[], budget: number): Band[] {
     free = free.filter((band) => band.h <= share);
   }
   const share = left / Math.max(free.length, 1);
-  return bands.map((band) => (free.includes(band) ? { ...band, h: Math.max(band.h, Math.min(share, BAND_MAX_U)) } : band));
+  // The floors fill the Sheet top to bottom, as every SE-011 riser Sheet's do.
+  return bands.map((band) => (free.includes(band) ? { ...band, h: Math.max(band.h, share) } : band));
+}
+
+/** The building's closets cut into parts of `per` columns, left to right, as evenly as can be. */
+function closetParts(layout: BuildingLayout, per: number): ClosetPart[] {
+  const count = layout.columns.length;
+  const sizes = evenFloorSplit(count, Math.ceil(count / per));
+  let from = 0;
+  return sizes.map((size, index) => {
+    const ids = new Set([...layout.columnOf].filter(([, col]) => col >= from && col < from + size).map(([id]) => id));
+    from += size;
+    return { ids, first: index === 0 };
+  });
+}
+
+/**
+ * The parts of one building as rows down a Sheet, as many rows as fit, each with a share of the room left over.
+ * Null when a part alone needs more than a Sheet: its floors then go Sheet by Sheet, as any tall building's do.
+ */
+function stripPages(layouts: readonly BuildingLayout[], H: number): RiserStrip[][] | null {
+  const need = (layout: BuildingLayout): number => layout.bands.reduce((sum, band) => sum + band.h, 0) + FOOT_U;
+  if (layouts.some((layout) => need(layout) > H)) return null;
+  const groups: BuildingLayout[][] = [];
+  let used = Infinity;
+  for (const layout of layouts) {
+    if (used + need(layout) > H) {
+      groups.push([]);
+      used = 0;
+    }
+    groups[groups.length - 1]!.push(layout);
+    used += need(layout);
+  }
+  return groups.map((group) => {
+    const spare = (H - group.reduce((sum, layout) => sum + need(layout), 0)) / group.length;
+    let top = 0;
+    return group.map((layout) => {
+      const bands = shareHeight(layout.bands, need(layout) - FOOT_U + spare);
+      const strip: RiserStrip = { top, bands, columns: layout.columns, columnOf: layout.columnOf };
+      top += bands.reduce((sum, band) => sum + band.h, 0) + FOOT_U;
+      return strip;
+    });
+  });
+}
+
+/**
+ * The biggest zoom at which the building still prints as it does at Schneider's sizes: on one Sheet, its
+ * columns no narrower than they were (or than C01's own), every floor's band at its full height.
+ */
+function fitZoom(model: RiserModel, building: string, units: Units, plain: BuildingLayout): number {
+  const W = units.w / units.k;
+  const H = units.h / units.k;
+  const fits = (layout: BuildingLayout, zoom: number): boolean => layout.bands.reduce((sum, band) => sum + band.h, 0) <= H / zoom - FOOT_U;
+  if (!fits(plain, 1)) return 1;
+  for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
+    const layout = buildingLayout(model, building, W / zoom);
+    if (layout.f >= Math.min(1, plain.f) - 1e-6 && fits(layout, zoom)) return Math.round(zoom * 100) / 100;
+  }
+  return 1;
 }
 
 export function riserPages(model: RiserModel, units: Units): RiserPage[] {
@@ -113,18 +190,29 @@ export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const campus = model.buildings.length > 1;
   // With no backbone between the buildings the campus page would be loose boxes: each building's own page says it all (S27).
   const pages: RiserPage[] = campus && model.backbones.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser" }] : [];
-  const widthUnits = units.w / units.k;
-  const budget = units.h / units.k - FOOT_U;
   for (const building of model.buildings) {
-    const layout = buildingLayout(model, building.name, widthUnits);
-    // A Sheet with floors below it keeps room under its last floor line for "To 3rd Floor (See C01 ...)".
-    const packed = packBottomUp(layout.bands, budget - BELOW_NOTE_U);
-    packed.forEach((bands, index) => {
+    const plain = buildingLayout(model, building.name, units.w / units.k);
+    const per = Math.max(1, Math.floor(units.w / units.k / (COLUMN_F_MIN * Math.max(1, ...plain.spans))));
+    const parts: (ClosetPart | undefined)[] = plain.f < COLUMN_F_MIN && plain.columns.length > per ? closetParts(plain, per) : [undefined];
+    const zoom = parts.length === 1 ? fitZoom(model, building.name, units, plain) : 1;
+    const widthUnits = units.w / units.k / zoom;
+    const budget = units.h / units.k / zoom - FOOT_U;
+    const made: Omit<Extract<RiserPage, { kind: "building" }>, "index" | "count" | "title">[] = [];
+    const rows = parts.length > 1 ? stripPages(parts.map((part) => buildingLayout(model, building.name, widthUnits, part)), units.h / units.k) : null;
+    for (const strips of rows ?? []) {
+      made.push({ kind: "building", building: building.name, bands: strips.flatMap((strip) => strip.bands), columns: strips[0]!.columns, columnOf: new Map(strips.flatMap((strip) => [...strip.columnOf])), zoom, strips });
+    }
+    for (const part of rows ? [] : parts) {
+      const layout = part || zoom !== 1 ? buildingLayout(model, building.name, widthUnits, part) : plain;
+      // A Sheet with floors below it keeps room under its last floor line for "To 3rd Floor (See C01 ...)".
+      const packed = packBottomUp(layout.bands, budget - BELOW_NOTE_U);
+      packed.forEach((bands, index) => made.push({ kind: "building", building: building.name, bands: shareHeight(bands, budget - (index > 0 ? BELOW_NOTE_U : 0)), columns: layout.columns, columnOf: layout.columnOf, zoom }));
+    }
+    made.forEach((page, index) => {
       const where = campus ? `, ${buildingName(building.name)}` : "";
-      const of = packed.length > 1 ? ` ${index + 1} of ${packed.length}` : "";
-      pages.push({ kind: "building", building: building.name, bands: shareHeight(bands, budget - (index > 0 ? BELOW_NOTE_U : 0)), columns: layout.columns, columnOf: layout.columnOf, index, count: packed.length, title: `${base}${where}${of}` });
+      const of = made.length > 1 ? ` ${index + 1} of ${made.length}` : "";
+      pages.push({ ...page, index, count: made.length, title: `${base}${where}${of}` });
     });
   }
   return pages;
 }
-
