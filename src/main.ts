@@ -937,7 +937,10 @@ function menuPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   const now = splitDesk(paint.skeleton);
   if (!was || !now || was.desk !== now.desk || before.focus !== state.focus || before.sheetId !== state.selectedSheetId) return false;
   const edits = chromeEdits(was.chrome, now.chrome);
-  if (!edits || !onlyAttrs(was.chrome, edits, MENU_ATTRS)) return false;
+  // With a left panel open the last skeleton is behind the screen: the rail opened the panel in
+  // place. Those edits are on screen already (`caughtUp`), so the Menu still opens in place. It
+  // rebuilt the app with any panel open, and the desk blinked (flash hunt, 2026-11-09).
+  if (!edits || !(onlyAttrs(was.chrome, edits, MENU_ATTRS) || caughtUp(app, was.chrome, edits, MENU_ATTRS))) return false;
   if (!applyChromeEdits(app, was.chrome, edits)) return false;
   lastPaint = { ...before, skeleton: paint.skeleton, key };
   if (!patchPaint(app, paint)) {
