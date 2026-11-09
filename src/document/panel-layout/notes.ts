@@ -38,7 +38,7 @@ export function panelNotes(build: PanelBuild): string[] {
     notes.push("Each door's lock relay triggers its output on the Altronix lock power supply beside the panel. Wire the fire alarm relay (by others) to that supply's FACP input.");
     notes.push("AMAG does not publish board current draw or the supply's and transformer's size. They are drawn dashed. Confirm them against AMAG's submittal.");
   } else if (build.family === "lens") {
-    notes.push("LENS parts and sizes are to be confirmed. Plot has no photo or parts list of a LENS build yet, so this layout shows names only.");
+    notes.push("LENS parts and sizes are to be confirmed. This layout shows names only; confirm the build against the LENS submittal.");
   } else {
     notes.push("The panel shop builds this backplate and wires the boards to the terminal blocks. The field lands each cable on the terminal blocks.");
     if (build.supplies.some((one) => one.role === "lock")) {
@@ -53,11 +53,11 @@ export function panelNotes(build: PanelBuild): string[] {
       const at = bus[0]!.board;
       notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} 1` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
     }
-    if (build.family === "mercury") notes.push("Mercury prints no door roles on the inputs. Plot lands each door's contact on the odd input and its REX on the even one (Reader 1: IN1 and IN2). Set the same in the host software.");
+    if (build.family === "mercury") notes.push("Mercury prints no door roles on the inputs. Each door's contact lands on the odd input and its REX on the even one (Reader 1: IN1 and IN2). Set the same in the host software.");
   }
   if (build.boards.some((b) => b.where === "door")) notes.push("Run the cables to the door backplate across the hinge in a cable sleeve.");
   if (build.boards.some((b) => b.product.check) || build.supplies.some((s) => s.product.check)) {
-    notes.push("Part sizes and board draws are from the makers' sheets as Plot knows them. Check them against the submittal before the shop builds the panel.");
+    notes.push("Part sizes and board draws are from the makers' data sheets. Check them against the submittal before the shop builds the panel.");
   }
   return notes;
 }

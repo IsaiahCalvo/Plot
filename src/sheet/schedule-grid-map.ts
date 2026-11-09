@@ -1,4 +1,5 @@
 import { jobKey, sameJob } from "../document/job-key.ts";
+import type { FieldKind } from "../shell/field-kinds.ts";
 import type { BomItemAction } from "../document/bom-items.ts";
 import { BOM_ITEM_ROW, OTHER_ITEMS } from "../document/set-schedules/bom.ts";
 import { derivedRoomsSerial, withDerivedLocations } from "./derived-rooms.ts";
@@ -343,6 +344,28 @@ export type GridEditAction =
   | Extract<PanelHandAction, { type: "setPanelPort" }>
   | BomItemAction
   | CellNoteAction;
+
+/** Old-style schedule columns that hold a bare number, by column key. */
+const NUMBER_COLUMNS: Readonly<Record<string, FieldKind>> = { mountHeight: "height", recordKbps: "number", fps: "number", recordDays: "number", motion: "percent" };
+
+/**
+ * The kind of a column that holds only a number (a count, a height, a rate):
+ * its cell refuses a letter as it is typed, with the tip, like any number
+ * field. Null for every other column: those stay Excel's way, any typing
+ * taken and a bad value refused on Enter. Tap mixes numbers and words
+ * ("5 W", "Off"), a Port may read "Reader 2", an IP may read "DHCP".
+ */
+export function cellKindOf(view: GridView, index: number): FieldKind | null {
+  const column = view.columns[index];
+  if (!column || column.readOnly) return null;
+  const how = view.setEdits?.[index];
+  if (how) {
+    if (how.kind === "bomItem" && how.field === "qty") return "whole";
+    if (how.kind === "field" && how.field === "mountHeight") return "height";
+    return null;
+  }
+  return view.customKeys ? null : (NUMBER_COLUMNS[column.key] ?? null);
+}
 
 /** "Reader 2", "Door 2", "R2", "2": the port number; 0 when the words name none, so the panel says which it has. */
 function portNumberOf(text: string): number {

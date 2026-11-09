@@ -15,7 +15,7 @@ Written Nov 9, 2026. Code: `src/shell/field-kinds.ts` (the rules, no DOM) and `s
 | Empty value | Allowed while typing, always. On commit the field's own rule decides: blank means "follow the Typical" where the placeholder says so, else the old value comes back. | Existing Plot rule, kept. |
 | Old odd values | A value that already breaks its kind (an old job, an import) turns the guard off for that field until the value is good again. It can never freeze. Nothing is rewritten on load. | Plot's own rule: job data must still load. |
 | Formatting | Tidy when the field is left, never while typing. Money shows `$1,234.50` at rest and the bare number while edited. A date typed 1/2/26 becomes 01/02/26. Ten bare digits become 201-555-0100; a phone typed with its own dots or brackets keeps them. | Excel shows the raw number in the cell being edited and the format once you leave. Baymard: do not reformat a format you have not verified. |
-| Schedules | Cells follow Excel: any typing is taken, and a bad value is refused on Enter with the reason, the cell left open. No key is blocked in a cell. | `/mnt/project-files/plot-ux/interaction-rules.md` §3; Excel's Stop alert. |
+| Schedules | Cells follow Excel: any typing is taken, and a bad value is refused on Enter with the reason, the cell left open. One exception: a column that holds only a number (BOM Qty, Mount Height, and the camera table's Data rate, FPS, Motion % and Days) refuses a letter as it is typed, with the tip, the Windows number box rule above. Tap ("5 W", "Off"), Port ("Reader 2") and IP ("DHCP") mix numbers and words, so they keep the Enter rule. Cells take no formulas. | `/mnt/project-files/plot-ux/interaction-rules.md` §3; Excel's Stop alert. |
 | Command line and search boxes | Free text. | AutoCAD's command line takes anything and answers on Enter. |
 
 ## The kinds
@@ -30,6 +30,7 @@ Written Nov 9, 2026. Code: `src/shell/field-kinds.ts` (the rules, no DOM) and `s
 | `feet` | number (ft sits beside the field) | Type feet as a number, like 60 |
 | `percent` | number (% sits beside the field) | Type a percent as a number, like 50 |
 | `length` | a tape reading: digits, point, space, `'`, `"`, `-`, `/`, and the words ft, feet, foot, in, inch, inches; a leading minus | Type a length, like 12'-6" or 0.5 |
+| `height` | a `length` that may end in AFF (schedule Mount Height cells) | Type a height, like 10 ft or 10'-0" |
 | `point` | a length, or a typed point: also `,` `@` `<` `#` `+` | Type a length like 12'-6", or a point like 4,2 |
 | `hex` | 0-9, A-F, one leading # | A hex code uses 0 to 9 and A to F |
 | `floor` | letters, digits, space, minus (2, P1, M1, R, LL, Level P1) | Type a floor like 2, P1, M1 or R |
@@ -74,7 +75,7 @@ No field holds money today: the parts list has no prices (decision, Nov 3). The 
 | Descriptions, notes, shape text, Typical notes, RFI words, schedule cell notes, pasted rows | `text` |
 | Title block words typed on the strip | `text` (they wrap as before) |
 
-**Left free on purpose:** the command line, search boxes, the map key, check boxes, sliders, file picks, and schedule cells (Excel's rule above).
+**Left free on purpose:** the command line, search boxes, the map key, check boxes, sliders, file picks, and schedule cells that mix numbers and words (Excel's rule above). `cellKindOf` in `src/sheet/schedule-grid-map.ts` names the number-only columns.
 
 ## Checked, Nov 9
 

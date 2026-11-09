@@ -131,10 +131,21 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
     if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
   }
   const exact = bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
-  if (exact || /:\d+$/.test(key)) return exact;
+  if (exact) return exact;
   // "schedule:intrusion" with no page number is its first page (ClickUp rebuilds, Davion gap 23).
-  const first = `${key}:1`;
-  return bySetOrder(host, (sheet) => sheet.generated?.key === first) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === first);
+  const first = /:\d+$/.test(key) ? key : `${key}:1`;
+  const own = first === key ? undefined : bySetOrder(host, (sheet) => sheet.generated?.key === first) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === first);
+  if (own) return own;
+  // A short schedule that shares a Sheet has no page of its own: it prints on the Sheet it sits under
+  // (set-schedules/sheets.ts). Watchung's notes pointed at {sheet:schedule:zones} and found nothing (Nov 9 re-issue).
+  const riding = /^schedule:([a-z]+):1$/i.exec(first);
+  if (riding) {
+    const kind = riding[1]!.toLowerCase();
+    return bySetOrder(host, (sheet) => (sheet.alsoSchedules ?? []).some((one) => one.toLowerCase() === kind));
+  }
+  // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its page is that Sheet.
+  if (/^boardSchedule:1$/i.test(first)) return bySetOrder(host, (sheet) => sheet.generated?.recipe === "enclosureSchedule");
+  return undefined;
 }
 
 /** The words a reference to nothing prints: "the riser", "the A1 detail". */

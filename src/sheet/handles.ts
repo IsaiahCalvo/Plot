@@ -2,7 +2,7 @@ import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { quietRoundVertices, quietSide } from "../document/round-grips.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
-import { armPx, kitFactor, kitFrame, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
+import { armPx, kitFactor, kitFrame, kitTier, padBasePx, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -54,6 +54,18 @@ export function clampInverseScale(zoom: number): number {
  */
 export function handleSize(screenPx: number, zoom: number): number {
   return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/**
+ * The unseen grab pad under a lone round grip (a route point, a cone's turn
+ * handle): Survey's pad, the grip plus 4 px a side and never under 20 px for a
+ * mouse, 44 for a finger (handle-kit.ts `padBasePx`). It carries the grip's own
+ * data attributes, so a press on it is a press on the grip. Paint it before the
+ * grip, so the grip wins a direct hit where two pads overlap.
+ */
+export function gripPadSvg(own: string, cx: number, cy: number, visPx: number, zoom: number): string {
+  const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  return `<circle class="grip-pad" ${own} cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${handleSize(padBasePx(coarse, visPx) / 2, zoom).toFixed(3)}" />`;
 }
 
 /**

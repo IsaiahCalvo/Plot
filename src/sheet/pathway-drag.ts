@@ -9,6 +9,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { pickToleranceIn, topShapeUnderPointer } from "./hit.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { setRouteDrag } from "./cable-length-live.ts";
+import { DRAG_START_PX } from "./handle-kit.ts";
 
 /**
  * Picking and reshaping a Pathway on the desk. With Select armed, a press on
@@ -16,7 +17,9 @@ import { setRouteDrag } from "./cable-length-live.ts";
  * Shape is under the pointer: those keep their own press. A press on a grip of
  * the picked route drags that point; Shift holds the leg to 15°, and a point
  * let go on a Device lands on its middle and serves it. Each frame writes;
- * the release is one undo step (main.ts `dragWrite`).
+ * the release is one undo step (main.ts `dragWrite`). The point stays put for
+ * the first 4 px, so a click on a grip writes nothing, and Esc puts it back
+ * (interaction-rules section 7).
  */
 
 type Live = {
@@ -24,6 +27,9 @@ type Live = {
   readonly index: number;
   readonly grab: Point;
   readonly from: Point;
+  readonly downX: number;
+  readonly downY: number;
+  moved: boolean;
   last: string;
 };
 
@@ -85,6 +91,12 @@ export function bindPathwayEditing(input: {
 
   const move = (event: PointerEvent): void => {
     if (!live) return;
+    if (!live.moved) {
+      if (Math.hypot(event.clientX - live.downX, event.clientY - live.downY) < DRAG_START_PX) return;
+      live.moved = true;
+      // The route's length rides beside the point while it moves (cable-length-live.ts).
+      setRouteDrag({ pathwayId: live.pathway.id, index: live.index });
+    }
     const raw = input.pointFrom(event);
     let point = { xIn: live.from.xIn + raw.xIn - live.grab.xIn, yIn: live.from.yIn + raw.yIn - live.grab.yIn };
     const document = input.document;
@@ -108,6 +120,16 @@ export function bindPathwayEditing(input: {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", end);
+    window.removeEventListener("keydown", onKey, true);
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !live) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const was = live;
+    // The write goes first, while the drag's undo step is still open.
+    if (was.moved) input.onEdit?.(was.pathway.id, { points: was.pathway.points, deviceIds: was.pathway.deviceIds });
+    end();
   };
 
   input.viewport.addEventListener(
@@ -123,9 +145,8 @@ export function bindPathwayEditing(input: {
         const index = Number(grip.getAttribute("data-index"));
         const from = pathway?.points[index];
         if (!pathway || !from) return;
-        live = { pathway, index, grab: input.pointFrom(event), from, last: "" };
-        // The route's length rides beside the point while it moves (cable-length-live.ts).
-        setRouteDrag({ pathwayId: pathway.id, index });
+        live = { pathway, index, grab: input.pointFrom(event), from, downX: event.clientX, downY: event.clientY, moved: false, last: "" };
+        window.addEventListener("keydown", onKey, true);
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", end);
         window.addEventListener("pointercancel", end);

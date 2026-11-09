@@ -72,7 +72,7 @@ function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn, tag
   const diameterIn = bubble.diameterIn;
   const text = bubbleWordsIn(words, diameterIn, bubble.sizePt, bubble.wordPt);
   const drawn = bubbleSvg(text, diameterIn, bubble.sizePt);
-  const key = `${text.cable}|${text.typical}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}|${text.squeeze ? JSON.stringify(text.squeeze) : ""}`;
+  const key = `${text.cable}|${text.typical}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}|${text.squeeze ? JSON.stringify(text.squeeze) : ""}|${text.lone ?? ""}|${text.split ?? ""}`;
   return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
 }
 

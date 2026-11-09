@@ -63,11 +63,12 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
     const existing = g.closet.setting.wall === "existing";
     for (const item of g.wall.filter((x) => ACCESS.has(x.kind))) {
       const type = item.panelTag ? typeOf(item.panelTag) : null;
-      // His changes on the wall layout (gear-overrides.ts) read the same here: a box by others, a box he added.
+      // His changes on the wall layout (gear-overrides.ts) read the same here: a box by others. A box he added
+      // prints like any other: "Added by hand" told the customer how the drawing was made (2026-11-09).
       // A panel marked Existing on the plan says so, as its Bill of Materials rows do (bughunt 15).
       const panel = item.panelTag ? g.closet.headEnds.find((device) => device.name === item.panelTag) : undefined;
       const kept = panel ? isExisting(panel) : false;
-      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel; new doors land on it" : "", item.added ? "Added by hand" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
+      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel; new doors land on it" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
       rows.push({
         floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describe(item), partNumber: item.partNumber,
         panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,

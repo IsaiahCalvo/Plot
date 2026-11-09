@@ -72,7 +72,7 @@ function spotRow(document: PlotDocument, closet: Closet, sheet: Sheet | null, ed
   const where = spots.filter((spot) => allSheetsOf(document).some((item) => item.id === spot.sheetId)).map((spot) => drawingNumber(spot.sheetId));
   const fact = where.length > 0 ? `<span class="clo-cap">On ${esc(where.join(", "))}</span>` : "";
   if (!onPlan) return fact ? `<div class="clo-row">${fact}</div>` : "";
-  const words = sheet && raw && closetSpotOn(raw, sheet.id) ? "Show on this plan again" : "Show on plan";
+  const words = sheet && raw && closetSpotOn(raw, sheet.id) ? "Move on this plan" : "Show on plan";
   return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) on the plan: click in the room to set it down. Esc cancels.">${icon("plus", 14)}${words}</button></div>`;
 }
 

@@ -24,6 +24,10 @@ import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypic
 /** main.ts fills this: Renumber Typicals as one undo step, then repaint Issue. */
 export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow");
 /** Puts Sheets that sit on no recorded revision into one, from the Issue box. */
+/** Set every cloud that says a past issue to the revision being recorded, without leaving the dialog. */
+export const setPastCloudsNow = createSlot<(revision: string) => void>("setPastCloudsNow");
+/** Take every cloud that says a past issue off its Sheet, without leaving the dialog. */
+export const removePastCloudsNow = createSlot<() => void>("removePastCloudsNow");
 export const putInRevisionNow = createSlot<(revision: string, numbers: readonly string[]) => void>("putInRevisionNow");
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -260,10 +264,14 @@ function setHtml(prompt: PrintPrompt): string {
         : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
         : item.kind === "noRevision"
-        ? ` <button type="button" class="p-link" data-print-put-in="${escapeAttr(item.revision)}" data-print-numbers="${escapeAttr(item.numbers.join(","))}">Put ${item.numbers.length === 1 ? "it" : "them"} in revision ${escapeAttr(item.revision)}</button>`
+        ? ` <button type="button" class="p-link" data-print-put-in="${escapeAttr(item.revision)}" data-print-numbers="${escapeAttr(item.numbers.join(","))}">Put ${item.numbers.length === 1 ? "it" : "them"} in revision ${escapeAttr(item.revision)}${newIssue(item.revision) ? " instead" : ""}</button>`
         : "";
+  // Sheets added since the last issue go out first in the one being recorded: not a gap (week-two walk, 2026-11-09).
+  const newIssue = (last: string): boolean => prompt.revNumber !== undefined && prompt.revNumber.trim() !== "" && prompt.revNumber.trim() !== last.trim();
+  const newSheetsFact = (numbers: readonly string[], last: string): string =>
+    `${numbers.join(", ")} ${numbers.length === 1 ? "is" : "are"} new since revision ${last}. Recording this issue puts ${numbers.length === 1 ? "it" : "them"} in the Drawing List under it.`;
   // The desk has a button for it, so its line leaves out the command the CLI's line gives.
-  const text = (item: SetWarning): string => (item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : item.kind === "noRevision" ? noRevisionFact(item.numbers) : setWarningText(item));
+  const text = (item: SetWarning): string => (item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : item.kind === "noRevision" ? (newIssue(item.revision) ? newSheetsFact(item.numbers, item.revision) : noRevisionFact(item.numbers)) : setWarningText(item));
   const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(text(item))}</span>${show(item)}</li>`).join("");
   // The spec's device facts get their own group: they are fixed on the Devices and Typicals, not the Sheets.
   const sheets = list.filter((item) => item.kind !== "specFact" && item.kind !== "tagChanged");
@@ -541,6 +549,15 @@ export function bindPrintDialog(input: {
     const button = event.currentTarget as HTMLElement;
     input.onChange(readFields(dialog));
     putInRevisionNow.peek()?.(button.dataset.printPutIn ?? "", (button.dataset.printNumbers ?? "").split(",").filter(Boolean));
+  });
+  dialog.querySelector<HTMLElement>("[data-print-clouds-set]")?.addEventListener("click", () => {
+    const fields = readFields(dialog);
+    input.onChange(fields);
+    setPastCloudsNow.peek()?.(dialog.querySelector<HTMLInputElement>("[data-print-rev-number]")?.value ?? "");
+  });
+  dialog.querySelector<HTMLElement>("[data-print-clouds-off]")?.addEventListener("click", () => {
+    input.onChange(readFields(dialog));
+    removePastCloudsNow.peek()?.();
   });
   dialog.querySelector<HTMLElement>("[data-print-renumber-typicals]")?.addEventListener("click", () => {
     input.onChange(readFields(dialog));

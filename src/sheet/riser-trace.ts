@@ -658,12 +658,12 @@ function shapeKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
   const closet = findCloset(plan, at.id);
   const mine = boxOf(svg, at.id);
   if (!closet || !mine) return done();
-  const cx = (el: SVGRectElement): number => el.x.baseVal.value + el.width.baseVal.value / 2;
+  const center = (el: SVGRectElement): Spot => ({ cx: el.x.baseVal.value + el.width.baseVal.value / 2, cy: el.y.baseVal.value + el.height.baseVal.value / 2 });
   const others = plan.closets.filter((one) => one.id !== at.id && sameBuilding(one.building, closet.building) && one.buildingFloor === closet.buildingFloor).flatMap((one) => {
     const el = boxOf(svg, one.id);
-    return el ? [cx(el)] : [];
+    return el ? [center(el)] : [];
   });
-  const slot = others.filter((x) => x < cx(mine)).length;
+  const slot = others.filter((one) => readsBefore(one, center(mine), mine.height.baseVal.value)).length;
   const to = Math.max(0, Math.min(others.length, slot + (step.dxIn > 0 ? 1 : -1)));
   if (to !== slot) panelAction.peek()?.({ type: "moveRiserCloset", closetId: at.id, toIndex: to }, `Moved ${closet.name}`);
   return done();
@@ -738,15 +738,29 @@ type ClosetDrag = {
   moved: boolean;
   /** The box's left edge when the drag began, in Viewport inches. */
   startX: number;
+  startY: number;
   width: number;
+  height: number;
   /** The other boxes on its floor: their centers when the drag began. */
-  others: { id: string; cx: number }[];
+  others: ({ id: string } & Spot)[];
+  /** Its floor's closets stand in rows (riser-pages.ts fillPlan): the box follows the pointer up and down too. */
+  rows: boolean;
   startSlot: number;
   slot: number;
   dx: number;
+  dy: number;
   owner: Map<string, string>;
 };
 let closetDrag: ClosetDrag | null = null;
+
+type Spot = { cx: number; cy: number };
+
+/** One box comes before a point along its floor: in a row above it, or left of it in its own row. */
+function readsBefore(one: Spot, at: Spot, height: number): boolean {
+  // In rows, one box over the other: whichever center is higher comes first.
+  if (Math.abs(one.cy - at.cy) > height / 2 || (one.cy !== at.cy && Math.abs(one.cx - at.cx) < height / 2)) return one.cy < at.cy;
+  return one.cx < at.cx;
+}
 
 const SETTLE_MS = 160;
 
@@ -775,12 +789,12 @@ function closetItems(svg: SVGSVGElement, id: string, groups: Map<string, string>
   return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group], [data-riser-under], [data-riser-pick]")].filter((el) => ownerOf(el, groups) === id);
 }
 
-/** Every box's left edge as drawn now, the dragged one where the pointer holds it. */
-function boxXs(svg: SVGSVGElement, ids: readonly string[], d: ClosetDrag): Map<string, number> {
-  const out = new Map<string, number>();
+/** Every box's corner as drawn now, the dragged one where the pointer holds it. */
+function boxXs(svg: SVGSVGElement, ids: readonly string[], d: ClosetDrag): Map<string, { x: number; y: number }> {
+  const out = new Map<string, { x: number; y: number }>();
   for (const id of ids) {
     const box = boxOf(svg, id);
-    if (box) out.set(id, id === d.id ? d.startX + d.dx : box.x.baseVal.value);
+    if (box) out.set(id, id === d.id ? { x: d.startX + d.dx, y: d.rows ? d.startY + d.dy : box.y.baseVal.value } : { x: box.x.baseVal.value, y: box.y.baseVal.value });
   }
   return out;
 }
@@ -817,18 +831,19 @@ function lineShape(el: SVGElement): string {
   return copy.outerHTML;
 }
 
-function slide(svg: SVGSVGElement, d: ClosetDrag, was: Map<string, number>, settleDragged: boolean, before: Set<string>): void {
+function slide(svg: SVGSVGElement, d: ClosetDrag, was: Map<string, { x: number; y: number }>, settleDragged: boolean, before: Set<string>): void {
   const still = reducedMotion();
   const moving: SVGElement[] = [];
   for (const [id, from] of was) {
-    const to = boxOf(svg, id)?.x.baseVal.value;
-    if (to === undefined) continue;
-    const shift = from - to;
+    const to = boxOf(svg, id);
+    if (!to) continue;
+    const shift = from.x - to.x.baseVal.value;
+    const drop = from.y - to.y.baseVal.value;
     if (id === d.id && !settleDragged) continue;
-    if (Math.abs(shift) < 0.0005 || still) continue;
+    if (Math.hypot(shift, drop) < 0.0005 || still) continue;
     for (const el of closetItems(svg, id, d.owner)) {
       el.style.transition = "none";
-      el.style.transform = `translate(${shift}px, 0px)`;
+      el.style.transform = `translate(${shift}px, ${drop}px)`;
       moving.push(el);
     }
   }
@@ -859,15 +874,16 @@ function holdDragged(d: ClosetDrag): void {
   const box = svg && boxOf(svg, d.id);
   if (!svg || !box) return;
   const off = d.startX + d.dx - box.x.baseVal.value;
+  const down = d.rows ? d.startY + d.dy - box.y.baseVal.value : 0;
   for (const el of closetItems(svg, d.id, d.owner)) {
     el.style.transition = "none";
-    el.style.transform = `translate(${off}px, 0px)`;
+    el.style.transform = `translate(${off}px, ${down}px)`;
   }
 }
 
 function slotFor(d: ClosetDrag): number {
-  const center = d.startX + d.dx + d.width / 2;
-  return d.others.filter((one) => one.cx < center).length;
+  const center = { cx: d.startX + d.dx + d.width / 2, cy: d.startY + d.dy + d.height / 2 };
+  return d.others.filter((one) => readsBefore(one, center, d.height)).length;
 }
 
 function previewDoc(d: ClosetDrag): PlotDocument | null {
@@ -891,15 +907,19 @@ function onClosetDown(event: PointerEvent): void {
   const mates = plan.closets.filter((one) => one.id !== id && sameBuilding(one.building, closet.building) && one.buildingFloor === closet.buildingFloor);
   const others = mates.flatMap((one) => {
     const box = boxOf(svg, one.id);
-    return box ? [{ id: one.id, cx: box.x.baseVal.value + box.width.baseVal.value / 2 }] : [];
+    return box ? [{ id: one.id, cx: box.x.baseVal.value + box.width.baseVal.value / 2, cy: box.y.baseVal.value + box.height.baseVal.value / 2 }] : [];
   });
   // The closet's outer box (the first hit drawn for it), whichever of its inner boxes took the press.
   const outer = boxOf(svg, id) ?? hit;
   const startX = outer.x.baseVal.value;
   const width = outer.width.baseVal.value;
+  const startY = outer.y.baseVal.value;
+  const height = outer.height.baseVal.value;
+  const mine = { cx: startX + width / 2, cy: startY + height / 2 };
+  const rows = others.some((one) => Math.abs(one.cy - mine.cy) > height / 2);
   const owner = new Map(buildRiserModel(current).groups.map((group) => [group.key, group.closetId]));
-  const startSlot = others.filter((one) => one.cx < startX + width / 2).length;
-  closetDrag = { id, svg, sheetId: deskSheetId(svg), x: event.clientX, y: event.clientY, pointer: event.pointerId, moved: false, startX, width, others, startSlot, slot: startSlot, dx: 0, owner };
+  const startSlot = others.filter((one) => readsBefore(one, mine, height)).length;
+  closetDrag = { id, svg, sheetId: deskSheetId(svg), x: event.clientX, y: event.clientY, pointer: event.pointerId, moved: false, startX, startY, width, height, others, rows, startSlot, slot: startSlot, dx: 0, dy: 0, owner };
 }
 
 function onClosetMove(event: PointerEvent): void {
@@ -925,6 +945,7 @@ function onClosetMove(event: PointerEvent): void {
   }
   // A box stays on its floor: only the pointer's sideways travel moves it.
   d.dx = (event.clientX - d.x) * inchesPerPx(d.svg);
+  d.dy = d.rows ? (event.clientY - d.y) * inchesPerPx(d.svg) : 0;
   const slot = slotFor(d);
   if (slot !== d.slot) {
     d.slot = slot;
@@ -943,7 +964,7 @@ function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   if (!current) return;
   const svg = liveSvg(d.svg);
   const ids = [d.id, ...d.others.map((one) => one.id)];
-  const was = svg ? boxXs(svg, ids, d) : new Map<string, number>();
+  const was = svg ? boxXs(svg, ids, d) : new Map<string, { x: number; y: number }>();
   const lines = lineShapes(svg);
   if (commit && d.slot !== d.startSlot) {
     const name = findCloset(closetPlanOf(current), d.id)?.name ?? "Closet";
@@ -992,12 +1013,13 @@ function settleHeld(svg: SVGSVGElement, d: ClosetDrag): boolean {
   const box = boxOf(svg, d.id);
   if (!box || reducedMotion()) return false;
   const off = d.startX + d.dx - box.x.baseVal.value;
+  const down = d.rows ? d.startY + d.dy - box.y.baseVal.value : 0;
   const items = closetItems(svg, d.id, d.owner);
   for (const el of items) {
     el.style.transition = "none";
     el.style.transform = "";
-    if (Math.abs(off) >= 0.0005 && typeof el.animate === "function") {
-      el.animate([{ transform: `translate(${off}px, 0px)` }, { transform: "translate(0px, 0px)" }], { duration: SETTLE_MS, easing: "ease-out" });
+    if (Math.hypot(off, down) >= 0.0005 && typeof el.animate === "function") {
+      el.animate([{ transform: `translate(${off}px, ${down}px)` }, { transform: "translate(0px, 0px)" }], { duration: SETTLE_MS, easing: "ease-out" });
     }
   }
   return items.length > 0;

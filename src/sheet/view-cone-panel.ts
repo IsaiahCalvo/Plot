@@ -5,7 +5,7 @@ import { allSheets } from "../document/sheet.ts";
 import { lensRange, lensZooms } from "../document/typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg } from "../document/view-cone.ts";
 import { floorReachM } from "../document/view-cone-geometry.ts";
-import { cameraOptics, sheetPlanScale } from "../document/view-cone-resolve.ts";
+import { cameraOptics, deviceViewCone, sheetPlanScale } from "../document/view-cone-resolve.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 
 /**
@@ -60,7 +60,10 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   const reachValue = stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}. ${dori}.`);
   // A reach in feet leaves room for the button on its own row: 34 px back, so a pole camera's Typical stays out of More at 1366 x 768 (bughunt 21 follow-up).
   const inline = showCones && reach > 0;
+  // A plan with no Walls draws the cone short so it does not bury the drawing: say so, and how to draw it whole.
+  const drawn = sheet && !coneOff ? deviceViewCone(document, sheet, device)?.drawnM : undefined;
   const hints = [
+    drawn !== undefined ? note(`Drawn to ${Math.round(drawn * FT_PER_M)} ft to keep the plan clear. Trace Walls or type Stop at to draw the full reach.`) : "",
     sheet && !scaled ? note("Set the plan's scale to see this camera's view.") : "",
     showCones && !inline ? `<div class="pp-actions"><button type="button" class="pp-btn" data-cone-show="${esc(sheet.id)}">Show view cones</button></div>` : "",
   ].join("");

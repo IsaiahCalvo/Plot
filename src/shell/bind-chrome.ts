@@ -22,6 +22,7 @@ import { bindLeftPanelResize } from "./panel-resize.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
+import { showTitleField } from "../sheet/print-ui.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { setPolarStep, toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 
@@ -97,6 +98,14 @@ function onChromeClick(event: MouseEvent): void {
     return;
   }
   const hit = <T extends HTMLElement>(selector: string): T | null => from.closest<T>(selector);
+
+  // The Next card's "Type the site address": opens the title block with that field ready to type in.
+  const titleField = hit("[data-next-title-field]");
+  if (titleField && !(titleField as HTMLButtonElement).disabled) {
+    event.preventDefault();
+    showTitleField.peek()?.(titleField.dataset.sheetId ?? "", titleField.dataset.nextTitleField ?? "");
+    return;
+  }
 
   const forward = hit("[data-forward]");
   if (forward) {

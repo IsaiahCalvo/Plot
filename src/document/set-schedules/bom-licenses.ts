@@ -24,6 +24,9 @@ import { deviceBuilding } from "../closet-homes.ts";
  * i-PRO's MonitorCast takes one IPMC-UL per door past the door licenses its Mercury boards carry: MC-MP1502
  * and MC-MR52 carry 2, MC-LP1501 1, MC-MR16IN none (EDC's Manchester calc: 17 doors on one MP1502 buy 15
  * IPMC-UL; South Amboy's calc lists each board's included licenses; Nov 9 audit C-1). It has no term.
+ * A lock on a gateway nets against the boards' licenses like a wired door: Manchester's 17 are all NDEB locks
+ * on GWEs. South Amboy's calc types 80 for 96 doors with 18 licenses on its boards, the count of its NDEB
+ * locks; by Manchester's sum it is 78, and Plot prints 78 (Nov 9 re-issue; Isaiah may overrule).
  */
 type License = { readonly part: string; readonly description: string; readonly maker?: string };
 
