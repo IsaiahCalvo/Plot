@@ -60,14 +60,19 @@ export function strobeProduct(device: Device): SystemProduct {
   return SYSTEM_PRODUCTS.get(/rect-?16/i.test(deviceField(device, "model")) ? "rect16" : "rect37")!;
 }
 
-export type LensDevice = { readonly device: Device; readonly role: LensRole };
+/** building: its plan Sheet's building ("" unplaced or one-building job), so strobes land in their own building. */
+export type LensDevice = { readonly device: Device; readonly role: LensRole; readonly building?: string };
 
-/** Every LENS Device in the job with its role. */
-export function lensDevices(host: Pick<SystemHost, "stencil" | "typicals" | "devices">): LensDevice[] {
+/** Every LENS Device in the job with its role and building. */
+export function lensDevices(host: Pick<SystemHost, "stencil" | "typicals" | "devices"> & { readonly sections?: readonly { readonly sheets: readonly { readonly id: string; readonly building?: string }[] }[] }): LensDevice[] {
+  const buildingOfSheet = new Map<string, string>();
+  for (const section of host.sections ?? []) for (const sheet of section.sheets) buildingOfSheet.set(sheet.id, (sheet.building ?? "").trim());
   const out: LensDevice[] = [];
   for (const device of host.devices) {
     const role = lensRole(host, device);
-    if (role) out.push({ device, role });
+    if (!role) continue;
+    const building = device.placement.kind === "placed" ? buildingOfSheet.get(device.placement.sheetId) ?? "" : "";
+    out.push({ device, role, building });
   }
   return out;
 }
