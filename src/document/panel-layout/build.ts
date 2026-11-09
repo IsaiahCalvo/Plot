@@ -228,11 +228,39 @@ function mercuryBoards(family: PanelFamily, count: number, model = "", controlle
   return [...Array.from({ length: heads }, () => first), ...Array.from({ length: n - heads }, () => more)];
 }
 
+/** A, B ... Z, then AA, AB: a letter never comes round twice in one panel. */
+function letterOf(slot: number): string {
+  return slot < 26 ? LETTERS[slot]! : `${LETTERS[Math.floor(slot / 26) - 1]}${LETTERS[slot % 26]}`;
+}
+
+/**
+ * A board whose doors went out on it keeps its letter when the panel gains a board: South Amboy's MR16IN
+ * went out at C, a second MR52 came, and the new board takes D so no installed point is rewired (Nov 9
+ * audit). Only whole boards move; a list with plug-in modules stays as it is.
+ */
+function inIssuedPlaces(boards: readonly Board[], held: readonly { readonly board: string; readonly model: string }[]): readonly Board[] {
+  if (held.length === 0 || boards.some((board) => board.module)) return boards;
+  const wanted = new Map<number, string>();
+  for (const was of held) {
+    const at = LETTERS.indexOf(was.board);
+    if (was.board.length === 1 && at >= 0 && at < boards.length) wanted.set(at, was.model);
+  }
+  const list = [...boards];
+  for (const [at, model] of [...wanted].sort((a, b) => a[0] - b[0])) {
+    if (list[at]!.model !== model) {
+      const from = list.findIndex((board, i) => i > at && board.model === model && !(wanted.get(i) === model));
+      if (from < 0) continue;
+      list.splice(at, 0, list.splice(from, 1)[0]!);
+    }
+  }
+  return list;
+}
+
 function place(boards: readonly Board[], enclosure: Enclosure | null): PlacedBoard[] {
   let slot = -1;
   return boards.map((product) => {
     if (!product.module) slot += 1;
-    return { position: LETTERS[Math.max(0, slot) % 26]!, product, where: enclosure && slot >= enclosure.slots ? "door" : "main" };
+    return { position: letterOf(Math.max(0, slot)), product, where: enclosure && slot >= enclosure.slots ? "door" : "main" };
   });
 }
 
@@ -387,14 +415,24 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const fitsIn = (boards: readonly PlacedBoard[]) => heldHere.filter(([, was]) => boards.some((b) => b.position === was.board && b.product.model === was.model));
   let sized = pick(portCount);
   if (heldHere.length > 0 && family !== "lens") {
-    let best = fitsIn(place(sized.chosen.boards, sized.enclosure)).length;
+    const first = place(sized.chosen.boards, sized.enclosure);
+    let best = fitsIn(first).length;
+    // Growing keeps a panel that lost doors as big as it went out. It never makes one bigger than that: South
+    // Amboy's ACP-1-01 gained an MR52, its MR16IN moved from C to D, and Plot added 25 boards hunting for an
+    // MR16IN at C (Nov 9 audit). The points that have to move are named at Issue.
+    const slotsOf = (boards: readonly PlacedBoard[]) => new Set(boards.map((b) => b.position)).size;
+    const wentOut = Math.max(0, ...[...(issued?.values() ?? [])].filter((was) => was.panel === panel.device.id).map((was) => LETTERS.indexOf(was.board) + 1));
+    const most = Math.max(slotsOf(first), wentOut);
     for (let count = portCount + 1; count <= portCount + MAX_GROW && best < heldHere.length; count += 1) {
       const more = pick(count);
-      const fit = fitsIn(place(more.chosen.boards, more.enclosure)).length;
+      const placed = place(more.chosen.boards, more.enclosure);
+      if (slotsOf(placed) > most) break;
+      const fit = fitsIn(placed).length;
       if (fit > best) [sized, best] = [more, fit];
     }
   }
-  const { amag, enclosure, chosen, kit } = sized;
+  const { amag, enclosure, kit } = sized;
+  const chosen = { ...sized.chosen, boards: inIssuedPlaces(sized.chosen.boards, heldHere.map(([, was]) => was)) };
   const notes: HandNote[] = [];
   // His boards (slice 11): added ones after Plot's, then the ones he hid taken out. Letters stay Plot's.
   const extra = (hand?.added ?? []).flatMap((model) => {

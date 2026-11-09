@@ -8,6 +8,7 @@ import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLength
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
 import type { SetScheduleHost } from "./table.ts";
+import { closetSpotOnCut } from "../closet-spot-cuts.ts";
 
 /**
  * A cable's whole length to the closet it lands in (UI audit 16, Left 1 and 2,
@@ -46,17 +47,34 @@ type Host = SetScheduleHost;
 
 const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");
 
-/** Whether a home run's "to" words name this closet: "IDF 1", "IDF-1", "MDF (120)". */
-export function namesCloset(label: string | undefined, closet: Pick<Closet, "name" | "room">): boolean {
+/**
+ * Whether a home run's "to" words name this closet: "IDF 1", "IDF-1", "MDF (120)", and with its building
+ * after a comma as the Device list prints it, "MDF, Elementary School" or "MDF (3), Elementary School".
+ */
+export function namesCloset(label: string | undefined, closet: Pick<Closet, "name" | "room"> & Partial<Pick<Closet, "building">>): boolean {
   const words = squash(label ?? "");
   if (!words) return false;
   const name = squash(closet.name);
-  return words === name || words === squash(`${closet.name} (${closet.room})`) || words.replace(/\(.*\)$/, "") === name;
+  const building = squash(closet.building ?? "");
+  const tail = building && words.endsWith(`,${building}`) ? words.slice(0, -building.length - 1) : words;
+  return tail === name || tail === squash(`${closet.name} (${closet.room})`) || tail.replace(/\(.*\)$/, "") === name;
 }
 
-/** The closet a home run's words name, or null. */
-export function closetOfLabel(host: Host, label: string | undefined): Closet | null {
-  return closetsOf(host).find((closet) => namesCloset(label, closet)) ?? null;
+/**
+ * The closet a home run's words name, or null. On a job with two closets of one name (South Amboy's two
+ * schools each have an MDF), the words pick by the room in brackets, then the building after the comma,
+ * then the building of the Sheet the run is on; only then the first (Nov 9 audit).
+ */
+export function closetOfLabel(host: Host, label: string | undefined, sheet?: Pick<Sheet, "building"> | null): Closet | null {
+  const named = closetsOf(host).filter((closet) => namesCloset(label, closet));
+  if (named.length < 2) return named[0] ?? null;
+  const words = squash(label ?? "");
+  const same = (a: string | undefined, b: string | undefined) => squash(a ?? "") === squash(b ?? "");
+  const byRoom = named.filter((closet) => !!closet.room.trim() && words.includes(squash(`(${closet.room})`)));
+  const pool = byRoom.length > 0 ? byRoom : named;
+  const byWords = pool.filter((closet) => !!(closet.building ?? "").trim() && words.endsWith(`,${squash(closet.building ?? "")}`));
+  const bySheet = sheet ? pool.filter((closet) => same(closet.building, sheet.building)) : [];
+  return byWords[0] ?? bySheet[0] ?? pool[0] ?? null;
 }
 
 function sheetById(host: Host, id: string): Sheet | null {
@@ -74,7 +92,7 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
     const shape = sheet.shapes.find((item) => item.id === spot.shapeId);
     if (shape?.geom.kind === "text") return { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
   }
-  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && namesCloset(item.toLabel, closet));
+  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && closetOfLabel(host, item.toLabel, sheet)?.id === closet.id);
   if (run) return run.points.at(-1)!;
   for (const record of equipmentOf(host)) {
     if (record.closetId !== closet.id || !record.deviceId) continue;
@@ -82,38 +100,7 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
     const at = device?.placement;
     if (at?.kind === "placed" && at.sheetId === sheet.id) return { xIn: at.xIn, yIn: at.yIn };
   }
-  return onSamePlan(host, closet, sheet);
-}
-
-/**
- * One floor split over several Sheets (sheet plan --at/--crop, South Amboy 6: B01-B03): the closet's tag on
- * B01 is where it is on B02 too, off B02's frame, since both show the same page of the same PDF at the same
- * scale. Its spot on the page carries over, so B02 and B03's cables measure to it.
- */
-function onSamePlan(host: Host, closet: Closet, sheet: Sheet): Point | null {
-  const here = sheet.viewport.underlay;
-  const spot = closet.spot;
-  if (!here || !spot || spot.sheetId === sheet.id) return null;
-  const there = sheetById(host, spot.sheetId);
-  const plan = there?.viewport.underlay;
-  // Two floors drawn from one page are two floors: only a Sheet of the same floor shares the spot.
-  if (!there || there.buildingFloor !== sheet.buildingFloor || (there.building ?? "") !== (sheet.building ?? "")) return null;
-  if (!plan || !sameUnderlaySource(plan.source, here.source) || plan.source.page !== here.source.page) return null;
-  const sameScale = Math.abs(plan.placement.widthIn - here.placement.widthIn) <= here.placement.widthIn * 1e-6;
-  if (!sameScale) return null;
-  const shape = there.shapes.find((item) => item.id === spot.shapeId);
-  if (shape?.geom.kind !== "text") return null;
-  const at = { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
-  const mapped = underlayToViewport(viewportToUnderlay(at, plan.placement), here.placement);
-  // The tag lands off this Sheet's frame, where the rest of the floor goes. On the frame it would show here,
-  // so a Sheet that shows the same spot without the tag is another drawing reusing the page (bughunt 17).
-  // A page slid to another spot is the same floor cut again, and cuts overlap: South Amboy's MDF shows on
-  // B01, B02 and B03 with its tag on B01 only (Nov 9 audit), so its spot stands on the other two.
-  const slid = Math.abs(plan.placement.xIn - here.placement.xIn) > 0.1 || Math.abs(plan.placement.yIn - here.placement.yIn) > 0.1;
-  if (slid) return mapped;
-  const view = viewportBoxInches(sheet);
-  const onFrame = mapped.xIn >= 0 && mapped.yIn >= 0 && mapped.xIn <= view.w && mapped.yIn <= view.h;
-  return onFrame ? null : mapped;
+  return closetSpotOnCut(host.sections.flatMap((section) => section.sheets), closet, sheet);
 }
 
 const square = (a: Point, b: Point): number => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
@@ -198,7 +185,7 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   const route = sheet?.pathways?.find((item) => item.id === pathwayId);
   const scale = sheet ? planScaleOf(sheet) : null;
   if (!sheet || !route || !scale) return null;
-  const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel) : null;
+  const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel, sheet) : null;
   const leg = end && landing ? backboneFeet(host, end, landing) : 0;
   const rise = end ? riseFeet(host, sheet, end) : 0;
   const feet = routeLengthIn(route.points, at) / scale / 12 + rise;
@@ -217,7 +204,7 @@ function homeRunsNear(host: Host, sheet: Sheet, at: Point): Run[] {
   return (sheet.pathways ?? [])
     .filter((item): item is Pathway => item.kind === "homeRun" && item.points.length > 1)
     .flatMap((run) => {
-      const end = closetOfLabel(host, run.toLabel);
+      const end = closetOfLabel(host, run.toLabel, sheet);
       return end ? [{ run, end, off: nearestOnPolyline(run.points, at).distance }] : [];
     })
     .sort((a, b) => a.off - b.off);

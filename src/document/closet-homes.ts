@@ -1,3 +1,4 @@
+import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, type Closet as LinkCloset } from "./links/types.ts";
 import { findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
@@ -163,8 +164,14 @@ function nearestShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, firs
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === placed.sheetId);
   if (!sheet) return null;
   const rawOf = (closet: Closet) => host.closets?.find((raw) => raw.id === closet.id);
+  const sheets = host.sections.flatMap((section) => section.sheets);
   const shown: Shown[] = peers.flatMap((closet) => {
-    const at = closetPointOnSheet(rawOf(closet), sheet);
+    const raw = rawOf(closet);
+    const here = closetPointOnSheet(raw, sheet);
+    // One floor cut over two Sheets: a closet tagged on the other cut is on this plan too, at the same spot
+    // on the page. South Amboy's IDF 1 tag on B02 took all 53 Devices there from the MDF tagged on B01 (Nov 9 audit).
+    const across = !here && raw && (!raw.kind || raw.kind === "room") ? closetSpotOnCut(sheets, raw, sheet) : null;
+    const at = here ?? (across ? { ...across, tag: true as const } : null);
     return at ? [{ closet, at }] : [];
   });
   if (shown.length === 0) return null;

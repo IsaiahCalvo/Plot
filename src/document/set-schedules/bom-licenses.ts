@@ -24,6 +24,10 @@ import { deviceBuilding } from "../closet-homes.ts";
  * i-PRO's MonitorCast takes one IPMC-UL per door past the door licenses its Mercury boards carry: MC-MP1502
  * and MC-MR52 carry 2, MC-LP1501 1, MC-MR16IN none (EDC's Manchester calc: 17 doors on one MP1502 buy 15
  * IPMC-UL; South Amboy's calc lists each board's included licenses; Nov 9 audit C-1). It has no term.
+ * A lock on a gateway (Schlage GWE, PIM400-485) sits on no board's reader port, so it buys its own IPMC-UL and
+ * the boards' licenses go to the wired doors and the hub doors only: South Amboy's calc buys 80 for its 80
+ * NDEB locks, with 18 board licenses over its 5 wired and 11 hub doors (made by Claude from the calc's
+ * numbers, which type the 80; Isaiah may overrule).
  */
 type License = { readonly part: string; readonly description: string; readonly maker?: string };
 
@@ -93,10 +97,10 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   const bought = new Set(devices.map((device) => device.id));
   // Counted a building at a time: South Amboy's two schools each run their own MonitorCast server, so the
   // Elementary School controller's included license is no use to the Middle/High School's doors.
-  const pools = new Map<string, { doors: Device[]; included: number }>();
+  const pools = new Map<string, { doors: Device[]; onGateway: Device[]; included: number }>();
   const poolOf = (device: Device) => {
     const key = deviceBuilding(host as never, device).trim().toLowerCase();
-    if (!pools.has(key)) pools.set(key, { doors: [], included: 0 });
+    if (!pools.has(key)) pools.set(key, { doors: [], onGateway: [], included: 0 });
     return pools.get(key)!;
   };
   const job = panelJob(host as unknown as PanelHost);
@@ -116,8 +120,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     if (build.family === "ipro") {
       const monitorCast = poolOf(build.panel.device);
       const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
-      const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc").map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
+      const leads = build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc").map((landing) => landing.door.lead);
       for (const lead of leads) if (bought.has(lead.id) && !monitorCast.doors.includes(lead)) monitorCast.doors.push(lead);
+      for (const { door } of build.wireless) if (bought.has(door.lead.id) && !monitorCast.onGateway.includes(door.lead)) monitorCast.onGateway.push(door.lead);
       if (bought.has(build.panel.device.id)) for (const board of build.boards) monitorCast.included += BOARD_DOORS[board.product.model.toUpperCase()] ?? 0;
     }
     if (build.family !== "verkada") continue;
@@ -142,13 +147,14 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
   }
-  const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);
-  const extra = short.reduce((sum, pool) => sum + pool.doors.length - pool.included, 0);
+  const needs = (pool: { doors: Device[]; onGateway: Device[]; included: number }) => Math.max(0, pool.doors.length - pool.included) + pool.onGateway.length;
+  const short = [...pools.values()].filter((pool) => needs(pool) > 0);
+  const extra = short.reduce((sum, pool) => sum + needs(pool), 0);
   // A line he already typed under Other Items (the rebuilt jobs added IPMC-UL by hand before Plot counted it) stands: no second one.
   const typed = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => (item.partNumber ?? "").trim().toUpperCase() === LIC.monitorCast.part);
   if (extra > 0 && !typed) {
     const line = { part: LIC.monitorCast.part, description: LIC.monitorCast.description, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
-    for (const door of short.flatMap((pool) => pool.doors)) {
+    for (const door of short.flatMap((pool) => [...(pool.doors.length > pool.included ? pool.doors : []), ...pool.onGateway])) {
       line.ids.add(door.id);
       const typical = typicalOf(host, door);
       if (typical) line.codes.add(typicalCode(typical));
