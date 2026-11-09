@@ -53,6 +53,6 @@ describe("the Sheet menu (UI audit 31)", () => {
   it("leaves Floor off a page Plot makes, as the right panel does", () => {
     const menu = readFileSync("src/sheet/sheet-menu.ts", "utf8");
     expect(menu).toContain("const floorField = isGeneratedPage(doc, sheet)");
-    expect(menu.match(/data-sheet-floor type/g)?.length).toBe(1);
+    expect(menu.match(/<input data-sheet-floor /g)?.length).toBe(1);
   });
 });
