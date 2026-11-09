@@ -99,7 +99,7 @@ export type SetIssue = {
   /** Every Device on the job when this issue went out, so the next one can cloud what is new (new-device-clouds.ts). Missing on older issues. */
   readonly deviceIds?: readonly string[];
   /**
-   * Where each placed Device sat and what it was when this issue went out: "sheetId|xIn|yIn|blockId" by Device id,
+   * Where each placed Device sat and what it was when this issue went out: "sheetId|xIn|yIn|blockId|typical" by Device id,
    * so the next issue can cloud one that was moved, changed or deleted. Kept on the latest issue only.
    */
   readonly deviceMarks?: Readonly<Record<string, string>>;

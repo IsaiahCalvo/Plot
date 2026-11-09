@@ -78,6 +78,16 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(again.issues!.map((issue) => Boolean(issue.deviceMarks))).toEqual([false, true]);
   });
 
+  it("counts a Typical changed by hand as a change, and reads an older mark with no Typical as unchanged", () => {
+    const job = issuedJob();
+    const first = job.document.devices[0]!.id;
+    const changed = applyAction({ document: job.document, action: { type: "setDeviceTypical", deviceIds: [first], value: { kind: "tbd" } } });
+    const list = uncloudedNewDevices(changed);
+    expect(list[0]?.kinds).toEqual({ changed: 1 });
+    const older = { ...changed, issues: changed.issues!.map((issue) => ({ ...issue, deviceMarks: Object.fromEntries(Object.entries(issue.deviceMarks!).map(([id, mark]) => [id, mark.split("|").slice(0, 4).join("|")])) })) };
+    expect(uncloudedNewDevices(older)).toEqual([]);
+  });
+
   it("reads an older issue by order: Devices past the last one it knew are new, and an old one that gained a cable is not", () => {
     const job = issuedJob();
     const document = job.drop(6, 4);

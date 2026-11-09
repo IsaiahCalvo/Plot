@@ -29,9 +29,15 @@ type Host = PlotLike & { readonly devices: readonly Device[]; readonly issues?: 
 /** A Device that moved less than this, in the Viewport's inches, was nudged, not moved. */
 const MOVED_IN = 0.25;
 
-/** "sheetId|xIn|yIn|blockId" for every placed Device: what an issue keeps of where things were. */
+/** The Typical a Device carries by hand: its id, "tbd", "blank", or nothing when it takes its Block's. */
+function typicalMark(device: Device): string {
+  const slot = device.typical;
+  return !slot ? "" : slot.kind === "ref" ? slot.typicalId : slot.kind;
+}
+
+/** "sheetId|xIn|yIn|blockId|typical" for every placed Device: what an issue keeps of where things were. */
 export function deviceMarksOf(devices: readonly Device[]): Record<string, string> {
-  return Object.fromEntries(devices.flatMap((device) => (device.placement.kind === "placed" ? [[device.id, `${device.placement.sheetId}|${device.placement.xIn.toFixed(2)}|${device.placement.yIn.toFixed(2)}|${device.blockId}`] as const] : [])));
+  return Object.fromEntries(devices.flatMap((device) => (device.placement.kind === "placed" ? [[device.id, `${device.placement.sheetId}|${device.placement.xIn.toFixed(2)}|${device.placement.yIn.toFixed(2)}|${device.blockId}|${typicalMark(device)}`] as const] : [])));
 }
 
 export type ChangeKind = "new" | "moved" | "changed" | "deleted";
@@ -96,14 +102,15 @@ function editedDevices(host: Host): { sheetId: string; point: Point; kind: Chang
   if (!marks) return [];
   const now = new Map(host.devices.map((device) => [device.id, device]));
   return Object.entries(marks).flatMap(([id, mark]): { sheetId: string; point: Point; kind: ChangeKind }[] => {
-    const [sheetId, x, y, blockId] = mark.split("|");
+    const [sheetId, x, y, blockId, typical] = mark.split("|");
     const was = { xIn: Number(x), yIn: Number(y) };
     if (!sheetId || !Number.isFinite(was.xIn) || !Number.isFinite(was.yIn)) return [];
     const device = now.get(id);
     if (!device || device.placement.kind !== "placed") return [{ sheetId, point: was, kind: "deleted" as const }];
     const at = device.placement;
     const point = { xIn: at.xIn, yIn: at.yIn };
-    if (device.blockId !== blockId) return [{ sheetId: at.sheetId, point, kind: "changed" as const }];
+    // Another Block, or another Typical by hand (a door moved from A6 to A8 has other parts and another detail).
+    if (device.blockId !== blockId || (typical !== undefined && typicalMark(device) !== typical)) return [{ sheetId: at.sheetId, point, kind: "changed" as const }];
     if (at.sheetId !== sheetId || Math.hypot(at.xIn - was.xIn, at.yIn - was.yIn) >= MOVED_IN) return [{ sheetId: at.sheetId, point, kind: "moved" as const }];
     return [];
   });
