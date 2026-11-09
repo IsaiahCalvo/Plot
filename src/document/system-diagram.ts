@@ -11,9 +11,10 @@ import { deviceTypical } from "./view-cone-resolve.ts";
 
 /**
  * The system diagram (Schneider's SEC-D01): a network bar with a box for each
- * product joined to it. Plot does not generate or keep it up to date (riser
- * decision 9). It seeds a starter Sheet once, from plain Shapes he can move,
- * retype and delete with the draw tools, and never touches it again.
+ * product joined to it, seeded once on a Sheet he adds himself, from plain
+ * Shapes he can move, retype and delete with the draw tools; Plot never
+ * touches it again. The page Plot draws and keeps up to date from the job is
+ * system-page/diagram-sheets.ts; adding this starter takes that page's place.
  */
 
 export const SYSTEM_DIAGRAM_SECTION = "C";

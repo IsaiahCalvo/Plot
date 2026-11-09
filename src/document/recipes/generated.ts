@@ -7,7 +7,7 @@ import type { Sheet } from "../sheet.ts";
  * a drawing title that differs is one he typed, and it stays.
  */
 export type GeneratedMark = {
-  /** "riser", "wallLayout", "enclosureSchedule", "panelType", "boardSchedule", "detail", "schedule". */
+  /** "riser", "systemDiagram", "wallLayout", "enclosureSchedule", "panelType", "boardSchedule", "detail", "schedule". */
   readonly recipe: string;
   /** What it shows: "riser:1", "wall:<closet id>", "panelType:<ACP device id>", "detail:door:2", "schedule:cable:1". */
   readonly key: string;

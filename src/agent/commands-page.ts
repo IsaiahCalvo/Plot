@@ -92,6 +92,8 @@ function plotTitles(document: PlotDocument, sheet: Sheet, kind: PageKind): strin
       return [FRONT_TITLES.legend, COMBINED_TITLE];
     case "riser":
       return [riserLayout(document).pages[riserPageIndex(document, sheet)]?.title ?? "Riser"];
+    case "systemDiagram":
+      return ["Security Systems Diagram", "System Diagram"];
     case "patching":
       return [PATCHING_TITLE];
     case "schedule":

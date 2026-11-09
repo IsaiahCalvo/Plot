@@ -232,7 +232,7 @@ describe("S33-3: four schools under one job", () => {
 describe("S36: a riser page gone from the front", () => {
   it("leaves his typed titles on their buildings and no blank page behind", async () => {
     let doc = act(newProjectDocument({ name: "Englewood" }), drop("block-vk-cd43", 3), closet("MDF", "Ice Rink"), closet("IDF 1", "Field House"));
-    const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C"));
+    const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C") && sheet.kind !== "diagram");
     expect(riser().map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(expect.arrayContaining(["Campus Backbone Riser"]));
     const house = riser().find((sheet) => /Field House/.test(sheet.titleBlock.drawingTitle ?? ""));
     expect(house).toBeDefined();
@@ -253,7 +253,7 @@ describe("S36: a riser page gone from the front", () => {
 describe("S36: an old job whose riser pages shifted before this fix", () => {
   it("opens with each typed title on its own building, even when Plot's title words changed since", async () => {
     let doc = act(newProjectDocument({ name: "Hazlet" }), drop("block-vk-cd43", 3), closet("MDF", "Beers Street"), closet("IDF 1", "Middle Road"));
-    const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C"));
+    const riser = () => allSheets(doc).filter((sheet) => sheet.id.startsWith("C") && sheet.kind !== "diagram");
     const middle = riser().find((sheet) => /Middle Road/.test(sheet.titleBlock.drawingTitle ?? ""))!;
     doc = act(doc, { type: "editTitleBlockField", sheetId: middle.id, edit: { field: "drawingTitle", value: "Riser, Middle Road (his)" } } as PlotAction);
     // As an older Plot saved it: the backbone gone without a sync, and its own titles in other words.
