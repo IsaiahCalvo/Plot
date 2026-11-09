@@ -93,6 +93,7 @@ import {
   requireBuildingFloor,
   retagDevicesOnSheetFloor,
   DEFAULT_SYMBOL_SIZE_IN,
+  OLD_DEFAULT_SYMBOL_SIZE_IN,
   DEFAULT_TAG_PT,
   requireSymbolSize,
   requireTagSize,
@@ -304,7 +305,8 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
-import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
+import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages } from "./schedule-actions.ts";
+import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
@@ -478,6 +480,8 @@ export type PlotDocument = {
   readonly viewportViews?: Readonly<Record<string, ViewportView>>;
   /** Paper size of every Device symbol, in inches, on every Sheet (annotative). Missing reads as the default. */
   readonly symbolSizeIn?: number;
+  /** 2 once the job is on the 2026-11-09 symbol size (a job saved at the old 0.25 in default takes the new one, once). */
+  readonly symbolSizeEdition?: 2;
   /** Device tag type on paper, in points. Missing reads as the default. */
   readonly tagSizePt?: number;
   /**
@@ -872,6 +876,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     patchingTableStyle: DEFAULT_PATCHING_TABLE_STYLE,
     lastOpenSheetId: null,
     symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
+    symbolSizeEdition: 2,
     tagSizePt: DEFAULT_TAG_PT,
     // A new job draws the Line set: small black symbols, as Schneider's SE-011 plans do (Isaiah, 2026-11-09:
     // "Schneider was better"). EDC's colors are one click away in Project > Symbol set; a saved job keeps its set.
@@ -1943,10 +1948,20 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   return syncStep(input.document, held, input.action);
 }
 
+/**
+ * One edit alone, with none of what follows it in the step (no schedules, no pages Plot draws): what
+ * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
+ */
+export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
+  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
+  const mode = holdModeFor(input.action);
+  return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+}
+
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
-  const kept = keptInStep(before, numberedInStep(before, synced), action);
+  const kept = keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
   const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
@@ -2040,12 +2055,16 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
   };
   const now = new Map<string, string>();
   for (const sheet of allSheets(after)) for (const key of keysOf(sheet)) now.set(key, sheet.id);
+  // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its revisions are that Sheet's now.
+  const lead = boardRideOf(after) ? allSheets(after).find((sheet) => sheet.generated?.recipe === "enclosureSchedule") : undefined;
+  if (lead) now.set("boardSchedule|boardSchedule:1", lead.id);
   const afterById = new Map(allSheets(after).map((sheet) => [sheet.id, sheet] as const));
   const ids = new Map<string, string[]>();
   const gone = new Set<string>();
   let moved = false;
+  const leadBefore = boardRideOf(before) ? allSheets(before).find((sheet) => sheet.generated?.recipe === "enclosureSchedule")?.id : undefined;
   for (const sheet of allSheets(before)) {
-    const keys = keysOf(sheet);
+    const keys = sheet.id === leadBefore ? [...keysOf(sheet), "boardSchedule|boardSchedule:1"] : keysOf(sheet);
     if (keys.length === 0) continue;
     const to = [...new Set(keys.flatMap((key) => now.get(key) ?? []))];
     // A dropped page he kept as his own keeps its id and its revisions (generated-keep.ts).
@@ -2156,9 +2175,23 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 
+/**
+ * The Board Schedule sits under the Enclosure Schedule on G's Sheet or on its own H Sheet, never both
+ * and never neither (panel-sheets.ts, `boardRide`). A step that changes which it is without touching
+ * what the detail pass watches (a closet gets its enclosure) lays G, H and the set schedules out again.
+ */
+function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (pagesHeld > 0 || after === before) return after;
+  const generated = (letter: string, recipe: string): boolean => after.sections.some((section) => section.letter === letter && section.sheets.some((sheet) => sheet.generated?.recipe === recipe));
+  const own = generated(PANEL_SECTION, "boardSchedule");
+  if (!own && !generated(PANEL_SECTION, "panelType")) return after;
+  const rides = boardRideOf(after) !== null;
+  return rides === own ? withBoardPages(after) : after;
+}
+
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const walled = withWallFieldSheets(after);
   if (walled === after.sections) return after;
   // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
@@ -2175,14 +2208,14 @@ function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   if (input === before) return input;
   const after = riserInStep(before, input);
-  if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.sections === before.sections && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
+  if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && samePagesFor(before, after) && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
   const sections = withRiserSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
 /** The System Diagram follows the Devices, their Typicals and cables, and the closets' switches (system-page/diagram-sheets.ts). */
 function diagramInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
   const sections = withDiagramSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2219,6 +2252,17 @@ function onlyDrawingShapesDiffer(a: PlotDocument["sections"], b: PlotDocument["s
       return true;
     });
   });
+}
+
+/**
+ * True when no page Plot draws can have changed with the Sheets: they are the
+ * same, or differ only in drawing-only Shapes and Notes. The wall layouts, the
+ * risers, the System Diagram and the detail pages were each worked out again on
+ * every frame a rectangle was dragged or resized: 40 ms a frame with 46
+ * Devices, a drag at 15 to 25 frames a second (drag audit, 2026-11-09).
+ */
+function samePagesFor(before: PlotDocument, after: PlotDocument): boolean {
+  return after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections);
 }
 
 /** Every own field but the skipped ones is the same object. */
@@ -2296,7 +2340,7 @@ function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
 function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.overrides === before.overrides)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.overrides === before.overrides)) return after;
   const sections = withDetailSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -2320,7 +2364,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
     after.closets !== before.closets ||
     after.closetFloorRules !== before.closetFloorRules ||
     after.riser !== before.riser ||
-    ((after.closets?.length ?? 0) > 1 && after.sections !== before.sections);
+    ((after.closets?.length ?? 0) > 1 && !samePagesFor(before, after));
   if (after === before || (after.devices === before.devices && !regrouped) || (!hasPatchingSheets(after) && !patchingInSet(after))) return after;
   const synced = withPatchingSheets(after);
   const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));
@@ -4185,7 +4229,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true; symbolStyles?: BlockSymbolStyles } {
+): { symbolSizeIn: number; symbolSizeEdition: 2; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true; symbolStyles?: BlockSymbolStyles } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -4193,11 +4237,14 @@ function parseSymbolStyle(
   let tagSizePt = 9;
   try {
     if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
+    // The old default printed a symbol's ink at 1.5 to 2 mm, under Schneider's 2.8 mm (SE-011). A job saved
+    // at it takes the new default once; a size he chose himself, then or since, stays.
+    if (raw.symbolSizeEdition !== 2 && symbolSizeIn === OLD_DEFAULT_SYMBOL_SIZE_IN) symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
     if (tag !== undefined) tagSizePt = requireTagSize(tag as number);
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}), ...parseSymbolStyles(raw.symbolStyles) };
+  return { symbolSizeIn, symbolSizeEdition: 2, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}), ...parseSymbolStyles(raw.symbolStyles) };
 }
 
 function parseSymbolStyles(value: unknown): { symbolStyles?: BlockSymbolStyles } {

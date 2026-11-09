@@ -78,7 +78,7 @@ describe("his own Sheet for one schedule", () => {
   });
 
   it("refuses a table that is no set schedule", () => {
-    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "patching", alone: true })).toThrow(/Only a set schedule shares a Sheet/);
+    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "patching", alone: true })).toThrow(/Only a set schedule or the Board Schedule shares a Sheet/);
   });
 
   it("keeps a Sheet that holds his typed title out of the sharing", () => {
@@ -144,6 +144,13 @@ describe("a note that points at a schedule sharing a Sheet", () => {
     const doc = step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "bom", alone: true });
     expect(resolveRef(doc, "sheet", "schedule:bom")).toMatchObject({ text: "G02", ok: true });
   });
+
+  it("names G01 for the Board Schedule under the Enclosure Schedule", () => {
+    const doc = drop(drop(job(), "block-acp", 4), "block-cr", 8);
+    expect(resolveRef(doc, "sheet", "boardSchedule:1")).toMatchObject({ text: "G01", ok: true });
+    const own = step(doc, { type: "setScheduleAlone", kind: "board", alone: true });
+    expect(resolveRef(own, "sheet", "boardSchedule:1")).toMatchObject({ text: "H01", ok: true });
+  });
 });
 
 describe("the Enclosure Schedule leads Section G's shared Sheet", () => {
@@ -156,7 +163,8 @@ describe("the Enclosure Schedule leads Section G's shared Sheet", () => {
     expect(g1.generated).toMatchObject({ recipe: "enclosureSchedule", key: "enclosure" });
     expect(setScheduleRiders(g1)).toEqual(["cable", "bom"]);
     const items = detailSheetPlacements(doc as never, g1);
-    expect(items.map((item) => item.kind)).toEqual(["generated", "schedule"]);
+    // The Enclosure Schedule, the Board Schedule's tables under it, then the set schedules.
+    expect(items.map((item) => item.kind)).toEqual(["generated", "generated", "schedule"]);
     const under = items.flatMap((item) => (item.kind === "schedule" ? item.items : []));
     const first = Math.min(...under.flatMap((item) => (item.kind === "text" ? [item.y] : [])));
     // Under the Enclosure Schedule's last row, never over it.
@@ -167,6 +175,9 @@ describe("the Enclosure Schedule leads Section G's shared Sheet", () => {
   it("goes back to its own name when the schedules under it get their own Sheets", () => {
     let doc = step(acs(), { type: "setScheduleAlone", kind: "cable", alone: true });
     doc = step(doc, { type: "setScheduleAlone", kind: "bom", alone: true });
+    // The Board Schedule still sits under it, so the Sheet still names them all.
+    expect(inG(doc)[0]).toBe("G1 Schedules");
+    doc = step(doc, { type: "setScheduleAlone", kind: "board", alone: true });
     expect(inG(doc)).toEqual(["G1 Enclosure Schedule", "G2 Wall Layouts and Rack Elevations", "G3 Cable Schedule", "G4 Device Count and Bill of Materials"]);
     expect(setScheduleRiders(sheet(doc, "G1"))).toEqual([]);
   });

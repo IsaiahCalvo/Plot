@@ -9,7 +9,8 @@ import { deviceViewCone } from "./view-cone-resolve.ts";
 
 /**
  * Camera view cones on the printed Sheet, the desk's `.view-cone` look: a
- * pale fill in the View cones Layer's color and a thin edge. Only when that
+ * pale fill in the View cones Layer's color and a firm edge, cut off at the
+ * Viewport frame so no cone runs over the border or the title block. Only when that
  * Layer is on for the Sheet, so a set issued before cones existed prints the
  * same as it did.
  */
@@ -21,9 +22,9 @@ type ConeDocument = {
   readonly layers?: readonly Layer[];
 };
 
-const FILL_ALPHA = 0.16;
+const FILL_ALPHA = 0.2;
 /** The edge is the color mixed this far toward white: PDF strokes here carry no alpha. */
-const EDGE_TINT = 0.45;
+const EDGE_TINT = 0.15;
 
 function tint(hex: string, toWhite: number): string {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -70,23 +71,27 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   if (cones.length === 0) return;
   // The cones are their own PDF layer, View cones, as they are their own Layer here (pdf-layers.ts).
   page.inLayer(LAYER_VIEW_CONES, () => {
+    page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
     for (const cone of cones) {
       page.save().fillAlpha(cone.alpha).fillRgb(color).ringsIn(cone.rings, "f*");
       page.restore();
     }
-    page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
+    page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.009);
     for (const cone of cones) page.ringsIn(cone.rings, "s");
+    page.restore();
     page.restore();
   });
   if (bands.length === 0) return;
   // The DORI bands are their own PDF layer too, over the cones they split.
   page.inLayer(LAYER_DORI, () => {
+    page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
     for (const band of bands) {
       page.save().fillAlpha(band.alpha).fillRgb(color).ringsIn(band.rings, "f*");
       page.restore();
     }
     page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.004);
     for (const band of bands) page.ringsIn(band.rings, "s");
+    page.restore();
     page.restore();
   });
 }

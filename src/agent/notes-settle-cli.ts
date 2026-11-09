@@ -6,7 +6,7 @@ import { shapePaintBox } from "../document/frame-hold.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { shownPlacement } from "../document/underlay-clip.ts";
-import { stretchLuma, UNDERLAY_FADED_MATRIX, underlayDisplayOf, underlayLevelsOf, underlayLuma } from "../document/underlay-display.ts";
+import { stretchLuma, underlayDisplayOf, underlayLevelsOf, underlayLuma, underlayToneMatrix, type UnderlayTone } from "../document/underlay-display.ts";
 import { viewObstacles } from "../document/view-spot.ts";
 import { notesGrid, NOTES_ROOM_IN } from "../sheet/notes-spot.ts";
 import { picturePixels } from "./picture-pixels.ts";
@@ -25,19 +25,19 @@ import { readPdfDrawing, readPdfText } from "./plan-text.ts";
 
 /** The desk's ink test: a pixel darker than this, over white paper, is ink (sheet/notes-spot.ts INK_LUMA). */
 const INK_LUMA = 238;
-const MATRIX = UNDERLAY_FADED_MATRIX.split(/\s+/).map(Number);
 
 /** The luma a plan color paints at on the desk, toned and faded as the desk paints it. */
-function paintedLuma(hex: string, faded: boolean, opacity: number, levels = 0): number {
+function paintedLuma(hex: string, tone: UnderlayTone, opacity: number, levels = 0): number {
   const n = Number.parseInt(hex.padEnd(6, "0").slice(0, 6), 16);
   let [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  if (faded) {
-    if (levels > 0) {
+  const matrix = underlayToneMatrix(tone);
+  if (matrix) {
+    if (tone === "faded" && levels > 0) {
       // The plan's levels stretch first, as the desk paints it (underlay-display.ts).
       const gray = stretchLuma(underlayLuma(r, g, b) / 255, levels) * 255;
       [r, g, b] = [gray, gray, gray];
     }
-    const m = MATRIX;
+    const m = matrix.split(/\s+/).map(Number);
     [r, g, b] = [0, 5, 10].map((k) => m[k]! * r + m[k + 1]! * g + m[k + 2]! * b + m[k + 4]! * 255) as [number, number, number];
   }
   return 255 - opacity * (255 - (0.299 * r + 0.587 * g + 0.114 * b));
@@ -83,7 +83,7 @@ async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   const at = (x: number, y: number) => ({ x: view.x + p.xIn + x * sx, y: view.y + p.yIn + y * sy });
   // Only what shows inside the Viewport counts; markBusy clips to the grid, which is the Viewport.
   const display = underlayDisplayOf(underlay);
-  const ink = (hex: string) => paintedLuma(hex, display.tone === "faded", display.opacity, underlayLevelsOf(display)) < INK_LUMA;
+  const ink = (hex: string) => paintedLuma(hex, display.tone, display.opacity, underlayLevelsOf(display)) < INK_LUMA;
   let bytes: Uint8Array;
   try {
     bytes = decodeUnderlayBytes(underlay.source.bytesBase64);

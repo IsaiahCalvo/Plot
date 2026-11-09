@@ -1,5 +1,6 @@
 import { distance, type Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
+import { textBackgroundOf } from "./text-background.ts";
 import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from "./pathways.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
@@ -229,7 +230,7 @@ export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: r
 
 /** Every Pathway the Sheet shows, in drawing order; none while its Layer is off. */
 export function pathwayScene(
-  sheet: Pick<Sheet, "id" | "pathways" | "layerStates" | "viewport">,
+  sheet: Pick<Sheet, "id" | "pathways" | "layerStates" | "viewport"> & Partial<Pick<Sheet, "shapes">>,
   devices: readonly { readonly layerId: string; readonly placement: Device["placement"] }[] = [],
 ): PathwayDrawing[] {
   const scale = planScaleOf(sheet);
@@ -246,7 +247,8 @@ export function pathwayScene(
   // Runs that come into one closet from different sides each said TO MDF, stacked near each other
   // (Noor-Ul-Iman 4): one label per closet end, the first left after the clearest of touching labels is kept.
   const said: { to: string; end: Point }[] = [];
-  return withoutRepeatedLabels(drawings).map((drawing, at) => {
+  const boxes = labelBoxes(sheet);
+  return withoutRepeatedLabels(drawings).map((drawing) => clearOfBoxes(drawing, boxes)).map((drawing, at) => {
     const pathway = shown[at]!;
     if (pathway.kind !== "homeRun" || drawing.labels.length === 0) return drawing;
     const to = (pathway.toLabel ?? "").trim().toUpperCase();
@@ -255,6 +257,79 @@ export function pathwayScene(
     said.push({ to, end });
     return drawing;
   });
+}
+
+type Box = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+
+/**
+ * The boxed labels on the Sheet: a closet's tag ("MDF (Data G-106)") and any other framed Text box. A
+ * pathway stops at such a box and goes on past it, so no cable line prints through its words or breaks
+ * its frame (Saddle River B02, Nov 9 look pass). Turned boxes are left alone.
+ */
+function labelBoxes(sheet: Partial<Pick<Sheet, "shapes" | "layerStates">>): Box[] {
+  return (sheet.shapes ?? []).flatMap((shape): Box[] => {
+    const g = shape.geom;
+    if (g.kind !== "text" || textBackgroundOf(g) !== "border" || g.rotDeg) return [];
+    if (isLayerHidden(sheet.layerStates ?? [], shape.layerId)) return [];
+    return [{ x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn }];
+  });
+}
+
+const inside = (p: Point, box: Box): boolean => p.xIn > box.x0 && p.xIn < box.x1 && p.yIn > box.y0 && p.yIn < box.y1;
+
+/** The parts of one segment outside a box (Liang-Barsky): none, one, or two. */
+function segmentOutside(a: Point, b: Point, box: Box): [Point, Point][] {
+  const dx = b.xIn - a.xIn;
+  const dy = b.yIn - a.yIn;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [[-dx, a.xIn - box.x0], [dx, box.x1 - a.xIn], [-dy, a.yIn - box.y0], [dy, box.y1 - a.yIn]] as const) {
+    if (Math.abs(p) < 1e-12) {
+      if (q <= 0) return [[a, b]];
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+  }
+  if (t0 >= t1 - 1e-9) return [[a, b]];
+  const at = (t: number): Point => ({ xIn: a.xIn + dx * t, yIn: a.yIn + dy * t });
+  const out: [Point, Point][] = [];
+  if (t0 > 1e-9) out.push([a, at(t0)]);
+  if (t1 < 1 - 1e-9) out.push([at(t1), b]);
+  return out;
+}
+
+function strokeOutside(stroke: PathwayStroke, box: Box): PathwayStroke[] {
+  const runs: Point[][] = [];
+  let run: Point[] = [];
+  for (let i = 0; i + 1 < stroke.points.length; i += 1) {
+    const [a, b] = [stroke.points[i]!, stroke.points[i + 1]!];
+    for (const [from, to] of segmentOutside(a, b, box)) {
+      if (run.length && same(run[run.length - 1]!, from)) run.push(to);
+      else {
+        if (run.length > 1) runs.push(run);
+        run = [from, to];
+      }
+    }
+  }
+  if (run.length > 1) runs.push(run);
+  return runs.map((points) => ({ ...stroke, points }));
+}
+
+const same = (a: Point, b: Point): boolean => Math.abs(a.xIn - b.xIn) < 1e-9 && Math.abs(a.yIn - b.yIn) < 1e-9;
+
+function clearOfBoxes(drawing: PathwayDrawing, boxes: readonly Box[]): PathwayDrawing {
+  if (boxes.length === 0) return drawing;
+  let strokes = [...drawing.strokes];
+  for (const box of boxes) {
+    if (!strokes.some((stroke) => stroke.points.some((p, i) => inside(p, box) || (i > 0 && segmentOutside(stroke.points[i - 1]!, p, box).length !== 1)))) continue;
+    strokes = strokes.flatMap((stroke) => strokeOutside(stroke, box));
+  }
+  // An arrowhead that lands inside a box is under its words: the line already stops at the frame.
+  const fills = drawing.fills.filter((fill) => !boxes.some((box) => inside({ xIn: fill.reduce((sum, p) => sum + p.xIn, 0) / fill.length, yIn: fill.reduce((sum, p) => sum + p.yIn, 0) / fill.length }, box)));
+  if (strokes.length === drawing.strokes.length && fills.length === drawing.fills.length && strokes.every((stroke, i) => stroke.points.length === drawing.strokes[i]!.points.length && stroke.points.every((p, k) => same(p, drawing.strokes[i]!.points[k]!)))) return drawing;
+  return { ...drawing, strokes, fills };
 }
 
 /**

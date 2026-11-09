@@ -435,8 +435,9 @@ export function layerZoomFor(sheetId: string): number {
  */
 function underlayToneDefsHtml(sheet: Sheet): string {
   // The plan's levels stretch runs before the fade (underlay-display.ts); desk-underlay.ts keeps it current.
-  const levels = underlayLevelsOf(underlayDisplayOf(sheet.viewport.underlay));
-  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels)}</filter></svg>`;
+  const display = underlayDisplayOf(sheet.viewport.underlay);
+  const levels = underlayLevelsOf(display);
+  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels, display.tone)}</filter></svg>`;
 }
 
 /**
@@ -947,6 +948,7 @@ export function bindDesk(input: {
   /** Where a tag dragged by this much would land, and its leader there (print-devices.ts tagDropFor). */
   onTagDrop?: TagDropPreview;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number, center?: { xIn: number; yIn: number }) => void;
+  onCancelDeviceDrag?: () => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
@@ -2749,6 +2751,7 @@ export function bindDesk(input: {
     onEditShapeText: input.onEditShapeText,
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
+    onCancelDeviceDrag: input.onCancelDeviceDrag,
     onTurnCamera: input.onTurnCamera,
     onEditPathway: input.onEditPathway,
     onResizeBlock: input.onResizeBlock,

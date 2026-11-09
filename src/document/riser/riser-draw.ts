@@ -6,8 +6,8 @@ import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
-import { ROW_LANE_U, ROW_TRUNK_U, type RiserPage } from "./riser-pages.ts";
-import { floorName, floorSup } from "./riser-words.ts";
+import { buildingName, ROW_LANE_U, ROW_TRUNK_U, type RiserPage } from "./riser-pages.ts";
+import { floorNameIn, supOf, type FloorNames } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
 
@@ -25,6 +25,8 @@ export type DrawInput = {
   readonly offsets: Readonly<Record<string, LabelOffset>>;
   /** Backbones drawn between rows of closets by the page (drawBuildingPage): their stubs run on, with no break mark. */
   readonly rowJoined?: ReadonlySet<string>;
+  /** Floors of this row of closets that go on in a row under it: no floor line or name of their own here. */
+  readonly bareFloors?: ReadonlySet<number>;
 };
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
@@ -42,9 +44,9 @@ export type Placed = {
 };
 
 /** "4th Floor" with its "th" raised, flush right over the floor line. */
-export function floorText(u: Units, x: number, baseline: number, floor: number): RiserItem {
-  const name = floorName(floor);
-  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: floorSup(floor) });
+export function floorText(u: Units, x: number, baseline: number, floor: number, names?: FloorNames, building = ""): RiserItem {
+  const name = floorNameIn(names, building, floor);
+  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: supOf(name) });
 }
 
 /** Branch y for each row, bottom up: the last row 15.8 u over the floor line, the rest spread over the band. */
@@ -175,6 +177,16 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   if (!page || page.kind !== "building") return [];
   if (!page.strips) return drawStrip(input, page).items;
   const { u, model } = input;
+  if (page.shared) {
+    // Each building is a riser of its own in its cell, under its name.
+    return page.strips.flatMap((strip) => {
+      const cell = strip.cell!;
+      const own = { ...u, w: cell.width * u.k, h: cell.height * u.k };
+      const items = drawStrip({ ...input, u: own }, { ...page, building: cell.building, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }).items;
+      const name = text(u.x(cell.left + U.floorInset), u.x(strip.top - 6), buildingName(cell.building), { size: u.pt(U.textPt * 1.4), bold: true });
+      return [name, ...items.map((item) => movedRight(movedDown(item, u.x(strip.top)), u.x(cell.left)))];
+    });
+  }
   const strips = page.strips;
   const stripOf = (closetId: string): number => strips.findIndex((strip) => strip.columnOf.has(closetId));
   // Backbones between closets in different rows: drawn here, down the Sheet's right edge.
@@ -184,7 +196,10 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   });
   const rowJoined = new Set(between.map((backbone) => backbone.id));
   // Each row of closets draws as a riser of its own, moved down to its place on the Sheet.
-  const drawn = strips.map((strip) => drawStrip({ ...input, rowJoined }, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }));
+  // One floor in several rows is still one floor (SE-011: one floor, one band): only its last row draws the
+  // floor line and name, so two rows of 1st-floor closets do not read as two floors.
+  const bare = (index: number): Set<number> => new Set(strips[index]!.bands.map((band) => band.floor).filter((floor) => strips.slice(index + 1).some((later) => later.bands.some((band) => band.floor === floor))));
+  const drawn = strips.map((strip, index) => drawStrip({ ...input, rowJoined, bareFloors: bare(index) }, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }));
   const out = strips.flatMap((strip, index) => drawn[index]!.items.map((item) => movedDown(item, u.x(strip.top))));
   const trunkX = u.w / u.k - ROW_TRUNK_U / 2;
   for (const backbone of between) {
@@ -207,6 +222,14 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   return out;
 }
 
+function movedRight(item: RiserItem, dx: number): RiserItem {
+  if (dx === 0) return item;
+  if (item.kind === "line") return { ...item, x1: item.x1 + dx, x2: item.x2 + dx };
+  if (item.kind === "tick") return { ...item, cx: item.cx + dx };
+  if (item.kind === "path") return { ...item, x: item.x + dx, segments: item.segments.map((seg) => (seg.kind === "L" ? { ...seg, x: seg.x + dx } : { ...seg, x1: seg.x1 + dx, x2: seg.x2 + dx, x: seg.x + dx })) };
+  return { ...item, x: item.x + dx };
+}
+
 function movedDown(item: RiserItem, dy: number): RiserItem {
   if (dy === 0) return item;
   if (item.kind === "line") return { ...item, y1: item.y1 + dy, y2: item.y2 + dy };
@@ -227,8 +250,9 @@ function drawStrip(input: DrawInput, page: BuildingPage): { items: RiserItem[]; 
     const bottom = top + band.h;
     placed.bands.set(band.floor, { top, bottom });
     // One floor line the full width and one name, however many closets share the floor (guide riser.md, item 2).
-    out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
-    out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor));
+    const bare = input.bareFloors?.has(band.floor) ?? false;
+    if (!bare) out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
+    if (!bare) out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor, input.model.floorNames, band.building));
     const foot = band.foot ?? 0;
     const up = lift(band.cols, band.h - foot);
     band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - foot - up, placed, up > 0)));

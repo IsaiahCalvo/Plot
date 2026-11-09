@@ -130,6 +130,9 @@ export const MODIFY = [
   { name: "Break", lines: [H], act: async (page, _c, ids) => {
     await typeCommand(page, "BR");
     await clickShape(page, ids[0], 0.5);
+    // Break takes two points since Nov 2 (AutoCAD's BREAK); "@" is the first point again: a cut with no gap.
+    await type(page, "@");
+    await page.keyboard.press("Enter");
   }, expect: (d) => d.made.length === 2 && d.gone.length === 1 },
   { name: "Divide", lines: [H], act: async (page, _c, ids) => {
     await typeCommand(page, "DIV");

@@ -116,10 +116,22 @@ function gripAt(points: readonly Point[], i: number): boolean {
  * the cable runs out, and on hover how far over it is (max-run.ts). No scale,
  * no lengths, so nothing shows.
  */
-function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number): string {
+/** The job as it stood at the press of a handle drag: full paints in the drag read the too-long runs from it. */
+let overHeld: { document: PlotDocument; sheet: Sheet } | null = null;
+
+/** Hold (or let go of) the too-long marks for the frames of a handle drag that paint the whole desk. */
+export function holdOverRuns(from: { document: PlotDocument; sheet: Sheet } | null): void {
+  overHeld = from;
+}
+
+function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number, given?: { document: PlotDocument; sheet: Sheet }): string {
   const scale = planScaleOf(sheet);
   if (!scale) return "";
-  return runsOverOn(document, sheet)
+  const known = given ?? (overHeld?.sheet.id === sheet.id ? overHeld : undefined);
+  // `known`: which runs are over is read from the job as it stood (one cached answer), and drawn on
+  // the routes as they are now. Asking again each frame of a Device drag read the whole Cable
+  // Schedule: 7 ms of every frame with 46 Devices, and a drag at 48 frames a second (2026-11-09).
+  return runsOverOn(known?.document ?? document, known?.sheet ?? sheet)
     .flatMap((over) => {
       const pathway = sheet.pathways?.find((item) => item.id === over.pathwayId);
       const device = document.devices.find((item) => item.id === over.deviceId);
@@ -140,7 +152,7 @@ function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: num
     .join("");
 }
 
-export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number }): string {
+export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number; overFrom?: { document: PlotDocument; sheet: Sheet } }): string {
   const { document, sheet, pxPerIn: px } = input;
   if (!sheet.pathways?.length || isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) return "";
   const zoom = input.zoom ?? 1;
@@ -150,7 +162,7 @@ export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: S
   const picked = pickedPathway(document, sheet);
   const extra = picked ? pickedHtml(document, sheet, picked, px, zoom) : { under: "", grips: "" };
   const body = pathwayScene(sheet, document.devices).map((drawing) => pathwaySvg(drawing, px, zoom)).join("");
-  const over = overRunsSvg(document, sheet, px, zoom);
+  const over = overRunsSvg(document, sheet, px, zoom, input.overFrom);
   const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}${over}</svg>`;
   const grips = extra.grips ? `<svg class="pathway-grips" data-pathway-grips ${box}>${extra.grips}</svg>` : "";
   return layer + grips;
@@ -166,7 +178,7 @@ export function pathwayDraftSvg(draft: Pathway, sheet: Sheet, color: string, px:
  * drag's one undo step, so the frames swap these layers in place and the
  * release paints the rest (main.ts `dragWrite`).
  */
-export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
+export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number; overFrom?: { document: PlotDocument; sheet: Sheet } }): void {
   const layer = document.querySelector("[data-pathway-layer]");
   const host = layer?.parentElement;
   if (!layer || !host) return;
@@ -199,5 +211,6 @@ export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet;
     ? { ...sheet, pathways: sheet.pathways.map((pathway) => (riding.has(pathway.id) ? { ...pathway, points: pathway.points.map((p) => ({ xIn: p.xIn + input.dxIn, yIn: p.yIn + input.dyIn })) } : pathway)) }
     : sheet;
   const followed = followMovedDevices([carried], new Map([[sheet.id, sheet]]), doc.devices, devices)?.[0] ?? carried;
-  repaintPathways({ document: { ...doc, devices }, sheet: followed, pxPerIn: input.pxPerIn, zoom: input.zoom });
+  // The too-long marks ride the moving routes; which runs are too long is settled again on release.
+  repaintPathways({ document: { ...doc, devices }, sheet: followed, pxPerIn: input.pxPerIn, zoom: input.zoom, overFrom: { document: doc, sheet } });
 }

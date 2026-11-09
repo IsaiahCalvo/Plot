@@ -12,7 +12,9 @@ import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { scaleOffPrinted, type ScaleOffPrinted } from "./printed-check.ts";
 import { planScaleOf, polylineToBox } from "./pathways.ts";
-import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { wallFieldPlan } from "./wall-fields/columns.ts";
+import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
@@ -122,6 +124,8 @@ export type SetWarning =
   /** A closet's tag on a plan of another floor or building, as after its floor changed (bughunt 36). */
   | { readonly kind: "closetTagAway"; readonly sheetId: string; readonly away: ClosetTagAway }
   /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
+  /** A closet whose wall is marked existing: its G Sheet prints only the equipment to fit, no layout (look pass 2, item 6). A reminder, never a stop. */
+  | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
@@ -249,6 +253,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
+  out.push(...wallsNotSurveyed(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -259,6 +264,22 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.cableTypes) {
     const blank = cablesInSet(host as FrontHost).filter((type) => !type.description.trim() && !type.application.trim() && !type.partNumber.trim());
     if (blank.length > 0) out.push({ kind: "blankCable", codes: blank.map((type) => type.code) });
+  }
+  return out;
+}
+
+/** Closets whose wall is marked existing and so has no layout drawn: one reminder each, with the G Sheet that lists its equipment. */
+function wallsNotSurveyed(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const walls = host as unknown as Parameters<typeof wallFieldPlan>[0] & Parameters<typeof wallClosetKeysOnSheet>[0];
+  const sheets = (host.sections as readonly { readonly letter?: string; readonly sheets: readonly Sheet[] }[]).find((section) => section.letter === WALL_FIELD_SECTION)?.sheets ?? [];
+  const out: SetWarning[] = [];
+  for (const entry of wallFieldPlan(walls).entries) {
+    if (entry.kind !== "existing") continue;
+    const key = entry.gear.closet.key;
+    const sheet = sheets.find((one) => isInSet(one) && wallClosetKeysOnSheet(walls, one).includes(key));
+    // A page he keeps as a draft goes to no customer: nothing to remind him of.
+    if (sheet) out.push({ kind: "wallNotSurveyed", closet: entry.gear.closet.name, number: drawingNumber(sheet.id), sheetId: sheet.id });
   }
   return out;
 }
@@ -589,6 +610,8 @@ export function setWarningText(warning: SetWarning): string {
       return `The home run to ${warning.closet} on ${warning.number} ends ${warning.feet} ft from ${warning.closet}'s tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back.`;
     case "closetTagAway":
       return closetTagAwayText(warning.away);
+    case "wallNotSurveyed":
+      return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "runNoCloset":

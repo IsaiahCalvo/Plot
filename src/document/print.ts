@@ -51,7 +51,7 @@ import { validatePlotName } from "./names.ts";
 import { clipToViewport, drawShapes, drawViewportEdge, drawWipeouts } from "./print-shapes.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
-import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
+import { UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
 import { drawEnlargedPlans, drawKeyView, type DrawPlanContent } from "./print-enlarged.ts";
 import { drawViewCones } from "./print-view-cones.ts";
@@ -293,6 +293,14 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           // With levels, the tone is three blend fills over the picture instead (below).
           ...(display.tone === "faded" && burn === null ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });
+        if (display.tone === "photo") {
+          // Photo, as the vector plan's fills: mute the color, lift black to mid gray.
+          page.save();
+          page.rectIn(seen.x, seen.y, seen.w, seen.h, "W n");
+          page.blend("Saturation", UNDERLAY_PHOTO_MUTE).raw("0.5 g").rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.blend("Screen").raw(`${n(UNDERLAY_PHOTO_LIFT)} g`).rectIn(xIn, yIn, place.widthIn, place.heightIn, "f");
+          page.restore();
+        }
         if (burn !== null) {
           // The vector plan's fills (print-underlay-pdf.ts): drop color, stretch the levels, lift black to Underlay Gray.
           const [r, g, b] = UNDERLAY_SCREEN_RGB.map((value) => n(value));

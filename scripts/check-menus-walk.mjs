@@ -72,9 +72,10 @@ const pickAfter = await page.evaluate(() => document.querySelectorAll(".is-picke
 check("A press on the plan shuts the menu and picks nothing", !(await shown(".file-popover")) && pickBefore === pickAfter);
 
 // 5. Rename: a wrong name says why under the field and keeps the caret; Esc keeps the old name.
+// The field refuses "/" as it is typed (field-kinds.ts), so the wrong name is one Windows keeps for itself.
 const name = await page.evaluate(() => document.querySelector("#rename")?.value ?? "");
 await page.mouse.click(22, 22); await wait(250);
-await page.fill("#rename", "a/b");
+await page.fill("#rename", "CON");
 let before = await paints();
 await page.press("#rename", "Enter"); await wait(400);
 let after = await paints();
@@ -170,7 +171,8 @@ await page.click(".file-popover [data-rail-window=project]"); await wait(500);
 const sym = "[data-pp-edit=project-symbol]";
 await page.fill(sym, "0.3"); await page.press(sym, "Enter"); await wait(800);
 check("Enter in a window field keeps the focus in it", await page.evaluate((sym) => document.activeElement?.matches(sym) ?? false, sym));
-await page.keyboard.type("abc"); await page.keyboard.press("Enter"); await wait(300);
+// The field refuses letters as they are typed (field-kinds.ts), so the wrong value is a size out of range.
+await page.keyboard.press("Control+a"); await page.keyboard.type("99"); await page.keyboard.press("Enter"); await wait(300);
 await page.keyboard.press("Escape"); await wait(300);
 check("Esc cancels the edit, clears the red line, keeps the field",
   (await page.inputValue(sym)) === "0.3" && (await page.evaluate((sym) => document.activeElement?.matches(sym) && !document.querySelector("[aria-modal=true] .pp-error"), sym)));

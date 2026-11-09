@@ -101,6 +101,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
     case "button":
       // A panic button is EDC's push button marked P (Schneider's T).
       return pushButton(body);
+    case "horn":
+      // A horn: the driver, the bell flaring up the page and two sound arcs ahead of it, so a Rotation shows where it throws.
+      return `${shape(PEN, "M10.3 21 V17 L5 10 H19 L13.7 17 V21 Z", body)}${line({ ink: LINE_INK, w: 1.2 }, "M7.2 7.2 C9.4 5.2 14.6 5.2 16.8 7.2 M9.2 4.2 C10.8 3 13.2 3 14.8 4.2")}`;
     case "speaker":
       // Schneider's loudspeaker: the driver box and its cone, opening up the page.
       return `${box(PEN, 9.5, 14, 5, 5, body)}${shape(PEN, "M9.5 14 L5.5 5 H18.5 L14.5 14 Z", body)}`;

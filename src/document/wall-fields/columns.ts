@@ -137,11 +137,14 @@ function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
 }
 
 function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
-  const w = TABLE_W, h = 3.2;
-  // A customer reads this sheet: no tool's name on it, and no note to ourselves (look pass, Nov 9: Englewood G03).
-  const words = ["Existing conditions, field verify", "This wall or rack was not surveyed.", "Fit the equipment listed below."];
-  const box: Prim[] = [{ t: "rect", x: 0, y: 0, w, h, sw: WEIGHT.box, dash: [4, 3], tag: "existingBox" }];
-  words.forEach((s, k) => box.push({ t: "text", x: w / 2, y: h / 2 - pt(10) + k * pt(9), s, size: k === 0 ? TEXT.name : TEXT.body, anchor: "middle", bold: k === 0, tag: "existingWords" }));
+  const w = TABLE_W;
+  // A customer reads this sheet: no tool's name on it, no note to ourselves, and no empty box where a drawing
+  // would go (look pass 2, Nov 9, item 6: eight sets printed a dashed blank with "This wall or rack was not
+  // surveyed"). The page says what the installer does, then lists what must fit. The reminder to survey the
+  // wall is the Issue box's (issue-checks.ts, `wallNotSurveyed`).
+  const words = ["Existing conditions, field verify", "Fit the equipment listed below."];
+  const box: Prim[] = [];
+  words.forEach((s, k) => box.push({ t: "text", x: 0, y: pt(9) + k * pt(11), s, size: k === 0 ? TEXT.name : TEXT.body, bold: k === 0, tag: "existingWords" }));
   const wallItems = gear.wall.filter((g) => g.kind !== "rack");
   const rackItems = gear.rack?.items ?? [];
   // Gear by others still needs room in the existing rack, so it is listed, marked so, never as EDC's (bughunt 14).

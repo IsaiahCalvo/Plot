@@ -1,4 +1,4 @@
-import { RISER_SYSTEM_LABELS, RISER_SYSTEMS } from "../closets.ts";
+import { RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../closets.ts";
 import { buildingLayout, type Band, type BuildingLayout, type ClosetPart, type ColumnGeom } from "./riser-bands.ts";
 import type { Units } from "./riser-geom.ts";
 import type { RiserModel } from "./riser-model.ts";
@@ -12,7 +12,7 @@ import type { RiserModel } from "./riser-model.ts";
  */
 
 export type RiserPage =
-  | { readonly kind: "campus"; readonly title: string }
+  | { readonly kind: "campus"; readonly title: string; /** Drawn this much bigger than Schneider's sizes, so a few buildings fill the Sheet. */ readonly zoom?: number }
   | {
       readonly kind: "building";
       readonly building: string;
@@ -30,9 +30,23 @@ export type RiserPage =
        * lines and columns, `top` u down the Sheet. `bands` then lists every row's floors.
        */
       readonly strips?: readonly RiserStrip[];
+      /** Several small buildings on this one Sheet, each strip a building in its own cell (Hazlet's four one-closet schools). */
+      readonly shared?: true;
     };
 
-export type RiserStrip = { readonly top: number; readonly bands: readonly Band[]; readonly columns: readonly ColumnGeom[]; readonly columnOf: ReadonlyMap<string, number> };
+export type RiserStrip = {
+  readonly top: number;
+  readonly bands: readonly Band[];
+  readonly columns: readonly ColumnGeom[];
+  readonly columnOf: ReadonlyMap<string, number>;
+  /** A building's cell on a shared Sheet: its left edge, width and height (u), and the building. */
+  readonly cell?: { readonly left: number; readonly width: number; readonly height: number; readonly building: string };
+};
+
+/** Room over each building's cell on a shared Sheet for its name (u). */
+export const SHARE_NAME_U = 20;
+/** The most buildings on one shared riser Sheet. */
+const SHARE_MAX = 6;
 
 /** The u under the last floor line, as C01 leaves under its Sub Cellar. */
 export const FOOT_U = 11;
@@ -273,13 +287,100 @@ function pageZoom(model: RiserModel, building: string, units: Units, plain: Buil
   return null;
 }
 
+/** The campus Sheet's sizes (u), shared with riser-campus.ts, which draws by them. */
+export const CAMPUS = { boxH: 30, boxGap: 16, gap: 60, top: 60, colMax: 300, colMin: 220, busPitch: 7 };
+
+/** How far down the campus Sheet its drawing reaches at this Sheet width (u), and its buildings' width. */
+export function campusExtent(model: RiserModel, widthUnits: number): { colW: number; bottom: number } {
+  const n = Math.max(model.buildings.length, 1);
+  const colW = Math.min(CAMPUS.colMax, (widthUnits - 60 - (n - 1) * CAMPUS.gap) / n);
+  const most = Math.max(0, ...model.buildings.map((building) => model.closets.filter((info) => sameBuilding(info.closet.building, building.name)).length));
+  const boxes = CAMPUS.top + 26 + most * (CAMPUS.boxH + CAMPUS.boxGap) + 14;
+  return { colW, bottom: boxes + 8 + model.backbones.length * CAMPUS.busPitch + 10 };
+}
+
+/** The campus Sheet grows until its buildings narrow or its bus reaches the Sheet's foot (three buildings stood in the top fifth). */
+function campusZoom(model: RiserModel, units: Units): number {
+  const W = units.w / units.k;
+  const H = units.h / units.k;
+  const plain = campusExtent(model, W);
+  for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
+    const z = Math.round(zoom * 100) / 100;
+    const at = campusExtent(model, W / z);
+    if (at.colW >= Math.min(plain.colW, CAMPUS.colMin) - 1e-6 && at.bottom <= H / z - FOOT_U) return z;
+  }
+  return 1;
+}
+
+type SharedPage = Omit<Extract<RiserPage, { kind: "building" }>, "index" | "count" | "title">;
+
+/**
+ * Small buildings on one Sheet, each in a cell under its name: the grid and zoom that draw them biggest with
+ * their labels on the lines they had. Null when they do not fit one Sheet that way.
+ */
+function sharedPage(model: RiserModel, names: readonly string[], plains: ReadonlyMap<string, BuildingLayout>, units: Units): SharedPage | null {
+  const W = units.w / units.k;
+  const H = units.h / units.k;
+  const n = names.length;
+  let best: SharedPage | null = null;
+  for (let cols = Math.min(3, n); cols >= 1; cols -= 1) {
+    const rows = Math.ceil(n / cols);
+    for (let zoom = ZOOM_MAX; zoom > 0.999; zoom -= 0.05) {
+      const z = Math.round(zoom * 100) / 100;
+      if (best && z <= best.zoom + 1e-6) break;
+      const cellW = W / cols / z;
+      const cellH = H / rows / z;
+      const room = cellH - FOOT_U - SHARE_NAME_U;
+      const layouts = names.map((name) => buildingLayout(model, name, cellW));
+      const fit = layouts.every((layout, i) => {
+        const plain = plains.get(names[i]!)!;
+        const roomy = layout.f >= Math.min(1, plain.f) - 1e-6 || (layout.f >= COLUMN_F_MIN - 1e-6 && wordLines(layout) <= wordLines(plain) && rightRoom(layout));
+        return roomy && layout.bands.reduce((sum, band) => sum + band.h, 0) <= room;
+      });
+      if (!fit) continue;
+      const strips = layouts.map((layout, i): RiserStrip => ({
+        top: Math.floor(i / cols) * cellH + SHARE_NAME_U,
+        bands: shareHeight(layout.bands, room),
+        columns: layout.columns,
+        columnOf: layout.columnOf,
+        cell: { left: (i % cols) * cellW, width: cellW, height: cellH - SHARE_NAME_U, building: names[i]! },
+      }));
+      best = { kind: "building", building: names[0]!, bands: strips.flatMap((strip) => strip.bands), columns: strips[0]!.columns, columnOf: new Map(strips.flatMap((strip) => [...strip.columnOf])), zoom: z, strips, shared: true };
+      break;
+    }
+  }
+  return best;
+}
+
 export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const base = riserKindTitle(model);
   const campus = model.buildings.length > 1;
   // With no backbone between the buildings the campus page would be loose boxes: each building's own page says it all (S27).
-  const pages: RiserPage[] = campus && model.backbones.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser" }] : [];
+  const pages: RiserPage[] = campus && model.backbones.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser", zoom: campusZoom(model, units) }] : [];
+  // Buildings of one closet (or none) on a floor or two share Sheets, up to six a Sheet: Hazlet's four schools
+  // each printed a 2 in. drawing alone on a Sheet.
+  const plains = new Map(model.buildings.map((building) => [building.name, buildingLayout(model, building.name, units.w / units.k)]));
+  const small = model.buildings.map((building) => building.name).filter((name) => model.closets.filter((info) => sameBuilding(info.closet.building, name)).length <= 1 && plains.get(name)!.bands.length <= 2 && plains.get(name)!.bands.length > 0);
+  const sharedAt = new Map<string, SharedPage | null>();
+  for (let from = 0; small.length >= 2 && from < small.length; from += SHARE_MAX) {
+    const names = small.slice(from, from + SHARE_MAX);
+    const page = names.length >= 2 ? sharedPage(model, names, plains, units) : null;
+    if (page) names.forEach((name, index) => sharedAt.set(name, index === 0 ? page : null));
+  }
+  const sharedCount = [...sharedAt.values()].filter(Boolean).length;
+  let sharedSeen = 0;
   for (const building of model.buildings) {
-    const plain = buildingLayout(model, building.name, units.w / units.k);
+    if (sharedAt.has(building.name)) {
+      const page = sharedAt.get(building.name);
+      if (!page) continue;
+      sharedSeen += 1;
+      const names = page.strips!.map((strip) => buildingName(strip.cell!.building));
+      const all = names.length === model.buildings.length;
+      const title = all ? base : sharedCount > 1 ? `${base}, ${names[0]} and ${names.length - 1} more` : `${base}, Small Buildings`;
+      pages.push({ ...page, index: 0, count: 1, title });
+      continue;
+    }
+    const plain = plains.get(building.name)!;
     const { zoom, parts } = fillPlan(model, building.name, units, plain);
     const widthUnits = units.w / units.k / zoom;
     const budget = units.h / units.k / zoom - FOOT_U;

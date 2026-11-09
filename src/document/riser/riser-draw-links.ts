@@ -7,7 +7,7 @@ import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName, type RiserPage } from "./riser-pages.ts";
-import { addCables, cableCountText, floorName } from "./riser-words.ts";
+import { addCables, cableCountText, floorNameIn } from "./riser-words.ts";
 import { patched } from "./riser-model.ts";
 
 /**
@@ -22,7 +22,8 @@ export const TOP_EDGE_U = 22.7;
 
 /** The page index holding a floor of a building, or -1. */
 export function pageOfFloor(pages: readonly RiserPage[], building: string, floor: number): number {
-  return pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building) && page.bands.some((band) => band.floor === floor));
+  // By each band's own building: a shared Sheet draws several (riser-pages.ts sharedPage).
+  return pages.findIndex((page) => page.kind === "building" && page.bands.some((band) => band.floor === floor && sameBuilding(band.building, building)));
 }
 
 /**
@@ -248,7 +249,7 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
       const floor = top ? floorAbove(high) : floorBelow(low);
       const at = away ? pageOfFloor(input.pages, closet.building, closet.buildingFloor) : from ? pageOfFloor(input.pages, from.building, from.floor) : pageOfFloor(input.pages, page.building, floor);
       const see = at >= 0 ? input.numbers[at]! : "";
-      const head = away ? `To ${closet.name}, ${closet.building}` : from ? `To ${buildingName(from.building)}` : `To ${floorName(floor)}`;
+      const head = away ? `To ${closet.name}, ${closet.building}` : from ? `To ${buildingName(from.building)}` : `To ${floorNameIn(input.model.floorNames, page.building, floor)}`;
       notes.push({ x: trunk.x, top, lines: see ? [head, `(See ${see}`, "for Continuation)"] : [head] });
     }
   }

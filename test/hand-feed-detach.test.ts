@@ -74,7 +74,8 @@ describe("hand layouts feed the set", () => {
 });
 
 describe("Detach on wall, panel, schedule and detail pages", () => {
-  for (const id of ["G1", "G2", "H1", "H2", "L1", "G4", "N1"]) {
+  // H1 is the Panel Type page: the Board Schedule sits on G1 under the Enclosure Schedule.
+  for (const id of ["G1", "G2", "H1", "L1", "G4", "N1"]) {
     it(`turns ${id} into grouped Shapes that print the same words`, () => {
       const page = sheet(school, id);
       expect(canDetach(page)).toBe(true);

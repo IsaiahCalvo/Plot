@@ -6,7 +6,7 @@ import { turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
-import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, isUnderlayTone, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
 import { findSheet } from "../document/sheet.ts";
@@ -30,7 +30,8 @@ import { traceSectionHtml } from "./trace-panel.ts";
 
 const TONES: readonly { value: UnderlayTone; label: string; tip: string }[] = [
   { value: "faded", label: "Faded", tip: "Gray, for line drawings, so your work stands out" },
-  { value: "color", label: "Color", tip: "True color, for an aerial or a colored plan" },
+  { value: "photo", label: "Photo", tip: "For an aerial or a photo: muted and light, with its roofs, roads and lawns still apart" },
+  { value: "color", label: "Color", tip: "True color, for a colored plan" },
 ];
 
 function percent(opacity: number): string {
@@ -237,10 +238,10 @@ function onClick(event: MouseEvent): void {
   }
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-underlay-tone]") : null;
   const tone = button?.dataset.underlayTone;
-  if (!button || button.disabled || (tone !== "faded" && tone !== "color") || button.getAttribute("aria-pressed") === "true") {
+  if (!button || button.disabled || !isUnderlayTone(tone) || button.getAttribute("aria-pressed") === "true") {
     return;
   }
-  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : "Underlay faded");
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : tone === "photo" ? "Underlay as a photo" : "Underlay faded");
 }
 
 /** Set from plan: the plan's own line tone, measured again (after a crop, or on a job placed before Contrast). */

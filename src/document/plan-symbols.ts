@@ -13,8 +13,8 @@ import { CAMERAS, type CameraForm } from "./typical-gen/camera-catalog.ts";
  */
 
 export const CAMERA_SYMBOLS = ["cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360"] as const;
-/** Kinds only a Typical's words pick: a wireless lock or reader, and a wireless panel interface. */
-export const WORD_SYMBOLS = ["wirelessLock", "pim"] as const;
+/** Kinds only a Typical picks: a wireless lock or reader, a wireless panel interface, and a horn (a speaker Block whose sounding part is a horn). */
+export const WORD_SYMBOLS = ["wirelessLock", "pim", "horn"] as const;
 export const PLAN_SYMBOL_IDS = [...FIGURE_IDS, ...CAMERA_SYMBOLS, ...WORD_SYMBOLS] as const;
 export type PlanSymbolId = (typeof PLAN_SYMBOL_IDS)[number];
 /**
@@ -45,7 +45,7 @@ export function symbolStyleOf(document: { readonly lineSymbols?: true; readonly 
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
-const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock", "lock"]);
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "alarmMotion", "alarmContact", "siren", "button", "lockdown", "intercom", "strobe", "speaker", "horn", "clock", "hub", "wap", "airSensor", "wirelessLock", "lock"]);
 
 export function hasExterior(id: PlanSymbolId): boolean {
   return TWO_FILL.has(id);
@@ -122,12 +122,20 @@ export function cornerMarks(id: PlanSymbolId, words: string): CornerMarks {
 
 /** The key a set tells apart: the Line set ignores the model. */
 export function styleKey(key: SymbolKey, style: SymbolStyle): SymbolKey {
-  return style === "line" ? (key.split("@")[0] as SymbolKey) : key;
+  if (style !== "line") return key;
+  // A head-end box keeps its letters in the Line set too: the plan prints "AMP" and "PA", so the Legend row
+  // must not fall back to "EQ" (Kent Place, look pass 2).
+  const { id, model } = parseSymbolKey(key);
+  if (BOXED.has(id) && /^[A-Z]{2,4}$/.test(model)) return key;
+  return key.split("@")[0] as SymbolKey;
 }
+
+/** Kinds drawn as a box with 2 to 4 capitals in it, in both sets. */
+const BOXED = new Set<PlanSymbolId>(["equipment", "switch", "alarmPanel"]);
 
 /** The Legend's words for each symbol. */
 export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
-  camera: "Fixed camera", cameraBullet: "Bullet camera", wirelessLock: "Wireless lock", pim: "Wireless panel interface", cameraPtz: "PTZ camera", cameraDual: "Dual-head camera", camera180: "180° multisensor camera",
+  camera: "Fixed camera", cameraBullet: "Bullet camera", horn: "Horn", wirelessLock: "Wireless lock", pim: "Wireless panel interface", cameraPtz: "PTZ camera", cameraDual: "Dual-head camera", camera180: "180° multisensor camera",
   camera270: "270° multisensor camera", camera360: "360° camera", cardReader: "Card reader", door: "Door", contact: "Door contact",
   motion: "Motion sensor", button: "Push button", acp: "Access control panel", intercom: "Intercom", switch: "Network switch",
   wap: "Wireless access point", chair: "Chair", table: "Table", sofa: "Sofa", speaker: "Speaker", equipment: "Equipment",
@@ -223,7 +231,7 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
   if (!typical) return "";
   const camera = id.startsWith("camera") ? typicalCamera(typical) : null;
   if (camera) return camera.product.split(" ").slice(1).join(" ") || camera.product;
-  const kinds: Partial<Record<PlanSymbolId, readonly string[]>> = { cardReader: ["cardReader"], keypad: ["cardReader"], speaker: ["speaker", "horn"], airSensor: ["other"] };
+  const kinds: Partial<Record<PlanSymbolId, readonly string[]>> = { cardReader: ["cardReader"], keypad: ["cardReader"], speaker: ["speaker", "horn"], horn: ["speaker", "horn"], airSensor: ["other"] };
   const want = kinds[id];
   const part = want ? typical.wiring?.parts.find((item) => want.includes(item.kind)) : undefined;
   const product = part?.productId ?? "";
@@ -237,17 +245,20 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
   const said = `${block.name} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
-  const id = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  const refined = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  // A horn throws sound one way: its own symbol shows which (look pass 2: "horns show no aim").
+  const id: PlanSymbolId = refined === "speaker" && isHornDevice(document, device) ? "horn" : refined;
+  const sounds = id === "speaker" || id === "horn";
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
   // His own symbol words win (River Edge gap 3: "Existing ACP" printed AMP).
   const named = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
   const code = id === "equipment" || id === "switch" || id === "alarmPanel" ? named : "";
   // A speaker or horn the plan puts outside ("Exterior, Entrance 2") is an exterior one, though its Typical serves
   // both (Fort Lee gap 6: the SPT15A at the entrance read "Speaker, interior").
-  const outside = typicalIsOutdoor(typical) || (id === "speaker" && /\b(exterior|outdoor|outside)\b/i.test(device.fields?.location ?? ""));
+  const outside = typicalIsOutdoor(typical) || (sounds && /\b(exterior|outdoor|outside)\b/i.test(device.fields?.location ?? ""));
   // A speaker's typed Model is the speaker hung there, as on the BOM: seven models on one SPK Typical are seven Legend
   // rows, named as the maker sells them (A6TWHT is an A6T), and an all-weather cabinet is exterior (Saddle River 12).
-  const typed = id === "speaker" ? deviceField(device, "model").trim() : "";
+  const typed = sounds ? deviceField(device, "model").trim() : "";
   if (typed) {
     const known = productNamedIn(typed, (product) => product.system === "paging");
     return symbolKey(id, outside || Boolean(known?.outdoor), known?.model ?? typed, cornerMarks(id, said));

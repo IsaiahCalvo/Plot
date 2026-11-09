@@ -3,7 +3,7 @@ import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
 import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
-import { planLineTone } from "./plan-tone.ts";
+import { planMeasure } from "./plan-tone.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
@@ -161,13 +161,13 @@ export const PLAN_COMMANDS: Command[] = [
       // (gray line work, a scan, a pre-screened PDF) then fades to the gray a black one does (underlay-display.ts).
       const oldPlan = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")).viewport.underlay;
       const shownClip = crop ?? (oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: seen.input.sourceWidth, height: seen.input.sourceHeight }) ? oldPlan.clip : null);
-      const levels = await planLineTone({ mimeType: seen.input.mimeType, bytes: decodeUnderlayBytes(seen.input.bytesBase64), page: seen.input.page ?? 1, width: seen.input.sourceWidth, height: seen.input.sourceHeight, clip: shownClip });
+      const measured = await planMeasure({ mimeType: seen.input.mimeType, bytes: decodeUnderlayBytes(seen.input.bytesBase64), page: seen.input.page ?? 1, width: seen.input.sourceWidth, height: seen.input.sourceHeight, clip: shownClip });
       const steps = (doc: PlotDocument): PlotAction[] => {
         const paper = paperOf(doc);
         const wanted = scaleArg(args, "scale", paper);
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (sheet.kind !== "plan") throw new ArgsError(`${arg(args, 1, "")} is not a plan Sheet. A floor plan goes on a Section B Sheet.`);
-        let input: PlaceUnderlayInput = { ...(native !== null ? { ...seen.input, printed: native } : seen.input), ...(levels ? { levels } : {}) };
+        let input: PlaceUnderlayInput = { ...(native !== null ? { ...seen.input, printed: native } : seen.input), ...(measured?.levels ? { levels: measured.levels } : {}), ...(measured?.look === "photo" ? { tone: "photo" as const } : {}) };
         // The part he keeps drives the size: the largest standard scale that fits is the cropped plan's.
         // Placed again with no --crop, a page of the same size keeps the old crop (as the model does), and it sizes the plan too.
         const old = sheet.viewport.underlay;

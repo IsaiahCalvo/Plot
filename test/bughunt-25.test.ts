@@ -109,7 +109,7 @@ describe("bughunt 25: the school wing", () => {
     expect(at("and Network") - at("Access")).toBeCloseTo(0.89, 2);
   });
 
-  it("keeps H02's Power Budget inside the frame when an intercom and three doors share the panel", async () => {
+  it("keeps H01's Power Budget inside the frame when an intercom and three doors share the panel", async () => {
     const JOB = "Panel";
     await ok("job", "new", JOB, "--name", "Panel");
     await ok("device", "add", JOB, "--block", "IC", "--sheet", "B01", "--at", "3,8", "--door", "100");
@@ -117,7 +117,7 @@ describe("bughunt 25: the school wing", () => {
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "11,8");
     await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC42");
     const doc = docOf(JOB);
-    const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H02")!;
+    const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H01")!;
     const column = panelSheetColumn(doc as never, sheet, () => "L01")!;
     const right = Math.max(...column.drawing.prims.flatMap((p) => (p.t === "rect" ? [p.x + p.w] : p.t === "line" ? [p.x1, p.x2] : [])));
     expect(right).toBeLessThan(column.box.w - 0.2);

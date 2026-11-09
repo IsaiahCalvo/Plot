@@ -136,6 +136,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     out.push({ kind: "box", x: u.x(hx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
     out.push(text(u.x(hx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
     const tx = hx - (U.headX - U.headTick);
+    // Gear alone in its closet with no cable on it yet (Hazlet's amplifier with no speakers) is its box alone:
+    // a run would start in the air and say nothing.
+    if (centers.length === 0 && !(head.codes || patch)) return;
     // The first runs up off the patch panel's top; the rest bend off its right side.
     const run: [number, number][] = index === 0
       ? [[pp.x + pp.w / 2, pp.y], [pp.x + pp.w / 2, cy], [hx, cy]]

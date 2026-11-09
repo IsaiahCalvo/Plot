@@ -112,6 +112,66 @@ export function addCables(into: CableItem[], items: readonly CableItem[], times 
   return into;
 }
 
+/** Floor names read off the job's plan Sheets, by `floorKey`: only the floors a plan names another way than Plot would. */
+export type FloorNames = Readonly<Record<string, string>>;
+
+export function floorKey(building: string, floor: number): string {
+  return `${building.trim().toLowerCase()}|${floor}`;
+}
+
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+const NAMED: readonly [RegExp, string][] = [
+  [/\bsub[- ]?cellar\b/i, "Sub Cellar"],
+  [/\bcellar\b/i, "Cellar"],
+  [/\bbasement\b/i, "Basement"],
+  [/\bground\b/i, "Ground Floor"],
+  [/\blower level\b/i, "Lower Level"],
+  [/\bupper level\b/i, "Upper Level"],
+  [/\bmezzanine\b/i, "Mezzanine"],
+  [/\bpenthouse\b/i, "Penthouse"],
+  [/\broof\b/i, "Roof"],
+];
+
+/** The floor a plan Sheet's title names ("First Floor Plan" is "1st Floor", "Ground Floor Plan" is "Ground Floor"), or null. */
+export function planFloorName(title: string): string | null {
+  for (const [pattern, name] of NAMED) if (pattern.test(title)) return name;
+  const word = new RegExp(`\\b(${ORDINALS.join("|")})\\s+(floor|level)\\b`, "i").exec(title);
+  if (word) return floorName(ORDINALS.indexOf(word[1]!.toLowerCase()) + 1);
+  const digit = /\b(\d{1,2})(st|nd|rd|th)\s+(floor|level)\b/i.exec(title);
+  return digit ? floorName(Number(digit[1])) : null;
+}
+
+/**
+ * Each floor's name as the job's plans print it (Avon's plans say Ground, First and Second where Plot counted
+ * 1st, 2nd and 3rd): the name every plan Sheet of that building and floor agrees on, kept only where it differs
+ * from Plot's own.
+ */
+export function planFloorNames(sheets: readonly { readonly name: string; readonly building?: string; readonly buildingFloor: number }[]): FloorNames {
+  const found = new Map<string, Set<string>>();
+  const plain = new Map<string, string>();
+  for (const sheet of sheets) {
+    const name = planFloorName(sheet.name);
+    if (!name) continue;
+    const key = floorKey(sheet.building ?? "", sheet.buildingFloor);
+    found.set(key, (found.get(key) ?? new Set()).add(name));
+    plain.set(key, floorName(sheet.buildingFloor));
+  }
+  const out: Record<string, string> = {};
+  for (const [key, names] of found) if (names.size === 1 && !names.has(plain.get(key)!)) out[key] = [...names][0]!;
+  return out;
+}
+
+/** A floor's name on the riser: the plans' own where they name it, else Plot's. */
+export function floorNameIn(names: FloorNames | undefined, building: string, floor: number): string {
+  return names?.[floorKey(building, floor)] ?? floorName(floor);
+}
+
+/** Where the raised "st" or "th" sits in a floor's name ([0, 0] when it has none). */
+export function supOf(name: string): [number, number] {
+  const hit = /^(\d+)(st|nd|rd|th)\b/.exec(name);
+  return hit ? [hit[1]!.length, hit[1]!.length + 2] : [0, 0];
+}
+
 /** "4th Floor", "1st Floor", "Building B, 2nd Floor"; "Level P1" below grade. */
 export function floorName(floor: number, building = ""): string {
   const named = namedFloor(floor);
