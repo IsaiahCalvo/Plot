@@ -62,9 +62,9 @@ const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet |
 export type NoteFrom = Pick<Sheet, "building" | "buildingFloor">;
 
 /**
- * On a campus, the riser page that draws this plan's building and floor
- * (bughunt 29): C01 shows only the backbones, so a building's plans point at
- * their own building's riser. Undefined off a campus or for a plan with no building.
+ * On a job of several buildings, the riser page that draws this plan's building and floor
+ * (bughunt 29): C01 shows only the backbones, or another school, so a building's plans point at
+ * their own building's riser. Undefined with one building or for a plan with no building.
  */
 function buildingRiserFor(host: NoteRefHost, from: NoteFrom | undefined): Sheet | undefined {
   const building = from?.building?.trim();
@@ -72,7 +72,9 @@ function buildingRiserFor(host: NoteRefHost, from: NoteFrom | undefined): Sheet 
   const full = host as unknown as Partial<RiserHost>;
   if (!full.devices || !full.closets) return undefined;
   const pages = riserLayoutOf({ ...full, typicals: full.typicals ?? [], cableTypes: full.cableTypes ?? [] } as RiserHost, host);
-  if (!pages.some((page) => page.kind === "campus")) return undefined;
+  // Two or more buildings, whether or not a campus page joins them: separate sites (South Amboy, Hazlet; Nov 9
+  // audit) draw no campus page, and their plans printed "See C01", the first school's riser.
+  if (new Set(pages.flatMap((page) => (page.kind === "building" ? [page.building.trim().toLowerCase()] : []))).size < 2) return undefined;
   let at = pageOfFloor(pages, building, from!.buildingFloor);
   if (at < 0) at = pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building));
   return at < 0 ? undefined : bySetOrder(host, (sheet) => sheet.generated?.key === `riser:${at + 1}`);

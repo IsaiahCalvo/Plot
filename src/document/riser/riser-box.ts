@@ -1,5 +1,5 @@
 import { closetLabel } from "../closets.ts";
-import { headOffset, stackSlots, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
+import { headOffset, headsBelowTop, stackSlots, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 
@@ -45,7 +45,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   ];
   const heads = box.info.headEnd;
   const sx = x + U.stackX * f;
-  const top = y + (heads.length > 0 ? U.stackTopHead : U.stackTop);
+  const below = box.headsBelow === true;
+  const top = y + (heads.length > 0 && !below ? U.stackTopHead : U.stackTop);
   const slots = stackSlots(box.stack);
   const centers: { x: number; y: number; w: number; h: number }[] = [];
   box.stack.forEach((item, index) => {
@@ -102,6 +103,30 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   });
   const hx = x + headOffset(box.stack, f);
   let right = { x: x + box.w, y: ppY };
+  if (below) {
+    // Too narrow for the column beside the stack: the gear stands under the switch, inside the box, each fed off the
+    // feed before the patch panel as the direct runs are, its code stacked over the hook.
+    heads.forEach((head, index) => {
+      const hw = Math.max(U.itemW, widthU(head.name) + 6);
+      const hy = y + headsBelowTop(box.stack) + index * U.headPitch;
+      const cy = hy + U.headH / 2;
+      out.push({ kind: "box", x: u.x(sx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
+      out.push(text(u.x(sx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+      // Off the patch panel's left side, so the run starts on gear even with no field feed coming in.
+      out.push(roundedPath([[u.x(pp.x), u.x(ppY)], [u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(sx), u.x(cy)]], u.x(U.bend / 2), lw, trace));
+      const codes = (head.codes || patch).split(",").filter(Boolean);
+      if (!codes.length) return;
+      const tx = forkX + (sx - forkX) * 0.55;
+      out.push(tick(u, tx, cy, false, trace));
+      const [hook, words] = codeLabel(u, tx, cy, codes[codes.length - 1]!, "left", trace);
+      // The words clear the box's dashed edge, which runs just left of the tick.
+      const last = words && words.kind === "text" ? { ...words, x: Math.min(words.x, u.x(x - 1.2)) } : words;
+      out.push(hook!, last!);
+      if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
+      if (!head.system && heads.findIndex((h) => !h.system) === index) right = { x: sx + hw, y: cy };
+    });
+    return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
+  }
   heads.forEach((head, index) => {
     const hw = Math.max(U.itemW, widthU(head.name) + 6);
     const hy = y + U.headTop + index * U.headPitch;

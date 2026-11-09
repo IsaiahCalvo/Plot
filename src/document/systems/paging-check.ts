@@ -2,6 +2,9 @@ import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { isWork } from "../device-status.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
+import { maxRunFt } from "./paging-products.ts";
+import { longestOf } from "../set-schedules/paging.ts";
+import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { ampChannels, ampZones, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -18,7 +21,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   if (!speakers.length && !amps.length) return [];
   const out: SystemFinding[] = [];
   const zones = pagingZones(host);
-  for (const z of zones) zoneChecks(out, z);
+  for (const z of zones) zoneChecks(out, z, loopFeet(host, z));
   ampChecks(out, zones);
   // A zone past the amplifier's channels runs no line (the line count stops at the channels), so say so.
   for (const amp of amps) {
@@ -64,12 +67,28 @@ function sameZone(z: Zone, words: string): boolean {
 }
 const zoneWords = (z: Zone) => `Zone ${[z.number, z.name].filter(Boolean).join(" ")}`;
 
-function zoneChecks(out: SystemFinding[], z: Zone): void {
+/**
+ * The zone's line in feet, as the Zone Schedule prints it: the drawn runs when every one is drawn, else the Cable
+ * Schedule's loop with its estimates (Specialty Steel, Nov 9 audit: the schedule printed a 1,330 ft loop on 18/2 that
+ * Bogen's chart caps at 104 ft, and the check said nothing because no run was drawn). `estimate` when it is Plot's.
+ */
+function loopFeet(host: SystemHost, z: Zone): { feet: number; estimate: boolean } | null {
+  if (z.longestFt !== null) return { feet: z.longestFt, estimate: false };
+  if (!host.sections) return null;
+  const feet = longestOf(host as unknown as SetScheduleHost, z);
+  return feet === null ? null : { feet, estimate: true };
+}
+
+function zoneChecks(out: SystemFinding[], z: Zone, line: { feet: number; estimate: boolean } | null): void {
   const devices = z.speakers.map((s) => s.device);
   if (z.lineVs.length > 1) out.push(finding(P, "fail", "volts", `Use one line voltage on ${zoneWords(z)}: it mixes 70 V and 25 V taps. Set every speaker's tap for the zone's line.`, devices));
-  if (z.longestFt !== null && z.maxFt !== null && z.longestFt > z.maxFt) {
-    const fix = z.gauge > 16 ? "Use 16/2 (U1H) or split the zone" : "Split the zone";
-    out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${z.longestFt} ft of ${z.gauge}/2; Bogen's chart allows ${z.maxFt} ft. ${fix}.`, devices));
+  if (line && z.maxFt !== null && line.feet > z.maxFt) {
+    // 16/2 only helps when it reaches: 391 W allows 179 ft on 16/2, so a 1,330 ft loop must be split.
+    const heavy = z.gauge > 16 ? maxRunFt(z.watts, 16, z.lineVs.length === 1 && z.lineVs[0] === 25 ? 25 : 70) : null;
+    const fix = heavy !== null && line.feet <= heavy ? "Use 16/2 (U1H) or split the zone" : heavy !== null ? `Split the zone: even 16/2 (U1H) allows only ${heavy.toLocaleString("en-US")} ft at this load` : "Split the zone";
+    const about = line.estimate ? "about " : "";
+    const how = line.estimate ? " by Plot's estimate" : "";
+    out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${about}${line.feet.toLocaleString("en-US")} ft of ${z.gauge}/2${how}; Bogen's chart allows ${z.maxFt.toLocaleString("en-US")} ft. ${fix}.`, devices));
   }
   if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip && !s.station)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type ${z.number ? "its zone number" : `\"${z.name}\"`} in an AMP's Zone field, one zone per channel, or in the existing PA head end's Zone field when the new speakers tie into its line.`, devices));
 }

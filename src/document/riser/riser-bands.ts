@@ -29,7 +29,7 @@ export type ColumnGeom = {
 export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
 /** `direct`: gear a non-data run lands on (the LENS cabinet, the amplifier), fed straight off the closet's feed, not from the patch panel. */
 export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun; /** Gear from his own layout: a box with words, no runs. */ readonly hand?: true };
-export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number };
+export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number; readonly headsBelow?: true };
 export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
 export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number };
 export type BuildingLayout = { readonly columns: readonly ColumnGeom[]; readonly columnOf: ReadonlyMap<string, number>; readonly bands: readonly Band[] };
@@ -120,13 +120,28 @@ export function headOffset(stack: readonly StackItem[], f: number): number {
   return Math.max(U.headX * f, U.stackX * f + stackWidth(stack) + 34);
 }
 
-export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h: number; stack: StackItem[] } {
+/** Where the head-end column starts under the stack, when it drops below it (headsBelow). */
+export function headsBelowTop(stack: readonly StackItem[]): number {
+  return U.stackTop + stackExtent(stack).h + U.stackGap;
+}
+
+/**
+ * A closet's box. The head-end gear (ACPs, NVRs, amplifiers) stands in a column right of the patch panel and switch;
+ * when the column is narrower than that (`maxW`: ten IDFs abreast on Watchung's C01 leave 39 u a box), the gear drops
+ * under the switch instead, so it stays inside its closet's box and the last box never runs into the title block
+ * (Watchung Hills and Kent, Nov 9 audit).
+ */
+export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity): { w: number; h: number; stack: StackItem[]; headsBelow?: true } {
   const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
   const heads = info.headEnd.length;
   const top = heads > 0 ? U.stackTopHead : U.stackTop;
   const stackH = stackExtent(stack).h;
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
   const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
+  if (heads > 0 && inner > maxW + 0.01) {
+    const h = headsBelowTop(stack) + (heads - 1) * U.headPitch + U.headH + U.closetPad;
+    return { w: U.stackX * f + Math.max(stackWidth(stack), headW) + 6, h: Math.max(h, U.closetMinH), stack, headsBelow: true };
+  }
   const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;
   return { w: inner, h: Math.max(h, U.closetMinH), stack };
 }
@@ -219,11 +234,11 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
     const cols = columns.map((geom, col): BandColumn => {
       const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor && (columnOf.get(group.closetId) ?? 0) === col);
       const info = here.find((one) => one.closet.buildingFloor === floor && (columnOf.get(one.closet.id) ?? 0) === col);
-      const size = info ? closetBoxSize(info, geom.f) : null;
+      const size = info ? closetBoxSize(info, geom.f, geom.boxW) : null;
       return {
         left: rows(groups.filter((group) => group.side === "left"), geom.labelRight - geom.x0 - 8),
         right: rows(groups.filter((group) => group.side === "right"), geom.end - geom.labelLeft - 8),
-        box: info && size ? { info, stack: size.stack, w: geom.boxW, h: size.h } : null,
+        box: info && size ? { info, stack: size.stack, w: geom.boxW, h: size.h, ...(size.headsBelow ? { headsBelow: true as const } : {}) } : null,
       };
     });
     const need = cols.map((col) =>
