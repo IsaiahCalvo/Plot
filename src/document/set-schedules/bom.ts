@@ -359,9 +359,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
 
+/** One Cable Type's count: `legs` are looped speakers riding a zone's line, `legsOpen` those with no length yet. */
+type CableCount = { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem>; legs?: number; legsOpen?: number };
+
 function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const ids = new Set(devices.map((device) => device.id));
-  const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number; systems: Set<BomSystem> }>();
+  const codes = new Map<string, CableCount>();
   const byId = new Map(devices.map((device) => [device.id, device]));
   // A composite (L, the banana cable) is pulled as one cable: the Cable Schedule opens it into its parts
   // (L1 to L4) for their tags, but the job buys the composite, one pull a door (ClickUp rebuild S16-16).
@@ -401,15 +404,23 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     if (!ids.has(run.deviceId) || !run.code || run.composite || run.byOthers || ownZoneLine(host, run)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
-    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
-    entry.runs += 1;
+    const entry: CableCount = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
+    entry.ids.add(run.deviceId);
+    codes.set(run.code, entry);
+    // A speaker after the first on its zone's 70 V loop (cable.ts looped): its leg is more of the zone's one line,
+    // as the paging riser counts it, not a run of its own. Its feet are still bought (Kent Place: "106 runs").
+    if (run.feed) {
+      entry.legs = (entry.legs ?? 0) + 1;
+      if (run.feet !== null) entry.feet += run.feet;
+      else entry.legsOpen = (entry.legsOpen ?? 0) + 1;
+      continue;
+    }
+    entry.runs += 1;
     if (run.feet !== null) {
       entry.feet += run.feet;
       entry.measured += 1;
     }
-    entry.ids.add(run.deviceId);
-    codes.set(run.code, entry);
   }
   // The backbones' cables are pulled too: the riser prints "(2) N1", so the Bill of Materials buys them (bughunt 20).
   const backbone = new Map<string, number>();
@@ -464,8 +475,8 @@ const HALF_FT = 500;
 const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
 
 /** "; order 9 boxes of 1000 ft" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
-export function boxesText(entry: { runs: number; feet: number; measured: number }, words: string, reel = false): string {
-  if (entry.measured !== entry.runs || entry.feet <= 0 || FIBER.test(words)) return "";
+export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }, words: string, reel = false): string {
+  if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0 || FIBER.test(words)) return "";
   if (!reel) {
     const boxes = Math.ceil(entry.feet / BOX_FT);
     return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
@@ -480,11 +491,14 @@ export function boxesText(entry: { runs: number; feet: number; measured: number 
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
-function runsText(entry: { runs: number; feet: number; measured: number }): string {
-  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}`;
+function runsText(entry: { runs: number; feet: number; measured: number; legs?: number; legsOpen?: number }): string {
+  const legs = entry.legs ?? 0;
+  // "8 runs looped through 106 speakers": the zone lines, and every speaker on them.
+  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}${legs ? ` looped through ${entry.runs + legs} speakers` : ""}`;
   if (entry.measured === 0) return runs;
   const feet = `${entry.feet.toLocaleString("en-US")} ft`;
-  return entry.measured === entry.runs ? `${runs}, ${feet}` : `${runs}, ${entry.measured} measured: ${feet}`;
+  const open = entry.runs - entry.measured + (entry.legsOpen ?? 0);
+  return open === 0 ? `${runs}, ${feet}` : `${runs}, ${entry.runs + legs - open} measured: ${feet}`;
 }
 
 /**
