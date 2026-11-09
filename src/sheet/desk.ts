@@ -6,6 +6,8 @@ import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
 import { planFurniture } from "../document/plan-furniture.ts";
+import { planLegend } from "../document/plan-legend.ts";
+import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -691,6 +693,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${viewportEdgeHtml(view, liveVp ? undefined : input.focus)}
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
+            ${planLegendHtml(input.document, sheet)}
             <div class="notes-slot">${slot(
               "notes",
               sheet.notes
@@ -3150,6 +3153,16 @@ export function paperPixelSize(sheet: Sheet): { width: number; height: number } 
     width: sheet.template.paper.widthIn * PX_PER_IN,
     height: sheet.template.paper.heightIn * PX_PER_IN,
   };
+}
+
+/** The plan's own legend box, when its Show box is on, as the Issue prints it (plan-legend.ts). */
+function planLegendHtml(document: PlotDocument, sheet: Sheet): string {
+  const legend = planLegend(document, sheet);
+  if (!legend) return "";
+  const view = viewportBoxInches(sheet);
+  const k = PX_PER_IN;
+  const b = legend.box;
+  return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
 }
 
 /** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */

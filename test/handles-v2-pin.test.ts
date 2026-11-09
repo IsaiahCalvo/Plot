@@ -13,7 +13,7 @@ const act = (document: PlotDocument, action: Action) => applyAction({ document, 
 
 /** A Sheet with one camera (Block C: a lens circle and its view cone) at 4, 4. */
 function cameraJob() {
-  const doc = act(act(createProject({ name: "Pins" }), { type: "createSheet", section: "B" }), { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 });
+  const doc = act(act(act(createProject({ name: "Pins" }), { type: "setSymbolStyle", lineSymbols: false }), { type: "createSheet", section: "B" }), { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 });
   return { doc, id: doc.devices.at(-1)!.id };
 }
 

@@ -863,6 +863,9 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     lastOpenSheetId: null,
     symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
     tagSizePt: DEFAULT_TAG_PT,
+    // A new job draws the Line set: small black symbols, as Schneider's SE-011 plans do (Isaiah, 2026-11-09:
+    // "Schneider was better"). EDC's colors are one click away in Project > Symbol set; a saved job keeps its set.
+    lineSymbols: true,
     tagCounters: {},
     cableTypes: defaultCableTypes(),
     typicals: [],
