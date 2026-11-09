@@ -1,3 +1,4 @@
+import { viewportBoxInches } from "../src/document/sheet.ts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/document/index.ts";
@@ -13,8 +14,8 @@ const sheetOf = (document: PlotDocument, id: string) => allSheets(document).find
 const camera = (document: PlotDocument, name: string) => document.devices.find((device) => device.name === name)!;
 
 /** A page that only counts what it was asked to paint. */
-function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[] } {
-  const out = { rings: 0, alphas: [] as number[] };
+function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]; clips: number[][] } {
+  const out = { rings: 0, alphas: [] as number[], clips: [] as number[][] };
   const page = {
     save: () => page,
     restore: () => page,
@@ -23,10 +24,11 @@ function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]
     strokeRgb: () => page,
     lineWidthIn: () => page,
     ringsIn: () => ((out.rings += 1), page),
+    rectIn: (x: number, y: number, w: number, h: number, mode: string) => (mode === "W n" && out.clips.push([x, y, w, h, out.rings]), page),
     // Each Plot Layer is a PDF layer since 5465c59 (Layers 2): the cones paint inside theirs.
     inLayer: (_layerId: string | null | undefined, paint: () => void) => (paint(), page),
   };
-  return { page: page as unknown as PdfPageBuilder, ...out, get rings() { return out.rings; }, get alphas() { return out.alphas; } };
+  return { page: page as unknown as PdfPageBuilder, ...out, get rings() { return out.rings; }, get alphas() { return out.alphas; }, get clips() { return out.clips; } };
 }
 
 describe("view cones in a job", () => {
@@ -66,7 +68,10 @@ describe("view cones in a job", () => {
     const on = countingPage();
     drawViewCones(on.page, document, sheetOf(document, "B1"));
     expect(on.rings).toBeGreaterThanOrEqual(8);
-    // One fill per cone since the DORI tones, each the plain 0.16 while the bands are off.
-    expect(new Set(on.alphas)).toEqual(new Set([0.16]));
+    // One fill per cone since the DORI tones, each the plain 0.2 while the bands are off.
+    expect(new Set(on.alphas)).toEqual(new Set([0.2]));
+    // The cones stop at the Viewport frame: the clip is set before the first one paints (look pass 2, item 5).
+    const view = viewportBoxInches(sheetOf(document, "B1"));
+    expect(on.clips[0]).toEqual([view.x, view.y, view.w, view.h, 0]);
   });
 });

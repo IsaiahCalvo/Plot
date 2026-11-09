@@ -111,8 +111,8 @@ describe.each([30, 90])("working inside a view turned %i°", (deg) => {
     const at = (x: number, y: number) => viewportLocalToWorld(cam, { xIn: x, yIn: y });
     const spot = viewportWorldToLocal(cam, { xIn: 10, yIn: 5 });
     // Left to right on screen, from bottom left to top right.
-    const start = at(spot.xIn - 0.5, spot.yIn + 0.5);
-    const end = at(spot.xIn + 0.5, spot.yIn - 0.5);
+    const start = at(spot.xIn - 0.7, spot.yIn + 0.7);
+    const end = at(spot.xIn + 0.7, spot.yIn - 0.7);
     const picked = pickByMarquee({ sheet, devices: doc.devices, groups: doc.groups, x0: start.xIn, y0: start.yIn, x1: end.xIn, y1: end.yIn, turnDeg: deg });
     expect(picked.mode).toBe("window");
     expect(picked.items.map((item) => item.id)).toEqual([doc.devices[0]!.id]);

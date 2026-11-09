@@ -149,7 +149,9 @@ export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
  * with no bubble; the riser and the closet's wall layout name it (SE-011
  * SEC-B06, SEC-B11). Plot used to print "See CR-1-03" and "See G02" in a
  * bubble for these, which no Schneider set does (Isaiah, 2026-11-03).
- * A part or panel with a cable or a Typical of its own keeps its bubble.
+ * A part or panel with a cable or a Typical of its own keeps its bubble, and
+ * so does head-end gear whose tag he set by hand: a tag he put somewhere
+ * always prints (South Amboy's MDF, look pass 2).
  * `bubbles` is bubblesOn(host), passed in when a caller asks for many Devices.
  */
 export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = bubblesOn(host)): boolean {
@@ -157,6 +159,7 @@ export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = 
   if (text.cable || text.typical) return true;
   if (isDoorPartHost(host) && readerDoorOf(host, device)) return false;
   if (!isWork(device)) return true;
+  if (device.tagAt) return true;
   if (bubbles && "stencil" in host && isHeadEnd(host as Parameters<typeof isHeadEnd>[0], device)) return false;
   return true;
 }

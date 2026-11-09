@@ -77,6 +77,13 @@ describe("head-end gear on a plan", () => {
     expect(tagsOnPlan(doc, camera)).toBe(true);
     expect(JSON.stringify(bubbleWordsOf(doc, acp))).not.toContain("See");
   });
+
+  it("prints the bubble once he sets its tag by hand (South Amboy's MDF, look pass 2)", () => {
+    const doc = schoolJob({ floor2Cameras: 3 });
+    const acp = doc.devices.find((d) => d.blockId === "block-acp")!;
+    const moved = act(doc, { type: "setDeviceTag", deviceIds: [acp.id], at: { dxIn: 0.9, dyIn: 0.9 } });
+    expect(tagsOnPlan(moved, moved.devices.find((d) => d.id === acp.id)!)).toBe(true);
+  });
 });
 
 describe("plan sheet furniture", () => {
