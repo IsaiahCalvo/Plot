@@ -1,6 +1,6 @@
 # Field kinds: what each field may hold
 
-Written Nov 9, 2026. Code: `src/shell/field-kinds.ts` (the rules, no DOM) and `src/shell/field-guard.ts` (one listener set on the document). A field names its kind with `data-kind`. `test/field-kinds.test.ts` fails when an `<input>` or `<textarea>` has no kind, or when someone adds a browser number box.
+Written Nov 9, 2026. Code: `src/shell/field-kinds.ts` (the rules, no DOM) and `src/shell/field-guard.ts` (one listener set on the document). A field names its kind with `data-kind`. `test/field-kinds.test.ts` fails when an `<input>` or `<textarea>` has no kind, whether it is written as markup or made in code, when a typeable strip field has none, or when someone adds a browser number box.
 
 ## The rules, and where they come from
 
@@ -75,6 +75,12 @@ No field holds money today: the parts list has no prices (decision, Nov 3). The 
 | Title block words typed on the strip | `text` (they wrap as before) |
 
 **Left free on purpose:** the command line, search boxes, the map key, check boxes, sliders, file picks, and schedule cells (Excel's rule above).
+
+## Checked, Nov 9
+
+- Chromium, Firefox 153 and WebKit (Playwright builds), same job, same steps, same results: typing junk, the tip, paste of mixed text, Ctrl+Z, Tab, Enter, Escape and arrow steps in Project settings, device fields, the title block strip, the Issue box, the Line tool's pills, in-place text on a Sheet, Sheet tab rename, Layer rename and schedule cells.
+- A walk of the running app (every Sheet, every left pane, Project settings, Issue, title block, menus, four schedules) found 309 fields with a kind and none without, beyond the ones left free above and the grid's own cell editor.
+- The list from that walk: `/mnt/project-files/plot-ux/field-list.md`.
 
 ## Adding a field
 
