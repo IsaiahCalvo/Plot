@@ -558,7 +558,7 @@ export function setWarningText(warning: SetWarning): string {
     case "outOfDate":
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "noRevision":
-      return `${listed(warning.numbers)} ${warning.numbers.length === 1 ? "is" : "are"} on no recorded revision, so the Drawing List prints no X for ${warning.numbers.length === 1 ? "it" : "them"}. Put ${warning.numbers.length === 1 ? "it" : "them"} in: plot front revision <job> --edit ${warning.revision} --put-in ${warning.numbers.join(",")}, or record a new revision.`;
+      return `${noRevisionFact(warning.numbers)} Put ${warning.numbers.length === 1 ? "it" : "them"} in: plot front revision <job> --edit ${warning.revision} --put-in ${warning.numbers.join(",")}, or record a new revision.`;
     case "tagChanged":
       return warning.change.off ? `${tagChangeText(warning.change)}.` : `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
     case "halfRemoved":
@@ -652,4 +652,10 @@ function matchLineCrossesNotes(sheet: Sheet): boolean {
   const view = viewportBoxInches(sheet);
   const box = { xIn: notes.xIn - view.x, yIn: notes.yIn - view.y, widthIn: notes.widthIn, heightIn: notes.heightIn };
   return sheet.shapes.some((shape) => shape.geom.kind === "matchline" && polylineToBox([shape.geom.a, shape.geom.b], box) === 0);
+}
+
+/** The fact alone, with no command: the desk puts its own button beside it. */
+export function noRevisionFact(numbers: readonly string[]): string {
+  const one = numbers.length === 1;
+  return `${listed(numbers)} ${one ? "is" : "are"} on no recorded revision, so the Drawing List prints no X for ${one ? "it" : "them"}.`;
 }

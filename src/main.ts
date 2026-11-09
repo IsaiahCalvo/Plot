@@ -203,7 +203,8 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { setWarnings } from "./document/issue-checks.ts";
+import { putInRevisionNow, renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -6900,6 +6901,16 @@ function provideSlots(): void {
     // One undo step for every family (ruling 2026-10-03).
     if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Each family now numbers from 1")) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
+    render();
+  });
+  putInRevisionNow.provide((revision, numbers) => {
+    const doc = state.document;
+    if (!doc) return;
+    const actions = allSheets(doc).filter((sheet) => numbers.includes(drawingNumber(sheet.id))).map((sheet): PlotAction => ({ type: "setIssueSheet", number: revision, sheetId: sheet.id, on: true }));
+    if (actions.length === 0) return;
+    // One undo step, however many Sheets.
+    if (!runSheetEdit(actions, `Put ${numbers.length === 1 ? "a Sheet" : "Sheets"} in revision ${revision}`, `${numbers.join(", ")} ${numbers.length === 1 ? "is" : "are"} now in revision ${revision}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, sets: setWarnings(state.document) };
     render();
   });
   showIssueSheet.provide((sheetId, pick) => {
