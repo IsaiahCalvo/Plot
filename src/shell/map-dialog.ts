@@ -35,14 +35,14 @@ function dialogHtml(hasUnderlay: boolean): string {
         <p class="dialog-sub">Put a map of the site under this Sheet, true to scale, and the building's outline on it.</p>
         <form class="dup-form" data-map-form novalidate>
           <label class="p-row"><span class="p-label">Place</span>
-            <input class="p-input" data-map-place type="text" value="${esc(lastPlace)}" placeholder="Address, or latitude, longitude" autocomplete="off" />
+            <input class="p-input" data-map-place data-kind="name" type="text" value="${esc(lastPlace)}" placeholder="Address, or latitude, longitude" autocomplete="off" />
           </label>
           <label class="p-row"><span class="p-label">Background</span>
             <span class="pp-select"><select data-map-background aria-label="Background">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
           </label>
           <p class="pp-note" data-map-replace ${hasUnderlay && lastBackground !== "none" ? "" : "hidden"}>The map takes the place of the floor plan or photo on this Sheet. Your lines and Devices stay.</p>
           <label class="p-row"><span class="p-label">Map width</span>
-            <span class="p-field has-unit"><input class="p-input" data-map-width type="text" inputmode="decimal" value="${esc(lastWidth)}" aria-label="Map width in feet" /><span class="pp-unit">ft</span></span>
+            <span class="p-field has-unit"><input class="p-input" data-map-width data-kind="feet" type="text" inputmode="decimal" value="${esc(lastWidth)}" aria-label="Map width in feet" /><span class="pp-unit">ft</span></span>
           </label>
           <label class="p-check"><input type="checkbox" data-map-outline ${lastOutline ? "checked" : ""} /><span>Add the building outline from OpenStreetMap</span></label>
           <details class="map-key p-disclosure">

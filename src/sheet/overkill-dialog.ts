@@ -40,7 +40,7 @@ export function openOverkill(): void {
     <div class="dialog qselect" role="dialog" aria-modal="true" aria-labelledby="overkill-title">
       <h2 id="overkill-title">Delete Duplicate Objects</h2>
       <p class="overkill-scope">${picked.length > 0 ? `The ${picked.length} picked Shape${picked.length === 1 ? "" : "s"}` : "Every Shape on this Sheet"}</p>
-      <label>Tolerance<input data-ok="tolerance" inputmode="decimal" placeholder="Exact, or a length like 1/8&quot;" aria-label="Tolerance" /></label>
+      <label>Tolerance<input data-ok="tolerance" data-kind="length" inputmode="decimal" placeholder="Exact, or a length like 1/8&quot;" aria-label="Tolerance" /></label>
       <fieldset class="qselect-how overkill-checks"><legend>Ignore these properties</legend>
         ${IGNORE.map(([key, label]) => check(`ignore-${key}`, label, false)).join("")}
       </fieldset>

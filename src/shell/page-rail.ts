@@ -45,7 +45,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const { row, input, esc } = ppKit;
   const who = `data-sheet-id="${esc(sheet.id)}"`;
   const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: who }));
-  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
+  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
   const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
   return `${name}${floor}${scale}`;
 }

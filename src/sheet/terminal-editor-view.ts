@@ -36,7 +36,7 @@ const KIND_WORD: Record<string, string> = { screw: "Screw", spring: "Spring", pl
 const CARET = `<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>`;
 
 export function input(key: string, value: string, label: string, ro: string, extra = ""): string {
-  return `<label class="pp-input"><input type="text" data-te-key="${esc(key)}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${ro} ${extra}/></label>`;
+  return `<label class="pp-input"><input type="text" data-kind="name" data-te-key="${esc(key)}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${ro} ${extra}/></label>`;
 }
 
 export function select(key: string, label: string, options: string, extra = ""): string {

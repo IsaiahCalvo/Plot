@@ -34,7 +34,7 @@ export function customColumnsHtml(document: PlotDocument, kind: string): string 
       const remove = table.columns.length > 1
         ? `<button type="button" class="p-btn is-icon sc-print-up" data-ct-remove="${esc(column.key)}" aria-label="Remove the ${esc(column.header)} column" title="Remove this column and its cells">${X}</button>`
         : "";
-      return `<div class="sc-print-col ct-col"><input class="p-input ct-input" data-ct-col="${esc(column.key)}" value="${esc(column.header)}" aria-label="Name of column ${index + 1}" maxlength="80" />${up}${remove}</div>`;
+      return `<div class="sc-print-col ct-col"><input class="p-input ct-input" data-kind="name" data-ct-col="${esc(column.key)}" value="${esc(column.header)}" aria-label="Name of column ${index + 1}" maxlength="80" />${up}${remove}</div>`;
     })
     .join("");
   const open = openFor === kind ? " open" : "";
@@ -42,7 +42,7 @@ export function customColumnsHtml(document: PlotDocument, kind: string): string 
       <summary class="p-btn sc-print-btn" title="Name the table, and add, rename or move its columns">Columns</summary>
       <div class="sc-menu sc-print-menu" role="group" aria-label="Columns">
         <label class="sc-print-label" for="ct-title">Table name</label>
-        <div class="sc-print-col ct-col"><input id="ct-title" class="p-input ct-input" data-ct-title value="${esc(table.title)}" maxlength="120" /></div>
+        <div class="sc-print-col ct-col"><input id="ct-title" class="p-input ct-input" data-kind="name" data-ct-title value="${esc(table.title)}" maxlength="120" /></div>
         <p class="sc-print-label">Columns, left to right</p>
         <div class="sc-print-cols">${rows}</div>
         <button type="button" class="sc-menu-item" data-ct-add>Add a column</button>

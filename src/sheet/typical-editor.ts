@@ -25,12 +25,12 @@ function row(label: string, value: string, attrs = ""): string {
 }
 
 function field(key: string, value: string, label: string, edit: boolean, extra = ""): string {
-  return `<label class="pp-input"><input type="text" ${edit ? "" : "readonly"} data-ty-key="${key}" data-ty-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${extra} /></label>`;
+  return `<label class="pp-input"><input type="text" data-kind="name" ${edit ? "" : "readonly"} data-ty-key="${key}" data-ty-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${extra} /></label>`;
 }
 
 function area(key: string, value: string, label: string, edit: boolean, placeholder = ""): string {
   const lines = Math.min(6, Math.max(2, value.split("\n").length));
-  return `<label class="pp-input pp-text pp-grow"><textarea rows="${lines}" ${edit ? "" : "readonly"} data-ty-key="${key}" data-ty-field="${key}" data-was="${esc(value)}" aria-label="${esc(label)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea></label>`;
+  return `<label class="pp-input pp-text pp-grow"><textarea data-kind="text" rows="${lines}" ${edit ? "" : "readonly"} data-ty-key="${key}" data-ty-field="${key}" data-was="${esc(value)}" aria-label="${esc(label)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea></label>`;
 }
 
 function drawingHtml(typical: Typical, edit: boolean): string {
@@ -65,7 +65,7 @@ function partsHtml(typical: Typical, edit: boolean): string {
     const at = `data-ty-part="${index}"`;
     // The maker and part number boxes have no row label, so each names itself until filled (UI audit 26).
     const input = (key: string, value: string, label: string, hint = ""): string =>
-      `<label class="pp-input"><input type="text" ${edit ? "" : "readonly"} ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`Part ${part.key} ${label}`)}"${hint ? ` placeholder="${esc(hint)}"` : ""} spellcheck="false" autocomplete="off" /></label>`;
+      `<label class="pp-input"><input type="text" data-kind="name" ${edit ? "" : "readonly"} ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`Part ${part.key} ${label}`)}"${hint ? ` placeholder="${esc(hint)}"` : ""} spellcheck="false" autocomplete="off" /></label>`;
     return `<div class="ty-part">
         <span class="ty-key num" aria-hidden="true">${part.key}</span>
         ${input("description", part.description, "description")}

@@ -82,7 +82,7 @@ function legendHtml(document: PlotDocument): string {
   const rows = shown.map((block, at) => {
     const own = lines.get(block.blockId) ?? [];
     const body = own.map((item, index) => {
-      const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}"${own.length > 1 ? ` data-symbol="${esc(item.figure)}"` : ""} value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words row ${at + 1} prints. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
+      const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-kind="name" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}"${own.length > 1 ? ` data-symbol="${esc(item.figure)}"` : ""} value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words row ${at + 1} prints. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
       // The eye and the grip are the Block's: on its first row only.
       const eye = index === 0 ? eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="off"`, false, `Hide ${item.name} on the Legend`, off) : `<span class="fp-toggle-gap" aria-hidden="true"></span>`;
       const grip = index === 0
@@ -131,7 +131,7 @@ function abbreviationRows(document: PlotDocument): string {
     const company = abbreviationMeaning(item.code);
     const mine = own.has(item.code.toUpperCase());
     const tip = mine && company ? `Your meaning. Clear it for the company's: ${company}` : company ? "The company's meaning. Type over it to change what prints" : "Your code";
-    const meaning = `<label class="pp-input fp-abbr-meaning"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="80" data-pp-edit="front-abbr-edit" data-code="${esc(item.code)}" value="${esc(item.meaning)}" data-pp-was="${esc(item.meaning)}" aria-label="What ${esc(item.code)} means" placeholder="${esc(company || "Meaning")}" title="${esc(tip)}" /></label>`;
+    const meaning = `<label class="pp-input fp-abbr-meaning"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="80" data-kind="name" data-pp-edit="front-abbr-edit" data-code="${esc(item.code)}" value="${esc(item.meaning)}" data-pp-was="${esc(item.meaning)}" aria-label="What ${esc(item.code)} means" placeholder="${esc(company || "Meaning")}" title="${esc(tip)}" /></label>`;
     const remove = `<button type="button" class="row-toggle fp-toggle" data-front-abbr-drop="${esc(item.code)}" data-own="${mine && !company ? "1" : "0"}" aria-label="${esc(`Take ${item.code} off the Legend`)}" title="Take it off" ${off}>${icon("x", 14)}</button>`;
     const grip = used.length > 1 ? `<button type="button" class="icon-btn fp-grip" data-abbr-grip="${esc(item.code)}" data-at="${at}" aria-label="Drag to move ${esc(item.code)}. Arrow keys move it one row." title="Drag to move" ${off}>${icon("grip", 14)}</button>` : "";
     return `<div class="fp-row fp-abbr fp-item" role="listitem" data-abbr-code="${esc(item.code)}" data-flip-key="abbr-row:${esc(item.code)}"><span class="fp-abbr-code">${esc(item.code)}</span>${meaning}${remove}${grip}</div>`;

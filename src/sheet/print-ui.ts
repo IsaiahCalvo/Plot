@@ -389,7 +389,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
   const styleRows = STYLE_FIELDS.map(
     (field) => `
               <label class="p-row"><span class="p-label">${field.label}</span>
-                <span class="p-field has-unit"><input class="p-input" ${field.attr} type="number" min="${field.min}" max="${field.max}" step="${field.step}" inputmode="decimal" value="${escapeAttr(String(prompt[field.key]))}" ${disabled} /><span class="pp-unit">${field.unit}</span></span>
+                <span class="p-field has-unit"><input class="p-input" ${field.attr} type="text" data-kind="number" data-min="${field.min}" data-max="${field.max}" data-step="${field.step}" inputmode="decimal" value="${escapeAttr(String(prompt[field.key]))}" ${disabled} /><span class="pp-unit">${field.unit}</span></span>
               </label>`,
   ).join("");
   const footer = prompt.error
@@ -411,8 +411,8 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             ${paperHtml(prompt)}
             <div class="p-row print-range"><span class="p-label">From, to</span>
               <span class="pp-pair">
-                <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${range ? disabled : "disabled"} />
-                <input class="p-input" data-print-to type="number" min="1" step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${range ? disabled : "disabled"} />
+                <input class="p-input" data-print-from type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(range ? prompt.from : "1")}" ${range ? disabled : "disabled"} />
+                <input class="p-input" data-print-to type="text" data-kind="whole" data-min="1" data-step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(range ? prompt.to : String(prompt.pageCount))}" ${range ? disabled : "disabled"} />
               </span>
             </div>
           </div>

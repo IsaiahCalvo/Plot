@@ -70,7 +70,7 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   // A multisensor's heads, each on its own aim (YMCA Camp Mason 6), typed in order like the survey marks them.
   const heads = lens.layout === "heads" ? headHeadingsDeg(lens, device.view) : [];
   const headsRow = heads.length > 1
-    ? row("Heads", input({ edit: "cone-heads", value: heads.map((d) => num(Math.round(d * 10) / 10)).join(", "), label: "Each head's heading", unit: "°", data: `${who} data-cone-heads="${heads.length}" title="Each head's heading in order, 0 up, 90 right. Empty spreads them evenly round the Heading."` }))
+    ? row("Heads", input({ edit: "cone-heads", kind: "degrees-list", value: heads.map((d) => num(Math.round(d * 10) / 10)).join(", "), label: "Each head's heading", unit: "°", data: `${who} data-cone-heads="${heads.length}" title="Each head's heading in order, 0 up, 90 right. Empty spreads them evenly round the Heading."` }))
     : "";
   const rows = `
     ${row("Camera", stat(optics.product))}

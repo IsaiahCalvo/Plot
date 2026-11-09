@@ -31,7 +31,7 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
   const lengthStep =
     session.step === "length"
       ? `<label class="p-row calibrate-length"><span class="p-label">Length</span>
-          <input class="p-input" data-calibrate-length value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" ${session.error ? `aria-invalid="true"` : ""} />
+          <input class="p-input" data-calibrate-length data-kind="length" value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" ${session.error ? `aria-invalid="true"` : ""} />
         </label>
         <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
         ${noteRow}
@@ -42,8 +42,8 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
         </fieldset>
         <div class="p-row calibrate-range" ${multi ? "" : "hidden"}><span class="p-label">Pages</span>
           <span class="pp-pair">
-            <input class="p-input" data-calibrate-from inputmode="numeric" value="${escapeAttr(session.rangeFrom)}" aria-label="Range start" />
-            <input class="p-input" data-calibrate-to inputmode="numeric" value="${escapeAttr(session.rangeTo || String(pageCount))}" aria-label="Range end" />
+            <input class="p-input" data-calibrate-from data-kind="whole" inputmode="numeric" value="${escapeAttr(session.rangeFrom)}" aria-label="Range start" />
+            <input class="p-input" data-calibrate-to data-kind="whole" inputmode="numeric" value="${escapeAttr(session.rangeTo || String(pageCount))}" aria-label="Range end" />
           </span>
         </div>`
       : "";
