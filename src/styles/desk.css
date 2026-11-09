@@ -730,3 +730,11 @@
   font-family: var(--font-ui);
   font-style: italic;
 }
+
+/* The place a missing part goes (the cover's picture): on screen only. */
+.front-sheet .fs-slot {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 0.02;
+  stroke-dasharray: 0.14 0.1;
+}

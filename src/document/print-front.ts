@@ -50,6 +50,7 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
         break;
       }
       case "hint":
+      case "slot":
         break;
       case "text": {
         const width = item.bold ? boldWidthIn(item.text, item.sizePt) : regularWidthIn(item.text, item.sizePt);

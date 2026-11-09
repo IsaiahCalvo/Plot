@@ -3,7 +3,7 @@ import { applyAction, createProject, parsePlot, serializePlot, type PlotAction, 
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendSymbols, typicalIndex } from "../src/document/front-data.ts";
 import { frontItems } from "../src/document/front-layout.ts";
 import type { FrontItem } from "../src/document/front-layout-kit.ts";
-import { coverLines } from "../src/document/front-layout-cover.ts";
+import { addressLines as addressLinesForTest, coverItems as coverItemsForTest, coverLines, coverLines as coverLinesForTest } from "../src/document/front-layout-cover.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { sheetRevisionRows } from "../src/document/revisions.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
@@ -190,5 +190,46 @@ describe("the Drawing List and issues", () => {
     const raw = new TextDecoder("latin1").decode(bytes);
     for (const word of ["(Hackensack Middle School)", "(Drawing List)", "(Cable Types)", "(Device Labeling)", "(Revision 0)"]) expect(raw).toContain(word);
     expect(raw).not.toContain("No issue yet");
+  });
+});
+
+describe("the cover fills from the job (polish plan item 11)", () => {
+  const facts = (over: Partial<Parameters<typeof coverItemsForTest>[0]> = {}) => ({
+    projectName: "Lincoln Elementary", site: "", address: "", moreAddresses: [], submittal: "", systems: "Access Control", date: "", jobNumber: "", revision: "", basis: "", status: "",
+    company: { address: "44 Commerce Way, Hackensack, NJ 07601", phone: "888-902-4091", site: "easterndatacomm.com" },
+    ...over,
+  });
+
+  it("prints the street over the town, as Schneider's cover does", () => {
+    expect(addressLinesForTest("32 West 48th Street, New York, NY 10036")).toEqual(["32 West 48th Street", "New York, NY 10036"]);
+    expect(addressLinesForTest("1 Main St, Suite 2, Summit, NJ")).toEqual(["1 Main St, Suite 2", "Summit, NJ"]);
+    // No state at the end: one line, as typed.
+    expect(addressLinesForTest("North Campus, Building 4")).toEqual(["North Campus, Building 4"]);
+    expect(addressLinesForTest("")).toEqual([]);
+  });
+
+  it("prints a site line that repeats the street once", () => {
+    const lines = coverLinesForTest(facts({ site: "41 Grand Avenue", address: "41 Grand Avenue, River Edge, NJ 07661" })).map((line) => line.value);
+    expect(lines).toEqual(["Lincoln Elementary", "41 Grand Avenue", "River Edge, NJ 07661", "Access Control"]);
+  });
+
+  it("says on screen what is missing, and each hint names the field it opens", () => {
+    const items = coverItemsForTest(facts(), 32.25, 22.9);
+    const hints = items.filter((item) => item.kind === "hint");
+    expect(hints.map((item) => item.kind === "hint" && item.field)).toContain("tb:address");
+    expect(items.some((item) => item.kind === "slot" && item.field === "front-coverPicture")).toBe(true);
+    const full = coverItemsForTest(facts({ address: "1 Main St, Summit, NJ 07901", date: "11/09/26", revision: "0", picture: { kind: "image", mimeType: "image/png", bytesBase64: "AA==", widthPx: 400, heightPx: 300, source: "aerial.png" } }), 32.25, 22.9);
+    expect(full.some((item) => item.kind === "hint" || item.kind === "slot")).toBe(false);
+  });
+
+  it("keeps the picture where it is when a hint goes", () => {
+    const picture = { kind: "image" as const, mimeType: "image/png" as const, bytesBase64: "AA==", widthPx: 400, heightPx: 300, source: "aerial.png" };
+    const yOf = (over: object) => {
+      const items = coverItemsForTest(facts({ picture, address: "1 Main St, Summit, NJ 07901", ...over }), 32.25, 22.9);
+      const lastLine = Math.max(...items.filter((item) => item.kind === "text" && item.anchor === "middle").map((item) => (item.kind === "text" ? item.y : 0)));
+      const image = items.find((item) => item.kind === "picture");
+      return image && image.kind === "picture" ? image.y - lastLine : NaN;
+    };
+    expect(yOf({ systems: "" })).toBeCloseTo(yOf({}), 6);
   });
 });

@@ -2395,7 +2395,10 @@ export function bindDesk(input: {
         // And the double-click goes into the Viewport, as on a plan (Isaiah, 2026-10-22: the
         // plan's double-click said "Viewport", another page's said nothing): one rule on every
         // page, so zoom and pan work inside any Viewport. A pick on the page stays its own.
-        if (inViewport && input.focus !== "viewport") input.onFocus("viewport");
+        // A cover line that comes from the title block opens that field in Title block mode
+        // (page-go.ts): going into the Viewport here took the mode straight back.
+        const opensTitleBlock = hit.kind === "field" && hit.field.startsWith("tb:");
+        if (inViewport && input.focus !== "viewport" && !opensTitleBlock) input.onFocus("viewport");
         return;
       }
       // A page Plot draws has no Devices to pick and no added views: its Viewport mode is the zoom and pan.

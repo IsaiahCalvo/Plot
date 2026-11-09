@@ -166,7 +166,7 @@ export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Con
         showTitleField.peek()?.(context.sheet.id, go.field.slice(3));
         return;
       }
-      focusPanel(go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? "[data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
+      focusPanel(go.field === "front-coverPicture" ? "[data-front-cover-picture]" : go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? "[data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
       return;
   }
 }
