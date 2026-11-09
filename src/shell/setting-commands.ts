@@ -23,6 +23,7 @@ const SPOTS: readonly Spot[] = [
   { id: "project-rounding", label: "Cable length rounding", icon: "ruler", at: "[data-project-window] [data-pc-rounding]", words: "cable lengths round slack project settings" },
   { id: "sheet-name", label: "Sheet name", icon: "sheet", at: '[data-pp-edit="sheet-name"]', words: "drawing title page rename" },
   { id: "sheet-floor", label: "Building floor", icon: "sheet", at: '[data-pp-edit="sheet-floor"]', words: "level storey floor" },
+  { id: "sheet-building", label: "Building of this plan", icon: "sheet", at: '[data-pp-edit="sheet-building"]', words: "building annex wing campus" },
   { id: "in-set", label: "In the set", icon: "sheet", at: "[data-pc-in-set]", words: "draft issue include" },
   { id: "for-record", label: "For Record stamp", icon: "sheet", at: "[data-for-record-set]", words: "record stamp red" },
   { id: "underlay-display", label: "Underlay display", icon: "image", at: "[data-underlay-tone]", words: "faded color floor plan pdf" },

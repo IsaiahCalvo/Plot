@@ -262,7 +262,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { normalRotation, parsePin, parseTagAt, requireViewportPoint, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -788,6 +788,8 @@ export type PlotAction =
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
   | { readonly type: "setDevicesBlock"; readonly deviceIds: readonly string[]; readonly value: string }
+  /** One schedule field on many Devices, one undo step: the Zone or Tap of ten picked speakers. */
+  | { readonly type: "setDevicesField"; readonly deviceIds: readonly string[]; readonly field: DeviceFieldKey; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
   /** Put a set schedule (access, camera, cable, AV, BOM) on its own Sheets; they keep in step after that. */
   | { readonly type: "putScheduleOnSheets"; readonly kind: SetScheduleKind }
@@ -3522,6 +3524,17 @@ function applyActionCore(input: {
         const has = block?.defaultTypicalId && document.typicals.some((item) => item.id === block.defaultTypicalId);
         return has ? { ...device, typical: null, cable: device.cable?.override ? device.cable : null } : device;
       });
+      return withDevices(document, devices, input.now);
+    }
+    case "setDevicesField": {
+      if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Devices to change");
+      if (!isDeviceFieldKey(action.field)) throw new PlotDocumentError("That is not a field a Device keeps");
+      const devices = wrapDeviceError(() =>
+        action.deviceIds.reduce<Device[]>(
+          (list, deviceId) => editScheduleFieldOn({ document: { ...document, devices: list }, deviceId, field: action.field, value: action.value }),
+          [...document.devices],
+        ),
+      );
       return withDevices(document, devices, input.now);
     }
     case "drawDimension":

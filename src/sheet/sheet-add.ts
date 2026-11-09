@@ -1,4 +1,4 @@
-import { FLOOR_HINT, floorLabel, parseFloor } from "../document/floor-label.ts";
+import { FLOOR_HINT, floorLabel, floorPlanTitle, parseFloor } from "../document/floor-label.ts";
 import { nextSheetId, type SectionLetter } from "../document/model.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { addSheetAt, esc, nextFloor, sectionOptions, sheetHost } from "./sheet-manage.ts";
@@ -94,7 +94,7 @@ export function openAddSheet(anchor: HTMLElement): void {
     <label class="menu-field"><span>Start with</span><span class="pp-select"><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option><option value="table">A table you make yourself</option><option value="handWall">A wall layout you draw yourself</option><option value="handPanel">A panel layout you draw yourself</option></select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Section</span><span class="pp-select"><select data-add-section aria-label="Section">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Floor in the building</span><input data-add-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(nextFloor(doc, start))}" /></label>
-    <label class="menu-field"><span>Title</span><input data-add-name data-kind="name" type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
+    <label class="menu-field"><span>Title</span><input data-add-name data-kind="name" type="text" maxlength="120" placeholder="${esc(start === "B" ? floorPlanTitle(nextFloor(doc, start)) : `Sheet ${drawingNumber(nextSheetId(doc, start))}`)}" /></label>
     <p class="sheet-add-hint" data-add-table-hint hidden>Name it, then type or paste its rows. It prints like a schedule.</p>
     <p class="sheet-add-hint" data-add-hand-hint hidden>Drag plywood, racks and boxes from the Equipment Stencil. Each lands at its real size, and the key and current tables add up what you place.</p>
     <p class="sheet-add-error" data-add-error role="alert" hidden></p>
@@ -115,8 +115,15 @@ export function openAddSheet(anchor: HTMLElement): void {
   const diagram = (): boolean => kind.value !== "blank" && !table() && !hand();
   const system = (): "lens" | "paging" | "clock" | undefined => (kind.value === "lens" || kind.value === "paging" || kind.value === "clock" ? kind.value : undefined);
   const placeholder = (): void => {
-    name.placeholder = hand() === "wall" ? "Wall Layout" : hand() === "panel" ? "Panel Layout" : table() ? "Owner Equipment" : system() ? `${RISER_WORDS[system()!][0]!.toUpperCase()}${RISER_WORDS[system()!].slice(1)}` : diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
+    name.placeholder = hand() === "wall" ? "Wall Layout" : hand() === "panel" ? "Panel Layout" : table() ? "Owner Equipment" : system() ? `${RISER_WORDS[system()!][0]!.toUpperCase()}${RISER_WORDS[system()!].slice(1)}` : diagram() ? SYSTEM_DIAGRAM_TITLE : planTitle() ?? `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
   };
+  // A blank Sheet in the floor plan Section is a floor plan: it takes its floor's name, as the job's first plan does.
+  const planTitle = (): string | null => {
+    if (kind.value !== "blank" || section.value !== "B") return null;
+    const value = parseFloor(floor.value);
+    return value === null ? null : floorPlanTitle(value);
+  };
+  floor.addEventListener("input", placeholder);
   section.addEventListener("change", () => {
     floor.value = floorLabel(nextFloor(doc, section.value as SectionLetter));
     placeholder();
@@ -176,8 +183,9 @@ export function openAddSheet(anchor: HTMLElement): void {
       floor.focus();
       return;
     }
+    const title = name.value.trim() || planTitle() || undefined;
     close();
-    addSheetAt(section.value as SectionLetter, value, undefined, name.value.trim() || undefined);
+    addSheetAt(section.value as SectionLetter, value, undefined, title);
   });
   name.focus();
 }

@@ -6,6 +6,7 @@ import { titleBlockOverflows, titleBlockUnprintable, type TitleOverflow, type Ti
 import { createSlot } from "../shell/store.ts";
 import { initialFocusOf } from "../shell/modal-trap.ts";
 import { modelProblems } from "../document/links/document.ts";
+import { landAllPlans } from "../document/land-all.ts";
 import type { ModelFinding } from "../document/links/index.ts";
 import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
@@ -15,6 +16,8 @@ import type { PickItem } from "../document/select.ts";
 import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { cloudsFromPastIssues, type PastClouds } from "../document/cloud-delta.ts";
+import { uncloudedNewDevices } from "../document/new-device-clouds.ts";
+import type { NewClouds } from "./print-issue-record.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { sheetCountOnPaper, type PrintPaper } from "../document/print-paper.ts";
@@ -25,9 +28,31 @@ import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypic
 export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow");
 /** Puts Sheets that sit on no recorded revision into one, from the Issue box. */
 /** Set every cloud that says a past issue to the revision being recorded, without leaving the dialog. */
+/** The Devices added since the set last went out that no cloud marks; undefined when there are none. */
+export function newCloudsOf(document: PlotDocument): NewClouds | undefined {
+  const last = document.issues?.at(-1);
+  if (!last) return undefined;
+  const list = uncloudedNewDevices(document);
+  return list.length > 0 ? { last: last.number, list } : undefined;
+}
+
 export const setPastCloudsNow = createSlot<(revision: string) => void>("setPastCloudsNow");
 /** Take every cloud that says a past issue off its Sheet, without leaving the dialog. */
 export const removePastCloudsNow = createSlot<() => void>("removePastCloudsNow");
+/** Clouds the Devices added since the last issue, as the revision typed, without leaving the dialog. */
+/** Lands a closet's waiting cables from the Issue box, as the Links pane's Land all does. */
+export const landAllNow = createSlot<(closetId: string) => void>("landAllNow");
+/** One closet's waiting cables: what the Issue box needs to offer Land all. */
+export type LandOffer = { readonly closetId: string; readonly words: string };
+
+export function landOffersOf(document: PlotDocument): LandOffer[] {
+  return landAllPlans(document).map((plan) => {
+    const what = `${plan.count} cable${plan.count === 1 ? "" : "s"}`;
+    return { closetId: plan.closet.id, words: `${plan.isNew ? `Land ${what} on a new ` : plan.count === 1 ? `Land ${what} on ` : `Land all ${what} on `}${plan.switchName}` };
+  });
+}
+
+export const cloudNewDevicesNow = createSlot<(revision: string) => void>("cloudNewDevicesNow");
 export const putInRevisionNow = createSlot<(revision: string, numbers: readonly string[]) => void>("putInRevisionNow");
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -35,6 +60,8 @@ export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevi
 
 /** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
+/** The Next card's "Pick a Typical for 10 doors": picks those Devices on their Sheet, so the Typical row is in the panel. */
+export const pickDevicesNow = createSlot<(sheetId: string, deviceIds: readonly string[]) => void>("pickDevicesNow");
 
 /** main.ts fills this: close Issue, open that Sheet. */
 export const showIssueSheet = createSlot<(sheetId: string, pick?: PickItem) => void>("showIssueSheet");
@@ -51,6 +78,8 @@ function escapeAttr(value: string): string {
 export type PrintPrompt = Partial<RecordFields> & {
   /** Clouds that say a revision already recorded, listed while Issue records a new one (bughunt 29). */
   readonly pastClouds?: readonly PastClouds[];
+  readonly newClouds?: NewClouds;
+  readonly landOffers?: readonly LandOffer[];
   /** The issued PDF's name before " Rev N.pdf": the open PLT's name (bughunt 31). */
   readonly fileStem?: string;
   readonly kind: "all" | "range";
@@ -121,9 +150,11 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
     links: modelProblems(document),
+    landOffers: landOffersOf(document),
     sets: setWarnings(document),
     ...recordDefaults(document),
     pastClouds: cloudsFromPastIssues(document),
+    newClouds: newCloudsOf(document),
     panels: panelJob(document).findings,
     typicalGaps: typicalGaps(document.typicals),
     lockOut: false,
@@ -201,7 +232,9 @@ function linksHtml(prompt: PrintPrompt): string {
     .map((item) => `<li><span>${findingHtml(item.text)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`)
     .join("");
   const tail = more > 0 ? `<li><span>and ${more} more in the Links pane.</span></li>` : "";
-  return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul></div>`;
+  // The fix for cables with no far end, here, so a first issue is not a trip to the Links pane (first-job walk, 2026-11-09).
+  const land = (prompt.landOffers ?? []).map((offer) => `<button type="button" class="p-btn" data-print-land-all="${escapeAttr(offer.closetId)}">${escapeAttr(offer.words)}</button>`).join(" ");
+  return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul>${land ? `<div class="print-fix">${land}</div>` : ""}</div>`;
 }
 
 /** Panel-side circuit findings, so a panel that cannot power its doors never goes out unseen. */
@@ -426,7 +459,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           </div>
           ${draftsHtml(prompt)}
           ${setHtml(prompt)}
-          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds, prompt.fileStem) : ""}
+          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds, prompt.fileStem, prompt.newClouds) : ""}
           ${lockOutHtml(prompt, disabled)}
           ${overflowHtml(prompt)}
           ${unprintableHtml(prompt)}
@@ -554,6 +587,16 @@ export function bindPrintDialog(input: {
     const fields = readFields(dialog);
     input.onChange(fields);
     setPastCloudsNow.peek()?.(dialog.querySelector<HTMLInputElement>("[data-print-rev-number]")?.value ?? "");
+  });
+  dialog.querySelectorAll<HTMLElement>("[data-print-land-all]").forEach((button) =>
+    button.addEventListener("click", () => {
+      input.onChange(readFields(dialog));
+      landAllNow.peek()?.(button.dataset.printLandAll ?? "");
+    }),
+  );
+  dialog.querySelector<HTMLElement>("[data-print-clouds-new]")?.addEventListener("click", () => {
+    input.onChange(readFields(dialog));
+    cloudNewDevicesNow.peek()?.(dialog.querySelector<HTMLInputElement>("[data-print-rev-number]")?.value ?? "");
   });
   dialog.querySelector<HTMLElement>("[data-print-clouds-off]")?.addEventListener("click", () => {
     input.onChange(readFields(dialog));
