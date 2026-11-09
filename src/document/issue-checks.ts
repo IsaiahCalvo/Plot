@@ -34,7 +34,7 @@ import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor } from "./panel-at-door.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
-import { backboneFeet, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
+import { backboneFeet, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
@@ -371,7 +371,8 @@ function runEndsAway(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarnin
     if (!scale) continue;
     for (const run of sheet.pathways ?? []) {
       if (run.kind !== "homeRun" || run.points.length < 2) continue;
-      const closet = closetsOf(host).find((item) => closetSpotOn(item, sheet.id) && namesCloset(run.toLabel, item));
+      const named = closetOfLabel(host as never, run.toLabel, sheet);
+      const closet = named && closetSpotOn(named, sheet.id) ? named : undefined;
       const tag = closet ? closetPointOn(host, closet, sheet) : null;
       if (!closet || !tag) continue;
       const end = run.points.at(-1)!;
