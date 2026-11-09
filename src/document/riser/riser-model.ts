@@ -232,7 +232,11 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const cableKey = cableSpecText(device.cable, host.cableTypes);
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey].join("|");
+    // PIMs and GWEs share a GW tag series but are not the same gateway: each gets its own group and
+    // heading (Avon, Nov 9 audit: "To Schlage GWE Gateways" listed two PIM400s).
+    const gear = deviceCoverage(host, device);
+    const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;

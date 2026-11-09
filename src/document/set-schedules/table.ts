@@ -294,6 +294,10 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
   if (door && build) return build.panel.device;
+  // A gateway (M1, M2) is no door of its own in the job's door list: find it among the panels' landings,
+  // so its cable lands on the panel its Panel field names, as Section H draws it (Avon, Nov 9 audit).
+  const landed = job.builds.find((item) => item.landings.some((landing) => landing.door.members.some((member) => member.id === device.id)));
+  if (landed) return landed.panel.device;
   const kept = door ? job.existing.find((item) => item.doors.some((one) => one.id === door.id)) : undefined;
   if (kept) return kept.panel.device;
   // A wireless lock lands on the panel its gateway lands on, never the nearest ACP (Hillsdale GGW, gap 9).

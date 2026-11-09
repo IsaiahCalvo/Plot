@@ -274,7 +274,14 @@ export const ALTRONIX_TROVE: Enclosure = {
 export const ALTRONIX_TROVE1_KIT: Enclosure = {
   maker: "Altronix", description: "Trove1 Enclosure Kit with Mercury Backplate and Power Supply", model: "T1MK1F4", h: 18, w: 14.5, d: 4.62, slots: 2, doorSlots: 0, inputWords: "120 VAC (not published)", check: true,
 };
+/** i-PRO's Trove1 kit for one board, as the Manchester HS calculator buys it ("Trove 1 w PSU"). */
 export const IPRO_TROVE1_KIT: Enclosure = { ...ALTRONIX_TROVE1_KIT, maker: "i-PRO", model: "MC-T1MK1F4SMC" };
+/**
+ * i-PRO's 4-door Trove1 kit for two boards (Nov 9 audit): EDC's South Amboy calculators buy MC-T1MK1F4SQMC,
+ * "4-Door Altronix/i-PRO Access and Power Integration Kit, Trove1M1MC with eFlow4NB, VR6, ACM4, PDS8, LINQ2",
+ * for two MP1502s (MS/HS) and for an LP1501 with an MR16IN (Elementary); the ES legend names it too.
+ */
+export const IPRO_TROVE1_KIT_4: Enclosure = { ...ALTRONIX_TROVE1_KIT, maker: "i-PRO", description: "Trove1 4-Door Access and Power Kit with Mercury Backplate", model: "MC-T1MK1F4SQMC" };
 /** The Trove1 kit's own supply: bought with the kit, so the Bill of Materials does not buy it again. */
 export const TROVE1_SUPPLY: Supply = {
   maker: "Altronix", description: "Power Supply, in the Trove1 Kit (eFlow4NB, VR6, ACM4)", model: "eFlow4NB", h: 7, w: 5, d: 2,

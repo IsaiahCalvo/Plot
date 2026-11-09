@@ -143,10 +143,14 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
     if (doors > MERCURY_ADDRESSES * controllers) out.push({ panel: tag, kind: "port", text: `Too many doors: ${tag} has ${doors} doors with its wireless locks, and its ${model} manages ${MERCURY_ADDRESSES}. Split them over two panels.` });
     // Every gateway multi-drops on the controller's one RS-485 reader port, 8 at most (build.ts).
     const bus = build.landings.filter((l) => l.pimBus !== undefined);
-    if (bus.length > MERCURY_GATEWAYS) {
-      const over = bus.filter((l) => l.pimBus! > MERCURY_GATEWAYS).map((l) => l.door.name);
+    // Each controller in the box takes its own chain of eight (build.ts mercuryBusBoards).
+    const overLandings = bus.filter((l) => l.pimBus! > MERCURY_GATEWAYS);
+    if (overLandings.length > 0) {
+      const board = overLandings[0]!.board;
+      const shared = bus.filter((l) => l.board === board).length;
+      const over = overLandings.map((l) => l.door.name);
       const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
-      out.push({ panel: tag, kind: "port", text: `Too many gateways: ${bus.length} gateways share ${bus[0]!.board?.product.portWord ?? "Reader"} 1 on ${tag}'s ${model}, and Mercury multi-drops ${MERCURY_GATEWAYS} on one RS-485 port. Move ${extra} to another panel.` });
+      out.push({ panel: tag, kind: "port", text: `Too many gateways: ${shared} gateways share ${board?.product.portWord ?? "Reader"} 1 on ${tag}'s ${model}, and Mercury multi-drops ${MERCURY_GATEWAYS} on one RS-485 port. Move ${extra} to another panel.` });
     }
   }
   return out;
