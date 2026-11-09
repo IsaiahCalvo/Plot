@@ -10,8 +10,11 @@ import { historyLabel } from "../src/document/history.ts";
 
 /** BUILD-PLAN slice 12: schedules automatic, one placement, print columns. */
 
+/** These tests look at one Section's own packing: the schedules of other Sections keep their own Sheets (by default a short one rides G's Sheet, guest-schedules.test.ts). */
+const alone = (document: PlotDocument): PlotDocument => (["camera", "access", "av", "intrusion"] as const).reduce((doc, kind) => applyAction({ document: doc, action: { type: "setScheduleAlone", kind, alone: true } }), document);
+
 function job(): PlotDocument {
-  return applyAction({ document: createProject({ name: "Slice 12" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+  return alone(applyAction({ document: createProject({ name: "Slice 12" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } }));
 }
 
 function drop(document: PlotDocument, blockId: string, xIn: number, yIn = 3): PlotDocument {

@@ -274,8 +274,8 @@ function kindsOf(on: ReadonlySet<SetScheduleKind>, letter: string): SetScheduleK
 }
 
 /**
- * The guests: a Section's only schedule, one short page, that would sit alone on its own Sheet
- * (a one-row Camera Schedule on N01) rides a Section G schedule Sheet with room instead, as
+ * The guests: when a Section's short schedules fit one Sheet between them
+ * (a one-row Camera Schedule on N01), they ride a Section G schedule Sheet with room instead, as
  * Galaxy fitout P1's "ACS Schedules" gathers the point, board and enclosure tables on one sheet.
  * By the G Sheet each rides. A guest that fits nowhere keeps its own Sheet: it never opens a new one in G.
  */
@@ -283,23 +283,28 @@ export function guestSchedules(host: ShareHost, on: ReadonlySet<SetScheduleKind>
   const guests = new Map<ShareKey, SetScheduleKind[]>();
   const home = host.sections.find((section) => section.letter === WALL_FIELD_SECTION);
   if (!home) return guests;
-  const lone = host.sections.flatMap((section) => {
+  // Each group is one Section's whole Sheet of schedules, kept together and in order.
+  const groups = host.sections.flatMap((section): SetScheduleKind[][] => {
     if (section.letter === WALL_FIELD_SECTION) return [];
     const kinds = kindsOf(on, section.letter);
-    if (kinds.length !== 1) return [];
-    // Its own Sheet with his notes or a lock stays where it is.
-    return packSection(host, section, kinds).sheets.filter((sheet) => sheet.closed === null).map((sheet) => sheet.kind as SetScheduleKind);
+    if (kinds.length === 0) return [];
+    const packed = packSection(host, section, kinds);
+    const only = packed.sheets[0];
+    // Its own Sheet with his notes or a lock stays where it is; so does a Section that needs a second schedule Sheet.
+    if (packed.sheets.length !== 1 || !only || only.closed !== null) return [];
+    const group = [only.kind as SetScheduleKind, ...(packed.shared.get(only.kind) ?? [])];
+    return group.length === kinds.length ? [group] : [];
   });
-  if (lone.length === 0) return guests;
+  if (groups.length === 0) return guests;
   const sheets = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true).sheets;
   const room = shareRoom();
   const table = host as unknown as SetScheduleHost;
-  for (const kind of SET_SCHEDULE_KINDS.filter((item) => lone.includes(item))) {
-    const height = blockHeightIn(setScheduleLayout(table, kind));
-    const sheet = sheets.find((item) => (item.closed === null || item.closed.includes(kind)) && item.bottom + SHARE_GAP_IN + height <= room);
+  for (const group of groups) {
+    const height = group.reduce((sum, kind) => sum + SHARE_GAP_IN + blockHeightIn(setScheduleLayout(table, kind)), 0);
+    const sheet = sheets.find((item) => (item.closed === null || group.every((kind) => item.closed!.includes(kind))) && item.bottom + height <= room);
     if (!sheet) continue;
-    guests.set(sheet.kind, [...(guests.get(sheet.kind) ?? []), kind]);
-    sheet.bottom += SHARE_GAP_IN + height;
+    guests.set(sheet.kind, [...(guests.get(sheet.kind) ?? []), ...group]);
+    sheet.bottom += height;
   }
   return guests;
 }

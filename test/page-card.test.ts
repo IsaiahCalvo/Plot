@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { PlotDocument } from "../src/document/model.ts";
+import { applyAction, type PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 // One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
@@ -18,7 +18,12 @@ import { typicalSheetOf } from "../src/document/detail-sheets.ts";
 /** Slice 2 of docs/ui/ux-architecture/BUILD-PLAN.md: the "Made by Plot" card and one double-click rule. */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
+// A short schedule of another Section would ride G01 with the short G schedules: these tests look at each on its own Sheet (I01, K01, N01).
+const sample = (): PlotDocument =>
+  (school ??= (["access", "av", "camera"] as const).reduce(
+    (document, kind) => applyAction({ document, action: { type: "setScheduleAlone", kind, alone: true } }),
+    onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))),
+  ));
 
 // The Sample School takes seconds to build on a busy machine: build it once,
 // up front, on the sample budget bughunt-11 uses, so no single test pays for it.
