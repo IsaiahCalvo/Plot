@@ -21,7 +21,7 @@ export type UnderlayDisplay = {
   /**
    * 0 to 0.9, Faded only: the plan's own line tone, as lightness (0 is black).
    * Before the fade, the plan's levels stretch so this tone lands on black and
-   * white stays white. A plan drawn in grey, a scan or a pre-screened PDF then
+   * white stays white. A plan drawn in gray, a scan or a pre-screened PDF then
    * fades to the same Underlay Gray a black line drawing does, instead of to
    * near white. Measured once when the plan is placed (`measureLineTone`); the
    * Contrast slider overrides it. Absent on older jobs: 0, the plain fade.
@@ -173,7 +173,7 @@ export function lineToneOfPixels(
  * a new Underlay starts with. Each ink pixel counts by its darkness squared,
  * so thin dark lines outweigh wide pale room fills, and the tone is where
  * `LINE_TONE_SHARE` of that weight is darker. A black line drawing gives 0
- * (no stretch); a plan in mid grey gives about 0.5.
+ * (no stretch); a plan in mid gray gives about 0.5.
  */
 const LINE_TONE_SHARE = 0.5;
 
