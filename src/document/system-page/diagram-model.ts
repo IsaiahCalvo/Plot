@@ -7,6 +7,7 @@ import type { Equipment } from "../links/types.ts";
 import { deviceSymbol, parseSymbolKey, symbolStyleOf, SYMBOL_WORDS, type BlockSymbolStyles, type PlanSymbolId, type SymbolKey, type SymbolStyle } from "../plan-symbols.ts";
 import { deviceCoverage, isWirelessLock } from "../range-resolve.ts";
 import { specItems } from "../riser/riser-words.ts";
+import type { Typical } from "../typicals.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 
 /**
@@ -39,6 +40,23 @@ export type DiagramNode = {
   /** How it joins what it hangs from: the bar for a top node, its parent for a child. */
   readonly link: LinkKind;
   readonly children: readonly DiagramNode[];
+  /** False for another trade's gear drawn only for a tie (the phone system, the fire alarm panel): it has no run to the bar. */
+  readonly bar?: false;
+};
+
+/**
+ * One system wired to another, as SEC-D01 draws its Elevator Destination
+ * Dispatch Integration: a line between the two with an arrow the way the
+ * signal goes, a bold title and a sentence. Read from what the job's Typicals
+ * say a cable lands on ("From LENS Relay", "To Video Intercom"), never guessed.
+ */
+export type DiagramTie = {
+  readonly key: string;
+  /** Node keys: the signal runs from `from` to `to`. */
+  readonly from: string;
+  readonly to: string;
+  readonly title: string;
+  readonly words: string;
 };
 
 export type DiagramModel = {
@@ -54,6 +72,8 @@ export type DiagramModel = {
   readonly below: readonly DiagramNode[];
   /** Systems that never touch the network, drawn past the bar's end as SEC-D01 draws its Area of Refuge system. */
   readonly apart: readonly DiagramNode[];
+  /** Ties between two of the nodes above; the nodes of a tie sit side by side in one row. */
+  readonly ties: readonly DiagramTie[];
 };
 
 type Names = readonly [one: string, many: string];
@@ -122,6 +142,7 @@ type Fact = {
   readonly words: string;
   /** Its Typical's own words. */
   readonly said: string;
+  readonly typical: Typical | undefined;
 };
 
 function systemOf(host: DiagramHost, device: Device, id: PlanSymbolId): RiserSystem | null {
@@ -158,6 +179,7 @@ function factOf(host: DiagramHost, device: Device): Fact | null {
     gateway,
     existing: isExisting(device),
     said: `${typical?.title ?? ""} ${typical?.subtitle ?? ""}`,
+    typical: typical ?? undefined,
     words: `${block.name} ${category?.name ?? ""} ${deviceField(device, "model")} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`,
   };
 }
@@ -239,6 +261,82 @@ function titleOf(systems: ReadonlySet<RiserSystem>): string {
   return "Security Systems Diagram";
 }
 
+/** What a tie lands on at its far end. */
+type TieEnd = "intercom" | "paging" | "lens" | "phone" | "line" | "fire";
+type TieRule = {
+  /** Read against a Typical cable's home words. */
+  readonly test: RegExp;
+  readonly end: TieEnd;
+  /** "in": the far end signals this Device's system; "out": this system signals the far end. */
+  readonly flow: "in" | "out";
+  readonly title: string;
+  readonly words: string;
+};
+
+/**
+ * The home words Plot's Typicals use for a cable that lands on another system
+ * (typical-gen/presets: door-verkada-intercom, av-nyquist-head, av-legacy,
+ * lens-head, lens-2), and what each wire does, from those Typicals' own
+ * operation text.
+ */
+const TIE_RULES: readonly TieRule[] = [
+  { test: /\bto video intercom\b/i, end: "intercom", flow: "in", title: "Door Release", words: "The intercom's relay releases the door lock" },
+  { test: /\bfrom lens relay\b/i, end: "lens", flow: "in", title: "Lockdown Page", words: "On a lockdown the LENS relay starts the lockdown page" },
+  { test: /\bto paging head end\b/i, end: "paging", flow: "out", title: "Lockdown Page", words: "On a lockdown the LENS relay starts the lockdown page" },
+  { test: /\bfrom (tele)?phone system\b/i, end: "phone", flow: "in", title: "Telephone Paging", words: "The phone system pages through the head end" },
+  { test: /\bfrom pots line\b/i, end: "line", flow: "out", title: "Backup Police Call", words: "On a lockdown the dialer calls police on its own phone line" },
+];
+/** A door Typical whose fire alarm words say the alarm acts on the lock: the access control takes a fire alarm relay. */
+const FIRE_RELEASE = /\bfire alarm (cuts|drops|releases|removes)\b/i;
+const FIRE_TIE = { end: "fire", flow: "in", title: "Fire Alarm Release", words: "The fire alarm relay cuts lock power for free exit" } as const;
+
+const OUTSIDE_NAMES: Record<TieEnd, string> = {
+  intercom: "Video Intercom",
+  paging: "Paging Head End",
+  lens: "LENS Lockdown System",
+  phone: "Telephone System",
+  line: "Telephone Line",
+  fire: "Fire Alarm Panel",
+};
+/** Always another trade's: the job never draws these as its own Devices. */
+const ALWAYS_OTHERS = new Set<TieEnd>(["phone", "line", "fire"]);
+
+/** A row's nodes with each tie's two ends side by side: a tied run reads as a path, where the first of them stood. */
+function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[]): DiagramNode[] {
+  const byKey = new Map(nodes.map((node) => [node.key, node] as const));
+  const next = new Map<string, string[]>();
+  for (const tie of ties) {
+    if (!byKey.has(tie.from) || !byKey.has(tie.to) || tie.from === tie.to) continue;
+    next.set(tie.from, [...(next.get(tie.from) ?? []), tie.to]);
+    next.set(tie.to, [...(next.get(tie.to) ?? []), tie.from]);
+  }
+  const placed = new Set<string>();
+  const out: DiagramNode[] = [];
+  const walk = (key: string): void => {
+    if (placed.has(key)) return;
+    placed.add(key);
+    out.push(byKey.get(key)!);
+    for (const other of next.get(key) ?? []) walk(other);
+  };
+  const runOf = (key: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(key)) return seen;
+    seen.add(key);
+    for (const other of next.get(key) ?? []) runOf(other, seen);
+    return seen;
+  };
+  // Runs that end on another trade's gear go last, that gear outermost, so the bar can stop short of it.
+  const outside = (key: string): boolean => byKey.get(key)!.bar === false;
+  const order = [...nodes].sort((a, b) => Number([...runOf(a.key)].some(outside)) - Number([...runOf(b.key)].some(outside)));
+  for (const node of order) {
+    if (placed.has(node.key)) continue;
+    const run = [...runOf(node.key)];
+    // Start a run at one of its ends (a node with one tie), our own gear before another trade's.
+    const ends = run.filter((key) => (next.get(key)?.length ?? 0) === 1).sort((a, b) => Number(outside(a)) - Number(outside(b)));
+    walk(ends[0] ?? node.key);
+  }
+  return out;
+}
+
 export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const groups = new Map<string, Group>();
   const systems = new Set<RiserSystem>();
@@ -288,7 +386,8 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
         continue;
       }
     }
-    const heads = peers.filter((one) => one.facts[0]!.isHead && !isAbove(one)).sort((a, b) => headRank(a) - headRank(b));
+    // A head end over the bar takes what hangs off it only when the system has no other (a paging head end with no amplifier Device).
+    const heads = peers.filter((one) => one.facts[0]!.isHead).sort((a, b) => Number(isAbove(a)) - Number(isAbove(b)) || headRank(a) - headRank(b));
     const parent = heads[0];
     if (parent) hang(parent, group, link.wireless ? "wireless" : "cable");
     else roots.push(group);
@@ -311,8 +410,79 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
       children: (childrenOf.get(group) ?? []).filter((child) => !seen.has(child.group)).map((child) => node(child.group, child.link, new Set([...seen, group]))),
     };
   };
-  const top = roots.map((group) => ({ group, on: links.get(group)!.onBar }));
-  const made = (pick: (item: { group: Group; on: boolean }) => boolean): DiagramNode[] => top.filter(pick).map((item) => node(item.group, "network", new Set()));
+  // Ties: what a Typical's cable lands on in another system.
+  const parentOf = new Map<Group, Group>();
+  for (const [parent, children] of childrenOf) for (const child of children) parentOf.set(child.group, parent);
+  const rootOf = (group: Group): Group => {
+    let at = group;
+    for (let hop = 0; hop < 8 && parentOf.has(at); hop += 1) at = parentOf.get(at)!;
+    return at;
+  };
+  const groupOf = new Map<Fact, Group>(all.flatMap((group) => group.facts.map((fact) => [fact, group] as const)));
+  const rootsOf = (pick: (first: Fact) => boolean, rank: (first: Fact) => number): Group | undefined =>
+    roots.filter((group) => pick(group.facts[0]!)).sort((a, b) => rank(a.facts[0]!) - rank(b.facts[0]!) || Number(a.facts[0]!.existing) - Number(b.facts[0]!.existing))[0];
+  const ownEnd = (end: TieEnd): Group | undefined => {
+    if (end === "intercom") return rootsOf((first) => first.id === "intercom", () => 0);
+    if (end === "paging") return rootsOf((first) => first.system === "paging" && first.isHead, (first) => (first.head === "pa" ? 0 : 1));
+    if (end === "lens") return rootsOf((first) => first.system === "lens" && first.isHead, () => 0);
+    return undefined;
+  };
+  const outsiders = new Map<string, DiagramNode>();
+  const outsideEnd = (end: TieEnd, byOthers: boolean): DiagramNode => {
+    const name = `${OUTSIDE_NAMES[end]}${byOthers || ALWAYS_OTHERS.has(end) ? " (By Others)" : ""}`;
+    const key = `outside|${end}`;
+    const hit = outsiders.get(key);
+    if (hit) return hit;
+    const made: DiagramNode = { key, name, lines: [], figure: "equipment", style: symbolStyleOf(host), deviceIds: [], link: "cable", children: [], bar: false };
+    outsiders.set(key, made);
+    return made;
+  };
+  const ties = new Map<string, DiagramTie>();
+  const tie = (fact: Fact, rule: Pick<TieRule, "end" | "flow" | "title" | "words">, said: string): void => {
+    const here = rootOf(groupOf.get(fact)!);
+    const own = ownEnd(rule.end);
+    // A cable that lands on its own system's head end is that system's wiring, not a tie.
+    if (own === here) return;
+    if (!own && rule.end === "intercom") return;
+    const there = own?.key ?? outsideEnd(rule.end, /by others/i.test(said)).key;
+    const [from, to] = rule.flow === "in" ? [there, here.key] : [here.key, there];
+    const pair = [from, to].sort().join(">");
+    if ([...ties.values()].some((one) => [one.from, one.to].sort().join(">") === pair && one.title === rule.title)) return;
+    ties.set(`tie|${pair}|${rule.title}`, { key: `tie|${pair}|${rule.title}`, from, to, title: rule.title, words: rule.words });
+  };
+  for (const fact of facts) {
+    for (const cable of fact.typical?.wiring?.cables ?? []) {
+      const rule = cable.home ? TIE_RULES.find((one) => one.test.test(cable.home!)) : undefined;
+      if (rule) tie(fact, rule, cable.home!);
+    }
+    if (fact.system === "access" && FIRE_RELEASE.test(fact.typical?.operation.fireAlarm ?? "")) tie(fact, FIRE_TIE, "");
+  }
+  const tied = [...ties.values()];
+
+  // Rows. The two ends of a tie share a row: under the bar when either has gear hanging off it or stands apart, else over it.
+  type Row = "above" | "below" | "apart";
+  const rowOf = new Map<string, Row>(roots.map((group) => [group.key, !links.get(group)!.onBar ? "apart" : isAbove(group) && !childrenOf.get(group)?.length ? "above" : "below"] as const));
+  const fixed = (key: string): boolean => {
+    const group = roots.find((one) => one.key === key);
+    return !!group && (rowOf.get(key) === "apart" || (childrenOf.get(group)?.length ?? 0) > 0);
+  };
+  const runs: string[][] = [];
+  for (const one of tied) {
+    const hits = runs.filter((run) => run.includes(one.from) || run.includes(one.to));
+    const joined = [...new Set([...hits.flat(), one.from, one.to])];
+    for (const hit of hits) runs.splice(runs.indexOf(hit), 1);
+    runs.push(joined);
+  }
+  for (const run of runs) {
+    const own = run.filter((key) => rowOf.has(key));
+    const down = own.some(fixed);
+    const row: Row = down ? "below" : own.some((key) => rowOf.get(key) === "above") || own.length === 0 ? "above" : "below";
+    for (const key of own) if (rowOf.get(key) !== "apart") rowOf.set(key, row);
+    const allApart = own.length > 0 && own.every((key) => rowOf.get(key) === "apart");
+    for (const key of run) if (!rowOf.has(key)) rowOf.set(key, allApart ? "apart" : row);
+  }
+  const made = (row: Row): DiagramNode[] =>
+    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied);
   // The owner's switches carry the network unless the job brings its own.
   const switches = (host.equipment ?? []).filter((item) => item.kind === "switch");
   const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);
@@ -323,9 +493,10 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     lanLabel: `Local Area Network (LAN)${byOthers ? " (By Others)" : ""}`,
     byOthers,
     cloud: [...clouds],
-    above: made((item) => item.on && isAbove(item.group)),
-    below: made((item) => item.on && !isAbove(item.group)),
-    apart: made((item) => !item.on),
+    above: made("above"),
+    below: made("below"),
+    apart: made("apart"),
+    ties: tied,
   };
 }
 

@@ -62,6 +62,7 @@ export function refChoices(host: NoteRefHost): RefChoice[] {
   out.push(choice(host, { token: "{sheet:legend}", label: "Legend", group: "Front", names: ["legend"] }));
   if (frontSheetOf(host.sections, "drawingList")) out.push(choice(host, { token: "{sheet:list}", label: "Drawing List", group: "Front", names: ["drawing list"] }));
   out.push(choice(host, { token: "{sheet:riser}", label: "Riser", group: "Riser", names: ["riser"] }));
+  out.push(choice(host, { token: "{sheet:diagram}", label: "System Diagram", group: "Pages", names: ["system diagram", "systems diagram"] }));
   for (const typical of host.typicals ?? []) {
     const code = typicalCode(typical);
     if (!code) continue;
