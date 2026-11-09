@@ -168,8 +168,8 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const section = (host.sections as readonly SectionLike[]).find((item) => item.letter === RISER_SECTION);
   const numbers = (section?.sheets.filter(isRiserSheet) ?? []).map((one) => drawingNumber(one.id));
   const box = viewportBoxInches(sheet);
-  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h), offsets: riserLabelOffsets(host) };
   const page = pages[pageIndex];
+  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.kind === "building" ? page.zoom : 1), offsets: riserLabelOffsets(host) };
   const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   cache.set(sheet, { key, items });
   return items;

@@ -1,5 +1,6 @@
 import { deviceField, findBlock, type Device } from "../device.ts";
 import { CAMERAS } from "../typical-gen/camera-catalog.ts";
+import { modelOfStorageSku } from "../typical-gen/camera-lens.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import type { Closet, WallFieldHost } from "./closets.ts";
 
@@ -19,10 +20,11 @@ const INJECTOR_PART = /^ACC-POE-/i;
 /** The catalog camera a Device is: the Model he typed when Plot knows it, else its Typical's camera. */
 function cameraModel(host: WallFieldHost, device: Device): string {
   const typed = deviceField(device, "model").trim().toUpperCase().replace(/^VERKADA\s+/, "");
-  if (typed && CAMERAS[typed]) return typed;
+  if (typed && CAMERAS[modelOfStorageSku(typed)]) return modelOfStorageSku(typed);
   const typical = deviceTypical(host as never, device);
   const product = typical ? typicalCamera(typical)?.product ?? "" : "";
-  return product.replace(/^Verkada\s+/i, "").trim();
+  // A row that carries the order SKU (CH63-2TBE-HW) is still a CH63-E.
+  return modelOfStorageSku(product.replace(/^Verkada\s+/i, "").trim());
 }
 
 /** True when the camera needs 802.3bt power (its catalog power names it). */

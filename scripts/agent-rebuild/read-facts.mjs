@@ -108,7 +108,8 @@ function readCameras(pages) {
 
 function readCables(pages) {
   const heads = ["Cable Tag", "Cable", "Cable Type", "From", "Location", "To", "Terminations", "Pathway", "Length", "Typical", "Sheet"];
-  return pages.flatMap((page) => readTable(page.lines, heads, { key: /^[A-Z0-9]+(-[A-Z])?-\d{2}-\d{2}$/ }));
+  // A cable with no label rule carries its Device's own name (a landed panel's network drop, "ACP-1-01").
+  return pages.flatMap((page) => readTable(page.lines, heads, { key: /^[A-Z0-9]+(-[A-Z])?-\d{1,2}-\d{2}$/ }));
 }
 
 function readDoors(pages) {

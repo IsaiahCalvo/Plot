@@ -1311,8 +1311,37 @@ export function bindDesk(input: {
     const grew = now.height > held.fit.height + 1 || (Math.abs(now.height - held.fit.height) < 1 && Math.abs(now.left - held.fit.left) >= 1);
     const taller = onlyBottomEdge(held.rect, now) && now.height > held.rect.height + 1 && grew;
     if (!left && !taller) return false;
+    // A table closes in one frame, so the fit would snap the paper from 820 to 1084 px. It is
+    // fitted at once and eased from where it stood (FLIP). A left panel slides, and each of its
+    // steps is its own small fit, so that case needs no ease.
+    const from = taller ? { left: held.paperLeft, top: held.paperTop, width: paperSlot.getBoundingClientRect().width } : null;
     fitSheet();
+    if (from) easePaperFrom(from);
     return true;
+  };
+
+  let easeFrame = 0;
+  const easePaperFrom = (from: { left: number; top: number; width: number }): void => {
+    if (!paperSlot || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const slot = paperSlot;
+    const to = slot.getBoundingClientRect();
+    if (to.width < 1 || (Math.abs(to.left - from.left) < 1 && Math.abs(to.top - from.top) < 1 && Math.abs(to.width - from.width) < 1)) return;
+    cancelAnimationFrame(easeFrame);
+    slot.style.transition = "none";
+    slot.style.transformOrigin = "0 0";
+    slot.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+    easeFrame = requestAnimationFrame(() => {
+      slot.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+      slot.style.transform = "";
+      const done = (): void => {
+        slot.style.transition = "";
+        slot.style.transformOrigin = "";
+        slot.removeEventListener("transitionend", done);
+      };
+      slot.addEventListener("transitionend", done);
+      // A transition that never runs (a hidden tab) still lets go.
+      window.setTimeout(done, 260);
+    });
   };
 
   /** The desk size the paper and its margin were last laid out for. */

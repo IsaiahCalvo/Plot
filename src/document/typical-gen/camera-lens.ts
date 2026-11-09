@@ -102,7 +102,21 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
 /** The lens for a typical part's `productId` ("Axis P3265-LV"), or null when Plot has none. */
 export function lensForProduct(productId: string | null | undefined): CameraLens | null {
   if (!productId) return null;
-  return CAMERA_LENSES[productId.trim()] ?? null;
+  return CAMERA_LENSES[productId.trim()] ?? CAMERA_LENSES[modelOfStorageSku(productId)] ?? null;
+}
+
+/**
+ * The camera model inside a Verkada order SKU: "Verkada CD63-512E-HW" is a CD63-E with 512 GB on board,
+ * "CB62-2TBTE-HW" a CB62-TE, "CM42-256-HW" a CM42 (Verkada's price list: model, storage, E for outdoor,
+ * then -HW). A Typical row that carries the full SKU, so the BOM buys the right storage, is still that
+ * camera: Camden's and Englewood's Camera Schedules read "No lens figures" (Nov 9 audit). Anything else
+ * comes back as given.
+ */
+export function modelOfStorageSku(productId: string): string {
+  const text = productId.trim();
+  const hit = /^(.*?\b[A-Z]{2}\d{2})-(?:\d{2,4}|\dTB)([A-Z]{0,2})(?:-HW)?$/i.exec(text);
+  if (!hit) return text.replace(/-HW$/i, "");
+  return hit[2] ? `${hit[1]}-${hit[2].toUpperCase()}` : hit[1]!;
 }
 
 /** Widest and narrowest angle. A fixed lens gives the same number twice. */
