@@ -25,11 +25,30 @@ const TRIMS: Readonly<Record<string, Trim>> = {
   // Schlage AD-400 data sheet 104446 p.2 (stencil schlage/AD-400): outside trim 3.44 x 9.46, inside 3.44 x 14.38,
   // lever hub at the escutcheon's centre line; 2-3/4" standard backset (same sheet, Cylindrical).
   "schlage/AD-400": { hub: { front: [4.94, 6.96], back: [1.72, 8.94] }, lever: { front: -1, back: 1 }, backsetIn: 2.75 },
+  // Schlage LE data sheet 111389 p.2 (stencil schlage/LE, Addison trim): outside 2.125 x 9.53, inside 3.000 x 10.747,
+  // lever hub on each escutcheon's centre line, at the lever's middle; mortise lock, 2-3/4" backset (same sheet).
+  "schlage/LE": { hub: { front: [1.06, 7.23], back: [4.61, 8.41] }, lever: { front: 1, back: -1 }, backsetIn: 2.75 },
 };
+
+/**
+ * The stencil a lock's trim is drawn from: its own, else the one its product names. A job's
+ * own wireless lock Typical made before the stencils (Manchester HS's C1, "Schlage LEB") has
+ * none, and its elevation drew only key circles on a blank door (Nov 9 audit C6, Hillsdale gap 20).
+ */
+export function trimModelOf(part: PartSpec | undefined): string | null {
+  if (!part) return null;
+  if (part.stencil && part.stencil.model in TRIMS) return part.stencil.model;
+  if (part.stencil || (part.kind !== "lock" && part.slot !== "latchEdge")) return null;
+  const words = `${part.productId ?? ""} ${part.keyText ?? ""}`;
+  if (!/schlage/i.test(words)) return null;
+  if (/\bAD-?400\b/i.test(words)) return "schlage/AD-400";
+  if (/\bLE[BM]?\b/.test(words)) return "schlage/LE";
+  return null;
+}
 
 /** True when the lock draws its own trim, so the door leaves off Schneider's plain lever. */
 export function hasTrimArt(part: PartSpec | undefined): boolean {
-  return !!part?.stencil && part.stencil.model in TRIMS;
+  return trimModelOf(part) !== null;
 }
 
 /** Mirror a view's paths left to right inside its width. */
@@ -43,10 +62,11 @@ function mirrored(segs: PathSeg[], width: number): PathSeg[] {
 
 /** The lock's trim on one face of the door, or nothing when it has no trim art. */
 export function lockTrimArt(v: DoorView, part: PartSpec, lockIn: number): Prim[] {
-  if (!hasTrimArt(part)) return [];
-  const trim = TRIMS[part.stencil!.model]!;
+  const model = trimModelOf(part);
+  if (!model) return [];
+  const trim = TRIMS[model]!;
   const face = v.face === "entry" ? "front" : "back";
-  const view = productModel(part.stencil!.model).views[face];
+  const view = productModel(model).views[face];
   if (!view) return [];
   const { latch, latchSign } = edges(v, leafOf(v, part));
   // The lever points away from the latch edge, toward the hinge.
@@ -62,6 +82,7 @@ export function lockTrimArt(v: DoorView, part: PartSpec, lockIn: number): Prim[]
 
 /** Paper inches from the lever hub up to the top of the trim on this face. */
 export function trimAboveIn(part: PartSpec, v: DoorView): number {
-  if (!hasTrimArt(part)) return 0;
-  return TRIMS[part.stencil!.model]!.hub[v.face === "entry" ? "front" : "back"][1] * v.scale;
+  const model = trimModelOf(part);
+  if (!model) return 0;
+  return TRIMS[model]!.hub[v.face === "entry" ? "front" : "back"][1] * v.scale;
 }

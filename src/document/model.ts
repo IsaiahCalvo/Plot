@@ -1936,7 +1936,7 @@ function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction):
   const kept = keptInStep(before, numberedInStep(before, synced), action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
-  const paged = issuesFollowPages(before, kept);
+  const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
   // Ends glued to a box the anchors just carried follow it (Visio: a glued connector stays on its shape).
   return conesWithFirstCamera(before, reglueLines(paged, followAnchors(before, paged), true));
 }
@@ -2040,6 +2040,25 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
     return { ...issue, sheetIds: issue.sheetIds.filter((id) => ids.has(id) || !gone.has(id)).map((id) => ids.get(id) ?? id) };
   });
   return changed ? { ...after, issues } : after;
+}
+
+/**
+ * A riser page Plot adds to a set that already has a recorded revision goes out in the newest one
+ * (Nov 9 audit X2): a one-closet job's new C01 printed with no X on the Drawing List and no row in its
+ * title block, in 5 of 6 sets. The riser draws the closets and runs the other pages already issued,
+ * so it belongs with them. A page he took out of a revision himself is no new page, so it stays out.
+ */
+export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument["sections"]; readonly issues?: readonly SetIssue[] }>(beforeSections: PlotDocument["sections"], after: D): D {
+  const issues = after.issues;
+  if (!issues?.length || after.sections === beforeSections) return after;
+  const was = new Set(beforeSections.flatMap((section) => section.sheets.flatMap((sheet) => (sheet.generated ? [sheet.generated.key] : []))));
+  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated?.recipe === "riser" && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+  if (fresh.length === 0) return after;
+  const order = after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
+  const newest = issues[issues.length - 1]!;
+  const wanted = new Set([...newest.sheetIds, ...fresh.map((sheet) => sheet.id)]);
+  const sheetIds = [...order.filter((id) => wanted.has(id)), ...newest.sheetIds.filter((id) => !order.includes(id))];
+  return { ...after, issues: [...issues.slice(0, -1), { ...newest, sheetIds }] };
 }
 
 /**
@@ -4009,7 +4028,10 @@ export function parsePlot(text: string): PlotDocument {
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });
   // And its riser pages: a page whose place shifted under it (the campus page gone) shows its own building again (S36).
+  const unrisen = parsed.sections;
   Object.assign(parsed, { sections: withRiserSheets(parsed) });
+  // A riser page today's rules add to a job already issued goes out in its newest revision (Nov 9 audit X2).
+  if (parsed.issues?.length) Object.assign(parsed, { issues: newRiserPagesInIssue(unrisen, parsed).issues });
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =

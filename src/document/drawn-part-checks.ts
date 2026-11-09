@@ -9,7 +9,7 @@ import { keyNumbers } from "./typical-gen/parts.ts";
  * M420P and SCAN II while its drawing still drew the Securitron M62 and
  * Bosch DS160, with their terminals (gap 5b). The key list follows the row,
  * so only the drawing is wrong; Issue says so, and "Use a library part"
- * (plot typical terminal --edit replacePart) swaps the drawn part.
+ * (plot typical swap-part) swaps the drawn part.
  */
 
 export type DrawnPartClash = {
@@ -68,5 +68,5 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
 }
 
 export function drawnPartText(clash: DrawnPartClash): string {
-  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical terminal --edit replacePart), or fix the row.`;
+  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part ${clash.typical} ${clash.key} --part <library part>), or fix the row.`;
 }

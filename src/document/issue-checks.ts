@@ -1,7 +1,7 @@
 import { isExistingCable } from "./cable-types.ts";
 import { tagChangeText, tagsChangedSinceIssue, type TagChange } from "./cable-tag-changes.ts";
 import { missingAttachments } from "./print-attachments.ts";
-import type { FrontMatter } from "./front-matter.ts";
+import type { FrontMatter, SetIssue } from "./front-matter.ts";
 import type { Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { isLocked } from "./recipes/page-state.ts";
@@ -104,6 +104,8 @@ export type SetWarning =
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
   | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange }
+  /** Sheets in the set that no recorded revision lists: the Drawing List prints no X for them (Kent gap 12, Nov 9 audit X2). */
+  | { readonly kind: "noRevision"; readonly revision: string; readonly numbers: readonly string[] }
   /** A door that lands on another panel port or lock output than the last issue sent it to (bughunt 38). */
   | { readonly kind: "portMoved"; readonly deviceId: string; readonly move: PortMove }
   /** Layers isolated on a plan (LAYISO): only the kept ones print. A reminder to Unisolate, not a stop. */
@@ -247,6 +249,11 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
+  const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
+  if (issues.length > 0) {
+    const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+    if (off.length > 0) out.push({ kind: "noRevision", revision: issues[issues.length - 1]!.number, numbers: off.map((sheet) => drawingNumber(sheet.id)) });
+  }
   for (const away of closetTagsAway(host as never, sheets)) out.push({ kind: "closetTagAway", sheetId: away.sheetId, away });
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   if (host.cableTypes) {
@@ -550,6 +557,8 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;
     case "outOfDate":
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
+    case "noRevision":
+      return `${listed(warning.numbers)} ${warning.numbers.length === 1 ? "is" : "are"} on no recorded revision, so the Drawing List prints no X for ${warning.numbers.length === 1 ? "it" : "them"}. Put ${warning.numbers.length === 1 ? "it" : "them"} in: plot front revision <job> --edit ${warning.revision} --put-in ${warning.numbers.join(",")}, or record a new revision.`;
     case "tagChanged":
       return warning.change.off ? `${tagChangeText(warning.change)}.` : `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
     case "halfRemoved":

@@ -104,7 +104,7 @@ describe("the set's schedules, read off the demo job", () => {
     const bytes = serializeSetSchedulesBook(demo());
     const sheetjs = await import("xlsx");
     const book = sheetjs.read(bytes, { type: "array" });
-    expect(book.SheetNames).toEqual(["Access Control Point Schedule", "Camera Schedule", "Cable Schedule", "AV and Paging Schedule", "Device Count and BOM", "LENS Device Schedule", "Paging Zone Schedule", "Amplifier Schedule", "Station Schedule", "Clock Schedule", "Intrusion Zone Schedule"]);
+    expect(book.SheetNames).toEqual(["Access Control Point Schedule", "Camera Schedule", "Storage and Bandwidth", "Cable Schedule", "AV and Paging Schedule", "Device Count and BOM", "LENS Device Schedule", "Paging Zone Schedule", "Amplifier Schedule", "Station Schedule", "Clock Schedule", "Intrusion Zone Schedule"]);
     const camera = sheetjs.utils.sheet_to_json<string[]>(book.Sheets["Camera Schedule"]!, { header: 1 });
     expect(camera[1]?.[0]).toBe("C-1-01");
   });

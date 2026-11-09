@@ -27,6 +27,11 @@ export const CAMERA_COLUMNS: readonly ColumnSpec[] = [
   typed("surface", "Surface", 80),
   typed("ceilingType", "Ceiling type", 100),
   typed("wallType", "Wall type", 88),
+  // What the Storage and Bandwidth table works from (set-schedules/storage.ts); blank takes its defaults.
+  typed("recordKbps", "Data rate (Kbps)", 104),
+  typed("fps", "FPS", 56),
+  typed("motion", "Motion %", 76),
+  typed("recordDays", "Days", 56),
   // Read off the camera's Typical and view cone, and its patch fields: the
   // printed Camera Schedule's lens columns, so the two never disagree.
   shown("lens", "Lens (H)", 96, VIEW_WHY),
