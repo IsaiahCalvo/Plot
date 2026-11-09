@@ -99,6 +99,11 @@ describe("Locks and gateways on two Sheets cut from one floor plan (South Amboy 
     expect(near).toBeLessThan(far / 10);
     expect(near).toBeLessThan(30);
     expect(issueWarnings(doc).join(" ")).not.toContain("Lock CR-1-01");
+    // The cuts overlap, so the MDF tagged on B01 shows on B02 too: B02's cables still measure to it.
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "15,10");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "12,12");
+    expect(issueWarnings(docOf(JOB)).filter((line) => /print no length/.test(line))).toEqual([]);
     // With the near gateway gone the lock is out of reach again, and Issue says so.
     await ok("device", "delete", JOB, "GWE-1-02");
     expect(issueWarnings(docOf(JOB)).join(" ")).toContain("Lock CR-1-01");
