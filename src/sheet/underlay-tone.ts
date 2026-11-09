@@ -108,3 +108,24 @@ export function syncToneFilter(display: UnderlayDisplay): void {
 export function toneFilterStagesHtml(levels: number): string {
   return `<feColorMatrix data-tone-levels type="matrix" values="${underlayLevelsMatrix(levels)}" /><feColorMatrix type="matrix" values="${UNDERLAY_FADED_MATRIX}" />`;
 }
+
+let levelsFrame = 0;
+let levelsWanted = 0;
+
+/**
+ * The Contrast slider's live look, before it writes: the plan's canvases
+ * repaint from their own rasters and the tone filter follows, once a frame, so
+ * the desk shows each step as it will print. The commit then finds them done.
+ */
+export function previewUnderlayLevels(levels: number): void {
+  levelsWanted = levels;
+  if (levelsFrame || typeof document === "undefined") return;
+  levelsFrame = requestAnimationFrame(() => {
+    levelsFrame = 0;
+    const host = document.querySelector<HTMLElement>("[data-underlay-host]");
+    host?.querySelectorAll<HTMLCanvasElement>("canvas.underlay-graphic").forEach((canvas) => {
+      if (canvas.dataset.tone !== "color") paintTone(canvas, "faded", levelsWanted);
+    });
+    syncToneFilter({ tone: "faded", opacity: 1, levels: levelsWanted });
+  });
+}

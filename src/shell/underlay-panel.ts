@@ -7,8 +7,7 @@ import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
-import { previewUnderlayLevels } from "../sheet/desk-underlay.ts";
-import { lineToneOfUnderlay } from "../sheet/underlay-measure.ts";
+import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
 import { findSheet } from "../document/sheet.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
@@ -23,7 +22,7 @@ import { traceSectionHtml } from "./trace-panel.ts";
  * a Text box or Callout. Display is two words, Faded and Color, on Rayon's
  * segmented toggle; Opacity is a slider with its percent beside it. A Faded
  * plan also has Contrast: how far its levels stretch before the fade, so a
- * plan drawn in grey, a scan or a pre-screened PDF prints at the gray a black
+ * plan drawn in gray, a scan or a pre-screened PDF prints at the gray a black
  * line drawing does. It starts at the plan's own measured line tone; Set from
  * plan, behind More, measures it again. Both sliders preview on the desk while they move and
  * write one undo step when let go.
@@ -250,6 +249,8 @@ async function autoLevels(): Promise<void> {
   const open = currentDocument.peek()?.();
   const underlay = open ? findSheet(open, id)?.viewport.underlay : null;
   if (!underlay) return;
+  // Loaded when pressed: the measure draws the page with pdf.js, which this panel's own tests do not load.
+  const { lineToneOfUnderlay } = await import("../sheet/underlay-measure.ts");
   const levels = await lineToneOfUnderlay(underlay);
   if (sheetId() !== id) return;
   if (levels === undefined) {

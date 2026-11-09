@@ -158,7 +158,7 @@ export const PLAN_COMMANDS: Command[] = [
       const native = physicalScaleArg(args, "printed") ?? seen.printed;
       scaleArg(args, "scale", "half");
       // The plan's own line tone, measured once here over the part that will show: a plan that is not black
-      // (grey line work, a scan, a pre-screened PDF) then fades to the gray a black one does (underlay-display.ts).
+      // (gray line work, a scan, a pre-screened PDF) then fades to the gray a black one does (underlay-display.ts).
       const oldPlan = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")).viewport.underlay;
       const shownClip = crop ?? (oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: seen.input.sourceWidth, height: seen.input.sourceHeight }) ? oldPlan.clip : null);
       const levels = await planLineTone({ mimeType: seen.input.mimeType, bytes: decodeUnderlayBytes(seen.input.bytesBase64), page: seen.input.page ?? 1, width: seen.input.sourceWidth, height: seen.input.sourceHeight, clip: shownClip });
