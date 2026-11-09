@@ -4,7 +4,8 @@ import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
 import { baselineInLine, noteLines, NOTES_LAYOUT, notesContentHeightIn } from "./notes-layout.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import type { Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { VIEWPORT_EDGE_IN } from "./viewport-frame.ts";
 
 export { notesContentHeightIn };
 
@@ -67,7 +68,9 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = fal
       ],
       "W n",
     );
-    const { runs, box } = notesLayout(frame, words);
+    const laid = notesLayout(frame, words);
+    const runs = laid.runs;
+    const box = insideFrameLine(laid.box, sheet.template ? viewportBoxInches(sheet) : undefined);
     if (backing) page.fillRgb("#ffffff").rectIn(box.xIn, box.yIn, box.widthIn, box.heightIn, "f");
     for (const run of runs) page.textIn({ ...run, sizePt: textPt, font: "F1", color: L.color });
     page.restore();
@@ -110,7 +113,24 @@ function notesLayout(frame: NotesFrame, words: (text: string) => string): { runs
 }
 
 /** The white box under the notes' words, in paper inches, or null when the frame prints no words. */
-export function notesBackingBox(frame: NotesFrame, words: (text: string) => string = (text) => text): { xIn: number; yIn: number; widthIn: number; heightIn: number } | null {
+export function notesBackingBox(frame: NotesFrame, words: (text: string) => string = (text) => text, view?: ViewBox): { xIn: number; yIn: number; widthIn: number; heightIn: number } | null {
   if (printedNoteNumbers(frame).size === 0) return null;
-  return notesLayout(frame, words).box;
+  return insideFrameLine(notesLayout(frame, words).box, view);
+}
+
+type ViewBox = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+type BackingBox = { xIn: number; yIn: number; widthIn: number; heightIn: number };
+
+/**
+ * The backing kept inside the Sheet's frame line. Notes set flush in a corner
+ * put their white box over the line and wiped it out for the notes' width
+ * (Hazlet B01, Noor-Ul-Iman Add-on, third look pass).
+ */
+function insideFrameLine(box: BackingBox, view: ViewBox | undefined): BackingBox {
+  if (!view) return box;
+  const left = Math.max(box.xIn, view.x + VIEWPORT_EDGE_IN);
+  const top = Math.max(box.yIn, view.y + VIEWPORT_EDGE_IN);
+  const right = Math.min(box.xIn + box.widthIn, view.x + view.w - VIEWPORT_EDGE_IN);
+  const bottom = Math.min(box.yIn + box.heightIn, view.y + view.h - VIEWPORT_EDGE_IN);
+  return { xIn: left, yIn: top, widthIn: Math.max(0, right - left), heightIn: Math.max(0, bottom - top) };
 }

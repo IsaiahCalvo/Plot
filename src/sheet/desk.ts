@@ -710,6 +710,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
                     words: (text) => noteText(input.document, text, sheet),
                     backing: notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)),
+                    view: viewportBoxInches(sheet),
                   })
                 : "",
             )}</div>
