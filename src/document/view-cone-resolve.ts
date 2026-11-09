@@ -93,18 +93,36 @@ export function sheetPlanScale(sheet: Sheet): number | null {
   return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
 }
 
+/**
+ * The longest a cone is drawn on a plan with no traced Walls (Viewport paper
+ * inches: 1.1 in on 11 x 17; a 360 camera's disc 0.7 in). With nothing to stop it a 58 ft Observe cone
+ * runs through every wall and out past the building, and on a small plan at
+ * 3/16" it is 11 to 18 in long and buries the drawing (Cape May PD B01).
+ * Schneider's plans carry no cones at all, so the plan wins: the cone shows
+ * the aim and the angle, the View panel and the Camera Schedule keep the true
+ * reach. Tracing Walls or typing Stop at draws it to its real length.
+ */
+export const CONE_DRAW_MOST_IN = 2.5;
+
+/** Whether a cone is held to CONE_DRAW_MOST_IN: no Walls on its plan and no typed Stop at. */
+export function coneDrawnShort(wallCount: number, view: Device["view"]): boolean {
+  return wallCount === 0 && view?.reachFt === undefined;
+}
+
 /** A placed Device's cone on its Sheet, or null (no lens, no scale, out of reach, not placed). */
 export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): ViewCone | null {
   if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return null;
   const optics = cameraOptics(document, device);
   if (optics.kind !== "lens") return null;
+  const walls = planWalls(sheet);
   return viewCone({
     lens: optics.lens,
     view: device.view,
     heightM: optics.heightM,
     paperInPerWorldIn: sheetPlanScale(sheet),
     apex: { xIn: device.placement.xIn, yIn: device.placement.yIn },
-    walls: planWalls(sheet),
+    walls,
+    ...(coneDrawnShort(walls.length, device.view) ? { drawMostIn: CONE_DRAW_MOST_IN } : {}),
     bands: !isLayerHidden(sheet.layerStates, LAYER_DORI),
   });
 }
