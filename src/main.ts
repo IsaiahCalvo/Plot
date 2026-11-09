@@ -130,6 +130,7 @@ import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDi
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
+import { editPathwayOn } from "./document/pathway-actions.ts";
 import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
@@ -558,17 +559,29 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     window.addEventListener("pointerup", close, { once: true });
   }
 }
-/** Bring an open schedule grid up to date on the next frame: a drag writes many frames. */
-let scheduleGridFrame = 0;
-function scheduleGridSoon(): void {
-  if (scheduleGridFrame) return;
-  scheduleGridFrame = window.requestAnimationFrame(() => {
-    scheduleGridFrame = 0;
-    if (state.document) refreshScheduleGrid(state.document);
-  });
-}
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
+/** The last frame of a route point drag: what the release writes (onEditPathway). */
+let pathwayLive: { action: Extract<PlotAction, { type: "editPathway" }> } | null = null;
+
+/** The release of a route point drag: one undo step, or nothing when the point is back where it was (Esc). */
+function commitPathwayDrag(): void {
+  const live = pathwayLive;
+  pathwayLive = null;
+  if (!live || !state.document) return;
+  const sheet = findSheet(state.document, live.action.sheetId);
+  if (!sheet) return;
+  try {
+    const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
+    if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
+      state.document = applyTracked({ document: state.document, action: live.action, label: "Move pathway point" });
+      saveSoon("Saved pathway");
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
+  }
+  render();
+}
 /** The document as it was when a handle drag started, for `Esc` to put back. */
 let gestureStart: PlotDocument | null = null;
 /**
@@ -2488,13 +2501,16 @@ function bind(): void {
         const sheet = selectedSheet();
         if (!state.document || !sheet) return;
         try {
-          // Every frame of the drag writes; the release is the one undo step.
-          dragWrite(`drag:pathway:${pathwayId}`, { type: "editPathway", sheetId: sheet.id, pathwayId, patch }, "Move pathway point");
-          saveSoon("Saved pathway");
-          const now = findSheet(state.document, sheet.id);
-          if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
-          // An open schedule's Cable length cells follow the drag too, once a frame.
-          scheduleGridSoon();
+          // A frame of the drag paints the route as the step would leave it and writes nothing;
+          // the release writes the one undo step (commitPathwayDrag). Writing each frame worked
+          // every schedule in the set out again: 33 ms a frame with 46 Devices, a drag at under
+          // 30 frames a second (drag audit, 2026-11-09). A Device drag previews the same way.
+          const action = { type: "editPathway" as const, sheetId: sheet.id, pathwayId, patch };
+          const shown = editPathwayOn(sheet, state.document.devices, action);
+          if (!pathwayLive) window.addEventListener("pointerup", commitPathwayDrag, { once: true });
+          pathwayLive = { action };
+          // Which runs are too long is read from the job as it stands, and settled again on release.
+          repaintPathways({ document: state.document, sheet: shown, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id), overFrom: { document: state.document, sheet } });
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
         }
