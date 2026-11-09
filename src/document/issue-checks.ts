@@ -331,7 +331,7 @@ function offPlan(devices: readonly Device[], sheets: readonly Sheet[], layers: r
 }
 
 /** Placed cables G04 can give no length, one warning per plan Sheet, in tag order. */
-function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
+export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
   const sheetOf = new Map(host.devices.flatMap((device) => (device.placement.kind === "placed" ? [[device.id, device.placement.sheetId] as const] : [])));
   const bySheet = new Map<string, { tags: string[]; closets: Set<string>; deviceId: string }>();
   for (const run of cableRunsOf(host)) {

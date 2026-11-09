@@ -36,6 +36,8 @@ export type NextStepHost = {
   readonly barePlanHere?: string;
   /** A closet shown on no plan, on a job with no home run drawn: cables have nothing to measure to. Left out, the step is skipped. */
   readonly closetOffPlan?: string;
+  /** A plan whose cables print no length: it shows no home run and no tag for their closet. Left out, the step is skipped. */
+  readonly closetOffSheet?: { readonly closet: string; readonly sheetId: string; readonly number: string };
   /** Data cables with no far end that Land all can land, and the switch they go on. Left out or 0, the step is skipped. */
   readonly cablesToLand?: number;
   readonly landOn?: string;
@@ -74,6 +76,10 @@ export function nextStep(host: NextStepHost): NextStep | null {
   // cables with no length (the closet was on no plan) and six cables with no far end.
   if (host.closetOffPlan) {
     return { kind: "spot", label: `Show ${host.closetOffPlan} on the plan`, why: "Click its room. Cable lengths measure to it." };
+  }
+  if (host.closetOffSheet) {
+    const { closet, number, sheetId } = host.closetOffSheet;
+    return { kind: "spot", label: `Show ${closet} on ${number}`, why: `Cables on ${number} have nothing to measure to. Click where they leave for it, or draw a home run.`, sheetId };
   }
   if ((host.cablesToLand ?? 0) > 0) {
     const n = host.cablesToLand!;

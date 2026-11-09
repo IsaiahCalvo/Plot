@@ -14,6 +14,7 @@ import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { landAllPlans } from "../document/land-all.ts";
+import { noLengths } from "../document/issue-checks.ts";
 import { deviceTypical } from "../document/view-cone-resolve.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { isWork } from "../document/device-status.ts";
@@ -48,6 +49,19 @@ function forRecordRow(sheet: Sheet): string {
   return ppKit.row("For Record", `<div class="seg pp-seg" role="group" aria-label="For Record stamp">${item(false, "Off")}${item(true, "On")}</div>`);
 }
 
+/**
+ * A plan's building, beside its floor (two building walk, 2026-11-09: the only field for it was a line in the
+ * Closets pane, where nobody adding a second building's plan looks). Empty is the main building. The list offers
+ * the buildings the job's plans and closets already name.
+ */
+function buildingRow(document: PlotDocument, sheet: Sheet): string {
+  if (sheet.kind !== "plan") return "";
+  const { row, input, esc } = ppKit;
+  const names = [...new Set([...allSheets(document).map((item) => item.building ?? ""), ...(document.closets ?? []).map((closet) => closet.building ?? "")].map((name) => name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const list = `<datalist id="pp-building-names">${names.map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>`;
+  return row("Building", `${input({ edit: "sheet-building", value: sheet.building ?? "", label: "Building this plan is in", placeholder: "Main", data: `data-sheet-id="${esc(sheet.id)}" list="pp-building-names"` })}${list}`);
+}
+
 /** The Sheet's own rows: name, floor (a plan he draws), scale. */
 function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const { row, input, esc } = ppKit;
@@ -55,7 +69,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: who }));
   const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
   const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
-  return `${name}${floor}${scale}`;
+  return `${name}${floor}${buildingRow(document, sheet)}${scale}`;
 }
 
 /** Duplicate stays a door on the phone, where there are no Sheet tabs to right-click. */
@@ -108,19 +122,30 @@ export function devicesWithNoTypical(document: PlotDocument, sheetId: string): {
   return all[0] ?? null;
 }
 
-/** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
-const closetStepCache = new WeakMap<PlotDocument, { closetOffPlan?: string; cablesToLand?: number; landOn?: string }>();
+type ClosetSteps = { closetOffPlan?: string; closetOffSheet?: { closet: string; closetId: string; sheetId: string; number: string }; cablesToLand?: number; landOn?: string };
 
-function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): { closetOffPlan?: string; cablesToLand?: number; landOn?: string } {
+/** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
+const closetStepCache = new WeakMap<PlotDocument, ClosetSteps>();
+
+export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): ClosetSteps {
   const hit = closetStepCache.get(document);
   if (hit) return hit;
   const closets = document.closets ?? [];
   // A job with a home run drawn measures from it; only a job with neither is asked for the tag.
   const drawn = sheets.some((sheet) => (sheet.pathways ?? []).length > 0);
   const off = drawn || document.devices.length === 0 ? undefined : closets.find((closet) => closetSpotsOf(closet).length === 0);
+  // A plan whose cables print no length because it shows no home run and no closet tag (two building walk,
+  // 2026-11-09: four Annex cameras ran to the main building's MDF, and only Issue said so).
+  const lost = off || !document.stencil ? undefined : noLengths(document as never, sheets).flatMap((warning) => {
+    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.closets.length !== 1) return [];
+    const name = warning.closets[0]!.replace(/ \(.*\)$/, "");
+    const closet = closets.find((item) => item.name === name);
+    return closet ? [{ closet: closet.name, closetId: closet.id, sheetId: warning.sheetId, number: warning.number }] : [];
+  })[0];
   const plans = off ? [] : landAllPlans(document);
   const made = {
     ...(off ? { closetOffPlan: off.name } : {}),
+    ...(lost ? { closetOffSheet: lost } : {}),
     ...(plans.length > 0 ? { cablesToLand: plans.reduce((sum, plan) => sum + plan.count, 0), ...(plans.length === 1 ? { landOn: plans[0]!.switchName } : {}) } : {}),
   };
   closetStepCache.set(document, made);
@@ -147,6 +172,11 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const off = ppKit.canEdit() && !where ? "" : "disabled";
   if (step.kind === "typical" && noTypical) {
     return `<div class="pp-next" data-next-step="typical"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-pick="${ppKit.esc(noTypical.deviceIds.join(","))}" data-sheet-id="${ppKit.esc(noTypical.sheetId)}" ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  }
+  const lost = step.kind === "spot" ? closetSteps(document, sheets).closetOffSheet : undefined;
+  if (lost) {
+    // It names its Sheet in its own words, and presses that closet's own button.
+    return `<div class="pp-next" data-next-step="spot"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-forward='[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot="${ppKit.esc(lost.closetId)}"]' ${ppKit.canEdit() && lost.sheetId === sheet.id ? "" : "disabled"}>${ppKit.esc(step.label)}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
   }
   const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${NEXT_STEP_TARGET[step.kind]}'`;
   return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;

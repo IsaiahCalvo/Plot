@@ -62,6 +62,12 @@ describe("the Next card leads through the closet's tag and its cables", () => {
     expect(nextStep({ ...done, cablesToLand: 1 })).toMatchObject({ kind: "land", label: "Land 1 cable" });
     expect(nextStep({ ...done, cablesToLand: 0 })?.kind).toBe("address");
   });
+
+  it("asks for the closet's tag on a plan whose cables have nothing to measure to", () => {
+    const closetOffSheet = { closet: "MDF", sheetId: "B3", number: "B03" };
+    expect(nextStep({ ...done, closetOffSheet, cablesToLand: 4 })).toMatchObject({ kind: "spot", label: "Show MDF on B03", sheetId: "B3" });
+    expect(nextStep({ ...done, closetOffPlan: "MDF", closetOffSheet })?.label).toBe("Show MDF on the plan");
+  });
 });
 
 describe("the Next card leads a door job to its Typical and its panel", () => {
