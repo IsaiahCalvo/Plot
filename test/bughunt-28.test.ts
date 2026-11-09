@@ -83,7 +83,8 @@ describe("bughunt 28: bughunt 27's left list", () => {
     // The amplifier's row stays, naming its zone and sharing its speakers' tag (bughunt 7).
     expect(rows.filter((cells) => cells.includes("U1")).map((cells) => `${cells[0]} ${cells[3]}`)).toEqual(["ZN-01-01 AMP-1-01", "ZN-01-01 SPK-1-01", "ZN-01-01 SPK-1-02", "ZN-01-01 SPK-1-03", "ZN-01-01 SPK-1-04"]);
     const bom = bomSchedule(doc as never).groups.find((g) => g.heading === "Cables")!.rows.map((r) => r.cells.join(" | "));
-    expect(bom.find((row) => row.startsWith("U1 "))).toContain("| 4 | 4 runs");
+    // One zone, one line home: its four speakers loop on it (Nov 9 audit; the amplifier's own line still adds none).
+    expect(bom.find((row) => row.startsWith("U1 "))).toContain("| 1 | 1 run looped through 4 speakers");
   });
 
   it("offers a site plan's copy its own floor, and a floor plan's the next (Left 4)", () => {
