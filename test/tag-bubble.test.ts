@@ -77,10 +77,14 @@ describe("the split bubble", () => {
           const r = d / 2;
           const words = bubbleWordsIn(text, d, size);
           const pt = words.sizePt ?? size;
-          const layout = bubbleLayout(d, pt);
-          // Each code stays clear of the half line and inside the ring.
+          const layout = bubbleLayout(d, pt, false, words);
+          // Each code stays clear of the half line, wherever it stands, and inside the ring.
           const w = bubbleWordWidthIn(words.cable, pt) * (words.squeeze?.cable ?? 1);
-          expect(-layout.cable.dx - w / 2, `${fit} ${size} ${text.name}`).toBeGreaterThan(0);
+          const half = layout.halfLineDx!;
+          expect(half - layout.cable.dx - w / 2, `${fit} ${size} ${text.name}`).toBeGreaterThan(0);
+          const tw = bubbleWordWidthIn(words.typical, pt) * (words.squeeze?.typical ?? 1);
+          expect(layout.typical.dx - tw / 2 - half, `${fit} ${size} ${text.name}`).toBeGreaterThan(0);
+          expect(Math.hypot(layout.typical.dx + tw / 2, layout.typical.dy + ((pt / 72) * 0.72) / 2)).toBeLessThan(r);
           expect(Math.hypot(-layout.cable.dx + w / 2, layout.cable.dy + ((pt / 72) * 0.72) / 2)).toBeLessThan(r);
           const nameW = bubbleWordWidthIn(words.name, pt) * (words.squeeze?.name ?? 1);
           expect(Math.hypot(nameW / 2, -layout.name.dy + ((pt / 72) * 0.72) / 2)).toBeLessThan(r);
@@ -98,11 +102,27 @@ describe("the split bubble", () => {
     // Nine in ten set the size: one amplifier does not shrink the speakers.
     expect(sheetWordPt(speakers, d, 13.5)).toBe(sheetPt);
     for (const speaker of speakers) expect(bubbleWordsIn(speaker, d, 13.5, sheetPt).sizePt ?? 13.5).toBe(sheetPt);
-    // Its long code is pressed narrower, and its name is left alone.
+    // Its long code takes the room "V6" leaves: the half line moves right, and the code is pressed far less than in a quarter.
     const words = bubbleWordsIn(amp, d, 13.5, sheetPt);
     expect(words.sizePt ?? 13.5).toBeGreaterThanOrEqual(6.75);
-    expect(words.squeeze?.cable).toBeLessThan(1);
-    expect(words.squeeze?.name).toBeUndefined();
+    expect(words.split).toBeGreaterThan(0);
+    expect(words.squeeze?.cable ?? 1).toBeGreaterThan(0.7);
+    expect(words.squeeze?.name ?? 1).toBeGreaterThan(0.95);
+  });
+
+  it("sets a lone code across the lower half, with no half line and no --", () => {
+    const d = bubbleDiameterIn(13.5);
+    const lone = { name: "SPK-1-01", cable: "ZN12,13", typical: "", lone: "cable" as const };
+    const words = bubbleWordsIn(lone, d, 13.5);
+    expect(words.squeeze?.cable).toBeUndefined();
+    const layout = bubbleLayout(d, words.sizePt ?? 13.5, false, words);
+    expect(layout.halfLineDx).toBeNull();
+    expect(layout.cable.dx).toBe(0);
+    const svg = bubbleSvg(words, d, 13.5).svg;
+    expect(svg).not.toContain(">--<");
+    expect(svg).toContain(">ZN12,13</text>");
+    // The cross line only: one M, no second stroke down to the ring.
+    expect(svg.match(/<path d="M[^"]*"/)![0]).not.toMatch(/M[^M]*M/);
   });
 
   it("prints a tag with no cable and no Typical as its name alone, and keeps -- for one empty half", () => {

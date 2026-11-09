@@ -13,7 +13,7 @@ import { sheetRevisions } from "./revisions.ts";
 import { setPrintedWords } from "./set-printed-words.ts";
 import { artGeneration } from "./typical-gen/art.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
-import { bubblesOn } from "./tag-bubble.ts";
+import { bubblesOn, loneHalfOf } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
 import { legendLineWords, legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
@@ -365,7 +365,7 @@ export function typicalIndex(host: FrontHost): TypicalIndexRow[] {
 }
 
 /** The tag grammar the Legend's Device Labeling box spells out. */
-export type Labeling = { readonly pattern: string; readonly types: readonly Abbreviation[]; readonly floor: boolean; readonly bubble: boolean };
+export type Labeling = { readonly pattern: string; readonly types: readonly Abbreviation[]; readonly floor: boolean; readonly bubble: boolean; readonly lone?: "cable" | "typical" };
 
 function patternOf(series: Series): string {
   return series.pieces.map((piece) => (piece.kind === "text" ? "XX" : piece.kind === "floor" ? "YY" : "ZZ")).join("-");
@@ -384,11 +384,15 @@ export function labeling(host: FrontHost): Labeling | null {
     const prefix = host.stencil.series.find((item) => item.id === block.seriesId)?.pieces.find((piece) => piece.kind === "text");
     if (prefix?.kind === "text" && !types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || rowName.get(block.id) || block.name);
   }
+  const bubbleHost = { devices: host.devices, typicals: host.typicals, cableTypes: host.cableTypes, tagStyle: host.tagStyle };
+  const bubble = bubblesOn(bubbleHost);
+  const lone = bubble ? loneHalfOf(bubbleHost) : null;
   return {
     pattern: patternOf(series[0]!),
     types: [...types].map(([code, meaning]) => ({ code, meaning })),
     floor: series.some((item) => item.pieces.some((piece) => piece.kind === "floor")),
-    bubble: bubblesOn({ devices: host.devices, typicals: host.typicals, cableTypes: host.cableTypes, tagStyle: host.tagStyle }),
+    bubble,
+    ...(lone ? { lone } : {}),
   };
 }
 
