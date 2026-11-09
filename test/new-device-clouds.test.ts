@@ -64,6 +64,7 @@ describe("the next revision after a lettered one", () => {
     const issue = (number: string) => ({ id: number, number, date: "", description: "", basis: "", by: "", sheetIds: [] });
     expect(nextIssueNumber({ issues: [] })).toBe("0");
     expect(nextIssueNumber({ issues: [issue("A")] })).toBe("B");
+    expect(nextIssueNumber({ issues: [issue("H")] })).toBe("J");
     expect(nextIssueNumber({ issues: [issue("A"), issue("B"), issue("0")] })).toBe("1");
     expect(nextIssueNumber({ issues: [issue("0"), issue("1")] })).toBe("2");
   });

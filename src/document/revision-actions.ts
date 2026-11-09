@@ -42,7 +42,8 @@ export function nextIssueNumber(host: { readonly issues?: readonly SetIssue[] })
   const last = (host.issues ?? []).at(-1)?.number.trim() ?? "";
   if (/^[A-Ya-y]$/.test(last)) {
     for (let code = last.toUpperCase().charCodeAt(0) + 1; code <= 90; code += 1) {
-      if (!used.has(String.fromCharCode(code))) return String.fromCharCode(code);
+      // ASME Y14.35 leaves out the letters read as numbers or other letters: I, O, Q, S, X, Z.
+      if (!used.has(String.fromCharCode(code)) && !"IOQSXZ".includes(String.fromCharCode(code))) return String.fromCharCode(code);
     }
   }
   const numbers = (host.issues ?? []).map((issue) => Number.parseInt(issue.number, 10)).filter(Number.isFinite);
