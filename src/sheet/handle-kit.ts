@@ -41,6 +41,13 @@ export const KIT = {
   pinSnap: 10,
 } as const;
 
+/**
+ * How far a press travels, in screen px, before it is a drag and not a click:
+ * Windows' own drag box (SM_CXDRAG, 4 px), and what a Device drag already used
+ * (device-drag.ts). A click never moves, resizes or writes anything.
+ */
+export const DRAG_START_PX = 4;
+
 /** Where the pin sits inside its box, as fractions: Visio's LocPinX and LocPinY. */
 export type Pin = { readonly fx: number; readonly fy: number };
 

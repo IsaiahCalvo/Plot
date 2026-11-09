@@ -247,6 +247,11 @@ export function paperInchesFromClient(paper: HTMLElement, sheet: Sheet, clientX:
   };
 }
 
+/** Screen px to a paper inch, as the paper stands on the desk now. */
+export function paperPxPerIn(paper: HTMLElement, sheet: Sheet): number {
+  return (paper.getBoundingClientRect().width || 1) / sheet.template.paper.widthIn;
+}
+
 export function syncMarkerNumbers(root: HTMLElement, sheet: Sheet): void {
   root.querySelectorAll<HTMLElement>("[data-marker-id]").forEach((node) => {
     const id = node.dataset.markerId;

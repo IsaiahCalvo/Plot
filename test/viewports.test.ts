@@ -241,3 +241,27 @@ describe("plot viewport list|add|set|remove", () => {
     expect((await cli.ok("device", "list", JOB)).length ?? 1).toBeGreaterThan(0);
   });
 });
+
+describe("frame snap goes by the screen, not the paper (drag audit, 2026-11-09)", () => {
+  it("reaches 6 screen px at every zoom", async () => {
+    const { frameSnapAt } = await import("../src/document/viewports.ts");
+    expect(frameSnapAt(30).tolIn * 30).toBeCloseTo(6);
+    expect(frameSnapAt(192).tolIn * 192).toBeCloseTo(6);
+  });
+
+  it("keeps the 1/8 in grid at Fit and halves it until a step is 8 px or less", async () => {
+    const { frameSnapAt, VIEW_GRID_IN } = await import("../src/document/viewports.ts");
+    expect(frameSnapAt(30).gridIn).toBe(VIEW_GRID_IN);
+    expect(frameSnapAt(96).gridIn).toBe(VIEW_GRID_IN / 2);
+    expect(frameSnapAt(192).gridIn * 192).toBeLessThanOrEqual(8);
+  });
+
+  it("snaps a frame within the given reach only", async () => {
+    const { snapFrame } = await import("../src/document/viewports.ts");
+    const other = { xIn: 10, yIn: 10, widthIn: 4, heightIn: 4 };
+    const near = snapFrame({ xIn: 10.05, yIn: 20, widthIn: 2, heightIn: 2 }, [other], "move", { tolIn: 0.06, gridIn: 0.001 });
+    expect(near.frame.xIn).toBeCloseTo(10);
+    const far = snapFrame({ xIn: 10.1, yIn: 20, widthIn: 2, heightIn: 2 }, [other], "move", { tolIn: 0.06, gridIn: 0.001 });
+    expect(far.frame.xIn).toBeCloseTo(10.1);
+  });
+});
