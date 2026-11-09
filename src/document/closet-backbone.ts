@@ -1,4 +1,5 @@
 import { isSitePlanSheet } from "./plan-furniture.ts";
+import { floorPlanTitle } from "./floor-label.ts";
 import { closetSpotOn } from "./links/types.ts";
 import { ClosetError, cleanText, closetPlanOf, defaultBackboneCables, requireCables, requireCloset, type ClosetAction, type ClosetHost } from "./closet-actions.ts";
 import { sameBuilding, type Backbone } from "./closets.ts";
@@ -49,13 +50,16 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
     case "setSheetBuilding": {
       const building = cleanText(action.building, "building name", 40);
       let found = false;
+      // The buildings the job's other plans are in ("" is the main one): with two or more, a plan's title names its own.
+      const others = new Set(host.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.kind === "plan" && sheet.id !== action.sheetId).map((sheet) => (sheet.building ?? "").trim().toLowerCase()));
       const sections = host.sections.map((section) => ({
         ...section,
         sheets: section.sheets.map((sheet) => {
           if (sheet.id !== action.sheetId) return sheet;
           found = true;
           const { building: _old, ...rest } = sheet;
-          return building ? { ...rest, building } : rest;
+          const titled = retitled(rest, sheet.building ?? "", building, others);
+          return building ? { ...titled, building } : titled;
         }),
       }));
       if (!found) throw new ClosetError("That Sheet is gone");
@@ -68,4 +72,19 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
       return { ...host, sections, ...(closets !== host.closets ? { closets } : {}) };
     }
   }
+}
+
+/**
+ * A plan still titled by its floor alone takes its building's name once the job has plans in another building:
+ * "Annex First Floor Plan" beside the main "First Floor Plan" (two building walk, 2026-11-09: both read
+ * "First Floor Plan" in the Drawing List). A title he typed is never touched.
+ */
+function retitled<T extends { readonly kind?: string; readonly name: string; readonly buildingFloor?: number; readonly titleBlock: { readonly drawingTitle?: string } }>(sheet: T, was: string, building: string, others: ReadonlySet<string>): T {
+  if (sheet.kind !== "plan" || typeof sheet.buildingFloor !== "number") return sheet;
+  const plain = floorPlanTitle(sheet.buildingFloor);
+  const title = sheet.titleBlock.drawingTitle || sheet.name;
+  if (title !== plain && !(was.trim() && title === `${was.trim()} ${plain}`)) return sheet;
+  const apart = building && [...others].some((other) => other !== building.toLowerCase());
+  const next = apart ? `${building} ${plain}` : plain;
+  return next === title ? sheet : { ...sheet, name: next, titleBlock: { ...sheet.titleBlock, drawingTitle: next } };
 }
