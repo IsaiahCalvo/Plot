@@ -21,7 +21,7 @@ export type FrontItem =
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
   /** A closed outline: a revision cloud's scallops or a delta's triangle. */
-  | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
+  | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number; /** A tint inside the ring: a color and how much of it shows over the paper. */ readonly fill?: { readonly color: string; readonly alpha: number } }
   | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number; readonly flip?: string }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   /** The cover's picture (Calvary gap 15), fitted in its box. */

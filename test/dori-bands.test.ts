@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isDisplayOnlyLayer, isLayerHidden, LAYER_DORI } from "../src/document/layers.ts";
 import { lensForProduct } from "../src/document/typical-gen/camera-lens.ts";
 import { floorReachM, viewCone } from "../src/document/view-cone-geometry.ts";
+import { DORI_TONE, doriAlphas } from "../src/document/view-cone.ts";
+import { legendItems } from "../src/document/front-layout-legend.ts";
 
 /** DORI bands inside a view cone (IEC 62676-4; polish plan item 12). */
 
@@ -41,5 +43,29 @@ describe("DORI bands", () => {
     expect(viewCone({ lens: S22500, view: undefined, heightM: 3, paperInPerWorldIn: EIGHTH, apex })!.bands).toBeUndefined();
     expect(isLayerHidden(undefined, LAYER_DORI)).toBe(true);
     expect(isDisplayOnlyLayer(LAYER_DORI)).toBe(true);
+  });
+
+  it("stacks the layers so every zone reads at its purpose's one tone, whatever the cone is drawn for", () => {
+    const over = (under: number, alpha: number): number => 1 - (1 - under) * (1 - alpha);
+    const { cone, bands } = doriAlphas("detect", ["identify", "recognize", "observe"]);
+    expect(cone).toBe(DORI_TONE.detect);
+    // Farthest first: Observe over the cone, Recognize over that, Identify on top.
+    const observe = over(cone, bands[0]!);
+    const recognize = over(observe, bands[1]!);
+    expect(observe).toBeCloseTo(DORI_TONE.observe, 9);
+    expect(recognize).toBeCloseTo(DORI_TONE.recognize, 9);
+    expect(over(recognize, bands[2]!)).toBeCloseTo(DORI_TONE.identify, 9);
+    expect(over(DORI_TONE.observe, doriAlphas("observe", ["identify"]).bands[0]!)).toBeCloseTo(DORI_TONE.identify, 9);
+  });
+
+  it("keys the zones on the Legend only while a plan draws them, strictest first, each swatch at its tone", () => {
+    const base = { symbols: [{ blockId: "C", figure: "camera", name: "Camera" }], abbreviations: [], labeling: null, cables: [], typicals: [] } as unknown as Parameters<typeof legendItems>[0];
+    const words = (input: Parameters<typeof legendItems>[0]): string[] => legendItems(input, 0, 30, 20).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words(base).join(" ")).not.toMatch(/px\/m/);
+    const items = legendItems({ ...base, dori: { color: "#0891b2", purposes: ["observe", "identify", "recognize"] } }, 0, 30, 20);
+    const lines = items.flatMap((item) => (item.kind === "text" && /px\/m/.test(item.text) ? [item.text] : []));
+    expect(lines).toEqual(["Identify, 250 px/m (76 px/ft)", "Recognize, 125 px/m (38 px/ft)", "Observe, 62 px/m (19 px/ft)"]);
+    const swatches = items.flatMap((item) => (item.kind === "ring" && item.fill ? [item.fill.alpha] : []));
+    expect(swatches).toEqual([DORI_TONE.identify, DORI_TONE.recognize, DORI_TONE.observe]);
   });
 });

@@ -66,6 +66,7 @@ describe("view cones in a job", () => {
     const on = countingPage();
     drawViewCones(on.page, document, sheetOf(document, "B1"));
     expect(on.rings).toBeGreaterThanOrEqual(8);
-    expect(on.alphas).toEqual([0.16]);
+    // One fill per cone since the DORI tones, each the plain 0.16 while the bands are off.
+    expect(new Set(on.alphas)).toEqual(new Set([0.16]));
   });
 });
