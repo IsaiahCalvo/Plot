@@ -46,6 +46,14 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(uncloudedNewDevices(clouded)).toEqual([]);
   });
 
+  it("offers no cloud on a Sheet that joined the set after the last issue", () => {
+    const job = issuedJob();
+    const document = job.drop(6, 4);
+    expect(uncloudedNewDevices(document)).toHaveLength(1);
+    const other = { ...document, issues: document.issues!.map((issue) => ({ ...issue, sheetIds: ["A1"] })) };
+    expect(uncloudedNewDevices(other)).toEqual([]);
+  });
+
   it("reads an older issue by order: Devices past the last one it knew are new, and an old one that gained a cable is not", () => {
     const job = issuedJob();
     const document = job.drop(6, 4);

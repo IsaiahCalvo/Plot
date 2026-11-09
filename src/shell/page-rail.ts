@@ -139,7 +139,8 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
   const noTypical = devicesWithNoTypical(document, sheet.id);
   const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
-  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
+  const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
+  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";

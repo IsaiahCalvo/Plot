@@ -32,6 +32,8 @@ export type NextStepHost = {
   readonly noTypical?: { readonly sheetId: string; readonly deviceIds: readonly string[]; readonly kindWord: string };
   /** Doors that land on an access panel, on a job with no access panel. Left out or 0, the step is skipped. */
   readonly doorsWithNoPanel?: number;
+  /** The open Sheet, when it is a plan Sheet with no floor plan and no Device on it (a second floor just added). */
+  readonly barePlanHere?: string;
   /** A closet shown on no plan, on a job with no home run drawn: cables have nothing to measure to. Left out, the step is skipped. */
   readonly closetOffPlan?: string;
   /** Data cables with no far end that Land all can land, and the switch they go on. Left out or 0, the step is skipped. */
@@ -47,6 +49,10 @@ export function nextStep(host: NextStepHost): NextStep | null {
   const bare = plans.find((sheet) => !sheet.viewport.underlay);
   if (bare && plans.every((sheet) => !sheet.viewport.underlay)) {
     return { kind: "plan", label: "Place the floor plan", why: "A PDF or a picture from the architect.", sheetId: bare.id };
+  }
+  // A second floor added later (2026-11-09): the card on its blank Sheet said "Issue the set".
+  if (host.barePlanHere && plans.some((sheet) => sheet.id === host.barePlanHere && !sheet.viewport.underlay)) {
+    return { kind: "plan", label: "Place this floor's plan", why: "A PDF or a picture from the architect.", sheetId: host.barePlanHere };
   }
   const unscaled = plans.find((sheet) => sheet.viewport.underlay && !sheet.viewport.drawingScale?.trim());
   if (unscaled) {

@@ -20,6 +20,8 @@ describe("the next step of a new job", () => {
     const sheets = [plan("B1", true, '1/8" = 1\'-0"'), plan("B2", false, null)];
     expect(nextStep({ sheets, deviceCount: 0, closetCount: 0 })?.kind).toBe("devices");
     expect(nextStep({ sheets: [sheets[0]!, plan("B2", true, " ")], deviceCount: 5, closetCount: 1 })).toMatchObject({ kind: "scale", sheetId: "B2" });
+    expect(nextStep({ sheets, deviceCount: 5, closetCount: 1, barePlanHere: "B2" })).toMatchObject({ kind: "plan", label: "Place this floor's plan", sheetId: "B2" });
+    expect(nextStep({ sheets, deviceCount: 5, closetCount: 1, barePlanHere: "B1" })?.kind).toBe("issue");
   });
 
   it("asks for the site address before Issue when none is typed", () => {

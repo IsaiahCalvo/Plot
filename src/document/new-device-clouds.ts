@@ -21,7 +21,7 @@ const CLOUD_PAD_IN = 0.45;
 /** Room above it: a tag bubble sits over its symbol, and the cloud goes around both. */
 const CLOUD_PAD_TOP_IN = 0.95;
 
-type Issue = { readonly number: string; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
+type Issue = { readonly number: string; readonly sheetIds?: readonly string[]; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
 type Host = PlotLike & { readonly devices: readonly Device[]; readonly issues?: readonly Issue[] };
 
 export type NewDeviceClouds = {
@@ -75,7 +75,11 @@ function groups(points: readonly Point[]): Point[][] {
 export function uncloudedNewDevices(host: Host): NewDeviceClouds[] {
   const fresh = newDevices(host);
   if (fresh.length === 0) return [];
+  // A Sheet that joined the set after the last issue is new as a whole: the Drawing List says so, and nobody
+  // clouds a whole new page (mixed job walk, 2026-11-09: a second floor's eight Devices were offered a cloud).
+  const went = host.issues?.at(-1)?.sheetIds ?? [];
   return setSheets(host).flatMap((sheet) => {
+    if (went.length > 0 && !went.includes(sheet.id)) return [];
     const frames = sheet.shapes.filter(drawsCloud).map((shape) => cloudFrame(shape)?.points ?? []).filter((frame) => frame.length > 0);
     const points = fresh.flatMap((device): Point[] => {
       const at = device.placement;
