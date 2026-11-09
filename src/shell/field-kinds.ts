@@ -21,7 +21,7 @@
 
 export const FIELD_KINDS = [
   "whole", "number", "signed", "degrees", "degrees-list", "feet", "percent",
-  "length", "point", "hex", "floor", "prefix", "code", "date", "phone", "money",
+  "length", "height", "point", "hex", "floor", "prefix", "code", "date", "phone", "money",
   "name", "file-name", "text",
 ] as const;
 
@@ -55,6 +55,8 @@ const KINDS: Readonly<Record<FieldKind, KindFacts>> = {
   feet: { char: /[\d.]/, partial: /^\d*\.?\d*$/, say: "Type feet as a number, like 60", numeric: true, unit: /\s*(?:'|ft\.?|feet|foot)$/i },
   percent: { char: /[\d.]/, partial: /^\d*\.?\d*$/, say: "Type a percent as a number, like 50", numeric: true, unit: /\s*%$/ },
   length: { char: LENGTH_CHAR, partial: /^[\d\s.'"\-/a-z]*$/i, words: LENGTH_WORDS, say: "Type a length, like 12'-6\" or 0.5" },
+  // A mounting height may say where it is measured from: 10'-0" AFF.
+  height: { char: LENGTH_CHAR, partial: /^[\d\s.'"\-/a-z]*$/i, words: [...LENGTH_WORDS, "aff"], say: "Type a height, like 10 ft or 10'-0\"" },
   point: { char: /[\d\s.'"\-/a-z,@<#+]/i, partial: /^[\d\s.'"\-/a-z,@<#+]*$/i, words: LENGTH_WORDS, say: "Type a length like 12'-6\", or a point like 4,2" },
   hex: { char: /[0-9a-f#]/i, partial: /^#?[0-9a-f]{0,8}$/i, say: "A hex code uses 0 to 9 and A to F" },
   floor: { char: /[a-z\d\s-]/i, partial: /^[a-z\d\s-]*$/i, say: "Type a floor like 2, P1, M1 or R" },
