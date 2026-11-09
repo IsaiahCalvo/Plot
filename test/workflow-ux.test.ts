@@ -64,6 +64,6 @@ describe("a Device's Typical picker in a job with no Typicals", () => {
     document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId, xIn: 3, yIn: 3 } });
     expect(document.typicals).toHaveLength(0);
     panelAction.provide(() => undefined);
-    expect(deviceLinksSection(document, document.devices[0]!)).toContain("Add them in the Typicals panel");
+    expect(deviceLinksSection(document, document.devices[0]!)).toContain("Pick one here and Plot adds it to the job");
   });
 });
