@@ -1,9 +1,9 @@
 import type { Underlay } from "../document/model.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
-import { underlayDisplayOf } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayLevelsOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
-import { toneFadedPixels } from "./underlay-tone.ts";
+import { keepRawRaster, paintTone } from "./underlay-tone.ts";
 import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
 
 /**
@@ -16,7 +16,7 @@ import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-ca
  * zoom shows, so thin lines are not lost to the browser's shrinking.
  */
 
-type Detail = { key: string; band: number; x: number; y: number; w: number; h: number; tone: string; canvas: HTMLCanvasElement };
+type Detail = { key: string; band: number; x: number; y: number; w: number; h: number; tone: UnderlayTone; levels: number; canvas: HTMLCanvasElement };
 
 const kept: Detail[] = [];
 const KEEP = 4;
@@ -111,17 +111,22 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
   }
   const key = base.dataset.underlayKey ?? "";
   const tone = underlayDisplayOf(underlay).tone;
-  const covers = (d: Detail): boolean => d.key === key && d.band === band && d.tone === tone && d.x <= left && d.y <= top && d.x + d.w >= right && d.y + d.h >= bottom;
+  const levels = underlayLevelsOf(underlayDisplayOf(underlay));
+  // A kept detail holds its own raster, so a new tone or new levels repaint it in place.
+  const covers = (d: Detail): boolean => d.key === key && d.band === band && d.x <= left && d.y <= top && d.x + d.w >= right && d.y + d.h >= bottom;
   const shown = [...host.querySelectorAll<HTMLCanvasElement>(".underlay-detail")];
   const hit = kept.find(covers);
   if (hit) {
+    paintTone(hit.canvas, tone, levels);
+    hit.tone = tone;
+    hit.levels = levels;
     shown.filter((node) => node !== hit.canvas).forEach((node) => node.remove());
     place(hit.canvas, base, hit);
     if (hit.canvas.parentElement !== host) host.append(hit.canvas);
     return;
   }
   const mine = ++serial;
-  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, canvas: document.createElement("canvas") }, scale, cssW).then((detail) => {
+  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, levels, canvas: document.createElement("canvas") }, scale, cssW).then((detail) => {
     if (!detail || mine !== serial || !base.isConnected) return;
     kept.unshift(detail);
     kept.splice(KEEP);
@@ -139,18 +144,17 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
     // The page's width spans the bitmap's CSS width, so detail px per PDF unit is:
     const perUnit = (scale * cssW) / unit.width;
     const viewport = page.getViewport({ scale: perUnit, offsetX: -d.x * scale, offsetY: -d.y * scale });
-    d.canvas.width = Math.max(1, Math.round(d.w * scale));
-    d.canvas.height = Math.max(1, Math.round(d.h * scale));
-    const context = d.canvas.getContext("2d", { alpha: false, willReadFrequently: d.tone === "faded" });
+    // Drawn untoned on its own canvas and kept, so the tone and the levels repaint without pdf.js (underlay-tone.ts).
+    const raw = document.createElement("canvas");
+    raw.width = Math.max(1, Math.round(d.w * scale));
+    raw.height = Math.max(1, Math.round(d.h * scale));
+    const context = raw.getContext("2d", { alpha: false });
     if (!context) return null;
     context.fillStyle = "#fff";
-    context.fillRect(0, 0, d.canvas.width, d.canvas.height);
-    await page.render({ canvasContext: context, canvas: d.canvas, viewport, ...pdfRenderOptions() }).promise;
-    if (d.tone === "faded") {
-      const image = context.getImageData(0, 0, d.canvas.width, d.canvas.height);
-      toneFadedPixels(image.data);
-      context.putImageData(image, 0, 0);
-    }
+    context.fillRect(0, 0, raw.width, raw.height);
+    await page.render({ canvasContext: context, canvas: raw, viewport, ...pdfRenderOptions() }).promise;
+    keepRawRaster(d.canvas, raw);
+    paintTone(d.canvas, d.tone, d.levels);
     return d;
   } catch {
     return null;

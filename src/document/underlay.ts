@@ -1,6 +1,6 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
-import { suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
+import { clampUnderlayLevels, suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
 import type { UnderlayTrace } from "./trace.ts";
 import { normalizeClip, type UnderlayClip } from "./underlay-clip.ts";
 
@@ -86,6 +86,8 @@ export type PlaceUnderlayInput = {
   readonly sourceHeight: number;
   /** The tone the picker suggested from the pixels; missing picks by kind. */
   readonly tone?: UnderlayTone;
+  /** The plan's measured line tone (underlay-display.ts `measureLineTone`); none, the plain fade. */
+  readonly levels?: number;
   /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
   readonly keepScale?: boolean;
   /**
@@ -261,7 +263,11 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
     placement,
     pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
-    display: { tone: input.tone === "faded" || input.tone === "color" ? input.tone : suggestUnderlayTone(kind), opacity: 1 },
+    display: {
+      tone: input.tone === "faded" || input.tone === "color" ? input.tone : suggestUnderlayTone(kind),
+      opacity: 1,
+      ...(clampUnderlayLevels(input.levels) > 0 ? { levels: clampUnderlayLevels(input.levels) } : {}),
+    },
     ...(clip ? { clip } : {}),
   };
 }

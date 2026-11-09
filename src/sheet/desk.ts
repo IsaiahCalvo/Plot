@@ -157,7 +157,8 @@ import { disarmFields } from "./title-block-fields.ts";
 import { viewportEdgeHtml } from "./edit-mode.ts";
 import { clearFramePick } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
-import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
+import { underlayDisplayOf, underlayLevelsOf } from "../document/underlay-display.ts";
+import { toneFilterStagesHtml } from "./underlay-tone.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { layoutViewTags, viewDevicesHtml } from "./view-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
@@ -432,10 +433,10 @@ export function layerZoomFor(sheetId: string): number {
  * behind Isaiah's Devices the way an xref fade does in CAD. A color matrix maps
  * each pixel's darkness onto that gray over white; white stays white.
  */
-const UNDERLAY_TONE_MATRIX = UNDERLAY_FADED_MATRIX;
-
-function underlayToneDefsHtml(): string {
-  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${UNDERLAY_TONE_MATRIX}" /></filter></svg>`;
+function underlayToneDefsHtml(sheet: Sheet): string {
+  // The plan's levels stretch runs before the fade (underlay-display.ts); desk-underlay.ts keeps it current.
+  const levels = underlayLevelsOf(underlayDisplayOf(sheet.viewport.underlay));
+  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB">${toneFilterStagesHtml(levels)}</filter></svg>`;
 }
 
 /**
@@ -592,7 +593,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
-    ${underlayToneDefsHtml()}
+    ${underlayToneDefsHtml(input.sheet)}
     ${calibrateCardHtml(input.sheet)}
     </div>`;
 }

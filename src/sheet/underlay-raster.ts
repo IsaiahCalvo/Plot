@@ -20,6 +20,8 @@ export async function rasterPdfUnderlay(input: {
   heightPx: number;
   /** Bake this tone into the pixels (underlay-tone.ts); without it the CSS filter tones it. */
   tone?: UnderlayTone;
+  /** The levels stretch baked with a Faded tone (underlay-display.ts). */
+  levels?: number;
 }): Promise<void> {
   if (input.underlay.source.kind !== "pdf") {
     throw new Error("Image Underlays skip pdf.js");
@@ -49,7 +51,7 @@ export async function rasterPdfUnderlay(input: {
     }).promise;
     if (input.tone) {
       keepRawRaster(input.canvas, target);
-      paintTone(input.canvas, input.tone);
+      paintTone(input.canvas, input.tone, input.levels ?? 0);
     }
   } finally {
     await pdf.destroy();

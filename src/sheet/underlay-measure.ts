@@ -1,0 +1,89 @@
+import type { Underlay } from "../document/model.ts";
+import { decodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
+import { lineToneOfPixels, lineToneRaster } from "../document/underlay-display.ts";
+import { pdfjs } from "./pdfjs.ts";
+import { pdfRenderOptions } from "./underlay-raster.ts";
+
+/**
+ * A plan's own line tone, measured on the desk (underlay-display.ts
+ * `measureLineTone`): once when the plan is placed, and again when he presses
+ * Set from plan (More, Floor plan). The page is drawn small, off screen, and
+ * only the part its crop shows is counted. Undefined when it can't be drawn;
+ * the plan then keeps the plain fade. The command line measures the same way
+ * (agent/plan-tone.ts).
+ */
+
+type Clip = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+type Source = { kind: "pdf" | "image"; mimeType: string; bytes: Uint8Array; page: number; clip?: Clip | null };
+
+function canvasOf(width: number, height: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+  if (!context) return null;
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, width, height);
+  return { canvas, context };
+}
+
+function toneOf(context: CanvasRenderingContext2D, box: Clip): number | undefined {
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  if (!(w > 0 && h > 0)) return undefined;
+  return lineToneOfPixels(context.getImageData(box.x0, box.y0, w, h).data, w, { x0: 0, y0: 0, x1: w, y1: h });
+}
+
+async function measure(source: Source): Promise<number | undefined> {
+  if (typeof document === "undefined") return undefined;
+  try {
+    if (source.kind === "pdf") {
+      const pdf = await pdfjs.getDocument({ data: source.bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
+      try {
+        const page = await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages));
+        const unit = page.getViewport({ scale: 1 });
+        const raster = lineToneRaster({ width: unit.width, height: unit.height }, source.clip);
+        const made = canvasOf(raster.widthPx, raster.heightPx);
+        if (!made) return undefined;
+        await page.render({ canvasContext: made.context, canvas: made.canvas, viewport: page.getViewport({ scale: raster.scale }), ...pdfRenderOptions() }).promise;
+        return toneOf(made.context, raster.box);
+      } finally {
+        await pdf.destroy();
+      }
+    }
+    if (typeof createImageBitmap !== "function") return undefined;
+    const copy = new Uint8Array(source.bytes.byteLength);
+    copy.set(source.bytes);
+    const bitmap = await createImageBitmap(new Blob([copy], { type: source.mimeType }));
+    try {
+      const raster = lineToneRaster({ width: bitmap.width, height: bitmap.height }, source.clip);
+      const made = canvasOf(raster.widthPx, raster.heightPx);
+      if (!made) return undefined;
+      made.context.drawImage(bitmap, 0, 0, raster.widthPx, raster.heightPx);
+      return toneOf(made.context, raster.box);
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+/** The line tone of a file about to be placed; its crop, when it carries one, is the part counted. */
+export function lineToneOfPlaceInput(input: PlaceUnderlayInput, carriedClip?: Clip | null): Promise<number | undefined> {
+  try {
+    const kind = input.mimeType === "application/pdf" || /\.pdf$/i.test(input.fileName) ? "pdf" : "image";
+    return measure({ kind, mimeType: input.mimeType, bytes: decodeUnderlayBytes(input.bytesBase64), page: input.page ?? 1, clip: input.clip ?? carriedClip ?? null });
+  } catch {
+    return Promise.resolve(undefined);
+  }
+}
+
+/** The line tone of the plan on a Sheet, over the part its crop shows. */
+export function lineToneOfUnderlay(underlay: Underlay): Promise<number | undefined> {
+  try {
+    return measure({ kind: underlay.source.kind, mimeType: underlay.source.mimeType, bytes: decodeUnderlayBytes(underlay.source.bytesBase64), page: underlay.source.page, clip: underlay.clip ?? null });
+  } catch {
+    return Promise.resolve(undefined);
+  }
+}
