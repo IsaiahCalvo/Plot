@@ -82,7 +82,7 @@ function columnsHtml(document: PlotDocument, target: string): string {
  */
 function shareHtml(document: PlotDocument, target: string, ids: readonly string[]): string {
   if (!isSetScheduleKind(target)) return "";
-  if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules in one Section print on one Sheet, each under the one above">Share a Sheet with other short schedules</button>`;
+  if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules print on one Sheet, each under the one above">Share a Sheet with other short schedules</button>`;
   const sheet = allSheets(document).find((one) => one.id === ids[0]);
   const shares = sheet ? setScheduleKindsOnSheet(sheet).filter((kind) => kind !== target) : [];
   // In G the Enclosure Schedule leads the Sheet (wall-fields/sheets.ts).

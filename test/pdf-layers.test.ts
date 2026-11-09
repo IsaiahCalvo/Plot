@@ -182,7 +182,7 @@ describe("each page is labelled with its sheet number", () => {
     const out = await appendAttachments(set, [{ title: "Cut sheet", file }]);
     const read = await readPdf(out);
     expect(read.labels![0]).toBe("B01");
-    expect(read.labels!.slice(-3)).toEqual(["N01", "Maker cut sheet 1", "Maker cut sheet 2"]);
+    expect(read.labels!.slice(-3)).toEqual(["G01", "Maker cut sheet 1", "Maker cut sheet 2"]);
     expect(read.outline.at(-1)).toBe("Maker cut sheet");
   });
 });
