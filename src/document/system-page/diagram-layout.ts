@@ -236,9 +236,9 @@ function layOut(
   const [legendX, legendY, legendW, legendRow] = [D.legendX * q, D.legendY * q, D.legendW * q, D.legendRow * q];
   const legendH = 34 * q + (legendRows.length + (model.ties.length > 0 ? 1 : 0)) * legendRow;
   const top = x0 < legendX + legendW + 10 ? legendY + legendH + 12 : 24;
-  // The bar sits where SEC-D01's does when the job fills the sheet as SE-011 does; a smaller job's diagram is centred, a little low as SEC-D01 is.
-  const centred = (frameH - up - down) / 2 + up + 20;
-  const barY = Math.max(top + up, Math.min(D.barY, frameH - 20 - down, centred));
+  // The bar sits where SEC-D01's does when the job fills the sheet as SE-011 does; a smaller job's diagram is centered, a little low as SEC-D01 is.
+  const centered = (frameH - up - down) / 2 + up + 20;
+  const barY = Math.max(top + up, Math.min(D.barY, frameH - 20 - down, centered));
   const cyOf = steps.map((step) => barY + step);
 
   // The legend, as SEC-D01 sets it: a title over a rule, then one sample line per kind drawn.
