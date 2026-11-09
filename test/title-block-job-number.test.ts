@@ -47,7 +47,7 @@ const VALUES: TitleBlockPrintValues = {
   forRecord: false,
   revisions: [blank, blank, blank, blank, blank],
   companyAddress: "44 Commerce Way, Hackensack, NJ 07601",
-  companyPhone: "201-457-3311",
+  companyPhone: "888-902-4091",
   companySite: "easterndatacomm.com",
   legalLine: "This drawing is the property of Eastern DataComm.",
 };

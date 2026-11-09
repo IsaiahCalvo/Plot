@@ -20,7 +20,12 @@ import { saveNewPlot } from "../src/document/files.ts";
 /** Slice 10 of docs/ui/ux-architecture/BUILD-PLAN.md: wall layout gear overrides. */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+/** The sample school with fiber between its closets, so each rack has its FE-1 (a CAT6 uplink takes no fiber enclosure, Nov 9 audit). */
+function fibered(doc: PlotDocument): PlotDocument {
+  const n1 = doc.cableTypes.find((type) => type.code === "N1")!;
+  return (doc.riser?.backbones ?? []).reduce((next, line) => applyAction({ document: next, action: { type: "editBackbone", backboneId: line.id, cables: [{ cableTypeId: n1.id, count: 1 }] } as PlotAction }), doc);
+}
+const sample = (): PlotDocument => (school ??= fibered(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 const run = (document: PlotDocument, actions: readonly PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 const mdf = (doc: PlotDocument): ClosetGear => wallFieldPlan(doc).gear.find((one) => one.closet.key === "closet-mdf")!;
 const sheet = (doc: PlotDocument, id: string): Sheet => doc.sections.flatMap((s) => s.sheets).find((one) => one.id === id)!;

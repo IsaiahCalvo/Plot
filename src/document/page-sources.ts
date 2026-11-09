@@ -18,6 +18,7 @@ import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, ro
 import { jobPanels } from "./panel-layout/doors.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { frontOf } from "./front-matter.ts";
+import { addressLines } from "./front-layout-cover.ts";
 import type { OpenScheduleKind } from "./schedule.ts";
 
 /**
@@ -280,6 +281,8 @@ export function coverFieldOf(doc: PlotDocument, sheet: Sheet, text: string): str
   for (const field of ["projectName", "site", "address", "systemsDescription"] as const) {
     if (block[field] && block[field].trim() === words) return `tb:${field}`;
   }
+  // The cover prints the address on two lines, street then town (front-layout-cover.ts).
+  if (addressLines(block.address).includes(words)) return "tb:address";
   const front = frontOf(doc);
   if (/^Submittal Number\b/i.test(words)) return "front-submittalNumber";
   if (/^Project Number\b/i.test(words)) return "front-jobNumber";

@@ -4,6 +4,7 @@ import { typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { deviceBuilding } from "../closet-homes.ts";
 
 /**
  * Verkada's cloud licenses, which every Verkada camera, door, intercom and
@@ -17,8 +18,14 @@ import { panelJob, type PanelHost } from "../panel-layout/index.ts";
  * LIC-BX-CEL-3Y-CAP ("Cellular Backup License for BP32 or ACC-CEL-LTE-2"), and each
  * iPad desk station LIC-TX-3Y-CAP (Hillsdale's calc buys LIC-TX-10Y-CAP).
  * EDC's term is three years unless the job picks another (`plot schedule licenses`); the names and descriptions are Verkada's.
+ * The Advanced Video Alarms license is one per site, however many BP52s the site has (Cape May PD's alarms
+ * calc: "License for 1 Site" for two panels; Nov 9 audit A-8). Plot's site is the Device's building.
+ *
+ * i-PRO's MonitorCast takes one IPMC-UL per door past the door licenses its Mercury boards carry: MC-MP1502
+ * and MC-MR52 carry 2, MC-LP1501 1, MC-MR16IN none (EDC's Manchester calc: 17 doors on one MP1502 buy 15
+ * IPMC-UL; South Amboy's calc lists each board's included licenses; Nov 9 audit C-1). It has no term.
  */
-type License = { readonly part: string; readonly description: string };
+type License = { readonly part: string; readonly description: string; readonly maker?: string };
 
 const LIC = {
   camera: { part: "LIC-CAM-3Y-CAP", description: "Verkada 3-Year Camera License, Capacity Increase" },
@@ -29,7 +36,11 @@ const LIC = {
   alarms: { part: "LIC-BX-MA-3Y-CAP", description: "Verkada 3-Year Advanced Video Alarms License" },
   desk: { part: "LIC-TX-3Y-CAP", description: "Verkada 3-Year Desk Station License, Capacity Increase" },
   cellular: { part: "LIC-BX-CEL-3Y-CAP", description: "Verkada 3-Year Cellular Backup License for BP32 or ACC-CEL-LTE-2, Capacity Increase" },
+  monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
+
+/** Door licenses a MonitorCast board comes with, by its part (i-PRO's own words on EDC's calcs). */
+const BOARD_DOORS: Readonly<Record<string, number>> = { "MC-MP1502": 2, "MC-LP1502": 2, "MC-MR52": 2, "MC-LP1501": 1, "MC-MR16IN": 0 };
 
 /** A license at the job's term: LIC-CAM-3Y-CAP becomes LIC-CAM-5Y-CAP, "3-Year" "5-Year". */
 function forTerm(license: License, years: LicenseYears): License {
@@ -42,7 +53,8 @@ export function partLicense(partNumber: string): License | null {
   const part = partNumber.trim().toUpperCase();
   if (/^CY\d/.test(part)) return LIC.two;
   if (/^CH\d/.test(part)) return LIC.four;
-  if (/^C[BDFMP]\d/.test(part)) return LIC.camera;
+  // CR63-E: the remote LTE camera on its solar pole (Q9) takes the single-sensor license (Nov 9 audit A-4).
+  if (/^C[BDFMPR]\d/.test(part)) return LIC.camera;
   if (/^TD\d/.test(part)) return LIC.intercom;
   if (/^BP\d/.test(part)) return LIC.alarms;
   if (part === "ACC-CEL-LTE-2") return LIC.cellular;
@@ -51,34 +63,46 @@ export function partLicense(partNumber: string): License | null {
 
 const isVerkada = (maker: string) => maker.trim().toLowerCase() === "verkada";
 
-export type LicenseLine = { readonly part: string; readonly description: string; readonly qty: number; readonly codes: ReadonlySet<string>; readonly ids: ReadonlySet<string>; readonly systems: ReadonlySet<BomSystem> };
+export type LicenseLine = { readonly part: string; readonly description: string; readonly maker: string; readonly qty: number; readonly codes: ReadonlySet<string>; readonly ids: ReadonlySet<string>; readonly systems: ReadonlySet<BomSystem> };
 
 /** The licenses the bought Devices need, one line per license, in Verkada's order above. */
 export function licenseLines(host: SetScheduleHost, devices: readonly Device[]): LicenseLine[] {
-  const lines = new Map<string, { part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
+  const lines = new Map<string, { part: string; description: string; maker: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; sites?: Set<string> }>();
   // The job's license term (Camden gap 5); EDC's default is three years.
   const years = licenseYearsOf(host as { readonly licenseYears?: LicenseYears });
   const add = (license: License, device: Device, code: string, system: BomSystem): void => {
-    const line = lines.get(license.part) ?? { ...license, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
-    line.qty += 1;
+    const line = lines.get(license.part) ?? { part: license.part, description: license.description, maker: license.maker ?? "Verkada", qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
+    if (license.part === forTerm(LIC.alarms, years).part) {
+      // One a site: a second panel in the same building adds its tag, not a second license.
+      const site = deviceBuilding(host as never, device).trim().toLowerCase();
+      line.sites ??= new Set<string>();
+      if (!line.sites.has(site)) line.qty += 1;
+      line.sites.add(site);
+    } else line.qty += 1;
     line.codes.add(code);
     line.ids.add(device.id);
     line.systems.add(system);
     lines.set(license.part, line);
   };
   // Every door on a Verkada panel takes a door license, whoever furnishes its reader or lock: a wired door
-  // on a port, a wireless lock on a gateway, an intercom door that is its own controller. Hillsdale's scope
-  // buys 90: 71 Schlage AD-400s on PIM400s on AC12s, 17 doors with AD34s by the door contractor, and the two
-  // TD53 intercom doors, besides 3 intercom licenses (ClickUp rebuild S26-6, Avon 13).
+  // on a port, a wireless lock on a gateway (Hillsdale S26-6, Avon 13). An intercom door that is its own
+  // controller takes none: Verkada includes the door in the intercom license ("Configure a Video Intercom as
+  // a 1-Door AC", help.verkada.com), and EDC's calculators buy it that way (St Leo's 9 door + 4 intercom,
+  // Davion 11, Somerset 3 + 1). A scope that buys one anyway (Hillsdale's 90) adds it as an Other Item.
   const onVerkada = new Set<string>();
+  const bought = new Set(devices.map((device) => device.id));
+  const monitorCast = { doors: [] as Device[], included: 0 };
   for (const build of panelJob(host as unknown as PanelHost).builds) {
+    if (build.family === "ipro") {
+      const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
+      const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc").map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
+      for (const lead of leads) if (bought.has(lead.id) && !monitorCast.doors.includes(lead)) monitorCast.doors.push(lead);
+      if (bought.has(build.panel.device.id)) for (const board of build.boards) monitorCast.included += BOARD_DOORS[board.product.model.toUpperCase()] ?? 0;
+    }
     if (build.family !== "verkada") continue;
     const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
     for (const landing of build.landings) if (!gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc") onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
-    // An intercom that releases its own strike or lock (A2, A9) is an opening too; one beside a wireless lock
-    // door (A3, no strike of its own) is not, since that door already took its license.
-    for (const door of build.ownController) if (door.wiring?.parts.some((part) => part.kind === "strike" || part.kind === "lock")) onVerkada.add(door.lead.id);
   }
   for (const device of devices) {
     const typical = typicalOf(host, device);
@@ -96,6 +120,18 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
+  }
+  const extra = monitorCast.doors.length - monitorCast.included;
+  // A line he already typed under Other Items (the rebuilt jobs added IPMC-UL by hand before Plot counted it) stands: no second one.
+  const typed = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => (item.partNumber ?? "").trim().toUpperCase() === LIC.monitorCast.part);
+  if (extra > 0 && !typed) {
+    const line = { part: LIC.monitorCast.part, description: LIC.monitorCast.description, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
+    for (const door of monitorCast.doors) {
+      line.ids.add(door.id);
+      const typical = typicalOf(host, door);
+      if (typical) line.codes.add(typicalCode(typical));
+    }
+    lines.set(line.part, line);
   }
   const order: string[] = Object.values(LIC).map((license) => forTerm(license, years).part);
   return [...lines.values()].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));

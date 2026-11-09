@@ -130,6 +130,11 @@ describe("S21-3: an AC12 hangs at its door", () => {
     expect(panelAtDoor({ placement: placed, fields: { model: "Verkada AC-12" } } as never)).toBe(true);
     expect(panelAtDoor({ placement: placed, fields: { model: "AC42" } } as never)).toBe(false);
     expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12" } } as never)).toBe(false);
+    // Placed on the plan at its closet (Hillsdale's IDF AC12s, Avon's MDF ones): closet gear, not at a door.
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "IDF 1" } } as never)).toBe(false);
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "MDF (201A)" } } as never)).toBe(false);
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "Gym, above the door, in the exit sign cage" } } as never)).toBe(true);
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "Main Office Corridor" } } as never)).toBe(true);
   });
 });
 

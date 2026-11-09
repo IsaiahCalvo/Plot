@@ -58,6 +58,24 @@ describe("Verkada licenses on the Bill of Materials", () => {
   });
 });
 
+describe("an intercom door that is its own controller", () => {
+  // Verkada: "You do not need a separate door license when configuring the intercom as a 1-door controller.
+  // It is included with the intercom license." St Leo's calculators buy 9 door + 4 intercom licenses for 13 openings.
+  it("takes its intercom license and no door license, with a Verkada panel on the job", async () => {
+    const JOB = "OwnController";
+    await ok("job", "new", JOB, "--name", JOB);
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "12,12");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "12,11", "--closet", "MDF");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,8", "--door", "100");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "8,8", "--door", "102", "--typical", "A9");
+    await ok("closet", "land-all", JOB);
+    const doc = docOf(JOB);
+    const licenses = rows(doc, "Licenses").map((row) => row.split(" | ").slice(4, 6).join(" x"));
+    expect(licenses).toEqual(["LIC-AC-3Y-CAP x1", "LIC-TD-3Y-CAP x1"]);
+  });
+});
+
 describe("loose items on the Bill of Materials (Other Items)", () => {
   it("adds, changes and takes off an item from the command line, each one undo step, and prints it under Other Items", async () => {
     const JOB = "Loose";

@@ -27,7 +27,9 @@ describe("wall layout dimensions", () => {
       const words = prims.filter((p) => p.t === "text" && p.tag === "dimension").map((p) => p.s);
       expect(prims.some((p) => p.tag === "equipmentHeight")).toBe(true);
       expect(prims.some((p) => p.tag === "equipmentWidth")).toBe(true);
-      expect(words).toContain("4'-11 3/4\"");
+      // Each wall carries its own height and width; the MDF's group stands 4'-11 3/4" (an IDF on a CAT6 uplink has no fiber enclosure, so a shorter rack).
+      expect(words.filter((word) => /^\d+'-\d/.test(word ?? "")).length).toBeGreaterThanOrEqual(2);
+      if (c.closetKey === "closet-mdf") expect(words).toContain("4'-11 3/4\"");
     }
   });
 });
