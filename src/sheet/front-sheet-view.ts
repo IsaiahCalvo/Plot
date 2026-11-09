@@ -24,7 +24,8 @@ const LOGO_HREF = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(EDC_LOG
 
 const flipAttr = (key: string | undefined): string => (key ? ` data-flip-key="${esc(key)}"` : "");
 
-function itemSvg(item: FrontItem): string {
+/** One item as SVG in Viewport inches; a plan's legend box draws with it too (desk.ts). */
+export function frontItemSvg(item: FrontItem): string {
   switch (item.kind) {
     case "rule":
       return `<line class="fs-rule" x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}" stroke-width="${r(item.weight)}"/>`;
@@ -40,7 +41,9 @@ function itemSvg(item: FrontItem): string {
       // nested <svg> by a transform, so the symbols sat still while their names
       // slid, then jumped home at the end (paint-slots.ts captureRowMoves).
       const symbol = figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`, item.style);
-      return item.flip ? `<g${flipAttr(item.flip)}>${symbol}</g>` : symbol;
+      // A status look, as the plan draws that Device (draw.css).
+      const look = item.look ? ` class="fs-look${item.look.dashed ? " is-dashed" : ""}"` : "";
+      return item.flip || look ? `<g${flipAttr(item.flip)}${look}>${symbol}</g>` : symbol;
     }
     case "logo":
       return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" href="${LOGO_HREF}"/>`;
@@ -108,7 +111,7 @@ export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Shee
   const items = frontItems(doc, input.sheet);
   const svg = `<svg class="front-sheet" data-front-sheet="${esc(input.sheet.kind)}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="fs-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
-      ${items.map(itemSvg).join("")}
+      ${items.map(frontItemSvg).join("")}
       ${frontHits(doc, input.sheet, items)}
     </svg>`;
   cache.set(input.sheet, { key, svg });

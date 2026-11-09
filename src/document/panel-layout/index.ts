@@ -79,6 +79,14 @@ function namesSystem(door: Parameters<typeof familyOfDoors>[0][number]): boolean
   return !(door.wiring?.parts ?? []).some((part) => /\bPIM\d/i.test(part.productId));
 }
 
+/**
+ * The hardware a system's doors wire to. i-PRO MonitorCast boards (MC-MP1502, MC-MR52) are Mercury boards
+ * under i-PRO part numbers, so a Mercury Typical on a MonitorCast panel is one system (South Amboy, Nov 9 audit).
+ */
+function boardFamily(family: string): string {
+  return family === "ipro" ? "mercury" : family;
+}
+
 const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
 
 function typeLetter(index: number): string {
@@ -103,7 +111,7 @@ export function panelJob(host: PanelHost): PanelJob {
   const buildingOf = sheetBuildingOf(host);
   const splits: SplitManTrap[] = [];
   const landed = assignDoors(ported, panels, buildingOf, splits);
-  const paired = pairLocks(locks, gateways);
+  const paired = pairLocks(locks, gateways, host.sections.flatMap((section) => section.sheets));
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
@@ -153,7 +161,7 @@ export function panelJob(host: PanelHost): PanelJob {
   // turned Verkada and took all twelve Mercury doors with it, with no word (bughunt 15).
   const mixed: PanelFinding[] = builds.flatMap((build) => {
     if (build.family === "lens") return [];
-    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && familyOfDoors([door]) !== build.family);
+    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && boardFamily(familyOfDoors([door])) !== boardFamily(build.family));
     if (oddDoors.length === 0) return [];
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);

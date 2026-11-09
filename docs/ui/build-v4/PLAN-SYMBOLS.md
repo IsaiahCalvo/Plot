@@ -4,7 +4,11 @@ Plot's Devices now draw real plan symbols, in two sets you pick per job. The pla
 
 ## The two sets
 
-**EDC color** (the default, for Google Earth aerials)
+Since 2026-11-09 a new job starts in the **Line** set: small black symbols, as Schneider's SE-011 plans draw them (measured on its page 7: about 0.11 in on 11x17, the size Plot's 0.25 in canvas default already prints). A saved job keeps its set. Switch with Project > Symbol set, or `plot job symbols <job> --set line|color [--ink black|color]`.
+
+Existing, future and to-remove Devices draw screened in gray in either set, so color (or full black) always means this contract's work. The Legend page counts each symbol under Qty and gives those Devices their own gray row ("Speaker, interior, existing 434"). A plan can carry its own legend box of what is on it, with counts: the Legend box in the Sheet card's Show row, or `plot sheet layer <job> <sheet> "Plan legend" --show`. It is off unless asked for; the Legend page is the key's home.
+
+**EDC color** (for Google Earth aerials and survey maps; the default until 2026-11-09)
 - Redrawn clean from the symbols in EDC's own Visio designs (Isaiah's gallery, 2026-10-02). No raster images.
 - A camera is a lens circle with its view cone. The model picks the color:
   - CD53 yellow, CM42 green, CD43-E and CD63-E purple, CD43 teal.

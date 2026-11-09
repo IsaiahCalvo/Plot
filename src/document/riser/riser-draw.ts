@@ -27,7 +27,7 @@ export type DrawInput = {
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
 export type PlacedBox = { readonly col: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly anchors: BoxAnchors };
-export type PlacedRow = { readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number };
+export type PlacedRow = { readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number; /** The last line of its words (u). */ readonly wordsBottom?: number };
 export type Placed = {
   readonly boxes: Map<string, PlacedBox>;
   readonly rows: PlacedRow[];
@@ -51,12 +51,27 @@ function rowYs(rows: readonly GroupRow[], top: number, bottom: number): number[]
   const used = rows.reduce((sum, row) => sum + row.h, 0);
   const extra = Math.max(0, Math.min((bottom - top - U.rowHead - U.rowFoot - used) / rows.length, U.rowMaxPitch - 20));
   const ys: number[] = [];
-  let y = bottom - U.rowFoot;
+  let y = bottom - U.rowFoot - sink(rows[rows.length - 1]!);
   for (let at = rows.length - 1; at >= 0; at -= 1) {
     ys[at] = y;
     y -= (rows[at - 1]?.h ?? 0) + extra;
   }
   return ys;
+}
+
+/** How far a row's words hang under its branch: the lines after the first. */
+const hang = (row: GroupRow): number => (row.lines.length - 1) * U.linePitch;
+/** Words this long hang past the last row's usual place (a line or two fit over the floor line). */
+const HANG_FREE = 2 * U.linePitch;
+/** Clear room a long label leaves over the floor line: the floor's name and a backbone crossing fit under it. */
+export const LONG_LABEL_FOOT = 18;
+/**
+ * How far the last row rises so its words end over the floor line. A zone loop's words in a narrow column
+ * run a dozen lines ("To Zone 13 Outdoor South, AMP-1-04 Ch 2 (1 Speaker, 7.5 W): SPK-1-261"): Watchung's
+ * second loop at IDF 14 and the MDF ran down through the backbone and the floor line (Nov 9 audit).
+ */
+function sink(row: GroupRow): number {
+  return hang(row) > HANG_FREE ? hang(row) + LONG_LABEL_FOOT - U.rowFoot : 0;
 }
 
 function labelItems(input: DrawInput, row: GroupRow, side: "left" | "right", x: number, y: number): RiserItem[] {
@@ -97,10 +112,13 @@ function feedYs(rows: readonly GroupRow[], feed: number, top: number, bottom: nu
     ys.push(y);
     y += row.h + 6;
   }
-  const over = ys[ys.length - 1]! - (bottom - U.rowFoot);
+  const over = ys[ys.length - 1]! + sink(rows[rows.length - 1]!) - (bottom - U.rowFoot);
   if (over <= 0) return ys;
   return ys[0]! - over >= top + U.rowHead ? ys.map((one) => one - over) : null;
 }
+
+/** Room under a closet's box for its name and two lines of backbone words. */
+const CLOSET_WORDS_U = 27;
 
 function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, index: number, top: number, bottom: number, placed: Placed, tall: boolean): RiserItem[] {
   const out: RiserItem[] = [];
@@ -110,7 +128,9 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   if (col.box) {
     // On the Sheet's first band the closet drops into any spare room, up to a row, clear of the top edge.
     const spare = Math.max(0, bottom - top - U.closetTop - col.box.h - 27);
-    const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
+    // A lifted closet keeps the 27 u under it that a band's height counts for its name and backbone words (three lines);
+    // 14.4 u let a second line of words run through the floor line (Watchung's IDF rows, Nov 9 look pass).
+    const y = tall ? bottom - CLOSET_WORDS_U - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
     const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
@@ -126,7 +146,7 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
     rows.forEach((row, at) => {
       const y = ys[at]!;
       out.push(...labelItems(input, row, side, side === "left" ? geom.labelRight : geom.labelLeft, y));
-      placed.rows.push({ group: row.group, col: index, side, y });
+      placed.rows.push({ group: row.group, col: index, side, y, wordsBottom: y + 1.1 + hang(row) });
     });
   }
   return out;
@@ -151,6 +171,20 @@ function patchCode(input: DrawInput, info: RiserClosetInfo): string {
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const page = input.pages[input.pageIndex];
   if (!page || page.kind !== "building") return [];
+  if (!page.strips) return drawStrip(input, page);
+  // Each row of closets draws as a riser of its own, moved down to its place on the Sheet.
+  return page.strips.flatMap((strip) => drawStrip(input, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }).map((item) => movedDown(item, input.u.x(strip.top))));
+}
+
+function movedDown(item: RiserItem, dy: number): RiserItem {
+  if (dy === 0) return item;
+  if (item.kind === "line") return { ...item, y1: item.y1 + dy, y2: item.y2 + dy };
+  if (item.kind === "tick") return { ...item, cy: item.cy + dy };
+  if (item.kind === "path") return { ...item, y: item.y + dy, segments: item.segments.map((seg) => (seg.kind === "L" ? { ...seg, y: seg.y + dy } : { ...seg, y1: seg.y1 + dy, y2: seg.y2 + dy, y: seg.y + dy })) };
+  return { ...item, y: item.y + dy };
+}
+
+function drawStrip(input: DrawInput, page: BuildingPage): RiserItem[] {
   const { u } = input;
   const W = u.w / u.k;
   const H = u.h / u.k;

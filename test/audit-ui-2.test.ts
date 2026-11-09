@@ -126,8 +126,8 @@ describe("the riser", () => {
     expect(floorLines).toHaveLength(1);
     expect(floorLines[0]!.x1).toBeLessThan(1);
     expect(items.filter((item) => item.kind === "text" && item.text === "1st Floor")).toHaveLength(1);
-    // The band starts at the frame's top: the floor line sits in the upper half of the Sheet.
-    expect(floorLines[0]!.y1).toBeLessThan(12);
+    // The band starts at the frame's top and runs to the Sheet's foot, as every SE-011 riser Sheet's floors do (Nov 9: a floor line in the upper half left the rest blank).
+    expect(floorLines[0]!.y1).toBeGreaterThan(20);
   });
 
   it("gives the right-side words at least the room the left side gets", () => {

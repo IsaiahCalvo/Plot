@@ -1,12 +1,13 @@
 import type { Block, Device } from "./device.ts";
 import { insideAngle } from "./range-geometry.ts";
 import { deviceCoverage, feetBetween, isWirelessLock, type Coverage } from "./range-resolve.ts";
+import { feetAcrossSheets, sheetsOfSameDrawing } from "./plan-space.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
 
 /**
  * The coverage checks (docs/ui/build-v4/TOOLS-2.md), on scaled plans only:
- * - a wireless lock outside every gateway's circle on its Sheet;
+ * - a wireless lock outside every gateway's circle on its Sheet, or on the next Sheet cut from the same floor plan;
  * - two aimed radios too far apart, or one outside the other's beam.
  * They run whether or not the Coverage Layer shows.
  */
@@ -15,6 +16,7 @@ type Doc = {
   readonly typicals?: readonly Typical[];
   readonly stencil: { readonly blocks: readonly Block[] };
   readonly devices: readonly Device[];
+  readonly sections?: readonly { readonly sheets: readonly Sheet[] }[];
 };
 
 export type CoverageGap =
@@ -34,14 +36,23 @@ export function coverageGapsOn(document: Doc, sheet: Sheet): CoverageGap[] {
     if (coverage) gear.set(device.id, coverage);
   }
   const out: CoverageGap[] = [];
-  // A gateway typed down to 0 ft draws nothing and checks nothing.
-  const gateways = here.filter((device) => gear.get(device.id)?.role === "gateway" && gear.get(device.id)!.reachFt > 0);
+  // One floor plan cut over several Sheets: a gateway just past the cut line still serves this Sheet's locks.
+  const sheets = [sheet, ...sheetsOfSameDrawing((document.sections ?? []).flatMap((section) => section.sheets), sheet)];
+  const reachOf = new Map<string, number>();
+  for (const device of sheets.length > 1 ? document.devices : here) {
+    const p = device.placement;
+    if (p.kind !== "placed" || !sheets.some((one) => one.id === p.sheetId)) continue;
+    const coverage = gear.get(device.id) ?? deviceCoverage(document, device);
+    // A gateway typed down to 0 ft draws nothing and checks nothing.
+    if (coverage?.role === "gateway" && coverage.reachFt > 0) reachOf.set(device.id, coverage.reachFt);
+  }
+  const gateways = document.devices.filter((device) => reachOf.has(device.id));
   for (const lock of here.filter((device) => isWirelessLock(document, device))) {
     let near: { device: Device; feet: number; reachFt: number } | null = null;
     let covered = false;
     for (const gateway of gateways) {
-      const feet = feetBetween(sheet, lock, gateway);
-      const reachFt = gear.get(gateway.id)!.reachFt;
+      const feet = placedOn(gateway, sheet) ? feetBetween(sheet, lock, gateway) : feetAcrossSheets(sheets, lock, gateway);
+      const reachFt = reachOf.get(gateway.id)!;
       if (feet === null) continue;
       if (feet <= reachFt) covered = true;
       if (!near || feet < near.feet) near = { device: gateway, feet, reachFt };

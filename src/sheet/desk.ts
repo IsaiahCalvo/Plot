@@ -6,6 +6,8 @@ import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
 import { planFurniture } from "../document/plan-furniture.ts";
+import { planLegend } from "../document/plan-legend.ts";
+import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -117,6 +119,7 @@ import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { isSystemDiagramSheet } from "../document/system-page/diagram-sheets.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
 import { isCustomTableSheet } from "../document/tables/custom.ts";
 import { madeSheetSvg } from "./page-state-view.ts";
@@ -127,7 +130,7 @@ import { madeSheetSvg } from "./page-state-view.ts";
  */
 function isPatchingSheet(sheet: Sheet): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || Boolean(sheet.handLayout);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || Boolean(sheet.handLayout);
 }
 
 /**
@@ -692,6 +695,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${viewportEdgeHtml(view, liveVp ? undefined : input.focus)}
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
+            ${planLegendHtml(input.document, sheet)}
             <div class="notes-slot">${slot(
               "notes",
               sheet.notes
@@ -1311,8 +1315,37 @@ export function bindDesk(input: {
     const grew = now.height > held.fit.height + 1 || (Math.abs(now.height - held.fit.height) < 1 && Math.abs(now.left - held.fit.left) >= 1);
     const taller = onlyBottomEdge(held.rect, now) && now.height > held.rect.height + 1 && grew;
     if (!left && !taller) return false;
+    // A table closes in one frame, so the fit would snap the paper from 820 to 1084 px. It is
+    // fitted at once and eased from where it stood (FLIP). A left panel slides, and each of its
+    // steps is its own small fit, so that case needs no ease.
+    const from = taller ? { left: held.paperLeft, top: held.paperTop, width: paperSlot.getBoundingClientRect().width } : null;
     fitSheet();
+    if (from) easePaperFrom(from);
     return true;
+  };
+
+  let easeFrame = 0;
+  const easePaperFrom = (from: { left: number; top: number; width: number }): void => {
+    if (!paperSlot || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const slot = paperSlot;
+    const to = slot.getBoundingClientRect();
+    if (to.width < 1 || (Math.abs(to.left - from.left) < 1 && Math.abs(to.top - from.top) < 1 && Math.abs(to.width - from.width) < 1)) return;
+    cancelAnimationFrame(easeFrame);
+    slot.style.transition = "none";
+    slot.style.transformOrigin = "0 0";
+    slot.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+    easeFrame = requestAnimationFrame(() => {
+      slot.style.transition = "transform 180ms cubic-bezier(0.2, 0, 0, 1)";
+      slot.style.transform = "";
+      const done = (): void => {
+        slot.style.transition = "";
+        slot.style.transformOrigin = "";
+        slot.removeEventListener("transitionend", done);
+      };
+      slot.addEventListener("transitionend", done);
+      // A transition that never runs (a hidden tab) still lets go.
+      window.setTimeout(done, 260);
+    });
   };
 
   /** The desk size the paper and its margin were last laid out for. */
@@ -3122,6 +3155,16 @@ export function paperPixelSize(sheet: Sheet): { width: number; height: number } 
     width: sheet.template.paper.widthIn * PX_PER_IN,
     height: sheet.template.paper.heightIn * PX_PER_IN,
   };
+}
+
+/** The plan's own legend box, when its Show box is on, as the Issue prints it (plan-legend.ts). */
+function planLegendHtml(document: PlotDocument, sheet: Sheet): string {
+  const legend = planLegend(document, sheet);
+  if (!legend) return "";
+  const view = viewportBoxInches(sheet);
+  const k = PX_PER_IN;
+  const b = legend.box;
+  return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
 }
 
 /** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */

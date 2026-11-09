@@ -107,6 +107,10 @@ function onSamePlan(host: Host, closet: Closet, sheet: Sheet): Point | null {
   const mapped = underlayToViewport(viewportToUnderlay(at, plan.placement), here.placement);
   // The tag lands off this Sheet's frame, where the rest of the floor goes. On the frame it would show here,
   // so a Sheet that shows the same spot without the tag is another drawing reusing the page (bughunt 17).
+  // A page slid to another spot is the same floor cut again, and cuts overlap: South Amboy's MDF shows on
+  // B01, B02 and B03 with its tag on B01 only (Nov 9 audit), so its spot stands on the other two.
+  const slid = Math.abs(plan.placement.xIn - here.placement.xIn) > 0.1 || Math.abs(plan.placement.yIn - here.placement.yIn) > 0.1;
+  if (slid) return mapped;
   const view = viewportBoxInches(sheet);
   const onFrame = mapped.xIn >= 0 && mapped.yIn >= 0 && mapped.xIn <= view.w && mapped.yIn <= view.h;
   return onFrame ? null : mapped;

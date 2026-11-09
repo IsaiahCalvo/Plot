@@ -571,6 +571,11 @@
   z-index: 4;
 }
 
+/* A plan's own legend box (plan-legend.ts), over the plan and its Devices as the PDF prints it. */
+.plan-legend {
+  z-index: 4;
+}
+
 /* A callout's lines stay at least a pixel and a bit wide when the sheet is zoomed out, so it reads on the desk. */
 .view-callouts polygon,
 .view-callouts line,

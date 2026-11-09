@@ -30,7 +30,8 @@ describe("the riser at Schneider's scale", () => {
 
   it("prints 5 pt Arial at Arch D's scale, in two-line labels", () => {
     const words = texts(items);
-    expect(new Set(words.map((item) => Math.round(item.sizePt * 10) / 10))).toEqual(new Set([11])); // 5.04 pt on 11x17, Schneider's riser words (2026-10-04)
+    // Schneider's riser words are 5.04 pt on 11x17 (11 pt here, 2026-10-04); a riser of one column is drawn half as big again so it fills its Sheet (Nov 9).
+    expect(new Set(words.map((item) => Math.round(item.sizePt * 10) / 10))).toEqual(new Set([16.4]));
     expect(words.some((item) => item.text === "To Cameras (Typ. of 4):")).toBe(true);
     expect(words.some((item) => item.text === "C-2-01 thru C-2-04")).toBe(true);
     expect(words.filter((item) => item.text === "A1 (Typ.)").length).toBeGreaterThan(0);
@@ -46,7 +47,7 @@ describe("the riser at Schneider's scale", () => {
   it("bends branches into thin trunks and draws closets as dashed boxes", () => {
     expect(items.some((item) => item.kind === "path" && item.segments.some((seg) => seg.kind === "C"))).toBe(true);
     const lines = items.filter((item) => item.kind === "line" || item.kind === "path");
-    expect(Math.max(...lines.map((item) => (item as { widthPt: number }).widthPt))).toBeLessThan(0.6);
+    expect(Math.max(...lines.map((item) => (item as { widthPt: number }).widthPt))).toBeLessThan(0.6 * 1.5);
     expect(items.filter((item) => item.kind === "box" && item.dash).length).toBe(2);
   });
 

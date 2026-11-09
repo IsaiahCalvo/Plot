@@ -91,9 +91,30 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   // Davion 11, Somerset 3 + 1). A scope that buys one anyway (Hillsdale's 90) adds it as an Other Item.
   const onVerkada = new Set<string>();
   const bought = new Set(devices.map((device) => device.id));
-  const monitorCast = { doors: [] as Device[], included: 0 };
-  for (const build of panelJob(host as unknown as PanelHost).builds) {
+  // Counted a building at a time: South Amboy's two schools each run their own MonitorCast server, so the
+  // Elementary School controller's included license is no use to the Middle/High School's doors.
+  const pools = new Map<string, { doors: Device[]; included: number }>();
+  const poolOf = (device: Device) => {
+    const key = deviceBuilding(host as never, device).trim().toLowerCase();
+    if (!pools.has(key)) pools.set(key, { doors: [], included: 0 });
+    return pools.get(key)!;
+  };
+  const job = panelJob(host as unknown as PanelHost);
+  // A PIM400-1501 hub is its own MonitorCast controller, an LP1501 inside with its one door license: its AD-400
+  // doors take a license each too (South Amboy's 11, which no panel port holds; Nov 9 audit).
+  if (job.builds.some((build) => build.family === "ipro")) {
+    const hubs = new Set<string>();
+    for (const { door, gateway } of job.ownGateway ?? []) {
+      if (!bought.has(door.lead.id)) continue;
+      const pool = poolOf(gateway.lead);
+      if (!pool.doors.includes(door.lead)) pool.doors.push(door.lead);
+      if (!hubs.has(gateway.id) && bought.has(gateway.lead.id)) pool.included += BOARD_DOORS["MC-LP1501"]!;
+      hubs.add(gateway.id);
+    }
+  }
+  for (const build of job.builds) {
     if (build.family === "ipro") {
+      const monitorCast = poolOf(build.panel.device);
       const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
       const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc").map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
       for (const lead of leads) if (bought.has(lead.id) && !monitorCast.doors.includes(lead)) monitorCast.doors.push(lead);
@@ -121,12 +142,13 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
   }
-  const extra = monitorCast.doors.length - monitorCast.included;
+  const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);
+  const extra = short.reduce((sum, pool) => sum + pool.doors.length - pool.included, 0);
   // A line he already typed under Other Items (the rebuilt jobs added IPMC-UL by hand before Plot counted it) stands: no second one.
   const typed = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => (item.partNumber ?? "").trim().toUpperCase() === LIC.monitorCast.part);
   if (extra > 0 && !typed) {
     const line = { part: LIC.monitorCast.part, description: LIC.monitorCast.description, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
-    for (const door of monitorCast.doors) {
+    for (const door of short.flatMap((pool) => pool.doors)) {
       line.ids.add(door.id);
       const typical = typicalOf(host, door);
       if (typical) line.codes.add(typicalCode(typical));
