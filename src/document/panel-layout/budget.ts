@@ -3,7 +3,7 @@ import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
-import { hasGateway } from "./wireless.ts";
+import { gatewayPartOf, gatewayProductOf, hasGateway } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
@@ -101,8 +101,12 @@ export function doorLoads(landing: Landing): Load[] {
   // A PIM door's lock runs on its own batteries (H02 reads "None (battery lock)").
   const battery = hasGateway(spec);
   const onSupply = new Set(lockSupplyAuxPartsOf(spec).map((p) => p.id));
+  const gatePart = landing.gatewayVolts === 24 ? gatewayPartOf(spec) : null;
+  const gate24 = gatePart ? gatewayProductOf(spec)?.mA24 : undefined;
   return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
     .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
+    // A gateway the kit feeds 24 VDC draws its 24 VDC figure (build.ts Landing.gatewayVolts).
+    .map((load) => (load && gate24 !== undefined && load.what === gatePart?.label ? { ...load, mA: gate24 } : load))
     .filter((l): l is Load => l !== null);
 }
 
