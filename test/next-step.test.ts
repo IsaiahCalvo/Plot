@@ -61,3 +61,22 @@ describe("the Next card leads through the closet's tag and its cables", () => {
     expect(nextStep({ ...done, cablesToLand: 0 })?.kind).toBe("address");
   });
 });
+
+describe("the Next card leads a door job to its Typical and its panel", () => {
+  const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
+  const done = { sheets, deviceCount: 10, closetCount: 1, hasAddress: false };
+
+  it("asks for a Typical before the closet, naming the Devices", () => {
+    const noTypical = { sheetId: "B1", deviceIds: ["a", "b", "c"], kindWord: "door" };
+    expect(nextStep({ ...done, closetCount: 0, noTypical })).toMatchObject({ kind: "typical", label: "Pick a Typical for 3 doors", sheetId: "B1" });
+    expect(nextStep({ ...done, noTypical: { ...noTypical, deviceIds: ["a"] } })?.label).toBe("Pick a Typical for the door");
+    expect(nextStep({ ...done, noTypical: { ...noTypical, deviceIds: [] } })?.kind).toBe("address");
+  });
+
+  it("asks for an access panel once the cables are landed", () => {
+    expect(nextStep({ ...done, cablesToLand: 2, doorsWithNoPanel: 10 })?.kind).toBe("land");
+    expect(nextStep({ ...done, doorsWithNoPanel: 10 })).toMatchObject({ kind: "panel", label: "Add an access panel for 10 doors" });
+    expect(nextStep({ ...done, doorsWithNoPanel: 1 })?.label).toBe("Add an access panel for 1 door");
+    expect(nextStep({ ...done, doorsWithNoPanel: 0 })?.kind).toBe("address");
+  });
+});

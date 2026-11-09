@@ -210,7 +210,7 @@ import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./doc
 import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
 import { landAllPlans } from "./document/land-all.ts";
 import { modelProblems } from "./document/links/document.ts";
-import { cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -6924,6 +6924,14 @@ function provideSlots(): void {
     const many = actions.length > 1;
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
+    render();
+  });
+  pickDevicesNow.provide((sheetId, deviceIds) => {
+    if (!state.document || deviceIds.length === 0) return;
+    if (sheetId !== state.selectedSheetId) openSheet(sheetId);
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) } });
+    syncSelectedDevice();
+    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. Choose in the Typical row.`);
     render();
   });
   landAllNow.provide((closetId) => {

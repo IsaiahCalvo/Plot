@@ -9,7 +9,7 @@ import type { Sheet } from "./sheet.ts";
  * hand-over (System Surveyor, CCTV Design Tool) name the step the same way.
  */
 
-export type NextStepKind = "plan" | "scale" | "devices" | "closet" | "spot" | "land" | "panel" | "address" | "issue";
+export type NextStepKind = "plan" | "scale" | "devices" | "typical" | "closet" | "spot" | "land" | "panel" | "address" | "issue";
 
 export type NextStep = {
   readonly kind: NextStepKind;
@@ -28,6 +28,10 @@ export type NextStepHost = {
   /** Doors with no port because their access panel is full, and that panel's tag. Left out or 0, the step is skipped. */
   readonly doorsWithNoPort?: number;
   readonly fullPanel?: string;
+  /** Devices of one kind on one Sheet with no Typical, their own or their Block's (ten "Door" Blocks). Left out or empty, the step is skipped. */
+  readonly noTypical?: { readonly sheetId: string; readonly deviceIds: readonly string[]; readonly kindWord: string };
+  /** Doors that land on an access panel, on a job with no access panel. Left out or 0, the step is skipped. */
+  readonly doorsWithNoPanel?: number;
   /** A closet shown on no plan, on a job with no home run drawn: cables have nothing to measure to. Left out, the step is skipped. */
   readonly closetOffPlan?: string;
   /** Data cables with no far end that Land all can land, and the switch they go on. Left out or 0, the step is skipped. */
@@ -51,6 +55,12 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (host.deviceCount === 0) {
     return { kind: "devices", label: "Place Devices", why: "Drag them from the Stencil onto the plan." };
   }
+  // A door job from blank (2026-11-09): ten "Door" Blocks bring no Typical, so no parts, cable or detail, and the
+  // card went on to Issue, which said "7 facts missing" in one folded line.
+  if (host.noTypical && host.noTypical.deviceIds.length > 0) {
+    const n = host.noTypical.deviceIds.length;
+    return { kind: "typical", label: `Pick a Typical for ${n === 1 ? `the ${host.noTypical.kindWord}` : `${n} ${host.noTypical.kindWord}s`}`, why: "It gives them their parts, cable and detail. Plot picks them; choose in the Typical row.", sheetId: host.noTypical.sheetId };
+  }
   if (host.closetCount === 0) {
     return { kind: "closet", label: "Add the main closet", why: "Cables run to it, and Plot draws the riser from it." };
   }
@@ -62,6 +72,10 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if ((host.cablesToLand ?? 0) > 0) {
     const n = host.cablesToLand!;
     return { kind: "land", label: `Land ${n} ${n === 1 ? "cable" : "cables"}${host.landOn ? ` on ${host.landOn}` : ""}`, why: "Each takes a switch port on the Patching Schedule." };
+  }
+  if ((host.doorsWithNoPanel ?? 0) > 0) {
+    const n = host.doorsWithNoPanel!;
+    return { kind: "panel", label: `Add an access panel for ${n} ${n === 1 ? "door" : "doors"}`, why: "Drop an Access panel from the Stencil by its closet. The doors land on its ports." };
   }
   // Doors added later (a new floor in week two, 2026-11-09) landed on a full panel, and only the Issue box said so.
   if ((host.doorsWithNoPort ?? 0) > 0) {
@@ -81,6 +95,8 @@ export const NEXT_STEP_TARGET: Readonly<Record<NextStepKind, string>> = {
   plan: ".viewport-file-btn",
   scale: "[data-calibrate-start]",
   devices: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
+  // Pressed through its own slot (page-rail.ts `data-next-pick`): it picks the Devices so the Typical row is in the panel.
+  typical: "",
   closet: '[data-left-panel="closets"][aria-pressed="false"], [data-cl-add]',
   spot: '[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot]',
   land: '[data-left-panel="closets"][aria-pressed="false"], [data-link-land-all]',

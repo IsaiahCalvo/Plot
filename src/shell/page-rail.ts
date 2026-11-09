@@ -14,7 +14,12 @@ import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { landAllPlans } from "../document/land-all.ts";
+import { deviceTypical } from "../document/view-cone-resolve.ts";
+import { isPanelDevice } from "../document/panel-layout/doors.ts";
+import { isWork } from "../document/device-status.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
+import { blockLabel } from "../sheet/stencil.ts";
+import type { Block } from "../document/model.ts";
 import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
 
 /**
@@ -70,6 +75,39 @@ function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
   return second < 0 ? html : html.slice(0, second) + ppKit.spill(html.slice(second), 1);
 }
 
+/**
+ * Placed Devices of one Block on one Sheet that have no Typical, their own or their Block's, and none ruled out
+ * (TBD and Blank are choices). This Sheet's group first, the largest of them.
+ */
+function kindWordOf(document: PlotDocument, block: Block): string {
+  const label = blockLabel(document, block);
+  const words = label.replace(/ \([^)]*\)$/, "");
+  return words === label ? `${words} Device` : words.toLowerCase();
+}
+
+const noTypicalCache = new WeakMap<PlotDocument, Map<string, { sheetId: string; deviceIds: string[]; kindWord: string }>>();
+
+export function devicesWithNoTypical(document: PlotDocument, sheetId: string): { sheetId: string; deviceIds: string[]; kindWord: string } | null {
+  let groups = noTypicalCache.get(document);
+  if (!groups) {
+    groups = new Map();
+    for (const device of document.devices) {
+      if (device.placement.kind !== "placed" || device.typical !== null) continue;
+      const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+      // Doors only: a door with no Typical has no reader, lock, cable or detail. The rebuilt jobs issue with a
+      // door contact or a desk station that takes none, and the card must not hold them at this step.
+      if (!block || block.figure !== "door" || deviceTypical(document, device)) continue;
+      const key = `${device.placement.sheetId}|${block.id}`;
+      const group = groups.get(key) ?? { sheetId: device.placement.sheetId, deviceIds: [], kindWord: kindWordOf(document, block) };
+      group.deviceIds.push(device.id);
+      groups.set(key, group);
+    }
+    noTypicalCache.set(document, groups);
+  }
+  const all = [...groups.values()].sort((a, b) => Number(b.sheetId === sheetId) - Number(a.sheetId === sheetId) || b.deviceIds.length - a.deviceIds.length);
+  return all[0] ?? null;
+}
+
 /** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
 const closetStepCache = new WeakMap<PlotDocument, { closetOffPlan?: string; cablesToLand?: number; landOn?: string }>();
 
@@ -99,11 +137,16 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
   const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
   const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
-  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
+  const noTypical = devicesWithNoTypical(document, sheet.id);
+  const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
+  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
   const off = ppKit.canEdit() && !where ? "" : "disabled";
+  if (step.kind === "typical" && noTypical) {
+    return `<div class="pp-next" data-next-step="typical"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-pick="${ppKit.esc(noTypical.deviceIds.join(","))}" data-sheet-id="${ppKit.esc(noTypical.sheetId)}" ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  }
   const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${NEXT_STEP_TARGET[step.kind]}'`;
   return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
 }
