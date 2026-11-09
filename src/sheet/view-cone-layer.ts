@@ -5,7 +5,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
 import { doriAlphas } from "../document/view-cone.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
-import { handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
+import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 
 /**
@@ -71,6 +71,7 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
       const ty = ay + (cone.tip.yIn * px - ay) * near;
       handle =
         `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${tx}" y2="${ty}" />` +
+        gripPadSvg(`data-cone-handle="${esc(device.id)}"`, tx, ty, ROTATE_R_PX * 2, zoom) +
         `<circle class="handle handle-endpoint view-cone-handle" data-cone-handle="${esc(device.id)}" cx="${tx}" cy="${ty}" r="${r}" stroke-width="${ring}"><title>Drag to turn the camera. Shift snaps to 15°.</title></circle>`;
     }
   }

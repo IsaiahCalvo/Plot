@@ -1,4 +1,5 @@
 import { normalizeHeading } from "../document/view-cone.ts";
+import { DRAG_START_PX } from "./handle-kit.ts";
 import { liveViewportTurn, screenAngleToPlan } from "./viewport-camera.ts";
 
 /**
@@ -7,6 +8,11 @@ import { liveViewportTurn, screenAngleToPlan } from "./viewport-camera.ts";
  * screen, so zoom and scroll need no math. Shift snaps to 15 degrees like
  * every other turn in Plot. Each frame writes; the release is one undo step
  * (main.ts `dragWrite`).
+ *
+ * The handle keeps the angle it was pressed at: a press 4 px off its middle
+ * used to swing the camera a few degrees on the first move. Nothing turns for
+ * the first 4 px, so a click writes nothing, and Esc puts the heading back
+ * (interaction-rules section 7).
  */
 
 export const CONE_SNAP_DEG = 15;
@@ -22,13 +28,26 @@ export function headingToward(apex: { x: number; y: number }, pointer: { x: numb
   return normalizeHeading(out);
 }
 
+/** Screen angle from the camera to a point, compass style: 0 up, 90 right. */
+function screenAngle(apex: { x: number; y: number }, to: { x: number; y: number }): number {
+  return (Math.atan2(to.x - apex.x, -(to.y - apex.y)) * 180) / Math.PI;
+}
+
+/** The pointer, turned back about the camera by the angle the press was off the handle's middle. */
+export function unturned(apex: { x: number; y: number }, pointer: { x: number; y: number }, offDeg: number): { x: number; y: number } {
+  const rad = (-offDeg * Math.PI) / 180;
+  const dx = pointer.x - apex.x;
+  const dy = pointer.y - apex.y;
+  return { x: apex.x + dx * Math.cos(rad) - dy * Math.sin(rad), y: apex.y + dx * Math.sin(rad) + dy * Math.cos(rad) };
+}
+
 export function bindViewConeDrag(input: {
   viewport: HTMLElement;
   desk: HTMLElement;
   /** `beam` when the handle is a radio's (range-layer.ts), else a camera's. */
   onTurn: (deviceId: string, headingDeg: number, what: "camera" | "beam") => void;
 }): void {
-  let live: { deviceId: string; apex: { x: number; y: number }; last: number | null; what: "camera" | "beam" } | null = null;
+  let live: { deviceId: string; apex: { x: number; y: number }; last: number | null; what: "camera" | "beam"; offDeg: number; startDeg: number; downX: number; downY: number; moved: boolean } | null = null;
 
   const apexOf = (deviceId: string): { x: number; y: number } | null => {
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
@@ -39,7 +58,11 @@ export function bindViewConeDrag(input: {
 
   const move = (event: PointerEvent): void => {
     if (!live) return;
-    const heading = headingToward(live.apex, { x: event.clientX, y: event.clientY }, event.shiftKey, liveViewportTurn());
+    if (!live.moved) {
+      if (Math.hypot(event.clientX - live.downX, event.clientY - live.downY) < DRAG_START_PX) return;
+      live.moved = true;
+    }
+    const heading = headingToward(live.apex, unturned(live.apex, { x: event.clientX, y: event.clientY }, live.offDeg), event.shiftKey, liveViewportTurn());
     if (heading === live.last) return;
     live.last = heading;
     input.onTurn(live.deviceId, heading, live.what);
@@ -50,6 +73,16 @@ export function bindViewConeDrag(input: {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", end);
+    window.removeEventListener("keydown", onKey, true);
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !live) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const was = live;
+    // The write goes first, while the turn's undo step is still open.
+    if (was.moved && was.last !== null && was.last !== was.startDeg) input.onTurn(was.deviceId, was.startDeg, was.what);
+    end();
   };
 
   input.viewport.addEventListener(
@@ -60,7 +93,21 @@ export function bindViewConeDrag(input: {
       if (!deviceId || event.button !== 0) return;
       const apex = apexOf(deviceId);
       if (!apex) return;
-      live = { deviceId, apex, last: null, what: hit?.hasAttribute("data-range-handle") ? "beam" : "camera" };
+      const box = hit!.getBoundingClientRect();
+      const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const press = { x: event.clientX, y: event.clientY };
+      live = {
+        deviceId,
+        apex,
+        last: null,
+        what: hit?.hasAttribute("data-range-handle") ? "beam" : "camera",
+        offDeg: screenAngle(apex, press) - screenAngle(apex, middle),
+        startDeg: headingToward(apex, middle, false, liveViewportTurn()),
+        downX: press.x,
+        downY: press.y,
+        moved: false,
+      };
+      window.addEventListener("keydown", onKey, true);
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);

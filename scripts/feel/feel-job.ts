@@ -19,5 +19,12 @@ document = applyAction({ document, action: { type: "drawRectangle", sheetId, a: 
 document = applyAction({ document, action: { type: "placeSheetTable", sheetId, kind: "camera" } });
 document = applyAction({ document, action: { type: "dropDevice", sheetId, blockId: "block-c", xIn: 6, yIn: 9 } });
 document = applyAction({ document, action: { type: "dropDevice", sheetId, blockId: "block-c", xIn: 8, yIn: 11 } });
+document = applyAction({ document, action: { type: "drawPathway", sheetId, id: "feel-route", kind: "conduit", points: [{ xIn: 20, yIn: 13 }, { xIn: 23, yIn: 13 }, { xIn: 23, yIn: 16 }, { xIn: 26, yIn: 16 }] } });
+// A wall layout he draws himself, for the box drags: plywood, a rack and two wall boxes.
+document = applyAction({ document, action: { type: "addHandLayout", section: "G", kind: "wall", title: "Feel wall" } });
+const wallId = document.sections.flatMap((section) => section.sheets).find((sheet) => "handLayout" in sheet && sheet.handLayout)?.id ?? "";
+document = applyAction({ document, action: { type: "addHandBox", sheetId: wallId, part: { id: "PLY" }, xIn: 0, yIn: 0 } });
+document = applyAction({ document, action: { type: "addHandBox", sheetId: wallId, part: { id: "AC41" }, xIn: 6, yIn: 10, tag: "ACP-1" } });
+document = applyAction({ document, action: { type: "addHandBox", sheetId: wallId, part: { id: "AC12" }, xIn: 28, yIn: 40, tag: "ACP-2" } });
 const file = savePlot({ document, path: path.join(root, "Feel", "Feel.plt") });
-console.log(file, sheetId);
+console.log(file, sheetId, wallId);

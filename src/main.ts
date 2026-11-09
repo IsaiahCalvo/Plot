@@ -206,7 +206,8 @@ import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
-import { putInRevisionNow, renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./document/cloud-delta.ts";
+import { putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -255,7 +256,7 @@ import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./do
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
-import { DEFAULT_TEXT_SIZE_PT } from "./document/text-size.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
 import { syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
@@ -5503,7 +5504,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
-      sizePt: nextTextSize("text"),
+      sizePt: nextTextSize("text", sheetId),
     };
   }
   if (commit.type === "drawCallout") {
@@ -5519,7 +5520,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
-      sizePt: nextTextSize("callout"),
+      sizePt: nextTextSize("callout", sheetId),
     };
   }
   if (commit.type === "drawView") {
@@ -5549,8 +5550,9 @@ function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillSty
 }
 
 /** The size a new Text box or Callout gets: the one that tool last used, 6.29 pt on 11x17 at first (text-size.ts). */
-function nextTextSize(tool: "text" | "callout"): number {
-  return paintForTool(toolSettings(), tool).sizePt ?? DEFAULT_TEXT_SIZE_PT;
+function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
+  const sheet = sheetId && state.document ? allSheets(state.document).find((item) => item.id === sheetId) : null;
+  return paintForTool(toolSettings(), tool).sizePt ?? firstTextSizePt(sheet);
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
@@ -6911,6 +6913,28 @@ function provideSlots(): void {
     // One undo step for every family (ruling 2026-10-03).
     if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Each family now numbers from 1")) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
+    render();
+  });
+  setPastCloudsNow.provide((revision) => {
+    const doc = state.document;
+    if (!doc) return;
+    const actions = pastCloudActions(doc, revision);
+    if (actions.length === 0) return;
+    // One undo step, however many clouds.
+    const many = actions.length > 1;
+    if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
+    render();
+  });
+  removePastCloudsNow.provide(() => {
+    const doc = state.document;
+    if (!doc) return;
+    const actions = pastCloudRemovals(doc);
+    const count = cloudsFromPastIssues(doc).reduce((sum, item) => sum + item.count, 0);
+    if (actions.length === 0) return;
+    // One undo step, however many clouds and Sheets.
+    if (!runSheetEdit(actions as PlotAction[], `Take off ${count === 1 ? "an old cloud" : "old clouds"}`, `${count} old ${count === 1 ? "cloud is" : "clouds are"} off`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
   putInRevisionNow.provide((revision, numbers) => {

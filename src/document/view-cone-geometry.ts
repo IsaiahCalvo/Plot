@@ -7,6 +7,8 @@ export type ConePoint = RangePoint;
 export type ViewCone = {
   /** Floor reach in meters (what the cone's arc stands for). */
   readonly reachM: number;
+  /** Set when the cone is drawn shorter than its reach (a plan with no Walls): how far it is drawn, in meters. */
+  readonly drawnM?: number;
   /** The angle drawn per head, degrees. */
   readonly angleDeg: number;
   readonly headingDeg: number;
@@ -88,6 +90,9 @@ function fan(apex: ConePoint, headingDeg: number, angleDeg: number, r: number): 
  * Null when the purpose is out of reach (for example a fisheye mounted too
  * high for Identify) or the plan has no scale.
  */
+/** A cone wider than a half turn is drawn to this share of `drawMostIn`. */
+export const WIDE_CONE_SHARE = 0.6;
+
 export function viewCone(input: {
   readonly lens: CameraLens;
   readonly view: DeviceView | undefined;
@@ -99,6 +104,8 @@ export function viewCone(input: {
   readonly walls?: readonly (readonly [ConePoint, ConePoint])[];
   /** Also work out the DORI bands inside the cone. */
   readonly bands?: boolean;
+  /** Draw the cone no longer than this (Viewport paper inches). Its true reach still reads in `reachM`. */
+  readonly drawMostIn?: number;
 }): ViewCone | null {
   const scale = input.paperInPerWorldIn;
   if (!scale || !(scale > 0) || !Number.isFinite(scale)) return null;
@@ -109,7 +116,13 @@ export function viewCone(input: {
   if (!(lensM > 0)) return null;
   const typedM = input.view?.reachFt !== undefined ? input.view.reachFt / 3.28084 : Infinity;
   const reachM = Math.min(lensM, typedM);
-  const r = reachM * IN_PER_M * scale;
+  const fullIn = reachM * IN_PER_M * scale;
+  // A camera that sees most of the way round paints a disc, not a wedge: it gets a shorter cap so it covers no more paper.
+  const sweepDeg = lens.layout === "fisheye" ? 360 : Math.min(360, angleDeg * Math.max(1, headHeadingsDeg(lens, input.view).length));
+  const mostIn = input.drawMostIn !== undefined && input.drawMostIn > 0 ? input.drawMostIn * (sweepDeg > 180 ? WIDE_CONE_SHARE : 1) : Infinity;
+  const short = mostIn < fullIn;
+  const r = short ? mostIn : fullIn;
+  const drawnM = short ? r / (IN_PER_M * scale) : reachM;
   const { dx, dy } = along(headingDeg);
   const tip = { xIn: input.apex.xIn + dx * r, yIn: input.apex.yIn + dy * r };
   const walls = input.walls ?? [];
@@ -123,10 +136,10 @@ export function viewCone(input: {
     ? []
     : DORI_PURPOSES.filter((item) => item.pxPerM > own.pxPerM)
         .map((item) => ({ item, m: floorReachM(lens, angleDeg, item.pxPerM, input.heightM) }))
-        .filter(({ m }) => m > 0 && m < reachM)
+        .filter(({ m }) => m > 0 && m < drawnM)
         .sort((a, b) => a.m - b.m)
         .map(({ item, m }) => ({ purpose: item.id, label: item.label, reachM: m, polygons: shape(m * IN_PER_M * scale) }));
-  return { reachM, angleDeg: fisheye ? 360 : angleDeg, headingDeg, polygons: shape(r), tip, ...(input.bands ? { bands, purpose: own.id } : {}) };
+  return { reachM, angleDeg: fisheye ? 360 : angleDeg, headingDeg, polygons: shape(r), tip, ...(short ? { drawnM } : {}), ...(input.bands ? { bands, purpose: own.id } : {}) };
 }
 
 /** A hit closer than this to the camera (paper inches) is the wall it hangs on, not one it looks through. */

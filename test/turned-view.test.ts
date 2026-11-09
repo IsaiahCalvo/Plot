@@ -16,7 +16,7 @@ import {
   viewportWorldTransform,
   zoomViewportAbout,
 } from "../src/sheet/viewport-camera.ts";
-import { headingToward } from "../src/sheet/view-cone-drag.ts";
+import { headingToward, unturned } from "../src/sheet/view-cone-drag.ts";
 import { makePng } from "./underlay-fixtures.ts";
 
 type Action = Parameters<typeof applyAction>[0]["action"];
@@ -133,5 +133,18 @@ describe("an unturned view", () => {
     expect(screenDeltaToPlan(3, 4, 0)).toEqual({ dx: 3, dy: 4 });
     expect(arrowToPlanAxis(0, -1, 0)).toEqual({ dx: 0, dy: -1 });
     expect(viewportWorldTransform({ zoom: 2, xIn: 1, yIn: 0 })).toBe(`translate(${PX_PER_IN}px, 0px) scale(2)`);
+  });
+});
+
+describe("the cone's turn handle keeps the angle it was pressed at", () => {
+  it("a press off the handle's middle does not swing the camera", () => {
+    const apex = { x: 100, y: 100 };
+    // The handle sits straight up; the press lands 5 px to its right, 60 px out: about 4.8 degrees off.
+    const off = (Math.atan2(5, 60) * 180) / Math.PI;
+    const first = headingToward(apex, unturned(apex, { x: 105, y: 40 }, off), false);
+    expect(first).toBeCloseTo(0, 1);
+    // Dragged a quarter turn on, the heading is a quarter turn on, not that plus the miss.
+    const later = headingToward(apex, unturned(apex, { x: 160, y: 105 }, off), false);
+    expect(later).toBeCloseTo(90, 1);
   });
 });

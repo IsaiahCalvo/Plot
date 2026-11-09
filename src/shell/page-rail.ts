@@ -12,6 +12,7 @@ import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underla
 import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { panelJob } from "../document/panel-layout/index.ts";
 import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
 
 /**
@@ -73,12 +74,17 @@ function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
  */
 function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const sheets = allSheets(document);
-  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length });
+  const hasAddress = sheets.some((item) => Boolean(item.titleBlock.address?.trim() || item.titleBlock.site?.trim()));
+  // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
+  const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
+  const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
+  const step = nextStep({ sheets, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, doorsWithNoPort, ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}) });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
   const off = ppKit.canEdit() && !where ? "" : "disabled";
-  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-forward='${NEXT_STEP_TARGET[step.kind]}' ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${NEXT_STEP_TARGET[step.kind]}'`;
+  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
 }
 
 export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {

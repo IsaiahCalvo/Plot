@@ -136,3 +136,12 @@ describe("three closets on one floor", () => {
     }
   });
 });
+
+describe("floors cut into Sheets", () => {
+  it("keeps the short floors together over one floor that fills a Sheet", async () => {
+    const { riserFloorSplit } = await import("../src/document/riser/riser-pages.ts");
+    // Bottom up: Cape May PD's first floor fills C01; floors 2 and 3 share C02 instead of a Sheet each.
+    expect(riserFloorSplit([700, 60, 60], 720)).toEqual([1, 2]);
+    expect(riserFloorSplit([300, 300, 300, 300, 300, 300, 300], 1300)).toEqual([4, 3]);
+  });
+});

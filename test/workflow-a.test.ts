@@ -24,7 +24,7 @@ describe("Notes list rows", () => {
     const sheet = document.sections.find((section) => section.letter === "B")!.sheets[0]!;
     const second = sheet.notes!.notes[1]!;
     const html = renderNotesListHtml({ sheet, pendingMarkerNoteId: null, pendingMarkerPuff: false, selectedNoteId: second.id });
-    expect(html.match(/<textarea class="nl-text" data-nl-text=/g)).toHaveLength(2);
+    expect(html.match(/<textarea class="nl-text" [^>]*data-nl-text=/g)).toHaveLength(2);
     expect(html).toContain(">Door contacts in head</textarea>");
     expect(html).toContain("Place marker for note 2");
     const armed = renderNotesListHtml({ sheet, pendingMarkerNoteId: second.id, pendingMarkerPuff: false, selectedNoteId: second.id });

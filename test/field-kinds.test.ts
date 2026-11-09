@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { cellKindOf, type GridView } from "../src/sheet/schedule-grid-map.ts";
 import { atRest, clean, fits, formatMoney, formatPhone, formatDate, offer, rawMoney, FIELD_KINDS } from "../src/shell/field-kinds.ts";
 
 describe("field kinds: what a field may hold", () => {
@@ -132,6 +133,24 @@ describe("every field names its kind", () => {
     expect(missing).toEqual([]);
   });
 
+  it("in fields made by code", () => {
+    // A scratch box is never typed in: sheet-paint.ts decodes HTML with one, and
+    // schedule-grid.ts keeps one off screen as the grid's clipboard sink.
+    const SCRATCH = /const (scratch|sink) = /;
+    const missing: string[] = [];
+    for (const file of files("src")) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, index) => {
+        const made = /createElement\("(input|textarea)"\)/.test(line) || /setAttribute\("contenteditable"/.test(line);
+        if (!made || SCRATCH.test(line)) return;
+        const near = lines.slice(index, index + 8).join("\n");
+        if (/\.type = "file"/.test(near) || /dataset\.kind = /.test(near)) return;
+        missing.push(`${file}:${index + 1}`);
+      });
+    }
+    expect(missing).toEqual([]);
+  });
+
   it("no browser number box: it drops letters in silence", () => {
     const found = files("src").filter((file) => /<input[^>]*type="number"/.test(readFileSync(file, "utf8")));
     expect(found).toEqual([]);
@@ -145,5 +164,29 @@ describe("a speaker's Tap says why it refuses words", () => {
     expect(wattsText("5 W @ 70 V")).toBe(5);
     expect(wattsText("1/2W")).toBe(0.5);
     expect(tapProblem("Sweep 3")).toMatch(/Type the tap in watts/);
+  });
+});
+
+describe("schedule cells: a number-only column refuses letters as typed", () => {
+  const view = (columns: readonly { key: string; readOnly?: boolean }[], more: Partial<GridView> = {}): GridView =>
+    ({ kind: "camera", columns: columns.map((column) => ({ title: column.key, width: 80, readOnly: false, ...column })), ids: [], cells: [], ...more }) as unknown as GridView;
+
+  it("Qty is whole, a Mount Height is a height, storage numbers are numbers", () => {
+    const set = view([{ key: "qty" }, { key: "mount" }, { key: "tap" }, { key: "port" }, { key: "ip" }], {
+      setEdits: [{ kind: "bomItem", field: "qty" }, { kind: "field", field: "mountHeight" }, { kind: "field", field: "tap" }, { kind: "panelPort", field: "port" }, { kind: "patch", field: "ip" }],
+    });
+    expect([0, 1, 2, 3, 4].map((x) => cellKindOf(set, x))).toEqual(["whole", "height", null, null, null]);
+    const old = view([{ key: "mountHeight" }, { key: "recordKbps" }, { key: "fps" }, { key: "motion" }, { key: "recordDays" }, { key: "description" }, { key: "fps", readOnly: true }]);
+    expect([0, 1, 2, 3, 4, 5, 6].map((x) => cellKindOf(old, x))).toEqual(["height", "number", "number", "percent", "number", null, null]);
+  });
+
+  it("a custom table's column named like one of them stays free", () => {
+    expect(cellKindOf(view([{ key: "fps" }], { customKeys: ["c1"] }), 0)).toBeNull();
+  });
+
+  it("a height takes feet, inches and AFF, and no other word", () => {
+    for (const good of ["10 ft", "10'-0\"", "96", "96 in", "8'-6\" AFF", "10 f", "9' a"]) expect(fits("height", good), good).toBe(true);
+    for (const bad of ["ten", "10 m", "10 high"]) expect(fits("height", bad), bad).toBe(false);
+    expect(offer("whole", "1", "x", "")).toEqual({ insert: null, refused: true });
   });
 });
