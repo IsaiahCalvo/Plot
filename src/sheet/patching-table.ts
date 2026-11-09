@@ -13,7 +13,7 @@ import { BAND_FILL } from "../document/set-schedules/layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { autoRoomsFor, withAutoLocations } from "../document/auto-location.ts";
 import { derivedRooms } from "./derived-rooms.ts";
-import { patchingCellText, patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
+import { patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
 
 function esc(value: string): string {
   return value
@@ -53,6 +53,14 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
     return cell.lines.map((line) => `
       <text x="0" y="0" transform="translate(${left + layout.cellPaddingIn} ${line.yIn}) scale(0.82 1)" font-size="${cell.sizePt / 72}" font-family="Arial, Helvetica, sans-serif" fill="#111">${esc(line.text)}</text>`).join("");
   };
+
+  // What the blank columns are for, as Issue prints it (print.ts): right-set on the title's line, Arial squeezed to 82 %.
+  const fillIn = patchingFillInNote(lines.flatMap((line) => (line.kind === "row" ? [line.row] : [])), printed, input.document);
+  const fillInSize = Math.min(layout.typePt, 10) / 72;
+  const fillInSvg = fillIn
+    ? `
+      <text data-patching-fill-in x="0" y="0" transform="translate(${x + width} ${pad + 0.3}) scale(0.82 1)" text-anchor="end" font-size="${fillInSize}" font-family="Arial, Helvetica, sans-serif" fill="#111">${esc(fillIn)}</text>`
+    : "";
 
   const headerCells = printed.map((column) => column.header).map((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
@@ -97,7 +105,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   return `
     <svg class="patching-sheet-table" letter-spacing="0" viewBox="0 0 ${box.w} ${box.h}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${PATCHING_TITLE}">
       <rect x="0" y="0" width="${box.w}" height="${box.h}" fill="#fff"/>
-      <text x="${pad}" y="${pad + 0.3}" font-size="0.25" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#111">${esc(input.sheet.titleBlock.drawingTitle || PATCHING_TITLE)}</text>
+      <text x="${pad}" y="${pad + 0.3}" font-size="0.25" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#111">${esc(input.sheet.titleBlock.drawingTitle || PATCHING_TITLE)}</text>${fillInSvg}
       ${headerCells}
       ${body}
       ${hits}

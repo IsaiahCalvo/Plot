@@ -22,10 +22,10 @@ const rowsOf = (table: any): any[] => table.groups.flatMap((group: any) => group
 describe("Storage and Bandwidth", () => {
   it("groups the recorder cameras and works out bandwidth and storage as EDC's calculator does; Verkada stays off", async () => {
     const table = await ok("schedule", "show", JOB, "storage");
-    // Not in the set until he puts it there; then it prints beside the Camera Schedule.
+    // Not in the set until he puts it there; then it prints under the Camera Schedule, on its Sheet.
     expect(table.sheets).toEqual([]);
     await ok("schedule", "sheets", JOB, "storage");
-    expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["N02"]);
+    expect((await ok("schedule", "show", JOB, "storage")).sheets).toEqual(["N01"]);
     const rows = rowsOf(table);
     expect(rows).toHaveLength(1);
     // 3 heads x 3010 Kbps (5M, H.265, 10 FPS); 2 cameras = 18.06 Mbps; 30 days at 100 % = 5,851.44 GB.

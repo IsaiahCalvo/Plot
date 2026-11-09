@@ -60,6 +60,8 @@ beforeEach(async () => {
   await ok("job", "new", JOB, "--name", "Keys School");
   // Slice 12: the Cable Schedule and parts list print by themselves in G; these walks put the Cable Schedule in when they want it.
   for (const kind of ["cable", "bom"]) await ok("schedule", "sheets", JOB, kind, "--off");
+  // These walks are about numbering whole Sheets, so the Cable Schedule keeps its own Sheet instead of sharing G01.
+  await ok("schedule", "sheets", JOB, "cable", "--own-sheet");
   for (const name of ["MDF", "IDF 1", "IDF 2"]) await ok("closet", "add", JOB, "--floor", "1", "--name", name);
   let x = 4;
   for (const name of ["MDF", "IDF 1", "IDF 2"]) {
@@ -221,7 +223,7 @@ describe("anchored notes on detail and riser pages", () => {
 });
 
 describe("a PLT saved before pages carried keys", () => {
-  it("opens unchanged, then numbers G by the rule with his note on its closet's page", async () => {
+  it("opens numbered by the rule, and keeps his note on its closet's page", async () => {
     await ok("schedule", "sheets", JOB, "cable");
     await ok("closet", "add", JOB, "--floor", "1", "--name", "IDF 3");
     // As the old code saved it: no marks, and the Cable Schedule at G04 between the wall layouts.
@@ -237,10 +239,11 @@ describe("a PLT saved before pages carried keys", () => {
     const text = `${JSON.stringify(raw, null, 2)}\n`;
     const opened = parsePlot(text);
     expect(section(opened, "G").map((line) => line.split(" ")[0])).toEqual(["G1", "G2", "G3", "G4", "G5"]);
-    expect(sheet(opened, "G4")?.name).toBe("Cable Schedule");
-    expect(sheet(opened, "G5")?.generated?.key).toBe(`wall:${closetId(opened, "IDF 3")}`);
+    // Opening lays the schedule Sheets out again (short ones share), so G is numbered by the rule from the first look.
+    expect(sheet(opened, "G5")?.name).toBe("Cable Schedule");
+    expect(sheet(opened, "G4")?.generated?.key).toBe(`wall:${closetId(opened, "IDF 3")}`);
     writeFileSync(path.join(root, FILE), text);
-    await note("G5", "NOTE ON IDF 3");
+    await note("G4", "NOTE ON IDF 3");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "20,6", "--closet", "IDF 3");
     const after = doc();
     expect(section(after, "G").at(-1)).toBe("G5 schedule:cable:1");

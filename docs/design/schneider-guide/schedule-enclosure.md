@@ -68,3 +68,20 @@ Plot follows the same rule (`src/document/set-schedules/sheets.ts`, `sharedSched
 - **What keeps its own Sheet.** A schedule of two pages or more; one with no rows; one he gave its own Sheet (Print, then "Give it its own Sheet", or `plot schedule sheets <job> bom --own-sheet`; `--share` undoes it); one whose Sheet holds his notes, Shapes or a typed title; a locked or detached page. A shared Sheet that holds his notes takes no new schedule, so nothing lands on them.
 - **Revisions.** A recorded revision follows each schedule to the Sheet it prints on (`issuesFollowPages` in `model.ts`): a schedule that went out on G04 and now shares G01 puts G01 in that revision, and one split back off a shared Sheet takes the shared Sheet's revisions to its new Sheet.
 - **Not done.** Schneider's second column of tables on a full sheet (Plot's set schedules run the full width); a short schedule on the last page of a long one; the Access Control Board Schedule (H01) and the Patching Schedule (D01) joining a shared Sheet: each is alone in its own Section, so sharing means moving it to another Section's Sheet, which changes the numbers "See H01" and the notes point at.
+
+## 2026-11-09: detail Sheets and the Patching Schedule (comparison items S4, S5)
+
+**S4, detail Sheets.** Like for like, Plot's detail Sheets are as full as his: SE-011 K02, M01 and
+O01 set two details to a sheet at his 5.04 pt body size, and Plot's O01 and V01 do the same. The
+sheets that look fuller in his set are board termination sheets (K, pages 72 and 73), a different
+drawing. The one real gap was a lone detail on a last Sheet: Kent Place's four camera details
+printed three on O01 and one on a two-thirds empty O02. `detailPages` now moves the last detail of
+a Sheet of three or more onto that last Sheet, so four print two and two. A detail that takes the
+whole Sheet by its width stays alone. Not done: wide head-end details (V03) are drawn small inside
+their Sheet; that is the drawing's own composition.
+
+**S5, Patching Schedule.** Schneider's sets have no patching schedule; EDC's installers fill one in
+on site. So the Sheet stays a worksheet with room to write, and now says so: when a printed column
+is blank on every row, "Blank columns are filled in on site as the network is set up." prints at
+the right of the title line, on screen and on paper. A column nobody wants on paper comes off in
+Print.

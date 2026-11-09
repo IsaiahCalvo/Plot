@@ -57,11 +57,13 @@ export function typicalsInSet(host: Pick<DetailHost, "typicals" | "devices">): T
  */
 export function detailPages(typicals: readonly Typical[], columns: number): Typical[][] {
   const pages: Typical[][] = [];
+  const wide = new Set<Typical>();
   let page: Typical[] = [];
   for (const typical of typicals) {
     if (columns > 1 && needsFullSheet(typical, columns)) {
       if (page.length > 0) pages.push(page);
       pages.push([typical]);
+      wide.add(typical);
       page = [];
       continue;
     }
@@ -80,7 +82,20 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
     }
   }
   if (page.length > 0) pages.push(page);
-  return pages;
+  return balanced(pages, wide);
+}
+
+/**
+ * One detail left alone on the last Sheet, after a Sheet of three or more, takes that Sheet's last
+ * detail with it: Kent Place's four camera details printed three on O01 and one on a two-thirds
+ * empty O02 (Nov 9 comparison, S4), where SE-011's O01 sets two to a sheet. A detail that takes a
+ * whole Sheet by its width stays alone.
+ */
+function balanced(pages: Typical[][], wide: ReadonlySet<Typical>): Typical[][] {
+  const last = pages.at(-1);
+  const before = pages.at(-2);
+  if (!last || !before || last.length !== 1 || before.length < 3 || wide.has(last[0]!)) return pages;
+  return [...pages.slice(0, -2), before.slice(0, -1), [before.at(-1)!, last[0]!]];
 }
 
 /**
