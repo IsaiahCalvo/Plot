@@ -105,25 +105,29 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
     ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: cables.size > 1 ? "Mixed" : CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
-    ${group ? "" : reachRow(document, device)}
+    ${reachRow(document, devices, who)}
     ${cableDatalistHtml(document)}`;
   // A group's count shows once, in the Selection head (UI audit 26).
   return section("links", "Typical and cable", rows);
 }
 
 /** "Reaches the network by": Cable or Cell. Blank follows the model; the System Diagram draws a cell Device under a cell cloud, off the LAN bar. */
-function reachRow(document: PlotDocument, device: Device): string {
-  const { esc, row, selectBox, stat, canEdit } = ppKit;
-  const set = reachValue(deviceField(device, "reach"));
-  const fromModel = modelReach(document as unknown as DiagramHost, device);
+function reachRow(document: PlotDocument, devices: readonly Device[], who: string): string {
+  const { row, selectBox, stat, canEdit } = ppKit;
+  // One Device, or several picked at once: a value they do not share reads "Mixed", and a change goes to all of them in one undo step.
+  const sets = new Set(devices.map((device) => reachValue(deviceField(device, "reach"))));
+  const models = new Set(devices.map((device) => modelReach(document as unknown as DiagramHost, device)));
+  const set = sets.size === 1 ? [...sets][0]! : null;
+  const fromModel = models.size === 1 ? `by ${[...models][0]!.toLowerCase()}` : "each its own";
   // The row's label is short for the narrow panel; the control's name and tooltip say it whole.
-  if (!canEdit()) return row("Network", stat(`By ${(set || fromModel).toLowerCase()}`, "Reaches the network by"));
+  if (!canEdit()) return row("Network", stat(set === null ? "Mixed" : set ? `By ${set.toLowerCase()}` : `Same as the model: ${fromModel}`, "Reaches the network by"));
   const options = [
-    { value: "", label: `Same as the model: by ${fromModel.toLowerCase()}`, on: set === "" },
+    ...(set === null ? [{ value: "mixed", label: "Mixed", on: true }] : []),
+    { value: "", label: `Same as the model: ${fromModel}`, on: set === "" },
     { value: "Cable", label: "By cable", on: set === "Cable" },
     { value: "Cell", label: "By cell", on: set === "Cell" },
   ];
-  return row("Network", selectBox(`data-link-select="reach" data-device-id="${esc(device.id)}" title="Reaches the network by cable (the owner's network) or by cell (an LTE modem straight to the cloud). The System Diagram draws it that way."`, options, "Reaches the network by"), set ? "data-override" : "");
+  return row("Network", selectBox(`data-link-select="reach" ${who} title="Reaches the network by cable (the owner's network) or by cell (an LTE modem straight to the cloud). The System Diagram draws it that way."`, options, "Reaches the network by"), set ? "data-override" : "");
 }
 
 /** The Devices a field or button acts on: one, or a group's list. */
@@ -144,9 +148,11 @@ export function linkResetAction(button: HTMLElement): { action: PlotAction; done
 
 export function linkSelectAction(field: HTMLSelectElement): { action: PlotAction; done: string } | null {
   const deviceIds = linkDeviceIds(field);
-  if (deviceIds.length === 1 && field.dataset.linkSelect === "reach") {
+  if (field.dataset.linkSelect === "reach") {
+    if (deviceIds.length === 0 || field.value === "mixed") return null;
     const value = reachValue(field.value);
-    return { action: { type: "editScheduleField", deviceId: deviceIds[0]!, field: "reach", value }, done: value ? `Reaches the network by ${value.toLowerCase()}` : "Reach follows the model again" };
+    const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Devices`;
+    return { action: { type: "setDevicesField", deviceIds, field: "reach", value }, done: value ? `Reaches the network by ${value.toLowerCase()}${who}` : `Network follows the model again${who}` };
   }
   if (deviceIds.length === 0 || field.dataset.linkSelect !== "typical" || field.value === "") return null;
   const value = field.value;
