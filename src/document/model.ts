@@ -1,3 +1,4 @@
+import { titlesFollowSystems } from "./systems-words.ts";
 import { changedCodes, sectionsWithTypicalRefs } from "./typical-numbers.ts";
 import { symbolStyleOf, type BlockSymbolStyles } from "./plan-symbols.ts";
 import { isDeviceStatus, type DeviceStatus } from "./device-status.ts";
@@ -1959,7 +1960,7 @@ export function previewAction(input: { document: PlotDocument; action: PlotActio
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
-  const kept = keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action);
+  const kept = titlesFollowSystems(before, keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action));
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
   const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
@@ -2058,6 +2059,8 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
   if (lead) now.set("boardSchedule|boardSchedule:1", lead.id);
   const afterById = new Map(allSheets(after).map((sheet) => [sheet.id, sheet] as const));
   const ids = new Map<string, string[]>();
+  // For each Sheet that showed something before: where each thing it showed is now. A null key is the Sheet itself, kept as his own.
+  const via = new Map<string, (readonly [string | null, string])[]>();
   const gone = new Set<string>();
   let moved = false;
   const leadBefore = boardRideOf(before) ? allSheets(before).find((sheet) => sheet.generated?.recipe === "enclosureSchedule")?.id : undefined;
@@ -2065,20 +2068,40 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
     const keys = sheet.id === leadBefore ? [...keysOf(sheet), "boardSchedule|boardSchedule:1"] : keysOf(sheet);
     if (keys.length === 0) continue;
     const to = [...new Set(keys.flatMap((key) => now.get(key) ?? []))];
+    const ways: (readonly [string | null, string])[] = keys.flatMap((key) => (now.has(key) ? [[key, now.get(key)!] as const] : []));
     // A dropped page he kept as his own keeps its id and its revisions (generated-keep.ts).
     if (now.get(keys[0]!) === undefined) {
       const holder = afterById.get(sheet.id);
       if (!holder || holder.generated) gone.add(sheet.id);
-      else to.unshift(sheet.id);
+      else {
+        to.unshift(sheet.id);
+        ways.unshift([null, sheet.id]);
+      }
     }
     ids.set(sheet.id, to);
+    via.set(sheet.id, ways);
     if (to.length !== 1 || to[0] !== sheet.id) moved = true;
   }
-  if (!moved) return after;
-  const order = allSheets(after).map((sheet) => sheet.id);
+  // What each issue's pages showed when it went out, read once from the set as it stood before this change.
+  // The Hazlet walk (Nov 9): a Clock Schedule that began as a short table under K01's schedules, after
+  // revision 0, took revision 0 along to its own new Sheet K02, which never went out in it.
+  const beforeKeys = new Map<string, string[]>();
+  for (const sheet of allSheets(before)) beforeKeys.set(sheet.id, sheet.id === leadBefore ? [...keysOf(sheet), "boardSchedule|boardSchedule:1"] : keysOf(sheet));
   let changed = false;
-  const issues = after.issues.map((issue) => {
-    const next = [...new Set(issue.sheetIds.flatMap((id) => ids.get(id) ?? [id]))];
+  const keyed = after.issues.map((issue) => {
+    if (issue.pageKeys) return issue;
+    changed = true;
+    return { ...issue, pageKeys: [...new Set(issue.sheetIds.flatMap((id) => beforeKeys.get(id) ?? []))] };
+  });
+  if (!moved) return changed ? { ...after, issues: keyed } : after;
+  const order = allSheets(after).map((sheet) => sheet.id);
+  const issues = keyed.map((issue) => {
+    const showed = new Set(issue.pageKeys);
+    const next = [...new Set(issue.sheetIds.flatMap((id) => {
+      const ways = via.get(id);
+      if (!ways) return [id];
+      return ways.filter(([key]) => key === null || showed.has(key)).map(([, to]) => to);
+    }))];
     if (next.length === issue.sheetIds.length && next.every((id, index) => id === issue.sheetIds[index])) return issue;
     changed = true;
     // In the set's order, as a recorded revision lists its Sheets.
@@ -2104,7 +2127,8 @@ export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument
   const newest = issues[issues.length - 1]!;
   const wanted = new Set([...newest.sheetIds, ...fresh.map((sheet) => sheet.id)]);
   const sheetIds = [...order.filter((id) => wanted.has(id)), ...newest.sheetIds.filter((id) => !order.includes(id))];
-  return { ...after, issues: [...issues.slice(0, -1), { ...newest, sheetIds }] };
+  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])] } : {};
+  return { ...after, issues: [...issues.slice(0, -1), { ...newest, sheetIds, ...pageKeys }] };
 }
 
 /**

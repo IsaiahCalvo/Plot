@@ -153,7 +153,12 @@ function setIssueSheetChange<S extends Section>(host: RevisionHost<S>, issue: Se
   const order = authoredSheets(host).map((item) => item.id);
   const wanted = new Set(on ? [...issue.sheetIds, sheet.id] : issue.sheetIds.filter((sheetId) => sheetId !== sheet.id));
   const sheetIds = [...order.filter((sheetId) => wanted.has(sheetId)), ...issue.sheetIds.filter((sheetId) => wanted.has(sheetId) && !order.includes(sheetId))];
-  const issues = (host.issues ?? []).map((item) => (item.id === issue.id ? { ...item, sheetIds } : item));
+  // His pick of Sheets is the record now: what the pages showed is read again at the next change.
+  const issues = (host.issues ?? []).map((item) => {
+    if (item.id !== issue.id) return item;
+    const { pageKeys: _keys, ...rest } = item;
+    return { ...rest, sheetIds };
+  });
   const rows = sheet.titleBlock.revisions;
   // Out: this Sheet's own row for the issue goes with it. In: a hand copy gets the row.
   const nextSheet = on
