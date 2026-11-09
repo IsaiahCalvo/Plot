@@ -116,9 +116,18 @@ function gripAt(points: readonly Point[], i: number): boolean {
  * the cable runs out, and on hover how far over it is (max-run.ts). No scale,
  * no lengths, so nothing shows.
  */
-function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number, known?: { document: PlotDocument; sheet: Sheet }): string {
+/** The job as it stood at the press of a handle drag: full paints in the drag read the too-long runs from it. */
+let overHeld: { document: PlotDocument; sheet: Sheet } | null = null;
+
+/** Hold (or let go of) the too-long marks for the frames of a handle drag that paint the whole desk. */
+export function holdOverRuns(from: { document: PlotDocument; sheet: Sheet } | null): void {
+  overHeld = from;
+}
+
+function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number, given?: { document: PlotDocument; sheet: Sheet }): string {
   const scale = planScaleOf(sheet);
   if (!scale) return "";
+  const known = given ?? (overHeld?.sheet.id === sheet.id ? overHeld : undefined);
   // `known`: which runs are over is read from the job as it stood (one cached answer), and drawn on
   // the routes as they are now. Asking again each frame of a Device drag read the whole Cable
   // Schedule: 7 ms of every frame with 46 Devices, and a drag at 48 frames a second (2026-11-09).

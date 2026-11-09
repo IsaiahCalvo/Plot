@@ -1939,6 +1939,16 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   return syncStep(input.document, held, input.action);
 }
 
+/**
+ * One edit alone, with none of what follows it in the step (no schedules, no pages Plot draws): what
+ * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
+ */
+export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
+  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
+  const mode = holdModeFor(input.action);
+  return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+}
+
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));

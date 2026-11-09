@@ -198,6 +198,8 @@ export function bindUnderlay(input: {
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number, center?: { xIn: number; yIn: number }) => void;
+  /** Esc in a Device corner drag or a camera or radio turn: the job goes back as it was at the press. */
+  onCancelDeviceDrag?: () => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
@@ -498,6 +500,27 @@ export function bindUnderlay(input: {
     window.removeEventListener("pointermove", applyDeviceResize);
     window.removeEventListener("pointerup", endDeviceResize);
     window.removeEventListener("pointercancel", endDeviceResize);
+    window.removeEventListener("keydown", cancelDeviceResize, true);
+  };
+
+  /** Esc in the corner drag: the symbol goes back to its size and spot, and the pick stays (Visio, Figma). */
+  const cancelDeviceResize = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !resizing) return;
+    const r = resizing;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(r.deviceId)}"]`);
+    markSlotDirty("devices", "resize");
+    if (mark) {
+      mark.style.setProperty("--w", `${r.startW * PX_PER_IN}px`);
+      mark.style.setProperty("--h", `${r.startH * PX_PER_IN}px`);
+      mark.style.left = `${r.left}px`;
+      mark.style.top = `${r.top}px`;
+      mark.dataset.widthIn = String(r.startW);
+      mark.dataset.heightIn = String(r.startH);
+    }
+    endDeviceResize();
+    input.onCancelDeviceDrag?.();
   };
 
   /** Screen px per plan layout px, read off the painted plan: the sheet camera times the plan camera. */
@@ -536,6 +559,7 @@ export function bindUnderlay(input: {
     window.addEventListener("pointermove", applyDeviceResize);
     window.addEventListener("pointerup", endDeviceResize);
     window.addEventListener("pointercancel", endDeviceResize);
+    window.addEventListener("keydown", cancelDeviceResize, true);
     event.preventDefault();
     event.stopPropagation();
     return true;
@@ -562,7 +586,7 @@ export function bindUnderlay(input: {
     true,
   );
   viewport.addEventListener("pointerdown", beginDeviceResize, true);
-  bindViewConeDrag({ viewport, desk: input.desk, onTurn: (deviceId, headingDeg, what) => input.onTurnCamera?.(deviceId, headingDeg, what) });
+  bindViewConeDrag({ viewport, desk: input.desk, onTurn: (deviceId, headingDeg, what) => input.onTurnCamera?.(deviceId, headingDeg, what), onCancel: () => input.onCancelDeviceDrag?.() });
   bindPathwayEditing({
     viewport,
     get sheet() { return input.sheet; },

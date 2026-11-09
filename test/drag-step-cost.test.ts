@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createProject, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, createProject, previewAction, type PlotDocument } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { shapeBox } from "../src/document/shapes.ts";
 
@@ -46,5 +46,21 @@ describe("a frame of a Shape drag", () => {
     // A step that touches nothing drawing-only works every page out; the job must already be settled.
     const again = applyAction({ document: after, action: { type: "moveShapes", sheetId: "B1", shapeIds: [wall], dxIn: 0, dyIn: 0 } });
     expect(allSheets(again).map((sheet) => sheet.id)).toEqual(allSheets(after).map((sheet) => sheet.id));
+  });
+});
+
+describe("a frame of a Device corner drag or camera turn", () => {
+  it("paints from the edit alone, and the release's step lands on the same Device", () => {
+    const { document } = job();
+    const device = document.devices[0]!;
+    const action = { type: "resizeDevice" as const, deviceId: device.id, widthIn: 0.6, heightIn: 0.6 };
+    const frame = previewAction({ document, action });
+    const step = applyAction({ document, action });
+    // No page Plot draws is worked out for a frame: every Sheet but the plan is the very same object.
+    const was = new Map(allSheets(document).map((sheet) => [sheet.id, sheet]));
+    for (const sheet of allSheets(frame)) if (sheet.id !== "B1") expect(sheet).toBe(was.get(sheet.id));
+    const of = (from: PlotDocument) => from.devices.find((item) => item.id === device.id);
+    expect(of(frame)).toEqual(of(step));
+    expect(of(frame)!.placement).toMatchObject({ widthIn: 0.6, heightIn: 0.6 });
   });
 });
