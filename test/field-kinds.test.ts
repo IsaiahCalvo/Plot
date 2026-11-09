@@ -132,6 +132,24 @@ describe("every field names its kind", () => {
     expect(missing).toEqual([]);
   });
 
+  it("in fields made by code", () => {
+    // A scratch box is never typed in: sheet-paint.ts decodes HTML with one, and
+    // schedule-grid.ts keeps one off screen as the grid's clipboard sink.
+    const SCRATCH = /const (scratch|sink) = /;
+    const missing: string[] = [];
+    for (const file of files("src")) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, index) => {
+        const made = /createElement\("(input|textarea)"\)/.test(line) || /setAttribute\("contenteditable"/.test(line);
+        if (!made || SCRATCH.test(line)) return;
+        const near = lines.slice(index, index + 8).join("\n");
+        if (/\.type = "file"/.test(near) || /dataset\.kind = /.test(near)) return;
+        missing.push(`${file}:${index + 1}`);
+      });
+    }
+    expect(missing).toEqual([]);
+  });
+
   it("no browser number box: it drops letters in silence", () => {
     const found = files("src").filter((file) => /<input[^>]*type="number"/.test(readFileSync(file, "utf8")));
     expect(found).toEqual([]);
