@@ -10,7 +10,7 @@ import type { DetailItem } from "../detail-layout.ts";
 import { contentHash } from "../typical-drawing.ts";
 import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
-import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
+import { boardRideColumn, boardRideOf, panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
 import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
@@ -79,6 +79,12 @@ export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { 
   return [...withHandRows(enclosureRows(plan.gear, typeOf, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)), ...looseRows(host, typeOf)];
 }
 
+/** How many rows the Enclosure Schedule has, without asking which Sheet each Panel Type prints on (panel-sheets.ts asks this to place Section H's pages). */
+export function enclosureScheduleRowCount(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): number {
+  const plan = wallFieldPlan(host);
+  return withHandRows(enclosureRows(plan.gear, () => null, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)).length + loosePanels(host).length;
+}
+
 /** Panels he hung outside every closet (`--closet none`, River Edge gap 6): no wall layout shows them. */
 function loosePanels(host: Pick<WallFieldHost, "devices" | "stencil">) {
   return host.devices.filter((device) => device.homeClosetId === NO_HOME_CLOSET && !isRemoved(device) && isPanelDevice(host.stencil, device));
@@ -137,7 +143,7 @@ export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonl
   });
   if (!withSchedule) return walls;
   // With the Cable Schedule and the other short G schedules under it, the Sheet is named for them all.
-  const shared = enclosureRiders(host as unknown as RiderHost).length > 0;
+  const shared = enclosureRiders(host as unknown as RiderHost).length > 0 || boardRideOf(host as unknown as PanelSheetHost) !== null;
   return [{ recipe: "enclosureSchedule", key: "enclosure", title: shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
 }
 
@@ -215,8 +221,11 @@ export function wallSheetItems(host: Omit<WallFieldHost, "sections"> & { readonl
     const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w / k, h / k);
     // The short G schedules under it, each as the set schedule it is (set-schedules/sheets.ts).
     const under = setScheduleSheetItems(host as unknown as Parameters<typeof setScheduleSheetItems>[0], sheet);
+    // The Board Schedule's tables right under it when they share this Sheet (panel-sheets.ts, Columbia SEC-I02).
+    const board = boardRideColumn(host as unknown as PanelSheetHost);
     return [
       { kind: "generated", x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } },
+      ...(board ? [{ kind: "generated" as const, x: 0, y: 0, scale: k, typicalId: "", column: { drawing: board.drawing, box: board.box, hash: board.hash } }] : []),
       ...(under.length > 0 ? [{ kind: "schedule" as const, items: under }] : []),
     ];
   }

@@ -3,6 +3,8 @@ import { LICENSE_YEARS, licenseYearsOf } from "../document/set-schedules/license
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
+import { BOARD_SHARE, boardRideOf } from "../document/panel-sheets.ts";
+import { isScheduleAlone } from "../document/schedule-placement.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { icon } from "./icons.ts";
@@ -88,6 +90,23 @@ function changesHtml(document: PlotDocument, sheet: Sheet): string {
 }
 
 /**
+ * "Board Schedule on this Sheet": on G's Enclosure Schedule Sheet while the board tables sit under it
+ * (panel-sheets.ts, `boardRide`), and unticked on that Sheet and on the Board Schedule's own H Sheet
+ * once he gave it one. The same switch as `plot schedule sheets <job> board --own-sheet|--share`.
+ */
+export function boardShareHtml(document: PlotDocument, sheet: Sheet, recipe: string): string {
+  if (recipe !== "enclosureSchedule" && recipe !== "boardSchedule") return "";
+  const alone = isScheduleAlone(document, BOARD_SHARE);
+  const rides = !alone && boardRideOf(document) !== null;
+  if (!rides && !alone) return "";
+  if (recipe === "boardSchedule" && !alone) return "";
+  const off = canEdit() ? "" : "disabled";
+  const words = recipe === "enclosureSchedule" ? "Board Schedule on this Sheet" : "Share the Enclosure Schedule's Sheet";
+  const note = rides ? "The board and power supply tables print under the Enclosure Schedule. Untick to give them their own Sheet in H." : "The board and power supply tables have their own Sheet in H. Tick to print them under the Enclosure Schedule when both fit.";
+  return `<label class="p-check pc-check" title="${esc(note)}"><input type="checkbox" data-pc-board-share ${rides ? "checked" : ""} ${off} /><span>${words}</span></label><p class="pp-note">${esc(note)}</p>`;
+}
+
+/**
  * The "In the set" switch (slice 19): on, the Sheet counts in Sheet N of M,
  * has a Drawing List row and goes out with Issue; off, it is a draft that
  * stays in the job and on the desk.
@@ -164,7 +183,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${coverageShowHtml(document, sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${coverageShowHtml(document, sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -181,7 +200,7 @@ export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: 
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
-  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${coverageShowHtml(document, sheet)}`;
+  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${coverageShowHtml(document, sheet)}`;
   const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
   return {
     heading: page.heading,
@@ -266,6 +285,9 @@ export function installPageCard(): void {
       const cones = layerId === LAYER_VIEW_CONES;
       const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : "Gateway reach";
       panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${field.checked ? "They print" : "They do not print"}.`);
+    } else if (field instanceof HTMLInputElement && field.hasAttribute("data-pc-board-share")) {
+      const share = field.checked;
+      panelAction.peek()?.({ type: "setScheduleAlone", kind: BOARD_SHARE, alone: !share }, share ? "The Board Schedule prints under the Enclosure Schedule when both fit" : "The Board Schedule has its own Sheet in H");
     } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");

@@ -302,7 +302,8 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
-import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
+import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages } from "./schedule-actions.ts";
+import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
@@ -1935,7 +1936,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held))))))))))))));
-  const kept = keptInStep(before, numberedInStep(before, synced), action);
+  const kept = keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
   const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
@@ -2029,12 +2030,16 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
   };
   const now = new Map<string, string>();
   for (const sheet of allSheets(after)) for (const key of keysOf(sheet)) now.set(key, sheet.id);
+  // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its revisions are that Sheet's now.
+  const lead = boardRideOf(after) ? allSheets(after).find((sheet) => sheet.generated?.recipe === "enclosureSchedule") : undefined;
+  if (lead) now.set("boardSchedule|boardSchedule:1", lead.id);
   const afterById = new Map(allSheets(after).map((sheet) => [sheet.id, sheet] as const));
   const ids = new Map<string, string[]>();
   const gone = new Set<string>();
   let moved = false;
+  const leadBefore = boardRideOf(before) ? allSheets(before).find((sheet) => sheet.generated?.recipe === "enclosureSchedule")?.id : undefined;
   for (const sheet of allSheets(before)) {
-    const keys = keysOf(sheet);
+    const keys = sheet.id === leadBefore ? [...keysOf(sheet), "boardSchedule|boardSchedule:1"] : keysOf(sheet);
     if (keys.length === 0) continue;
     const to = [...new Set(keys.flatMap((key) => now.get(key) ?? []))];
     // A dropped page he kept as his own keeps its id and its revisions (generated-keep.ts).
@@ -2143,6 +2148,20 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   // A new camera or access point lands on its closet's switch by itself, one marked Existing or Remove lets go (land-all.ts), then its patch text reads back.
   const landed = adoptSwitchDevices(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped))));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
+}
+
+/**
+ * The Board Schedule sits under the Enclosure Schedule on G's Sheet or on its own H Sheet, never both
+ * and never neither (panel-sheets.ts, `boardRide`). A step that changes which it is without touching
+ * what the detail pass watches (a closet gets its enclosure) lays G, H and the set schedules out again.
+ */
+function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (pagesHeld > 0 || after === before) return after;
+  const generated = (letter: string, recipe: string): boolean => after.sections.some((section) => section.letter === letter && section.sheets.some((sheet) => sheet.generated?.recipe === recipe));
+  const own = generated(PANEL_SECTION, "boardSchedule");
+  if (!own && !generated(PANEL_SECTION, "panelType")) return after;
+  const rides = boardRideOf(after) !== null;
+  return rides === own ? withBoardPages(after) : after;
 }
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
