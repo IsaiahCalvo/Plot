@@ -3783,10 +3783,13 @@ async function putScheduleOnSheets(): Promise<void> {
     const first = after[0] ?? null;
     if (first) openSheet(first);
     const list = after.map(drawingNumber).join(", ");
-    const section = SET_SCHEDULE_INFO[printed].section;
+    // A short schedule may print on Section G's shared Sheet in place of its own Section's (set-schedules/sheets.ts).
+    const section = first?.[0] ?? SET_SCHEDULE_INFO[printed].section;
     setStatus(
       before.length === 0
-        ? `Added ${after.length === 1 ? "Sheet" : "Sheets"} ${list} in Section ${section}. ${after.length === 1 ? "It prints" : "They print"} with the set and update with every edit.`
+        ? after.length === 1
+          ? `It prints on Sheet ${list} with the set and updates with every edit.`
+          : `Added Sheets ${list} in Section ${section}. They print with the set and update with every edit.`
         : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
       "ok",
       first,
