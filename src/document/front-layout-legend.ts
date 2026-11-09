@@ -4,6 +4,7 @@ import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
 import { STATUS_LEGEND, STATUS_MARK, type DeviceStatus } from "./device-status.ts";
+import { DORI_PURPOSES, DORI_TONE, type ViewPurpose } from "./view-cone.ts";
 import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
 /**
@@ -24,6 +25,8 @@ export type LegendInput = {
   readonly typicals: readonly TypicalIndexRow[];
   /** The renovation statuses the job's Devices use, New left out: each gets its mark under the Symbols (device-status.ts). */
   readonly statuses?: readonly DeviceStatus[];
+  /** The DORI zones some plan in the set draws (DORI bands on), and the Camera views color: each gets a swatch under the Symbols. */
+  readonly dori?: { readonly color: string; readonly purposes: readonly ViewPurpose[] };
 };
 
 /** Schneider's legend on 11x17: column heads 9.96 pt bold, body 8.04 pt (tokens.json; canvas points). */
@@ -36,11 +39,14 @@ const BODY_PT = canvasPt(8.04);
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
 const LEAD = 0.022;
 
-function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = []): void {
+function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"]): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   // The status marks take their rows at the foot of the column, only for the statuses the job uses.
   const marks = statuses.filter((status) => status !== "new");
   h -= marks.length > 0 ? 0.4 + marks.length * 0.42 : 0;
+  // So does the key to the DORI bands, only while a plan draws them.
+  const zones = dori ? DORI_PURPOSES.filter((item) => dori.purposes.includes(item.id)).reverse() : [];
+  h -= zones.length > 0 ? 0.4 + zones.length * DORI_ROW : 0;
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
@@ -72,7 +78,36 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, colW - (cols > 1 ? 1.15 : 1.05), body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
   });
   y = bottom;
-  if (marks.length > 0) statusRows(out, marks, x, y + 0.15, w, body);
+  if (marks.length > 0) {
+    statusRows(out, marks, x, y + 0.15, w, body);
+    y += 0.4 + marks.length * 0.42;
+  }
+  if (dori && zones.length > 0) doriRows(out, zones, dori.color, x, y + 0.15, w, body);
+}
+
+const DORI_ROW = 0.34;
+
+/**
+ * The key to the DORI bands (IEC 62676-4): a swatch at each zone's tone on the plans, strictest first as they
+ * run out from the camera, with the picture density the zone holds.
+ */
+function doriRows(out: FrontItem[], zones: readonly (typeof DORI_PURPOSES)[number][], color: string, x: number, y0: number, w: number, body: number): void {
+  out.push(text(x, y0 + body / 72, "Camera View (IEC 62676-4)", body, true));
+  let y = y0 + 0.3;
+  for (const zone of zones) {
+    const left = x + 0.13;
+    const top = y + 0.05;
+    const box = { w: 0.44, h: 0.24 };
+    out.push({
+      kind: "ring",
+      points: [{ x: left, y: top }, { x: left + box.w, y: top }, { x: left + box.w, y: top + box.h }, { x: left, y: top + box.h }],
+      weight: 0.008,
+      fill: { color, alpha: DORI_TONE[zone.id] },
+    });
+    // 3.28 ft to the metre: the standard's figures, and what they come to per foot.
+    out.push(text(x + 0.95, top + box.h / 2 + (body / 72) * 0.35, fitName(`${zone.label}, ${zone.pxPerM} px/m (${Math.round(zone.pxPerM / 3.28084)} px/ft)`, w - 1.05, body), body));
+    y += DORI_ROW;
+  }
 }
 
 /** One row per status mark: E and R in their ring, demolition's X, and what each means. */
@@ -360,7 +395,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
   // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's

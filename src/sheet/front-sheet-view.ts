@@ -33,7 +33,7 @@ function itemSvg(item: FrontItem): string {
     case "circle":
       return `<circle class="fs-box" cx="${r(item.cx)}" cy="${r(item.cy)}" r="${r(item.r)}"/>`;
     case "ring":
-      return `<polygon class="fs-ring" points="${item.points.map((point) => `${r(point.x)},${r(point.y)}`).join(" ")}" stroke-width="${r(item.weight)}"/>`;
+      return `<polygon class="fs-ring" points="${item.points.map((point) => `${r(point.x)},${r(point.y)}`).join(" ")}" stroke-width="${r(item.weight)}"${item.fill ? ` style="fill:${esc(item.fill.color)};fill-opacity:${item.fill.alpha}"` : ""}/>`;
     case "figure": {
       const half = item.size / 2;
       // The slide's key goes on a group around the symbol: Chrome does not move a
@@ -90,7 +90,7 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isFrontSheet(input.sheet)) return "";
   const doc = input.document;
-  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle, doc.overrides, doc.lineSymbols, doc.symbolStyles, artGeneration()];
+  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle, doc.overrides, doc.lineSymbols, doc.symbolStyles, doc.layers, artGeneration()];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   ensurePaperFontsOnScreen();

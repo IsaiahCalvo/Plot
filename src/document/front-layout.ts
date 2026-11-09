@@ -1,3 +1,6 @@
+import { isLayerHidden, layerColor, LAYER_DORI, LAYER_VIEW_CONES } from "./layers.ts";
+import type { ViewPurpose } from "./view-cone.ts";
+import { deviceViewCone } from "./view-cone-resolve.ts";
 import { DEVICE_STATUSES, statusOf } from "./device-status.ts";
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
 import { FRONT_PAD_IN, type FrontItem } from "./front-layout-kit.ts";
@@ -13,8 +16,25 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
  * desk (front-sheet-view.ts) and the Issue (print-front.ts) both call this.
  */
 
+/** The DORI zones the set's plans draw: a plan with Camera views and DORI bands both on, and each cone's own purpose and bands on it. */
+function doriInSet(host: FrontHost): LegendInput["dori"] {
+  const purposes = new Set<ViewPurpose>();
+  for (const sheet of host.sections.flatMap((section) => section.sheets)) {
+    if (isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES) || isLayerHidden(sheet.layerStates, LAYER_DORI)) continue;
+    for (const device of host.devices) {
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+      const cone = deviceViewCone(host, sheet, device);
+      if (!cone?.purpose) continue;
+      purposes.add(cone.purpose);
+      for (const band of cone.bands ?? []) purposes.add(band.purpose);
+    }
+  }
+  return purposes.size > 0 ? { color: layerColor(LAYER_VIEW_CONES, host.layers), purposes: [...purposes] } : undefined;
+}
+
 function legendInput(host: FrontHost): LegendInput {
   const legend = legendSymbolRows(host);
+  const dori = doriInSet(host);
   return {
     symbols: legend.rows,
     symbolStyle: legend.style,
@@ -23,6 +43,7 @@ function legendInput(host: FrontHost): LegendInput {
     cables: cablesInSet(host),
     typicals: typicalIndex(host),
     statuses: DEVICE_STATUSES.filter((status) => status !== "new" && host.devices.some((device) => statusOf(device) === status)),
+    ...(dori ? { dori } : {}),
   };
 }
 

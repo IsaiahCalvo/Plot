@@ -22,6 +22,30 @@ export const DORI_PURPOSES = [
 ] as const;
 
 export type ViewPurpose = (typeof DORI_PURPOSES)[number]["id"];
+
+/**
+ * How dark each purpose's zone reads with the DORI bands on: the share of the
+ * Camera views color over the paper. One tone per purpose on every cone, so the
+ * Legend's key holds for a set whose cones are drawn for different purposes.
+ * Observe is the plain cone's own 0.16.
+ */
+export const DORI_TONE: Readonly<Record<ViewPurpose, number>> = { detect: 0.1, observe: 0.16, recognize: 0.26, identify: 0.38 };
+
+/** The alpha one more layer needs to bring a zone already at tone `under` up to `tone`. */
+export function toneOver(tone: number, under: number): number {
+  return Math.max(0, 1 - (1 - tone) / (1 - under));
+}
+
+/** A cone's fill and each band's own layer, farthest band first: stacked, each zone reads at its purpose's tone. */
+export function doriAlphas(own: ViewPurpose, bandsNearestFirst: readonly ViewPurpose[]): { cone: number; bands: number[] } {
+  let under = DORI_TONE[own];
+  const bands = [...bandsNearestFirst].reverse().map((purpose) => {
+    const alpha = toneOver(DORI_TONE[purpose], under);
+    under = DORI_TONE[purpose];
+    return alpha;
+  });
+  return { cone: DORI_TONE[own], bands };
+}
 export const DEFAULT_PURPOSE: ViewPurpose = "observe";
 /** Compass degrees on the sheet: 0 points up the page, 90 right, clockwise. */
 export const DEFAULT_HEADING_DEG = 0;
