@@ -206,7 +206,8 @@ import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
-import { putInRevisionNow, renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { cloudsFromPastIssues, pastCloudActions } from "./document/cloud-delta.ts";
+import { putInRevisionNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -6908,6 +6909,17 @@ function provideSlots(): void {
     // One undo step for every family (ruling 2026-10-03).
     if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Each family now numbers from 1")) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
+    render();
+  });
+  setPastCloudsNow.provide((revision) => {
+    const doc = state.document;
+    if (!doc) return;
+    const actions = pastCloudActions(doc, revision);
+    if (actions.length === 0) return;
+    // One undo step, however many clouds.
+    const many = actions.length > 1;
+    if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
   putInRevisionNow.provide((revision, numbers) => {

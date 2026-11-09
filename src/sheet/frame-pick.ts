@@ -23,16 +23,44 @@ export function syncFramePick(): void {
 
 function paint(): void {
   if (typeof document === "undefined") return;
+  let picked: SVGElement | null = null;
   for (const edge of document.querySelectorAll<SVGElement>("[data-viewport-edge]")) {
     const desk = edge.closest<HTMLElement>("[data-desk]");
     const on = pickedSheet !== null && desk?.dataset.sheetId === pickedSheet && desk.dataset.focus === "sheet";
     edge.classList.toggle("is-picked", on);
+    if (on) picked ??= edge;
   }
+  paintHint(picked);
+}
+
+/**
+ * The words over a picked frame. A week-two walk (2026-11-09) pressed and dragged ten doors
+ * in Sheet mode: the frame turned blue ten times and nothing on screen said the Devices are
+ * worked on inside it. AutoCAD says it in the status bar (PAPER / MODEL); this says it at the pick.
+ */
+function paintHint(edge: SVGElement | null): void {
+  const old = document.querySelector<HTMLElement>("[data-frame-pick-hint]");
+  if (!edge) {
+    old?.remove();
+    return;
+  }
+  const hint = old ?? document.createElement("div");
+  if (!old) {
+    hint.dataset.framePickHint = "";
+    hint.className = "frame-pick-hint";
+    hint.setAttribute("role", "status");
+    hint.innerHTML = `<span class="sel-bar-lead">Selecting</span> Viewport <span class="frame-pick-how">Double-click to work on the plan</span>`;
+    document.body.append(hint);
+  }
+  const box = edge.getBoundingClientRect();
+  hint.style.left = `${Math.round(box.left + box.width / 2)}px`;
+  hint.style.top = `${Math.round(Math.max(8, box.top + 12))}px`;
 }
 
 /** Pick the Viewport frame on this Sheet (a click on the plan in Sheet mode). */
 export function pickFrame(sheetId: string): void {
   pickedSheet = sheetId;
+  listenForEsc();
   paint();
 }
 
@@ -41,4 +69,15 @@ export function clearFramePick(): void {
   if (pickedSheet === null) return;
   pickedSheet = null;
   paint();
+}
+
+let escBound = false;
+
+/** Esc drops the pick, as it drops any other: the frame stayed blue after Esc (week-two walk, 2026-11-09). */
+function listenForEsc(): void {
+  if (escBound || typeof document === "undefined") return;
+  escBound = true;
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") clearFramePick();
+  });
 }
