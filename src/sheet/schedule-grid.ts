@@ -7,7 +7,7 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./schedule-grid-notes.ts";
-import { deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
@@ -837,6 +837,14 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         pendingMode = null;
         placeCaret(state, td, Number(x), Number(y));
       }
+      // A number-only column (Qty, Mount Height) refuses a letter as typed; field-guard.ts reads the kind.
+      // The engine makes the editor after this call and before the key that opened it types: a microtask lands between.
+      const kind = state ? cellKindOf(state.view, Number(x)) : null;
+      queueMicrotask(() => {
+        const field = textField(td);
+        if (field && kind) field.dataset.kind = kind;
+        else if (field) delete field.dataset.kind;
+      });
       // Each pick column shows its own value: the Typical pick opened blank, its arrow alone (Isaiah, 2026-10-21).
       const own = (worksheets[0]?.options.columns?.[Number(x)] as { source?: unknown } | undefined)?.source;
       showPickedType(td, Array.isArray(own) ? (own as jspreadsheet.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
