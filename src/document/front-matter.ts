@@ -89,6 +89,8 @@ export type SetIssue = {
   readonly cableTags?: Readonly<Record<string, readonly string[]>>;
   /** The panel port each door went out on, by door lead id (issued-ports.ts, bughunt 38). Missing on older issues. */
   readonly doorPorts?: PortSnapshot;
+  /** Every Device on the job when this issue went out, so the next one can cloud what is new (new-device-clouds.ts). Missing on older issues. */
+  readonly deviceIds?: readonly string[];
 };
 
 export function defaultFrontMatter(): FrontMatter {
@@ -230,7 +232,7 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     if (!id) return [];
     const tags = parseTagSnapshot(raw.cableTags);
     const ports = parsePortSnapshot(raw.doorPorts);
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}) }];
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}) }];
   });
 }
 

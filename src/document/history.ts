@@ -1,3 +1,4 @@
+import { closetSpotOn } from "./links/types.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
@@ -606,6 +607,11 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const closet = action.closetId ? (before.closets ?? []).find((item) => item.id === action.closetId)?.name : null;
     if (names.length !== 1 || (action.closetId && !closet)) return label;
     return closet ? `Send ${names[0]} to ${closet}` : `Send ${names[0]} back to its floor's closet`;
+  }
+  if (action.type === "placeClosetSpot") {
+    // A closet already on this plan moves; "Show closet on plan" named a step that showed nothing new (Hazlet walk).
+    const closet = (before.closets ?? []).find((item) => item.id === action.closetId);
+    return closet && closetSpotOn(closet, action.sheetId) ? `Move ${closet.name} on ${drawingNumber(action.sheetId)}` : label;
   }
   if (action.type === "setDevicesField") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);

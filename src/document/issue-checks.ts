@@ -99,7 +99,7 @@ export type SetWarning =
   /** A Cable Type the set uses with no description, application or part number: its Legend row prints only its code (bughunt 33). */
   | { readonly kind: "blankCable"; readonly codes: readonly string[] }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
-  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly otherFloor?: true }
+  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
@@ -332,7 +332,7 @@ function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[
     const named = [...names].map((name) => closets.find((closet) => namesCloset(name, closet)));
     return !!sheet && named.length > 0 && named.every((closet) => closet && closet.buildingFloor !== sheet.buildingFloor);
   };
-  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const } : {}) }));
+  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(sheets.some((sheet) => sheet.id === sheetId && sheet.viewport.underlay) ? { hasPlan: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const } : {}) }));
 }
 
 /**
@@ -541,7 +541,7 @@ export function setWarningText(warning: SetWarning): string {
       const many = warning.closets.length > 1;
       const closets = warning.closets.length === 0 ? "its closet" : many ? `${warning.closets.slice(0, -1).join(", ")} or ${warning.closets.at(-1)}` : warning.closets[0]!;
       const head = `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule.`;
-      if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. Place a floor plan on ${warning.number} and set its scale.`;
+      if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. ${warning.hasPlan ? `Set the scale on ${warning.number}` : `Place a floor plan on ${warning.number} and set its scale`}.`;
       if (warning.otherFloor) return `${head} ${closets} is on another floor, and ${warning.number} shows no home run to it. Draw a home run to ${many ? "each" : closets} on ${warning.number}, ending where the riser goes down; Plot adds ${FLOOR_TO_FLOOR_FT} ft a floor.`;
       return `${head} ${warning.number} shows no home run and no tag for ${closets}, so Plot has nothing to measure from. Draw a home run to ${many ? "each" : "it"}, or place ${many ? "their tags" : "its tag"} on ${warning.number}.`;
     }

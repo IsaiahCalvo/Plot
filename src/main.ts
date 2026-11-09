@@ -207,7 +207,8 @@ import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
 import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./document/cloud-delta.ts";
-import { putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
+import { cloudNewDevicesNow, newCloudsOf, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -6921,6 +6922,18 @@ function provideSlots(): void {
     const many = actions.length > 1;
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
+    render();
+  });
+  cloudNewDevicesNow.provide((revision) => {
+    const doc = state.document;
+    const fresh = doc ? newCloudsOf(doc) : undefined;
+    if (!doc || !fresh) return;
+    const actions = newDeviceCloudActions(fresh.list, revision);
+    if (actions.length === 0) return;
+    const count = fresh.list.reduce((sum, item) => sum + item.count, 0);
+    // One undo step, however many clouds and Sheets.
+    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? "a new Device" : "new Devices"}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} new ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, newClouds: newCloudsOf(state.document), pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
   removePastCloudsNow.provide(() => {
