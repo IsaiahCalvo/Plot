@@ -119,7 +119,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A gateway on a Mercury controller's Reader 1 bus: its data pair lands on (or chains onto) the port, and
   // every gateway takes 12 VDC from the board supply, since four GWEs (1.32 A) are past any reader port.
   if (named && landing.pimBus !== undefined && board && board.product.maker !== "Verkada" && board.product.maker !== "AMAG") {
-    if (named === "VO" || named === "GND") return `${landing.boardPower ?? "DPS1"} ${named === "VO" ? "+" : "−"} 12 VDC`;
+    if (named === "VO" || named === "GND") return `${landing.boardPower ?? "DPS1"} ${named === "VO" ? "+" : "−"} ${landing.gatewayVolts ?? 12} VDC`;
     return landing.pimBus > 1 ? `${port} ${sign(named)} (chained)` : `${port} ${sign(named)}`;
   }
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its

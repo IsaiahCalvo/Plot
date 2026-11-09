@@ -251,7 +251,7 @@ function buildingOff(doc: PlotDocument): PlotDocument {
 
 function schedulesIn(doc: PlotDocument): PlotDocument {
   let next = doc;
-  for (const kind of SET_SCHEDULE_KINDS) if (rowCount(setScheduleOf(next, kind)) > 0) next = act(next, { type: "setScheduleInSet", kind, on: true } as PlotAction);
+  for (const kind of SET_SCHEDULE_KINDS) if (kind !== "storage" && rowCount(setScheduleOf(next, kind)) > 0) next = act(next, { type: "setScheduleInSet", kind, on: true } as PlotAction);
   if (patchingLinesOf(next).length > 0) next = act(next, { type: "setScheduleInSet", kind: "patching", on: true } as PlotAction);
   return { ...next, schedulesOff: [] };
 }

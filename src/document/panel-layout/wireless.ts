@@ -42,6 +42,8 @@ export interface GatewayProduct {
   readonly reachFt: number | null;
   /** Where the numbers came from. */
   readonly source: string;
+  /** Its draw at 24 VDC, when its data sheet gives one (the GWE: 100 mA, against 330 mA at 12 VDC). */
+  readonly mA24?: number;
   /** It is its own controller on the network (PIM400-1501, an LP1501 inside): it takes no panel port. */
   readonly ownController?: true;
 }
@@ -52,7 +54,7 @@ const PIM400_GATEWAY: GatewayProduct = { model: "PIM400-485", name: "Schlage PIM
  * gap 3). Same AD radio as the PIM400-485 (16 locks, 200 ft); it lands on the network, never on a panel port.
  */
 const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage PIM400-1501", type: "", line: "ad", locks: 16, reachFt: 200, source: "Schlage PIM400 data sheets", ownController: true };
-const GWE_GATEWAY: GatewayProduct = { model: "GWE", name: "Schlage ENGAGE GWE", type: "M10", line: "engage", locks: 5, reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842" };
+const GWE_GATEWAY: GatewayProduct = { model: "GWE", name: "Schlage ENGAGE GWE", type: "M10", line: "engage", locks: 5, reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842", mA24: 100 };
 /** Every gateway Plot knows, and the words that name it on a Typical's part. */
 const GATEWAYS: readonly (readonly [RegExp, GatewayProduct])[] = [
   [/PIM400-?1501/i, PIM1501_GATEWAY],
@@ -109,6 +111,11 @@ function findGateway(spec: TypicalSpec): FoundGateway {
   if (!part) return null;
   const model = part.productId?.replace(/^\S+\s+/, "").trim() || part.label;
   return { part, product: { model, name: part.productId?.trim() || part.label, type: "", line: null, locks: null, reachFt: null, source: "" } };
+}
+
+/** The gateway part itself in a wiring, or null. */
+export function gatewayPartOf(spec: TypicalSpec | undefined): PartSpec | null {
+  return spec ? gatewayPart(spec)?.part ?? null : null;
 }
 
 /** The gateway product a wiring draws, or null when it draws none. */

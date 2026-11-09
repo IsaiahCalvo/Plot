@@ -11,7 +11,7 @@ import { plural, rowKeys, type ColumnSpec, type TableData, type TableSpec } from
  * plan and say why on hover.
  */
 
-export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo"] as const;
+export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo"] as const;
 export type ModelSetKind = (typeof MODEL_SET_KINDS)[number];
 
 /** Why a column follows the plan, by its key, the same words on every table. */
@@ -55,6 +55,7 @@ const WHY_BY_TABLE: { readonly [Kind in ModelSetKind]: string } = {
   stations: "Plot reads this from the classroom speakers.",
   clocks: "Plot reads this from the clock and its Typical.",
   intrusion: "Plot reads this from the alarm Device, its Typical and the zones left on its panel or expander.",
+  storage: "Plot works this out from each camera's data rate, FPS, motion and days. Type those on the Camera Schedule.",
   demo: "Plot lists each Device you mark Remove. Change its status on the plan.",
 };
 
@@ -98,6 +99,7 @@ const EMPTY: { readonly [Kind in ModelSetKind]: string } = {
   bom: "No Devices yet. Drag a Block onto the Sheet.",
   clocks: "No clocks yet. Drag a clock Block onto the Sheet.",
   intrusion: "No alarm Devices yet. Drag a BP, DPC or MS Block onto the Sheet.",
+  storage: "No cameras that record to a recorder yet. Verkada cameras keep their video on the camera.",
   stations: "No classroom stations yet. Give a speaker Type V14.",
   amps: "No amplifiers yet. Drag an AMP Block onto the Sheet.",
   zones: "No paging zones yet. Type a Zone on a speaker.",
@@ -113,6 +115,7 @@ const SHEET_NAME: { readonly [Kind in ModelSetKind]: string } = {
   bom: "Device Count and BOM",
   clocks: "Clock Schedule",
   intrusion: "Intrusion Zone Schedule",
+  storage: "Storage and Bandwidth",
   stations: "Station Schedule",
   amps: "Amplifier Schedule",
   zones: "Paging Zone Schedule",

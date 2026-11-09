@@ -4,6 +4,7 @@ import { avDevices, avSchedule } from "./av.ts";
 import { bomDevices, bomSchedule } from "./bom.ts";
 import { cableRunsOf, cableSchedule } from "./cable.ts";
 import { cameraDevices, cameraSchedule } from "./camera.ts";
+import { storageDevices, storageSchedule } from "./storage.ts";
 import { clockSchedule, clockScheduleDevices } from "./clock.ts";
 import { zoneSchedule, zoneScheduleDevices, ampSchedule, ampScheduleDevices, stationSchedule, stationScheduleDevices } from "./paging.ts";
 import { lensSchedule, lensScheduleDevices } from "./lens.ts";
@@ -27,7 +28,7 @@ export { cameraSchedule, cameraDevices, cameraView, cameraMounting } from "./cam
  * K intercom and paging, plus the cable schedule and the bill of materials
  * in G with Schneider's other tables.
  */
-export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo"] as const;
+export const SET_SCHEDULE_KINDS = ["access", "camera", "storage", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "demo"] as const;
 export type SetScheduleKind = (typeof SET_SCHEDULE_KINDS)[number];
 
 export type SetScheduleInfo = {
@@ -41,6 +42,8 @@ export type SetScheduleInfo = {
 export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetScheduleInfo } = {
   access: { title: "Access Control Point Schedule", section: "I", unit: "door" },
   camera: { title: "Camera Schedule", section: "N", unit: "camera" },
+  // Beside the Camera Schedule, for a recorder job (Nov 9 audit D2).
+  storage: { title: "Storage and Bandwidth", section: "N", unit: "camera group" },
   cable: { title: "Cable Schedule", section: "G", unit: "cable" },
   av: { title: "AV and Paging Schedule", section: "K", unit: "Device" },
   bom: { title: "Device Count and Bill of Materials", section: "G", unit: "line" },
@@ -144,7 +147,7 @@ export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): Set
 
 function workOut(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
-  return kind === "cable" || kind === "bom" || kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
+  return kind === "cable" || kind === "bom" || kind === "demo" || kind === "storage" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
 }
 
 function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
@@ -153,6 +156,8 @@ function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
       return accessSchedule(host);
     case "camera":
       return cameraSchedule(host);
+    case "storage":
+      return storageSchedule(host);
     case "cable":
       return cableSchedule(host);
     case "av":
@@ -188,6 +193,8 @@ function devicesOf(host: SetScheduleHost, kind: SetScheduleKind): Device[] {
       return accessDoors(host).flatMap((door) => door.members);
     case "camera":
       return cameraDevices(host);
+    case "storage":
+      return storageDevices(host);
     case "cable": {
       const ids = new Set(cableRunsOf(host).map((run) => run.deviceId));
       return host.devices.filter((device) => ids.has(device.id));

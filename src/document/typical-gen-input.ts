@@ -28,7 +28,13 @@ export function typicalWiring(typical: Typical): TypicalSpec | null {
 function keyWords(part: TypicalPart): string {
   const description = part.description.trim();
   if (!description) return "";
-  const words = [part.maker.trim(), description, part.partNumber.trim()].filter(Boolean).join(", ");
+  const maker = part.maker.trim();
+  // A row whose words already lead with the maker ("Schlage, LE Wireless Mortise Lock") prints it once (Nov 9 audit C6).
+  const led = maker && description.toLowerCase().startsWith(`${maker.toLowerCase()},`);
+  // Nor the part number twice when the words already end with it ("..., LEB Series").
+  const number = part.partNumber.trim();
+  const ends = number && description.toLowerCase().endsWith(number.toLowerCase());
+  const words = [led ? "" : maker, description, ends ? "" : number].filter(Boolean).join(", ");
   return partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;
 }
 

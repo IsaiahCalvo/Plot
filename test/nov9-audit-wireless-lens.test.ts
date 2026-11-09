@@ -3,6 +3,7 @@ import { applyAction, type PlotDocument } from "../src/document/index.ts";
 import type { Device } from "../src/document/device.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
+import { terminationRows } from "../src/document/panel-layout/terminals.ts";
 import { gatewayProductOf } from "../src/document/panel-layout/wireless.ts";
 import { panelAtDoor } from "../src/document/panel-at-door.ts";
 import { partRole } from "../src/document/radio-range.ts";
@@ -99,6 +100,18 @@ describe("two MP1502s share one Trove1 (South Amboy MS/HS)", () => {
     expect(build.supplies.map((s) => s.product.model)).toEqual(["eFlow4NB"]);
     const texts = panelJob(gweJob("MonitorCast MP1502", 16) as never).findings.map((f) => f.text).join("\n");
     expect(texts).not.toMatch(/Too many gateways|Too many boards/);
+  });
+
+  it("16 GWE take 24 VDC (100 mA each) from the kit's one supply; 8 stay on 12 VDC", () => {
+    const big = panelJob(gweJob("MonitorCast MP1502", 16) as never);
+    const bus = big.builds[0]!.landings.filter((l) => l.door.gateway);
+    expect(bus.every((l) => l.gatewayVolts === 24)).toBe(true);
+    expect(terminationRows(bus[0]!).map((r) => r.panel).filter((t) => /VDC/.test(t))).toEqual(["DPS1 + 24 VDC", "DPS1 − 24 VDC"]);
+    expect(big.builds[0]!.supplies[0]!.product.voltageSetting).toMatch(/^24 VDC/);
+    expect(big.findings.map((f) => f.text).join("\n")).not.toMatch(/Over budget/);
+    const small = panelJob(gweJob("MonitorCast MP1502", 8) as never).builds[0]!;
+    expect(small.landings.some((l) => l.gatewayVolts)).toBe(false);
+    expect(terminationRows(small.landings.find((l) => l.door.gateway)!).map((r) => r.panel)).toContain("DPS1 + 12 VDC");
   });
 
   it("8 GWE stay on one MC-MP1502 in the one-board kit MC-T1MK1F4SMC", () => {
