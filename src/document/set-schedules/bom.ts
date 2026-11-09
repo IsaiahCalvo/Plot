@@ -302,7 +302,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
-      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the H Sheets"}` : `${bucket.category}, no Typical yet`;
+      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices)] };
       }
@@ -726,7 +726,7 @@ function futureGroups(host: SetScheduleHost, riding: ReadonlySet<string>): SetGr
   if (later.length === 0) return [];
   const devices = deviceGroup(host, later.filter((device) => !riding.has(device.id)));
   // A Phase 2 panel has no H Sheet yet: its boards are not built until that phase.
-  const rows = devices.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => cell.replace(/, see Head End( and the H Sheets)?$/, ", boards laid out in Phase 2")) }));
+  const rows = devices.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => cell.replace(/, see Head End( and the Panel Layouts)?$/, ", boards laid out in Phase 2")) }));
   return [
     { heading: `${FUTURE} Devices, not in this contract`, rows },
     { ...partGroup(host, later), heading: `${FUTURE} Parts` },

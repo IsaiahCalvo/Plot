@@ -56,5 +56,8 @@ describe("printed pages never name the tool", () => {
     expect(words).toContain("Drawing List");
     const at = words.search(TOOL_TALK);
     expect(at < 0 ? "" : words.slice(Math.max(0, at - 60), at + 60)).toBe("");
+    // Section letters are how the designer finds a page; the customer reads its name ("the Panel Layouts").
+    const sheets = words.search(/\b[A-Z] Sheets?\b/);
+    expect(sheets < 0 ? "" : words.slice(Math.max(0, sheets - 60), sheets + 60)).toBe("");
   }, 120000);
 });
