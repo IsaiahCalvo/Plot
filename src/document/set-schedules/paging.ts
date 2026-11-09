@@ -28,7 +28,7 @@ export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
  * Cable Schedule's loop (its first run home and each leg after, estimates included). Blank when a leg has no length
  * (Watchung gap 9: blank on every zone of a job with no drawn routes).
  */
-function longestOf(host: SetScheduleHost, z: Zone): number | null {
+export function longestOf(host: SetScheduleHost, z: Zone): number | null {
   if (z.longestFt !== null) return z.longestFt;
   const line = zoneLine(z);
   if (line.length === 0) return null;

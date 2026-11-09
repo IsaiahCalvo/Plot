@@ -7,7 +7,8 @@ import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.t
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
-import { isStationSpeaker, zoneFeeds } from "../systems/paging-zones.ts";
+import { isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { fmt } from "../systems/host.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
@@ -189,6 +190,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   // an expander out there ends at that expander, so it draws no run to the closet at all.
   const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be") ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
   const chained = new Set<string>();
+  const loops = zoneLoops(host);
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
@@ -228,7 +230,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device)) continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, device.seriesId, cableKey].join("|");
+    // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
+    const loop = loops.get(device.id);
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -246,11 +250,17 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     buckets.set(key, bucket);
   }
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
+    const loop = loops.get(bucket.devices[0]!.id);
+    // On a 70 V loop one Device runs to the closet and every other one is fed from the one before it. A zone that
+    // spans floors or closets brings one line into each: the first of its Devices there, in the loop's order.
+    const lead = loop ? bucket.devices.reduce((best, device) => (loops.get(device.id)!.at < loops.get(best.id)!.at ? device : best)) : undefined;
+    const homeRun = (device: Device) => !lead || device.id === lead.id;
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
-    const head = groupHead(host, bucket.devices);
-    const tags = tagRange(bucket.devices);
+    const head = loop ? zoneHead(loop.zone, bucket.devices) : groupHead(host, bucket.devices);
+    // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
+    const tags = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
     const one = homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
     return {
       key,
@@ -263,7 +273,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       label: `${head} ${tags}`,
       head,
       tags,
-      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (Typ.)` : missingCableText(kind),
+      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (${loop ? "Loop" : "Typ."})` : missingCableText(kind),
       missing: one.length === 0 && kind !== "none" && kind !== "tbd",
       cables,
       cableText: cables.length > 0 ? cableCountText(cables, host.cableTypes) : missingCableText(kind),
@@ -333,6 +343,32 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
   return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden] };
+}
+
+/**
+ * Each looped 70 V Device (a speaker, horn or strobe on a zone an amplifier channel feeds) and its zone, with
+ * its place on the line (zoneLine). IP speakers and classroom
+ * stations run their own cables, so they keep the per-kind groups (Saddle River, Specialty Steel, Kent; Nov 9
+ * audit: C01 drew "(97) U1" home runs while the Cable Schedule looped each zone).
+ */
+function zoneLoops(host: RiserHost): Map<string, { zone: Zone; at: number }> {
+  const out = new Map<string, { zone: Zone; at: number }>();
+  if (!(host.devices as readonly Device[]).some((device) => deviceSystem(host, device) === "paging")) return out;
+  for (const zone of pagingZones(host as never)) {
+    if (!zone.amp) continue;
+    zoneLine(zone).forEach((device, index) => out.set(device.id, { zone, at: index }));
+  }
+  return out;
+}
+
+/** "To Zone 1 Halls, AMP-1-01 Ch 1 (13 Speakers, 391 W):": one zone's line, with its channel and load. */
+function zoneHead(zone: Zone, devices: readonly Device[]): string {
+  const here = zone.speakers.filter((s) => devices.some((d) => d.id === s.device.id));
+  const speakers = here.filter((s) => !s.onLine).length;
+  const watts = here.reduce((sum, s) => sum + s.watts, 0);
+  const count = [`${speakers} Speaker${speakers === 1 ? "" : "s"}`, ...(watts > 0 ? [`${fmt(watts)} W`] : [])].join(", ");
+  const name = [zone.number, zone.name].filter(Boolean).join(" ");
+  return `To Zone ${name}, ${zone.amp!.device.name} Ch ${zone.amp!.channel} (${count}):`;
 }
 
 /**

@@ -68,6 +68,16 @@ describe("bughunt 29: bughunt 28's left list", () => {
     expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B1"))).toBe("See C01 for closets, backbones and head-end equipment.");
   });
 
+  it("points each school's note 3 at its own riser on separate sites, which have no campus page (Nov 9 audit, South Amboy)", async () => {
+    const job = "Sites";
+    await campus(job);
+    await ok("riser", "sites", job, "separate");
+    const doc = docOf(job);
+    const warehouse = riserOf(doc, "Warehouse");
+    expect(warehouse).not.toBe(riserOf(doc, "Admin Building"));
+    expect(noteText(doc, RISER_NOTE, sheetOf(doc, "B3"))).toBe(`See ${warehouse} for closets, backbones and head-end equipment.`);
+  });
+
   it("warns when Duplicate leaves two doors with one number, with Show me on the copy (Left 3)", async () => {
     const job = "Doors";
     await ok("job", "new", job, "--name", job);

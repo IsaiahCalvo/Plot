@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { closetBoxSize } from "../src/document/riser/riser-bands.ts";
+import { withClosets } from "./riser-helpers.ts";
+
+/** Nov 9 ClickUp audit: paging risers drew home-run bundles (Saddle River, Kent, Specialty Steel) and amps outside narrow closets (Watchung). */
+
+const act = (document: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document, action });
+const set = (doc: PlotDocument, tag: string, field: string, value: string): PlotDocument =>
+  act(doc, { type: "editScheduleField", deviceId: doc.devices.find((d) => d.name === tag)!.id, field: field as never, value } as PlotAction);
+
+/** One floor, the MDF with AMP-1-01 feeding zone 1 (three speakers) and zone 2 (two horns' worth of speakers). */
+function school(): PlotDocument {
+  let doc = newProjectDocument({ name: "Loop School" });
+  doc = withClosets(doc, [{ id: "mdf", name: "MDF", floor: 1 }]);
+  const plan = doc.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.kind === "plan" && s.buildingFloor === 1)!.id;
+  doc = act(doc, { type: "dropDevice", sheetId: plan, blockId: "block-amp", xIn: 20, yIn: 2 });
+  for (let n = 0; n < 5; n += 1) doc = act(doc, { type: "dropDevice", sheetId: plan, blockId: "block-spk", xIn: 2 + n, yIn: 14 });
+  doc = set(doc, "AMP-1-01", "zone", "1, 2");
+  const speakers = doc.devices.filter((d) => d.name.startsWith("SPK")).map((d) => d.name);
+  speakers.forEach((tag, i) => (doc = set(doc, tag, "zone", i < 3 ? "1 Halls" : "2 Gym")));
+  return doc;
+}
+
+describe("the riser draws a 70 V zone as one looped line", () => {
+  const model = buildRiserModel(school());
+  const paging = model.groups.filter((g) => g.system === "paging");
+
+  it("gives each zone its own branch, with its amplifier channel and speaker count", () => {
+    expect(paging.map((g) => g.head)).toEqual([
+      expect.stringMatching(/^To Zone 1 Halls, AMP-1-01 Ch 1 \(3 Speakers/),
+      expect.stringMatching(/^To Zone 2 Gym, AMP-1-01 Ch 2 \(2 Speakers/),
+    ]);
+    for (const g of paging) expect(g.codeText).toMatch(/\(Loop\)$/);
+  });
+
+  it("counts one line home per zone, not one per speaker", () => {
+    for (const g of paging) expect(g.cableText).toMatch(/^\(1\) U1/);
+    const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+    expect(mdf.direct?.find((d) => d.code.includes("U1"))?.code).toBe("(2) U1");
+  });
+});
+
+describe("a closet too narrow for its head-end column keeps the gear inside its box", () => {
+  const model = buildRiserModel(school());
+  const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+  const withHead = { ...mdf, headEnd: [{ id: "x", name: "AMP-1-09", codes: "A1,U1", system: "amp" as const }] };
+
+  it("stands the gear beside the stack when there is room", () => {
+    expect(closetBoxSize(withHead, 1).headsBelow).toBeUndefined();
+  });
+
+  it("drops it under the switch, no wider than the column allows, when there is not", () => {
+    const wide = closetBoxSize(withHead, 0.17);
+    const narrow = closetBoxSize(withHead, 0.17, 40);
+    expect(narrow.headsBelow).toBe(true);
+    expect(narrow.w).toBeLessThan(wide.w);
+    expect(narrow.h).toBeGreaterThan(wide.h);
+  });
+});
