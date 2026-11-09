@@ -130,7 +130,9 @@ describe("the System Diagram page", () => {
     expect(new Set(lines.flatMap((line) => [line.y1, line.y2])).size).toBe(1);
     expect(mine.filter((item) => item.kind === "ring").length).toBe(2);
     // No symbol of ours stands for another trade's gear, and nothing runs from it to the bar.
-    expect(items.filter((item) => item.group === fire.key).map((item) => item.kind).sort()).toEqual(["ring", "text", "text"]);
+    const fireKinds = items.filter((item) => item.group === fire.key).map((item) => item.kind);
+    expect(fireKinds.filter((kind) => kind === "ring")).toHaveLength(1);
+    expect(fireKinds.filter((kind) => kind !== "ring").every((kind) => kind === "text")).toBe(true);
     expect(words).toContain("FACP");
   });
 

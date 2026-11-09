@@ -311,7 +311,7 @@ const OUTSIDE_LETTERS: Record<TieEnd, string> = { intercom: "IC", paging: "PA", 
 const ALWAYS_OTHERS = new Set<TieEnd>(["phone", "line", "fire"]);
 
 /** A row's nodes with each tie's two ends side by side: a tied run reads as a path, where the first of them stood. */
-function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[]): DiagramNode[] {
+function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[], outsideLast = false): DiagramNode[] {
   const byKey = new Map(nodes.map((node) => [node.key, node] as const));
   const next = new Map<string, string[]>();
   for (const tie of ties) {
@@ -341,7 +341,10 @@ function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[]):
     const run = [...runOf(node.key)];
     // Start a run at one of its ends (a node with one tie), our own gear before another trade's.
     const ends = run.filter((key) => (next.get(key)?.length ?? 0) === 1).sort((a, b) => Number(outside(a)) - Number(outside(b)));
+    const from = out.length;
     walk(ends[0] ?? node.key);
+    // Under the bar every outside end of a run stands after our own gear, so the bar can end before them all.
+    if (outsideLast) out.splice(from, out.length - from, ...out.slice(from).sort((a, b) => Number(a.bar === false) - Number(b.bar === false)));
   }
   return out;
 }
@@ -498,7 +501,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     for (const key of run) if (!rowOf.has(key)) rowOf.set(key, allApart ? "apart" : row);
   }
   const made = (row: Row): DiagramNode[] =>
-    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied);
+    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied, row !== "above");
   // The owner's switches carry the network unless the job brings its own.
   const switches = (host.equipment ?? []).filter((item) => item.kind === "switch");
   const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);

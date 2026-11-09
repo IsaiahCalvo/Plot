@@ -99,22 +99,30 @@ const kindsOf = (node: DiagramNode): LinkKind[] => [node.link, ...node.children.
 const MAX_GROW = 2.7;
 const MAX_PITCH = 210;
 const MAX_STRETCH = 3.2;
+/** The smallest words, in u at the sheet's own size: 8 pt on 11x17. */
+const MIN_TEXT = 7.8;
 /** How much of the frame the diagram may take, each way. */
 const FILL = 0.88;
 
+/** The legend's size against SEC-D01's, for a diagram grown this much: it grows by the root of it, and its words hold MIN_TEXT. */
+const wordSize = (grow: number): number => Math.max(D.text * grow, MIN_TEXT);
+const legendSize = (grow: number): number => Math.max(Math.sqrt(grow), MIN_TEXT / D.text);
+
 export function diagramItems(model: DiagramModel, style: SymbolStyle, viewW: number, viewH: number): DiagramItem[] {
-  const first = layOut(model, style, viewW, viewH, 1, false, 1);
-  const grow = Math.max(1, Math.min(MAX_GROW, FILL * first.fillW, FILL * first.fillH));
-  let spread = layOut(model, style, viewW, viewH, grow, true, 1);
-  // Grown, the bar may reach under the legend and need the room below it: step back until it fits.
+  const fit = (lay: { fillW: number; fillH: number }): number => Math.max(1, Math.min(MAX_GROW, FILL * lay.fillW, FILL * lay.fillH));
+  // Measured twice at SEC-D01's size: first beside the largest legend, then beside the legend that growth calls for.
+  const rough = fit(layOut(model, style, viewW, viewH, 1, false, 1, legendSize(MAX_GROW), wordSize(MAX_GROW)));
+  const grow = fit(layOut(model, style, viewW, viewH, 1, false, 1, legendSize(rough), wordSize(rough)));
   let size = grow;
+  let spread = layOut(model, style, viewW, viewH, size, true, 1, legendSize(size), wordSize(size));
+  // Grown, the bar may reach under the legend and need the room below it: step back until it fits.
   for (let turn = 0; turn < 3 && size > 1 && Math.min(spread.fillW, spread.fillH) < 1; turn += 1) {
     size = Math.max(1, size * Math.min(spread.fillW, spread.fillH) * 0.98);
-    spread = layOut(model, style, viewW, viewH, size, true, 1);
+    spread = layOut(model, style, viewW, viewH, size, true, 1, legendSize(size), wordSize(size));
   }
   // Only the runs between rows stretch; symbols and words keep their size.
-  const stretch = Math.max(1, Math.min(MAX_STRETCH, (FILL * spread.tall * spread.fillH - (spread.tall - spread.flex)) / spread.flex));
-  return stretch < 1.05 ? spread.items : layOut(model, style, viewW, viewH, size, true, stretch).items;
+  const stretch = Math.max(1, Math.min(MAX_STRETCH, 1 + (FILL * spread.tall * spread.fillH - spread.tall) / spread.flex));
+  return stretch < 1.05 ? spread.items : layOut(model, style, viewW, viewH, size, true, stretch, legendSize(size), wordSize(size)).items;
 }
 
 function layOut(
@@ -127,13 +135,20 @@ function layOut(
   spread: boolean,
   /** Rows stand this many times further from the bar. */
   stretch: number,
-): { items: DiagramItem[]; /** How many times wider and taller the diagram could be and still fit. */ fillW: number; fillH: number; /** Its height in u, and how much of that is runs between rows. */ tall: number; flex: number } {
+  /** The legend's size against SEC-D01's. */
+  legend: number,
+  /** The words' size in u at the sheet's own size (D.text on SEC-D01). */
+  words: number,
+): { items: DiagramItem[]; /** How many times wider and taller the diagram could be and still fit. */ fillW: number; fillH: number; /** Its height in u, and how much taller it stands for each one more of stretch. */ tall: number; flex: number } {
   const u = unitsFor(viewW, viewH, grow);
+  // Words never print under schedule text size on 11x17, where a u is about a point: SEC-D01's 5 pt reads on its own sheet, not on a job's with a third of the gear.
+  const T = words / grow;
+  const LEAD = (D.lead * T) / D.text;
   const rise = D.rise * stretch;
   const drop = D.drop * stretch;
   const k = u.k;
   const pt = (size: number): number => u.pt(size);
-  const widthU = (value: string, bold: boolean): number => (bold ? boldWidthIn(value, pt(D.text)) : regularWidthIn(value, pt(D.text))) / k;
+  const widthU = (value: string, bold: boolean): number => (bold ? boldWidthIn(value, pt(T)) : regularWidthIn(value, pt(T))) / k;
   const wrap = (value: string, maxU: number, bold: boolean): string[] => {
     const lines: string[] = [];
     let line = "";
@@ -148,7 +163,7 @@ function layOut(
     return lines;
   };
   const out: DiagramItem[] = [];
-  const text = (group: string, x: number, y: number, value: string, bold: boolean, anchor: "start" | "middle" = "middle", size: number = D.text): void =>
+  const text = (group: string, x: number, y: number, value: string, bold: boolean, anchor: "start" | "middle" = "middle", size: number = T): void =>
     void out.push({ kind: "text", x: x * k, y: y * k, text: value, sizePt: pt(size), bold, anchor, group });
   const link = (group: string, kind: LinkKind, x1: number, y1: number, x2: number, y2: number): void =>
     void out.push({ kind: "line", x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k, widthPt: pt(D[kind]), ...(kind === "wireless" ? { dash: [D.wirelessDash[0] * k, D.wirelessDash[1] * k] as const } : {}), group });
@@ -160,7 +175,7 @@ function layOut(
     if (node.bar === false) {
       const [w, h] = [D.icon * 0.8, D.icon * 0.56];
       out.push({ kind: "ring", points: [{ x: (cx - w / 2) * k, y: (cy - h / 2) * k }, { x: (cx + w / 2) * k, y: (cy - h / 2) * k }, { x: (cx + w / 2) * k, y: (cy + h / 2) * k }, { x: (cx - w / 2) * k, y: (cy + h / 2) * k }], widthPt: pt(D.outline * 2), fill: "#ffffff", group });
-      if (node.letters) text(group, cx, cy + 2.6, node.letters, true, "middle", 7.5);
+      if (node.letters) text(group, cx, cy + 2.6, node.letters, true, "middle", Math.max(7.5, T));
       return;
     }
     out.push({ kind: "figure", figure: node.figure, style: node.style, cx: cx * k, cy: cy * k, size: D.icon * k, group });
@@ -178,7 +193,10 @@ function layOut(
   const onBar = model.below.slice(0, lastOn + 1);
   const past = model.below.slice(lastOn + 1);
   const under = slotsOf(onBar);
-  const pastSlots = slotsOf(model.below) - under;
+  // Two or more outside ends of the last node on the bar stand one over the other past the bar's end, each on its own run.
+  const hub = onBar.at(-1);
+  const stacked = past.length > 1 && !!hub && past.every((node) => node.children.length === 0 && tiedPair(hub, node));
+  const pastSlots = stacked ? 2 : slotsOf(model.below) - under;
   const slots = Math.max(under, model.above.length, 2);
   const apartLeaves = slotsOf(model.apart);
   const wanW = model.cloud.length > 0 ? D.wan : 0;
@@ -222,20 +240,23 @@ function layOut(
   // A tie over the bar is called out above the names, as SEC-D01's is: a bold title, then its sentence.
   const inRow = (nodes: readonly DiagramNode[], tie: DiagramTie): boolean => nodes.some((node) => node.key === tie.from) && nodes.some((node) => node.key === tie.to);
   const callouts = model.ties.filter((tie) => inRow(model.above, tie)).map((tie) => ({ tie, rows: [...wrap(tie.title, upPitch - 8, true).map((line) => ({ line, bold: true })), ...wrap(tie.words, upPitch - 8, false).map((line) => ({ line, bold: false }))] }));
-  const calloutH = callouts.length > 0 ? Math.max(...callouts.map((one) => one.rows.length)) * D.lead + 20 : 0;
-  const up = model.above.length > 0 ? rise + D.icon / 2 + 8 + upRows * D.lead + calloutH : D.wallH / 2 + 22;
+  const calloutH = callouts.length > 0 ? Math.max(...callouts.map((one) => one.rows.length)) * LEAD + 20 : 0;
+  const up = model.above.length > 0 ? rise + D.icon / 2 + 8 + upRows * LEAD + calloutH : D.wallH / 2 + 22;
   const steps: number[] = [drop];
   for (let level = 1; level < levels; level += 1) {
     const rows = Math.max(0, ...rowsAt([...model.below, ...model.apart], 0, level - 1));
-    steps.push(steps[level - 1]! + Math.max(80 * stretch, D.icon + 16 + rows * D.lead + 14));
+    steps.push(steps[level - 1]! + Math.max(80, D.icon + 16 + rows * LEAD + 14) + 80 * (stretch - 1));
   }
-  const down = steps.at(-1)! + D.icon / 2 + 10 + leafRows([...model.below, ...model.apart]) * D.lead;
+  const down = steps.at(-1)! + D.icon / 2 + 10 + leafRows([...model.below, ...model.apart]) * LEAD;
   const legendRows = [...new Set<LinkKind>(["network", ...(model.ties.length > 0 ? (["cable"] as const) : []), ...[...model.below, ...model.apart].flatMap((node) => node.children.flatMap(kindsOf))])];
   // The legend grows less than the diagram does (by the root of it), so a grown diagram keeps the sheet's top for itself.
-  const q = 1 / Math.sqrt(grow);
+  const q = legend / grow;
   const [legendX, legendY, legendW, legendRow] = [D.legendX * q, D.legendY * q, D.legendW * q, D.legendRow * q];
   const legendH = 34 * q + (legendRows.length + (model.ties.length > 0 ? 1 : 0)) * legendRow;
-  const top = x0 < legendX + legendW + 10 ? legendY + legendH + 12 : 24;
+  // The legend takes the sheet's top left corner. Only what would stand under it steps down: the row over the bar when it reaches that far left, else the cloud, the firewall and the bar.
+  const reach = legendX + legendW + 10;
+  const aboveLeft = model.above.length > 0 ? x0 + wanW + barW / 2 - (model.above.length / 2) * upPitch : Infinity;
+  const top = x0 >= reach ? 24 : aboveLeft < reach ? legendY + legendH + 12 : Math.max(24, legendY + legendH + 12 + D.wallH / 2 + 22 - up);
   // The bar sits where SEC-D01's does when the job fills the sheet as SE-011 does; a smaller job's diagram is centered, a little low as SEC-D01 is.
   const centered = (frameH - up - down) / 2 + up + 20;
   const barY = Math.max(top + up, Math.min(D.barY, frameH - 20 - down, centered));
@@ -264,8 +285,8 @@ function layOut(
     const wallX = x0 + D.cloudRx * 2 + 22;
     link("wan", "network", cx + D.cloudRx - 4, barY, barL + 4, barY);
     out.push({ kind: "ring", points: cloudRing(cx * k, barY * k, D.cloudRx * k, D.cloudRy * k), widthPt: pt(D.outline * 1.6), fill: "#ffffff", group: "wan" });
-    ["Wide Area", "Network", "(WAN)"].forEach((line, index) => text("wan", cx, barY - D.lead + 2 + index * D.lead, line, true));
-    model.cloud.forEach((line, index) => text("wan", cx, barY + D.cloudRy + 14 + index * D.lead, line, false));
+    ["Wide Area", "Network", "(WAN)"].forEach((line, index) => text("wan", cx, barY - LEAD + 2 + index * LEAD, line, true));
+    model.cloud.forEach((line, index) => text("wan", cx, barY + D.cloudRy + 14 + index * LEAD, line, false));
     const wall = { x: wallX * k, y: (barY - D.wallH / 2) * k, w: D.wallW * k, h: D.wallH * k };
     out.push({ kind: "ring", points: [{ x: wall.x, y: wall.y }, { x: wall.x + wall.w, y: wall.y }, { x: wall.x + wall.w, y: wall.y + wall.h }, { x: wall.x, y: wall.y + wall.h }], widthPt: pt(D.outline * 1.6), fill: INK_FILL[style].wall, group: "firewall" });
     // Brick courses, each one half a brick over from the last.
@@ -289,7 +310,7 @@ function layOut(
     figure(node.key, node, cx, cy);
     const label = aboveLabels[index]!;
     const rows = [...label.name.map((line) => ({ line, bold: true })), ...label.lines.map((line) => ({ line, bold: false }))];
-    rows.forEach((row, at) => text(node.key, cx, cy - D.icon / 2 - 8 - (rows.length - 1 - at) * D.lead, row.line, row.bold));
+    rows.forEach((row, at) => text(node.key, cx, cy - D.icon / 2 - 8 - (rows.length - 1 - at) * LEAD, row.line, row.bold));
   });
 
   // Under the bar, and past its end for the systems that stand apart.
@@ -301,7 +322,7 @@ function layOut(
     if (!parent && node.bar !== false && model.below.includes(node)) link(node.key, "network", cx, barY + D.barH / 2, cx, top);
     figure(node.key, node, cx, cy);
     const rows = [...placed.label.name.map((line) => ({ line, bold: true })), ...placed.label.lines.map((line) => ({ line, bold: false }))];
-    rows.forEach((row, at) => (placed.label.side ? text(node.key, cx + 6, bottom + 9 + at * D.lead, row.line, row.bold, "start") : text(node.key, cx, bottom + 9 + at * D.lead, row.line, row.bold)));
+    rows.forEach((row, at) => (placed.label.side ? text(node.key, cx + 6, bottom + 9 + at * LEAD, row.line, row.bold, "start") : text(node.key, cx, bottom + 9 + at * LEAD, row.line, row.bold)));
     if (placed.children.length === 0) return;
     const childTop = placed.children[0]!.cy - D.icon / 2;
     if (placed.children.length === 1) {
@@ -328,14 +349,42 @@ function layOut(
   };
   row(onBar, barL + 20 + ((barSlots - under) * pitch) / 2);
   // What stands past the bar starts a column after its tied neighbor on it.
-  const pastEnd = past.length > 0 ? row(past, barR + (gapBefore(model.below, lastOn + 1) > 0 ? pitch - 20 : 10)) : barR;
+  const stackStep = Math.max(drop, 80);
+  const pastFrom = barR + (stacked || (past.length > 0 && gapBefore(model.below, lastOn + 1) > 0) ? pitch - 20 : 10);
+  if (stacked) past.forEach((node, index) => draw({ ...place(node, pastFrom, cyOf, 0), cy: cyOf[0]! - index * stackStep }, null));
+  const pastEnd = past.length === 0 ? barR : stacked ? pastFrom + pitch : row(past, pastFrom);
   row(model.apart, Math.max(barR, pastEnd) + apartGap);
 
   // Ties: a thin line between the two symbols, an arrow where the signal lands, a ring at the middle and the words.
-  const labelTop = barY - rise - D.icon / 2 - 8 - upRows * D.lead;
+  const labelTop = barY - rise - D.icon / 2 - 8 - upRows * LEAD;
   for (const tie of model.ties) {
     const [a, b] = [at.get(tie.from), at.get(tie.to)];
-    if (!a || !b || Math.abs(a.cy - b.cy) > 0.01) continue;
+    if (!a || !b) continue;
+    const words = (wide: number): { line: string; bold: boolean }[] => [...wrap(tie.title, wide, true).map((line) => ({ line, bold: true })), ...wrap(tie.words, wide, false).map((line) => ({ line, bold: false }))];
+    const ring = (x: number, y: number): void =>
+      void out.push({ kind: "ring", points: Array.from({ length: 16 }, (_unused, step) => ({ x: (x + D.tieRing * Math.cos((step / 16) * Math.PI * 2)) * k, y: (y + D.tieRing * Math.sin((step / 16) * Math.PI * 2)) * k })), widthPt: pt(D.cable * 1.6), fill: "#ffffff", group: tie.key });
+    if (Math.abs(a.cy - b.cy) > 0.01) {
+      // A stacked outside end: out of the node's side, past the bar's end, up, and into the box.
+      if (!stacked) continue;
+      const [low, high] = a.cy > b.cy ? [a, b] : [b, a];
+      const level = Math.round((low.cy - high.cy) / stackStep);
+      const y0 = low.cy - 8 * level;
+      const xe = barR + 4 + 8 * level;
+      const xLow = low.cx + D.icon / 2 + D.tieGap;
+      const xHigh = high.cx - D.icon / 2 - D.tieGap;
+      const intoBox = (a.cy > b.cy ? b : a) === b;
+      link(tie.key, "cable", xLow + (intoBox ? 0 : D.arrowL), y0, xe, y0);
+      link(tie.key, "cable", xe, y0, xe, high.cy);
+      const mid = (xe + xHigh) / 2;
+      link(tie.key, "cable", xe, high.cy, mid - D.tieRing, high.cy);
+      link(tie.key, "cable", mid + D.tieRing, high.cy, xHigh - (intoBox ? D.arrowL : 0), high.cy);
+      if (intoBox) arrow(tie.key, xHigh, high.cy, 1);
+      else arrow(tie.key, xLow, y0, -1);
+      ring(mid, high.cy);
+      const rows = words(xHigh - xe - 8);
+      rows.forEach((one, index) => text(tie.key, mid, high.cy - D.tieRing - 5 - (rows.length - 1 - index) * LEAD, one.line, one.bold));
+      continue;
+    }
     const dir: 1 | -1 = b.cx > a.cx ? 1 : -1;
     const y = a.cy;
     const x1 = a.cx + dir * (D.icon / 2 + D.tieGap);
@@ -349,20 +398,23 @@ function layOut(
     if (callout) {
       // Over the bar: the words above the names, and a leader down to the ring, between the two names.
       const base = labelTop - 14;
-      callout.rows.forEach((one, index) => text(tie.key, mid, base - (callout.rows.length - 1 - index) * D.lead, one.line, one.bold));
+      callout.rows.forEach((one, index) => text(tie.key, mid, base - (callout.rows.length - 1 - index) * LEAD, one.line, one.bold));
       link(tie.key, "cable", mid, base + 4, mid, y - D.tieRing);
     } else {
       // Under the bar: the words sit in the clear band between the bar and the line.
-      const wide = Math.abs(x2 - x1) - 6;
+      // Clear of the runs that rise to the ends stacked above this one.
+      const from = stacked && past.some((node) => node.key === tie.from || node.key === tie.to) ? barR + 4 + 8 * past.length : Math.min(x1, x2);
+      const wide = Math.max(x1, x2) - from - 6;
       const rows = [...wrap(tie.title, wide, true).map((line) => ({ line, bold: true })), ...wrap(tie.words, wide, false).map((line) => ({ line, bold: false }))];
-      rows.forEach((one, index) => text(tie.key, mid, y - D.tieRing - 5 - (rows.length - 1 - index) * D.lead, one.line, one.bold));
+      const at = (from + Math.max(x1, x2)) / 2;
+      rows.forEach((one, index) => text(tie.key, at, y - D.tieRing - 5 - (rows.length - 1 - index) * LEAD, one.line, one.bold));
     }
   }
 
   // The bar last, over the ends of the runs that land on it.
   out.push({ kind: "ring", points: pillRing(barL * k, (barY - D.barH / 2) * k, barW * k, D.barH * k), widthPt: pt(D.outline * 1.6), fill: INK_FILL[style].bar, group: "lan" });
-  text("lan", (barL + barR) / 2, barY + D.text * 0.36, model.lanLabel, true);
-  return { items: out, fillW: frameW / (total + D.margin * 2), fillH: frameH / (up + down + top + 20), tall: up + down + top + 20, flex: (model.above.length > 0 ? rise : 0) + steps.at(-1)! };
+  text("lan", (barL + barR) / 2, barY + T * 0.36, model.lanLabel, true);
+  return { items: out, fillW: frameW / (total + D.margin * 2), fillH: frameH / (up + down + top + 20), tall: up + down + top + 20, flex: (model.above.length > 0 ? D.rise : 0) + D.drop + 80 * (levels - 1) };
 }
 
 /** A bar with round ends, as SEC-D01 draws the LAN. */
