@@ -41,12 +41,25 @@ describe("sheet display (Watchung 18: zone colors in print)", () => {
     // The picture's own line tone was measured when it was placed (look gap 5); Contrast reads it back.
     expect(set.display).toEqual([{ sheet: "B01", tone: "faded", opacity: 40, contrast: 46 }]);
     await ok("sheet", "display", JOB, "all", "--tone", "color");
-    expect(b01().viewport.underlay!.display).toEqual({ tone: "color", opacity: 0.4, levels: 0.46 });
+    expect(b01().viewport.underlay!.display).toEqual({ tone: "color", opacity: 0.4, levels: 0.46, measured: true });
     expect(await ok("sheet", "display", JOB, "B01")).toEqual([{ sheet: "B01", tone: "color", opacity: 40, contrast: 46 }]);
     const byHand = await ok("sheet", "display", JOB, "B01", "--contrast", "0");
     expect(byHand.display).toEqual([{ sheet: "B01", tone: "color", opacity: 40, contrast: 0 }]);
     const auto = await ok("sheet", "display", JOB, "B01", "--contrast", "auto");
     expect(auto.display).toEqual([{ sheet: "B01", tone: "color", opacity: 40, contrast: 46 }]);
+  });
+
+  it("--tone auto gives a photo the Photo tone and a scanned line plan Faded (look pass 2, item 4)", async () => {
+    await ok("sheet", "plan", JOB, "B01", "--file", path.resolve("test/fixtures/grass.jpg"), "--fit");
+    // A photo goes in as Photo, measured as it is placed.
+    expect(b01().viewport.underlay!.display).toMatchObject({ tone: "photo", measured: true });
+    await ok("sheet", "display", JOB, "B01", "--tone", "color");
+    const auto = await ok("sheet", "display", JOB, "all", "--tone", "auto");
+    expect(auto.display[0]).toMatchObject({ sheet: "B01", tone: "photo" });
+    await ok("sheet", "plan", JOB, "B01", "--file", path.resolve("test/fixtures/titled-plan.jpg"), "--fit");
+    await ok("sheet", "display", JOB, "B01", "--tone", "color");
+    expect((await ok("sheet", "display", JOB, "B01", "--tone", "auto")).display[0]).toMatchObject({ tone: "faded" });
+    expect((await fails("sheet", "display", JOB, "B01", "--tone", "sepia")).error).toMatch(/auto, faded, photo or color/);
   });
 
   it("refuses a Sheet with no plan and an opacity out of range", async () => {

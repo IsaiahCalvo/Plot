@@ -7,12 +7,20 @@ import type { Underlay, UnderlayKind } from "./underlay.ts";
  * PDF alike.
  *
  * Faded is the xref fade every line drawing gets: black lands on Underlay Gray
- * #7B8290 at 55% over the paper and white stays white. Color shows the file as
- * it is, for a Google Earth view of the building or a colored site plan.
- * Opacity then mixes either one toward the white paper, so "Color, faded" is
- * Color at a lower opacity.
+ * #7B8290 at 55% over the paper and white stays white. Photo is for a Google
+ * Earth view of the building or any other photograph: Faded would press its
+ * dark roofs, trees and water into one flat gray, so Photo keeps the whole
+ * range of light and dark, mutes the colors and lifts the picture toward the
+ * paper, and the roofs, roads and lawns still read under black line work.
+ * Color shows the file as it is, for a colored zone map. Opacity then mixes
+ * any of them toward the white paper, so "Color, faded" is Color at a lower
+ * opacity.
  */
-export type UnderlayTone = "faded" | "color";
+export type UnderlayTone = "faded" | "photo" | "color";
+
+export function isUnderlayTone(value: unknown): value is UnderlayTone {
+  return value === "faded" || value === "photo" || value === "color";
+}
 
 export type UnderlayDisplay = {
   readonly tone: UnderlayTone;
@@ -27,6 +35,13 @@ export type UnderlayDisplay = {
    * Contrast slider overrides it. Absent on older jobs: 0, the plain fade.
    */
   readonly levels?: number;
+  /**
+   * Plot has looked at this plan's pixels (or he set its tone or Contrast
+   * himself), so opening the job does not measure it again. Absent on a job
+   * from before Contrast: its plans are measured once, the first time the job
+   * opens (`settleUnmeasured`), and saved.
+   */
+  readonly measured?: true;
 };
 
 export const MAX_UNDERLAY_LEVELS = 0.9;
@@ -59,12 +74,12 @@ export function parseUnderlayDisplay(value: unknown): UnderlayDisplay | undefine
   if (!value || typeof value !== "object") {
     return undefined;
   }
-  const record = value as { tone?: unknown; opacity?: unknown; levels?: unknown };
+  const record = value as { tone?: unknown; opacity?: unknown; levels?: unknown; measured?: unknown };
   // Jobs saved before the American spelling stored "colour"; read it as Color and save "color".
-  const tone: UnderlayTone = record.tone === "color" || record.tone === "colour" ? "color" : "faded";
+  const tone: UnderlayTone = record.tone === "color" || record.tone === "colour" ? "color" : record.tone === "photo" ? "photo" : "faded";
   const opacity = typeof record.opacity === "number" ? clampUnderlayOpacity(record.opacity) : 1;
   const levels = clampUnderlayLevels(record.levels);
-  return { tone, opacity, ...(levels > 0 ? { levels } : {}) };
+  return { tone, opacity, ...(levels > 0 ? { levels } : {}), ...(record.measured === true ? { measured: true as const } : {}) };
 }
 
 export function underlayDisplayOf(underlay: Underlay | null | undefined): UnderlayDisplay {
@@ -73,17 +88,20 @@ export function underlayDisplayOf(underlay: Underlay | null | undefined): Underl
 
 export function withUnderlayDisplay(underlay: Underlay, patch: Partial<UnderlayDisplay>): Underlay {
   const was = underlayDisplayOf(underlay);
-  const tone = patch.tone === "color" || patch.tone === "faded" ? patch.tone : was.tone;
+  const tone = isUnderlayTone(patch.tone) ? patch.tone : was.tone;
   const opacity = patch.opacity === undefined ? was.opacity : clampUnderlayOpacity(patch.opacity);
   const levels = clampUnderlayLevels(patch.levels === undefined ? was.levels : patch.levels);
-  return { ...underlay, display: { tone, opacity, ...(levels > 0 ? { levels } : {}) } };
+  // A tone or a Contrast set by hand or from a measure settles the plan: opening the job leaves it be.
+  const measured = was.measured || patch.measured === true || patch.tone !== undefined || patch.levels !== undefined;
+  return { ...underlay, display: { tone, opacity, ...(levels > 0 ? { levels } : {}), ...(measured ? { measured: true as const } : {}) } };
 }
 
 /**
- * The tone a new Underlay starts in. A PDF is a line drawing and fades. A
- * picture fades too when its pixels read as a scanned plan (nearly all white
- * paper, no color), and shows in Color when they read as a photo: an aerial
- * is mostly mid and dark tones, often with color in it.
+ * The tone a new Underlay starts in when nobody has measured it. A PDF is a
+ * line drawing and fades. A picture fades too when its pixels read as a
+ * scanned plan (nearly all white paper, no color), and shows in Color
+ * otherwise. The desk and the command line measure the page first
+ * (`toneForLook`), which also tells a photo from a colored plan.
  */
 export function suggestUnderlayTone(kind: UnderlayKind, rgba?: ArrayLike<number>): UnderlayTone {
   if (kind === "pdf") {
@@ -119,6 +137,27 @@ export function suggestUnderlayTone(kind: UnderlayKind, rgba?: ArrayLike<number>
   return paper / count > 0.6 && colored / count < 0.05 ? "faded" : "color";
 }
 
+/** The tone a measured plan starts in: a line drawing fades, a photo takes Photo, a colored plan keeps its colors. */
+export function toneForLook(look: PlanLook): UnderlayTone {
+  return look === "photo" ? "photo" : look === "colored" ? "color" : "faded";
+}
+
+/**
+ * What opening a job does to a plan nobody has measured (a job from before
+ * Contrast): a Faded photo takes Photo, a Faded line drawing with no Contrast
+ * takes its measured line tone, and Color is left as he set it. Every case
+ * comes back marked measured. `measure` null (the page can't be drawn) marks
+ * it too, so a file Plot can't read is not tried on every open.
+ */
+export function settleUnmeasured(display: UnderlayDisplay, measure: PlanMeasure | null): UnderlayDisplay {
+  if (display.measured) return display;
+  const settled = { tone: display.tone, opacity: display.opacity, ...(display.levels ? { levels: display.levels } : {}), measured: true as const };
+  if (!measure || display.tone !== "faded") return settled;
+  if (measure.look === "photo") return { tone: "photo", opacity: display.opacity, measured: true };
+  const levels = clampUnderlayLevels(display.levels) > 0 ? clampUnderlayLevels(display.levels) : measure.levels;
+  return { tone: "faded", opacity: display.opacity, ...(levels > 0 ? { levels } : {}), measured: true };
+}
+
 /** Rec. 709 lightness of an sRGB byte triple, 0 to 255: the weights the Faded matrix uses. */
 export function underlayLuma(r: number, g: number, b: number): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -151,6 +190,68 @@ export function lineToneRaster(
   return { scale, widthPx, heightPx, box: { x0: at(part.x0, widthPx), y0: at(part.y0, heightPx), x1: at(part.x1, widthPx), y1: at(part.y1, heightPx) } };
 }
 
+/**
+ * What a plan's pixels read as. A line drawing is mostly white paper; a photo
+ * (a Google Earth aerial, a site picture, a floor plan drawn over an aerial)
+ * holds a wide spread of mid tones and true darks; a colored plan is paper
+ * with colored zones on it.
+ */
+export type PlanLook = "line" | "photo" | "colored";
+
+/** A plan as measured: its look, and its line tone (the Contrast a Faded plan would take; Photo does not use it). */
+export type PlanMeasure = { readonly look: PlanLook; readonly levels: number };
+
+/**
+ * A photo, by its pixels. Over the 28 jobs rebuilt from ClickUp (Nov 9): a
+ * line drawing, scans and pre-screened PDFs among them, is at most 18% mid
+ * tones; a floor plan drawn over an aerial (South Amboy) starts at 20%, and an
+ * aerial alone at 28%. A photo also has true darks, which a colored zone map
+ * (Watchung: up to 60% mid tones, no darks) has none of. A page with almost
+ * no paper at all is a photo whatever its tones.
+ */
+const PHOTO_PAPER_SHARE = 0.15;
+const PHOTO_MID_SHARE = 0.185;
+const PHOTO_DARK_SHARE = 0.03;
+/** Over this share of colored pixels, a page that is mostly paper is a colored plan. */
+const COLORED_SHARE = 0.05;
+
+/** The look and line tone of a box of an RGBA (or RGB) raster `widthPx` wide. */
+export function planMeasureOfPixels(
+  pixels: ArrayLike<number>,
+  widthPx: number,
+  box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number },
+  step: 3 | 4 = 4,
+): PlanMeasure {
+  const histogram = new Float64Array(256);
+  let count = 0;
+  let paper = 0;
+  let colored = 0;
+  for (let y = box.y0; y < box.y1; y += 1) {
+    for (let i = (y * widthPx + box.x0) * step, end = (y * widthPx + box.x1) * step; i < end; i += step) {
+      if (step === 4 && pixels[i + 3]! < 16) continue;
+      const r = pixels[i]!;
+      const g = pixels[i + 1]!;
+      const b = pixels[i + 2]!;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      count += 1;
+      if (min > 215) paper += 1;
+      if (max - min > 40) colored += 1;
+      histogram[Math.min(255, Math.max(0, Math.round(underlayLuma(r, g, b))))]! += 1;
+    }
+  }
+  if (count === 0) return { look: "line", levels: 0 };
+  let mid = 0;
+  let dark = 0;
+  for (let luma = 0; luma <= 215; luma += 1) {
+    if (luma < 70) dark += histogram[luma]!;
+    else mid += histogram[luma]!;
+  }
+  const photo = paper / count < PHOTO_PAPER_SHARE || (mid / count > PHOTO_MID_SHARE && dark / count > PHOTO_DARK_SHARE);
+  const look: PlanLook = photo ? "photo" : colored / count > COLORED_SHARE ? "colored" : "line";
+  return { look, levels: measureLineTone(histogram) };
+}
+
 /** The line tone of a box of an RGBA (or RGB) raster `widthPx` wide. */
 export function lineToneOfPixels(
   pixels: ArrayLike<number>,
@@ -171,11 +272,21 @@ export function lineToneOfPixels(
 /**
  * The plan's own line tone, from a count of its pixels' lightness: the levels
  * a new Underlay starts with. Each ink pixel counts by its darkness squared,
- * so thin dark lines outweigh wide pale room fills, and the tone is where
- * `LINE_TONE_SHARE` of that weight is darker. A black line drawing gives 0
- * (no stretch); a plan in mid gray gives about 0.5.
+ * so thin dark lines outweigh wide pale room fills. A black line drawing gives
+ * 0 (no stretch); a plan in mid gray gives about 0.5.
+ *
+ * Two reads. The first is the tone where half the weighted ink is darker
+ * (`LINE_TONE_SHARE`): under a twelfth, the plan is black and stays as drawn.
+ * A plan that is not black is seldom one gray: Saddle River's walls are at
+ * 0.5 and its room names, doors and dimensions lighter still, and landing
+ * only the walls on black left the other half of the drawing pale (the
+ * re-issued sets, Nov 9). So the grayer the plan, the more of its ink the
+ * tone takes in, up to `GRAY_PLAN_SHARE` once the first read is past 0.28.
  */
 const LINE_TONE_SHARE = 0.5;
+const GRAY_PLAN_SHARE = 0.8;
+const BLACK_PLAN_TONE = 0.08;
+const GRAY_PLAN_TONE = 0.28;
 
 export function measureLineTone(histogram: ArrayLike<number>): number {
   let total = 0;
@@ -186,16 +297,18 @@ export function measureLineTone(histogram: ArrayLike<number>): number {
   if (!(total > 0)) {
     return 0;
   }
-  let run = 0;
-  for (let luma = 0; luma < PAPER_LUMA; luma += 1) {
-    run += weight(luma);
-    if (run >= total * LINE_TONE_SHARE) {
-      const tone = luma / 255;
-      // Under a twelfth the plan is black enough: leave it as drawn.
-      return tone < 0.08 ? 0 : clampUnderlayLevels(tone);
+  const toneAt = (share: number): number => {
+    let run = 0;
+    for (let luma = 0; luma < PAPER_LUMA; luma += 1) {
+      run += weight(luma);
+      if (run >= total * share) return luma / 255;
     }
-  }
-  return 0;
+    return 0;
+  };
+  const first = toneAt(LINE_TONE_SHARE);
+  if (first < BLACK_PLAN_TONE) return 0;
+  const gray = Math.min(1, (first - BLACK_PLAN_TONE) / (GRAY_PLAN_TONE - BLACK_PLAN_TONE));
+  return clampUnderlayLevels(toneAt(LINE_TONE_SHARE + (GRAY_PLAN_SHARE - LINE_TONE_SHARE) * gray));
 }
 
 /** A pixel's lightness (0 to 1) after the levels stretch: `levels` lands on 0, 1 stays 1. */
@@ -242,7 +355,8 @@ export function planNeedsCasing(sheet: Sheet, forPrint = false): boolean {
     return false;
   }
 
-  return underlayDisplayOf(underlay).tone === "color";
+  // Photo too: a muted aerial is still roofs and asphalt under the line work.
+  return underlayDisplayOf(underlay).tone !== "faded";
 }
 
 /**
@@ -257,6 +371,36 @@ export const UNDERLAY_FADED_MATRIX = [
   "0.0509 0.1712 0.0173 0 0.7606",
   "0 0 0 1 0",
 ].join(" ");
+
+/**
+ * The Photo tone, as two numbers every painter shares. `UNDERLAY_PHOTO_MUTE`
+ * of each pixel's color goes to its own gray, then the picture lifts toward
+ * the paper so its black lands on `UNDERLAY_PHOTO_LIFT` and white stays
+ * white. Faded lifts black to 0.73, which leaves a photo a quarter of its
+ * range; this leaves it over half, so a dark roof, a lawn and a road are
+ * still three tones, and nothing in the picture is darker than mid gray, so
+ * black line work and Device symbols read over all of it.
+ */
+export const UNDERLAY_PHOTO_MUTE = 0.6;
+export const UNDERLAY_PHOTO_LIFT = 0.42;
+
+/** The gray of a color as the PDF Saturation blend takes it, so the desk and the issued PDF mute a photo alike. */
+const PHOTO_GRAY = [0.3, 0.59, 0.11] as const;
+
+/** The Photo tone as a color matrix over sRGB, for the desk's filter and its baked canvases. */
+export const UNDERLAY_PHOTO_MATRIX = [0, 1, 2]
+  .map((row) => {
+    const keep = 1 - UNDERLAY_PHOTO_LIFT;
+    const cells = PHOTO_GRAY.map((gray, column) => keep * (UNDERLAY_PHOTO_MUTE * gray + (column === row ? 1 - UNDERLAY_PHOTO_MUTE : 0)));
+    return `${cells.map((value) => value.toFixed(4)).join(" ")} 0 ${UNDERLAY_PHOTO_LIFT.toFixed(4)}`;
+  })
+  .concat("0 0 0 1 0")
+  .join(" ");
+
+/** The color matrix of a tone the desk paints itself; Color has none. */
+export function underlayToneMatrix(tone: UnderlayTone): string | null {
+  return tone === "faded" ? UNDERLAY_FADED_MATRIX : tone === "photo" ? UNDERLAY_PHOTO_MATRIX : null;
+}
 
 /** The white wash the PDF lays over the Underlay so it matches CSS opacity on white paper. */
 export function underlayWashAlpha(display: UnderlayDisplay): number {

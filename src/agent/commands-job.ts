@@ -16,7 +16,9 @@ import { draftPdfName, renderDraftPdf, setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { canDetach } from "../document/recipes/detach.ts";
-import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep } from "./session.ts";
+import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep, type OpenJob } from "./session.ts";
+import { underlayMeasure } from "./plan-tone.ts";
+import { unmeasuredPlanSteps } from "../document/underlay-settle.ts";
 import { journalTimeline } from "./journal.ts";
 import { issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
@@ -37,6 +39,16 @@ function listJobs(ctx: Ctx) {
       plots: listPlotsInJobFolder({ folder: path.join(ctx.root, folder) }).map((file) => ({ path: path.relative(ctx.root, file), ...inspectPlot(file) })),
     })),
   };
+}
+
+/**
+ * A job from before Contrast, printed from here: its plans are measured first,
+ * once, and saved as one step, as the desk does when it opens the job
+ * (document/underlay-settle.ts). A job that has been through it has no steps.
+ */
+async function settlePlansCli(job: OpenJob): Promise<void> {
+  const steps = await unmeasuredPlanSteps(job.document, underlayMeasure);
+  if (steps.length) applySteps(job, steps, { label: "Plans measured" });
 }
 
 export const JOB_COMMANDS: Command[] = [
@@ -79,6 +91,7 @@ export const JOB_COMMANDS: Command[] = [
     summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
+      await settlePlansCli(job);
       const out = flag(args, "out");
       // A full path would land inside the job folder under that whole path (bughunt 24, left 3).
       if (out !== undefined && (path.posix.isAbsolute(out) || path.win32.isAbsolute(out))) throw new ArgsError(`Give --out a file name, like Set.pdf, not a full path. The PDF goes in the job folder.`);
@@ -190,6 +203,7 @@ export const JOB_COMMANDS: Command[] = [
     run: async (ctx, args) => {
       if (!bool(args, "draft")) throw new ArgsError("Add --draft. A Sheet printed on its own is marked as a draft. To print the set, use plot job issue.");
       const job = openJob(ctx.root, jobArg(args));
+      await settlePlansCli(job);
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet"));
       const name = flag(args, "out") ?? draftPdfName(path.basename(job.path), sheet.id);
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`));

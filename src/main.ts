@@ -200,7 +200,8 @@ import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
-import { lineToneOfPlaceInput } from "./sheet/underlay-measure.ts";
+import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
+import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
@@ -3131,7 +3132,10 @@ async function placeUnderlay(file: File): Promise<void> {
     // The plan's own line tone, measured once here: a plan that is not black then fades to the gray a black one does (underlay-display.ts).
     const oldPlan = before?.viewport.underlay;
     const carriedClip = oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: source.sourceWidth, height: source.sourceHeight }) ? oldPlan.clip : null;
-    const levels = source.levels ?? (await lineToneOfPlaceInput(source, carriedClip));
+    // The same look tells a photo from a line drawing: an aerial goes in as Photo, not as one flat gray.
+    const measured = source.levels === undefined ? await measureOfPlaceInput(source, carriedClip) : undefined;
+    const levels = source.levels ?? measured?.levels;
+    const photo = measured?.look === "photo";
     if (!state.document || !state.selectedSheetId) {
       return;
     }
@@ -3139,7 +3143,7 @@ async function placeUnderlay(file: File): Promise<void> {
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}) },
+      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}), ...(photo ? { tone: "photo" as const } : {}) },
     });
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
@@ -6487,6 +6491,17 @@ async function openExisting(relativePath: string): Promise<void> {
   }
 }
 
+/** The job with its unmeasured plans settled (document/underlay-settle.ts), or null when every plan is already marked. */
+async function settlePlansOnOpen(document: PlotDocument): Promise<PlotDocument | null> {
+  try {
+    const steps = await unmeasuredPlanSteps(document, measureOfUnderlay);
+    if (!steps.length) return null;
+    return steps.reduce((current, action) => applyAction({ document: current, action }), document);
+  } catch {
+    return null;
+  }
+}
+
 async function openJob(relativePath: string): Promise<void> {
   if (state.busy) {
     return;
@@ -6510,6 +6525,11 @@ async function openJob(relativePath: string): Promise<void> {
     clearNotesLiveReport();
     liveDue = !state.document.notesLive;
     if (liveDue) state.document = { ...state.document, notesLive: true };
+    // A job from before Contrast: its plans are measured here, once, while the job is still opening, so the
+    // desk's first paint is already the settled tone (no pale plan that darkens a moment later). The marks go
+    // in before the history starts, as the notes mark does, and the job saves once it is on screen.
+    const plansSettled = await settlePlansOnOpen(state.document);
+    if (plansSettled) state.document = plansSettled;
     history.reset(state.document);
     // A reload opens the same path again with no views in memory: seed then too.
     if (opened.path !== state.openPath || !viewsSeeded) {
@@ -6536,6 +6556,7 @@ async function openJob(relativePath: string): Promise<void> {
     state.fileDialog = null;
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
+    if (plansSettled && !blocksEdits()) void persistOpen("");
   } catch (error) {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
     // The banner says it once, with the backup; a toast on top said it twice (critique 6).
