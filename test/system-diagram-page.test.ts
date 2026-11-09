@@ -6,6 +6,7 @@ import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { madeContentOps, type PrintDocument } from "../src/document/print.ts";
 import { pageMarks } from "../src/document/recipes/page-marks.ts";
 import { buildDiagramModel, type DiagramHost, type DiagramNode } from "../src/document/system-page/diagram-model.ts";
+import { diagramItems } from "../src/document/system-page/diagram-layout.ts";
 import { diagramItemsForSheet, isSystemDiagramSheet } from "../src/document/system-page/diagram-sheets.ts";
 import { resolveNoteText } from "../src/document/note-refs.ts";
 import { refChoices } from "../src/document/note-ref-choices.ts";
@@ -129,7 +130,21 @@ describe("the System Diagram page", () => {
     expect(new Set(lines.flatMap((line) => [line.y1, line.y2])).size).toBe(1);
     expect(mine.filter((item) => item.kind === "ring").length).toBe(2);
     // No symbol of ours stands for another trade's gear, and nothing runs from it to the bar.
-    expect(items.filter((item) => item.group === fire.key).map((item) => item.kind).sort()).toEqual(["ring", "text"]);
+    expect(items.filter((item) => item.group === fire.key).map((item) => item.kind).sort()).toEqual(["ring", "text", "text"]);
+    expect(words).toContain("FACP");
+  });
+
+  it("grows a small job's diagram to fill the sheet, and leaves a full one at SEC-D01's size", () => {
+    const node = (key: string, children: DiagramNode[] = []): DiagramNode => ({ key, name: key, lines: [], figure: "speaker", style: "edc", deviceIds: [key], link: children.length ? "network" : "cable", children });
+    const small = { title: "Paging System Diagram", lanLabel: "Local Area Network (LAN)", byOthers: false, cloud: [], above: [], below: [node("Head", [node("Speakers")])], apart: [], ties: [] };
+    const full = { ...small, below: Array.from({ length: 9 }, (_unused, index) => node(`N${index}`)) };
+    const size = (model: typeof small): number => diagramItems(model, "edc", 14, 9).find((item) => item.kind === "figure")!.size;
+    expect(size(small) / size(full)).toBeGreaterThan(1.8);
+    // Nothing leaves the Viewport when it grows.
+    for (const item of diagramItems(small, "edc", 14, 9)) {
+      if (item.kind === "figure") expect(item.cy + item.size / 2).toBeLessThan(9);
+      if (item.kind === "text") expect(item.y).toBeLessThan(9);
+    }
   });
 
   it("a note's {sheet:diagram} prints the page's number, and plain words on a job with none", () => {

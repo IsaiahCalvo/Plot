@@ -88,8 +88,18 @@ const leavesOf = (node: DiagramNode): number => Math.max(1, node.children.reduce
 const depthOf = (node: DiagramNode): number => 1 + Math.max(0, ...node.children.map(depthOf));
 const kindsOf = (node: DiagramNode): LinkKind[] => [node.link, ...node.children.flatMap(kindsOf)];
 
+/** A small job's diagram grows to fill the sheet, up to this many times SEC-D01's size. */
+const MAX_GROW = 2.4;
+
 export function diagramItems(model: DiagramModel, style: SymbolStyle, viewW: number, viewH: number): DiagramItem[] {
-  const u = unitsFor(viewW, viewH);
+  // Laid out once at SEC-D01's size to see how much of the sheet it takes, then again grown to fill it.
+  const first = layOut(model, style, viewW, viewH, 1);
+  const grow = Math.max(1, Math.min(MAX_GROW, 0.8 * first.fillW, 0.8 * first.fillH));
+  return grow < 1.08 ? first.items : layOut(model, style, viewW, viewH, grow).items;
+}
+
+function layOut(model: DiagramModel, style: SymbolStyle, viewW: number, viewH: number, grow: number): { items: DiagramItem[]; /** How many times wider and taller the diagram could be and still fit. */ fillW: number; fillH: number } {
+  const u = unitsFor(viewW, viewH, grow);
   const k = u.k;
   const pt = (size: number): number => u.pt(size);
   const widthU = (value: string, bold: boolean): number => (bold ? boldWidthIn(value, pt(D.text)) : regularWidthIn(value, pt(D.text))) / k;
@@ -316,7 +326,7 @@ export function diagramItems(model: DiagramModel, style: SymbolStyle, viewW: num
   // The bar last, over the ends of the runs that land on it.
   out.push({ kind: "ring", points: pillRing(barL * k, (barY - D.barH / 2) * k, barW * k, D.barH * k), widthPt: pt(D.outline * 1.6), fill: INK_FILL[style].bar, group: "lan" });
   text("lan", (barL + barR) / 2, barY + D.text * 0.36, model.lanLabel, true);
-  return out;
+  return { items: out, fillW: frameW / (total + D.margin * 2), fillH: frameH / (up + down + 44) };
 }
 
 /** A bar with round ends, as SEC-D01 draws the LAN. */

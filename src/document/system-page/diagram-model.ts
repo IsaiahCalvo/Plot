@@ -392,7 +392,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     }
     // A head end over the bar takes what hangs off it only when the system has no other (a paging head end with no amplifier Device).
     const heads = peers.filter((one) => one.facts[0]!.isHead).sort((a, b) => Number(isAbove(a)) - Number(isAbove(b)) || headRank(a) - headRank(b));
-    const parent = heads[0];
+    // No head end of its own (a solar power kit beside its cameras): it hangs off the system's main gear on the network, never loose on the page.
+    const main = peers.filter((one) => links.get(one)!.onBar && !isAbove(one)).sort((a, b) => b.facts.length - a.facts.length)[0];
+    const parent = heads[0] ?? main;
     if (parent) hang(parent, group, link.wireless ? "wireless" : "cable");
     else roots.push(group);
   }
