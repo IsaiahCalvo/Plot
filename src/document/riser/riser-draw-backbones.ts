@@ -3,7 +3,7 @@ import { findCableType } from "../cable-types.ts";
 import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../closets.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedBox, PlacedRow } from "./riser-draw.ts";
 import type { RiserClosetInfo } from "./riser-model.ts";
-import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
+import { bottomEdgeU, pageOfCloset, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { widthU } from "./riser-bands.ts";
 import { U } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
@@ -167,6 +167,17 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
       far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
       far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
       across.add(backbone.id);
+    } else if ((pa || pb) && !(pa && pb)) {
+      // The other closet stands on these floors but in another row or Sheet of the same riser (more closets abreast
+      // than fit): the run stops at a break mark and the words say where it goes, "to MDF (See C01)".
+      const [here, there] = pa ? [a, b] : [b, a];
+      const at = pageOfCloset(input.pages, there);
+      if (sameBuilding(there.building, page.building) && there.buildingFloor <= high && there.buildingFloor >= low && at >= 0 && !page.columnOf.has(there.id)) {
+        // In another row of this same Sheet the name alone says it.
+        const see = at !== input.pageIndex && input.numbers[at] ? ` (See ${input.numbers[at]})` : "";
+        far.set(here.id, [...(far.get(here.id) ?? []), `${closetLabel(there)}${see}`]);
+        across.add(backbone.id);
+      }
     }
   }
   // Lines of backbone words each closet has printed so far: a twin's own line goes under the first's.

@@ -1,6 +1,7 @@
 import type { PlotDocument } from "./model.ts";
 import { isPatchingSheet } from "./patching.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { handWorkOf, plainPage, type HandWork } from "./recipes/generated.ts";
@@ -16,7 +17,7 @@ import { handWorkOf, plainPage, type HandWork } from "./recipes/generated.ts";
 
 /** A Sheet Plot draws from the job and drops when the job no longer needs it. */
 export function isGeneratedSheet(sheet: Sheet): boolean {
-  return sheet.kind === "detail" || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isPatchingSheet(sheet);
+  return sheet.kind === "detail" || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isPatchingSheet(sheet);
 }
 
 // What he put on a Sheet: a typed title is one that differs from the title Plot wrote (recipes/generated.ts).

@@ -25,6 +25,14 @@ export function pageOfFloor(pages: readonly RiserPage[], building: string, floor
   return pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building) && page.bands.some((band) => band.floor === floor));
 }
 
+/**
+ * The page that draws a closet's box, or -1. A floor with more closets abreast than fit runs over several
+ * Sheets (riser-pages.ts), so the floor alone does not say which.
+ */
+export function pageOfCloset(pages: readonly RiserPage[], closet: { readonly id: string; readonly buildingFloor: number }): number {
+  return pages.findIndex((page) => page.kind === "building" && page.columnOf.has(closet.id) && page.bands.some((band) => band.floor === closet.buildingFloor));
+}
+
 export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number => placed.bands.get(placed.floors[placed.floors.length - 1]!)!.bottom + 5;
 
 /** A trunk on its closet's page that also takes groups from another building's page: the building and floor they print on. */

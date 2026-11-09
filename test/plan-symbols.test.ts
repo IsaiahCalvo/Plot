@@ -22,7 +22,8 @@ function cameraTypical(id: string, wiring: TypicalSpec): Typical {
 
 /** One camera per Typical on Sheet B1, each in a row. */
 function camerasDoc(typicals: Typical[]): Doc {
-  let doc = applyAction({ document: createProject({ name: "Symbols" }), action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 } });
+  // EDC's colored set: a new job starts in the Line set (2026-11-09).
+  let doc = applyAction({ document: applyAction({ document: createProject({ name: "Symbols" }), action: { type: "setSymbolStyle", lineSymbols: false } }), action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 } });
   typicals.forEach((_, index) => {
     doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 3 + index, yIn: 4 } });
   });

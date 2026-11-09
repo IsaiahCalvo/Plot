@@ -43,3 +43,4 @@ docs/ui/control-sweep/shard-*.json
 
 # The plot command bundled into one file (bin/cli-bundle.mjs)
 src/.plot-cli/
+check-walls-shots/
