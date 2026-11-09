@@ -217,7 +217,12 @@ describe("an empty bubble half", () => {
     const words = bubbleWordsOf({ devices: [device], typicals: [], cableTypes: [] } as never, device);
     expect(words).toEqual({ name: device.name, cable: "", typical: "", nameOnly: true });
     const zoned = { ...device, status: "existing", fields: { ...device.fields, zone: "7 Pink" } };
-    expect(bubbleWordsOf({ devices: [zoned], typicals: [], cableTypes: [] } as never, zoned as never)).toEqual({ name: device.name, cable: "ZN7", typical: "--" });
+    // The only one-code tag in the job: its code stands alone under the name (second look pass, item 3).
+    expect(bubbleWordsOf({ devices: [zoned], typicals: [], cableTypes: [] } as never, zoned as never)).toEqual({ name: device.name, cable: "ZN7", typical: "", lone: "cable" });
+    // A job with the cable missing on one tag and the Typical on another keeps Schneider's "--", each code on its own side.
+    const other = demo().devices.find((one) => one.typical && one.id !== device.id)!;
+    const bare = { ...other, cable: null };
+    expect(bubbleWordsOf({ ...demo(), devices: [zoned, bare] } as never, zoned as never)).toEqual({ name: device.name, cable: "ZN7", typical: "--" });
   });
 });
 

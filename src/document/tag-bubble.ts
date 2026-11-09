@@ -31,6 +31,17 @@ export type BubbleText = {
    */
   readonly nameOnly?: true;
   /**
+   * One half is empty on every such tag in the job: the code it does carry
+   * prints alone across the lower half, with no half line and no "--"
+   * (loneHalfOf). The other half's word is "".
+   */
+  readonly lone?: "cable" | "typical";
+  /**
+   * The half line moved off center, in inches (right is positive), so a long
+   * code takes the room a short one beside it leaves ("A1,(2)U1 | V3").
+   */
+  readonly split?: number;
+  /**
    * A word still too long at the smallest type prints narrower, to this share
    * of its own length, so no word ever runs past its cell (look gap 3).
    */
@@ -138,7 +149,41 @@ export const EMPTY_HALF_TEXT = "--";
 export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
   if (text.nameOnly) return text;
+  const lone = loneHalfOf(host);
+  if (lone === "cable" && !text.typical) return { name: text.name, cable: text.cable, typical: "", lone };
+  if (lone === "typical" && !text.cable) return { name: text.name, cable: "", typical: text.typical, lone };
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
+}
+
+const loneCache = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; lone: "cable" | "typical" | null }>();
+
+/**
+ * Which code a one-code tag carries in this job, or null when it keeps "--".
+ * Schneider prints "--" in an empty half, and on its sets that is the odd tag
+ * out. On EDC's jobs it was most of the plan: 447 of Watchung's 498 speakers
+ * read "ZN7 | --", 91 of Hillsdale's 132 "-- | A1" (Nov 9 second look pass,
+ * item 3). In all 28 rebuilt jobs the empty half is the same one on every
+ * such tag, so the code can stand alone under the name and still say what it
+ * is: the Legend's Device Labeling box names it. A job that leaves the cable
+ * out on some tags and the Typical out on others keeps "--", so each code
+ * stays on its own side.
+ */
+export function loneHalfOf(host: BubbleHost): "cable" | "typical" | null {
+  const hit = loneCache.get(host.devices);
+  if (hit && hit.typicals === host.typicals && hit.cableTypes === host.cableTypes) return hit.lone;
+  let noCable = false;
+  let noTypical = false;
+  for (const device of host.devices) {
+    if (device.placement.kind !== "placed") continue;
+    const text = bubbleTextOf(host, device);
+    if (text.nameOnly) continue;
+    if (!text.cable) noCable = true;
+    if (!text.typical) noTypical = true;
+    if (noCable && noTypical) break;
+  }
+  const lone = noCable === noTypical ? null : noCable ? "typical" : "cable";
+  loneCache.set(host.devices, { typicals: host.typicals, cableTypes: host.cableTypes, lone });
+  return lone;
 }
 
 /**
@@ -208,14 +253,33 @@ function codeReachIn(r: number, sizePt: number, extra = 0): number {
 const RING_CLEAR_IN = BUBBLE_STROKE_IN / 2 + BUBBLE_WORD_STROKE_PT / 144;
 
 /** The length each word may run inside a bubble of radius `r` at `sizePt`: the name's row and one code's quarter. */
-function wordRoomIn(r: number, sizePt: number, clear: boolean, nameOnly: boolean): { name: number; code: number } {
+function wordRoomIn(r: number, sizePt: number, clear: boolean, nameOnly: boolean): { name: number; code: number; lone: number } {
   const extra = clear ? RING_CLEAR_IN : 0;
   const inner = r - airIn(sizePt) - extra;
   const half = ((sizePt / 72) * CAP) / 2;
   // A lone name sits on the ring's middle; a split bubble's name sits above the cross line.
   const top = nameOnly ? half : r * NAME_ROW + half;
   const name = top < inner ? 2 * Math.sqrt(inner * inner - top * top) : 0;
-  return { name, code: Math.max(0, codeReachIn(r, sizePt, extra) - lineAirIn(sizePt)) };
+  const reach = codeReachIn(r, sizePt, extra);
+  return { name, code: Math.max(0, reach - lineAirIn(sizePt)), lone: 2 * reach };
+}
+
+/** The furthest the half line moves off center, as a share of a code's room. */
+const SPLIT_MOST = 0.5;
+
+/**
+ * How far the half line moves (inches, right positive) so a code too long for
+ * its quarter takes the room the other code does not use. 0 when both fit, or
+ * neither has room to give.
+ */
+function splitIn(text: BubbleText, room: number, sizePt: number): number {
+  if (text.nameOnly || text.lone) return 0;
+  const cable = bubbleWordWidthIn(text.cable, sizePt) - room;
+  const typical = bubbleWordWidthIn(text.typical, sizePt) - room;
+  const most = room * SPLIT_MOST;
+  if (cable > 0 && typical < 0) return Math.min(cable, -typical, most);
+  if (typical > 0 && cable < 0) return -Math.min(typical, -cable, most);
+  return 0;
 }
 
 /**
@@ -229,8 +293,10 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number, clea
   // The name above the cross line and the codes below it: clear of it.
   if (r * NAME_ROW - half < lineAirIn(sizePt) || r * CODE_ROW - half < lineAirIn(sizePt)) return false;
   if (bubbleWordWidthIn(text.name, sizePt) > room.name) return false;
-  // Each code in its quarter: clear of the half line and inside the ring.
-  return bubbleWordWidthIn(text.cable, sizePt) <= room.code && bubbleWordWidthIn(text.typical, sizePt) <= room.code;
+  if (text.lone) return bubbleWordWidthIn(text[text.lone], sizePt) <= room.lone;
+  // Each code in its part: clear of the half line (moved over for a long code) and inside the ring.
+  const split = splitIn(text, room.code, sizePt);
+  return bubbleWordWidthIn(text.cable, sizePt) <= room.code + split + 1e-9 && bubbleWordWidthIn(text.typical, sizePt) <= room.code - split + 1e-9;
 }
 
 /**
@@ -323,7 +389,11 @@ const SQUEEZE_MIN = 0.6;
  */
 export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number, sheetPt: number = sizePt): BubbleText {
   const r = diameterIn / 2;
-  const sized = (words: BubbleText, pt: number): BubbleText => (pt === sizePt ? words : { ...words, sizePt: pt });
+  const sized = (words: BubbleText, pt: number): BubbleText => {
+    const split = words.split ?? splitIn(words, wordRoomIn(r, pt, true, Boolean(words.nameOnly)).code, pt);
+    const out = split ? { ...words, split } : words;
+    return pt === sizePt ? out : { ...out, sizePt: pt };
+  };
   if (bubbleWordsFit(text, r, sheetPt, true)) return sized(text, sheetPt);
   const short = counted(text);
   if (bubbleWordsFit(short, r, sheetPt, true)) return sized(short, sheetPt);
@@ -348,11 +418,12 @@ function pressedAt(text: BubbleText, r: number, pt: number, clear: boolean, forc
     return force ? most / width : Math.max(SQUEEZE_MIN, most / width);
   };
   const name = press(text.name, room.name);
-  const cable = text.nameOnly ? undefined : press(text.cable, room.code);
-  const typical = text.nameOnly ? undefined : press(text.typical, room.code);
+  const split = splitIn(text, room.code, pt);
+  const cable = text.nameOnly ? undefined : press(text.cable, text.lone ? room.lone : room.code + split);
+  const typical = text.nameOnly ? undefined : press(text.typical, text.lone ? room.lone : room.code - split);
   if (tight && !force) return null;
   if (!name && !cable && !typical) return text;
-  return { ...text, squeeze: { ...(name ? { name } : {}), ...(cable ? { cable } : {}), ...(typical ? { typical } : {}) } };
+  return { ...text, ...(split ? { split } : {}), squeeze: { ...(name ? { name } : {}), ...(cable ? { cable } : {}), ...(typical ? { typical } : {}) } };
 }
 
 export type BubbleLayout = {
@@ -361,17 +432,21 @@ export type BubbleLayout = {
   readonly name: { readonly dx: number; readonly dy: number; readonly sizePt: number };
   readonly cable: { readonly dx: number; readonly dy: number; readonly sizePt: number };
   readonly typical: { readonly dx: number; readonly dy: number; readonly sizePt: number };
+  /** Where the half line stands, from the bubble's center; null when the bubble has none (a lone code, a lone name). */
+  readonly halfLineDx: number | null;
 };
 
-/** All three words one size, as Schneider sets them; each code centered in its quarter's room. */
-export function bubbleLayout(diameterIn: number, sizePt: number, nameOnly = false): BubbleLayout {
+/** All three words one size, as Schneider sets them; each code centered in its part's room. */
+export function bubbleLayout(diameterIn: number, sizePt: number, nameOnly = false, shape: Pick<BubbleText, "lone" | "split"> = {}): BubbleLayout {
   const r = diameterIn / 2;
   const col = (lineAirIn(sizePt) + codeReachIn(r, sizePt)) / 2;
+  const split = shape.lone ? 0 : (shape.split ?? 0);
   return {
     diameterIn,
     name: { dx: 0, dy: nameOnly ? 0 : -r * NAME_ROW, sizePt },
-    cable: { dx: -col, dy: r * CODE_ROW, sizePt },
-    typical: { dx: col, dy: r * CODE_ROW, sizePt },
+    cable: { dx: shape.lone ? 0 : -col + split / 2, dy: r * CODE_ROW, sizePt },
+    typical: { dx: shape.lone ? 0 : col + split / 2, dy: r * CODE_ROW, sizePt },
+    halfLineDx: nameOnly || shape.lone ? null : split,
   };
 }
 
@@ -386,7 +461,7 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const unit = 10 / (sizePt / 72);
   const r2 = (value: number): number => Math.round(value * 100) / 100;
   const px = r2(diameterIn * unit);
-  const layout = bubbleLayout(diameterIn, text.sizePt ?? sizePt, Boolean(text.nameOnly));
+  const layout = bubbleLayout(diameterIn, text.sizePt ?? sizePt, Boolean(text.nameOnly), text);
   const c = px / 2;
   const r = c - (BUBBLE_STROKE_IN * unit) / 2;
   const word = (value: string, at: BubbleLayout["name"], cls: string, press = 1): string => {
@@ -402,10 +477,13 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
     return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" textLength="${length}" lengthAdjust="spacingAndGlyphs">${escapeXml(value)}</text>`;
   };
   const w = r2(BUBBLE_STROKE_IN * unit);
+  // The half line runs from the cross line down to the ring, wherever it stands.
+  const hx = layout.halfLineDx === null ? null : layout.halfLineDx * unit;
+  const halfLine = hx === null ? "" : `M${r2(c + hx)} ${c}V${r2(c + Math.sqrt(Math.max(0, r * r - hx * hx)))}`;
   const svg =
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" style="--ring-w:${w}px" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
-    (text.nameOnly ? "" : `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>`) +
+    (text.nameOnly ? "" : `<path d="M${c - r} ${c}H${c + r}${halfLine}" stroke-width="${w}"/>`) +
     word(text.name, layout.name, "tb-name", text.squeeze?.name) +
     word(text.cable, layout.cable, "tb-cable", text.squeeze?.cable) +
     word(text.typical, layout.typical, "tb-typical", text.squeeze?.typical) +
