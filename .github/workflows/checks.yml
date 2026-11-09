@@ -1,0 +1,89 @@
+name: PR checks
+
+# Every pull request gets a typecheck, a build and a run of the test files it
+# adds or edits.
+# The whole suite (over 500 files, four shards) runs only when it is asked for.
+#
+# Why not the whole suite on every push: this repository is private, so GitHub
+# bills every job minute, each job rounded up to a whole minute, against the
+# account's 2,000 free minutes a month. Plot sees about 7 pull requests a day
+# and several pushes on each. The whole suite on each push would spend the
+# month's minutes in a few days (measured 2026-11-09: 542 test files, 27 CPU
+# minutes; four shards on GitHub's two-core runners come to about 24 billed
+# minutes a run). The split below keeps a normal push to one short job, which
+# bills 2 minutes.
+#
+# The whole suite runs when:
+#   - the pull request is not a draft (mark it "Ready for review" before it
+#     goes to main), or
+#   - the pull request carries the label "full tests" (read on the next push), or
+#   - someone starts this workflow by hand from the Actions tab.
+#
+# Pull requests that change only docs or Markdown do not run at all.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".scratch/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Typecheck, build and changed test files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The pull request's merge commit plus its first parent (the base), so
+      # "what did this pull request change" is HEAD^1..HEAD with no history.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck and build
+        run: npm run build
+      # Only the test files this pull request adds or edits. Asking Vitest for
+      # every test a change reaches (--changed) was measured on a normal
+      # change: 439 of 542 files, over 8 minutes on four cores, so it saves
+      # almost nothing over the whole suite.
+      - name: Tests this pull request adds or edits
+        if: github.event_name == 'pull_request'
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR HEAD^1 HEAD -- 'test/**/*.test.ts' 'test/*.test.ts' | sort -u)
+          if [ "${#files[@]}" -eq 0 ]; then echo "No test files changed."; exit 0; fi
+          printf 'Running %s test files\n' "${#files[@]}"
+          npx vitest run "${files[@]}"
+
+  full:
+    name: All tests (${{ matrix.shard }} of 4)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.draft == false ||
+      contains(github.event.pull_request.labels.*.name, 'full tests')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
