@@ -140,7 +140,8 @@ import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { layoutViewTags } from "./sheet/view-tags.ts";
-import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
+import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
+import { liveExtraViewport } from "./sheet/live-viewport.ts";
 import { paperTagsFor, tagDropFor, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
@@ -447,6 +448,29 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
 }
 
 /**
+ * A frame of the pick box's scale or turn, painted in place: the plan's own layers and the pick's
+ * frame, nothing else. A full paint of the desk took 25 ms of every frame on a real job, a turn at
+ * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
+ * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
+ */
+function paintTransformFrame(base: PlotDocument, sheetId: string): boolean {
+  const doc = state.document;
+  const sheet = doc ? findSheet(doc, sheetId) : undefined;
+  const was = findSheet(base, sheetId);
+  if (!doc || !sheet || !was || state.focus !== "viewport" || liveExtraViewport(sheet) || !updateDeskLive(sheet, doc)) return false;
+  const zoom = layerZoomFor(sheet.id);
+  renderDeviceLayerHtml({ document: doc, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+  if (!patchDeviceLayer(document)) return false;
+  markSlotDirty("devices");
+  repaintShapeLayers(sheet, doc.selection);
+  repaintViewCones({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintRanges({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: { document: base, sheet: was } });
+  repaintPickFrame(sheet, doc);
+  return true;
+}
+
+/**
  * The multi-selection box's handles (feel audit 9): every frame scales or turns
  * the pick from where it stood when the drag began, as one Scale or Rotate, and
  * the release is the one undo step.
@@ -474,6 +498,7 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change the pick", "error");
   }
+  if (policy === "skip" && paintTransformFrame(base, sheetId)) return;
   // A frame's paint reads the too-long runs from the job as it stood at the press, not the whole
   // Cable Schedule again (a third of each frame on a real job); the release reads them fresh.
   const heldSheet = policy === "skip" ? findSheet(base, sheetId) : undefined;
