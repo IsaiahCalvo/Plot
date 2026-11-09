@@ -26,7 +26,7 @@ export type DiagramHost = HomeHost & {
 };
 
 /** SEC-D01's legend: a heavy line is the network, a thin one any other cable, a dotted one a radio link. */
-export type LinkKind = "network" | "cable" | "wireless";
+export type LinkKind = "network" | "cable" | "wireless" | "cell";
 
 export type DiagramNode = {
   readonly key: string;
@@ -68,6 +68,8 @@ export type DiagramModel = {
   readonly byOthers: boolean;
   /** The cloud services the job's products report to, named under the WAN cloud; empty: no WAN is drawn. */
   readonly cloud: readonly string[];
+  /** Every group reaches the cloud over the cell network (a solar LTE camera): no LAN bar and no firewall stand between. */
+  readonly cellular?: true;
   /** Workstations and servers, over the bar. */
   readonly above: readonly DiagramNode[];
   /** Field gear on the network, under the bar, each with what hangs off it. */
@@ -116,6 +118,10 @@ const DESK = new Set<PlanSymbolId>(["viewingStation", "deskStation"]);
 const RADIO = /\bptp\b|point[- ]to[- ]point|wireless bridge|nanostation|\bns-5ac\b|airfiber/i;
 /** What stands at a door: it lands on the door's panel, even when its Typical also holds a network part. */
 const AT_DOOR = new Set<PlanSymbolId>(["cardReader", "door", "contact", "rex", "keypad", "lock"]);
+/** Gear that reaches the cloud by cell. Plot reads it from the model (Verkada's GS2-LTE solar kit, GC31 cellular gateway and CR63 remote camera) or from "LTE" or "Cellular" typed in the Device's Model or its Typical's title. */
+export const CELL = /\blte\b|\bcellular\b|\bcell (modem|link|gateway|router)\b|\b[45]g\b|\bgc31\b|\bcr6\d\b/i;
+/** A cell link that only stands by for the wired one. */
+const CELL_BACKUP = /backup|back-up|failover|fail-over|secondary/i;
 const SERVER = /\b(svr|server|nvr|recorder|workstation)\b/i;
 
 /** The cloud service a maker's products report to. Only the ones we can name for sure. */
@@ -424,7 +430,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const parts = parseSymbolKey(key);
     // One camera symbol for a group of several camera shapes, and the plain "PA" box for a head end whose Block tag is too long for it.
     const plain: SymbolKey | null = keys.size > 1 && /^camera/.test(parts.id) ? ("camera" as SymbolKey) : parts.id === "equipment" && first.system === "paging" && first.isHead && parts.model.length > 3 ? ("equipment@PA" as SymbolKey) : null;
-    const figure: SymbolKey = first.id === "wirelessLock" ? "wirelessLock" : plain ?? key;
+    // A keypad needs no corner "K" to say it has keys.
+    const bare: SymbolKey | null = parts.id === "keypad" && parts.marks ? ("keypad" as SymbolKey) : null;
+    const figure: SymbolKey = first.id === "wirelessLock" ? "wirelessLock" : plain ?? bare ?? key;
     return {
       key: group.key,
       name,
@@ -514,6 +522,11 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);
   const saidByOthers = switches.some((item) => item.byOthers) || closetPlanOf(host).closets.some((closet) => closet.contents.some((item) => /^\s*SW\b.*by others/i.test(item)));
   const byOthers = !ownSwitch && saidByOthers;
+  const [above, below, apart] = [made("above"), made("below"), made("apart")];
+  const cellKeys = new Set(all.filter((group) => group.facts.some((fact) => CELL.test(fact.words) && !CELL_BACKUP.test(fact.words))).map((group) => group.key));
+  const onCell = (one: DiagramNode): boolean => cellKeys.has(one.key) || one.children.some(onCell);
+  // Only a job whose every group is on a cell link, and that names no switch, loses its bar: one camera on the owner's switch keeps the LAN for all.
+  const cellular = clouds.size > 0 && !switches.some((item) => /^SW\b/i.test(item.name)) && !saidByOthers && above.length === 0 && tied.length === 0 && below.length + apart.length > 0 && [...below, ...apart].every(onCell);
   // Schneider names what carries the network: the count of closet switches the job knows (a head end or a solar kit filed as a switch is not one).
   const named = switches.filter((item) => /^SW\b/i.test(item.name)).length;
   return {
@@ -521,9 +534,10 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     lanLabel: `Local Area Network (LAN)${named > 1 ? `, ${named} Switches` : ""}${byOthers ? " (By Others)" : ""}`,
     byOthers,
     cloud: [...clouds],
-    above: made("above"),
-    below: made("below"),
-    apart: made("apart"),
+    ...(cellular ? { cellular: true as const } : {}),
+    above,
+    below: cellular ? [...below, ...apart] : below,
+    apart: cellular ? [] : apart,
     ties: tied,
   };
 }
