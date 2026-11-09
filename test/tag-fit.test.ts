@@ -31,10 +31,10 @@ describe("the job's bubble ring", () => {
     expect(sheetBubbleIn(doc, doc.devices)).toBe(bubbleDiameterIn(13.5));
   });
 
-  it("is the small ring when the plans print smaller than 1/16 in, as Galaxy's 3/64 in plans do", () => {
+  it("keeps Schneider's usual ring on a small-scale plan with room for it (third look pass: Hillsdale's 4.4 pt words)", () => {
     const doc = job(12, 3, '3/64" = 1\'-0"');
-    expect(tagFitOf(doc)).toBe("compact");
-    expect(sheetBubbleIn(doc, doc.devices)! / bubbleDiameterIn(13.5)).toBeCloseTo(COMPACT_BUBBLE, 2);
+    expect(tagFitOf(doc)).toBe("regular");
+    expect(sheetBubbleIn(doc, doc.devices)).toBe(bubbleDiameterIn(13.5));
   });
 
   it("is the small ring once a plan is crowded: bubbles that cannot sit by their symbols", () => {
@@ -67,5 +67,20 @@ describe("the job's bubble ring", () => {
     expect(tag.leader).toBeUndefined();
     const r = (tag.box.right - tag.box.left) / 2;
     expect(tag.box.left + r).toBeLessThan(0.75);
+  });
+});
+
+describe("hand-set bubbles after the ring changes size", () => {
+  it("lets a hand-set bubble that lands on another find its own clear spot", () => {
+    let doc = job(2, 0.25);
+    // Both dragged to the same side, a quarter inch apart: their rings would lap.
+    doc = act(doc, { type: "setDeviceTag", deviceIds: doc.devices.map((device) => device.id), at: { dxIn: 0, dyIn: -0.45 } });
+    const tags = paperTagsFor(doc, findSheet(doc, "B1")!);
+    const centers = doc.devices.map((device) => {
+      const tag = tags.get(device.id)!;
+      const p = device.placement as { xIn: number; yIn: number };
+      return { x: p.xIn + (tag.box.left + tag.box.right) / 2, y: p.yIn + (tag.box.top + tag.box.bottom) / 2, r: (tag.box.right - tag.box.left) / 2 };
+    });
+    expect(Math.hypot(centers[0]!.x - centers[1]!.x, centers[0]!.y - centers[1]!.y)).toBeGreaterThanOrEqual(centers[0]!.r + centers[1]!.r - 0.002);
   });
 });
