@@ -14,7 +14,9 @@ export const FRONT_PAD_IN = sheetIn(CONTENT_LEFT_PT);
  */
 export type FrontItem =
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" | "end"; readonly flip?: string }
-  | { readonly kind: "hint"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number }
+  | { readonly kind: "hint"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly anchor?: "start" | "middle"; /** The field a double-click on the hint opens (page-sources.ts `coverFieldOf`'s names). */ readonly field?: string }
+  /** A screen-only dashed box that marks where a missing part goes (the cover's picture); paper never gets it. */
+  | { readonly kind: "slot"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly field: string; readonly tip: string }
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: number }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }

@@ -16,6 +16,7 @@ import { STAMP_MAX } from "../document/front-actions.ts";
 import { holdRowMoves } from "./paint-slots.ts";
 import { rfiClickAction, rfiFieldAction, rfiPanelHtml } from "./front-rfi-panel.ts";
 import { attachClickAction, attachFieldAction, attachPanelHtml } from "./front-attach-panel.ts";
+import { coverPictureClickAction, coverPictureHtml } from "./front-picture-panel.ts";
 
 /**
  * The right panel for a front Sheet: the cover facts no title block holds,
@@ -50,6 +51,8 @@ function coverRows(document: PlotDocument): string {
     row("More addresses", input({ edit: "front-addresses", value: (front.addresses ?? []).join("; "), label: "More site addresses for a campus, split with ; . Each prints on the cover under the title block's address", placeholder: "None" })),
     row("Status", status),
     front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: `Status word, up to ${STAMP_MAX} letters so it fits the strip`, placeholder: "For Review", data: `maxlength="${STAMP_MAX}"` })) : "",
+    coverPictureHtml(document),
+    `<p class="pp-note">The picture prints under the title: the site aerial, or a photo of the building.</p>`,
     `<p class="pp-note">The project name, site, address and Systems come from the title block. Type them once and every Sheet gets them. The date and revision come from the newest issue.</p>`,
     `<p class="pp-note">The status prints in red on every Sheet's title block.</p>`,
   ].join("");
@@ -238,7 +241,7 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 
 /** A click in the panel into one action, or null when it was not one of these. */
 export function frontClickAction(target: Element): Edit | null {
-  const cable = cableTypesClickAction(target) ?? rfiClickAction(target) ?? attachClickAction(target);
+  const cable = cableTypesClickAction(target) ?? rfiClickAction(target) ?? attachClickAction(target) ?? coverPictureClickAction(target);
   if (cable) return cable;
   const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove], [data-front-abbr-drop], [data-front-abbr-sort]");
   if (!el) return null;

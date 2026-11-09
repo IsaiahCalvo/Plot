@@ -47,7 +47,10 @@ function itemSvg(item: FrontItem): string {
     case "picture":
       return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" preserveAspectRatio="none" href="data:${item.image.mimeType};base64,${item.image.bytesBase64}"/>`;
     case "hint":
-      return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}">${esc(item.text)}</text>`;
+      return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}"${item.anchor === "middle" ? ` text-anchor="middle"` : ""}>${esc(item.text)}</text>`;
+    case "slot":
+      // Screen only: the dashed place a missing part goes. The whole box opens its field on a double-click.
+      return `<rect class="fs-slot" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" rx="0.12"/><rect class="ds-hit" stroke-width="0" data-open-field="${esc(item.field)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all"><title>${esc(`${item.tip}: double-click`)}</title></rect>`;
     case "text":
       return `<text class="fs-text${item.bold ? " is-bold" : ""}"${flipAttr(item.flip)} x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
   }
@@ -64,6 +67,13 @@ function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[])
   let lists: LegendLists | null = null;
   return items
     .map((item) => {
+      if (item.kind === "hint" && item.field && sheet.kind === "cover") {
+        // A hint that names a field opens it, as the printed line will once it is typed.
+        const size = item.sizePt / 72;
+        const w = item.text.length * size * 0.5 + 0.2;
+        const left = item.anchor === "middle" ? item.x - w / 2 : item.x;
+        return `<rect class="ds-hit" stroke-width="0" data-open-field="${esc(item.field)}" x="${r(left)}" y="${r(item.y - size * 1.05)}" width="${r(w)}" height="${r(size * 1.45)}" fill="transparent" pointer-events="all"><title>${esc("Double-click to add it")}</title></rect>`;
+      }
       if (item.kind !== "text") return "";
       const size = item.sizePt / 72;
       const w = item.text.length * size * 0.56 + 0.1;
