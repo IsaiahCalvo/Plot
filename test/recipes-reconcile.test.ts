@@ -1,3 +1,5 @@
+import { viewportBoxInches } from "../src/document/sheet.ts";
+import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -211,7 +213,10 @@ describe("anchored notes on detail and riser pages", () => {
       const one = sheet(document, "C1")!;
       return one.shapes[0] ? shapeBox(one.shapes[0]) : null;
     };
-    await note("C1", "IDF 2 IN ROOM 114", 26, 9);
+    // Beside IDF 2's box, wherever the riser draws it (risers fill their Sheets since Nov 9, so no fixed spot).
+    const drawn = riserItemsForSheet(doc(), sheet(doc(), "C1")!).find((item) => item.kind === "box" && item.trace?.kind === "closet" && item.trace.id === closetId(doc(), "IDF 2")) as { x: number; y: number; w: number; h: number };
+    const view = viewportBoxInches(sheet(doc(), "C1")!);
+    await note("C1", "IDF 2 IN ROOM 114", view.x + drawn.x + drawn.w + 0.6, view.y + drawn.y + drawn.h / 2);
     const anchor = sheet(doc(), "C1")!.shapes[0]!.anchor!;
     expect(anchor.key).toBe(`riser/${closetId(doc(), "IDF 2")}`);
     const at = boxOf(doc())!;

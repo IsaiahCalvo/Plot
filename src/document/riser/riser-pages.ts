@@ -40,9 +40,9 @@ export const BELOW_NOTE_U = 28;
 /**
  * The most a small riser is drawn bigger than Schneider's sizes. SE-011's risers fill their Sheets because the
  * hotel has floors to fill them; a school of one or two floors drawn at his sizes left three quarters of the
- * Sheet blank (Nov 9 look pass, gap 7), so its riser grows until its one column is as wide as the Sheet.
+ * Sheet blank (Nov 9 look pass, gap 7), so its riser grows, up to twice his sizes (his 5 pt words then print at 10 pt on 11x17), while its labels keep their lines.
  */
-export const ZOOM_MAX = 1.6;
+export const ZOOM_MAX = 2;
 /**
  * Columns never shrink below half of C01's widths: under that a group's words wrap a word a line (Watchung's ten
  * closets on one floor left 17 u for "To Zone 3 Light Red, PA-1-01 Ch 1"). More closets abreast than fit go on to
@@ -144,7 +144,9 @@ function closetParts(layout: BuildingLayout, per: number): ClosetPart[] {
  * The parts of one building as rows down a Sheet, as many rows as fit, each with a share of the room left over.
  * Null when a part alone needs more than a Sheet: its floors then go Sheet by Sheet, as any tall building's do.
  */
-function stripPages(layouts: readonly BuildingLayout[], H: number): RiserStrip[][] | null {
+function stripPages(plain: readonly BuildingLayout[], H: number): RiserStrip[][] | null {
+  // Every floor of a row keeps a lane over its floor line for the backbones that run on to the other rows.
+  const layouts = plain.map((layout) => ({ ...layout, bands: layout.bands.map((band) => ({ ...band, h: band.h + ROW_LANE_U, foot: ROW_LANE_U })) }));
   const need = (layout: BuildingLayout): number => layout.bands.reduce((sum, band) => sum + band.h, 0) + FOOT_U;
   if (layouts.some((layout) => need(layout) > H)) return null;
   const groups: BuildingLayout[][] = [];
@@ -169,22 +171,59 @@ function stripPages(layouts: readonly BuildingLayout[], H: number): RiserStrip[]
   });
 }
 
+/** Every column with door-side groups gives their words at least the room the camera side gets (UI audit 2). */
+function rightRoom(layout: BuildingLayout): boolean {
+  return layout.columns.every((geom, i) => !layout.bands.some((band) => (band.cols[i]?.right.length ?? 0) > 0) || geom.end - geom.labelLeft >= geom.labelRight - geom.x0);
+}
+
+/** Lines of group words a layout draws: more of them at a bigger zoom means labels wrapped. */
+function wordLines(layout: BuildingLayout): number {
+  return layout.bands.reduce((sum, band) => sum + band.cols.reduce((n, col) => n + [...col.left, ...col.right].reduce((k, row) => k + row.lines.length, 0), 0), 0);
+}
+
 /**
- * The biggest zoom at which the building still prints as it does at Schneider's sizes: on one Sheet, its
- * columns no narrower than they were (or than C01's own), every floor's band at its full height.
+ * How a building's riser fills its Sheet: the biggest zoom at which it still prints on one Sheet, and the rows its
+ * closets stand in. A single column grows until it is as wide as the Sheet. Closets abreast (Davion's three) left
+ * the words at Schneider's 5 pt with half the Sheet's height spare: they go in rows too when that draws them bigger.
  */
-function fitZoom(model: RiserModel, building: string, units: Units, plain: BuildingLayout): number {
+function fillPlan(model: RiserModel, building: string, units: Units, plain: BuildingLayout): { zoom: number; parts: (ClosetPart | undefined)[] } {
   const W = units.w / units.k;
   const H = units.h / units.k;
+  const widest = Math.max(1, ...plain.spans);
+  const perAt = (width: number, f: number): number => Math.max(1, Math.floor(width / (f * widest)));
+  const per = perAt(W, COLUMN_F_MIN);
+  if (plain.f < COLUMN_F_MIN && plain.columns.length > per) return { zoom: 1, parts: closetParts(plain, per) };
   // The same room the Sheets are cut by (packBottomUp), so a zoom never turns one Sheet into two.
   const fits = (layout: BuildingLayout, zoom: number): boolean => layout.bands.reduce((sum, band) => sum + band.h, 0) <= H / zoom - FOOT_U - BELOW_NOTE_U;
-  if (!fits(plain, 1)) return 1;
+  if (!fits(plain, 1)) return { zoom: 1, parts: [undefined] };
+  const keep = Math.min(1, plain.f);
   for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
-    const layout = buildingLayout(model, building, W / zoom);
-    if (layout.f >= Math.min(1, plain.f) - 1e-6 && fits(layout, zoom)) return Math.round(zoom * 100) / 100;
+    const z = Math.round(zoom * 100) / 100;
+    const layout = buildingLayout(model, building, W / z);
+    // Abreast and bigger: the columns as wide as they were, or tighter (never under half of C01's) while every
+    // group's words still take the lines they took. Two closets with a few short labels grow to fill the Sheet;
+    // Davion's door labels would wrap a word a line, so its closets go in rows below.
+    const roomy = layout.f >= keep - 1e-6 || (layout.f >= COLUMN_F_MIN - 1e-6 && wordLines(layout) <= wordLines(plain) && layout.columns.every((col, i) => col.boxW * z >= plain.columns[i]!.boxW - 0.5) && rightRoom(layout));
+    if (roomy && fits(layout, z)) return { zoom: z, parts: [undefined] };
+    // Two closets abreast stay as SE-011 C01 draws its own two, at his sizes.
+    if (plain.columns.length < 3) continue;
+    // Rows, every one on this Sheet.
+    const rowPer = perAt(W / z - ROW_TRUNK_U, Math.max(COLUMN_F_MIN, Math.min(keep, ROW_F)));
+    if (rowPer >= plain.columns.length) continue;
+    const parts = closetParts(plain, rowPer);
+    const rows = stripPages(parts.map((part) => buildingLayout(model, building, W / z - ROW_TRUNK_U, part)), H / z);
+    if (rows?.length === 1) return { zoom: z, parts };
   }
-  return 1;
+  return { zoom: 1, parts: [undefined] };
 }
+
+/** Room over each floor line of a row for the backbones between rows (u). */
+export const ROW_LANE_U = 14;
+/** Room at the Sheet's right edge for the trunk that ties the rows' backbones (u). */
+export const ROW_TRUNK_U = 26;
+
+/** Closets put in rows to draw them bigger keep columns at least this wide (of C01's). */
+const ROW_F = 0.6;
 
 export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const base = riserKindTitle(model);
@@ -193,13 +232,11 @@ export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const pages: RiserPage[] = campus && model.backbones.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser" }] : [];
   for (const building of model.buildings) {
     const plain = buildingLayout(model, building.name, units.w / units.k);
-    const per = Math.max(1, Math.floor(units.w / units.k / (COLUMN_F_MIN * Math.max(1, ...plain.spans))));
-    const parts: (ClosetPart | undefined)[] = plain.f < COLUMN_F_MIN && plain.columns.length > per ? closetParts(plain, per) : [undefined];
-    const zoom = parts.length === 1 ? fitZoom(model, building.name, units, plain) : 1;
+    const { zoom, parts } = fillPlan(model, building.name, units, plain);
     const widthUnits = units.w / units.k / zoom;
     const budget = units.h / units.k / zoom - FOOT_U;
     const made: Omit<Extract<RiserPage, { kind: "building" }>, "index" | "count" | "title">[] = [];
-    const rows = parts.length > 1 ? stripPages(parts.map((part) => buildingLayout(model, building.name, widthUnits, part)), units.h / units.k) : null;
+    const rows = parts.length > 1 ? stripPages(parts.map((part) => buildingLayout(model, building.name, widthUnits - ROW_TRUNK_U, part)), units.h / units.k / zoom) : null;
     for (const strips of rows ?? []) {
       made.push({ kind: "building", building: building.name, bands: strips.flatMap((strip) => strip.bands), columns: strips[0]!.columns, columnOf: new Map(strips.flatMap((strip) => [...strip.columnOf])), zoom, strips });
     }

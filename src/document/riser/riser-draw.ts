@@ -2,11 +2,11 @@ import type { CableType } from "../cable-types.ts";
 import type { BandColumn, GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks } from "./riser-draw-links.ts";
-import { U, type Units } from "./riser-geom.ts";
-import { line, text, type RiserItem } from "./riser-items.ts";
+import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
+import { line, roundedPath, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
-import type { RiserPage } from "./riser-pages.ts";
+import { ROW_LANE_U, ROW_TRUNK_U, type RiserPage } from "./riser-pages.ts";
 import { floorName, floorSup } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
@@ -23,6 +23,8 @@ export type DrawInput = {
   readonly u: Units;
   /** Where he dragged each group's label, by group key. */
   readonly offsets: Readonly<Record<string, LabelOffset>>;
+  /** Backbones drawn between rows of closets by the page (drawBuildingPage): their stubs run on, with no break mark. */
+  readonly rowJoined?: ReadonlySet<string>;
 };
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
@@ -171,9 +173,38 @@ function patchCode(input: DrawInput, info: RiserClosetInfo): string {
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const page = input.pages[input.pageIndex];
   if (!page || page.kind !== "building") return [];
-  if (!page.strips) return drawStrip(input, page);
+  if (!page.strips) return drawStrip(input, page).items;
+  const { u, model } = input;
+  const strips = page.strips;
+  const stripOf = (closetId: string): number => strips.findIndex((strip) => strip.columnOf.has(closetId));
+  // Backbones between closets in different rows: drawn here, down the Sheet's right edge.
+  const between = model.backbones.filter((backbone) => {
+    const [a, b] = [stripOf(backbone.fromClosetId), stripOf(backbone.toClosetId)];
+    return a >= 0 && b >= 0 && a !== b;
+  });
+  const rowJoined = new Set(between.map((backbone) => backbone.id));
   // Each row of closets draws as a riser of its own, moved down to its place on the Sheet.
-  return page.strips.flatMap((strip) => drawStrip(input, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }).map((item) => movedDown(item, input.u.x(strip.top))));
+  const drawn = strips.map((strip) => drawStrip({ ...input, rowJoined }, { ...page, bands: strip.bands, columns: strip.columns, columnOf: strip.columnOf }));
+  const out = strips.flatMap((strip, index) => drawn[index]!.items.map((item) => movedDown(item, u.x(strip.top))));
+  const trunkX = u.w / u.k - ROW_TRUNK_U / 2;
+  for (const backbone of between) {
+    // From each closet's stub down its lane to the clear room over its floor line, out to the trunk, and along it.
+    const ends = [backbone.fromClosetId, backbone.toClosetId].map((id) => {
+      const at = stripOf(id);
+      const strip = strips[at]!;
+      const box = drawn[at]!.placed.boxes.get(id);
+      const floor = model.closets.find((info) => info.closet.id === id)?.closet.buildingFloor;
+      const band = floor === undefined ? undefined : drawn[at]!.placed.bands.get(floor);
+      if (!box || !band) return null;
+      const geom = strip.columns[box.col]!;
+      return { x: geom.boxX + geom.boxW + BACKBONE_LANE_GAP, y: strip.top + box.y + box.h - 8, foot: strip.top + band.bottom - ROW_LANE_U + 2 };
+    });
+    const [a, b] = ends;
+    if (!a || !b) continue;
+    const points: [number, number][] = [[a.x, a.y], [a.x, a.foot], [trunkX, a.foot], [trunkX, b.foot], [b.x, b.foot], [b.x, b.y]];
+    out.push(roundedPath(points.map(([x, y]) => [u.x(x), u.x(y)] as const), u.x(U.bend), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
+  }
+  return out;
 }
 
 function movedDown(item: RiserItem, dy: number): RiserItem {
@@ -184,7 +215,7 @@ function movedDown(item: RiserItem, dy: number): RiserItem {
   return { ...item, y: item.y + dy };
 }
 
-function drawStrip(input: DrawInput, page: BuildingPage): RiserItem[] {
+function drawStrip(input: DrawInput, page: BuildingPage): { items: RiserItem[]; placed: Placed } {
   const { u } = input;
   const W = u.w / u.k;
   const H = u.h / u.k;
@@ -198,10 +229,11 @@ function drawStrip(input: DrawInput, page: BuildingPage): RiserItem[] {
     // One floor line the full width and one name, however many closets share the floor (guide riser.md, item 2).
     out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
     out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor));
-    const up = lift(band.cols, band.h);
-    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - up, placed, up > 0)));
+    const foot = band.foot ?? 0;
+    const up = lift(band.cols, band.h - foot);
+    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - foot - up, placed, up > 0)));
     top = bottom;
   }
   out.push(...drawLinks(input, page, placed));
-  return out;
+  return { items: out, placed };
 }
