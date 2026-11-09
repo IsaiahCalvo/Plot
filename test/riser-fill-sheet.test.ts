@@ -92,10 +92,12 @@ describe("ten closets on one floor", () => {
     expect(texts(items).some((item) => /Backbone: [^|]*to MDF/.test(item.text))).toBe(false);
   });
 
-  it("keeps every word and box on the Sheet, each row's words over its own floor line", () => {
+  it("keeps every word and box on the Sheet, with one floor line under the floor's last row", () => {
     const box = viewportBoxInches(sheets[0]!);
     const lines = floorLines(items, box.w).sort((a, b) => a - b);
-    expect(lines.length).toBe(3);
+    // Three rows of one floor are one floor: a single line and name (SE-011: one floor, one band).
+    expect(lines.length).toBe(1);
+    expect(texts(items).filter((item) => item.text === "1st Floor")).toHaveLength(1);
     for (const item of texts(items)) {
       expect(item.y).toBeGreaterThan(0);
       expect(item.y).toBeLessThan(box.h);
@@ -143,5 +145,66 @@ describe("floors cut into Sheets", () => {
     // Bottom up: Cape May PD's first floor fills C01; floors 2 and 3 share C02 instead of a Sheet each.
     expect(riserFloorSplit([700, 60, 60], 720)).toEqual([1, 2]);
     expect(riserFloorSplit([300, 300, 300, 300, 300, 300, 300], 1300)).toEqual([4, 3]);
+  });
+});
+
+describe("one-closet buildings share a riser Sheet", () => {
+  function twoSchools() {
+    let doc = schoolJob(2, { cameras: 3, doors: 1 });
+    doc = act(doc, { type: "setSheetBuilding", sheetId: "B1", building: "North School" });
+    doc = act(doc, { type: "setSheetBuildingFloor", sheetId: "B2", buildingFloor: 1 });
+    doc = act(doc, { type: "setSheetBuilding", sheetId: "B2", building: "South School" });
+    return withClosets(doc, [
+      { id: "n", name: "MDF", floor: 1, building: "North School" },
+      { id: "s", name: "MDF", floor: 1, building: "South School" },
+    ]);
+  }
+
+  it("draws both schools on one Sheet, each under its name, bigger than Schneider's sizes", () => {
+    const doc = twoSchools();
+    const pages = riserLayout(doc).pages.filter((page) => page.kind === "building");
+    expect(pages).toHaveLength(1);
+    const page = pages[0]!;
+    expect(page.kind === "building" && page.shared).toBe(true);
+    expect(page.kind === "building" ? page.zoom : 0).toBeGreaterThan(1);
+    const items = riserItemsForSheet(doc, riserSheets(doc).find((sheet) => sheet.titleBlock.drawingTitle.includes("Riser") && !sheet.titleBlock.drawingTitle.includes("Campus"))!);
+    const names = items.flatMap((item) => (item.kind === "text" && item.bold && /School$/.test(item.text) ? [item] : []));
+    expect(names.map((item) => item.text).sort()).toEqual(["North School", "South School"]);
+    const boxes = items.filter((item): item is Extract<RiserItem, { kind: "box" }> => item.kind === "box" && !!item.dash);
+    expect(boxes).toHaveLength(2);
+    // Neither closet's box lies over the other's.
+    const [a, b] = boxes;
+    expect(a!.x + a!.w <= b!.x || b!.x + b!.w <= a!.x || a!.y + a!.h <= b!.y || b!.y + b!.h <= a!.y).toBe(true);
+  });
+});
+
+describe("floor names from the plans", () => {
+  it("reads Ground, First and Second off plan titles, and keeps Plot's own where they agree", async () => {
+    const { planFloorNames, floorNameIn, supOf } = await import("../src/document/riser/riser-words.ts");
+    const names = planFloorNames([
+      { name: "Ground Floor Plan", buildingFloor: 1 },
+      { name: "First Floor Plan", buildingFloor: 2 },
+      { name: "Second Floor Plan - East", buildingFloor: 3 },
+      { name: "Second Floor Plan - West", buildingFloor: 3 },
+      { name: "Gym, First Floor Plan", building: "Gym", buildingFloor: 1 },
+      { name: "Site Plan", building: "Gym", buildingFloor: 1 },
+    ]);
+    expect([1, 2, 3].map((floor) => floorNameIn(names, "", floor))).toEqual(["Ground Floor", "1st Floor", "2nd Floor"]);
+    expect(names).not.toHaveProperty("gym|1");
+    expect(floorNameIn(names, "Gym", 1)).toBe("1st Floor");
+    expect(supOf("2nd Floor")).toEqual([1, 3]);
+    expect(supOf("Ground Floor")).toEqual([0, 0]);
+  });
+
+  it("draws one floor line for a floor whose closets stand in rows", () => {
+    const doc = withClosets(schoolJob(1, { cameras: 4, doors: 2 }), [
+      { id: "a", name: "MDF", floor: 1 },
+      { id: "b", name: "IDF 1", floor: 1 },
+      { id: "c", name: "IDF 2", floor: 1 },
+    ]);
+    const page = riserLayout(doc).pages[0]!;
+    if (page.kind !== "building" || !page.strips || page.strips.length < 2) return;
+    const words = texts(riserItemsForSheet(doc, riserSheets(doc)[0]!));
+    expect(words.filter((item) => item.text === "1st Floor")).toHaveLength(1);
   });
 });

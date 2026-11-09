@@ -18,7 +18,7 @@ import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
-import { addCables, cableCountText, groupWord, missingCableText, singularWord, specItems, tagRange } from "./riser-words.ts";
+import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 
 /**
@@ -108,6 +108,8 @@ export type RiserModel = {
   readonly groups: readonly RiserGroup[];
   readonly backbones: readonly Backbone[];
   readonly hidden: readonly RiserSystem[];
+  /** Floors the job's plan Sheets name another way than Plot would (riser-words.ts planFloorNames). */
+  readonly floorNames?: FloorNames;
 };
 
 function groupHead(host: RiserHost, devices: readonly Device[]): string {
@@ -346,7 +348,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   function hasMain(name: string): boolean {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
-  return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden] };
+  const named = planFloorNames(planSheets as unknown as { name: string; building?: string; buildingFloor: number }[]);
+  return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}) };
 }
 
 /**

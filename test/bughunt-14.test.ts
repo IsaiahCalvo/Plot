@@ -62,11 +62,12 @@ describe("bughunt 14", { timeout: 120000 }, () => {
     }
   });
 
-  it("shows the lot's cameras coming into the pole enclosure on its own riser page", async () => {
+  it("shows the lot's cameras coming into the pole enclosure on the riser", async () => {
     await ok("closet", "land-all", LOT);
     const doc = docOf(LOT);
     const words = riserSheets(doc).map((sheet) => riserItemsForSheet(doc, sheet).flatMap((item) => (item.kind === "text" ? [item.text] : [])));
-    const lot = words.find((page) => page.includes("ENC-1 (Pole P6)") && !page.some((one) => /^MDF/.test(one)))!;
+    // One-closet buildings share a riser Sheet, each under its name (riser-pages.ts sharedPage).
+    const lot = words.find((page) => page.includes("ENC-1 (Pole P6)") && !page.includes("Backbone cables between closets"))!;
     expect(lot).toContain("(1) A7");
     expect(lot).toContain("To Main Building");
   });

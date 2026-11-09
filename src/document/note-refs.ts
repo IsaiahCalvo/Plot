@@ -74,9 +74,9 @@ function buildingRiserFor(host: NoteRefHost, from: NoteFrom | undefined): Sheet 
   const pages = riserLayoutOf({ ...full, typicals: full.typicals ?? [], cableTypes: full.cableTypes ?? [] } as RiserHost, host);
   // Two or more buildings, whether or not a campus page joins them: separate sites (South Amboy, Hazlet; Nov 9
   // audit) draw no campus page, and their plans printed "See C01", the first school's riser.
-  if (new Set(pages.flatMap((page) => (page.kind === "building" ? [page.building.trim().toLowerCase()] : []))).size < 2) return undefined;
+  if (new Set(pages.flatMap((page) => (page.kind === "building" ? page.bands.map((band) => band.building.trim().toLowerCase()) : []))).size < 2) return undefined;
   let at = pageOfFloor(pages, building, from!.buildingFloor);
-  if (at < 0) at = pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building));
+  if (at < 0) at = pages.findIndex((page) => page.kind === "building" && page.bands.some((band) => sameBuilding(band.building, building)));
   return at < 0 ? undefined : bySetOrder(host, (sheet) => sheet.generated?.key === `riser:${at + 1}`);
 }
 
