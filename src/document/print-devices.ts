@@ -1,6 +1,5 @@
 import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
-import { roundedBoxPath } from "./print-shapes.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type DeviceTagKept, type Stencil } from "./device.ts";
 import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
@@ -650,13 +649,11 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   const view = viewportBoxInches(sheet);
   const devices = shownDevices(document, sheet);
   if (planNeedsCasing(sheet, true)) {
-    // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
-    page.fillRgb("#ffffff");
+    // `.device-layer.is-cased`: a white casing round each glyph over a Color Underlay, hugging its ink.
     for (const device of devices) {
+      const drawn = drawnSymbol(document, device);
       const p = device.placement;
-      const pad = DEVICE_PLATE_PAD_IN;
-      const box = { x: view.x + p.xIn - p.widthIn / 2 - pad, y: view.y + p.yIn - p.heightIn / 2 - pad, w: p.widthIn + pad * 2, h: p.heightIn + pad * 2 };
-      page.inLayer(device.layerId, () => roundedBoxPath(page, box, Math.min(box.w, box.h) * 0.22, "f"));
+      if (drawn) page.inLayer(device.layerId, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
     }
   }
   // A relocated Device's old spot, under everything (print-device-status.ts).

@@ -49,20 +49,14 @@
   color: var(--accent);
 }
 
-/* Over a Color Underlay each Device sits on a white plate a little larger
-   than its glyph (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof. The
-   PDF prints the same plate (print-devices.ts). */
-.device-layer.is-cased .device-mark {
-  isolation: isolate;
-}
-
-.device-layer.is-cased .device-mark::before {
-  content: "";
-  position: absolute;
-  inset: calc(var(--plate-pad, 3px) * -1);
-  z-index: -1;
-  border-radius: 22%;
-  background: var(--paper);
+/* Over a Color Underlay each Device's glyph wears a white casing that hugs
+   its ink (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof and a room
+   name beside it stays whole. The PDF prints the same casing
+   (print-devices.ts). */
+.device-layer.is-cased .device-mark > .figure-svg {
+  --case: var(--plate-pad, 3px);
+  --case-shadow: drop-shadow(var(--case) 0 0 var(--paper)) drop-shadow(calc(var(--case) * -1) 0 0 var(--paper)) drop-shadow(0 var(--case) 0 var(--paper)) drop-shadow(0 calc(var(--case) * -1) 0 var(--paper));
+  filter: var(--case-shadow);
 }
 
 /* The white casing under every drawn line over a Color Underlay
@@ -1522,7 +1516,7 @@
 .device-mark[data-status="remove"] > .figure-svg,
 .device-moved-from .figure-svg {
   /* Gray, as the PDF screens it (print-figures.ts screenedGray): color is this contract's work. */
-  filter: grayscale(1);
+  filter: grayscale(1) var(--case-shadow, drop-shadow(0 0 0 transparent));
   opacity: 0.55;
 }
 

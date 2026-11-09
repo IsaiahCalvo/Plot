@@ -1,6 +1,9 @@
 import type { Device, Stencil } from "./device.ts";
 import { layerColor, LAYER_COLORS, LAYER_VIEW_CONES, type Layer } from "./layers.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { underlayPrints } from "./trace.ts";
 import type { Typical } from "./typicals.ts";
+import { shownPlacement } from "./underlay-clip.ts";
 import { cameraOptics } from "./view-cone-resolve.ts";
 
 /**
@@ -55,4 +58,23 @@ export function coneColors(document: ColorDocument, device: Device, polygons: nu
   const optics = cameraOptics(document as Parameters<typeof cameraOptics>[0], device);
   const index = optics.kind === "lens" ? (modelsOf(document).get(optics.product) ?? 0) : 0;
   return [CONE_MODEL_COLORS[index % CONE_MODEL_COLORS.length]!];
+}
+
+/**
+ * Where cones may draw, in the Viewport's own inches: the Viewport frame, and
+ * the plan picture inside it when the Sheet shows one. A cone that ran past
+ * the picture onto white paper looked like an error (Calvary Old Bridge B01
+ * and B02, look pass 3).
+ */
+export function coneClipBox(sheet: Sheet): { x: number; y: number; w: number; h: number } {
+  const view = viewportBoxInches(sheet);
+  const frame = { x: 0, y: 0, w: view.w, h: view.h };
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || !underlayPrints(sheet)) return frame;
+  const p = shownPlacement(underlay);
+  const x = Math.max(0, p.xIn);
+  const y = Math.max(0, p.yIn);
+  const w = Math.min(view.w, p.xIn + p.widthIn) - x;
+  const h = Math.min(view.h, p.yIn + p.heightIn) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : frame;
 }

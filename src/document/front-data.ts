@@ -236,8 +236,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
     // Whether each printed key's Devices are all horns (Fort Lee gap 6, Specialty Steel gap 9): "Horn", not "Speaker".
     const horns = new Map<string, boolean>();
     const statuses = new Map<string, { [key: string]: number }>();
-    for (const device of host.devices) {
-      if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
+    const take = (device: Device): void => {
       const raw = deviceSymbol(host, device, block);
       const printed = styleKey(raw, symbolStyleOf(host, block.id));
       const rawModel = parseSymbolKey(raw).model;
@@ -253,12 +252,28 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
       if (!full.has(key)) full.set(key, raw);
       const model = rawModel;
       if (model) models.set(key, [...new Set([...(models.get(key) ?? []), model])]);
+    };
+    for (const device of host.devices) {
+      if (device.blockId === block.id && device.placement.kind === "placed" && sheets.has(device.placement.sheetId)) take(device);
+    }
+    // A row he shows for a Block with nothing on a plan (a job with no plan Sheet: Cape May's satellites) reads its
+    // Devices off the Schedule, so it still names each kind and model and counts them (look pass 3).
+    if (keys.size === 0 && !onlySheet) {
+      for (const device of host.devices) if (device.blockId === block.id) take(device);
     }
     if (keys.size === 0) {
       // A plan's own legend lists only what is on that plan.
       if (onlySheet) return [];
       const raw = blockSymbol(host, block);
-      return [{ ...row, figure: styleKey(raw, symbolStyleOf(host, block.id)), symbol: raw, lines: 1, style: symbolStyleOf(host, block.id) }];
+      const printed = styleKey(raw, symbolStyleOf(host, block.id));
+      // A camera says its kind, side and model here too, as a placed one does: a job with no plan (Cape May's
+      // satellites) listed three look-alike marks named "Verkada CD63-E" (look pass 3). His own words stay.
+      if (/^camera/.test(parseSymbolKey(printed).id) && !row.reworded) {
+        const model = parseSymbolKey(raw).model;
+        const said = parseSymbolKey(printed).model || !model ? symbolWords(printed) : `${symbolWords(printed)} (${model})`;
+        return [{ ...row, name: said, plotName: said, figure: printed, symbol: raw, lines: 1, style: symbolStyleOf(host, block.id) }];
+      }
+      return [{ ...row, figure: printed, symbol: raw, lines: 1, style: symbolStyleOf(host, block.id) }];
     }
     // Plot's words for one printed row. One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
     const plotNamed = (key: string): string => {

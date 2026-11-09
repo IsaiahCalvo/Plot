@@ -335,7 +335,7 @@ export function underlayLevelsMatrix(levels: number): string {
 /** The white casing each side of a drawn line over a Color Underlay, paper inches. */
 export const PLAN_CASING_IN = 0.02;
 
-/** The white plate's margin round a Device's glyph over a Color Underlay, paper inches. */
+/** The white casing round a Device's glyph over a Color Underlay, each side of its ink, paper inches. */
 export const DEVICE_PLATE_PAD_IN = 0.03;
 
 /**

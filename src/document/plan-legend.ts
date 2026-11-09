@@ -11,8 +11,9 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
  * Visio plans and paging surveys carry one (Davion, Watchung). The key's home
  * is still the Legend page, as on Schneider's sets, so this one is off until
  * he turns on its box in the Sheet card's Show row (the Plan legend Layer).
- * It sits in the lower left corner: the north arrow and key plan hold the
- * lower right, the notes the upper right. Main view inches, drawn by the
+ * It sits in the lower left corner (the north arrow and key plan hold the
+ * lower right, the notes the upper right), or the nearest spot along the
+ * edges that covers no Device. Main view inches, drawn by the
  * Legend page's own items so the desk and the Issue match.
  */
 
@@ -23,6 +24,9 @@ const SYMBOL = 0.4;
 /** The Legend page's body size (Schneider's 8.04 pt on 11x17). */
 const BODY_PT = canvasPt(8.04);
 const NAME_MAX_IN = 5.5;
+/** How far the box slides at a time to get off a Device, and the air it keeps from one. */
+const STEP_IN = 0.5;
+const KEEP_IN = 0.1;
 
 export type PlanLegend = {
   /** The white box behind the rows, main view inches. */
@@ -32,6 +36,34 @@ export type PlanLegend = {
 
 export function planLegendOn(sheet: Pick<Sheet, "kind" | "layerStates">): boolean {
   return sheet.kind === "plan" && !isLayerHidden(sheet.layerStates, LAYER_PLAN_LEGEND);
+}
+
+/**
+ * Where the box goes: the lower left corner, unless a Device sits under it
+ * there (Watchung B01's box covered SPK-1-240, look pass 3). Then it slides
+ * along the bottom edge, short of the north arrow's corner, then up the left
+ * edge, then along the top, to the first spot that covers no Device. With no
+ * free spot it takes the one that covers the fewest.
+ */
+function freeSpot(host: FrontHost, sheet: Sheet, view: { w: number; h: number }, w: number, h: number): { x: number; y: number } {
+  const bottom = Math.max(EDGE_IN, view.h - EDGE_IN - h);
+  const right = Math.max(EDGE_IN, view.w * 0.78 - w);
+  const spots: { x: number; y: number }[] = [];
+  for (let x = EDGE_IN; x <= right + 1e-9; x += STEP_IN) spots.push({ x, y: bottom });
+  for (let y = bottom - STEP_IN; y >= EDGE_IN - 1e-9; y -= STEP_IN) spots.push({ x: EDGE_IN, y });
+  for (let x = EDGE_IN + STEP_IN; x <= right + 1e-9; x += STEP_IN) spots.push({ x, y: EDGE_IN });
+  const boxes = host.devices.flatMap((device) => {
+    const p = device.placement;
+    return p.kind === "placed" && p.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [{ l: p.xIn - p.widthIn / 2 - KEEP_IN, r: p.xIn + p.widthIn / 2 + KEEP_IN, t: p.yIn - p.heightIn / 2 - KEEP_IN, b: p.yIn + p.heightIn / 2 + KEEP_IN }] : [];
+  });
+  let best = spots[0]!;
+  let fewest = Infinity;
+  for (const spot of spots) {
+    const hits = boxes.filter((box) => box.l < spot.x + w && box.r > spot.x && box.t < spot.y + h && box.b > spot.y).length;
+    if (hits === 0) return spot;
+    if (hits < fewest) { fewest = hits; best = spot; }
+  }
+  return best;
 }
 
 export function planLegend(host: FrontHost, sheet: Sheet): PlanLegend | null {
@@ -53,8 +85,7 @@ export function planLegend(host: FrontHost, sheet: Sheet): PlanLegend | null {
   const w = nameX + nameW + 0.3 + qtyW + PAD;
   const headH = 0.52;
   const h = headH + rows.length * ROW + PAD / 2;
-  const x = EDGE_IN;
-  const y = Math.max(EDGE_IN, view.h - EDGE_IN - h);
+  const { x, y } = freeSpot(host, sheet, view, w, h);
   const base = (BODY_PT / 72) * 0.35;
   const items: FrontItem[] = [
     { kind: "box", x, y, w, h },

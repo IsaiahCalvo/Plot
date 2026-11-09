@@ -6,6 +6,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { DEFAULT_SYMBOL_SIZE_IN, OLD_DEFAULT_SYMBOL_SIZE_IN } from "../src/document/device.ts";
+import { applyAction } from "../src/document/index.ts";
+import { legendSymbolRows } from "../src/document/front-data.ts";
 import { parsePlot, projectSymbolSizeIn, type PlotDocument } from "../src/document/model.ts";
 import { figureSvg } from "../src/sheet/figures.ts";
 
@@ -72,6 +74,20 @@ describe("symbol size, horns and aim", { timeout: 120000 }, () => {
       expect(horn).not.toBe(figureSvg("speaker", "", style));
       expect(horn).toContain("M7.2 7.2");
     }
+  });
+
+  it("names a camera with no plan by kind and model in the Legend, and counts it", async () => {
+    await ok("device", "add", JOB, "--block", "C");
+    const raw = JSON.parse(readFileSync(file(), "utf8"));
+    // A job with no plan: every Device is on the Schedule only, and he shows the row.
+    for (const device of raw.devices) device.placement = { kind: "unplaced" };
+    const doc = parsePlot(JSON.stringify(raw));
+    const block = doc.stencil.blocks.find((item) => doc.devices.some((device) => device.blockId === item.id))!;
+    const shown = applyAction({ document: doc, action: { type: "editFront", edit: { field: "legendRow", blockId: block.id, shown: true } } });
+    const rows = legendSymbolRows(shown).rows.filter((row) => row.blockId === block.id);
+    expect(rows.reduce((sum, row) => sum + row.placed, 0)).toBe(3);
+    for (const row of rows) expect(row.name).toMatch(/camera/i);
+    await ok("undo", JOB);
   });
 
   it("aims Devices with one command and one undo", async () => {
