@@ -189,6 +189,11 @@ describe("the System Diagram page", () => {
     const back = act(set, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "" });
     expect(back.devices.find((device) => device.id === camera.id)!.fields?.reach).toBeUndefined();
     expect(() => act(school, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "maybe" })).toThrow(/Cable or Cell/);
+    // Several picked Devices take it in one step, and one Undo takes it back from all of them.
+    const pair = school.devices.slice(0, 2).map((device) => device.id);
+    const both = act(school, { type: "setDevicesField", deviceIds: pair, field: "reach", value: "Cell" });
+    expect(pair.map((id) => both.devices.find((device) => device.id === id)!.fields?.reach)).toEqual(["Cell", "Cell"]);
+    expect(() => act(school, { type: "setDevicesField", deviceIds: pair, field: "reach", value: "maybe" })).toThrow(/Cable or Cell/);
   });
 
   it("grows a small job's diagram to fill the sheet, and leaves a full one at SEC-D01's size", () => {
