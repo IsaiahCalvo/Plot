@@ -242,6 +242,8 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
   return product.split(" ").slice(1).join(" ") || product;
 }
 
+const marksFor = cornerMarks;
+
 /** The symbol one Device draws on the plan and in the Legend. */
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
@@ -260,6 +262,12 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   // A speaker's typed Model is the speaker hung there, as on the BOM: seven models on one SPK Typical are seven Legend
   // rows, named as the maker sells them (A6TWHT is an A6T), and an all-weather cabinet is exterior (Saddle River 12).
   const typed = sounds ? deviceField(device, "model").trim() : "";
+  // Schneider's "K" marks a card reader that has keys. A Block that is a keypad itself (an alarm keypad) draws the
+  // keypad symbol and needs no letter beside it (look passes 5 and 6: a loose "K" by each Mountainside keypad).
+  const cornerMarks = (symbol: PlanSymbolId, words: string): CornerMarks => {
+    const marks = marksFor(symbol, words);
+    return block.figure === "keypad" ? { ...marks, t2: "" } : marks;
+  };
   if (typed) {
     const known = productNamedIn(typed, (product) => product.system === "paging");
     return symbolKey(id, outside || Boolean(known?.outdoor), known?.model ?? typed, cornerMarks(id, said));

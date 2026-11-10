@@ -136,6 +136,12 @@ describe("a symbol turns, its tag does not", () => {
     expect(cornerMarks("lock", "Electric strike")).toEqual({ t1: "", t2: "S" });
     expect(cornerMarks("lock", "Maglock, 1200 lb")).toEqual({ t1: "", t2: "M" });
     expect(symbolWords("lock~/EM")).toBe("Electronic lock, interior, electrified mortise");
+    // Schneider's K marks a card reader with keys. A keypad Block draws the keypad itself: no loose letter beside it.
+    const stub = (figure: string) => ({ id: "b", name: "KP", figure }) as never;
+    const none = { stencil: { blocks: [] }, typicals: [] } as never;
+    const device = { id: "d", blockId: "b", typical: { kind: "none" } } as never;
+    expect(deviceSymbol(none, device, stub("keypad"))).toBe("keypad");
+    expect(deviceSymbol(none, device, { id: "b", name: "Card reader with keypad", figure: "cardReader" } as never)).toBe("keypad~/K");
     // The letters are strokes, so the PDF prints them too.
     expect(figureSvg("keypad~/K", "", "line").length).toBeGreaterThan(figureSvg("keypad", "", "line").length);
   });
