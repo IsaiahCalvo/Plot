@@ -2540,6 +2540,14 @@ export function bindDesk(input: {
       if (target.closest("[data-sheet-view]")) {
         return;
       }
+      // A schedule placed on the Sheet opens its grid (interaction-rules section 3). It used to
+      // fall through to the Viewport under it and enter Viewport mode.
+      if (target.closest("[data-sheet-table]") && sheet.sheetTable && live.document && !target.closest("[data-sheet-table-handle]")) {
+        event.preventDefault();
+        event.stopPropagation();
+        runPageGo({ kind: "schedule", schedule: sheet.sheetTable.kind }, { x: event.clientX, y: event.clientY }, { document: live.document, sheet });
+        return;
+      }
       if (target.closest("[data-title-block]")) {
         if (input.focus !== "titleBlock") {
           event.preventDefault();

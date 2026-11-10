@@ -771,7 +771,13 @@ function applyTracked(input: {
 
 /** Exposed so W1's toolbar can bind Undo and Redo without importing main.ts. */
 export const documentHistory = history;
-historyFacts.provide(documentHistory);
+// A nudge burst or a field being typed in is a step already, though it is recorded when it
+// pauses: Undo is lit and names it at once (it read "Nothing to undo" for 600 ms after an arrow key).
+historyFacts.provide({
+  ...documentHistory,
+  canUndo: () => fieldSession !== null || documentHistory.canUndo(),
+  undoLabel: () => (fieldSession ? (fieldSession.label ?? "Edit the title block") : documentHistory.undoLabel()),
+});
 
 function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
