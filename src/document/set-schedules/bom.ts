@@ -630,7 +630,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // An 802.3bt camera's PoE++ injector on its closet wall (wall-fields/poe-injectors.ts): bought with the camera it feeds.
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
     if (g.closet.enclosure) continue;
-    for (const box of g.wall) if (box.kind === "poeInjector" && !box.byOthers) add("Injector", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.lands[0]?.deviceId);
+    for (const box of g.wall) if (box.kind === "poeInjector" && !box.byOthers && !box.inTypical) add("Injector", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.lands[0]?.deviceId);
   }
   // Classroom stations need their NQ-E7030 bridges: one per bridge the Station Schedule numbers, 24 stations each (bughunt 18).
   const stations = stationScheduleDevices(host).filter(isWork);

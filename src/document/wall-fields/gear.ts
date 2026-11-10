@@ -26,7 +26,7 @@ import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
-import { injectedCameras, poePlusPlusWarning } from "./poe-injectors.ts";
+import { injectedCameras, poePlusPlusWarning, typicalInjectedCameras, typicalInjector } from "./poe-injectors.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -72,6 +72,8 @@ export type GearItem = Equipment & {
   /** The Section H panel it belongs to; null for a stand-in with no ACP yet. Absent: not access gear. */
   readonly panelTag?: string | null;
   readonly lands: readonly Landing[];
+  /** Its Device's Typical lists and buys it; the wall only shows where it hangs. */
+  readonly inTypical?: true;
   /** His changes on this box (gear-overrides.ts), and what Plot picked before them. */
   readonly hand?: readonly GearProp[];
   readonly plot?: PlotPick;
@@ -280,9 +282,15 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   alarmBoxes.forEach((box) => wall.push(item(typedHere(box.equipment), `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
   // An 802.3bt camera's injector hangs beside the rack: its cable lands on it, then the switch (poe-injectors.ts).
-  injectedCameras(host, closet).forEach((d, n) => {
+  const ownInjector = injectedCameras(host, closet);
+  ownInjector.forEach((d, n) => {
     const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
     wall.push(item(GEAR.POE90!, `poe:${d.id}`, `INJ-${n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]));
+  });
+  // One its Typical keys hangs here too, as the model the Typical names; the Typical's row buys it (`inTypical`).
+  typicalInjectedCameras(host, closet).forEach((d, n) => {
+    const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
+    wall.push({ ...item(findGear(typicalInjector(host, d)) ?? GEAR.POE90!, `poe:${d.id}`, `INJ-${ownInjector.length + n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]), inTypical: true });
   });
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
