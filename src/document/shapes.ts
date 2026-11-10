@@ -21,7 +21,7 @@ import {
   sweepCcw,
   type Point,
 } from "./geom.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet, offCanvas } from "./sheet.ts";
 import { mapWallGeom, parseWallGeom, setWallEnd, type WallGeom } from "./walls.ts";
 import { parseDividerGeom, parseZoneGeom, type DividerGeom, type ZoneGeom } from "./zones.ts";
 import { parseMatchLineGeom, type MatchLineGeom } from "./match-lines.ts";
@@ -692,8 +692,7 @@ export function requireViewportDrop(sheet: Sheet, xIn: number, yIn: number, labe
     // A point written {x, y} (as `device add --from` takes) reads as no point at all: say how to write it (Camden gap 11).
     throw new Error(`${label}: write each point as {"xIn": 5, "yIn": 3}, inches in the Viewport (not {"x", "y"})`);
   }
-  const box = viewportBoxInches(sheet);
-  if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {
+  if (offCanvas(sheet, xIn, yIn)) {
     throw new Error(`Drop the ${label} in the Viewport`);
   }
   return { xIn, yIn };

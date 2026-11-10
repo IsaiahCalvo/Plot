@@ -464,36 +464,45 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
   const page = new PdfPageBuilder();
   let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet, draft);
+  // On every page the Viewport's frame is the only crop: what he drew or dragged past it never prints over the
+  // title block (the canvas inside is endless, sheet.ts CANVAS_REACH_IN).
+  const framed = (draw: () => void): void => {
+    page.save();
+    clipToViewport(page, sheet);
+    draw();
+    page.restore();
+    drawViewportEdge(page, sheet);
+  };
   if (isPatchingSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawMadeContent(page, document, sheet);
+      drawShapes(page, sheet);
+    });
   } else if (isDetailSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => drawMadeContent(page, document, sheet));
   } else if (isFrontSheet(sheet)) {
     // The cover, Legend and Drawing List draw themselves from the job; the
     // cover's numbered Notes print over the empty bottom of its frame.
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawMadeContent(page, document, sheet);
+      drawShapes(page, sheet);
+    });
     drawNotesFrame(page, sheet, false, notesWords(document, sheet));
-  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
-  } else if (isSetScheduleSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet)) {
+    framed(() => {
+      drawMadeContent(page, document, sheet);
+      drawShapes(page, sheet);
+    });
   } else if (isHandLayoutSheet(sheet)) {
-    drawHandLayoutSheet(page, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawHandLayoutSheet(page, sheet);
+      drawShapes(page, sheet);
+    });
   } else if (isCustomTableSheet(sheet)) {
-    drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
+      drawShapes(page, sheet);
+    });
   } else {
     // Everything in the Viewport is cut at the border's inner edge, as the
     // desk cuts it, and the border prints on top.

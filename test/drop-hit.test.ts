@@ -116,7 +116,8 @@ describe("stencil drop hit at sheet-fit zoom", () => {
       clientY: centerY,
       box: scene.box,
     });
-    expect(edge.xIn).toBe(scene.box.w);
+    // The point is the pointer's own, a hair past the box: nothing pulls it to the edge any more (endless canvas).
+    expect(edge.xIn).toBe(rawEdge.xIn);
     expect(edge.yIn).toBeGreaterThan(0);
 
     const dropped = applyAction({
@@ -125,10 +126,8 @@ describe("stencil drop hit at sheet-fit zoom", () => {
     });
     const device = dropped.devices[0];
     expect(device?.name).toBe("C-1-01");
-    // Dropped on the frame's very edge, the symbol is held whole inside it.
-    const place = device?.placement;
-    expect(place).toMatchObject({ kind: "placed", sheetId: "B1", yIn: edge.yIn });
-    expect(place?.kind === "placed" && place.xIn + place.widthIn / 2).toBeLessThanOrEqual(scene.box.w);
+    // Dropped on the frame's very edge, the symbol stays where he let go; the frame crops what is past it.
+    expect(device?.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: edge.xIn, yIn: edge.yIn });
   });
 
   it("does not create a Device for a miss off the Viewport or a click that stays on the stencil", () => {

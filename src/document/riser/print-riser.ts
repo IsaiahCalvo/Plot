@@ -45,7 +45,7 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
   const x = (value: number): number => view.x + value;
   const y = (value: number): number => view.y + value;
   // The Viewport's frame crops the riser, as it does on the desk: a closet or label he dragged past it
-  // must not print over the title block.
+  // must not print over the title block. (print.ts crops every page; this keeps a riser drawn alone cropped too.)
   page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
   for (const item of riserItemsForSheet(document, sheet)) {
     if (item.kind === "line") {

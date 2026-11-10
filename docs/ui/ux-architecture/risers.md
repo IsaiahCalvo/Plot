@@ -53,3 +53,8 @@ None printed on the riser. The backbones are a list in the Closets pane. A backb
 - Overrides: `riser.labelOffsets` migrates into the override store under `riser/group/<key>`; add `words`, `hidden`.
 - Hit map: every drawn item carries its Ref (closet, backbone, Device group), already present as `data-riser-*`; double-click routes to the item's inspector.
 - CLI: `riser show|main|backbone|systems` stay; add `riser label`, generic `page show|render|lock|detach`.
+
+## Nov 10 2026: words clear of lines, and double-clicks
+
+- **No line runs through its own code.** With closets side by side the columns are narrow; a closet's box now keeps room for a direct run's code between the fork line and its gear (`riser-bands.ts stackLeft`), and the head-end lane keeps its drawn distance from the gear. `test/riser-code-clear.test.ts` holds the check; the 28 rebuilt jobs had 35 such words and now have none.
+- **Every word opens what sets it.** A double-click on a closet's name opens the Closets panel on that closet's name; on "Backbone: ..." it opens that backbone's cable; on a floor's name it opens the plan of that floor on its Floor or Sheet name. The words are found by the pointer, so it works in Sheet mode too.

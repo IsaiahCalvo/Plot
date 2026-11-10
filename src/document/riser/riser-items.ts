@@ -37,6 +37,8 @@ export type RiserItem =
       readonly trace?: RiserTrace;
       /** A group label he can drag: the group's key. */
       readonly label?: string;
+      /** A floor's name over its line: "building|floor", so a double-click finds the plan that names it. */
+      readonly floor?: string;
     }
   /** Schneider's cable tick: a small ellipse across the line, its code beside it. */
   | { readonly kind: "tick"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly widthPt: number; readonly trace?: RiserTrace };
@@ -72,7 +74,7 @@ export function wrapHead(text: string, widthIn: number, sizePt: number): string[
   return [...wrapLabel(text.slice(0, open), widthIn, sizePt), ...wrapLabel(text.slice(open + 1), widthIn, sizePt)];
 }
 
-export type TextOptions = { size: number; bold?: boolean; italic?: boolean; anchor?: "start" | "middle" | "end"; trace?: RiserTrace; sup?: readonly [number, number]; label?: string };
+export type TextOptions = { size: number; bold?: boolean; italic?: boolean; anchor?: "start" | "middle" | "end"; trace?: RiserTrace; sup?: readonly [number, number]; label?: string; floor?: string };
 
 export function text(x: number, y: number, value: string, options: TextOptions): RiserItem {
   return {
@@ -87,6 +89,7 @@ export function text(x: number, y: number, value: string, options: TextOptions):
     ...(options.sup ? { sup: options.sup } : {}),
     ...(options.trace ? { trace: options.trace } : {}),
     ...(options.label ? { label: options.label } : {}),
+    ...(options.floor ? { floor: options.floor } : {}),
   };
 }
 

@@ -113,7 +113,7 @@ describe("Line, Arrow, Polyline, and Polygon", () => {
     expect(shapes[3]?.geom.kind === "polyline" && shapes[3].geom.points).toHaveLength(3);
   });
 
-  it("refuses a zero-length Line and a click off the Viewport", () => {
+  it("refuses a zero-length Line and a point far off the canvas, and takes one past the Viewport's own box", () => {
     const document = withSheet();
     expect(() =>
       applyAction({
@@ -124,9 +124,12 @@ describe("Line, Arrow, Polyline, and Polygon", () => {
     expect(() =>
       applyAction({
         document,
-        action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 40, yIn: 3 } },
+        action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 999, yIn: 3 } },
       }),
     ).toThrow(/Viewport/);
+    // Past the Viewport's own box is still the canvas: the frame crops it, nothing refuses it.
+    const past = applyAction({ document, action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 40, yIn: -2 } } });
+    expect(JSON.stringify(past)).toContain('"xIn":40');
   });
 
   it("treats Polygon as a closed polyline, not an n-gon", () => {

@@ -33,7 +33,7 @@ import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
-import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
+import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
 import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
@@ -230,6 +230,7 @@ import { typicalCode } from "./document/typicals.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
 import { bindRiserTrace, flushClosetMove } from "./sheet/riser-trace.ts";
+import { bindSystemDiagramOpen } from "./sheet/system-diagram-open.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -426,7 +427,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     ...sheet.shapes.filter((shape) => shapeIds.includes(shape.id)).map(shapePaintBox),
     ...state.document.devices.filter((device) => deviceIds.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []),
   ];
-  const hold = holdDelta(boxes, dxIn, dyIn, frameOf(sheet));
+  const hold = holdDelta(boxes, dxIn, dyIn, reachOf(sheet));
   if (hold.held && Math.hypot(hold.dxIn, hold.dyIn) < 1e-6) {
     setStatus(HELD_WORDS);
     render();
@@ -7687,6 +7688,7 @@ installNotesLivePane();
 installNoteRefPicker();
 bindClosetsPanel();
 bindRiserTrace();
+bindSystemDiagramOpen();
 installReadOnlyFields();
 installTabStart();
 installRevisionList();

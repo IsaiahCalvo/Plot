@@ -108,10 +108,12 @@ describe("Placed library symbols", () => {
     expect(() => apply(doc, { type: "editSymbol", sheetId: S, shapeId: "desk", patch: { widthIn: 0 } })).toThrow(/above 0/);
   });
 
-  it("refuses a drop on a locked Layer or outside the Viewport", () => {
+  it("refuses a drop on a locked Layer or far off the canvas", () => {
     const locked = apply(base(), { type: "setSheetLayerLocked", sheetId: S, layerId: "layer-furniture", locked: true });
     expect(() => apply(locked, { type: "placeSymbol", sheetId: S, symbolId: DESK, at: P(5, 5) })).toThrow(/locked/);
-    expect(() => apply(base(), { type: "placeSymbol", sheetId: S, symbolId: DESK, at: P(-1, 5) })).toThrow(/Viewport/);
+    expect(() => apply(base(), { type: "placeSymbol", sheetId: S, symbolId: DESK, at: P(-999, 5) })).toThrow(/Viewport/);
+    // Past the Viewport's own box is still the canvas.
+    expect(() => apply(base(), { type: "placeSymbol", sheetId: S, symbolId: DESK, at: P(-1, 5) })).not.toThrow();
   });
 
   it("saves its drawing in the .plt and opens without the library", () => {

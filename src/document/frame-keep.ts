@@ -1,5 +1,5 @@
 import type { Device } from "./device.ts";
-import { boxInside, boxOutside, frameOf, holdDelta, holdShift, markerBox, placedDeviceBox, shapePaintBox, shiftDevice, shiftMarker, shiftShape, type Frame } from "./frame-hold.ts";
+import { boxInside, boxOutside, frameOf, holdDelta, holdShift, markerBox, placedDeviceBox, reachOf, shapePaintBox, shiftDevice, shiftMarker, shiftShape, type Frame } from "./frame-hold.ts";
 import { isLayerLocked } from "./layers.ts";
 import type { PlotDocument } from "./model.ts";
 import type { Marker } from "./notes.ts";
@@ -8,7 +8,7 @@ import { findSheet, type Sheet } from "./sheet.ts";
 
 /**
  * The document side of frame-hold.ts: after an edit that moved, placed or
- * copied things on one Sheet, whatever it touched is held inside the frame.
+ * copied things on one Sheet, whatever it touched is held inside the canvas's reach (frame-hold.ts reachOf; the frame itself is only a crop since Nov 10 2026).
  * "together" holds the touched set as one, so a dragged pick or an array stops
  * at the edge with its layout intact; "each" holds every piece on its own
  * (a drop, a resize). Untouched things are left where they are: an old file's
@@ -149,7 +149,7 @@ export function holdTouched(before: PlotDocument, after: PlotDocument, sheetId: 
   if (!sheet) return after;
   const touched = touchedOn(before, after, sheet);
   if (touched.devices.size + touched.shapes.size + touched.markers.size === 0) return after;
-  const frame = frameOf(sheet);
+  const frame = reachOf(sheet);
   const pieces = piecesOf(after, sheet, touched);
   const outside = pieces.filter((piece) => !boxInside(piece.box, frame));
   if (outside.length === 0) return after;
