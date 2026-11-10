@@ -48,6 +48,8 @@ beforeEach(async () => {
   // Slice 12: the Cable Schedule and parts list print by themselves in G; these walks are about the wall layouts alone.
   for (const kind of ["cable", "bom"]) await ok("schedule", "sheets", JOB, kind, "--off");
   for (const name of ["MDF", "IDF 1", "IDF 2", "IDF 3"]) await ok("closet", "add", JOB, "--floor", "1", "--name", name);
+  // A box on each wall beside its rack: two closets that are a rack on a bare wall share one Sheet (wall-page-share.test.ts), and these walks are about a Sheet per closet.
+  for (const name of ["MDF", "IDF 1", "IDF 2", "IDF 3"]) await ok("gear", "add", JOB, name, "AL600");
   let x = 4;
   for (const name of ["MDF", "IDF 1", "IDF 2", "IDF 3"]) {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", `${x},6`, "--closet", name);
