@@ -1,0 +1,132 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Browser, Page } from "playwright";
+import { launchChromium } from "./launch-chromium.ts";
+// @ts-expect-error: plain ES module walk helpers
+import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+// @ts-expect-error: plain ES module walk helpers
+import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
+
+/**
+ * The broken-feel audit (2026-11-10), in a real browser with real presses and
+ * keys: a key acts on what is on the screen. Grid: /mnt/project-files/plot-ux/broken-feel-audit.md.
+ */
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => resolve(typeof address === "object" && address ? address.port : 0));
+    });
+  });
+}
+
+type Seen = { tool: string; focus: string; sheet: string; devices: number; picked: number; dialogs: number; toast: string; preview: number; undo: string };
+
+function seen(page: Page): Promise<Seen> {
+  return page.evaluate(() => {
+    const desk = document.querySelector<HTMLElement>("[data-desk]");
+    return {
+      tool: desk?.dataset.tool ?? "",
+      focus: desk?.dataset.focus ?? "",
+      sheet: desk?.dataset.sheetId ?? "",
+      devices: document.querySelectorAll(".device-layer .device-mark").length,
+      picked: document.querySelectorAll(".device-mark.is-selected").length,
+      dialogs: [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].filter((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")).length,
+      toast: document.querySelector(".toast")?.textContent?.trim() ?? "",
+      preview: document.querySelector("[data-draw-overlay]")?.childElementCount ?? 0,
+      undo: document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "",
+    };
+  });
+}
+
+async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: number }> {
+  const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+  return { x: box.x + box.width * fx, y: box.y + box.height * fy };
+}
+
+async function enterViewport(page: Page): Promise<void> {
+  const p = await at(page, 0.5, 0.06);
+  await page.mouse.dblclick(p.x, p.y);
+  await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+}
+
+/** Open the first Sheet tab that is not `not`; gives back its Sheet id. */
+async function openOtherSheet(page: Page, not: string): Promise<string> {
+  await page.locator(`[data-sheet-tab]:not([data-sheet-tab="${not}"])`).first().click();
+  await page.waitForFunction((was) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== was, not);
+  return (await seen(page)).sheet;
+}
+
+describe("nothing feels broken, in the browser", () => {
+  let child: ChildProcess | null = null;
+  let browser: Browser;
+  let baseUrl = "";
+
+  beforeAll(async () => {
+    const repo = path.resolve(import.meta.dirname, "..");
+    const port = await freePort();
+    baseUrl = `http://127.0.0.1:${port}`;
+    const root = mkdtempSync(path.join(tmpdir(), "plot-broken-feel-walk-"));
+    child = spawn(process.execPath, [path.join(repo, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+      cwd: repo,
+      env: { ...process.env, PLOT_JOBS_ROOT: root },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    const until = Date.now() + 60_000;
+    while (Date.now() < until) {
+      const up = await fetch(`${baseUrl}/api/jobs-root`).then((r) => r.ok, () => false);
+      if (up) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    browser = await launchChromium();
+  }, 90_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    child?.kill();
+  });
+
+  async function open(): Promise<Page> {
+    await resetViewportJob(baseUrl);
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await openJob(page, baseUrl);
+    return page;
+  }
+
+  for (const [name, del] of [["Windows keys", "Delete"], ["Mac keys", "Backspace"]] as const) {
+    it(`Delete does not reach a Device picked on a Sheet that is not on screen (${name})`, async () => {
+      const page = await open();
+      const home = (await seen(page)).sheet;
+      await enterViewport(page);
+      const mark = (await page.locator(".device-layer .device-mark").first().boundingBox())!;
+      await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+      await page.waitForSelector(".device-mark.is-selected");
+      const before = (await seen(page)).devices;
+
+      await openOtherSheet(page, home);
+      await page.keyboard.press(del);
+      await page.waitForFunction(() => /is picked on/.test(document.querySelector(".toast")?.textContent ?? ""));
+      const away = await seen(page);
+      // No question about a Device he cannot see, and nothing written.
+      expect(away.dialogs).toBe(0);
+      expect(away.undo).toBe("Nothing to undo");
+
+      // The toast's button opens the Sheet the pick is on, still picked; there Delete asks as it always did.
+      await page.locator(".toast button", { hasText: /^Open / }).click();
+      await page.waitForFunction((id) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === id, home);
+      expect(await seen(page)).toMatchObject({ sheet: home, picked: 1, devices: before });
+      await page.keyboard.press(del);
+      await page.waitForFunction(() => [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")));
+      await page.context().close();
+    }, 90_000);
+  }
+});

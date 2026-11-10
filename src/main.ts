@@ -127,6 +127,7 @@ import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
 import { setOutlinePagesShown } from "./shell/show-on.ts";
+import { outlineSelectors } from "./document/where-shown.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
@@ -5282,8 +5283,57 @@ function syncSelectedDevice(): void {
   state.selectedDeviceId = ids[0] ?? null;
 }
 
+/**
+ * A key acts on what he sees picked (broken-feel audit, 2026-11-10). A pick
+ * lives on one Sheet and stays while he opens another, so a schedule or a riser
+ * can outline it. On a page that shows none of it, Delete still asked to delete
+ * a Device he could not see, and once he had chosen Renumber it went with no
+ * question. Shown here means: on its own Sheet, in a split pane, or drawn on
+ * this page (a schedule row, a riser group, a wall box). A Typical's detail
+ * that the pick only uses does not count: Delete there would take the Device.
+ */
+function hiddenPick(): { home: string; deviceIds: string[]; count: number } | null {
+  const doc = state.document;
+  if (!doc || currentLayout().mode !== "single") return null;
+  let home: string;
+  let deviceIds: string[];
+  let count: number;
+  if (doc.selection.kind !== "none") {
+    home = doc.selection.sheetId;
+    deviceIds = selectedDeviceIds(doc.selection);
+    count = Math.max(1, selectionItems(doc.selection).length);
+  } else {
+    // The Device last picked, kept for the card and the lists after the pick itself is let go.
+    const device = state.selectedDeviceId ? doc.devices.find((item) => item.id === state.selectedDeviceId) : undefined;
+    if (!device || device.placement.kind !== "placed") return null;
+    home = device.placement.sheetId;
+    deviceIds = [device.id];
+    count = 1;
+  }
+  if (home === state.selectedSheetId) return null;
+  const found = outlineSelectors(doc, deviceIds).filter((selector) => !selector.startsWith("[data-open-typical"));
+  if (found.length > 0 && document.querySelector(`[data-desk] :is(${found.join(", ")})`) !== null) return null;
+  return { home, deviceIds, count };
+}
+
+/** Say where the pick is, with a button that opens that Sheet. True when the pick is not on this page. */
+function sayHiddenPick(verb: string): boolean {
+  const hidden = hiddenPick();
+  if (!hidden || !state.document) return false;
+  const number = drawingNumber(hidden.home);
+  const only = hidden.deviceIds.length === 1 && hidden.count === 1 ? state.document.devices.find((device) => device.id === hidden.deviceIds[0]) : undefined;
+  const many = hidden.count > 1;
+  const what = only ? only.name : many ? `${hidden.count} things` : "The pick";
+  setStatus(`${what} ${many ? "are" : "is"} picked on ${number}. Open ${number} to ${verb} ${many ? "them" : "it"}.`, "ok", null, { label: `Open ${number}`, run: () => openSheet(hidden.home) });
+  render();
+  return true;
+}
+
 function promptDeleteSelection(): void {
   if (!state.document) {
+    return;
+  }
+  if (sayHiddenPick("delete")) {
     return;
   }
   closeChromeMenus();
@@ -6670,6 +6720,10 @@ function bindGlobalKeys(): void {
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {
+      if (sayHiddenPick("delete")) {
+        event.preventDefault();
+        return;
+      }
       if (state.document?.selection.kind === "marker") {
         event.preventDefault();
         void deleteSelectedMarker();
