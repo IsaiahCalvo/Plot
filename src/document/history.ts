@@ -1,6 +1,6 @@
 import { typicalCode } from "./typicals.ts";
 import { closetSpotOn } from "./links/types.ts";
-import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
+import { applyAction, type PlotAction, type PlotDocument, type PlotSelection } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
 import { ENLARGED_PLAN_ACTION_LABELS } from "./enlarged-plan-actions.ts";
@@ -43,6 +43,8 @@ export type Checkpoint = {
   document: PlotDocument;
   /** When the step was taken, in ms since the epoch. The History panel shows it. */
   at?: number;
+  /** What was picked just before the step. Undo gives it back when the step's own pick is gone (a Duplicate, a Paste). */
+  pickBefore?: PlotSelection;
 };
 
 /** One row of the History panel: a step he can go back to, or forward to. */
@@ -61,7 +63,7 @@ export type PlotHistory = {
   /** Start a fresh timeline. Called on open, create, and close. */
   reset(document: PlotDocument | null): void;
   /** Record a checkpoint for a document that has already been written. */
-  checkpoint(input: { document: PlotDocument; label: string; policy?: CheckpointPolicy }): void;
+  checkpoint(input: { document: PlotDocument; label: string; policy?: CheckpointPolicy; pickBefore?: PlotSelection }): void;
   /** The state the desk shows now, with no step of its own (null with nothing open). */
   current(): PlotDocument | null;
   /** Writes `document` over the current state without a step: facts Plot keeps for itself, never his edits. */
@@ -103,12 +105,12 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
       announce();
     },
 
-    checkpoint({ document, label, policy = "normal" }) {
+    checkpoint({ document, label, policy = "normal", pickBefore }) {
       if (policy === "skip") {
         return;
       }
       future = [];
-      past.push({ label, document, at: Date.now() });
+      past.push({ label, document, at: Date.now(), pickBefore });
       // The stack holds `limit` undoable steps plus the state they rewind to,
       // so the floor walks forward once he is past the cap.
       while (past.length > limit + 1) {
@@ -133,7 +135,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
       const undone = past.pop()!;
       future.unshift(undone);
       announce();
-      return { label: undone.label, document: past[past.length - 1]!.document };
+      return { label: undone.label, document: past[past.length - 1]!.document, pickBefore: undone.pickBefore };
     },
 
     redo() {
@@ -194,7 +196,7 @@ export function applyWithHistory(input: {
   now?: Date;
 }): PlotDocument {
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
-  input.history.checkpoint({ document: next, label: input.label, policy: input.policy });
+  input.history.checkpoint({ document: next, label: input.label, policy: input.policy, pickBefore: input.document.selection });
   return next;
 }
 
@@ -214,7 +216,7 @@ export function applyBatchWithHistory(input: {
   for (const action of input.actions) {
     next = applyAction({ document: next, action, now: input.now });
   }
-  input.history.checkpoint({ document: next, label: input.label, policy: input.policy });
+  input.history.checkpoint({ document: next, label: input.label, policy: input.policy, pickBefore: input.document.selection });
   return next;
 }
 
