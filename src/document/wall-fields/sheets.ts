@@ -317,6 +317,15 @@ function wallFieldWantsNow(host: Omit<WallFieldHost, "sections"> & { readonly se
   return [{ recipe: "enclosureSchedule", key: "enclosure", title: wallRide(host) !== null ? SHARED_G_WALL_TITLE : shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
 }
 
+/** True for a wall page whose closet now prints on another closet's Sheet (`wallPageGroups`): its own page has nothing left to show. */
+export function wallRidesElsewhere(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Pick<Sheet, "generated">): boolean {
+  const mark = sheet.generated;
+  if (mark?.recipe !== "wallLayout" || !mark.key.startsWith("wall:")) return false;
+  const closetId = mark.key.slice("wall:".length).replace(/#\d+$/, "");
+  const key = wallPageKeyOf(host, closetId);
+  return key !== null && key !== mark.key;
+}
+
 export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly S[]; readonly project: { readonly name: string } }): readonly S[] {
   const wants = wallFieldWants(host);
   let changed = false;
@@ -327,6 +336,7 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
     const sheets = reconcilePages(section, {
       wants,
       owns: isWallFieldSheet,
+      ridesElsewhere: (sheet) => wallRidesElsewhere(host, sheet),
       make: (want, id, existing) => {
         const page = existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want };
         return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost), patchingHostKey(host as unknown as RiderHost) === ENCLOSURE_LEAD, wallRide(host) !== null) : page;
