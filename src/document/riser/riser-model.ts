@@ -87,6 +87,8 @@ export type RiserClosetInfo = {
   readonly patchedRight?: readonly CableItem[];
   /** The left feed's count, part by part ("(24) A1X"): the box leaves room for the widest between its edge and the patch panel. */
   readonly feedCodes?: readonly string[];
+  /** The door-side feed's count, part by part: the top band leaves room over it when the parts stack (countDrop). */
+  readonly rightCodes?: readonly string[];
 };
 
 export type Onward = { readonly closet: Closet; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
@@ -318,7 +320,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const codeAt = (id: string) => findCableType(host.cableTypes, id)?.code ?? "";
     const fed = addCables(direct.length ? left.filter((item) => patched(codeAt(item.cableTypeId))) : [...left], patchedRight);
     const feedCodes = fed.map((item) => `(${item.count}) ${codeAt(item.cableTypeId) || "?"}`);
-    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}) };
+    const rightCodes = sum("right").map((item) => `(${item.count}) ${codeAt(item.cableTypeId) || "?"}`);
+    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {

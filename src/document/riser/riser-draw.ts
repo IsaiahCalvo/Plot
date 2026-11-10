@@ -1,5 +1,5 @@
 import type { CableType } from "../cable-types.ts";
-import { widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
+import { countDrop, widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks } from "./riser-draw-links.ts";
 import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
@@ -141,7 +141,7 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
     const spare = Math.max(0, bottom - top - U.closetTop - col.box.h - 27);
     // A lifted closet keeps the 27 u under it that a band's height counts for its name and backbone words (three lines);
     // 14.4 u let a second line of words run through the floor line (Watchung's IDF rows, Nov 9 look pass).
-    const y = tall ? bottom - CLOSET_WORDS_U - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
+    const y = tall ? bottom - CLOSET_WORDS_U - col.box.h : top + U.closetTop + (top < 1 ? Math.min(Math.max(U.rowHead, countDrop(col.box.info, geom)), spare) : 0);
     const drawn = drawClosetBox(input.u, col.box, geom.boxX + dx, y + dy, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX + dx, y: y + dy, w: col.box.w, h: col.box.h, anchors: drawn.anchors, ...(dx ? { dx } : {}), ...(dx || dy ? { moved: true } : {}) });
