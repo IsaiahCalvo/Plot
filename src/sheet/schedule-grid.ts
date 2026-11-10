@@ -2350,6 +2350,17 @@ function placeCaret(state: Live, td: HTMLTableCellElement, x: number, y: number)
 function installCellDouble(state: Live): void {
   state.host.addEventListener("dblclick", (event) => {
     const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("tbody td[data-x]") : null;
+    // A cell whose row takes no typing (a counted BOM line, a composite's part) answers a double-click as it
+    // answers F2: it says why. The engine opened an empty editor there and dropped what was typed without a word
+    // (BOM walk on Watchung, Nov 10).
+    if (cell && !cell.classList.contains("editor") && !cell.classList.contains("readonly") && !canEdit(state, Number(cell.dataset.x), Number(cell.dataset.y))) {
+      event.preventDefault();
+      event.stopPropagation();
+      // After the click's own pick has said "Saved": said at once, the words were gone in under a second.
+      const words = lockedWords(state, Number(cell.dataset.x));
+      window.setTimeout(() => state.handlers.onError(words), 600);
+      return;
+    }
     if (cell && !cell.classList.contains("editor")) {
       lastDouble = { cell, clientX: event.clientX, at: Date.now() };
       pendingMode = "edit";

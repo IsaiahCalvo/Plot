@@ -607,7 +607,23 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
   if (!/^U1H?$/.test(run.code)) return false;
   const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
-  return head === "pa" || head === "amp";
+  if (head !== "pa" && head !== "amp") return false;
+  // Only when a speaker's row does carry it. Watchung's 40 new speakers ride the school's old lines (U9, reused),
+  // so the amplifiers' 13 new U1 lines were on the Cable Schedule and nowhere on the BOM (Cable Schedule walk, Nov 10).
+  return ampsWithSpeakerLines(host).has(run.deviceId);
+}
+
+const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; amps: Set<string> }>();
+
+/** The amplifiers and head ends with a speaker of theirs that runs a new 70 V line (U1, U1H) of its own. */
+function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
+  const known = speakerLines.get(host.devices);
+  if (known && known.typicals === host.typicals && known.cableTypes === host.cableTypes) return known.amps;
+  const lined = new Set(cableRunsOf(host).filter((run) => /^U1H?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
+  const amps = new Set<string>();
+  for (const zone of pagingZones(host as never)) if (zone.amp && zone.speakers.some((speaker) => lined.has(speaker.device.id))) amps.add(zone.amp.device.id);
+  speakerLines.set(host.devices, { typicals: host.typicals, cableTypes: host.cableTypes, amps });
+  return amps;
 }
 
 /**
