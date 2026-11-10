@@ -220,6 +220,22 @@ function wordLines(layout: BuildingLayout): number {
   return layout.bands.reduce((sum, band) => sum + band.cols.reduce((n, col) => n + [...col.left, ...col.right].reduce((k, row) => k + row.lines.length, 0), 0), 0);
 }
 
+/** Each group's lines of words, by its key. */
+function linesByGroup(layout: BuildingLayout): Map<string, number> {
+  return new Map(layout.bands.flatMap((band) => band.cols.flatMap((col) => [...col.left, ...col.right].map((row) => [row.group.key, row.lines.length] as const))));
+}
+
+/**
+ * A bigger drawing may fold a label onto one more line, no label more than that, and the whole page at most
+ * half again its lines: South Amboy's two closets on one floor stood in a band across the middle of C02 with
+ * a third of the Sheet bare over and under them, held small by two labels that would each take a second line.
+ */
+export function wrapsLittle(layout: BuildingLayout, plain: BuildingLayout): boolean {
+  const was = linesByGroup(plain);
+  const now = linesByGroup(layout);
+  return wordLines(layout) <= wordLines(plain) * 1.5 && [...now].every(([key, lines]) => lines <= (was.get(key) ?? lines) + 1);
+}
+
 /**
  * How a building's riser fills its Sheet: the biggest zoom at which it still prints on one Sheet, and the rows its
  * closets stand in. A single column grows until it is as wide as the Sheet; closets abreast grow while their
@@ -243,7 +259,7 @@ function fillPlan(model: RiserModel, building: string, units: Units, plain: Buil
   // Davion's door labels would wrap a word a line, so its closets stay near C01's sizes.
   const abreast = steps.find((z) => {
     const layout = buildingLayout(model, building, W / z);
-    const roomy = layout.f >= keep - 1e-6 || (layout.f >= COLUMN_F_MIN - 1e-6 && wordLines(layout) <= wordLines(plain) && layout.columns.every((col, i) => col.boxW * z >= plain.columns[i]!.boxW - 0.5) && rightRoom(layout));
+    const roomy = layout.f >= keep - 1e-6 || (layout.f >= COLUMN_F_MIN - 1e-6 && wrapsLittle(layout, plain) && layout.columns.every((col, i) => col.boxW * z >= plain.columns[i]!.boxW - 0.5) && rightRoom(layout));
     return roomy && fits(layout, z);
   }) ?? 1;
   // Closets on one floor stay side by side, however much of the Sheet that leaves bare (Isaiah, Nov 10: "IDF/MDF
