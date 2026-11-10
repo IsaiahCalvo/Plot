@@ -2728,6 +2728,11 @@ export function bindDesk(input: {
     if (event.key === "Escape") {
       if (cancelDraw()) {
         event.preventDefault();
+        // One Esc, one step back, for every tool: this press threw the points
+        // away, so the window's handler must not also put the tool down. Line
+        // and Dimension already worked this way; Polyline, Wall, Arc, Spline,
+        // Callout, Pathway and Pen dropped the draft and the tool in one press.
+        event.stopPropagation();
         const hint = input.root.querySelector(".desk-hint");
         if (hint) {
           hint.textContent = isDrawTool(input.tool ?? "select")

@@ -25,7 +25,7 @@ describe("an unsurveyed wall rides the Enclosure Schedule's Sheet", () => {
     expect(keys(doc).some((key) => key.startsWith("wall:idf 2-05"))).toBe(false);
     expect(g(doc).length).toBe(g(before).length - 1);
     expect(words(doc)).toContain("Wall Layout IDF 2-05, Existing Conditions");
-    expect(lead(doc).titleBlock.drawingTitle).toBe("Schedules");
+    expect(lead(doc).titleBlock.drawingTitle).toBe("Schedules and Wall Layouts");
     // It starts under everything else on the Sheet, and ends on it.
     expect(ride!.y).toBeGreaterThan(1);
     expect(wallClosetKeysOnSheet(doc, lead(doc))).toContain("idf 2-05");

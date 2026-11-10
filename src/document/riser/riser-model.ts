@@ -85,6 +85,8 @@ export type RiserClosetInfo = {
    * an intercom's network cable (bughunt 26). The patch panel's count adds them to the left side's.
    */
   readonly patchedRight?: readonly CableItem[];
+  /** The left feed's count, part by part ("(24) A1X"): the box leaves room for the widest between its edge and the patch panel. */
+  readonly feedCodes?: readonly string[];
 };
 
 export type Onward = { readonly closet: Closet; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
@@ -313,7 +315,10 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const shown = heads.filter((head) => !drawn.has(head.id));
     const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
     const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
-    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
+    const codeAt = (id: string) => findCableType(host.cableTypes, id)?.code ?? "";
+    const fed = addCables(direct.length ? left.filter((item) => patched(codeAt(item.cableTypeId))) : [...left], patchedRight);
+    const feedCodes = fed.map((item) => `(${item.count}) ${codeAt(item.cableTypeId) || "?"}`);
+    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {

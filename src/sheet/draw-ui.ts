@@ -1846,7 +1846,11 @@ export function cancelDraw(): boolean {
     resetDrawSession();
     return false;
   }
+  // The points go; the tool stays armed with an empty draft, so the next press
+  // starts a new one. Putting the tool down is the next Esc's job.
+  const { sheetId, tool, circle, arc, stroke } = session;
   resetDrawSession();
+  session = { sheetId, tool, points: [], cursor: null, shift: false, snap: null, circle, arc, stroke, drag: null };
   return true;
 }
 

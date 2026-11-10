@@ -4,7 +4,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
+import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers, shared with scripts/viewport-owns-walk.mjs
 import { openJob, walkContext } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
@@ -61,7 +62,8 @@ describe("the Viewport owns the plan, in the browser", () => {
       if (up) break;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" }).catch(() => chromium.launch());
+    // The shared launcher finds a browser on the Cloud VM, on the check runner (installed Chrome) and on a PC.
+    browser = await launchChromium();
   }, 90_000);
 
   afterAll(async () => {

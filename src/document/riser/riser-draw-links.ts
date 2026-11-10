@@ -1,6 +1,6 @@
 import { floorAbove, floorBelow } from "../floor-label.ts";
 import { sameBuilding } from "../closets.ts";
-import { widthU } from "./riser-bands.ts";
+import { FEED_EDGE_U, FEED_TICK_U, widthU } from "./riser-bands.ts";
 import { codeLabel } from "./riser-box.ts";
 import { drawBackbones, type EdgeNote } from "./riser-draw-backbones.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts";
@@ -166,9 +166,9 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const bundle = trunk.side === "left" && info.patchedRight ? addCables([...own], info.patchedRight) : own;
   const count = cableCountText(bundle, input.cableTypes);
   // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
-  const tx0 = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 24;
+  const tx0 = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - FEED_TICK_U) : box.x + box.w + 24;
   // With a fork (riser-box.ts, at 45% of the way in), the data tick sits past it.
-  const tx = trunk.side === "left" && info.direct?.length ? Math.min(Math.max(tx0, box.x + (anchor.x - box.x) * 0.45 + 6), anchor.x - 5) : tx0;
+  const tx = trunk.side === "left" && info.direct?.length ? Math.min(Math.max(tx0, box.x + (anchor.x - box.x) * 0.45 + 6), anchor.x - FEED_TICK_U) : tx0;
   // A row level with the feed carries the code itself: one tick on one cable, as Galaxy's door run.
   // (C01 keeps both on the left: "A1 (Typ.)" on the row and "(8) A1" inside the box.)
   const level = trunk.side === "right" && trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
@@ -186,7 +186,7 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
  * lines stacked up over the feed.
  */
 export function leftFeedLabel(u: Units, tx: number, y: number, count: string, boxX: number, trace: RiserTrace): RiserItem[] {
-  const room = tx - U.codeGap - boxX - 3;
+  const room = tx - U.codeGap - boxX - FEED_EDGE_U;
   if (widthU(count, true) <= room) return codeLabel(u, tx, y, count, "left", trace);
   const lines: string[] = [];
   for (const part of count.split(", ")) {

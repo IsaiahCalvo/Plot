@@ -127,6 +127,45 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
+  // One Esc, one step back, the same for every tool: the first Esc throws the
+  // points away and keeps the tool, the next puts the tool down. Polyline, Wall,
+  // Arc, Spline, Callout and Pathway used to do both in one press.
+  for (const tool of ["line", "polyline", "polygon", "wall", "arc", "spline", "callout", "pathway", "dimension"]) {
+    it(`Esc mid-draw drops the ${tool} draft and keeps the tool; the next Esc puts it down`, async () => {
+      const page = await open();
+      const tab = page.locator("[data-desk]");
+      await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)!.click(), tool);
+      await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+      const a = await at(page, 0.3, 0.12);
+      const b = await at(page, 0.4, 0.16);
+      const points = async (): Promise<void> => {
+        await page.mouse.click(a.x, a.y);
+        await page.waitForTimeout(350);
+        await page.mouse.move(b.x - 20, b.y);
+        if (tool !== "line") await page.mouse.click(b.x, b.y);
+        await page.mouse.move(b.x + 10, b.y + 10);
+      };
+      await points();
+      expect((await seen(page)).preview).toBeGreaterThan(0);
+      const drawn = (await seen(page)).preview;
+
+      await page.keyboard.press("Escape");
+      expect(await tab.getAttribute("data-tool")).toBe(tool);
+      const cleared = (await seen(page)).preview;
+      expect(cleared).toBeLessThan(drawn);
+
+      // The tool still draws: the same presses give the same preview again.
+      await points();
+      expect((await seen(page)).preview).toBe(drawn);
+      await page.keyboard.press("Escape");
+      expect(await tab.getAttribute("data-tool")).toBe(tool);
+
+      await page.keyboard.press("Escape");
+      expect(await seen(page)).toMatchObject({ tool: "select", preview: 0, undo: "Nothing to undo" });
+      await page.context().close();
+    }, 90_000);
+  }
+
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();
     await page.click("[data-desk-tool=measure]");

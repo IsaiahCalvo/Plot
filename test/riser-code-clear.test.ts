@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
-import { closetBoxSize } from "../src/document/riser/riser-bands.ts";
+import { closetBoxSize, FEED_TICK_U } from "../src/document/riser/riser-bands.ts";
+import { leftFeedLabel } from "../src/document/riser/riser-draw-links.ts";
 import { drawClosetBox } from "../src/document/riser/riser-box.ts";
 import { unitsFor } from "../src/document/riser/riser-geom.ts";
 import { textWidth, type RiserItem } from "../src/document/riser/riser-items.ts";
@@ -84,5 +85,59 @@ describe("a line inside a closet never runs through its own code", () => {
         expect(struck(drawn.items)).toEqual([]);
       });
     }
+  }
+});
+
+describe("a closet's box holds its own parts in a narrow column", () => {
+  it("is never narrower than a long switch name (Englewood's \"NETWAYSP8WP PoE+ Switch\", look pass nine)", async () => {
+    const { act: run, riserSheets, schoolJob } = await import("./riser-helpers.ts");
+    const { riserItemsForSheet } = await import("../src/document/riser/riser-sheets.ts");
+    let doc = withClosets(schoolJob(1, { cameras: 6, doors: 0 }), Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, name: i === 0 ? "MDF" : `IDF ${i}`, floor: 1 })));
+    for (let i = 0; i < 4; i += 1) doc = run(doc, { type: "editCloset", closetId: `c${i}`, patch: { contents: ["ISP Router (By Others)", "NETWAYSP8WP PoE+ Switch With A Long Name"] } });
+    doc.devices.forEach((device, i) => {
+      doc = run(doc, { type: "setHomeCloset", deviceIds: [device.id], closetId: `c${i % 4}` });
+    });
+    const items = riserItemsForSheet(doc as never, riserSheets(doc)[0]!);
+    const closets = items.filter((it) => it.kind === "box" && it.dash);
+    expect(closets.length).toBe(4);
+    let parts = 0;
+    for (const it of items) {
+      if (it.kind !== "box" || it.dash || it.trace?.kind !== "closet") continue;
+      const home = closets.find((c) => c.trace?.kind === "closet" && it.trace?.kind === "closet" && c.trace.id === it.trace.id);
+      if (!home || home.kind !== "box") continue;
+      parts += 1;
+      expect(it.x).toBeGreaterThanOrEqual(home.x - 1e-6);
+      expect(it.x + it.w).toBeLessThanOrEqual(home.x + home.w + 1e-6);
+    }
+    expect(parts).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("the feed's count stays inside its closet's box", () => {
+  const model = buildRiserModel(school());
+  const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+  const u = unitsFor(31, 21);
+
+  it("the model carries each closet's count, part by part", () => {
+    const fed = model.closets.filter((c) => c.bundles.left.length > 0);
+    expect(fed.length).toBeGreaterThan(0);
+    for (const c of fed) if (!c.direct?.length) expect(c.feedCodes?.length).toBe(c.bundles.left.length + (c.patchedRight?.length ?? 0) - c.bundles.left.filter((item) => c.patchedRight?.some((other) => other.cableTypeId === item.cableTypeId)).length);
+    expect(model.closets.flatMap((c) => c.feedCodes ?? []).every((code) => /^\(\d+\) \S+$/.test(code))).toBe(true);
+  });
+
+  for (const f of [1, 0.5, 0.2, 0.1]) {
+    it(`leaves room for "(24) A1X" between the box's edge and the patch panel at ${f} of the column's width (Englewood Parks, Nov 10)`, () => {
+      const info = { ...mdf, headEnd: [], direct: undefined, feedCodes: ["(1) A1", "(24) A1X", "(1) A7"] };
+      const size = closetBoxSize(info, f);
+      const drawn = drawClosetBox(u, { info, ...size }, 100, 100, f, "A1");
+      const tx = drawn.anchors.left.x - FEED_TICK_U;
+      const label = leftFeedLabel(u, tx, 120, "(1) A1, (24) A1X, (1) A7", 100, { kind: "closet", id: "x" });
+      const words = label.filter((it) => it.kind === "text");
+      expect(words.length).toBeGreaterThan(0);
+      for (const it of words) {
+        if (it.kind !== "text") continue;
+        expect(it.x - (it.anchor === "end" ? textWidth(it.text, it.sizePt, it.bold) : 0)).toBeGreaterThanOrEqual(u.x(100));
+      }
+    });
   }
 });
