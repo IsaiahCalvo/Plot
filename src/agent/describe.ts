@@ -3,7 +3,7 @@ import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { NO_HOME_CLOSET, type Device } from "../document/device.ts";
+import { NO_HOME_CLOSET, spotPlacement, type Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber, isAuthoredSheetKind, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
@@ -125,6 +125,11 @@ function blockDefaultCode(document: PlotDocument, id: string | null | undefined)
   return own ? typicalCode(own) : pendingTypicalCode(id, document.typicals);
 }
 
+function spotXy(device: Device): [number, number] | null {
+  const spot = spotPlacement(device);
+  return spot.kind === "placed" ? [round(spot.xIn), round(spot.yIn)] : null;
+}
+
 export function deviceList(document: PlotDocument, sheetId?: string) {
   const blocks = new Map(document.stencil.blocks.map((block) => [block.id, block.name]));
   return document.devices
@@ -135,7 +140,9 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
       block: blocks.get(device.blockId) ?? device.blockId,
       floor: device.buildingFloor,
       sheet: device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : null,
-      at: device.placement.kind === "placed" ? [round(device.placement.xIn), round(device.placement.yIn)] : null,
+      // The Device's real spot. A symbol moved off it (device symbol) is named beside it, so a list never gives the wrong spot.
+      at: spotXy(device),
+      ...(device.spotAt && device.placement.kind === "placed" ? { symbolAt: [round(device.placement.xIn), round(device.placement.yIn)] } : {}),
       description: device.description,
       ...(device.status ? { status: device.status } : {}),
       ...(device.movedFrom ? { movedFrom: [round(device.movedFrom.xIn), round(device.movedFrom.yIn)] } : {}),

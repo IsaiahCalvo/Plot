@@ -3,6 +3,7 @@ import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocume
 import { encodeUnderlayBytes } from "../src/document/index.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { spotPlacement } from "../src/document/device.ts";
+import { deviceList } from "../src/agent/describe.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { cableSchedule } from "../src/document/set-schedules/cable.ts";
 import { closetsOf } from "../src/document/links/types.ts";
@@ -52,6 +53,11 @@ describe("a symbol moved off its Device's real spot", () => {
     expect(spot.xIn).toBeCloseTo(was.xIn, 6);
     expect(spot.yIn).toBeCloseTo(was.yIn, 6);
     expect(lengths(doc)).toEqual(before);
+    // A list names the real spot as "at" and the symbol's place beside it.
+    const listed = deviceList(doc)[0]! as { at: number[]; symbolAt?: number[] };
+    expect(listed.at[0]).toBeCloseTo(was.xIn, 2);
+    expect(listed.symbolAt?.[0]).toBeCloseTo(was.xIn + 0.6, 2);
+    expect((deviceList(job())[0]! as { symbolAt?: number[] }).symbolAt).toBeUndefined();
     // A plain move of the Device takes its spot along.
     const moved = act(doc, { type: "moveDevices", sheetId: "B1", deviceIds: [doc.devices[0]!.id], dxIn: 1, dyIn: 0 } as PlotAction);
     expect(spotOf(moved).xIn).toBeCloseTo(was.xIn + 1, 6);
