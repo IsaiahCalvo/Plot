@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { closetBoxSize } from "../src/document/riser/riser-bands.ts";
+import { drawClosetBox } from "../src/document/riser/riser-box.ts";
+import { unitsFor } from "../src/document/riser/riser-geom.ts";
+import { textWidth, type RiserItem } from "../src/document/riser/riser-items.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { withClosets } from "./riser-helpers.ts";
+
+/**
+ * Look pass nine (Nov 10 2026): with closets side by side in narrow columns, the fork line inside a closet ran
+ * through its own code ("(8) U1," in Kent's MDF; 35 such words across the 28 rebuilt jobs), and a head-end run's
+ * lane ran through "A1" (Kent's PA-1-01).
+ */
+
+const act = (document: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document, action });
+
+function school(): PlotDocument {
+  let doc = newProjectDocument({ name: "Code School" });
+  doc = withClosets(doc, [{ id: "mdf", name: "MDF", floor: 1 }]);
+  const plan = doc.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.kind === "plan" && s.buildingFloor === 1)!.id;
+  doc = act(doc, { type: "dropDevice", sheetId: plan, blockId: "block-amp", xIn: 20, yIn: 2 });
+  for (let n = 0; n < 3; n += 1) doc = act(doc, { type: "dropDevice", sheetId: plan, blockId: "block-spk", xIn: 2 + n, yIn: 14 });
+  return doc;
+}
+
+/** The words a line of the same drawing runs through. */
+function struck(items: readonly RiserItem[]): string[] {
+  const segs: [number, number, number, number][] = [];
+  for (const it of items) {
+    if (it.kind === "line") segs.push([it.x1, it.y1, it.x2, it.y2]);
+    if (it.kind === "path") {
+      let px = it.x;
+      let py = it.y;
+      for (const s of it.segments) {
+        segs.push([px, py, s.x, s.y]);
+        px = s.x;
+        py = s.y;
+      }
+    }
+  }
+  const out: string[] = [];
+  for (const it of items) {
+    if (it.kind !== "text" || !it.text.trim()) continue;
+    const w = textWidth(it.text, it.sizePt, it.bold);
+    const h = it.sizePt / 72;
+    const x0 = it.anchor === "start" ? it.x : it.anchor === "end" ? it.x - w : it.x - w / 2;
+    const m = h * 0.12;
+    const hit = segs.some(([x1, y1, x2, y2]) => {
+      const n = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (h / 4)));
+      for (let k = 0; k <= n; k += 1) {
+        const x = x1 + ((x2 - x1) * k) / n;
+        const y = y1 + ((y2 - y1) * k) / n;
+        if (x > x0 + m && x < x0 + w - m && y > it.y - h * 0.72 + m && y < it.y - m) return true;
+      }
+      return false;
+    });
+    if (hit) out.push(it.text);
+  }
+  return out;
+}
+
+describe("a line inside a closet never runs through its own code", () => {
+  const model = buildRiserModel(school());
+  const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+  const u = unitsFor(31, 21);
+  const heads = [
+    { id: "a", name: "ACP-1-01", codes: "A1" },
+    { id: "b", name: "ACP-1-02", codes: "A1" },
+    { id: "c", name: "PA-1-01", codes: "A1" },
+  ];
+
+  it("has a direct run to draw (the amplifier's speaker cable)", () => {
+    expect(mdf.direct?.some((run) => run.code.trim())).toBe(true);
+  });
+
+  for (const code of ["(8) U1, (1) U1H", "(16) L3, (4) D3, (5) D4", "(2) U1"]) {
+    for (const f of [1, 0.8, 0.6, 0.5, 0.35]) {
+      it(`"${code}" in a column at ${f} of its width`, () => {
+        const info = { ...mdf, headEnd: heads, direct: mdf.direct!.map((run) => (run.code.trim() ? { ...run, code } : run)) };
+        const size = closetBoxSize(info, f);
+        const drawn = drawClosetBox(u, { info, ...size }, 100, 100, f, "A1");
+        expect(struck(drawn.items)).toEqual([]);
+      });
+    }
+  }
+});

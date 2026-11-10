@@ -82,7 +82,9 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(ya), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: lw, trace });
     // The owner's cable says so on a second line, under the run, so the words stay inside the building's box (S21-6).
     const words = backboneText({ ...backbone, existing: undefined }, input);
-    if (!backbone.existing || backbone.cables.length > 0) out.push(text(u.x(tx + 3), u.x(ya - 5.1), words, { size, trace }));
+    // A lane that leaves upward would run through words set by the tick: they start past the lane (South Amboy, look pass nine).
+    const up = (a.building === b.building ? yb : bottom) < ya - 1;
+    if (!backbone.existing || backbone.cables.length > 0) out.push(text(u.x(up ? la + 3 : tx + 3), u.x(ya - 5.1), words, { size, trace }));
     if (backbone.existing) out.push(text(u.x(backbone.cables.length > 0 ? la + 3 : tx + 3), u.x(backbone.cables.length > 0 ? ya + 9 : ya - 5.1), EXISTING_WORDS, { size, trace, italic: true }));
   });
   out.push(text(u.x(U.floorInset), u.x(top - HEADING_U), "Backbone cables between closets", { bold: true, size }));

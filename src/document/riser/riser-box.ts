@@ -1,5 +1,5 @@
 import { closetLabel } from "../closets.ts";
-import { HEAD_COL_GAP, headOffset, headsBelowTop, stackSlots, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
+import { DIRECT_CLEAR_U, DIRECT_EDGE_U, DIRECT_TICK_U, HEAD_COL_GAP, directCodeWidth, headOffset, headsBelowTop, stackSlots, stackLeft, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 
@@ -44,13 +44,13 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     text(u.x(x + 6), u.x(y + box.h + U.closetLabel), closetLabel(box.info.closet), { size: u.pt(U.textPt), bold: true, trace }),
   ];
   const heads = box.info.headEnd;
-  const sx = x + U.stackX * f;
+  const sx = x + stackLeft(box.stack, f);
   const below = box.headsBelow === true;
   const top = y + (heads.length > 0 && !below ? U.stackTopHead : U.stackTop);
   const slots = stackSlots(box.stack);
   const centers: { x: number; y: number; w: number; h: number }[] = [];
   box.stack.forEach((item, index) => {
-    const sx = x + U.stackX * f + slots[index]!.dx;
+    const sx = x + stackLeft(box.stack, f) + slots[index]!.dx;
     const sy = top + slots[index]!.dy;
     // Gear in another closet (strobes to the LENS cabinet in the MDF) is words only, no box.
     if (!item.direct || item.direct.here) out.push({ kind: "box", x: u.x(sx), y: u.x(sy), w: u.x(item.w), h: u.x(item.h), widthPt: u.pt(U.boxW), trace });
@@ -98,7 +98,13 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   const pp = centers[inLine ? inLine[0] : 0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };
   const ppY = pp.y + pp.h / 2;
   // Non-data runs leave the feed before the patch panel and land on their own gear, each with its code (ruling 2026-10-02).
-  const forkX = x + (sx - x) * 0.45;
+  const forkAt = x + (sx - x) * 0.45;
+  // Where the words want more room than the usual spot leaves, the fork line moves toward the box's edge and the
+  // tick sits by the gear, so the fork never runs through its own code (look pass nine, Nov 10).
+  const wide = directCodeWidth(box.stack);
+  const nearest = Math.min(...box.stack.map((item, index) => (item.direct?.code.trim() && centers[index] ? centers[index]!.x : Infinity)));
+  const roomy = wide + DIRECT_CLEAR_U <= (nearest - forkAt) * 0.55 - U.codeGap;
+  const forkX = roomy ? forkAt : Math.max(x + DIRECT_EDGE_U, Math.min(forkAt, nearest - DIRECT_TICK_U - U.codeGap - wide - DIRECT_CLEAR_U));
   box.stack.forEach((item, index) => {
     const at = centers[index];
     if (!item.direct || !at) return;
@@ -109,7 +115,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     // Two or more codes (the alarm's "(1) L3, (2) D3, (1) D4") stack one per line above the hook, the tick by the
     // gear, so the words clear the fork line (Davion, 2026-11-02).
     const codes = item.direct.code.split(", ");
-    const tx = codes.length > 1 ? at.x - 4 : forkX + (at.x - forkX) * 0.55;
+    const tx = codes.length > 1 || !roomy ? at.x - DIRECT_TICK_U : forkX + (at.x - forkX) * 0.55;
     out.push(tick(u, tx, cy, false, trace));
     const label = codeLabel(u, tx, cy, codes[codes.length - 1]!, "left", trace);
     out.push(...label);
@@ -147,6 +153,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   const rows = Math.ceil(heads.length / cols);
   const headW = Math.max(U.itemW, ...heads.map((head) => widthU(head.name) + 6));
   const hx0 = hx;
+  // The lane the runs drop down keeps its drawn distance from the gear in a narrow column too, so a tick's code
+  // ("A1") never sits on the lane (Kent's PA-1-01, look pass nine). headOffset keeps that clear of the stack.
+  const lane0 = hx0 - (U.headX - U.headBend);
   const busY = y + U.headTop + (rows - 1) * U.headPitch + U.headH + 6;
   heads.forEach((head, at) => {
     const col = Math.floor(at / rows);
@@ -160,7 +169,6 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const tx = hx - (U.headX - U.headTick);
     if (col > 0) {
       // A later column is fed down the first column's lane, along under the columns, and up its own lane.
-      const lane0 = x + U.headBend * f;
       const lane = hx - (U.headX - U.headBend);
       const run: [number, number][] = [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, busY], [lane, busY], [lane, cy], [hx, cy]];
       out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
@@ -177,7 +185,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     // The first runs up off the patch panel's top; the rest bend off its right side.
     const run: [number, number][] = index === 0
       ? [[pp.x + pp.w / 2, pp.y], [pp.x + pp.w / 2, cy], [hx, cy]]
-      : [[pp.x + pp.w, ppY], [x + U.headBend * f, ppY], [x + U.headBend * f, cy], [hx, cy]];
+      : [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, cy], [hx, cy]];
     out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
     out.push(tick(u, tx, cy, false, trace));
     // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
