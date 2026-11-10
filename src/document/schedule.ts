@@ -12,6 +12,8 @@ import {
   parseDeviceFields,
   withDeviceField,
   reachProblem,
+  cableLengthProblem,
+  typedCableFeet,
   reachValue,
   type DeviceFieldKey,
   type DeviceFields,
@@ -663,7 +665,7 @@ export function applyScheduleExcelOn(input: {
 
 /** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
 function badCell(field: string, value: string): string | null {
-  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : field === "reach" ? reachProblem(value) : null;
+  return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : field === "reach" ? reachProblem(value) : field === "cableLength" ? cableLengthProblem(value) : null;
 }
 
 /** The Block a Type typed or picked for this Device names, or none: the same lookup the Type edit makes. */
@@ -694,9 +696,9 @@ export function editScheduleFieldOn(input: {
   }
   if (isDeviceFieldKey(input.field)) {
     const key = input.field;
-    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : key === "reach" ? reachProblem(input.value) : null;
+    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : key === "reach" ? reachProblem(input.value) : key === "cableLength" ? cableLengthProblem(input.value) : null;
     if (problem) throw new Error(problem);
-    const typed = key === "reach" ? reachValue(input.value) : input.value.trim();
+    const typed = key === "reach" ? reachValue(input.value) : key === "cableLength" ? String(typedCableFeet(input.value) ?? "") : input.value.trim();
     return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, typed) : item));
   }
   const kind: ScheduleKind | null = deviceMatchesSchedule(input.document.stencil, device, "camera")
@@ -792,6 +794,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   motion: "Motion %",
   recordDays: "Days",
   reach: "Reaches the network by",
+  cableLength: "Cable length (ft)",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */
