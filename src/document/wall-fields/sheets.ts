@@ -18,7 +18,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
-import { ENCLOSURE_LEAD, enclosureRiders, leadSheetBottomIn, patchingHostKey, scheduleSheetBox, setScheduleSheetItems, withRiders } from "../set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -170,8 +170,6 @@ type WallHost = Omit<WallFieldHost, "sections"> & { readonly sections: readonly 
 /** The unsurveyed walls that print on the Enclosure Schedule's Sheet, and how far down it they start, in Viewport inches. */
 export type WallRide = { readonly entries: readonly WallEntry[]; readonly columns: readonly WallColumn[]; readonly y: number };
 
-/** From the last table's foot on the Enclosure Schedule's Sheet to the riding wall's title. */
-const WALL_RIDE_GAP_IN = 0.6;
 /** From the riding wall's title baseline to its words. */
 const WALL_RIDE_TITLE_IN = 0.28;
 /** Between two riding walls side by side. */
@@ -181,51 +179,64 @@ const WALL_RIDE_BETWEEN_IN = 0.6;
 export const WALL_SHARE = "walls";
 
 const rideMemo = new WeakMap<object, { ride: WallRide | null }>();
+const wantMemo = new WeakMap<object, { want: WallRideWant | null }>();
 let askingRide = false;
 
+/** The unsurveyed walls that could print on the Enclosure Schedule's Sheet, and the height they take there, in Viewport inches. */
+export type WallRideWant = { readonly entries: readonly WallEntry[]; readonly columns: readonly WallColumn[]; readonly tall: number };
+
 /**
- * The set's one Sheet of unsurveyed walls, when it prints on the Enclosure Schedule's Sheet in place of a
- * Sheet of its own. Such a page is words and a few short tables: alone it left a Sheet four fifths blank on
- * seven jobs (look pass 5: River Edge G02, Calvary G02), where Schneider gathers a small package's short
- * tables on one sheet (Galaxy fitout P1, "ACS Schedules"). It rides when the Enclosure Schedule's Sheet takes
- * more and has the room under everything else on it. A wall page with his notes, a lock, or one he detached
- * stays; so does one he gave its own Sheet (the page card's "Existing walls on this Sheet", `WALL_SHARE`).
+ * The set's one Sheet of unsurveyed walls, when it may print on the Enclosure Schedule's Sheet: it fits the
+ * Sheet's width at full size, its own page holds none of his notes, no lock and is not detached, and he has
+ * not given it its own Sheet (the page card's "Existing walls on this Sheet", `WALL_SHARE`). Whether it does
+ * is the schedules' to say (set-schedules/sheets.ts, `wallReserveIn`).
  */
-export function wallRide(host: WallHost): WallRide | null {
-  // The Enclosure Schedule's rows ask which Sheet draws each closet, and its height is what the ride asks: one at a time.
-  if (askingRide) return null;
-  const known = rideMemo.get(host);
-  if (known) return known.ride;
-  askingRide = true;
-  try {
-    const ride = wallRideNow(host);
-    rideMemo.set(host, { ride });
-    return ride;
-  } finally {
-    askingRide = false;
-  }
+export function wallRideWant(host: WallHost): WallRideWant | null {
+  const known = wantMemo.get(host);
+  if (known) return known.want;
+  const want = wallRideWantNow(host);
+  wantMemo.set(host, { want });
+  return want;
 }
 
-function wallRideNow(host: WallHost): WallRide | null {
+function wallRideWantNow(host: WallHost): WallRideWant | null {
   const pages = wallPageGroups(wallFieldPlan(host).entries).filter((page) => page.every((entry) => entry.kind === "existing"));
   const marks = host as { schedulesOff?: readonly string[] };
-  if (pages.length !== 1 || !hasSchedule(host) || isScheduleAlone(marks, WALL_SHARE) || isScheduleAlone(marks, ENCLOSURE_LEAD)) return null;
+  if (pages.length !== 1 || isScheduleAlone(marks, WALL_SHARE) || isScheduleAlone(marks, ENCLOSURE_LEAD)) return null;
   const entries = pages[0]!;
   const key = `wall:${closetOf(entries[0]!.id)}`;
   const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
   const own = section?.sheets.find((sheet) => sheet.generated?.key === key);
   if (own && (handWorkOf(own) !== null || own.generated?.state === "locked")) return null;
   if (section?.sheets.some((sheet) => sheet.detachedFrom?.key === key)) return null;
-  const bottom = leadSheetBottomIn(host as unknown as Parameters<typeof leadSheetBottomIn>[0]);
-  if (bottom === null) return null;
-  const box = scheduleSheetBox();
-  const y = bottom + WALL_RIDE_GAP_IN;
   // Alone, its tables run across (columns.ts, `stackAcross`); two or three stand side by side.
   const columns = entries.map(existingWallColumn).map((column) => (entries.length === 1 && column.beside ? { ...column, column: column.beside } : column));
   const wide = columns.reduce((sum, column) => sum + column.column.box.w * WALL_MAX_SCALE, 0) + WALL_RIDE_BETWEEN_IN * (columns.length - 1);
-  const tall = WALL_RIDE_TITLE_IN + Math.max(...columns.map((column) => column.column.box.h)) * WALL_MAX_SCALE;
-  if (wide > box.w - PAGE_PAD_IN * 2 || y + tall > box.h - PAGE_PAD_IN) return null;
-  return { entries, columns, y };
+  if (wide > scheduleSheetBox().w - PAGE_PAD_IN * 2) return null;
+  return { entries, columns, tall: WALL_RIDE_TITLE_IN + Math.max(...columns.map((column) => column.column.box.h)) * WALL_MAX_SCALE };
+}
+
+/**
+ * The set's one Sheet of unsurveyed walls, when it prints on the Enclosure Schedule's Sheet in place of a
+ * Sheet of its own: right under that table, the schedules after it. Alone it left a Sheet four fifths blank
+ * on seven jobs (look pass 5: River Edge G02, Calvary G02), where Schneider gathers a small package's short
+ * tables on one sheet (Galaxy fitout P1, "ACS Schedules").
+ */
+export function wallRide(host: WallHost): WallRide | null {
+  // The Enclosure Schedule's rows ask which Sheet draws each closet, and its height is what the ride asks: one at a time.
+  if (askingRide || wallReserveAsking()) return null;
+  const known = rideMemo.get(host);
+  if (known) return known.ride;
+  askingRide = true;
+  try {
+    const want = hasSchedule(host) ? wallRideWant(host) : null;
+    const y = want ? wallRideYIn(host as unknown as Parameters<typeof wallRideYIn>[0]) : null;
+    const ride = want && y !== null ? { entries: want.entries, columns: want.columns, y } : null;
+    rideMemo.set(host, { ride });
+    return ride;
+  } finally {
+    askingRide = false;
+  }
 }
 
 /** Could the set's unsurveyed walls ride at all: one Sheet of them, and an Enclosure Schedule to ride? What the page card's switch asks. */
@@ -282,7 +293,7 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
       owns: isWallFieldSheet,
       make: (want, id, existing) => {
         const page = existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want };
-        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost), patchingHostKey(host as unknown as RiderHost) === ENCLOSURE_LEAD) : page;
+        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost), patchingHostKey(host as unknown as RiderHost) === ENCLOSURE_LEAD, wallRide(host) !== null) : page;
       },
     });
     if (!sheets) return section;

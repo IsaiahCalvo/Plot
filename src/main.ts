@@ -65,6 +65,7 @@ import {
   setSnap,
   statusFacts,
 } from "./shell/contracts.ts";
+import { putCoverPicture } from "./shell/front-picture-panel.ts";
 import {
   applyAction,
   applyActionHoldingPages,
@@ -211,6 +212,8 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
+import { devicesAtPlanChanges } from "./document/plan-diff.ts";
+import { clearPlanChanges, comparePlans, showPlanChanges } from "./sheet/plan-changes.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
@@ -3380,6 +3383,11 @@ async function placeUnderlay(file: File): Promise<void> {
     render();
     return;
   }
+  // A file dropped on the cover is its site picture: the cover has no floor plan to place.
+  if (findSheet(state.document, state.selectedSheetId)?.kind === "cover") {
+    await putCoverPicture(file);
+    return;
+  }
   try {
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
@@ -3422,6 +3430,30 @@ async function placeUnderlay(file: File): Promise<void> {
       : before?.viewport.underlay && after?.viewport.drawingScale
         ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
         : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
+    // A re-issued background: mark where it differs from the plan it replaced (sheet/plan-changes.ts).
+    const sheetId = state.selectedSheetId;
+    const newPlan = after?.viewport.underlay;
+    clearPlanChanges();
+    if (oldPlan && newPlan && sheetId) {
+      const compared = await comparePlans(oldPlan, newPlan);
+      const now = state.document ? findSheet(state.document, sheetId) : undefined;
+      if (compared && state.document && now?.viewport.underlay === newPlan) {
+        if (compared.kind === "same") {
+          setStatus(`${source.fileName}${page} draws the same plan as the one it replaced`);
+        } else if (compared.kind === "changed") {
+          showPlanChanges(sheetId, newPlan, compared.boxes);
+          const at = devicesAtPlanChanges(state.document.devices.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheetId ? [{ id: device.id, placement: device.placement }] : [])), compared.boxes, newPlan.placement);
+          const places = `${compared.boxes.length} ${compared.boxes.length === 1 ? "place" : "places"}`;
+          const ids = at.map((device) => device.id);
+          setStatus(
+            ids.length > 0 ? `The new plan differs in ${places}, marked in red. ${ids.length} ${ids.length === 1 ? "Device sits" : "Devices sit"} where it changed.` : `The new plan differs in ${places}, marked in red. No Device sits where it changed.`,
+            "ok",
+            null,
+            ids.length > 0 ? { label: ids.length === 1 ? "Pick it" : "Pick them", run: () => { if (!state.document) return; if (sheetId !== state.selectedSheetId) openSheet(sheetId); state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: ids.map((id) => ({ kind: "device" as const, id })) } }); syncSelectedDevice(); render(); } } : null,
+          );
+        }
+      }
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Plot can't place that Underlay";
     setStatus(message, "error");
@@ -6227,6 +6259,11 @@ function bindToastGoSheet(): void {
       toastAction = null;
       // The last paint still holds the toast; the next one swaps the slot whatever its words.
       markSlotDirty("toast");
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-hide-plan-changes]") && clearPlanChanges()) {
+      render();
     }
   });
   document.addEventListener("click", (event) => {

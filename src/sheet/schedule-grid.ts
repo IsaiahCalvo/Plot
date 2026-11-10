@@ -906,6 +906,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   );
   installHeaderDouble(state);
   installCellDouble(state);
+  installListArrow(state);
   installFillHandle(state);
   installMoveDrag(state);
   installAddPick(state);
@@ -2309,6 +2310,28 @@ function installCellDouble(state: Live): void {
   // A click inside the open editor is Edit mode: the arrows then move the insertion point.
   state.host.addEventListener("mousedown", (event) => {
     if (event.target instanceof Element && event.target.closest("td.editor")) setCellMode(state, "edit");
+  });
+}
+
+/** The arrow's own strip at a list cell's right edge (panels.css pads 26 px for it). */
+const LIST_ARROW_PX = 26;
+
+/**
+ * A click on a list cell's arrow opens its list, as the arrow of an Excel validation list does. The
+ * arrow shows on every list cell here, so it answers on the first click; the rest of the cell still
+ * only picks it (menu sweep, 2026-11-10: the arrow did nothing, only Alt+Down or a double-click did).
+ */
+function installListArrow(state: Live): void {
+  state.host.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("tbody td.jss_dropdown[data-x][data-y]") : null;
+    if (!cell || cell.classList.contains("editor") || cell.classList.contains("is-auto")) return;
+    if (event.clientX < cell.getBoundingClientRect().right - LIST_ARROW_PX) return;
+    const x = Number(cell.dataset.x), y = Number(cell.dataset.y);
+    if (!canEdit(state, x, y)) return;
+    const box = selectionOf(state);
+    if (!box || box.x1 !== x || box.x2 !== x || box.y1 !== y || box.y2 !== y) return;
+    openAt(state, { x, y }, false);
   });
 }
 

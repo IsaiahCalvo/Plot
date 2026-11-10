@@ -2,6 +2,9 @@ import { holdCardForMenu } from "./device-card.ts";
 import { armMidBetween, armSnapOverride, MID_BETWEEN, pointPromptActive, SNAP_OVERRIDES } from "./snap-override.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool, selectItems } from "../shell/contracts.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
+import { frontOf } from "../document/front-matter.ts";
+import { dropCoverPicture, openCoverPictureChooser } from "../shell/front-picture-panel.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { setChromeState } from "../shell/chrome-state.ts";
 import { askGripBase, currentItems, editDesk, exitGrip, setGripMode, toggleGripCopy, undoGripCopy } from "./edit-command.ts";
@@ -119,6 +122,12 @@ function show(event: MouseEvent): void {
     queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, drawn, event.button === 2));
     return;
   }
+  // The cover's picture, or its empty place: what the double-click does, and Remove, lead the menu.
+  const cover = coverPictureRows(d, event.clientX, event.clientY);
+  if (cover) {
+    queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, cover, event.button === 2));
+    return;
+  }
   const at = d.pointFromEvent(event as PointerEvent);
   const picked = currentItems();
   // A grip of the picked Shape is that Shape, even where another one lies on top.
@@ -137,6 +146,17 @@ function show(event: MouseEvent): void {
   const vertex = vertexUnder(event, at, fresh ? null : hit);
   // A pick changes the rows, so build them once the pick above has landed.
   queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick, vertex), event.button === 2));
+}
+
+/** The rows for a right-click on the cover's picture or its empty place; null anywhere else. */
+function coverPictureRows(d: NonNullable<ReturnType<typeof editDesk>>, x: number, y: number): Row[] | null {
+  if (d.sheet.kind !== "cover" || typeof document.elementsFromPoint !== "function") return null;
+  const hit = `[data-open-field="${COVER_PICTURE_FIELD}"]`;
+  if (!document.elementsFromPoint(x, y).some((node) => d.viewport.contains(node) && node.matches(hit))) return null;
+  const has = Boolean(frontOf(d.document).coverPicture);
+  const rows: Row[] = [{ kind: "item", id: "cover-picture", label: has ? "Replace picture…" : "Add picture…", icon: "image", run: () => void openCoverPictureChooser() }];
+  if (has) rows.push({ kind: "item", id: "cover-picture-off", label: "Remove picture", run: dropCoverPicture });
+  return rows;
 }
 
 /**

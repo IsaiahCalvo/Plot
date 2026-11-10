@@ -108,6 +108,7 @@ import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLa
 import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
+import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
@@ -115,6 +116,7 @@ import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
 import { PAGE_HIT_SELECTOR, focusPanel, goOfHit, runPageGo } from "./page-go.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
@@ -651,6 +653,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft — not in the set</div>` : ""}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
+              ${slot("plan-changes-chip", renderPlanChangesChipHtml(sheet))}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
               <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
@@ -667,6 +670,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
+              ${slot("plan-changes", renderPlanChangesLayerHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("pathways", renderPathwayLayerHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -2575,7 +2579,8 @@ export function bindDesk(input: {
         // page, so zoom and pan work inside any Viewport. A pick on the page stays its own.
         // A cover line that comes from the title block opens that field in Title block mode
         // (page-go.ts): going into the Viewport here took the mode straight back.
-        const opensTitleBlock = hit.kind === "field" && hit.field.startsWith("tb:");
+        // The picture's place opens a file chooser and nothing else: the desk stays as it is under it.
+        const opensTitleBlock = hit.kind === "field" && (hit.field.startsWith("tb:") || hit.field === COVER_PICTURE_FIELD);
         if (inViewport && input.focus !== "viewport" && !opensTitleBlock) input.onFocus("viewport");
         return;
       }

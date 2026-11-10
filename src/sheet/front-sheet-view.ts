@@ -1,6 +1,7 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { artGeneration } from "../document/typical-gen/art.ts";
 import { frontItems } from "../document/front-layout.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
 import type { FrontItem } from "../document/front-layout-kit.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { EDC_LOGO_SVG } from "../document/print-logo-svg.ts";
@@ -53,7 +54,7 @@ export function frontItemSvg(item: FrontItem): string {
       return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}"${item.anchor === "middle" ? ` text-anchor="middle"` : ""}>${esc(item.text)}</text>`;
     case "slot":
       // Screen only: the dashed place a missing part goes. The whole box opens its field on a double-click.
-      return `<rect class="fs-slot" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" rx="0.12"/><rect class="ds-hit" stroke-width="0" data-open-field="${esc(item.field)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all"><title>${esc(`${item.tip}: double-click`)}</title></rect>`;
+      return `<rect class="fs-slot" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" rx="0.12"/><rect class="ds-hit" stroke-width="0" data-open-field="${esc(item.field)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all"><title>${esc(`${item.tip}: double-click, or drop a PNG or JPEG here`)}</title></rect>`;
     case "text":
       return `<text class="fs-text${item.bold ? " is-bold" : ""}"${flipAttr(item.flip)} x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
   }
@@ -76,6 +77,10 @@ function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[])
         const w = item.text.length * size * 0.5 + 0.2;
         const left = item.anchor === "middle" ? item.x - w / 2 : item.x;
         return `<rect class="ds-hit" stroke-width="0" data-open-field="${esc(item.field)}" x="${r(left)}" y="${r(item.y - size * 1.05)}" width="${r(w)}" height="${r(size * 1.45)}" fill="transparent" pointer-events="all"><title>${esc("Double-click to add it")}</title></rect>`;
+      }
+      if (item.kind === "picture" && sheet.kind === "cover") {
+        // The picture itself: a double-click picks another, a right-click offers Remove.
+        return `<rect class="ds-hit" stroke-width="0" data-open-field="${COVER_PICTURE_FIELD}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all"><title>Site picture: double-click to replace it</title></rect>`;
       }
       if (item.kind !== "text") return "";
       const size = item.sizePt / 72;

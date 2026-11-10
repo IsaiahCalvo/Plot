@@ -291,6 +291,11 @@ function existingLists(gear: ClosetGear): boolean {
   return gear.wall.length > 0 || (gear.rack?.items.length ?? 0) > 0 || currentRows(gear).rows.length > 0 || noChannelRows(gear).length > 0;
 }
 
+/** A box's "Equipment to fit" row: tag, part number and size. A part with no number yet printed an empty place between commas ("PA-1-01, , 8.4"x...", Hazlet G01 and Calvary G02, look pass 8). */
+export function fitName(g: GearItem): string {
+  return `${[g.tag, g.partNumber, sizeText(g)].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
+}
+
 function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const w = TABLE_W;
   // A customer reads this sheet: no tool's name on it, no note to ourselves, and no empty box where a drawing
@@ -309,7 +314,7 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
     return units ? [[`Rack space: ${units}U for ${tags}${others ? " (by others)" : ""}`, ""]] : [];
   };
   const fit: [string, string][] = [
-    ...wallItems.map((g): [string, string] => [`${g.tag}, ${g.partNumber}, ${sizeText(g)}${g.byOthers ? " (by others)" : ""}`, g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
+    ...wallItems.map((g): [string, string] => [fitName(g), g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
     ...space(rackItems.filter((g) => !g.byOthers), false),
     ...space(rackItems.filter((g) => g.byOthers), true),
   ];

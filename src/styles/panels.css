@@ -1068,6 +1068,11 @@ span.cat-fold {
   overflow: auto;
 }
 
+.sc-menu.sc-print-menu.opens-down {
+  top: calc(100% + 5px);
+  bottom: auto;
+}
+
 .sc-print-where,
 .sc-print-note,
 .sc-print-label {
