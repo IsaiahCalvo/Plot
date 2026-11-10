@@ -358,6 +358,12 @@ describe("annotation tools, in the browser", () => {
     await page.waitForTimeout(200);
     expect(await boxes()).toEqual(slid);
 
+    // The burst is one Undo step.
+    await page.waitForTimeout(800);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((x) => Math.round(document.querySelector("[data-opening-id] .opening-hit")!.getBoundingClientRect().left) === x, start.door);
+    expect((await boxes()).picked).toBe(true);
+
     await page.keyboard.press("Delete");
     await page.waitForFunction(() => document.querySelector("[data-opening-id]") === null);
     expect((await boxes()).walls).toBe(start.walls);
@@ -432,12 +438,16 @@ describe("annotation tools, in the browser", () => {
     await page.waitForFunction(() => document.querySelector("[data-notes-frame].is-picked") !== null);
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowLeft");
-    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move Notes frame");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
     const after = await frame();
     expect(after.x).toBeLessThan(before.x);
     expect(after.y).toBe(before.y);
     expect(await plan()).toBe(planBefore);
     expect(await page.evaluate(() => document.querySelector("[data-notes-frame].is-picked") !== null)).toBe(true);
+    // The burst is one Undo step, as a Device nudge is: it used to be one a press.
+    await page.waitForTimeout(800);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((x) => Math.round(document.querySelector("[data-notes-frame]")!.getBoundingClientRect().left) === x, before.x);
     await page.context().close();
   }, 90_000);
 

@@ -156,7 +156,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, burstAction, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
@@ -391,7 +391,7 @@ let nudgeTimer: number | undefined;
 
 /** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
 function closesOnPause(key: string): boolean {
-  return key === "nudge" || key.startsWith("wheel:");
+  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:");
 }
 
 function closeFieldSession(): void {
@@ -7814,6 +7814,17 @@ function provideSlots(): void {
     }
   });
   // The right panel's fields write through here: one action, one undo step.
+  burstAction.provide((key, action, label, done) => {
+    if (!state.document) return;
+    try {
+      dragWrite(key, action, label, "pause");
+      setStatus(done);
+      saveSoon("Saved");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+    }
+    render();
+  });
   panelAction.provide((action, done, inline) => {
     if (!state.document) {
       return;
