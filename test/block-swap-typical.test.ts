@@ -37,3 +37,16 @@ describe("a Device changed to another Block brings that Block's Typical into the
     expect(back.typicals).toHaveLength(2);
   });
 });
+
+describe("a library Typical picked in the Typical row", () => {
+  it("is one step named by what it did", async () => {
+    const { nameTheStep } = await import("../src/document/history.ts");
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const document = oneCamera("Verkada CD53");
+    const library = builtinTypicalsLibrary();
+    const source = library.typicals.find((typical) => typical.library?.id !== document.typicals[0]!.library?.id)!;
+    const action = { type: "copyLibraryTypical" as const, typical: source, cableTypes: library.cableTypes, id: "typical-test", deviceIds: [document.devices[0]!.id] };
+    const next = applyAction({ document, action });
+    expect(nameTheStep("Add Typical from the library", action, document, next)).toMatch(/^Set Typical [A-Z]+\d+ on C-1-01$/);
+  });
+});
