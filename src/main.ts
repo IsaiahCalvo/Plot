@@ -1,3 +1,4 @@
+import { rehomedWords } from "./document/closet-homes.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
@@ -7270,7 +7271,9 @@ function provideSlots(): void {
         syncSelectedSheet();
       }
       void persistOpen(done);
-      setStatus(done);
+      // A moved closet tag says which Devices it took: they run to the nearest closet.
+      const rehomed = action.type === "placeClosetSpot" ? rehomedWords(before, state.document) : "";
+      setStatus(rehomed ? `${rehomed}. Each runs to its nearest closet.` : done);
     } catch (error) {
       const why = error instanceof Error ? error.message : "Plot can't make that change";
       // A number field says why in place and keeps what he typed; others toast.

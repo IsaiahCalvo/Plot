@@ -111,7 +111,10 @@ function editedDevices(host: Host): { sheetId: string; point: Point; kind: Chang
     const point = { xIn: at.xIn, yIn: at.yIn };
     // Another Block, or another Typical by hand (a door moved from A6 to A8 has other parts and another detail).
     if (device.blockId !== blockId || (typical !== undefined && typicalMark(device) !== typical)) return [{ sheetId: at.sheetId, point, kind: "changed" as const }];
-    if (at.sheetId !== sheetId || Math.hypot(at.xIn - was.xIn, at.yIn - was.yIn) >= MOVED_IN) return [{ sheetId: at.sheetId, point, kind: "moved" as const }];
+    // Moved to another Sheet: gone from the one it was on, so that Sheet clouds the empty spot too
+    // (hard walk 2026-11-10: three cameras left B01 for a new B02 and B01 went out with no mark where they had been).
+    if (at.sheetId !== sheetId) return [{ sheetId, point: was, kind: "moved" as const }, { sheetId: at.sheetId, point, kind: "moved" as const }];
+    if (Math.hypot(at.xIn - was.xIn, at.yIn - was.yIn) >= MOVED_IN) return [{ sheetId: at.sheetId, point, kind: "moved" as const }];
     return [];
   });
 }
