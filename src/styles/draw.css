@@ -349,6 +349,12 @@
   z-index: 6;
 }
 
+/* The picked Shape's handles: above the Devices and their tags (z 6, earlier in the page), under
+   a Device's own handles and the pick box. */
+.shape-handles {
+  z-index: 6;
+}
+
 .pick-overlay {
   z-index: 6;
   width: 100%;
@@ -704,10 +710,10 @@
   opacity: 0;
 }
 
-/* The handles paint after every Shape (draw-ui.ts renderShapeLayerHtml), so
-   the picked mark is a sibling of its handle layer, not its parent. */
+/* The handles paint in their own layer above Shapes and Devices (draw-ui.ts
+   renderShapeHandlesHtml), so the picked mark is in the layer beside theirs. */
 .shape-mark:hover .handle-diamond,
-.shape-mark.is-selected:hover ~ .handle-layer .handle-diamond,
+:has(> .shape-layer .shape-mark.is-selected:hover) > .shape-handles .handle-diamond,
 .handle-layer:hover .handle-diamond,
 .handle-diamond:hover {
   opacity: 1;

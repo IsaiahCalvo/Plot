@@ -28,7 +28,7 @@ export function selectedIdsOf(selection: PlotSelection): { devices: string[]; sh
   };
 }
 
-export { renderShapeLayerHtml } from "./draw-ui.ts";
+export { renderShapeHandlesHtml, renderShapeLayerHtml } from "./draw-ui.ts";
 
 export function renderPickOverlayHtml(): string {
   return `<svg class="pick-overlay" data-pick-overlay viewBox="0 0 1 1" aria-hidden="true"></svg>`;

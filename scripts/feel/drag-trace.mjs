@@ -84,7 +84,7 @@ try {
   await raf();
   const pads = await page.evaluate(() => [...document.querySelectorAll(".handle-layer .kit-pad")].map((e) => Math.round(Math.max(e.getBoundingClientRect().width, e.getBoundingClientRect().height))));
   check(pads.length > 0 && Math.max(...pads) <= 28, `mouse grab pads are the grabber plus 4 px (largest ${Math.max(...pads)} px)`);
-  check(await page.evaluate(() => document.querySelector(".handle-layer")?.parentElement?.matches("[data-shape-layer]")), "the picked Shape's handles paint above every Shape");
+  check(await page.evaluate(() => { const layer = document.querySelector(".handle-layer")?.parentElement; const devices = document.querySelector("[data-device-layer]"); return !!layer?.matches("[data-shape-handles]") && !!devices && !!(devices.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING); }), "the picked Shape's handles paint above every Shape, Device and tag");
   t = await trace({ a: { x: r.cx, y: r.cy }, b: { x: r.cx + 45, y: r.cy + 30 }, steps: 30, probe: R, pt: "tl" });
   console.log(`     moved Shape: held by a guide on ${t.held} of 30 frames, worst ${t.worst.toFixed(1)} px off`);
   check(t.held <= 15 && t.worst <= 6.5, "a moved Shape follows the pointer more often than a guide holds it, and a guide pulls 6 px at most");

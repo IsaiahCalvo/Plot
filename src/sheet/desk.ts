@@ -109,7 +109,7 @@ import { sheetSeenBy } from "../document/print-enlarged.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
-import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
+import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
@@ -713,6 +713,12 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
               }))}
+              ${slot("shape-handles", renderShapeHandlesHtml({
+                sheet: seen,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
               ${slot("resize", renderResizeHandlesHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -835,10 +841,14 @@ export function viewportInchesFromClient(
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
   const zoom = layerZoomFor(sheet.id);
-  markSlotDirty("shapes", "text", "wipeouts");
+  markSlotDirty("shapes", "shape-handles", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+  }
+  const handles = root.querySelector("[data-shape-handles]");
+  if (handles) {
+    handles.outerHTML = renderShapeHandlesHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
   }
   // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
   const wipeouts = root.querySelector("[data-wipeout-layer]");
