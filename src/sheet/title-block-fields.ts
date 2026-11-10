@@ -7,6 +7,7 @@ import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { JOB_NUMBER, dropEmptyJobLine, ensureJobLine, markJobLine } from "./title-block-job-line.ts";
 import { jobNumberProblem } from "../document/title-block-fit.ts";
 import { guardedPaste, sayAtField } from "../shell/field-guard.ts";
+import { explainComputedCell, forRecordWords } from "./title-block-computed.ts";
 
 /**
  * Title block editing, §6 of `docs/ui/design-spec-v2.md`, with zero visual
@@ -30,6 +31,11 @@ let installed = false;
 let syncing = false;
 /** The field and character the double-click that entered the mode landed on. */
 let entryField: { name: string; caret: number | null } | null = null;
+/** True from a refused letter in the job number until some are deleted (onFieldInput). */
+let jobLineFull = false;
+const JOB_LINE_FULL = "Too long to print on one line. Shorten the job number.";
+/** When a click on the For Record stamp last turned it, so the double-click that click began does not turn it back. */
+let flagPressedAt = -Infinity;
 /** The strip takes the caret once per visit to the mode, on the way in; later repaints leave the caret where it is. */
 let caretTaken = false;
 
@@ -197,6 +203,7 @@ export function armFields(root: HTMLElement): void {
 /** Leaving the mode in place (desk.ts `modeSwitch`): the words go back to plain paint. */
 export function disarmFields(root: HTMLElement): void {
   dropEmptyJobLine(root);
+  jobLineFull = false;
   for (const el of fieldsOf(root)) {
     el.removeAttribute("tabindex");
     el.removeAttribute("spellcheck");
@@ -230,6 +237,10 @@ function focusEntryField(root: HTMLElement): void {
   }
   target.focus({ preventScroll: true });
   placeCaret(target, wanted ? (entry?.caret ?? null) : null);
+  if (!wanted) return;
+  // A double-click on a cell that cannot be typed still answers: where its value comes from, or how to stamp.
+  if (explainComputedCell(wanted)) return;
+  if (specOf(wanted)?.kind === "flag") sayAtField(wanted.closest<HTMLElement>(".rev-head") ?? wanted, forRecordWords(fieldText(wanted).trim() !== ""));
 }
 
 type CaretHost = {
@@ -435,8 +446,15 @@ function onDblclick(event: MouseEvent): void {
   if (!(event.target instanceof Element)) {
     return;
   }
-  if (event.target.closest("[data-title-block]")) {
-    const field = event.target.closest("[data-field]");
+  if (event.target.closest("[data-title-block], .tb-float-strip")) {
+    // The For Record stamp is no size at all while it is off: its cell, the Revision head, stands for it.
+    const field = event.target.closest("[data-field]") ?? event.target.closest(".rev-head")?.querySelector('[data-field="forRecord"]') ?? null;
+    if (field instanceof HTMLElement && field.closest(STRIP_SELECTOR)) {
+      // Already in the mode. A computed cell says where it comes from; the stamp's cell turns it on or off,
+      // unless the double-click's first click on the stamp itself just did (onClick).
+      if (!explainComputedCell(field) && specOf(field)?.kind === "flag" && performance.now() - flagPressedAt > 500) toggleForRecord();
+      return;
+    }
     entryField =
       field instanceof HTMLElement && field.dataset.field
         ? { name: field.dataset.field, caret: caretIndexAt(field, event.clientX, event.clientY) }
@@ -460,6 +478,9 @@ function onClick(event: MouseEvent): void {
   const el = editingField(event.target);
   if (el && specOf(el)?.kind === "flag") {
     event.stopPropagation();
+    // The second click of a double-click is not a second press: the two used to cancel out.
+    if (event.detail % 2 === 0) return;
+    flagPressedAt = performance.now();
     toggleForRecord();
   }
 }
@@ -499,8 +520,13 @@ function onFieldInput(event: Event): void {
   const input = commitInput(el.dataset.field ?? "");
   if (input && el.dataset.field === JOB_NUMBER) {
     // A number too long for its one line is refused: the old one goes back, and a tip says why.
-    const problem = jobNumberProblem(fieldText(el));
+    const next = fieldText(el);
+    // Once a letter is refused the line is full: a narrow letter after a wide one would still fit, and
+    // "JOB-NUMBER" came out "JOB-NU-". Nothing more goes in until he deletes some.
+    if (next.length < input.value.length) jobLineFull = false;
+    const problem = jobNumberProblem(next) ?? (jobLineFull && next.length > input.value.length ? JOB_LINE_FULL : null);
     if (problem) {
+      jobLineFull = true;
       el.textContent = input.value;
       placeCaret(el, null);
       markJobLine(el);

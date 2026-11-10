@@ -433,6 +433,19 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
     expect(long.big!.text).toBe(long.sheet!.text);
     expect(long.big!.text.length).toBeLessThan("Job Number: 24-117 and a purchase order and a bid number too".length);
     expect(long.nameTop).toBe(typed.nameTop);
+    // It stops at the first letter refused: no narrow letter after it slips in ("JOB-NUMBER" came out "JOB-NU-").
+    const typedAll = "Job Number: 24-117 and a purchase order and a bid number too";
+    expect(typedAll.startsWith(long.big!.text)).toBe(true);
+    await page.keyboard.type("il.i");
+    expect((await lines()).big!.text).toBe(long.big!.text);
+    // Delete some and letters go in again.
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("i");
+    expect((await lines()).big!.text).toBe(`${long.big!.text.slice(0, -2)}i`);
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type(long.big!.text.slice(-2));
+    expect((await lines()).big!.text).toBe(long.big!.text);
 
     // Tab reaches it after the address, where it sits.
     await page.keyboard.press("Shift+Tab");
