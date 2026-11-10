@@ -2745,6 +2745,25 @@ export function linkScheduleRow(deviceId: string | null): void {
 }
 
 /**
+ * A table opened from its list: the grid takes the keys on its first cell, so an arrow or a typed word
+ * works at once, as in the sheet Excel opens to. The keys were left on nothing (the list's button went
+ * with the repaint) and the arrows did nothing until he clicked a cell. No Device is picked for it.
+ * False while the grid is not up yet.
+ */
+export function focusScheduleGrid(): boolean {
+  const state = live;
+  if (!state || !state.host.isConnected) return false;
+  if (window.matchMedia?.("(pointer: coarse)").matches) return true;
+  jspreadsheet.current = state.sheet;
+  if (!selectionOf(state) && state.ids.length > 0) {
+    const x = keyColumnIndex(state.view);
+    place(state, { x1: x, y1: 0, x2: x, y2: 0 }, null);
+  }
+  state.sink.focus({ preventScroll: true });
+  return true;
+}
+
+/**
  * A double-click on a row of a printed table opens the grid with that row
  * picked: its first cell is the active cell and the grid has the keys, so an
  * arrow, Enter or a typed word works at once, as in the sheet Excel opens to

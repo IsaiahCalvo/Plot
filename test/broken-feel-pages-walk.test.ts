@@ -412,6 +412,26 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("a table opened from the Schedules list takes the keys, so the arrows move in it at once", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    const card = page.locator('.left-panel:visible [data-open-schedule="door"]');
+    await card.waitFor();
+    await card.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    // The keys were left on nothing: the arrows did nothing until he clicked a cell.
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    const at = (): Promise<string | null> => page.evaluate(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.getAttribute("data-y") ?? null);
+    expect(await at()).toBe("0");
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.getAttribute("data-y") === "1");
+    // Opening the table picks no Device.
+    expect(await undoLabel(page)).not.toMatch(/Nudge|Delete/);
+    await page.context().close();
+  }, 120_000);
+
   it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
