@@ -128,6 +128,13 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
   };
   const stubs = new Map<string, { closetId: string; twin: number; backbones: Backbone[] }>();
   const pairs = new Map<string, number>();
+  /** Backbones between two columns on two floors that draw their whole run (no break mark). */
+  const linked = new Set<string>();
+  /** Where such a run crosses: under the upper closet's words, over its floor line; null with no room there. */
+  const crossFoot = (pa: PlacedBox, pb: PlacedBox, a: { readonly buildingFloor: number }, b: { readonly buildingFloor: number }): number | null => {
+    const [up, upFloor, low] = a.buildingFloor > b.buildingFloor ? [pa, a.buildingFloor, pb] : [pb, b.buildingFloor, pa];
+    return footed(up, { ...up, col: low.col }, placed.bands.get(upFloor), 0, placed.rows);
+  };
   const joined: [PlacedBox, PlacedBox, Backbone, number, { readonly bottom: number } | undefined, readonly string[], number][] = [];
   // Lines past the first that each closet's backbone words take; the run along the band's foot drops under them.
   const extraLines = new Map<string, number>();
@@ -174,6 +181,19 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor), 0, placed.rows) : null;
     if (pa && pb && foot !== null) {
       joined.push([pa, pb, backbone, foot, placed.bands.get(a.buildingFloor), [a.id, b.id], twin]);
+    } else if (pa && pb && pa.col !== pb.col && twin === 0 && a.buildingFloor !== b.buildingFloor && !pa.moved && !pb.moved && crossFoot(pa, pb, a, b) !== null) {
+      // Two columns and two floors: down the upper closet's lane to the clear room over its floor line, across,
+      // and along the lower closet's lane to its stub. A break mark and "to MDF" in words left the run ending
+      // in the air beside a trunk that goes the same way (Watchung's IDF 10, look pass ten).
+      const foot = crossFoot(pa, pb, a, b)!;
+      const trace: RiserTrace = { kind: "backbone", id: backbone.id };
+      const [xa, xb] = [laneOf(pa.col).x, laneOf(pb.col).x];
+      const [ya, yb] = [pa.y + pa.h - 8, pb.y + pb.h - 8];
+      out.push(line(u.x(xa), u.x(Math.min(ya, foot)), u.x(xa), u.x(Math.max(ya, foot)), u.pt(U.lineW), trace));
+      out.push(line(u.x(Math.min(xa, xb)), u.x(foot), u.x(Math.max(xa, xb)), u.x(foot), u.pt(U.lineW), trace));
+      out.push(line(u.x(xb), u.x(Math.min(yb, foot)), u.x(xb), u.x(Math.max(yb, foot)), u.pt(U.lineW), trace));
+      across.add(backbone.id);
+      linked.add(backbone.id);
     } else if (pa && pb && pa.col !== pb.col) {
       far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
       far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
@@ -205,10 +225,14 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     if (!alone) lane.ys.push(y);
     const trace: RiserTrace = { kind: "backbone", id: stub.backbones[0]!.id };
     if (twin > 0) twinStubs.push({ col: box.col, twin, y, x0: box.x + box.w, x1: lane.x, trace });
-    else out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
+    else {
+      // One stub line per backbone that shares it, one on the other, so each turns into its own lane on a bend:
+      // drawn once, the second backbone's lane ended square beside the first's bend (Davion's stray tick, look pass ten).
+      for (const backbone of stub.backbones) out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
+    }
     // A run only to another column stops at a break mark; the words under the box say where it goes.
     // (A run to a closet in another row of this Sheet runs on: the page draws it, riser-draw.ts.)
-    const runsOn = stub.backbones.some((backbone) => input.rowJoined?.has(backbone.id));
+    const runsOn = stub.backbones.some((backbone) => input.rowJoined?.has(backbone.id) || linked.has(backbone.id));
     if (alone && !runsOn) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
     const to = far.get(closetId);

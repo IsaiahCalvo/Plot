@@ -127,6 +127,7 @@ import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
 import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
+import { noteFromToastHtml, renderToastHtml } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
@@ -173,6 +174,8 @@ import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { installChoiceKeys } from "./shell/choice-keys.ts";
+import { isAnnotateTool } from "./sheet/annotate-state.ts";
+import { isDiagramPage } from "./document/diagram-page.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
@@ -609,12 +612,20 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
       if (fieldSession) closeFieldSession();
       state.document = previewAction({ document: base, action });
     } else {
+      // The frames were previews of the job at the press. The release is written from that job, as the
+      // open one, so it is a quick edit: its pages come with the save. Worked in full it was 115 ms
+      // of a pick box's release on a job of 143 Devices (2026-11-10).
+      state.document = base;
       state.document = applyTracked({ document: base, action, policy });
     }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change the pick", "error");
   }
   if (policy === "skip" && paintTransformFrame(base, sheetId)) return;
+  if (policy !== "skip" && paintPlanFirst(base, sheetId)) {
+    saveSoon("Saved");
+    return;
+  }
   // A frame's paint reads the too-long runs from the job as it stood at the press, not the whole
   // Cable Schedule again (a third of each frame on a real job); the release reads them fresh.
   const heldSheet = policy === "skip" ? findSheet(base, sheetId) : undefined;
@@ -668,13 +679,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   const keep = selectionItems(before.selection).filter((item) =>
-    item.kind === "shape" ? sheet.shapes.some((shape) => shape.id === item.id) : item.kind === "device" ? onSheet(after, item.id) : false,
+    item.kind === "shape"
+      ? sheet.shapes.some((shape) => shape.id === item.id)
+      : item.kind === "device"
+        ? onSheet(after, item.id)
+        : item.kind === "pathway"
+          ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
+          : false,
   );
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
   const revived: PickItem[] = keep.length > 0 ? [] : [
     ...sheet.shapes.filter((shape) => !was?.shapes.some((old) => old.id === shape.id)).map((shape) => ({ kind: "shape" as const, id: shape.id })),
     ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
+    // A Pathway comes back picked too, as a Line does (annotation tools audit).
+    ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
   ];
   const items = keep.length > 0 ? keep : revived;
   if (items.length === 0) {
@@ -760,6 +779,9 @@ function settleLightDrag(): void {
       setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
     }
   }
+  // The release shows on the plan now and the whole app in the next task. A Device corner's release
+  // was 249 ms on a job of 143 Devices, pages and whole paint together (2026-11-10).
+  if (moved && state.selectedSheetId && paintPlanFirst(live.base, state.selectedSheetId)) return;
   render();
 }
 
@@ -783,8 +805,15 @@ function commitPathwayDrag(): void {
   try {
     const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
     if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
-      state.document = applyTracked({ document: state.document, action: live.action, label: "Move pathway point" });
+      const before = state.document;
+      const was = sheet.pathways?.find((item) => item.id === live.action.pathwayId)?.points ?? [];
+      const now = live.action.patch.points ?? was;
+      // Every point moved by the same step: the drag was by the body, not by a grip.
+      const whole = was.length > 1 && was.length === now.length && was.every((p, i) => Math.abs(now[i]!.xIn - p.xIn - (now[0]!.xIn - was[0]!.xIn)) < 1e-6 && Math.abs(now[i]!.yIn - p.yIn - (now[0]!.yIn - was[0]!.yIn)) < 1e-6);
+      state.document = applyTracked({ document: before, action: live.action, label: whole ? "Move pathway" : "Move pathway point" });
       saveSoon("Saved pathway");
+      // A quick edit, as a Shape's release is: the plan now, the whole app in the next task.
+      if (paintPlanFirst(before, live.action.sheetId)) return;
     }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
@@ -811,7 +840,7 @@ let pagesOwed = false;
 let pagesLate = false;
 
 /** Device edits on a plan Sheet that paint first and lay the schedules out a moment later. */
-const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb"]);
+const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb", "moveShapes", "resizeShape", "rotateShape", "setShapeEnd", "editShapeVertex", "resizeDevice", "setDeviceView", "setDeviceRange", "editPathway"]);
 
 /** The jobs a quick edit left with pages unworked: an undo step that holds one lays it out before it shows. */
 /** Actions that only change what is picked. */
@@ -2172,6 +2201,57 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   return true;
 }
 
+/** The toast as the status stands. A toast with a step to take always shows, whatever its words. */
+function toastHtmlNow(): string {
+  return state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
+    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
+    : "";
+}
+
+/** The Renumber or Leave a gap prompt for the Devices a Delete names; blank when none. */
+function deleteDialogHtmlNow(): string {
+  const deleteTargets = state.document
+    ? state.document.devices.filter((device) => state.deletePromptIds.includes(device.id) || device.id === state.deletePromptId)
+    : [];
+  return deleteTargets.length > 0 && state.document
+    ? renderDeleteDialogHtml({
+        name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
+        mode: state.document.deviceDeleteMode,
+        landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
+      })
+    : "";
+}
+
+/** Cancel, Esc or a click off the Delete prompt: it shuts, and nothing else on screen changes. */
+function closeDeletePrompt(): void {
+  state.deletePromptId = null;
+  state.deletePromptIds = [];
+  if (!paintSlotOnly("dialog-delete", "")) render();
+}
+
+/**
+ * Paints one slot and nothing else, for a change only that slot shows: a toast's words, the Delete
+ * prompt. The whole paint builds the app's HTML to find out what changed: 19 ms for a "Copied"
+ * toast and 29 ms to open the prompt on a plan of 79 Devices (paint audit, 2026-11-10). False
+ * when it cannot (no paint to patch, a whole paint owed, a mode the patch does not cover).
+ */
+function paintSlotOnly(name: string, html: string): boolean {
+  const app = document.querySelector<HTMLElement>("#app");
+  if (!app || !lastPaint || !state.document || nudgePaintOwed || (pagesLate && selectedSheet()?.kind !== "plan")) return false;
+  if (lastPaint.key !== bindKey() || lastPaint.sheetId !== state.selectedSheetId || lastPaint.focus !== state.focus) return false;
+  if (!lastPaint.slots.has(name)) return false;
+  const slots = new Map(lastPaint.slots);
+  slots.set(name, html);
+  const restoreDialogFocus = name.startsWith("dialog-") ? keepDialogFocus() : () => {};
+  if (!patchSlots(app, slots, [name])) return false;
+  lastPaint = { ...lastPaint, slots };
+  applyChromeState();
+  restoreDialogFocus();
+  // The prompt took the focus with it: the desk takes the keys back, as a patch does.
+  if (document.activeElement === document.body || document.activeElement === null) focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
+  return true;
+}
+
 function fillSlots(paint: SplitPaint): string {
   return fillCam(paint.skeleton.replace(/<!--\[([\w-]+)--><!--\1\]-->/g, (all, name: string) => {
     const html = paint.slots.get(name);
@@ -2190,9 +2270,7 @@ function appHtml(): string {
       })
     : "";
   // A toast with a step to take always shows, whatever its words (bughunt 13: Move to Sheet's Renumber now).
-  const toast = state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
-    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
-    : "";
+  const toast = toastHtmlNow();
   const fileHtml = state.document
     ? renderFileMenuHtml({
         open: state.chrome.file,
@@ -2247,17 +2325,7 @@ function appHtml(): string {
           sort: landingView.sort,
         })
       : "";
-  const deleteTargets = state.document
-    ? state.document.devices.filter((device) => state.deletePromptIds.includes(device.id) || device.id === state.deletePromptId)
-    : [];
-  const deleteDialog =
-    deleteTargets.length > 0 && state.document
-      ? renderDeleteDialogHtml({
-          name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
-          mode: state.document.deviceDeleteMode,
-          landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
-        })
-      : "";
+  const deleteDialog = deleteDialogHtmlNow();
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
   const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
   const scheduleDock =
@@ -2479,15 +2547,11 @@ function bindDeleteDialog(root: ParentNode): void {
     });
   });
   root.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
-    state.deletePromptId = null;
-    state.deletePromptIds = [];
-    render();
+    closeDeletePrompt();
   });
   root.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
     if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
-      state.deletePromptId = null;
-      state.deletePromptIds = [];
-      render();
+      closeDeletePrompt();
     }
   });
 }
@@ -2751,7 +2815,14 @@ function bind(): void {
       onEditEnd: () => {
         gestureLive = false;
         // A drag that ended with no last write still owes the schedule pages their layout.
-        if (pagesOwed && state.document) {
+        if (pagesOwed && state.document && !state.printPrompt && selectedSheet()?.kind === "plan") {
+          // On a plan the pages a drag's frames owe come with the save, as a quick edit's do. The
+          // release's own write follows this call: laid out here, the pages were 97 ms of a Shape's
+          // release on a job of 143 Devices (2026-11-10).
+          pagesOwed = false;
+          if (!pagesLate) lateFrom = gestureStart;
+          pagesLate = true;
+        } else if (pagesOwed && state.document) {
           pagesOwed = false;
           state.document = settleDragPages(state.document, (pagesLate && lateFrom) || undefined);
           pagesLate = false;
@@ -5402,7 +5473,7 @@ function promptDeleteSelection(): void {
     }
     state.deletePromptId = deviceIds[0] ?? null;
     state.deletePromptIds = deviceIds;
-    render();
+    if (!paintSlotOnly("dialog-delete", deleteDialogHtmlNow())) render();
     return;
   }
   if (items.length > 0) {
@@ -5770,6 +5841,14 @@ function takeDeskTool(tool: DeskTool): void {
   state.chrome = { ...state.chrome, draw: false };
   if (!isDrawTool(tool)) {
     resetDrawSession();
+  }
+  // A tool that draws in the Viewport works in the Viewport. Armed from the
+  // Sheet it still drew there and left the new thing picked, but in Sheet
+  // focus a click on the plan picks only the frame, so once he clicked away
+  // the thing he had just drawn could not be clicked again.
+  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool);
+  if (drawsInViewport && state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
+    state.focus = "viewport";
   }
   setStatus(commandPrompt(tool, 0) || (tool === "pan" ? "Pan · drag to move the view · Esc for Select" : "Select"));
 }
@@ -6139,17 +6218,17 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
   }
   const sheetId = state.selectedSheetId;
   try {
-    state.document = applyTracked({ document: state.document, action, policy });
+    const before = state.document;
+    state.document = applyTracked({ document: before, action, policy });
     const sheet = sheetId ? findSheet(state.document, sheetId) : null;
     if (policy === "skip" && sheet) {
       repaintShapeLayers(sheet, state.document.selection);
-    } else {
+    } else if (!(policy !== "skip" && sheetId && paintPlanFirst(before, sheetId))) {
+      // A handle's release shows on the plan now and the whole app in the next task; its pages come
+      // with the save. Worked in full it was 206 to 269 ms on a job of 143 Devices (2026-11-10).
       render();
     }
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Shape");
-    }, 280);
+    saveSoon("Saved Shape");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change that Shape", "error");
     render();
@@ -6626,9 +6705,7 @@ function bindGlobalKeys(): void {
     }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
       event.preventDefault();
-      state.deletePromptId = null;
-      state.deletePromptIds = [];
-      render();
+      closeDeletePrompt();
       return;
     }
     if (event.key === "Escape" && state.duplicatePrompt) {
@@ -7622,7 +7699,7 @@ function provideSlots(): void {
     },
     say: (text, tone) => {
       setStatus(text, tone === "error" ? "error" : "ok");
-      render();
+      if (!paintSlotOnly("toast", renderToastHtml(noteFromToastHtml(toastHtmlNow())))) render();
     },
   });
   bindEditKeys();

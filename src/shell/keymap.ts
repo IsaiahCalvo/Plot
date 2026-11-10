@@ -137,9 +137,12 @@ export const MOD_TEXT = APPLE ? "⌘" : "Ctrl";
 export function platformKeys(text: string, apple: boolean = APPLE): string {
   if (!apple) return text;
   return text
+    // A word that is no key ("wheel", "click", "drag") keeps its space: "⌘ wheel", as the Shortcuts list writes it.
+    .replace(/\bCtrl ?\+ ?(?=[a-z]{2})/g, "⌘ ")
     .replace(/\bCtrl ?\+ ?(?=\S)/g, "⌘")
     .replace(/\bCtrl (?=[A-Z0-9]\b)/g, "⌘")
     .replace(/\bCtrl\b/g, "⌘")
+    .replace(/\bAlt ?\+ ?(?=[a-z]{2})/g, "⌥ ")
     .replace(/\bAlt ?\+ ?(?=\S)/g, "⌥")
     .replace(/\bAlt\b/g, "⌥");
 }
