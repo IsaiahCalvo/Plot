@@ -123,3 +123,18 @@ describe("device reads", () => {
     expect(sameReads(reads, job([], typicals))).toBe(false);
   });
 });
+
+describe("schedules kept across a riser label move", () => {
+  // An arrow nudge of a riser label worked every schedule out again: 400 ms of each press on Watchung (Nov 10).
+  it("hands back the same tables after a label is nudged, moved with others, or retyped", () => {
+    // A saved job holds its (empty) hand values ahead of other parts; the first one set moves them to the end.
+    let doc: PlotDocument = { overrides: {}, ...sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")) };
+    const before = SET_SCHEDULE_KINDS.map((kind) => setScheduleOf(doc, kind));
+    doc = applyAction({ document: doc, action: { type: "moveRiserLabel", key: "any-group", dxIn: 0.2, dyIn: 0.1 } });
+    expect(Object.keys(doc).at(-1) === "overrides" || Object.keys(doc).indexOf("overrides") > 0).toBe(true);
+    doc = applyAction({ document: doc, action: { type: "moveRiserLabels", moves: [{ key: "any-group", dxIn: 0.3, dyIn: 0.1 }, { key: "other-group", dxIn: 0.1, dyIn: 0 }] } });
+    expect(Object.keys(doc.overrides ?? {}).some((name) => name.startsWith("riser/"))).toBe(true);
+    SET_SCHEDULE_KINDS.forEach((kind, index) => expect(setScheduleOf(doc, kind), kind).toBe(before[index]));
+    expect(printed(doc)).toBe(printed(afresh(doc)));
+  });
+});

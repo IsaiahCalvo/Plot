@@ -80,14 +80,40 @@ type Kept = { rest: readonly unknown[]; reads: DeviceReads; table: SetTable };
  */
 const byReads = new Map<SetScheduleKind, Kept>();
 
+/**
+ * The hand values a schedule could read: all but where he put a riser's labels and closets and what he typed
+ * over a label, which only the riser page draws from. Two lists that differ in those alone are one list here,
+ * so an arrow nudge of a riser label works no schedule out again (Watchung: 400 ms of every 500 ms nudge).
+ */
+let lastPlain: Record<string, unknown> | null = null;
+function offRiser(overrides: unknown): unknown {
+  if (!overrides || typeof overrides !== "object") return overrides;
+  const plain = Object.fromEntries(Object.entries(overrides).filter(([name]) => !name.startsWith("riser/")));
+  const was = lastPlain;
+  const names = Object.keys(plain);
+  if (was && Object.keys(was).length === names.length && names.every((name) => was[name] === plain[name])) return was;
+  lastPlain = plain;
+  return plain;
+}
+
 /** The job key with its Devices and Typicals left out. */
 function restKey(host: SetScheduleHost): unknown[] {
   const key = jobKey(host);
+  const hand = key.indexOf("overrides");
+  if (hand >= 0 && hand % 2 === 0) {
+    const plain = offRiser(key[hand + 1]);
+    // None left is the job before he moved anything: the first nudge keeps the schedules too.
+    if (!plain || (typeof plain === "object" && Object.keys(plain).length === 0)) key.splice(hand, 2);
+    else key[hand + 1] = plain;
+  }
   for (const [name, list] of [["devices", host.devices], ["typicals", host.typicals]] as const) {
     const at = key.indexOf(name);
     if (at >= 0 && key[at + 1] === list) key.splice(at, 2);
   }
-  return key;
+  // By name: the first hand value moves the job's `overrides` to its end, which is the same job in another order.
+  const parts: [string, unknown][] = [];
+  for (let at = 0; at < key.length; at += 2) if (key[at + 1] !== undefined) parts.push([String(key[at]), key[at + 1]]);
+  return parts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).flat();
 }
 
 /**
