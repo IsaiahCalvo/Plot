@@ -127,22 +127,23 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
-  // One Esc, one step back, the same for every tool: the first Esc throws the
-  // points away and keeps the tool, the next puts the tool down. Polyline, Wall,
-  // Arc, Spline, Callout and Pathway used to do both in one press.
+  // Esc with less placed than the thing needs throws the draft away and keeps
+  // the tool; the next Esc puts the tool down. The same for every tool.
   for (const tool of ["line", "polyline", "polygon", "wall", "arc", "spline", "callout", "pathway", "dimension"]) {
-    it(`Esc mid-draw drops the ${tool} draft and keeps the tool; the next Esc puts it down`, async () => {
+    it(`Esc on an unfinished ${tool} drops the draft and keeps the tool; the next Esc puts it down`, async () => {
       const page = await open();
       const tab = page.locator("[data-desk]");
       await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)!.click(), tool);
       await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
       const a = await at(page, 0.3, 0.12);
       const b = await at(page, 0.4, 0.16);
+      // One point is a draft for the tools Esc would keep at two; the rest take two.
+      const two = tool === "polygon" || tool === "arc" || tool === "callout" || tool === "dimension";
       const points = async (): Promise<void> => {
         await page.mouse.click(a.x, a.y);
         await page.waitForTimeout(350);
         await page.mouse.move(b.x - 20, b.y);
-        if (tool !== "line") await page.mouse.click(b.x, b.y);
+        if (two) await page.mouse.click(b.x, b.y);
         await page.mouse.move(b.x + 10, b.y + 10);
       };
       await points();
@@ -151,8 +152,7 @@ describe("annotation tools, in the browser", () => {
 
       await page.keyboard.press("Escape");
       expect(await tab.getAttribute("data-tool")).toBe(tool);
-      const cleared = (await seen(page)).preview;
-      expect(cleared).toBeLessThan(drawn);
+      expect((await seen(page)).preview).toBeLessThan(drawn);
 
       // The tool still draws: the same presses give the same preview again.
       await points();
@@ -164,6 +164,40 @@ describe("annotation tools, in the browser", () => {
       expect(await seen(page)).toMatchObject({ tool: "select", preview: 0, undo: "Nothing to undo" });
       await page.context().close();
     }, 90_000);
+  }
+
+  // AutoCAD: Esc ends LINE or PLINE and what is placed stays. A run with
+  // enough points to stand is kept as Enter keeps it, the command ends, and
+  // one Undo takes it away. With "keep drawing" on, Esc still ends the command.
+  for (const [tool, count, label] of [
+    ["polyline", 3, "Undo Draw Polyline"],
+    ["wall", 3, "Undo Draw Walls"],
+    ["pathway", 3, "Undo Draw pathway"],
+    ["spline", 3, "Undo Draw Spline"],
+    ["polygon", 3, "Undo Draw Polygon"],
+  ] as const) {
+    for (const repeat of ["once", "loop"] as const) {
+      it(`Esc keeps a ${tool} that already stands and ends the command (${repeat})`, async () => {
+        const page = await open();
+        await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)!.click(), tool);
+        await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+        if (repeat === "loop") {
+          await page.evaluate(() => document.querySelector<HTMLElement>('[data-draw-repeat="loop"]')!.click());
+        }
+        for (let i = 0; i < count; i += 1) {
+          const p = await at(page, 0.25 + i * 0.07, 0.08 + (i % 2) * 0.05);
+          await page.mouse.click(p.x, p.y);
+          await page.waitForTimeout(350);
+        }
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
+        expect(await seen(page)).toMatchObject({ tool: "select", preview: 0, undo: label });
+        await page.keyboard.press("Control+z");
+        await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+        expect((await seen(page)).preview).toBe(0);
+        await page.context().close();
+      }, 90_000);
+    }
   }
 
   // A double-click on a Dimension puts focus on its Text size list. A list
