@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, type PlotDocument } from "../src/document/model.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
-import { wallFieldSet } from "../src/document/wall-fields/columns.ts";
-import { currentRows, SAME_PART_ROW } from "../src/document/wall-fields/draw-tables.ts";
+import { fitName, wallFieldSet } from "../src/document/wall-fields/columns.ts";
+import { currentRows, SAME_PART_ROW, table } from "../src/document/wall-fields/draw-tables.ts";
 import { EXISTING_WALL_COLUMNS, wallPageGroups } from "../src/document/wall-fields/sheets.ts";
 import { act, schoolJob } from "./wall-fields-job.ts";
 
@@ -66,5 +66,22 @@ describe("the Current table", () => {
 describe("look pass 5: walls", () => {
   it("an existing wall joins a Sheet of light one-column closets (Englewood G03)", () => {
     expect(ids(wallPageGroups([entry("a:existing"), entry("b:enclosure", 2), entry("c:existing")]))).toEqual(["a:existing + b:enclosure + c:existing"]);
+  });
+});
+
+describe("look pass 8: the tables under an existing wall", () => {
+  it("prints no empty place between commas for a part with no number yet (Hazlet G01, Calvary G02)", () => {
+    const size = { w: 20, h: 24, d: 6 };
+    expect(fitName({ tag: "ACP-1-02", partNumber: "", size } as never)).toBe(`ACP-1-02, 24"x20"x6" (HxWxD)`);
+    expect(fitName({ tag: "ACP-1-02", partNumber: "AC42", size, byOthers: true } as never)).toBe(`ACP-1-02, AC42, 24"x20"x6" (HxWxD) (by others)`);
+  });
+
+  it("widens the second column for long words, so they stay in their cell (Manchester G02)", () => {
+    const rules = (rows: [string, string][]) => [...new Set(table("Current", ["Equipment", "Max. Amps"], rows, null, 0, 0, 4).prims.flatMap((p) => (p.t === "line" && p.x1 === p.x2 ? [p.x1] : [])))].sort((a, b) => a - b);
+    const short = rules([["ACP-1-01", "3.50 A"]]);
+    const long = rules([["ACP-1-01", "120 VAC (not published)"]]);
+    expect(long[1]!).toBeLessThan(short[1]!);
+    const words = table("Current", ["Equipment", "Max. Amps"], [["ACP-1-01", "120 VAC (not published)"]], null, 0, 0, 4).prims.find((p) => p.t === "text" && p.s.startsWith("120 VAC"))!;
+    expect(words.t === "text" && words.anchor).toBe("end");
   });
 });

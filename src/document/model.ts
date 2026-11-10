@@ -4023,9 +4023,9 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
   };
 }
 
-/** What a Sheet's `alsoSchedules` may name: a set schedule, or the Patching Schedule that rides it (`patchingRide`). */
+/** What a Sheet's `alsoSchedules` may name: a set schedule, the Patching Schedule that rides it (`patchingRide`), or the unsurveyed walls (`wallRide`). */
 function isRiderMark(value: unknown): value is string {
-  return isSetScheduleKind(value) || value === "patching";
+  return isSetScheduleKind(value) || value === "patching" || value === "walls";
 }
 
 function parseMarker(value: unknown): Marker {
