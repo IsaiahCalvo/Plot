@@ -21,6 +21,7 @@ describe("job check reads an issued set", () => {
     expect(found.plans.every((plan) => plan.missing.includes("bar scale"))).toBe(true);
     expect(found.camerasWithoutCone).toEqual([]);
     expect(found.cables).toEqual({ rows: 0, noLength: [], noEnd: [] });
+    expect(found.notInLegend).toEqual([]);
     expect(found.tags).toEqual({ devices: 0, notOnPlan: [], onNoOtherPage: [] });
   });
 
