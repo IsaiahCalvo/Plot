@@ -116,13 +116,16 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       // And where each Device sat, so the next issue can cloud one moved, changed or deleted. Only the latest issue is
       // compared against, so older ones give theirs up.
       const deviceMarks = deviceMarksOf(document.devices);
+      // The mark reads the job as this step leaves it: a job's first issue makes its front matter, and without it
+      // the job read "Issue the changes" the moment it went out (hard walk 2026-11-10).
+      const nextFront = { ...front, basisLine: made.issue.basis };
       const issues = made.issues.map((issue) => {
-        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks, setMark: setMark({ ...document, sections: made.sections }) };
+        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks, setMark: setMark({ ...document, front: nextFront, sections: made.sections }) };
         if (!issue.deviceMarks && !issue.setMark) return issue;
         const { deviceMarks: _old, setMark: _mark, ...rest } = issue;
         return rest;
       });
-      return { issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };
+      return { issues, front: nextFront, sections: made.sections };
     }
     default:
       try {

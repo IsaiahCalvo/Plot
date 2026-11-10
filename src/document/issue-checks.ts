@@ -1,3 +1,4 @@
+import { floorLabel, floorText, isBuildingFloor } from "./floor-label.ts";
 import { isExistingCable } from "./cable-types.ts";
 import { tagChangeText, tagsChangedSinceIssue, type TagChange } from "./cable-tag-changes.ts";
 import { missingAttachments } from "./print-attachments.ts";
@@ -61,6 +62,8 @@ export type SetWarning =
    */
   | { readonly kind: "noRooms"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
+  /** Devices moved to another floor's plan that still carry the old floor's tags: the move's toast offers Renumber for a few seconds only (hard walk 2026-11-10). */
+  | { readonly kind: "otherFloorTag"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly floor: number; readonly from: number; readonly deviceId: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** An AC12 hung at its door with no data cable: nothing carries it home to a switch (S21-3). */
@@ -181,6 +184,15 @@ export function setWarnings(host: Host): SetWarning[] {
   for (const sheet of sheets) {
     for (const stack of stacksOn(printed, sheet.id)) {
       out.push({ kind: "sameSpot", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: stack.map((device) => device.name) });
+    }
+  }
+  for (const sheet of sheets) {
+    if (sheet.kind !== "plan" || !isBuildingFloor(sheet.buildingFloor)) continue;
+    const moved = printed.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isBuildingFloor(device.buildingFloor) && device.buildingFloor !== sheet.buildingFloor);
+    const from = [...new Set(moved.map((device) => device.buildingFloor))];
+    for (const floor of from) {
+      const these = moved.filter((device) => device.buildingFloor === floor);
+      out.push({ kind: "otherFloorTag", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: these.map((device) => device.name), floor: sheet.buildingFloor, from: floor, deviceId: these[0]!.id });
     }
   }
   const bubbles = bubblesOn(host as BubbleHost);
@@ -668,6 +680,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.to
         ? `A home run on ${warning.number} goes to "${warning.to}", and no closet has that name, so its cables measure only to where it ends. Type a closet's name in its To field.`
         : `A home run on ${warning.number} names no closet, so its cables measure only to where it ends. Type a closet's name in its To field.`;
+    case "otherFloorTag":
+      return `${listed(warning.tags)} on ${warning.number} (${floorText(warning.floor).toLowerCase()}) ${warning.tags.length === 1 ? "carries a" : "carry"} floor ${floorLabel(warning.from)} ${warning.tags.length === 1 ? "tag" : "tags"} and ${warning.tags.length === 1 ? "runs" : "run"} to that floor's closet. Pick ${warning.tags.length === 1 ? "it" : "them"} and press Renumber, or leave ${warning.tags.length === 1 ? "it" : "them"} if you meant it.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

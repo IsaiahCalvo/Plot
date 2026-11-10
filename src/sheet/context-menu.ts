@@ -272,7 +272,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     ] },
     ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
     // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
-    ...(pick.some((p) => p.kind === "device") ? [{ kind: "sub" as const, id: "move-sheet", label: "Move to Sheet", rows: moveToSheetRows(pick) }] : []),
+    // With no other plan Sheet it is greyed, not a submenu of one dead row.
+    ...(pick.some((p) => p.kind === "device") ? [moveToSheetRows(pick).length > 0 ? { kind: "sub" as const, id: "move-sheet", label: "Move to Sheet", rows: moveToSheetRows(pick) } : { kind: "item" as const, id: "move-sheet", label: "Move to Sheet", off: true, run: () => {} }] : []),
     rule,
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),

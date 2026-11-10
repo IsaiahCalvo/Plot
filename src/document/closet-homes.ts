@@ -272,3 +272,19 @@ export function systemHead(host: Pick<HomeHost, "stencil">, device: Device): Sys
   const prefix = (series?.pieces.find((piece) => piece.kind === "text")?.value ?? "").toUpperCase();
   return HEAD_PREFIXES[prefix] ?? null;
 }
+
+/**
+ * What a moved closet tag did to the home runs, in words for the toast: "30 Devices now run to IDF 9".
+ * Empty when no Device changed closet. A Device runs to the closet nearest it on its plan, so moving a tag
+ * can take every Device on the floor with it, and only the Closets panel's counts said so (hard walk 2026-11-10).
+ */
+export function rehomedWords(before: HomeHost, after: HomeHost): string {
+  const was = new Map(before.devices.map((device) => [device.id, deviceHome(before, device as Device)?.closet.id ?? null] as const));
+  const to = new Map<string, number>();
+  for (const device of after.devices) {
+    const home = deviceHome(after, device);
+    if (!home || !was.has(device.id) || was.get(device.id) === home.closet.id) continue;
+    to.set(home.closet.name, (to.get(home.closet.name) ?? 0) + 1);
+  }
+  return [...to].map(([name, count]) => `${count} ${count === 1 ? "Device now runs" : "Devices now run"} to ${name}`).join(", ");
+}

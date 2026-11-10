@@ -6,7 +6,7 @@
 
 /** Left out: the issues themselves and what an issue writes, and working state that prints nothing. */
 /** Also `tagKept`: the desk's own memory of where it last set a bubble, written outside undo (a rename and its undo left 37 of them behind on Sample School). */
-const SKIP = new Set(["issues", "revisions", "revisionsFrom", "basisLine", "selection", "lastOpenSheetId", "scheduleView", "project", "views", "tagCounters", "updatedAt", "tagKept"]);
+const SKIP = new Set(["issues", "revisions", "revisionsFrom", "basisLine", "selection", "lastOpenSheetId", "scheduleView", "project", "views", "tagCounters", "updatedAt", "tagKept", "lockedSources"]);
 
 /** A plan's own bytes: the picture does not change under a job, and hashing megabytes per edit is slow. */
 const LONG = 4000;
@@ -40,6 +40,15 @@ function canon(value: unknown, out: string[]): void {
     // opening one fills in empty lists (the riser's hiddenSystems): nothing is the same thing however it is spelled.
     if (SKIP.has(key) || empty(item)) continue;
     out.push(JSON.stringify(key), ":");
+    // "Lock the pages that go out" runs after the issue is recorded and writes each page's lock here: the set
+    // that went out is the same set, so only which page Plot draws counts (hard walk 2026-11-10: a job read
+    // "Issue the changes" the moment it was issued).
+    if (key === "generated" && item !== null && typeof item === "object" && !Array.isArray(item)) {
+      const { state: _state, lock: _lock, ...mark } = item as Record<string, unknown>;
+      canon(mark, out);
+      out.push(",");
+      continue;
+    }
     canon(item, out);
     out.push(",");
   }

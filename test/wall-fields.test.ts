@@ -143,8 +143,9 @@ describe("Section G lays itself out and follows the plan", () => {
     expect((column.column.drawing.prims as readonly { tag?: string }[]).some((prim) => prim.tag === "existingBox")).toBe(false);
     // The reminder is the Issue box's, with the Sheet it is about.
     const warning = setWarnings(doc).find((one) => one.kind === "wallNotSurveyed");
-    expect(warning).toMatchObject({ closet: "IDF 2-05", number: "G03" });
-    expect(setWarningText(warning!)).toBe(`IDF 2-05's wall is marked existing and has no layout: G03 prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`);
+    // The lone unsurveyed wall prints under the schedules on G01 (wallRide), so the reminder names that Sheet.
+    expect(warning).toMatchObject({ closet: "IDF 2-05", number: "G01" });
+    expect(setWarningText(warning!)).toBe(`IDF 2-05's wall is marked existing and has no layout: G01 prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`);
     const back = parsePlot(serializePlot(doc));
     expect(closetChoicesOf(back)).toEqual([{ key: "idf 2-05", wall: "existing" }]);
     expect(wallFieldSet(back).columns.map((c) => c.title)).toEqual(titles);

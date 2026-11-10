@@ -4,6 +4,7 @@ import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
 import { sameBuilding } from "./closets.ts";
+import { wallRide } from "./wall-fields/sheets.ts";
 import { pageOfFloor } from "./riser/riser-draw-links.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
 import type { RiserPage } from "./riser/riser-pages.ts";
@@ -128,7 +129,13 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
     const closet =
       host.closets?.find((item) => item.name.trim().toLowerCase() === name || item.id === wall[1]!.trim()) ??
       (inBuilding ? host.closets?.find((item) => item.name.trim().toLowerCase() === inBuilding.name && (item.building ?? "").trim().toLowerCase() === inBuilding.building) : undefined);
-    if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
+    if (closet) {
+      const own = bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
+      if (own) return own;
+      // An unsurveyed wall that prints on the Enclosure Schedule's Sheet (wall-fields/sheets.ts, `wallRide`).
+      const rides = "stencil" in host && host.devices !== undefined && wallRide(host as unknown as Parameters<typeof wallRide>[0])?.entries.some((entry) => entry.id.startsWith(`${closet.id}:`));
+      return rides ? bySetOrder(host, (sheet) => sheet.generated?.recipe === "enclosureSchedule") : undefined;
+    }
   }
   const exact = bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
   if (exact) return exact;

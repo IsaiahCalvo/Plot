@@ -229,7 +229,9 @@ export const SCHEDULE_COMMANDS: Command[] = [
         if (flag(args, "sheet") !== undefined) throw new ArgsError("Each schedule makes its own Sheets in its Section. Leave out --sheet.");
         const own = bool(args, "own-sheet");
         // The Board Schedule is no set schedule, but it shares the Enclosure Schedule's Sheet when both fit (panel-sheets.ts).
-        const kind = (own || bool(args, "share")) && /^board( schedule)?$/i.test(ref.trim()) ? "board" : printedKindOfName(ref);
+        // So are the unsurveyed walls, which print on that Sheet when it has room (wall-fields/sheets.ts, `wallRide`).
+        const sharing = own || bool(args, "share");
+        const kind = sharing && /^board( schedule)?$/i.test(ref.trim()) ? "board" : sharing && /^(existing )?walls?$/i.test(ref.trim()) ? "walls" : printedKindOfName(ref);
         if (own || bool(args, "share")) {
           if (own && bool(args, "share")) throw new ArgsError("Give --own-sheet or --share, not both.");
           if (off) throw new ArgsError("Give --off by itself: a schedule off the set prints on no Sheet.");

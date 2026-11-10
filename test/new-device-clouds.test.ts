@@ -78,6 +78,19 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(again.issues!.map((issue) => Boolean(issue.deviceMarks))).toEqual([false, true]);
   });
 
+  it("clouds the spot a Device left when it moved to another Sheet", () => {
+    let { document, sheetId } = issuedJob();
+    document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 2 } });
+    const other = allSheets(document).find((sheet) => sheet.id.startsWith("B") && sheet.id !== sheetId)!.id;
+    document = applyAction({ document, action: { type: "moveDevicesToSheet", sheetId: other, deviceIds: [document.devices[0]!.id] } });
+    const list = uncloudedNewDevices(document);
+    // The new Sheet is new as a whole; the old one marks where the Device was (2, 2).
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ sheetId, count: 1, kinds: { moved: 1 } });
+    expect(list[0]!.boxes[0]!.a.xIn).toBeLessThan(2);
+    expect(list[0]!.boxes[0]!.b.xIn).toBeGreaterThan(2);
+  });
+
   it("counts a Typical changed by hand as a change, and reads an older mark with no Typical as unchanged", () => {
     const job = issuedJob();
     const first = job.document.devices[0]!.id;
