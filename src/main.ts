@@ -2002,7 +2002,9 @@ function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   if (!applyChromeEdits(app, was.chrome, edits)) return false;
   // The desk is kept, so a finished draw's preview would stay painted over the
   // Shape it made and take the click meant for it. A rebuild cleared it.
-  if (desk.dataset.tool !== state.tool && isDrawTool((desk.dataset.tool ?? "select") as DeskTool)) {
+  // Whatever the tool being left drew there goes: a draw tool's preview, a
+  // Dimension's draft, a Measure run. The new tool starts on a clean overlay.
+  if (desk.dataset.tool !== state.tool) {
     desk.querySelector("[data-draw-overlay]")?.replaceChildren();
   }
   desk.dataset.tool = state.tool;
