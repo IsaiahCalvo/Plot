@@ -160,10 +160,13 @@ export function enclosureScheduleInSet(host: Omit<WallFieldHost, "sections"> & {
 /** The G Sheet's title when the short G schedules sit under the Enclosure Schedule (set-schedules/sheets.ts). */
 export const SHARED_G_TITLE = "Schedules";
 
+/** That Sheet's title when the unsurveyed walls print at its foot (`wallRide`): the Drawing List names them, as a last page names its riders (look pass 9). */
+export const SHARED_G_WALL_TITLE = "Schedules and Wall Layouts";
+
 type RiderHost = Parameters<typeof enclosureRiders>[0];
 
 /** A title Plot wrote on a G Sheet before pages carried their mark. */
-const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title === SHARED_G_TITLE || title.startsWith(WALL_FIELD_TITLE);
+const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title === SHARED_G_TITLE || title === SHARED_G_WALL_TITLE || title.startsWith(WALL_FIELD_TITLE);
 
 type WallHost = Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] };
 
@@ -278,7 +281,7 @@ export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonl
   if (!withSchedule) return walls;
   // With the Cable Schedule and the other short G schedules under it, the Sheet is named for them all.
   const shared = enclosureRiders(host as unknown as RiderHost).length > 0 || boardRideOf(host as unknown as PanelSheetHost) !== null || patchingHostKey(host as unknown as RiderHost) === ENCLOSURE_LEAD || wallRide(host) !== null;
-  return [{ recipe: "enclosureSchedule", key: "enclosure", title: shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
+  return [{ recipe: "enclosureSchedule", key: "enclosure", title: wallRide(host) !== null ? SHARED_G_WALL_TITLE : shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
 }
 
 export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly S[]; readonly project: { readonly name: string } }): readonly S[] {
