@@ -196,3 +196,37 @@ describe("closets side by side with no camera side give up the blank room left o
     expect(single.spans).toEqual([700]);
   });
 });
+
+describe("gear nearly level with the switch takes a straight run (Avon's SW to ACP-2-02, look pass ten)", () => {
+  it("no run inside the closet bends twice within a few units", () => {
+    const model = buildRiserModel(school());
+    const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+    const u = unitsFor(17, 11);
+    const heads = ["ACP-2-01", "ACP-2-02", "ACP-2-03"].map((name, i) => ({ id: `h${i}`, name, codes: "A1" }));
+    const info = { ...mdf, closet: { ...mdf.closet, contents: ["SW (by others)"] }, headEnd: heads, direct: undefined };
+    const drawn = drawClosetBox(u, { info, ...closetBoxSize(info, 1) }, 100, 100, 1, "");
+    for (const item of drawn.items) {
+      if (item.kind !== "path") continue;
+      const ys = item.segments.filter((seg) => seg.kind === "L").map((seg) => seg.y);
+      const jog = ys.some((y, i) => i > 0 && Math.abs(y - ys[i - 1]!) > 1e-6 && Math.abs(y - ys[i - 1]!) < u.x(6));
+      expect(jog).toBe(false);
+    }
+  });
+});
+
+describe("a door-side network cable lands on gear (River Edge's intercom, look pass thirteen)", () => {
+  it("with no head-end gear the feed's end is the patch panel's right side, not the box's edge", () => {
+    const model = buildRiserModel(school());
+    const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+    const u = unitsFor(17, 11);
+    const bare = { ...mdf, headEnd: [], direct: undefined, patchedRight: undefined };
+    const net = { ...bare, patchedRight: mdf.bundles.left.slice(0, 1) };
+    expect(net.patchedRight.length).toBe(1);
+    const a = drawClosetBox(u, { info: bare, ...closetBoxSize(bare, 1) }, 100, 100, 1, "A1");
+    const b = drawClosetBox(u, { info: net, ...closetBoxSize(net, 1) }, 100, 100, 1, "A1");
+    const size = closetBoxSize(net, 1);
+    expect(a.anchors.right.x).toBeCloseTo(100 + closetBoxSize(bare, 1).w, 6);
+    expect(b.anchors.right.x).toBeLessThan(100 + size.w - 10);
+    expect(b.anchors.right.y).toBe(b.anchors.left.y);
+  });
+});

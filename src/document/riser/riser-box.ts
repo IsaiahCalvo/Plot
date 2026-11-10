@@ -128,7 +128,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
   });
   const hx = x + headOffset(box.stack, f, box.info);
-  let right = { x: x + box.w, y: ppY };
+  // With no head-end gear, a door-side network cable (an intercom's) lands on the patch panel: the feed ran in
+  // from the box's edge and stopped there, on nothing (River Edge, South Amboy IDF 1, look pass thirteen).
+  let right = { x: heads.length === 0 && box.info.patchedRight?.length && centers.length > 0 ? pp.x + pp.w : x + box.w, y: ppY };
   if (below) {
     // Too narrow for the column beside the stack: the gear stands under the switch, inside the box, each fed off the
     // feed before the patch panel as the direct runs are, its code stacked over the hook.
@@ -187,10 +189,15 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     // Gear alone in its closet with no cable on it yet (Hazlet's amplifier with no speakers) is its box alone:
     // a run would start in the air and say nothing.
     if (centers.length === 0 && !(head.codes || patch)) return;
+    // Gear nearly level with the patch panel takes a straight run off its side: the two bends a few u apart drew
+    // a jog in the line (Avon's SW to ACP-2-02, look pass ten).
+    const level = index > 0 && Math.abs(cy - ppY) < U.bend * 2 && cy > pp.y + 1 && cy < pp.y + pp.h - 1;
     // The first runs up off the patch panel's top; the rest bend off its right side.
     const run: [number, number][] = index === 0
       ? [[pp.x + pp.w / 2, pp.y], [pp.x + pp.w / 2, cy], [hx, cy]]
-      : [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, cy], [hx, cy]];
+      : level
+        ? [[pp.x + pp.w, cy], [hx, cy]]
+        : [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, cy], [hx, cy]];
     out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
     // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
     // With neither there is no tick: a bare tick says nothing (Hillsdale's panels on the owner's switch, Nov 10).
