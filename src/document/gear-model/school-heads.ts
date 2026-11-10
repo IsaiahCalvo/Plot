@@ -4,6 +4,8 @@ import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { NQ_RACK } from "../typical-gen/presets/av-nyquist-parts.ts";
 import { MASTER } from "../typical-gen/presets/clock-parts.ts";
+import { libraryCodeOf } from "../typical-numbers.ts";
+import type { Typical } from "../typicals.ts";
 import type { HeadEndBox } from "./head-ends.ts";
 
 /**
@@ -29,6 +31,20 @@ export const MASTER_CLOCK: Equipment = {
   size: size(MASTER.size), power: "Line cord",
 };
 
+/**
+ * What a PA Device hangs on the wall. The Nyquist cabinet when its Typical is the Nyquist head end (V17, or any
+ * Typical whose key lists the cabinet) or it has none yet. Any other Typical is another head end: the owner's
+ * PA that a LENS tie-in lands on (CPC High Point's X6, look pass 11), drawn as a plain box named by its Typical
+ * so the wall draws no cabinet the job does not buy.
+ */
+export function pagingHeadOf(host: WallFieldHost, device: Device): Equipment {
+  const link = device.typical;
+  const typical: Typical | undefined = link?.kind === "ref" ? host.typicals.find((t) => t.id === link.typicalId) : undefined;
+  if (!typical || libraryCodeOf(typical) === "V17" || typical.parts.some((part) => part.partNumber.trim().toUpperCase() === PAGING_CABINET.partNumber)) return PAGING_CABINET;
+  const title = (typical.subtitle.trim() || typical.title.trim()).replace(/^detail$/i, "");
+  return { id: `PA-HEAD-${typical.id}`, kind: "pagingHead", label: "Paging Head End", maker: "", description: title ? `Paging Head End, ${title}` : "Paging Head End", partNumber: "", size: { h: 12, w: 16, d: 6 }, power: "See its detail" };
+}
+
 /** The paging cabinets (PA) and master clocks (MC) homed to this closet, in tag order. */
 export function schoolHeads(host: WallFieldHost, closet: Closet): HeadEndBox[] {
   const seen = new Set<string>();
@@ -36,7 +52,7 @@ export function schoolHeads(host: WallFieldHost, closet: Closet): HeadEndBox[] {
   for (const d of [...closet.headEnds, ...closet.field]) if (!seen.has(d.id)) { seen.add(d.id); here.push(d); }
   const of = (kind: "pa" | "mc") => here.filter((d) => systemHead(host, d) === kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return [
-    ...of("pa").map((d) => ({ equipment: PAGING_CABINET, tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("pa").map((d) => ({ equipment: pagingHeadOf(host, d), tag: d.name, deviceId: d.id, lands: [] })),
     ...of("mc").map((d) => ({ equipment: MASTER_CLOCK, tag: d.name, deviceId: d.id, lands: [] })),
   ];
 }
