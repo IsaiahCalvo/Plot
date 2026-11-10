@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes } from "../src/document/index.ts";
 import { nearestStandardScale, pageScaleOf, paperDistanceInches, underlayToViewport } from "../src/document/scale.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { snapSuggestion, type CalibrateSession } from "../src/sheet/calibrate-ui.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
 
 /** Workflow audit 10: a calibration near a standard scale snaps to it in one click. */
 /** Canvas inches per printed 11x17 inch: a standard scale reads true on 11x17 (2026-10-04). */
@@ -74,5 +76,49 @@ describe("calibrate with snapTo", () => {
     const b = { xIn: before.xIn + 6, yIn: before.yIn + 1 };
     const next = applyAction({ document, action: { type: "calibrateDrawingScale", sheetId: "B1", a, b, length: "26'-8\"", apply: { kind: "thisPage" } } });
     expect(next.sections.find((section) => section.letter === "B")!.sheets[0]!.viewport.underlay!.placement).toEqual(before);
+  });
+});
+
+/** Hard walk 2026-11-10: a picture fitted to the page measured 1" = 17'-3 5/8", and Enter printed that in the title block. */
+describe("the standard scale Set goes to", () => {
+  const sheetOf = (document: ReturnType<typeof placed>) => document.sections.find((section) => section.letter === "B")!.sheets[0]!;
+  const session = (sheet: ReturnType<typeof sheetOf>, paperIn: number, length: string): CalibrateSession => {
+    const at = sheet.viewport.underlay!.placement;
+    return { sheetId: "B1", step: "length", a: { xIn: at.xIn + 1, yIn: at.yIn + 1 }, b: { xIn: at.xIn + 1 + paperIn, yIn: at.yIn + 1 }, length, applyKind: "thisPage", rangeFrom: "1", rangeTo: "1", error: "" };
+  };
+
+  it("is the near one when the plan still fits, and the next smaller one when it would not or none is near", () => {
+    const sheet = sheetOf(placed());
+    const box = viewportBoxInches(sheet);
+    const at = sheet.viewport.underlay!.placement;
+    // The plan fills most of its Viewport, as a fitted picture does.
+    const room = Math.min(box.w / at.widthIn, box.h / at.heightIn);
+    const measured = 5 / 320;
+    const got = snapSuggestion(session(sheet, 5, "26'-8\""), sheet)!;
+    const nearest = nearestStandardScale(measured)!;
+    expect(got.paperInPerWorldIn / measured).toBeLessThanOrEqual(room + 1e-6);
+    if (nearest.paperInPerWorldIn / measured <= room) expect(got.label).toBe(nearest.label);
+    else expect(got.paperInPerWorldIn).toBeLessThan(measured);
+    // Nowhere near a standard scale: the next smaller one, so the plan only shrinks.
+    const far = snapSuggestion(session(sheet, 5, "42'-4\""), sheet)!;
+    expect(far).not.toBeNull();
+    expect(far.paperInPerWorldIn).toBeLessThan(5 / 508);
+    expect(nearestStandardScale(5 / 508)).toBeNull();
+    // Already standard: nothing to go to.
+    expect(snapSuggestion(session(sheet, 5, `${(5 / ((1 / 8 / 12) * K) / 12).toFixed(6)}'`), sheet)).toBeNull();
+  });
+
+  it("keeps every length true: the plan is resized, not relabeled", () => {
+    const document = placed();
+    const sheet = sheetOf(document);
+    const s = session(sheet, 5, "42'-4\"");
+    const snap = snapSuggestion(s, sheet)!;
+    const next = applyAction({ document, action: { type: "calibrateDrawingScale", sheetId: "B1", a: s.a!, b: s.b!, length: s.length, apply: { kind: "thisPage" }, snapTo: snap.paperInPerWorldIn } });
+    const underlay = sheetOf(next).viewport.underlay!;
+    const scale = pageScaleOf(underlay)!;
+    const apart = paperDistanceInches(underlayToViewport(scale.a, underlay.placement), underlayToViewport(scale.b, underlay.placement));
+    // The two picked points are still 508 real inches apart at the scale the title block prints.
+    expect(apart / scale.paperInPerWorldIn).toBeCloseTo(508, 4);
+    expect(sheetOf(next).viewport.drawingScale).toBe(snap.label);
   });
 });

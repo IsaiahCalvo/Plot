@@ -2,7 +2,7 @@ import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/mo
 import type { CalibrateSession } from "./calibrate-ui.ts";
 import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { calibrate, clearCalibrate, printedNote, readApplyScope, scalePreview, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
+import { calibrate, clearCalibrate, printedNote, readApplyScope, scalePreview, setButtonWords, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -59,7 +59,7 @@ export function repaintCalibrateForm(input: CalibrateFormInput): void {
   }
 }
 
-let snapNext = false;
+let exactNext = false;
 /** The session whose Length field was already focused once, so a repaint never steals the caret back. */
 let focusedFor: CalibrateSession | null = null;
 
@@ -104,15 +104,21 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
     }
     const snapSlot = input.root.querySelector("[data-calibrate-snap-slot]");
     if (snapSlot) {
-      snapSlot.innerHTML = snapButtonHtml(calibrate.session);
+      snapSlot.innerHTML = snapButtonHtml(calibrate.session, input.sheet);
+    }
+    const set = input.root.querySelector<HTMLElement>("[data-calibrate-apply-btn]");
+    if (set) {
+      const words = setButtonWords(calibrate.session, input.sheet);
+      set.textContent = words.label;
+      set.title = words.title;
     }
     input.root.querySelector("[data-calibrate-error]")?.remove();
   });
   const form = input.root.querySelector<HTMLFormElement>("[data-calibrate-form]");
-  // One click: set the scale and snap the plan to the standard one offered.
+  // Set (and Enter) goes to the standard scale offered; this chip keeps the measured one.
   form?.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("[data-calibrate-snap]")) {
-      snapNext = true;
+    if (event.target instanceof Element && event.target.closest("[data-calibrate-exact]")) {
+      exactNext = true;
       form.requestSubmit();
     }
   });
@@ -159,8 +165,8 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
         pageCount: underlay.source.pageCount,
         kind: underlay.source.kind,
       });
-      const snap = snapNext ? snapSuggestion(session) : null;
-      snapNext = false;
+      const snap = exactNext ? null : snapSuggestion(session, input.sheet);
+      exactNext = false;
       const payload = { a: session.a, b: session.b, length: session.length, apply, ...(snap ? { snapTo: snap.paperInPerWorldIn } : {}) };
       clearCalibrate(input.sheet.id);
       input.onCalibrate?.(payload);
