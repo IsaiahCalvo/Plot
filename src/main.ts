@@ -172,6 +172,8 @@ import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { installChoiceKeys } from "./shell/choice-keys.ts";
+import { isAnnotateTool } from "./sheet/annotate-state.ts";
+import { isDiagramPage } from "./document/diagram-page.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
@@ -5723,6 +5725,14 @@ function takeDeskTool(tool: DeskTool): void {
   state.chrome = { ...state.chrome, draw: false };
   if (!isDrawTool(tool)) {
     resetDrawSession();
+  }
+  // A tool that draws in the Viewport works in the Viewport. Armed from the
+  // Sheet it still drew there and left the new thing picked, but in Sheet
+  // focus a click on the plan picks only the frame, so once he clicked away
+  // the thing he had just drawn could not be clicked again.
+  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool);
+  if (drawsInViewport && state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
+    state.focus = "viewport";
   }
   setStatus(commandPrompt(tool, 0) || (tool === "pan" ? "Pan · drag to move the view · Esc for Select" : "Select"));
 }
