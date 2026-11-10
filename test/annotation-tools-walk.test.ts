@@ -318,6 +318,152 @@ describe("annotation tools, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  // Arrows with a door picked nudged its whole Wall and stretched the walls
+  // joined to it. They slide the door along the Wall now, and an Undo of the
+  // door's delete brings it back picked, not just its Wall.
+  it("arrows slide a picked door along its Wall, and Undo of its delete picks it again", async () => {
+    const page = await open();
+    const tool = (name: string): Promise<void> => page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), name);
+    await tool("wall");
+    const a = await at(page, 0.25, 0.25);
+    const b = await at(page, 0.5, 0.25);
+    const c = await at(page, 0.5, 0.5);
+    for (const p of [a, b, c]) await page.mouse.click(p.x, p.y);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark[data-shape-id]").length === 2);
+    await page.keyboard.press("Escape");
+    await tool("opening");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "opening");
+    const on = { x: (a.x + b.x) / 2, y: a.y };
+    await page.mouse.move(on.x - 3, on.y);
+    await page.mouse.click(on.x, on.y);
+    await page.mouse.move(on.x + 10, on.y + 25);
+    await page.mouse.click(on.x + 10, on.y + 25);
+    await page.waitForFunction(() => document.querySelector(".opening-mark.is-selected") !== null);
+    const boxes = (): Promise<{ door: number; walls: string; picked: boolean }> =>
+      page.evaluate(() => ({
+        door: Math.round(document.querySelector("[data-opening-id] .opening-hit")?.getBoundingClientRect().left ?? -1),
+        walls: [...document.querySelectorAll("[data-shape-layer] .shape-mark[data-shape-id]")].map((n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); }).join(" "),
+        picked: document.querySelector(".opening-mark.is-selected") !== null,
+      }));
+    const start = await boxes();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction((x) => Math.round(document.querySelector("[data-opening-id] .opening-hit")!.getBoundingClientRect().left) > x, start.door);
+    const slid = await boxes();
+    expect(slid.walls).toBe(start.walls);
+    expect(slid.picked).toBe(true);
+    // Square to the Wall there is nowhere to go: nothing moves, and the Wall stays.
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(200);
+    expect(await boxes()).toEqual(slid);
+
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => document.querySelector("[data-opening-id]") === null);
+    expect((await boxes()).walls).toBe(start.walls);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector(".opening-mark.is-selected") !== null);
+    await page.context().close();
+  }, 90_000);
+
+  // A Marker placed from the Sheet could not be clicked again, an Undo of its
+  // delete brought it back unpicked, and Copy and Paste did nothing on it.
+  it("a Marker can be picked again, comes back picked, and copies", async () => {
+    const page = await open();
+    const markers = (): Promise<{ n: number; picked: number; focus: string }> =>
+      page.evaluate(() => ({
+        n: document.querySelectorAll("[data-desk] [data-marker-id]").length,
+        picked: document.querySelectorAll("[data-desk] [data-marker-id].is-selected").length,
+        focus: document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus ?? "",
+      }));
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-add-notes]")?.click());
+    await page.waitForFunction(() => document.activeElement instanceof HTMLTextAreaElement);
+    await page.keyboard.type("Seal all holes");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    expect((await markers()).focus).toBe("sheet");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-place-marker]")?.click());
+    const spot = await at(page, 0.5, 0.5);
+    await page.mouse.move(spot.x - 5, spot.y);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id].is-selected").length === 1);
+    expect((await markers()).focus).toBe("viewport");
+
+    // Place marker stays armed, as placing a Device does. Esc stops it and
+    // drops the pick; then a click on the Marker picks it.
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id].is-selected").length === 0);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id].is-selected").length === 1);
+
+    await page.keyboard.press("Backspace");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id]").length === 0);
+    await page.keyboard.press("Meta+z");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id].is-selected").length === 1);
+
+    await page.keyboard.press("Control+c");
+    const to = await at(page, 0.3, 0.3);
+    await page.mouse.move(to.x, to.y);
+    await page.keyboard.press("Control+v");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id]").length === 2);
+    const landed = await page.evaluate(() => [...document.querySelectorAll("[data-desk] [data-marker-id]")].map((n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+    expect(landed.some((p) => Math.abs(p.x - to.x) < 3 && Math.abs(p.y - to.y) < 3)).toBe(true);
+    await page.keyboard.press("Control+x");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id]").length === 1);
+    await page.context().close();
+  }, 90_000);
+
+  // Arrows with the Notes frame picked panned the paper under it and wrote nothing.
+  it("arrows nudge a picked Notes frame", async () => {
+    const page = await open();
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-add-notes]")?.click());
+    await page.waitForFunction(() => document.activeElement instanceof HTMLTextAreaElement);
+    await page.keyboard.type("Seal all holes");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    const frame = async (): Promise<{ x: number; y: number; w: number }> => {
+      const box = (await page.locator("[data-notes-frame]").boundingBox())!;
+      return { x: Math.round(box.x), y: Math.round(box.y), w: box.width };
+    };
+    const plan = async (): Promise<number> => Math.round((await page.locator("[data-desk] [data-viewport]").boundingBox())!.x);
+    const before = await frame();
+    const planBefore = await plan();
+    await page.mouse.click(before.x + before.w / 2, before.y + 4);
+    await page.waitForFunction(() => document.querySelector("[data-notes-frame].is-picked") !== null);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move Notes frame");
+    const after = await frame();
+    expect(after.x).toBeLessThan(before.x);
+    expect(after.y).toBe(before.y);
+    expect(await plan()).toBe(planBefore);
+    expect(await page.evaluate(() => document.querySelector("[data-notes-frame].is-picked") !== null)).toBe(true);
+    await page.context().close();
+  }, 90_000);
+
+  // Esc with the button still down dropped the Line but left its polar guide
+  // and its "Polar: 11'-2\" at 345°" tip on the paper until the pointer moved.
+  for (const tool of ["line", "arrow", "matchline", "divider"]) {
+    it(`Esc in the middle of a ${tool} drag leaves nothing painted`, async () => {
+      const page = await open();
+      await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), tool);
+      await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+      const a = await at(page, 0.3, 0.3);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(a.x + 60, a.y + 20, { steps: 3 });
+      await page.waitForFunction(() => (document.querySelector("[data-draw-overlay]")?.childElementCount ?? 0) > 0);
+      await page.keyboard.press("Escape");
+      expect((await seen(page)).preview).toBe(0);
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      const after = await seen(page);
+      expect(after.preview).toBe(0);
+      expect(after.undo).toBe("Nothing to undo");
+      await page.context().close();
+    }, 90_000);
+  }
+
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();
     await page.click("[data-desk-tool=measure]");

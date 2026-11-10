@@ -11,7 +11,9 @@ import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, setOpeningSwing
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { nearestWall, openingGhostSvg, openingOf, placeOn, swingFor } from "./wall-tools.ts";
 import { sheetScale } from "../document/wall-scene.ts";
-import { LAYER_WALLS, OPENING_WORD, type Opening, type WallGeom } from "../document/walls.ts";
+import { LAYER_WALLS, OPENING_WORD, wallLength, type Opening, type WallGeom } from "../document/walls.ts";
+import { nudgeDelta } from "../document/drawing-geometry.ts";
+import { arrowToPlanAxis } from "./viewport-camera.ts";
 
 type Anchor = { wallId: string; geom: WallGeom; opening: Opening };
 type Slide = { pointerId: number; wallId: string; openingId: string; start: Point; moved: boolean; to: { wallId: string; offsetIn: number } | null };
@@ -228,6 +230,23 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   const focus = focusedOpening();
+  // Arrows slide a picked door or window along its Wall. They used to nudge the
+  // whole Wall, door and all, and stretch the walls joined to it. An arrow
+  // square to the Wall does nothing: an opening has nowhere to go that way.
+  const step = c.tool === "select" && focus && !event.ctrlKey && !event.metaKey && !event.altKey ? nudgeDelta(event.key, event) : null;
+  if (step && focus) {
+    const found = openingOf(c.sheet, focus.wallId, focus.openingId);
+    if (!found) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const along = arrowToPlanAxis(step.dxIn, step.dyIn);
+    const length = wallLength(found.geom);
+    const by = length > 0 ? (along.dx * (found.geom.b.xIn - found.geom.a.xIn) + along.dy * (found.geom.b.yIn - found.geom.a.yIn)) / length : 0;
+    if (Math.abs(by) < 1e-9) return;
+    const edit = { op: "moveOpening" as const, shapeId: focus.wallId, openingId: focus.openingId, toShapeId: focus.wallId, offsetIn: found.opening.offsetIn + by };
+    send({ type: "editWalls", sheetId: c.sheet.id, edit }, "Moved the opening");
+    return;
+  }
   if (c.tool === "select" && focus && (event.key === "Delete" || event.key === "Backspace")) {
     event.preventDefault();
     // Immediate: the Select tool's own Delete sits on the same window and

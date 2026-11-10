@@ -159,6 +159,8 @@ import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
+import { setFocusedOpening } from "./sheet/wall-focus.ts";
+import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
@@ -678,6 +680,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   }
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  // A door or window the step brought back to a Wall that stood comes back
+  // picked in that Wall, as a Shape the step brings back does.
+  const doors = (from: typeof sheet | undefined): { wallId: string; openingId: string }[] =>
+    from?.shapes.flatMap((shape) => (isWall(shape) ? shape.geom.openings.map((opening) => ({ wallId: shape.id, openingId: opening.id })) : [])) ?? [];
+  const had = new Set(doors(was).map((door) => door.openingId));
+  const back = doors(sheet).filter((door) => !had.has(door.openingId) && was?.shapes.some((shape) => shape.id === door.wallId));
+  if (back.length === 1) {
+    try {
+      const picked = applyAction({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
+      setFocusedOpening(back[0]!);
+      return picked;
+    } catch {
+      // Fall through to the usual carry.
+    }
+  }
   const keep = selectionItems(before.selection).filter((item) =>
     item.kind === "shape"
       ? sheet.shapes.some((shape) => shape.id === item.id)
@@ -685,7 +702,9 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
         ? onSheet(after, item.id)
         : item.kind === "pathway"
           ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
-          : false,
+          : item.kind === "marker"
+            ? sheet.markers.some((marker) => marker.id === item.id)
+            : false,
   );
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
@@ -694,6 +713,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
     ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
     // A Pathway comes back picked too, as a Line does (annotation tools audit).
     ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
+    ...sheet.markers.filter((marker) => !was?.markers.some((old) => old.id === marker.id)).map((marker) => ({ kind: "marker" as const, id: marker.id })),
   ];
   const items = keep.length > 0 ? keep : revived;
   if (items.length === 0) {
@@ -5180,6 +5200,12 @@ function togglePlaceMarker(): void {
   }
   state.pendingMarkerNoteId = note.id;
   state.pendingBlockId = null;
+  // A Marker lands in the Viewport, so placing one works in the Viewport, as
+  // arming a draw tool does (takeDeskTool): in Sheet focus the Marker he had
+  // just placed could not be clicked again.
+  if (state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
+    state.focus = "viewport";
+  }
   closePhoneDrawer();
   setStatus(`Click the Viewport to mark Note ${note.number}`);
   render();
@@ -5846,7 +5872,7 @@ function takeDeskTool(tool: DeskTool): void {
   // Sheet it still drew there and left the new thing picked, but in Sheet
   // focus a click on the plan picks only the frame, so once he clicked away
   // the thing he had just drawn could not be clicked again.
-  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool);
+  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool) || tool === "opening" || tool === "zone" || tool === "hatch";
   if (drawsInViewport && state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
     state.focus = "viewport";
   }

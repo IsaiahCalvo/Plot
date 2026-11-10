@@ -4,6 +4,7 @@ import { middleOf } from "./edit-commit.ts";
 import type { Point } from "../document/geom.ts";
 import type { Device, PickItem, Sheet } from "../document/model.ts";
 import { cameraApi } from "../shell/contracts.ts";
+import { panelAction } from "../shell/selection-panel.ts";
 import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
 
 /**
@@ -16,7 +17,40 @@ import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
 let clip: Clip | null = null;
 let pointer: Point | null = null;
 
+/** A copied Marker: the note it points at and where it stood. It is not a Shape, so it rides beside the Clip. */
+let markerClip: { noteId: string; puff: boolean; xIn: number; yIn: number; pastes: number; spot: string } | null = null;
+
+/** Ctrl+C on a picked Marker (manage-drag.ts). Paste then drops a Marker for the same note under the pointer. */
+export function copyMarker(marker: { noteId: string; puff: boolean; xIn: number; yIn: number }): void {
+  markerClip = { noteId: marker.noteId, puff: marker.puff, xIn: marker.xIn, yIn: marker.yIn, pastes: 0, spot: "" };
+  clip = null;
+  say("Copied 1");
+}
+
+function pasteMarker(inPlace: boolean, at: Point | null): void {
+  const d = editDesk();
+  const from = markerClip;
+  if (!d || !from) return;
+  if (!d.sheet.notes?.notes.some((note) => note.id === from.noteId)) {
+    say("The note that Marker pointed at is gone");
+    return;
+  }
+  // A paste at a new spot starts the repeat count again.
+  const spot = inPlace || !at ? "same" : `${at.xIn.toFixed(4)},${at.yIn.toFixed(4)}`;
+  if (spot !== from.spot) from.pastes = 0;
+  from.spot = spot;
+  from.pastes += 1;
+  const off = from.pastes * stepIn(d);
+  // In place lands on the spot it was copied from; a repeat steps off, as a Shape's does.
+  const to = inPlace || !at ? { xIn: from.xIn + (inPlace ? off - stepIn(d) : 0.25 * from.pastes), yIn: from.yIn + (inPlace ? off - stepIn(d) : 0.25 * from.pastes) } : { xIn: at.xIn + off - stepIn(d), yIn: at.yIn + off - stepIn(d) };
+  const had = new Set(d.sheet.markers.map((marker) => marker.id));
+  panelAction.peek()?.({ type: "addMarker", sheetId: d.sheet.id, noteId: from.noteId, xIn: to.xIn, yIn: to.yIn, puff: from.puff }, "Pasted");
+  const made = editDesk()?.sheet.markers.find((marker) => !had.has(marker.id));
+  if (made) panelAction.peek()?.({ type: "selectMarker", sheetId: d.sheet.id, markerId: made.id }, "Pasted");
+}
+
 export function hasClip(): boolean {
+  if (markerClip) return true;
   return Boolean(clip && (clip.shapes.length > 0 || clip.devices.length > 0 || (clip.pathways?.length ?? 0) > 0));
 }
 
@@ -39,6 +73,7 @@ export function copySelection(): boolean {
     return false;
   }
   clip = clipOf(picksOn(d.sheet, d.document.devices, items));
+  markerClip = null;
   const count = clip.shapes.length + clip.devices.length + (clip.pathways?.length ?? 0);
   say(count === 1 ? "Copied 1" : `Copied ${count}`);
   return true;
@@ -73,6 +108,10 @@ function stepIn(d: NonNullable<ReturnType<typeof editDesk>>): number {
 
 export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
   const d = editDesk();
+  if (markerClip) {
+    pasteMarker(inPlace, at);
+    return;
+  }
   if (!d || !clip || !hasClip()) {
     say("Nothing to paste. Copy something first.");
     return;
