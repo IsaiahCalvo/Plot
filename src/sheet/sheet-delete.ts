@@ -1,3 +1,4 @@
+import { keyText } from "../shell/keymap.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { sheetDeleteFacts, sheetDeleteRefusal, type SheetDeviceFate } from "../document/sheet-actions.ts";
@@ -75,7 +76,7 @@ export function openDeleteSheet(sheetId: string): void {
     <form class="dialog sheet-delete" role="alertdialog" aria-modal="true" aria-labelledby="sheet-delete-title">
       <div class="dialog-head"><h2 id="sheet-delete-title">${esc(title)}</h2></div>
       ${body}${choice}${shiftLine}
-      <p class="dialog-sub sd-undo">Ctrl Z brings it all back.</p>
+      <p class="dialog-sub sd-undo">${keyText("undo")} brings it all back.</p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-sheet-delete-cancel>Cancel</button>
         <button type="submit" data-sheet-delete-go>${go}</button>

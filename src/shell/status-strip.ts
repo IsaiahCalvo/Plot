@@ -1,3 +1,4 @@
+import { platformKeys } from "./keymap.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { statusFacts } from "./contracts.ts";
 import { icon } from "./icons.ts";
@@ -44,10 +45,10 @@ export function renderToastHtml(note: { text: string; kind: string; goSheet?: st
       ? `<button type="button" class="toast-action" data-toast-action>${escapeHtml(note.action)}</button>`
       : "";
   const toast = note
-    ? `<div class="toast" data-status-note data-kind="${escapeHtml(note.kind)}" role="status">${icon(note.kind === "error" ? "warn" : "info", 14)}<span>${escapeHtml(note.text)}</span>${go}<button type="button" class="toast-close" data-toast-close aria-label="Dismiss">${icon("x", 12)}</button></div>`
+    ? `<div class="toast" data-status-note data-kind="${escapeHtml(note.kind)}" role="status">${icon(note.kind === "error" ? "warn" : "info", 14)}<span>${escapeHtml(platformKeys(note.text))}</span>${go}<button type="button" class="toast-close" data-toast-close aria-label="Dismiss">${icon("x", 12)}</button></div>`
     : "";
   const warn = warning
-    ? `<div class="toast is-sticky" data-status-warning data-kind="warn" role="status">${icon("warn", 14)}<span>${escapeHtml(warning)}</span></div>`
+    ? `<div class="toast is-sticky" data-status-warning data-kind="warn" role="status">${icon("warn", 14)}<span>${escapeHtml(platformKeys(warning))}</span></div>`
     : "";
   return toast || warn ? `<div class="toast-stack">${warn}${toast}</div>` : "";
 }

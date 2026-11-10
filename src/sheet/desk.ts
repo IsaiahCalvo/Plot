@@ -115,7 +115,7 @@ import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
-import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
+import { PAGE_HIT_SELECTOR, focusPanel, goOfHit, runPageGo } from "./page-go.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
@@ -2601,6 +2601,18 @@ export function bindDesk(input: {
           setLiveViewport(hit);
           input.onFocus("viewport");
           if (device) input.onSelectItems?.([{ kind: "device", id: device }]);
+        } else if (live.document) {
+          // Already in the plan: a double-click on a thing with no text of its own to type into
+          // opens its properties, as AutoCAD's does (the attribute editor on a block, Quick
+          // Properties on the rest). A Device's tag is Plot's to number, so the keys go to its
+          // Location, the words he does type. A dimension's second press is in desk-tools.ts.
+          const device = devicesAt(event.clientX, event.clientY)[0];
+          if (device) {
+            event.preventDefault();
+            event.stopPropagation();
+            input.onSelectItems?.([{ kind: "device", id: device }]);
+            focusPanel('[data-pp-edit="device-location"]');
+          }
         }
       }
     },

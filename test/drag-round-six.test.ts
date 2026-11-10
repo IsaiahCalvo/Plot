@@ -55,6 +55,6 @@ describe("the minimap", () => {
 
 describe("an added View in Sheet mode", () => {
   it("moves from anywhere on its frame, not only its label", () => {
-    expect(css("draw.css")).toMatch(/\[data-focus="sheet"\] \.sheet-view:not\(\.is-live\) \{\s*pointer-events: auto;\s*cursor: grab;/);
+    expect(css("draw.css")).toMatch(/\[data-focus="sheet"\] \.sheet-view:not\(\.is-live\) \{\s*pointer-events: auto;[^}]*cursor: move;/);
   });
 });

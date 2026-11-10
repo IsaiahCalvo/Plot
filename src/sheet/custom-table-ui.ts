@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { keyText } from "../shell/keymap.ts";
 import { customIdOf, customTableOf, type CustomColumn } from "../document/tables/custom.ts";
 import { nextColumnKey, type CustomTableAction } from "../document/tables/custom-actions.ts";
 
@@ -46,7 +47,7 @@ export function customColumnsHtml(document: PlotDocument, kind: string): string 
         <p class="sc-print-label">Columns, left to right</p>
         <div class="sc-print-cols">${rows}</div>
         <button type="button" class="sc-menu-item" data-ct-add>Add a column</button>
-        <p class="sc-print-note">Press Enter to keep a new name. Ctrl+Z takes a change back.</p>
+        <p class="sc-print-note">Press Enter to keep a new name. ${keyText("undo")} takes a change back.</p>
       </div>
     </details>`;
 }

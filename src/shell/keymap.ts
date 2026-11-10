@@ -128,6 +128,22 @@ const APPLE = typeof navigator === "object" && /Mac|iPod|iPhone|iPad/.test(navig
 /** How the platform's command key reads: "Ctrl", or "⌘" on a Mac ("Ctrl wheel" zooms). */
 export const MOD_TEXT = APPLE ? "⌘" : "Ctrl";
 
+/**
+ * A sentence that names keys the Windows way ("Ctrl+Z takes it back", "Alt+Down opens a list"),
+ * as the platform says them: ⌘Z and ⌥Down on a Mac (Apple's style guide writes the symbol
+ * against the key). Every status line and typed hint passes through here, so no sentence
+ * tells a Mac user to press a key his keyboard does not have.
+ */
+export function platformKeys(text: string, apple: boolean = APPLE): string {
+  if (!apple) return text;
+  return text
+    .replace(/\bCtrl ?\+ ?(?=\S)/g, "⌘")
+    .replace(/\bCtrl (?=[A-Z0-9]\b)/g, "⌘")
+    .replace(/\bCtrl\b/g, "⌘")
+    .replace(/\bAlt ?\+ ?(?=\S)/g, "⌥")
+    .replace(/\bAlt\b/g, "⌥");
+}
+
 /** tinykeys' `parseKeybinding`, one press: mods split on a `+` after a word, the key last. */
 function parse(binding: string): Press {
   const mods = binding.trim().split(/\b\+/);
@@ -171,7 +187,7 @@ export function bindingText(binding: string): string {
   const { mods, key } = pressOf(binding);
   const words: string[] = [];
   if (mods.has("$mod")) words.push(MOD_TEXT);
-  if (mods.has("Control")) words.push("Ctrl");
+  if (mods.has("Control")) words.push(APPLE ? "⌃" : "Ctrl");
   if (mods.has("Alt")) words.push(APPLE ? "⌥" : "Alt");
   if (mods.has("Shift")) words.push("⇧");
   const bare = key.replace(/^(Key|Digit|Numpad)(?=.)/, "");

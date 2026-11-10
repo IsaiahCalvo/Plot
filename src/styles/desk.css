@@ -439,6 +439,11 @@
   cursor: pointer;
 }
 
+/* Survey's rule: the hand over a thing a click picks, the move cursor once it is picked and a drag moves it. */
+.riser-sheet [data-riser-group].is-traced {
+  cursor: move;
+}
+
 .riser-sheet line[data-riser-group],
 .riser-sheet line[data-riser-backbone],
 .riser-sheet path[data-riser-group],

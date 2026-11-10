@@ -257,6 +257,12 @@
 
 /* Rayon moves what you press and drag: in Select, a tag takes the press and
    drags alone (device-drag.ts); a click on it still picks its Device. */
+/* Survey's rule (SVGAnnotationLayer: selected ? 'move' : hovered ? 'pointer'): the hand over a
+   Device a click picks, the move cursor once it is picked and a drag moves it. */
+.desk[data-focus="viewport"][data-tool="select"] .device-mark.is-selected {
+  cursor: move;
+}
+
 .desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
   pointer-events: auto;
   cursor: move;
@@ -886,7 +892,8 @@
 /* Sheet mode: the View moves from anywhere on it (sheet-view-ui.ts). */
 [data-focus="sheet"] .sheet-view:not(.is-live) {
   pointer-events: auto;
-  cursor: grab;
+  /* The move cursor, as on a placed schedule and the Note: box. Grab is the pan's. */
+  cursor: move;
 }
 
 .sheet-view.is-filled {
@@ -918,7 +925,7 @@
   max-width: 100%;
   padding: 1px 4px;
   pointer-events: auto;
-  cursor: grab;
+  cursor: move;
   user-select: none;
   font: 10px var(--font-paper);
   color: var(--sheet-ink);

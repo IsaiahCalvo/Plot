@@ -1,4 +1,5 @@
 import { floorLabel } from "../document/floor-label.ts";
+import { platformKeys } from "./keymap.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -25,7 +26,7 @@ function escapeAttr(value: string): string {
 const SAVE_WHY: Record<SaveState, string> = {
   saved: "Plot saves every change as you work",
   saving: "Saving the job file now",
-  unsaved: "Not saved yet. Press Ctrl+S to save.",
+  unsaved: platformKeys("Not saved yet. Press Ctrl+S to save."),
   failed: "Plot can't save the job file. It keeps your changes on this page and keeps trying.",
   conflict: "The job file changed in another window. Plot saves nothing here until you choose.",
   readonly: "This job is open in another tab. Take over editing to change it here.",

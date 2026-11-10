@@ -4,6 +4,7 @@ import {
   type ScheduleClashChoice,
   type ScheduleKind,
 } from "../document/model.ts";
+import { platformKeys } from "../shell/keymap.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { TABLE_SPECS, tableData, tableSpec, tableSpecsOf } from "../document/tables/index.ts";
 import { plural } from "../document/tables/spec.ts";
@@ -288,7 +289,7 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
   if (isCustomTableKind(input.kind)) {
     return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead"><div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div></div>
-      <p class="sc-grid-hint" data-schedule-hint>${input.rows === 0 ? "Type in the first row, or paste rows from Excel. Pasted with their headers, they name the columns." : "Type in the blank last row to add one. Paste rows from Excel. Right-click a row to put one in or take it out. Ctrl+Z takes an edit back."}</p>`;
+      <p class="sc-grid-hint" data-schedule-hint>${platformKeys(input.rows === 0 ? "Type in the first row, or paste rows from Excel. Pasted with their headers, they name the columns." : "Type in the blank last row to add one. Paste rows from Excel. Right-click a row to put one in or take it out. Ctrl+Z takes an edit back.")}</p>`;
   }
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
   const hint = input.kind === "enclosure" || input.kind === "board"
@@ -306,7 +307,7 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead">
         ${input.rows === 0 ? `<div class="sc-empty-row">${input.empty}</div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div>`}
       </div>
-      ${input.rows === 0 ? "" : hint}`;
+      ${input.rows === 0 ? "" : platformKeys(hint)}`;
 }
 
 function renderCameraDoorScheduleHtml(input: {

@@ -1,4 +1,5 @@
 import { icon, type IconName } from "../shell/icons.ts";
+import { platformKeys } from "../shell/keymap.ts";
 import { ALIGN_ROW, ARGS, MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { currentArgs, editSession, modeOf, promptNow } from "./edit-state.ts";
 
@@ -73,7 +74,7 @@ export function repaintEditBar(root: ParentNode, picked: number, scaled: boolean
   const s = editSession();
   if (!s || !isEditTool(s.tool)) return;
   const prompt = root.querySelector<HTMLElement>("[data-command-prompt]");
-  if (prompt) prompt.innerHTML = promptHtml(promptNow(picked));
+  if (prompt) prompt.innerHTML = promptHtml(platformKeys(promptNow(picked)));
   const stack = root.querySelector<HTMLElement>("[data-command-stack]");
   if (!stack) return;
   const focused = document.activeElement instanceof HTMLInputElement ? document.activeElement.dataset.editArg : undefined;
