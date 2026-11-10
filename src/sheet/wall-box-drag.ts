@@ -1,4 +1,4 @@
-import type { PlotDocument } from "../document/model.ts";
+import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { withOverride } from "../document/overrides.ts";
 import { findSheet, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
@@ -17,10 +17,11 @@ import { openClosetCard } from "./closet-card.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { markOpened } from "./page-opened.ts";
-import { panelAction } from "../shell/selection-panel.ts";
+import { burstQuiet, panelAction } from "../shell/selection-panel.ts";
 import { selection } from "../shell/contracts.ts";
 import { pickDevices, pickedDeviceIds } from "../shell/show-on.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
+import { markSlotDirty } from "../shell/paint-slots.ts";
 
 /**
  * Boxes on the wall layouts Plot draws, moved the way Visio moves a shape
@@ -512,7 +513,9 @@ function nudge(key: string, fine: boolean): boolean {
   const svg = deskSvg();
   const spots = pickedSpots().filter(movable);
   if (!svg || spots.length === 0) return false;
-  const home = drawnAt(spots, spots.map(offsetOf));
+  const sig = `${spots[0]!.sheet.id}|${spots.map(keyOf).join("|")}`;
+  // The last press drew the boxes where they now sit: that drawing is this press's start.
+  const home = nudged && nudged.document === spots[0]!.document && nudged.sig === sig ? nudged.drawn : drawnAt(spots, spots.map(offsetOf));
   if (!home) return false;
   const scales = spots.map(scaleOf);
   const a = toSvg(svg, 0, 0), b = toSvg(svg, 1, 0);
@@ -521,10 +524,35 @@ function nudge(key: string, fine: boolean): boolean {
   const step = fine ? Math.max(1 / 16, Math.round(pixel * 16) / 16) : GRID;
   const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
   const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
-  const { delta } = groupMove(spots, scales, home, { dxIn: dx, dyIn: dy });
-  commit(spots, delta, spots.length === 1 ? `Moved ${boxName(spots[0]!.row.item)}` : `Moved ${spots.length} boxes`);
+  const { delta, drawn } = groupMove(spots, scales, home, { dxIn: dx, dyIn: dy });
+  const done = spots.length === 1 ? `Moved ${boxName(spots[0]!.row.item)}` : `Moved ${spots.length} boxes`;
+  if (delta.dxIn === 0 && delta.dyIn === 0) return true;
+  const quiet = burstQuiet.peek();
+  if (!quiet || !drawn) {
+    commit(spots, delta, done);
+    return true;
+  }
+  let actions: PlotAction[];
+  try {
+    actions = spots.flatMap((spot) => offsetActions(spot.gear, spot.row, { dxIn: offsetOf(spot).dxIn + delta.dxIn, dyIn: offsetOf(spot).dyIn + delta.dyIn })) as PlotAction[];
+  } catch {
+    return true;
+  }
+  // The boxes are drawn where they land and the job is written, with no paint of the whole app: a press
+  // cost a 34 ms frame on the small sample and 100 ms on a 44 box wall. A burst of presses is one Undo, as
+  // a Device nudge is (integrator, 2026-11-10).
+  if (quiet(`nudge:wall:${sig}`, actions, "Nudge", done)) {
+    paint(svg, drawn);
+    // The page's own paint has not seen this drawing: the next one (the burst's pause, an Undo) draws the page over.
+    markSlotDirty("made");
+    const now = sheetHost.peek()?.document();
+    nudged = now ? { document: now, sig, drawn } : null;
+  }
   return true;
 }
+
+/** The boxes as the last arrow press drew them, for the job that press wrote. */
+let nudged: { document: PlotDocument; sig: string; drawn: Drawn } | null = null;
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
