@@ -39,6 +39,7 @@ describe("the pick an undo carries over", () => {
     const main = readFileSync("src/main.ts", "utf8");
     const body = main.slice(main.indexOf("function carrySelection("), main.indexOf("function typeIntoField("));
     expect(body).not.toContain("applyAction({");
-    expect(body.match(/pick\(\{ document: after/g)).toHaveLength(3);
+    // Four writes: the pick kept or revived, the pick cleared, and (PR #303) the pick an undone Duplicate goes back to.
+    expect(body.match(/pick\(\{ document: after/g)).toHaveLength(4);
   });
 });
