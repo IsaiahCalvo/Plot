@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { RiserItem } from "../src/document/riser/riser-items.ts";
 import { riserItemsForSheet, riserLayout } from "../src/document/riser/riser-sheets.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
+import type { BuildingLayout } from "../src/document/riser/riser-bands.ts";
+import { wrapsLittle } from "../src/document/riser/riser-pages.ts";
 import { act, riserSheets, schoolJob, withClosets } from "./riser-helpers.ts";
 
 /**
@@ -217,5 +219,26 @@ describe("the campus Sheet", () => {
     const model = (name: string) => ({ buildings: [{ name: "A", floors: [1] }], closets: [{ closet: { id: "c", name, floor: 1, building: "A", buildingFloor: 1 }, main: false }], backbones: [] }) as never;
     expect(campusColMin(model("MDF"))).toBe(CAMPUS.colLeast);
     expect(campusColMin(model("Main Distribution Frame in the Administration Building Basement"))).toBe(CAMPUS.colMin);
+  });
+});
+
+describe("a bigger drawing may fold its labels a little", () => {
+  // South Amboy C02: two closets on one floor stood in a band mid Sheet, held at 1.15 by two labels
+  // that would each take a second line (hub look, Nov 10).
+  const layout = (lines: Record<string, number>): BuildingLayout =>
+    ({ bands: [{ cols: [{ left: Object.entries(lines).map(([key, n]) => ({ group: { key }, lines: Array.from({ length: n }, () => "x") })), right: [] }] }] }) as unknown as BuildingLayout;
+  const plain = layout({ a: 2, b: 2, c: 2, d: 2 });
+
+  it("lets a label take one more line", () => {
+    expect(wrapsLittle(layout({ a: 3, b: 3, c: 2, d: 2 }), plain)).toBe(true);
+  });
+
+  it("never lets one label take two more", () => {
+    expect(wrapsLittle(layout({ a: 4, b: 2, c: 2, d: 2 }), plain)).toBe(false);
+  });
+
+  it("stops at half again the page's lines", () => {
+    expect(wrapsLittle(layout({ a: 3, b: 3, c: 3, d: 3 }), plain)).toBe(true);
+    expect(wrapsLittle(layout({ a: 2, b: 2 }), layout({ a: 1, b: 1 }))).toBe(false);
   });
 });

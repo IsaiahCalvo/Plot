@@ -159,6 +159,8 @@ import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
+import { setFocusedOpening } from "./sheet/wall-focus.ts";
+import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
@@ -701,6 +703,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   }
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  // A door or window the step brought back to a Wall that stood comes back
+  // picked in that Wall, as a Shape the step brings back does.
+  const doors = (from: typeof sheet | undefined): { wallId: string; openingId: string }[] =>
+    from?.shapes.flatMap((shape) => (isWall(shape) ? shape.geom.openings.map((opening) => ({ wallId: shape.id, openingId: opening.id })) : [])) ?? [];
+  const had = new Set(doors(was).map((door) => door.openingId));
+  const back = doors(sheet).filter((door) => !had.has(door.openingId) && was?.shapes.some((shape) => shape.id === door.wallId));
+  if (back.length === 1) {
+    try {
+      const picked = applyAction({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
+      setFocusedOpening(back[0]!);
+      return picked;
+    } catch {
+      // Fall through to the usual carry.
+    }
+  }
   const keep = selectionItems(before.selection).filter((item) =>
     item.kind === "shape"
       ? sheet.shapes.some((shape) => shape.id === item.id)
@@ -708,7 +725,9 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
         ? onSheet(after, item.id)
         : item.kind === "pathway"
           ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
-          : false,
+          : item.kind === "marker"
+            ? sheet.markers.some((marker) => marker.id === item.id)
+            : false,
   );
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
@@ -717,6 +736,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
     ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
     // A Pathway comes back picked too, as a Line does (annotation tools audit).
     ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
+    ...sheet.markers.filter((marker) => !was?.markers.some((old) => old.id === marker.id)).map((marker) => ({ kind: "marker" as const, id: marker.id })),
   ];
   const items = keep.length > 0 ? keep : revived;
   if (items.length === 0) {
@@ -3247,7 +3267,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     closeChromeMenus();
     jobExcelEdits = saved.excelKept === true;
     writeSession();
-    const renamed = `${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
+    const renamed = `${/^(Undo|Undid)/.test(okPrefix) ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
     // The job's Excel moved with the file; edits he has not applied stay and the notice offers Apply.
     setStatus(saved.notice ? `${renamed}. ${saved.notice}` : renamed, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
     await refreshAllPlots({ quiet: true });
@@ -5203,6 +5223,12 @@ function togglePlaceMarker(): void {
   }
   state.pendingMarkerNoteId = note.id;
   state.pendingBlockId = null;
+  // A Marker lands in the Viewport, so placing one works in the Viewport, as
+  // arming a draw tool does (takeDeskTool): in Sheet focus the Marker he had
+  // just placed could not be clicked again.
+  if (state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
+    state.focus = "viewport";
+  }
   closePhoneDrawer();
   setStatus(`Click the Viewport to mark Note ${note.number}`);
   render();
@@ -5869,7 +5895,7 @@ function takeDeskTool(tool: DeskTool): void {
   // Sheet it still drew there and left the new thing picked, but in Sheet
   // focus a click on the plan picks only the frame, so once he clicked away
   // the thing he had just drawn could not be clicked again.
-  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool);
+  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool) || tool === "opening" || tool === "zone" || tool === "hatch";
   if (drawsInViewport && state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
     state.focus = "viewport";
   }
@@ -6432,9 +6458,31 @@ function showStepSheet(before: PlotDocument, after: PlotDocument): void {
   closeChromeMenus();
 }
 
+/** What the open page draws right now, to tell whether a step changed any of it. */
+function pageMarkup(): string {
+  const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  // `is-settling` only eases tags and the frame for a moment after a paint (device-tags.ts); it is no change to the page.
+  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}`;
+}
+
+/**
+ * Undo or Redo of a step that this page does not draw (a Device deleted on a
+ * plan, undone from a schedule that never listed it; a Sheet's name, undone
+ * from another page): the job changed and the screen stayed as it was, with no
+ * word. Say what the key did (broken-feel audit, 2026-11-10).
+ */
+function sayUnseenStep(did: "Undid" | "Redid", label: string, shownBefore: string): string | null {
+  if (pageMarkup() !== shownBefore) return null;
+  const words = `${did} ${label}. This page does not show it.`;
+  setStatus(words);
+  render();
+  return words;
+}
+
 async function undoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
+  const shown = pageMarkup();
   const step = history.undo();
   if (!step || !state.document) {
     return;
@@ -6450,13 +6498,16 @@ async function undoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistStep(before, `Undo ${step.label}`);
+  // The save's own status would take the words away a moment later: it keeps them.
+  const said = sayUnseenStep("Undid", step.label, shown);
+  await persistStep(before, said ?? `Undo ${step.label}`);
   render();
 }
 
 async function redoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
+  const shown = pageMarkup();
   const step = history.redo();
   if (!step || !state.document) {
     return;
@@ -6472,7 +6523,8 @@ async function redoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistStep(before, `Redo ${step.label}`);
+  const said = sayUnseenStep("Redid", step.label, shown);
+  await persistStep(before, said ?? `Redo ${step.label}`);
   render();
 }
 
@@ -7860,9 +7912,11 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
     const left = allSheets(next);
     follow = left[Math.min(Math.max(at, 0), left.length - 1)]?.id ?? null;
   }
-  // A pick on another Sheet does not follow him to this one.
+  // A pick on another Sheet does not follow him to a Sheet this edit opens. While he stays on the page it is
+  // the pick he sees (a wall box, a schedule row picks its Device on the plan), and an edit here keeps it:
+  // an arrow on a picked wall box took the selection bar and the row outlines away (broken-feel audit, 2026-11-10).
   const picked = selectionSheetId(next.selection);
-  state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
+  state.document = picked && picked !== follow && follow !== state.selectedSheetId ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
   // An edit on the open Sheet (a wall box moved in Viewport mode) keeps the mode he is in; another Sheet opens in Sheet mode.
   if (follow !== state.selectedSheetId || open) state.focus = "sheet";
   state.selectedSheetId = follow;

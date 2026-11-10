@@ -142,4 +142,27 @@ describe("keys on the pages Plot draws, in the browser", () => {
       await page.context().close();
     }, 120_000);
   }
+
+  it("an arrow on a picked wall box keeps its Device picked", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    const hit = page.locator("[data-desk] rect.ds-hit[data-wall-move][data-pick-device]").first();
+    const box = (await hit.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const bar = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".sel-bar-lead")].filter((el) => el.getClientRects().length > 0).map((el) => el.parentElement?.textContent?.replace(/\s+/g, " ").trim() ?? "").join(" | "));
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".sel-bar-lead")].some((el) => el.getClientRects().length > 0));
+    const picked = await bar();
+    expect(picked).toMatch(/^Selecting /);
+
+    // Visio keeps a shape picked through a nudge. The bar and the outlines used to go at the first arrow.
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move a box");
+    await page.waitForTimeout(500);
+    expect(await bar()).toBe(picked);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+    await page.waitForTimeout(500);
+    expect(await bar()).toBe(picked);
+    await page.context().close();
+  }, 120_000);
 });

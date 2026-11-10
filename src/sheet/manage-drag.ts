@@ -6,6 +6,7 @@ import { arrowToPlanAxis, paintedScale } from "./viewport-camera.ts";
 import type { PlotAction } from "../document/model.ts";
 import { renderDeviceGhostHtml } from "./stencil.ts";
 import { duplicateMarker } from "./manage-ui.ts";
+import { copyMarker } from "./edit-clipboard.ts";
 import { reachOf, holdDelta, markerBox } from "../document/frame-hold.ts";
 
 /**
@@ -147,6 +148,16 @@ function onKeyDown(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     duplicateMarker(desk.sheet.id, selection.markerId);
+    return;
+  }
+  // Ctrl+C and Ctrl+X on a Marker, as on a Shape: they used to do nothing.
+  const letter = mod && !event.shiftKey ? event.key.toLowerCase() : "";
+  const marker = letter === "c" || letter === "x" ? desk.sheet.markers.find((item) => item.id === selection.markerId) : undefined;
+  if (marker) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    copyMarker(marker);
+    if (letter === "x") send({ type: "deleteMarker", sheetId: desk.sheet.id, markerId: marker.id }, "Cut the Marker");
     return;
   }
   const step = mod ? null : nudgeDelta(event.key, event);

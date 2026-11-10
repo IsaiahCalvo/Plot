@@ -15,7 +15,8 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { canvasTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
 import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { pickedRiserGroups } from "../document/riser/riser-sheets.ts";
+import { isRiserSheet, pickedRiserGroups } from "../document/riser/riser-sheets.ts";
+import { alsoPickedGroups } from "../sheet/riser-also-pick.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { ampZones, isAmplifier, isPagingSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
@@ -660,7 +661,8 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const movable = here + shapeIds.length;
   // On a riser a group's label is the part that moves: Align and Distribute line the labels up,
   // to the group picked first, as Visio aligns to the primary shape (riser-align.ts).
-  const riserGroups = movable < 2 ? pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)).length : 0;
+  // Groups on other floors picked beside the pick count too (riser-also-pick.ts).
+  const riserGroups = movable < 2 ? new Set([...pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)), ...(isRiserSheet(sheet) ? alsoPickedGroups(document.selection) : [])]).size : 0;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : riserGroups >= 2 ? section("modify", "Modify", alignRowsHtml(riserGroups, "data-riser-align")) : "";
   // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
   const sameKind = sameKindEarly;
