@@ -202,7 +202,7 @@ function escapeRegExp(text: string): string {
  * whole (never the "B01" inside "CB01" or "B011"). The page's own number
  * links nowhere. A number two Sheets share links nowhere either.
  */
-export function sheetLinksOf(operators: string, labels: readonly string[], ownIndex: number): SheetLink[] {
+export function sheetLinksOf(operators: string, labels: readonly string[], ownIndex: number, codes: ReadonlyMap<string, string> = new Map()): SheetLink[] {
   const targets = new Map<string, number>();
   const twice = new Set<string>();
   labels.forEach((label, index) => {
@@ -215,20 +215,30 @@ export function sheetLinksOf(operators: string, labels: readonly string[], ownIn
   for (const key of twice) targets.delete(key);
   const own = labels[ownIndex]?.trim();
   if (own) targets.delete(own);
-  if (targets.size === 0) return [];
-  const pattern = new RegExp(`(?<![A-Za-z0-9])(${[...targets.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})(?![A-Za-z0-9])`, "g");
+  // A code that stands for a Sheet ("A6", the door detail on L01): linked only where it is a run's whole text,
+  // a schedule cell or a bubble's half, since the same letters turn up inside part numbers.
+  const whole = new Map<string, number>();
+  for (const [code, label] of codes) {
+    const index = labels.findIndex((item) => item.trim() === label.trim());
+    if (code.trim() && index >= 0 && index !== ownIndex && !twice.has(label.trim())) whole.set(code.trim(), index);
+  }
+  if (targets.size === 0 && whole.size === 0) return [];
+  const pattern = targets.size === 0 ? /(?!)/g : new RegExp(`(?<![A-Za-z0-9])(${[...targets.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})(?![A-Za-z0-9])`, "g");
   const links: SheetLink[] = [];
   for (const run of textRuns(operators)) {
-    for (const match of run.text.matchAll(pattern)) {
+    const cell = whole.get(run.text.trim());
+    const found: { index: number; text: string; target: number }[] = cell === undefined ? [] : [{ index: run.text.indexOf(run.text.trim()), text: run.text.trim(), target: cell }];
+    for (const match of run.text.matchAll(pattern)) found.push({ index: match.index, text: match[0], target: targets.get(match[0])! });
+    for (const match of found) {
       const x0 = widthPt(run, run.text.slice(0, match.index));
-      const x1 = x0 + widthPt(run, match[0]);
+      const x1 = x0 + widthPt(run, match.text);
       // A point of room each side and the face's rise and fall, so the box is easy to hit.
       const pad = 1;
       const corners = [through(run.at, x0 - pad, -0.25 * run.sizePt), through(run.at, x1 + pad, -0.25 * run.sizePt), through(run.at, x0 - pad, 0.85 * run.sizePt), through(run.at, x1 + pad, 0.85 * run.sizePt)];
       const xs = corners.map((corner) => corner[0]);
       const ys = corners.map((corner) => corner[1]);
       const rect: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      if (rect.every(Number.isFinite) && rect[2] - rect[0] > 0.5 && rect[3] - rect[1] > 0.5) links.push({ rect, target: targets.get(match[0])! });
+      if (rect.every(Number.isFinite) && rect[2] - rect[0] > 0.5 && rect[3] - rect[1] > 0.5) links.push({ rect, target: match.target });
     }
   }
   return links;
@@ -237,14 +247,14 @@ export function sheetLinksOf(operators: string, labels: readonly string[], ownIn
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 /** Writes each page's links as Link annotations that open the Sheet whole, with no border drawn. */
-export function writeSheetLinks(doc: PDFDocument, operators: readonly string[], labels: readonly string[]): void {
+export function writeSheetLinks(doc: PDFDocument, operators: readonly string[], labels: readonly string[], codes: ReadonlyMap<string, string> = new Map()): void {
   const pages = doc.getPages();
   const context = doc.context;
   operators.forEach((content, index) => {
     const page = pages[index];
     if (!page) return;
     const refs: PDFRef[] = [];
-    for (const link of sheetLinksOf(content, labels, index)) {
+    for (const link of sheetLinksOf(content, labels, index, codes)) {
       const target = pages[link.target];
       if (!target) continue;
       refs.push(context.register(context.obj({ Type: "Annot", Subtype: "Link", Rect: link.rect.map(round), Border: [0, 0, 0], H: "I", Dest: [target.ref, PDFName.of("Fit")] })));

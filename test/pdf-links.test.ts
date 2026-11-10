@@ -31,6 +31,14 @@ describe("text that names another Sheet opens it in the issued PDF", () => {
     expect(sheetLinksOf(`BT\n1 Tr\n/H1 10 Tf\n10 10 Td\n(C01) Tj\nET\nBT\n0 Tr\n/F1 10 Tf\n10 10 Td\n(C01) Tj\nET`, labels, 0)).toHaveLength(1);
   });
 
+  it("opens a Typical's detail from a cell that reads its code, and from nowhere else", () => {
+    const codes = new Map([["A6", "L01"]]);
+    expect(sheetLinksOf(text(100, 200, "A6"), labels, 1, codes).map((link) => link.target)).toEqual([3]);
+    expect(sheetLinksOf(text(100, 200, "A6 strike, part A6-200"), labels, 1, codes)).toEqual([]);
+    expect(sheetLinksOf(text(100, 200, "A6"), labels, 3, codes)).toEqual([]);
+    expect(sheetLinksOf(text(100, 200, "A6"), labels, 1, new Map([["A6", "Z09"]]))).toEqual([]);
+  });
+
   it("leaves a set whose pages have only page numbers, or two Sheets of one number, with no links", () => {
     expect(sheetLinksOf(text(10, 10, "2 of 7"), ["1", "2", "7"], 0)).toEqual([]);
     expect(sheetLinksOf(text(10, 10, "C01"), ["A01", "C01", "C01"], 0)).toEqual([]);
