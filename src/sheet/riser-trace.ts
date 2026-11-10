@@ -10,7 +10,7 @@ import { findCloset, closetLabelIn, closetPlanOf, sameBuilding } from "../docume
 import type { PlotDocument } from "../document/model.ts";
 import { backboneText } from "../document/riser/riser-draw-backbones.ts";
 import { buildRiserModel, type RiserGroup } from "../document/riser/riser-model.ts";
-import { tagRange } from "../document/riser/riser-words.ts";
+import { floorName, tagRange } from "../document/riser/riser-words.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { camera, repaintApp } from "../shell/contracts.ts";
@@ -1199,20 +1199,41 @@ export function bindRiserTrace(): void {
     else if (group || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
   }, true);
   document.addEventListener("dblclick", (event) => {
+    // Found by the pointer, not only the target: in Sheet mode the Viewport's own layers sit over the drawing, and
+    // the words under them (a closet's name, "Backbone: ...", a floor's name) opened nothing.
+    const stack = [event.target, ...document.elementsFromPoint(event.clientX, event.clientY)];
+    // A closet's name and a floor's name take no pointer of their own (a press there is the paper's): found by their boxes.
+    const worded = (): SVGElement | undefined =>
+      [...document.querySelectorAll<SVGElement>(".riser-sheet text[data-riser-closet], .riser-sheet text[data-riser-floor]")].find((node) => {
+        const box = node.getBoundingClientRect();
+        return event.clientX >= box.left - 2 && event.clientX <= box.right + 2 && event.clientY >= box.top - 2 && event.clientY <= box.bottom + 2;
+      });
+    const under = stack.map((node) => (node instanceof Element ? node.closest<SVGElement>(`.riser-sheet [data-riser-floor], ${TRACED}`) : null)).find((node) => node) ?? worded();
+    if (!under) return;
     // A closet's box opens its card (page-go.ts, through the desk), not the Closets panel.
-    if (event.target instanceof Element && event.target.closest(".riser-sheet [data-open-closet]:not([data-riser-closet])")) return;
-    const hit = traced(event.target);
+    if (under.matches("[data-open-closet]:not([data-riser-closet])")) return;
+    // A floor's name opens the plan that names it (its Sheet name, or its Floor).
+    if (under.hasAttribute("data-riser-floor") && current) {
+      event.preventDefault();
+      event.stopPropagation();
+      openFloorSource(under.dataset.riserFloor ?? "", (under.textContent ?? "").trim());
+      return;
+    }
+    const hit = traced(under);
     if (!hit || !current) return;
     event.preventDefault();
     if (hit.attr !== "data-riser-group") {
       // The desk still takes the double-click into the Viewport, as on every page (desk.ts).
       markOpened(event);
       openClosetsPane();
+      // And the field that sets the words under the pointer: the closet's name or what is inside it, the backbone's cable.
+      const words = under instanceof SVGTextElement ? (under.textContent ?? "").trim() : "";
+      focusClosetsField(closetsFieldFor(hit, words));
       return;
     }
     event.stopPropagation();
     // On the words: type over them in place, as Visio edits a shape's text on a double-click.
-    const label = event.target instanceof Element ? event.target.closest<SVGElement>("[data-riser-label]") : null;
+    const label = under.closest<SVGElement>("[data-riser-label]");
     if (label) {
       editRiserLabel(label.dataset.riserLabel ?? hit.value);
       return;
@@ -1315,6 +1336,68 @@ export function openClosetsPane(): void {
   }
   openLeftPanel("closets");
   repaintApp.peek()?.();
+}
+
+/** The Closets panel's field that sets a closet's or a backbone's words on the riser. */
+function closetsFieldFor(hit: { attr: string; value: string }, words: string): string {
+  const id = CSS.escape(hit.value);
+  if (hit.attr === "data-riser-backbone") return `[data-cl-bb="${id}"][data-cl-bb-field="cables"]`;
+  const closet = current ? closetPlanOf(current).closets.find((item) => item.id === hit.value) : undefined;
+  // "PP", "C6", "SW-1-01", "(by others)": the words he typed under Inside. Everything else leads with the name.
+  const inside = Boolean(closet && words && closet.contents.some((item) => item.toLowerCase().includes(words.replace(/^\(|\)$/g, "").toLowerCase())));
+  return `[data-cl-closet="${id}"][data-cl-field="${inside ? "contents" : "name"}"]`;
+}
+
+/** Once the Closets panel has drawn: its field in view, focused, its words selected, and marked for a moment. */
+function focusClosetsField(selector: string): void {
+  let tries = 0;
+  const go = (): void => {
+    const el = document.querySelector<HTMLElement>(`[data-closets-pane] ${selector}`);
+    if (!el) {
+      if ((tries += 1) < 30) window.setTimeout(go, 50);
+      return;
+    }
+    el.scrollIntoView({ block: "center" });
+    el.focus({ preventScroll: true });
+    if (el instanceof HTMLInputElement) el.select();
+    el.classList.remove("is-found");
+    void el.offsetWidth;
+    el.classList.add("is-found");
+    window.setTimeout(() => el.classList.remove("is-found"), 1400);
+  };
+  window.requestAnimationFrame(go);
+}
+
+/**
+ * A floor's name on the riser comes from the plan of that floor: its Sheet name where that names the floor
+ * ("Lower Level Plan"), else its Floor. A double-click opens that plan with the name field ready.
+ */
+function openFloorSource(key: string, name: string): void {
+  if (!current) return;
+  const cut = key.lastIndexOf("|");
+  const building = key.slice(0, cut);
+  const floor = Number(key.slice(cut + 1));
+  const plan = current.sections.find((section) => section.letter === "B")?.sheets.find((sheet) => sheet.kind === "plan" && sheet.buildingFloor === floor && sameBuilding(sheet.building ?? "", building));
+  if (!plan) {
+    editHost.peek()?.say(`Plot names ${name || "this floor"} from its number. A plan Sheet on this floor can give it another name.`);
+    return;
+  }
+  document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(plan.id)}"], [data-open-sheet="${CSS.escape(plan.id)}"]`)?.click();
+  // "1st Floor" is the plan's Floor in words; any other name ("Lower Level") is read from the plan's Sheet name.
+  const field = !name || name === floorName(floor) ? "sheet-floor" : "sheet-name";
+  editHost.peek()?.say(`${name || "This floor"} comes from ${drawingNumber(plan.id)}: its ${field === "sheet-floor" ? "Floor" : "Sheet name"}. Change it here to change it on the riser.`);
+  let tries = 0;
+  const go = (): void => {
+    const el = document.querySelector<HTMLInputElement>(`.pp-body [data-pp-edit="${field}"]`);
+    if (!el || document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== plan.id) {
+      if ((tries += 1) < 40) window.setTimeout(go, 50);
+      return;
+    }
+    el.scrollIntoView({ block: "nearest" });
+    el.focus({ preventScroll: true });
+    el.select();
+  };
+  window.requestAnimationFrame(go);
 }
 
 /** Open the plan Sheet that holds the group's first Device, with the group's Devices there picked. */

@@ -69,7 +69,8 @@
 }
 
 /* A field or Legend row a double-click on the page took him to: one short wash. */
-.pp-body .is-found {
+.pp-body .is-found,
+[data-closets-pane] .is-found {
   animation: pc-found 1.4s ease-out;
 }
 
@@ -84,7 +85,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pp-body .is-found {
+  .pp-body .is-found,
+  [data-closets-pane] .is-found {
     animation: none;
     box-shadow: 0 0 0 2px var(--accent-soft);
   }
