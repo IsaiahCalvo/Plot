@@ -6,6 +6,7 @@ import {
   movedFarEnough,
   nudgeDelta,
   rotationDeg,
+  CLICK_VS_DRAG_PX,
 } from "../document/drawing-geometry.ts";
 import { tagUnderPad } from "./device-drag.ts";
 import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
@@ -1100,6 +1101,8 @@ export function bindDrawGestures(input: {
     return () => {};
   }
   let active: number | null = null;
+  /** Where the first press of a span landed on screen; null when the press was the second point. */
+  let pressed: { x: number; y: number } | null = null;
 
   const arm = (): void => {
     ensureDrawSession({
@@ -1146,7 +1149,13 @@ export function bindDrawGestures(input: {
     const pointerId = active;
     active = null;
     detach();
-    const commit = commitDragOut({ pointerId, point: resolve(event), zoom: input.zoom() });
+    // A press that slips a pixel or two (a touch pad tap) is a click, not a drag. Snap could pull
+    // the two ends of so small a slip well apart and leave a speck of a Rectangle, so the screen
+    // travel decides, and a click sets the first point as it does for a Line.
+    const slip = pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <= CLICK_VS_DRAG_PX;
+    const start = slip ? currentDragOut()?.start : undefined;
+    pressed = null;
+    const commit = commitDragOut({ pointerId, point: start ?? resolve(event), zoom: input.zoom() });
     // A single snap (END, MID...) armed for the second click was used by this release.
     spendSnapOverride();
     if (commit && commit.type === "drawText" && !commit.text) {
@@ -1246,6 +1255,7 @@ export function bindDrawGestures(input: {
     }
     // This press set the first point; with a point already waiting, the release sets the second.
     if (!waiting) spendSnapOverride();
+    pressed = waiting ? null : { x: event.clientX, y: event.clientY };
     active = event.pointerId;
     attach();
     event.preventDefault();

@@ -474,6 +474,42 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
+  // A touch pad tap slips a pixel or two between press and release. Snap pulled the two
+  // ends of that slip apart, so a Rectangle, Circle, Match line or Divider left a speck in
+  // the job and put the tool down. A Line took the same tap as its first click; now all do.
+  for (const tool of ["rectangle", "circle", "matchline", "divider", "line"]) {
+    it(`a press that slips 2 px with ${tool} is a first click, not a speck`, async () => {
+      const page = await open();
+      const empty = await at(page, 0.7, 0.06);
+      await page.mouse.dblclick(empty.x, empty.y);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+      const marks = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-shape-layer] .shape-mark").length);
+      const before = await marks();
+      await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), tool);
+      await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+      const slip = async (x: number, y: number): Promise<void> => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 2, y + 1);
+        await page.mouse.up();
+        await page.waitForTimeout(250);
+      };
+      // Near a plan line, where snap takes the press and the release to different points.
+      const a = { x: 300, y: 160 };
+      await slip(a.x, a.y);
+      const first = await seen(page);
+      expect(first.tool).toBe(tool);
+      expect(first.undo).toBe("Nothing to undo");
+      expect(await marks()).toBe(before);
+      // The second tap, 80 px on, ends the span.
+      await slip(a.x + 80, a.y + 40);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
+      expect(await marks()).toBe(before + 1);
+      expect((await seen(page)).picked).toBe(1);
+      await page.context().close();
+    }, 90_000);
+  }
+
   // In the Viewport a drag with the wheel button panned from a Device but not
   // from the plan itself, which is most of what is under the pointer. AutoCAD
   // pans from anywhere, and in the middle of a command too.
