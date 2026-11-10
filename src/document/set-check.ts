@@ -10,6 +10,7 @@ import { bomSchedule } from "./set-schedules/bom.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isWork } from "./device-status.ts";
 import { isHeadEnd } from "./closet-homes.ts";
+import { doorOfHardware } from "./door-schedule.ts";
 import { allSheets, drawingNumber, setSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
 import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
 
@@ -99,7 +100,10 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
   const placed = document.devices.filter((device) => device.placement.kind === "placed" && (pageOf.get(device.placement.sheetId) ?? -1) >= 0 && device.name.trim());
   const notOnPlan: string[] = [];
   const onNoOtherPage: string[] = [];
+  // Door hardware under a reader prints no tag of its own: the door's row and bubble carry the reader's (Sample School's six contacts).
+  const rides = doorOfHardware(document.stencil, document.devices, allSheets(document));
   for (const device of placed) {
+    if (rides.has(device.id)) continue;
     const own = pageOf.get(device.placement.kind === "placed" ? device.placement.sheetId : "")!;
     // Head-end gear is a labelled box on its plan with no bubble (tag ruling, Nov 3): its tag is in the schedules only.
     if (!isHeadEnd(document, device) && !pageHolds(pages[own], device.name)) notOnPlan.push(device.name);
@@ -116,12 +120,14 @@ function countChecks(document: PlotDocument): SetCheck["counts"] {
   const onPlans = real.filter((device) => device.placement.kind === "placed" && setIds.has(device.placement.sheetId));
   const counted = new Set(bomSchedule(document).groups.flatMap((group) => group.rows.flatMap((row) => row.deviceIds ?? [])));
   const shown = new Set(onPlans.map((device) => device.id));
+  const rides = doorOfHardware(document.stencil, document.devices, allSheets(document));
   return {
     onPlans: onPlans.length,
     counted: real.filter((device) => counted.has(device.id)).length,
     // A job with no plan in the set (schedules only) has nothing to compare against.
     countedNotOnPlan: onPlans.length === 0 ? [] : real.filter((device) => counted.has(device.id) && !shown.has(device.id)).map((device) => device.name),
-    onPlanNotCounted: onPlans.filter((device) => isWork(device) && !counted.has(device.id)).map((device) => device.name),
+    // A door is one row and one bubble, at its reader (tag ruling, Nov 3): its contact and lock ride on that row.
+    onPlanNotCounted: onPlans.filter((device) => isWork(device) && !counted.has(device.id) && !rides.has(device.id)).map((device) => device.name),
   };
 }
 

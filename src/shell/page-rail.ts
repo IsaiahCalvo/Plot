@@ -11,7 +11,8 @@ import { frontRailParts } from "./front-panel.ts";
 import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underlay-panel.ts";
 import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { moreHtml } from "./rail-more.ts";
-import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { allSheets, drawingNumber, setSheets } from "../document/sheet.ts";
+import { deviceMarksOf } from "../document/new-device-clouds.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { landAllPlans } from "../document/land-all.ts";
 import { noLengths } from "../document/issue-checks.ts";
@@ -152,6 +153,20 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
   return made;
 }
 
+/** The last issue and whether the set differs from what it kept: Devices placed, moved, swapped or gone, or Sheets in or out of the set. */
+function lastIssueOf(document: PlotDocument): { lastIssue?: { number: string; changed?: boolean } } {
+  const last = document.issues?.at(-1);
+  if (!last) return {};
+  if (!last.deviceMarks) return { lastIssue: { number: last.number } };
+  const now = deviceMarksOf(document.devices);
+  const ids = Object.keys(now);
+  const devices = ids.length !== Object.keys(last.deviceMarks).length || ids.some((id) => now[id] !== last.deviceMarks![id]);
+  const went = last.sheetIds ?? [];
+  const set = setSheets(document).map((sheet) => sheet.id);
+  const pages = went.length > 0 && (went.length !== set.length || set.some((id) => !went.includes(id)));
+  return { lastIssue: { number: last.number, changed: devices || pages } };
+}
+
 /**
  * The job's one next step, on top of the rail while nothing is picked. It
  * presses the control that does the step; on another Sheet it names the Sheet.
@@ -165,7 +180,7 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const noTypical = devicesWithNoTypical(document, sheet.id);
   const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
-  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, issueCount: (document.issues ?? []).length, doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
+  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
@@ -179,7 +194,7 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
     return `<div class="pp-next" data-next-step="spot"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-forward='[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot="${ppKit.esc(lost.closetId)}"]' ${ppKit.canEdit() && lost.sheetId === sheet.id ? "" : "disabled"}>${ppKit.esc(step.label)}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
   }
   const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${NEXT_STEP_TARGET[step.kind]}'`;
-  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">${ppKit.esc(step.word ?? "Next")}</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
 }
 
 export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
