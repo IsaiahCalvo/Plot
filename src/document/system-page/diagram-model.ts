@@ -1,5 +1,5 @@
 import { findCableType, type CableType } from "../cable-types.ts";
-import { deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
+import { deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { closetPlanOf, RISER_SYSTEM_LABELS, type RiserSystem } from "../closets.ts";
 import { deviceField, reachValue, findBlock, findCategory, type Block, type Device } from "../device.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
@@ -559,6 +559,28 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   // A job all on cell has no LAN bar to draw. In a job with both, the cell gear stands past the bar under its own cloud.
   const cellular = cellRoots.length > 0 && above.length === 0 && wired(under).length + wired(aside).length === 0;
   const below = cellular ? cellRoots : wired(under);
+  // The head end of a small job (look pass 4): what carries the wired gear, drawn over the bar as SEC-D01 draws its servers.
+  // The job's own switch Devices already stand there. Else the closet each run lands in is named, with a count; the
+  // owner's switches read "(By Others)", Schneider's words, and a job that names no switch at all says the same of the network.
+  const hasSwitchDevice = all.some((group) => group.facts[0]!.id === "switch");
+  const landed = new Map<string, number>();
+  for (const group of all) {
+    if (!links.get(group)!.onBar || group.facts[0]!.id === "switch") continue;
+    for (const fact of group.facts) {
+      if (fact.cell) continue;
+      const closet = deviceHome(host, fact.device)?.closet.name;
+      if (closet) landed.set(closet, (landed.get(closet) ?? 0) + 1);
+    }
+  }
+  const lanHead: DiagramNode[] = [];
+  if (!cellular && !hasSwitchDevice && wired(under).length + above.length > 0) {
+    const closets = [...landed].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const lines = closets.slice(0, MAX_LINES).map(([closet, count]) => `${closet} (${count} ${count === 1 ? "Device" : "Devices"})`);
+    if (closets.length > MAX_LINES) lines.push(`and ${closets.length - MAX_LINES} more`);
+    const many = Math.max(closets.length, switches.filter((item) => /^SW\b/i.test(item.name)).length) > 1;
+    const name = ownSwitch ? (many ? "Network Switches" : "Network Switch") : saidByOthers ? `${many ? "Network Switches" : "Network Switch"} (By Others)` : "Existing Network (By Others)";
+    lanHead.push({ key: "lan|head", name, lines, figure: "switch" as SymbolKey, style: symbolStyleOf(host), deviceIds: [], link: "network", children: [] });
+  }
   const apart = cellular ? [] : [...wired(aside), ...cellRoots];
   // Schneider names what carries the network: the count of closet switches the job knows (a head end or a solar kit filed as a switch is not one).
   const named = switches.filter((item) => /^SW\b/i.test(item.name)).length;
@@ -568,7 +590,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     byOthers,
     cloud: [...clouds],
     ...(cellular ? { cellular: true as const } : {}),
-    above,
+    above: [...lanHead, ...above],
     below,
     apart,
     ties: tied,

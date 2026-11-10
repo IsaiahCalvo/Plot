@@ -173,6 +173,19 @@ describe("the System Diagram page", () => {
     for (const item of items) if (item.kind === "text") expect(item.x).toBeLessThan(32);
   });
 
+  it("draws the switch the wired gear lands on over the bar, each closet with its count", () => {
+    const model = buildDiagramModel(school as unknown as DiagramHost);
+    const head = model.above.find((node) => node.key === "lan|head");
+    const own = flat([...model.above, ...model.below]).some((node) => node.figure === "switch" && node.deviceIds.length > 0);
+    // One or the other: the job's own switch Devices, or the head end Plot draws from the closets.
+    expect(!!head).toBe(!own);
+    if (head) {
+      expect(head.name).toMatch(/^(Network Switch(es)?( \(By Others\))?|Existing Network \(By Others\))$/);
+      for (const line of head.lines) expect(line).toMatch(/\(\d+ Devices?\)$|^and \d+ more$/);
+      expect(head.deviceIds).toEqual([]);
+    }
+  });
+
   it("moves a Device he sets to Cell off the LAN bar, and takes Cable or Cell only", () => {
     const before = buildDiagramModel(school as unknown as DiagramHost);
     const camera = { id: before.below.find((node) => node.bar !== false && node.children.length === 0 && node.deviceIds.length > 0)!.deviceIds[0]! };
