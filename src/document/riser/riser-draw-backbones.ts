@@ -341,8 +341,11 @@ export function roundTurns(items: readonly RiserItem[], r: number): RiserItem[] 
   const traceKey = (item: LineItem): string => JSON.stringify(item.trace ?? null);
   const lines = items.filter((item): item is LineItem => item.kind === "line" && item.trace?.kind === "backbone");
   const ends = new Map<string, LineItem[]>();
+  const endKey = (item: LineItem, x: number, y: number): string => `${traceKey(item)}@${key(x, y)}`;
   for (const item of lines) {
-    for (const [x, y] of [[item.x1, item.y1], [item.x2, item.y2]] as const) ends.set(key(x, y), [...(ends.get(key(x, y)) ?? []), item]);
+    // Per backbone: two backbones that share a stretch out of one closet (Davion's two IDFs off one MDF port
+    // side) each turn their own corners, one path on the other, so the shared corner is a bend too.
+    for (const [x, y] of [[item.x1, item.y1], [item.x2, item.y2]] as const) ends.set(endKey(item, x, y), [...(ends.get(endKey(item, x, y)) ?? []), item]);
   }
   /** Whether some other line passes through (x, y) between its ends: a T. */
   const through = (x: number, y: number): boolean =>
@@ -354,8 +357,8 @@ export function roundTurns(items: readonly RiserItem[], r: number): RiserItem[] 
       if (t <= eps || t >= 1 - eps) return false;
       return Math.hypot(item.x1 + (item.x2 - item.x1) * t - x, item.y1 + (item.y2 - item.y1) * t - y) < eps * 10;
     });
-  const turnAt = (x: number, y: number): [LineItem, LineItem] | null => {
-    const here = ends.get(key(x, y)) ?? [];
+  const turnAt = (of: LineItem, x: number, y: number): [LineItem, LineItem] | null => {
+    const here = ends.get(endKey(of, x, y)) ?? [];
     if (here.length !== 2 || through(x, y)) return null;
     const [a, b] = here as [LineItem, LineItem];
     if (traceKey(a) !== traceKey(b)) return null;
@@ -374,7 +377,7 @@ export function roundTurns(items: readonly RiserItem[], r: number): RiserItem[] 
     for (const forward of [true, false]) {
       for (;;) {
         const [x, y] = forward ? chain.at(-1)! : chain[0]!;
-        const next = turnAt(x, y)?.find((item) => !used.has(item));
+        const next = turnAt(start, x, y)?.find((item) => !used.has(item));
         if (!next) break;
         used.add(next);
         members.push(next);

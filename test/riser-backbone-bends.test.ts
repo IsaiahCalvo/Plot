@@ -34,6 +34,14 @@ describe("a backbone turns its corners on a bend, as Schneider's riser trunks do
     expect(roundTurns(items, 0.1)).toEqual(items);
   });
 
+  it("two backbones that share a stretch out of one closet both turn the shared corner (Davion's MDF, Nov 10)", () => {
+    const items = [line(0, 0, 1, 0, 0.25, one), line(1, 0, 1, 2, 0.25, one), line(1, 2, 3, 2, 0.25, one), line(0, 0, 1, 0, 0.25, two), line(1, 0, 1, 2, 0.25, two), line(1, 2, 6, 2, 0.25, two)];
+    const out = roundTurns(items, 0.1);
+    expect(out.map((item) => item.kind)).toEqual(["path", "path"]);
+    expect(out.map((item) => item.trace)).toEqual([one, two]);
+    for (const item of out) expect(item.kind === "path" && item.segments.filter((seg) => seg.kind === "C")).toHaveLength(2);
+  });
+
   it("only backbones: a field run or a box edge is left alone", () => {
     const items = [line(0, 0, 1, 0, 0.25), line(1, 0, 1, 2, 0.25)];
     expect(roundTurns(items, 0.1)).toEqual(items);
