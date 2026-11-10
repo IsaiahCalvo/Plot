@@ -1,12 +1,12 @@
 import type { Sheet } from "../document/model.ts";
-import { printedNote, scalePreview, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
+import { printedNote, scalePreview, setButtonWords, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 const STEP_WORD: Record<CalibrateSession["step"], string> = {
-  a: "Click the <b>first point</b> on the Underlay",
+  a: "Click the <b>first point</b> on the floor plan",
   b: "Click the <b>second point</b>",
   length: "Type the <b>real length</b> between the two points",
 };
@@ -35,7 +35,7 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
         </label>
         <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
         ${noteRow}
-        <div class="p-row calibrate-snap-row"><span class="p-label"></span><span data-calibrate-snap-slot>${snapButtonHtml(session)}</span></div>
+        <div class="p-row calibrate-snap-row"><span class="p-label"></span><span data-calibrate-snap-slot>${snapButtonHtml(session, sheet)}</span></div>
         <fieldset class="calibrate-apply p-row" ${multi ? "" : "hidden"}>
           <legend class="p-label">Apply to</legend>
           <div class="p-seg">${seg("thisPage", "This page")}${seg("allPages", "All pages")}${seg("range", "Range")}</div>
@@ -57,7 +57,7 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
       ${session.error ? `<p class="calibrate-error field-error" data-calibrate-error>${escapeAttr(session.error)}</p>` : ""}
       <div class="calibrate-actions dialog-actions">
         <button type="button" class="secondary" data-calibrate-cancel>Cancel</button>
-        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn>Set scale</button>` : ""}
+        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn title="${escapeAttr(setButtonWords(session, sheet).title)}">${escapeAttr(setButtonWords(session, sheet).label)}</button>` : ""}
       </div>
     </form>`;
 }
