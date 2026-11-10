@@ -225,6 +225,7 @@ import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices 
 import {
   applyScheduleExcelOn,
   editScheduleFieldOn,
+  scheduleTypeBlock,
   emptyScheduleCopies,
   isOpenScheduleKind,
   isReadOnlyScheduleKind,
@@ -3534,34 +3535,40 @@ function applyActionCore(input: {
       }
     }
     case "editScheduleField": {
+      // A Device changed to another Block brings that Block's library Typical into the job, as a drop does (mark-up
+      // day walk, 2026-11-09: a CD53 changed to a CD63 was left with no Typical, no cable and six blank schedule facts).
+      const typed = action.field === "type" ? scheduleTypeBlock(document, action.deviceId, action.value) : undefined;
+      const ready = typed ? readyBlockDefault(document, typed.id) : document;
       const devices = wrapDeviceError(() =>
         editScheduleFieldOn({
-          document,
+          document: ready,
           deviceId: action.deviceId,
           field: action.field,
           value: action.value,
         }),
       );
-      return withDevices(document, devices, input.now);
+      return withDevices(ready, devices, input.now);
     }
     case "setDevicesBlock": {
       if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Devices to change");
+      const named = scheduleTypeBlock(document, action.deviceIds[0]!, action.value);
+      const ready = named ? readyBlockDefault(document, named.id) : document;
       const swapped = wrapDeviceError(() =>
         action.deviceIds.reduce<Device[]>(
-          (list, deviceId) => editScheduleFieldOn({ document: { ...document, devices: list }, deviceId, field: "type", value: action.value }),
-          [...document.devices],
+          (list, deviceId) => editScheduleFieldOn({ document: { ...ready, devices: list }, deviceId, field: "type", value: action.value }),
+          [...ready.devices],
         ),
       );
       // A Typical set by hand was chosen for the old model. Where the new Block brings its own, the Device follows it.
       const ids = new Set(action.deviceIds);
       const devices = swapped.map((device) => {
         if (!ids.has(device.id) || device.typical?.override !== true) return device;
-        const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+        const block = ready.stencil.blocks.find((item) => item.id === device.blockId);
         // Only a default that is a Typical of this job: one still waiting in the library would leave the Device with none, and no cable.
-        const has = block?.defaultTypicalId && document.typicals.some((item) => item.id === block.defaultTypicalId);
+        const has = block?.defaultTypicalId && ready.typicals.some((item) => item.id === block.defaultTypicalId);
         return has ? { ...device, typical: null, cable: device.cable?.override ? device.cable : null } : device;
       });
-      return withDevices(document, devices, input.now);
+      return withDevices(ready, devices, input.now);
     }
     case "setDevicesField": {
       if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Devices to change");

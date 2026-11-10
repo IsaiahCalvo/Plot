@@ -98,6 +98,11 @@ export type SetIssue = {
   readonly doorPorts?: PortSnapshot;
   /** Every Device on the job when this issue went out, so the next one can cloud what is new (new-device-clouds.ts). Missing on older issues. */
   readonly deviceIds?: readonly string[];
+  /**
+   * Where each placed Device sat and what it was when this issue went out: "sheetId|xIn|yIn|blockId|typical" by Device id,
+   * so the next issue can cloud one that was moved, changed or deleted. Kept on the latest issue only.
+   */
+  readonly deviceMarks?: Readonly<Record<string, string>>;
 };
 
 export function defaultFrontMatter(): FrontMatter {
@@ -239,7 +244,10 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     if (!id) return [];
     const tags = parseTagSnapshot(raw.cableTags);
     const ports = parsePortSnapshot(raw.doorPorts);
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}) }];
+    const marks = typeof raw.deviceMarks === "object" && raw.deviceMarks !== null && !Array.isArray(raw.deviceMarks)
+      ? Object.fromEntries(Object.entries(raw.deviceMarks as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length <= 200))
+      : undefined;
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}), ...(marks ? { deviceMarks: marks } : {}) }];
   });
 }
 

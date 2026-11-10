@@ -1,3 +1,4 @@
+import { typicalCode } from "./typicals.ts";
 import { closetSpotOn } from "./links/types.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
@@ -560,6 +561,11 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   }
   // Round 7 review: a Description typed in the right panel read "Edit a
   // schedule cell", and a Door put in a Wall read "Change Wall or opening".
+  // A library Typical picked in a Device's Typical row is one step: it read "Add Typical from the library A7".
+  if (action.type === "copyLibraryTypical" && action.deviceIds && action.deviceIds.length > 0) {
+    const names = before.devices.filter((item) => action.deviceIds!.includes(item.id)).map((item) => item.name);
+    return `Set Typical ${typicalCode(action.typical)} on ${names.length === 1 ? names[0] : `${action.deviceIds.length} Devices`}`;
+  }
   if (action.type === "setDeviceLinkText") {
     const device = before.devices.find((item) => item.id === action.deviceId);
     return device ? `Edit ${device.name}: ${action.field === "cable" ? "Cable" : "Typical"}` : label;

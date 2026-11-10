@@ -83,4 +83,26 @@ describe("hand-set bubbles after the ring changes size", () => {
     });
     expect(Math.hypot(centers[0]!.x - centers[1]!.x, centers[0]!.y - centers[1]!.y)).toBeGreaterThanOrEqual(centers[0]!.r + centers[1]!.r - 0.002);
   });
+
+  it("brings a hand-set bubble dragged past the frame back inside it (Watchung SPK-1-177)", () => {
+    let doc = job(1, 1);
+    doc = act(doc, { type: "setDeviceTag", deviceIds: [doc.devices[0]!.id], at: { dxIn: 0, dyIn: -5.9 } });
+    const tag = paperTagsFor(doc, findSheet(doc, "B1")!).get(doc.devices[0]!.id)!;
+    const p = doc.devices[0]!.placement as { yIn: number };
+    expect(p.yIn + tag.box.top).toBeGreaterThanOrEqual(0);
+  });
+
+  it("drops a hand-set spot that covers another Device's symbol (Saddle River's amplifiers)", () => {
+    let doc = job(2, 0.6);
+    const [a, b] = doc.devices;
+    const pa = a!.placement as { xIn: number; yIn: number };
+    const pb = b!.placement as { xIn: number; yIn: number };
+    // The first one's bubble is dragged right onto the second one's symbol.
+    doc = act(doc, { type: "setDeviceTag", deviceIds: [a!.id], at: { dxIn: pb.xIn - pa.xIn, dyIn: pb.yIn - pa.yIn } });
+    const tag = paperTagsFor(doc, findSheet(doc, "B1")!).get(a!.id)!;
+    const cx = pa.xIn + (tag.box.left + tag.box.right) / 2;
+    const cy = pa.yIn + (tag.box.top + tag.box.bottom) / 2;
+    const r = (tag.box.right - tag.box.left) / 2;
+    expect(Math.hypot(cx - pb.xIn, cy - pb.yIn)).toBeGreaterThan(r);
+  });
 });

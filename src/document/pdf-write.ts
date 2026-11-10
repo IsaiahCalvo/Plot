@@ -769,13 +769,22 @@ function silentToUnicode(): string {
  * it. No object streams, for the same reason and for older PDF readers.
  */
 /** What the writer adds for a reader: each page's label and bookmark, and the job's Layer names (pdf-layers.ts). */
-export type IssueReaderMeta = { readonly pages?: readonly IssuePageMeta[]; readonly layers?: readonly IssueLayerName[] };
+export type IssueReaderMeta = {
+  readonly pages?: readonly IssuePageMeta[];
+  readonly layers?: readonly IssueLayerName[];
+  /** The file's Title and Author, as a PDF viewer's tab and Properties show them. No dates: the same job writes the same bytes. */
+  readonly title?: string;
+  readonly author?: string;
+};
 
 export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: IssueReaderMeta = {}): Promise<Uint8Array> {
   if (pages.length === 0) {
     throw new Error("This Project has no Sheets to Issue");
   }
   const doc = await PDFDocument.create({ updateMetadata: false });
+  // A viewer's tab read the file name's path or "Untitled", and Properties was empty (hand-off walk, 2026-11-09).
+  if (meta.title?.trim()) doc.setTitle(meta.title.trim(), { showInWindowTitleBar: true });
+  if (meta.author?.trim()) doc.setAuthor(meta.author.trim());
   const context = doc.context;
   const fonts = context.obj({});
   for (const [name, face] of STANDARD_FONTS) {

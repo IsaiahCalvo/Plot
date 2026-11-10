@@ -267,8 +267,10 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   leader(out, { x: cx - r * 0.45, y: cy + r * 0.89 }, sub("Cable Type Reference"), tx - 0.12);
   y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "AA", "refers to the cable the device takes.");
   // This job's one-code tags (tag-bubble.ts loneHalfOf): say which code stands alone, since "A1" names a cable and a Typical.
-  if (labeling.lone === "cable") lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "AA", "stands alone under the name where the device has no typical.");
-  if (labeling.lone === "typical") lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "BB", "stands alone under the name where the device takes no cable.");
+  if (labeling.lone === "cable") y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "AA", "stands alone under the name where the device has no typical.");
+  if (labeling.lone === "typical") y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "BB", "stands alone under the name where the device takes no cable.");
+  // A long cable list prints its first code and a count (tag-bubble.ts countedCables): say what the count is.
+  if (labeling.counted) lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "AA+2", "is that cable and two more; the schedules name each.");
 }
 
 /** Clear paper on each side of a centered cell, in canvas inches: SE-011's Description sits about a letter and a half off Applications. */

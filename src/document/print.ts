@@ -1,4 +1,5 @@
 import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { EDC_COMPANY } from "./template.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { isCustomTableSheet, type CustomHost } from "./tables/custom.ts";
 import { BAND_FILL } from "./set-schedules/layout.ts";
@@ -644,7 +645,10 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
     const label = drawingNumber(sheet.id);
     return { label, title: sheetBookmarkTitle(label, sheet.titleBlock.drawingTitle || sheet.name) };
   });
-  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers() });
+  // The file's own Title, as the title blocks read: the job and the last revision recorded.
+  const lastIssue = document.issues?.at(-1)?.number.trim();
+  const title = `${document.project.name}${lastIssue ? ` Rev ${lastIssue}` : ""}${draft ? " (draft)" : ""}`;
+  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers(), title, author: EDC_COMPANY.name });
   // Half size (11x17) is one transform per page at write time (riser decision 11).
   return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));
 }

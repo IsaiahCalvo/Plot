@@ -18,6 +18,7 @@ import { glyphReachIn } from "./glyph-reach.ts";
 import { drawnSymbol, type SymbolHost } from "./plan-symbols.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
+import { enlargedCrop } from "./enlarged-plans.ts";
 import { wallScene, wordsAndGlyphs, zoneTagLines } from "./wall-scene.ts";
 import { printedMarkerNumber } from "./notes.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
@@ -239,6 +240,9 @@ function pinnedTag(item: TagItem): PrintedTag {
   };
 }
 
+/** How far a hand-set ring may reach over a neighbour's symbol before its spot is dropped: a touch at the edge is his choice. */
+const PIN_ON_SYMBOL_SLACK_IN = 0.03;
+
 /** Split bubbles, set Schneider's way (bubble-place.ts). */
 function printedBubbles(
   items: readonly TagItem[],
@@ -257,9 +261,22 @@ function printedBubbles(
   // then finds its own clear spot, as an unpinned tag does, so no two rings ever print lapped.
   const pins: ({ dxIn: number; dyIn: number } | undefined)[] = [];
   items.forEach((item, index) => {
-    const spot = item.device.tagAt ? settledBubbleSpot(item.device.placement.widthIn, item.device.placement.heightIn, item.device.tagAt, item.w / 2, edgeOf(symbols, item.device).edge) : undefined;
+    const set = item.device.tagAt ? settledBubbleSpot(item.device.placement.widthIn, item.device.placement.heightIn, item.device.tagAt, item.w / 2, edgeOf(symbols, item.device).edge) : undefined;
+    // A spot past the frame's clear box comes back inside it: no bubble prints across the frame line (Watchung SPK-1-177).
+    const r = item.w / 2;
+    const spot = set && bounds && bounds.right - bounds.left > item.w && bounds.bottom - bounds.top > item.w
+      ? { dxIn: Math.min(Math.max(item.cx + set.dxIn, bounds.left + r), bounds.right - r) - item.cx, dyIn: Math.min(Math.max(item.cy + set.dyIn, bounds.top + r), bounds.bottom - r) - item.cy }
+      : set;
     const lapped = spot && pins.some((other, k) => other && Math.hypot(item.cx + spot.dxIn - items[k]!.cx - other.dxIn, item.cy + spot.dyIn - items[k]!.cy - other.dyIn) < (item.w + items[k]!.w) / 2 - 0.002);
-    pins[index] = lapped ? undefined : spot;
+    // A spot that covers another Device's symbol hides that Device (Saddle River's amplifier bubbles over the AMP boxes).
+    const onSymbol = spot && items.some((other, k) => {
+      if (k === index) return false;
+      const p = other.device.placement;
+      const nx = Math.min(Math.max(item.cx + spot.dxIn, other.cx - p.widthIn / 2), other.cx + p.widthIn / 2);
+      const ny = Math.min(Math.max(item.cy + spot.dyIn, other.cy - p.heightIn / 2), other.cy + p.heightIn / 2);
+      return Math.hypot(item.cx + spot.dxIn - nx, item.cy + spot.dyIn - ny) < r - PIN_ON_SYMBOL_SLACK_IN;
+    });
+    pins[index] = lapped || onSymbol ? undefined : spot;
   });
   const places = placeBubbles(
     items.map((item, index) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(pins[index] ? { pinned: pins[index]! } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
@@ -503,8 +520,22 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
     const box = matchLabelBox(label);
     out.push({ text, own: true, x0: box.left, y0: box.top, x1: box.right, y1: box.bottom });
   }
+  // A view's callout on the main plan (view-callout.ts): its box or cloud line is Plot's own ink, so a
+  // bubble sits inside it or outside it, never across it (Englewood B02's cloud through C-1-29's bubble).
+  for (const plan of sheet.enlargedPlans ?? []) {
+    if (!plan.callout) continue;
+    const crop = enlargedCrop(sheet, plan);
+    const pad = CALLOUT_LINE_CLEAR_IN;
+    const [x0, y0, x1, y1] = [crop.xIn, crop.yIn, crop.xIn + crop.widthIn, crop.yIn + crop.heightIn];
+    for (const [a, b, c, d] of [[x0, y0, x1, y0], [x0, y1, x1, y1], [x0, y0, x0, y1], [x1, y0, x1, y1]] as const) {
+      out.push({ text: "callout", own: true, x0: a - pad, y0: b - pad, x1: c + pad, y1: d + pad });
+    }
+  }
   return out;
 }
+
+/** The paper a bubble keeps clear each side of a view callout's line: a cloud's arcs bulge about this far. */
+const CALLOUT_LINE_CLEAR_IN = 0.06;
 
 /**
  * The bubbles larger than the Sheet's: a long tag's own ring, by Device id
@@ -554,8 +585,10 @@ export function sheetBubbleWordPt(document: TagDocument, devices: readonly Devic
  * A plan is crowded when, at Schneider's usual ring, this share of its bubbles
  * cannot sit by their symbols and need a leader back. SE-011's plans have
  * none; the leaders start on Galaxy's crowded Level 1, drawn at the small ring.
+ * One in ten read too soon: Hillsdale B01 (9 of 74 led in this clean layout, 4 as
+ * printed) went to the small ring and 4.8 pt words with room to spare (fourth look pass).
  */
-const CROWDED_SHARE = 0.1;
+const CROWDED_SHARE = 0.15;
 /** Fewer led bubbles than this never make a plan crowded: three tags round one door are not a crowd. */
 const CROWDED_LEAST = 4;
 const crowdCache = new Map<string, { key: string; crowded: boolean }>();
@@ -601,19 +634,7 @@ function planIsCrowded(sheet: Sheet, tagged: readonly Placed[], diameterIn: numb
   if (cached && cached.key === key) return cached.crowded;
   const places = placeBubbles(tagged.map((d) => ({ cx: d.placement.xIn, cy: d.placement.yIn, w: d.placement.widthIn, h: d.placement.heightIn })), diameterIn, [], bounds, []);
   const led = places.filter((place) => place.leader).length;
-  // Two rings that cannot both find clear paper: the plan is too tight for the usual ring, whatever its leader count.
-  let lapped = false;
-  for (let i = 0; i < places.length && !lapped; i++) {
-    for (let j = i + 1; j < places.length; j++) {
-      const a = tagged[i]!.placement;
-      const b = tagged[j]!.placement;
-      if (Math.hypot(a.xIn + places[i]!.dx - b.xIn - places[j]!.dx, a.yIn + places[i]!.dy - b.yIn - places[j]!.dy) < diameterIn - 0.002) {
-        lapped = true;
-        break;
-      }
-    }
-  }
-  const crowded = lapped || (led >= CROWDED_LEAST && led >= tagged.length * CROWDED_SHARE);
+  const crowded = led >= CROWDED_LEAST && led >= tagged.length * CROWDED_SHARE;
   crowdCache.set(sheet.id, { key, crowded });
   return crowded;
 }
