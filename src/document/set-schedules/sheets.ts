@@ -87,6 +87,10 @@ export function setScheduleKindOfSheet(sheet: Pick<Sheet, "kind" | "sheetTable">
 }
 
 /** A blank Arch D Sheet's Viewport: every schedule Sheet has the same one. */
+export function scheduleSheetBox(): { w: number; h: number } {
+  return pageBox();
+}
+
 function pageBox(): { w: number; h: number } {
   const box = viewportBoxInches({ template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE) } as Sheet);
   return { w: box.w, h: box.h };
@@ -526,6 +530,17 @@ function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
   // Which Sheet it rides is by plain room, with or without its own Sheet: the job opens to the Sheets it was saved with.
   const sheet = takes(shareRoom());
   return sheet ? { key: sheet.kind, y: sheet.bottom + SHARE_GAP_IN, layout, note } : null;
+}
+
+/**
+ * How far down the Enclosure Schedule's Sheet its tables reach, riders, guests and the Patching Schedule
+ * counted, in Viewport inches; null when that Sheet takes nothing more (none, his notes or a lock, its own Sheet).
+ */
+export function leadSheetBottomIn(host: ShareHost): number | null {
+  const lead = placeGuests(host, setSchedulesInSet(host)).sheets.find((sheet) => sheet.kind === ENCLOSURE_LEAD);
+  if (!lead || lead.closed !== null) return null;
+  const ride = patchingRide(host);
+  return ride?.key === ENCLOSURE_LEAD ? ride.y + blockHeightIn(ride.layout) + (ride.note ? PATCHING_NOTE_IN : 0) : lead.bottom;
 }
 
 /** Clear paper a Sheet must keep, in Viewport inches, before a Patching Schedule with its own Sheet rides it again: about an eighth of the page. */

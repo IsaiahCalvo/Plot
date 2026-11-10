@@ -19,7 +19,7 @@ const lineIn = (pt: number) => (pt / 72) * 1.3;
 /** Body words at Schneider's wall-layout labels, 6 pt on 11x17, never larger: a light closet does not print in poster type. */
 export const WALL_MAX_SCALE = canvasPt(TYPE.partLabel) / TEXT.body;
 /** Schneider's wall-layout titles, 8.04 pt bold on 11x17. */
-const WALL_TITLE_PT = canvasPt(WALL.title);
+export const WALL_TITLE_PT = canvasPt(WALL.title);
 
 export type WallSlot = { readonly x: number; readonly w: number };
 
@@ -95,6 +95,27 @@ function score(scales: readonly number[]): { least: number; sum: number } {
   return { least: Math.min(...scales), sum: scales.reduce((s, v) => s + v, 0) };
 }
 
+const smallMemo = new WeakMap<object, number>();
+
+/** The smallest text size a column draws, in its own units. */
+function smallestWords(column: WallColumn["column"]): number {
+  let small = smallMemo.get(column);
+  if (small === undefined) {
+    small = TEXT.body;
+    for (const p of column.drawing.prims) if (p.t === "text" && p.s.trim() && p.size < small) small = p.size;
+    smallMemo.set(column, small);
+  }
+  return small;
+}
+
+/** No word on a wall or rack Sheet prints smaller than this, in points on 11x17 (`plot job check`, text height). */
+export const WALL_MIN_TEXT_PT = 4.5;
+
+/** A text size in a column's own units, as points on 11x17 at a scale. */
+export function printedPt(size: number, scale: number): number {
+  return (size / TEXT.body) * TYPE.partLabel * (scale / WALL_MAX_SCALE);
+}
+
 /**
  * The column with its line weights set so they print at the weights the drawing names, in
  * points on 11x17, whatever scale the Sheet gives it: plywood stays 0.25 pt and an
@@ -102,15 +123,20 @@ function score(scales: readonly number[]): { least: number; sum: number } {
  */
 export function printedWeights(column: WallColumn["column"], scale: number): WallColumn["column"] {
   const k = PAGE_DRAWING_SCALE / scale;
-  if (!(k > 0) || Math.abs(k - 1) < 1e-9) return column;
+  if (!(k > 0)) return column;
+  // The floor under every word: where a crowded Sheet shrinks a column, its smallest words stop at 4.5 pt.
+  // A rack's unit numbers are 5 pt where the labels are 6 pt, so they went under first (Kent Place G02, 4.43 pt).
+  const floor = (WALL_MIN_TEXT_PT * TEXT.body * WALL_MAX_SCALE) / (TYPE.partLabel * scale);
+  const low = printedPt(smallestWords(column), scale) < WALL_MIN_TEXT_PT;
+  if (Math.abs(k - 1) < 1e-9 && !low) return column;
   const prims = column.drawing.prims.map((p) => {
-    if (p.t === "text") return p;
+    if (p.t === "text") return low && p.size < floor ? { ...p, size: floor } : p;
     const q = { ...p } as Record<string, unknown>;
     for (const key of ["w", "sw"] as const) if (typeof q[key] === "number" && key in p && (key === "sw" || p.t !== "rect")) q[key] = (q[key] as number) * k;
     if (Array.isArray(q.dash)) q.dash = (q.dash as number[]).map((d) => d * k);
     return q as typeof p;
   });
-  return { ...column, drawing: { ...column.drawing, prims }, hash: `${column.hash}:w${k.toFixed(4)}` };
+  return { ...column, drawing: { ...column.drawing, prims }, hash: `${column.hash}:w${k.toFixed(4)}${low ? `:t${floor.toFixed(4)}` : ""}` };
 }
 
 export function wallFieldItems(all: readonly WallColumn[], w: number, h: number): DetailItem[] {

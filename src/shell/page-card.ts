@@ -4,6 +4,7 @@ import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { BOARD_SHARE, boardRideOf } from "../document/panel-sheets.ts";
+import { WALL_SHARE, wallRide, wallRideOffered } from "../document/wall-fields/sheets.ts";
 import { isScheduleAlone } from "../document/schedule-placement.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
@@ -94,6 +95,20 @@ function changesHtml(document: PlotDocument, sheet: Sheet): string {
  * (panel-sheets.ts, `boardRide`), and unticked on that Sheet and on the Board Schedule's own H Sheet
  * once he gave it one. The same switch as `plot schedule sheets <job> board --own-sheet|--share`.
  */
+/**
+ * "Existing walls on this Sheet": on G's Enclosure Schedule Sheet when the set has one Sheet of unsurveyed
+ * walls. Ticked while they print here (wall-fields/sheets.ts, `wallRide`); unticked once he gave them their own.
+ */
+export function wallShareHtml(document: PlotDocument, recipe: string): string {
+  if (recipe !== "enclosureSchedule" || !wallRideOffered(document)) return "";
+  const alone = isScheduleAlone(document, WALL_SHARE);
+  const rides = wallRide(document) !== null;
+  if (!rides && !alone) return "";
+  const off = canEdit() ? "" : "disabled";
+  const note = rides ? "The existing walls' equipment lists print under the schedules here. Untick to give them their own Sheet." : "The existing walls have their own Sheet. Tick to print them here when there is room.";
+  return `<label class="p-check pc-check" title="${esc(note)}"><input type="checkbox" data-pc-wall-share ${rides ? "checked" : ""} ${off} /><span>Existing walls on this Sheet</span></label><p class="pp-note">${esc(note)}</p>`;
+}
+
 export function boardShareHtml(document: PlotDocument, sheet: Sheet, recipe: string): string {
   if (recipe !== "enclosureSchedule" && recipe !== "boardSchedule") return "";
   const alone = isScheduleAlone(document, BOARD_SHARE);
@@ -185,7 +200,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${coverageShowHtml(document, sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -202,7 +217,7 @@ export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: 
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
-  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${coverageShowHtml(document, sheet)}`;
+  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}`;
   const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
   return {
     heading: page.heading,
@@ -287,6 +302,9 @@ export function installPageCard(): void {
       const cones = layerId === LAYER_VIEW_CONES;
       const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : "Gateway reach";
       panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${layerId === LAYER_PLAN_LEGEND ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
+    } else if (field instanceof HTMLInputElement && field.hasAttribute("data-pc-wall-share")) {
+      const share = field.checked;
+      panelAction.peek()?.({ type: "setScheduleAlone", kind: WALL_SHARE, alone: !share }, share ? "The existing walls print on the Enclosure Schedule's Sheet when there is room" : "The existing walls have their own Sheet");
     } else if (field instanceof HTMLInputElement && field.hasAttribute("data-pc-board-share")) {
       const share = field.checked;
       panelAction.peek()?.({ type: "setScheduleAlone", kind: BOARD_SHARE, alone: !share }, share ? "The Board Schedule prints under the Enclosure Schedule when both fit" : "The Board Schedule has its own Sheet in H");

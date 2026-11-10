@@ -392,6 +392,25 @@ function columnKeys(e: WallEntry): Map<string, number> {
   return drawingKeys([...g.wall, ...(g.rack?.items ?? [])]);
 }
 
+const existingMemo = new WeakMap<ClosetGear, WallColumn>();
+
+/**
+ * One existing wall's column, drawn alone. It is words and tables, no drawing art, so it is cheap enough to
+ * ask while Section G's pages are worked out (sheets.ts, `wallRide`), where drawing every closet is not.
+ */
+export function existingWallColumn(e: WallEntry): WallColumn {
+  const known = existingMemo.get(e.gear);
+  if (known) return known;
+  const prev = setBodyFace("arial");
+  try {
+    const made = column(e.id, e.gear.closet, e.kind, e.title, existingColumn(e.gear, columnKeys(e)));
+    existingMemo.set(e.gear, made);
+    return made;
+  } finally {
+    setBodyFace(prev);
+  }
+}
+
 function buildSet(host: WallFieldHost): WallFieldSet {
   const { gear, entries } = wallFieldPlan(host);
   const columns = entries.map((e) => {

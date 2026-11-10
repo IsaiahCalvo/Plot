@@ -4,7 +4,7 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { isScheduleAlone, isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleAlone, withScheduleKept, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-schedules/index.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
-import { withWallFieldSheets } from "./wall-fields/sheets.ts";
+import { WALL_SHARE, withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { BOARD_SHARE } from "./panel-sheets.ts";
 import { ENCLOSURE_LEAD, patchingRide, settlingPatching, setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
@@ -29,6 +29,7 @@ export function printedTitle(kind: string): string {
   if (kind === "patching") return PATCHING_TITLE;
   if (isCustomKind(kind)) return customSpec(kind).title;
   if (kind === BOARD_SHARE) return "Board Schedule";
+  if (kind === WALL_SHARE) return "Existing Wall Layout";
   return isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind;
 }
 
@@ -72,6 +73,11 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
     const marked: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
     return withBoardPages(marked);
   }
+  if (kind === WALL_SHARE) {
+    // The unsurveyed walls ride the Enclosure Schedule's Sheet or keep their own (wall-fields/sheets.ts, `wallRide`).
+    if (isScheduleAlone(document, kind) === alone) return document;
+    return withBoardPages({ ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) });
+  }
   if (kind === "patching") {
     // The Patching Schedule rides a Section G schedule Sheet or keeps D01 (set-schedules/sheets.ts, `patchingRide`).
     if (isScheduleAlone(document, kind) === alone) return document;
@@ -80,7 +86,7 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
     const on = !isScheduleOff(marked, kind) && ride === null && (patchingLinesOf(marked).length > 0 || marked.sections.some((section) => section.sheets.some(isPatchingSheet)));
     return settlingPatching(ride?.key ?? null, () => withBoardPages({ ...marked, sections: patchingSections(marked, on) }));
   }
-  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule or the Board Schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}.`);
+  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule, the Board Schedule or the existing walls share a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}, ${WALL_SHARE}.`);
   if (isScheduleAlone(document, kind) === alone) return document;
   // A schedule that rode Section G's Sheet from another Section changes that Sheet's name too (wall-fields/sheets.ts).
   return withBoardPages({ ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) });
