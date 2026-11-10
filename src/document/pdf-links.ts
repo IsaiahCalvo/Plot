@@ -197,6 +197,17 @@ function widthPt(run: Run, text: string): number {
   return regularWidthIn(text, run.sizePt) * 72 * run.stretch * (run.narrow ? 0.82 : 1);
 }
 
+/** One shown run for a check of an issued page: its words, its height on the page (points) and where it starts. */
+export type PageText = { readonly text: string; readonly sizePt: number; readonly x: number; readonly y: number };
+
+/** Every text run a page shows, at the size it prints (the page's own scale folded in). */
+export function pageTexts(operators: string): PageText[] {
+  return textRuns(operators).map((run) => {
+    const [x, y] = through(run.at, 0, 0);
+    return { text: run.text, sizePt: run.sizePt * Math.hypot(run.at[2], run.at[3]), x, y };
+  });
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
