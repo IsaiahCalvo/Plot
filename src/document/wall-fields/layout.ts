@@ -41,6 +41,10 @@ function drawingTop(lines: number): number {
  * the columns are too wide together, all shrink by the same share.
  */
 export function wallFieldSlots(columns: readonly WallColumn[], w: number, h: number): { scale: number; scales: number[]; slots: WallSlot[] } {
+  return slotsOf(laidColumns(columns, w, h), w, h);
+}
+
+function slotsOf(columns: readonly WallColumn[], w: number, h: number): { scale: number; scales: number[]; slots: WallSlot[] } {
   if (columns.length === 0) return { scale: 1, scales: [], slots: [] };
   const even = w / columns.length - PAD_IN * 2;
   const tall = (c: WallColumn) => Math.max(0.5, h - PAD_IN - drawingTop(titleLines(c.title, even).length)) / c.column.box.h;
@@ -58,6 +62,37 @@ export function wallFieldSlots(columns: readonly WallColumn[], w: number, h: num
     return slot;
   });
   return { scale, scales, slots };
+}
+
+/** A column grows by at least this share before its tables move beside the drawing: a hair more is no reason to change how a Sheet reads. */
+const BESIDE_GAIN = 1.03;
+
+/**
+ * The columns as this Sheet prints them: each with its tables under the drawing, or beside it where that
+ * prints the Sheet's smallest words larger (`WallColumn.beside`). An unsurveyed wall alone on its Sheet
+ * runs its tables across. Every reader of a G Sheet lays it out through here, so they all see one choice.
+ */
+export function laidColumns(columns: readonly WallColumn[], w: number, h: number): readonly WallColumn[] {
+  if (!columns.some((c) => c.beside)) return columns;
+  const turned = (c: WallColumn): WallColumn => ({ ...c, column: c.beside! });
+  if (columns.length === 1 && columns[0]!.kind === "existing") return [turned(columns[0]!)];
+  const able = columns.map((c, k) => (c.beside && c.kind !== "existing" ? k : -1)).filter((k) => k >= 0);
+  let best = columns;
+  let bestScore = score(slotsOf(columns, w, h).scales);
+  // Every mix of under and beside: a Sheet holds three columns at most.
+  for (let mask = 1; mask < 1 << able.length; mask += 1) {
+    const mix = columns.map((c, k) => (able.includes(k) && mask & (1 << able.indexOf(k)) ? turned(c) : c));
+    const got = score(slotsOf(mix, w, h).scales);
+    if (got.least > bestScore.least * BESIDE_GAIN || (got.least >= bestScore.least && got.sum > bestScore.sum * BESIDE_GAIN)) {
+      best = mix;
+      bestScore = got;
+    }
+  }
+  return best;
+}
+
+function score(scales: readonly number[]): { least: number; sum: number } {
+  return { least: Math.min(...scales), sum: scales.reduce((s, v) => s + v, 0) };
 }
 
 /**
@@ -78,9 +113,10 @@ export function printedWeights(column: WallColumn["column"], scale: number): Wal
   return { ...column, drawing: { ...column.drawing, prims }, hash: `${column.hash}:w${k.toFixed(4)}` };
 }
 
-export function wallFieldItems(columns: readonly WallColumn[], w: number, h: number): DetailItem[] {
+export function wallFieldItems(all: readonly WallColumn[], w: number, h: number): DetailItem[] {
   const items: DetailItem[] = [];
-  const { scales, slots } = wallFieldSlots(columns, w, h);
+  const columns = laidColumns(all, w, h);
+  const { scales, slots } = slotsOf(columns, w, h);
   for (const slot of slots.slice(1)) items.push({ kind: "rule", x1: slot.x, y1: PAD_IN, x2: slot.x, y2: h - PAD_IN });
   columns.forEach((c, index) => {
     const slot = slots[index]!;

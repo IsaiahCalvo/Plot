@@ -62,7 +62,9 @@ export function wallPageGroups<T extends Groupable>(entries: readonly T[]): T[][
   for (const e of entries) {
     const closet = closetOf(e.id);
     const page = pages.at(-1);
-    if (page && existing(e) && page.every(existing) && page.length < EXISTING_WALL_COLUMNS) page.push(e);
+    // It joins a Sheet of light one-column closets too (a pole enclosure beside an existing wall), not a full wall or a wall and its rack:
+    // Englewood's second existing wall printed alone on G03 beside a G02 with room.
+    if (page && existing(e) && page.every((one) => existing(one) || light(one)) && page.length < EXISTING_WALL_COLUMNS) page.push(e);
     else if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else if (page && sharing && light(e) && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else {
