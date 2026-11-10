@@ -112,4 +112,34 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")));
     await page.context().close();
   }, 120_000);
+
+  for (const [name, mod] of [["Windows keys", "Control"], ["Mac keys", "Meta"]] as const) {
+    it(`Copy takes a row picked on a schedule page, and Duplicate says where its Device is (${name})`, async () => {
+      const page = await open();
+      await openSheet(page, "N1");
+      await pickRow(page);
+      const toast = (): Promise<string> => page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
+
+      // Duplicate would add a Device to a plan that is not on screen: it says where instead, and writes nothing.
+      await page.keyboard.press(`${mod}+d`);
+      await page.waitForFunction(() => /Open B\d+ to duplicate it/.test(document.querySelector(".toast")?.textContent ?? ""));
+      expect(await undoLabel(page)).toBe("Nothing to undo");
+
+      // Copy used to do nothing and say nothing; Paste then said "Nothing to paste".
+      await page.keyboard.press(`${mod}+c`);
+      await page.waitForFunction(() => /^Copied /.test(document.querySelector(".toast")?.textContent?.trim() ?? ""));
+      expect(await toast()).toMatch(/Paste it on a plan/);
+
+      // On its plan the copy pastes as a new Device.
+      await openSheet(page, "B1");
+      const before = await page.locator("[data-desk] .device-layer .device-mark").count();
+      const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+      await page.mouse.dblclick(box.x + box.width * 0.5, box.y + box.height * 0.06);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      await page.keyboard.press(`${mod}+v`);
+      await page.waitForFunction((n) => document.querySelectorAll("[data-desk] .device-layer .device-mark").length === n + 1, before);
+      await page.context().close();
+    }, 120_000);
+  }
 });
