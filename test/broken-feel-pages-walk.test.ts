@@ -154,9 +154,9 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const picked = await bar();
     expect(picked).toMatch(/^Selecting /);
 
-    // Visio keeps a shape picked through a nudge. The bar and the outlines used to go at the first arrow.
+    // Visio keeps a shape picked through a nudge. The bar and the outlines used to go at the first arrow. PR #304 names a burst of arrows Nudge, as on the plan.
     await page.keyboard.press("ArrowRight");
-    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move a box");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
     await page.waitForTimeout(500);
     expect(await bar()).toBe(picked);
     await page.keyboard.press("Control+z");
