@@ -44,13 +44,13 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     text(u.x(x + 6), u.x(y + box.h + U.closetLabel), closetLabel(box.info.closet), { size: u.pt(U.textPt), bold: true, trace }),
   ];
   const heads = box.info.headEnd;
-  const sx = x + stackLeft(box.stack, f);
+  const sx = x + stackLeft(box.stack, f, box.info);
   const below = box.headsBelow === true;
   const top = y + (heads.length > 0 && !below ? U.stackTopHead : U.stackTop);
   const slots = stackSlots(box.stack);
   const centers: { x: number; y: number; w: number; h: number }[] = [];
   box.stack.forEach((item, index) => {
-    const sx = x + stackLeft(box.stack, f) + slots[index]!.dx;
+    const sx = x + stackLeft(box.stack, f, box.info) + slots[index]!.dx;
     const sy = top + slots[index]!.dy;
     // Gear in another closet (strobes to the LENS cabinet in the MDF) is words only, no box.
     if (!item.direct || item.direct.here) out.push({ kind: "box", x: u.x(sx), y: u.x(sy), w: u.x(item.w), h: u.x(item.h), widthPt: u.pt(U.boxW), trace });
@@ -122,7 +122,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const last = label[1];
     if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
   });
-  const hx = x + headOffset(box.stack, f);
+  const hx = x + headOffset(box.stack, f, box.info);
   let right = { x: x + box.w, y: ppY };
   if (below) {
     // Too narrow for the column beside the stack: the gear stands under the switch, inside the box, each fed off the
