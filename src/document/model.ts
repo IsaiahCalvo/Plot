@@ -1664,12 +1664,21 @@ function setSheetLayerOn(input: {
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
   wrapSelectError(() => requireLayer(input.document.layers, input.layerId));
-  return updateSheet(
+  const next = updateSheet(
     input.document,
     input.sheetId,
     { ...sheet, layerStates: setLayerStateOn(sheet.layerStates, input.layerId, input) },
     input.now,
   );
+  // A Layer that is hidden lets go of what was picked on it, as AutoCAD does when a layer is frozen.
+  // The pick used to stay: the arrows still moved a Device he could no longer see, and Delete still
+  // asked about it (broken-feel audit, 2026-11-10). A locked Layer keeps its pick: its things can
+  // still be picked to read their card, and the edits themselves refuse (assertUnlocked).
+  const selection = next.selection;
+  if (input.hidden !== true || selection.kind === "none" || selection.sheetId !== input.sheetId) return next;
+  const items = selectionItems(selection);
+  const kept = items.filter((item) => layerIdOfItem(next, sheet, item) !== input.layerId);
+  return kept.length === items.length ? next : withSelection(next, selectionOfItems(input.sheetId, kept), input.now);
 }
 
 function withSheetSelection(
@@ -3133,6 +3142,12 @@ function applyActionCore(input: {
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
     case "moveDevices": {
       const sheet = requireSheet(document, action.sheetId);
+      // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already
+      // said so, while the arrow keys still nudged it (broken-feel audit, 2026-11-10).
+      for (const id of action.deviceIds) {
+        const layerId = document.devices.find((device) => device.id === id)?.layerId;
+        if (layerId) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId, verb: "move" }));
+      }
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
       );

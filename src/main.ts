@@ -424,9 +424,15 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     const shape = sheet.shapes.find((entry) => entry.id === id);
     return shape ? !isLayerLocked(sheet.layerStates, shape.layerId) : false;
   });
-  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id);
+  // Devices on a locked Layer stay too; they used to move (broken-feel audit, 2026-11-10).
+  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id).filter((id) => {
+    const layerId = state.document?.devices.find((entry) => entry.id === id)?.layerId;
+    return !layerId || !isLayerLocked(sheet.layerStates, layerId);
+  });
   const pathwayIds = pickedPathwayIds();
   if (shapeIds.length + deviceIds.length + pathwayIds.length === 0) {
+    // Everything picked is locked: the key says why nothing moved.
+    sayLockedPick("move");
     return;
   }
   const key = "nudge";
@@ -5499,11 +5505,31 @@ function sayHiddenPick(verb: string): boolean {
   return true;
 }
 
+/**
+ * The picked things on a locked Layer of the open Sheet: Delete used to ask its
+ * question first and refuse after the answer. True when it said so instead.
+ */
+function sayLockedPick(verb: string): boolean {
+  const doc = state.document;
+  const sheet = selectedSheet();
+  if (!doc || !sheet) return false;
+  const items: PickItem[] = doc.selection.kind !== "none" && doc.selection.sheetId === sheet.id ? selectionItems(doc.selection) : [];
+  const layerIds = items.flatMap((item) => {
+    const layerId = item.kind === "device" ? doc.devices.find((device) => device.id === item.id)?.layerId : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : undefined;
+    return layerId && isLayerLocked(sheet.layerStates, layerId) ? [layerId] : [];
+  });
+  if (layerIds.length === 0) return false;
+  const names = doc.layers.filter((layer) => layerIds.includes(layer.id)).map((layer) => layer.name);
+  setStatus(names.length === 1 ? `The ${names[0]} Layer is locked on this Sheet. Unlock it in Layers to ${verb} this.` : `These Layers are locked on this Sheet. Unlock them in Layers to ${verb} this.`, "error");
+  render();
+  return true;
+}
+
 function promptDeleteSelection(): void {
   if (!state.document) {
     return;
   }
-  if (sayHiddenPick("delete")) {
+  if (sayHiddenPick("delete") || sayLockedPick("delete")) {
     return;
   }
   closeChromeMenus();
@@ -6396,6 +6422,8 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
         action: { type: "setSheetLayerLocked", sheetId: state.selectedSheetId, layerId: patch.layerId, locked: patch.locked },
       });
     }
+    // A hidden Layer lets go of its part of the pick (model.ts): the card and the keys follow.
+    syncSelectedDevice();
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
     // The eye and lock act on this Sheet only, so the toast names it (UI audit 35).
     const where = drawingNumber(state.selectedSheetId);
@@ -6458,11 +6486,14 @@ function showStepSheet(before: PlotDocument, after: PlotDocument): void {
   closeChromeMenus();
 }
 
-/** What the open page draws right now, to tell whether a step changed any of it. */
+/** What the open page and the side panels draw right now, to tell whether a step changed any of it. */
 function pageMarkup(): string {
   const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  // The open left panel is a sign too when it shows the step (a Layer's lock in Layers, the list in History).
+  // The right panel is left out: its Next card and Undo buttons change with every step.
+  const panels = [...document.querySelectorAll<HTMLElement>(".left-panel")].filter((panel) => panel.getClientRects().length > 0).map((panel) => panel.innerHTML).join("\n");
   // `is-settling` only eases tags and the frame for a moment after a paint (device-tags.ts); it is no change to the page.
-  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}`;
+  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}\n${panels}`;
 }
 
 /**
