@@ -5,8 +5,10 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
  * One floor split over several Sheets (sheet plan --at/--crop, South Amboy 6: B01-B03): the closet's tag on
- * B01 is where it is on B02 too, off B02's frame, since both show the same page of the same PDF at the same
- * scale. Its spot on the page carries over, so B02 and B03's cables measure to it.
+ * B01 is where it is on B02 too, off B02's frame, since both show the same page of the same PDF. Its spot
+ * on the page carries over, so B02 and B03's cables measure to it. The two Sheets may show the page at two
+ * sizes (B01 cut again at 3/64" beside 1/32" Sheets, Nov 10): the spot is carried through the page, so it
+ * lands true on each.
  */
 export function closetSpotOnCut(sheets: readonly Sheet[], closet: Pick<Closet, "spot">, sheet: Sheet): Point | null {
   const here = sheet.viewport.underlay;
@@ -17,8 +19,6 @@ export function closetSpotOnCut(sheets: readonly Sheet[], closet: Pick<Closet, "
   // Two floors drawn from one page are two floors: only a Sheet of the same floor shares the spot.
   if (!there || there.buildingFloor !== sheet.buildingFloor || (there.building ?? "") !== (sheet.building ?? "")) return null;
   if (!plan || !sameUnderlaySource(plan.source, here.source) || plan.source.page !== here.source.page) return null;
-  const sameScale = Math.abs(plan.placement.widthIn - here.placement.widthIn) <= here.placement.widthIn * 1e-6;
-  if (!sameScale) return null;
   const shape = there.shapes.find((item) => item.id === spot.shapeId);
   if (shape?.geom.kind !== "text") return null;
   const at = { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
