@@ -71,8 +71,13 @@ export function rfiRowCount(list: DrawingList): number {
 /** The Pending RFI Log under the Revision Log: gap, title, a two-line header and its rows. */
 const rfiHeight = (list: DrawingList): number => 0.45 + 0.5 + 0.7 + rfiRowCount(list) * 0.34;
 
+/**
+ * The logs print from the first day, the Revision Log with one blank row until the set is issued: a new
+ * job's Drawing List was five rows in the corner of a bare Sheet, and the page changed its form at the
+ * first issue (first-use walk, 2026-11-10). SE-011 A04 carries both logs on every issue.
+ */
 function logHeight(list: DrawingList): number {
-  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.64 + rfiHeight(list);
+  return 0.75 + (Math.max(1, list.issues.length) + 1) * 0.64 + rfiHeight(list);
 }
 
 /** Rows into tables, tables into pages; then where the Revision Log goes. */
@@ -209,8 +214,10 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
     { label: "Revision Description", w: w * 0.45 - projectW },
     { label: "Reflects Changes Up To", w: w * 0.28 },
   ];
-  const rows = list.issues.map((issue) => [issue.number, issue.date, job, issue.description, issue.basis]);
+  const rows = list.issues.length === 0 ? [["", "", "", "", ""]] : list.issues.map((issue) => [issue.number, issue.date, job, issue.description, issue.basis]);
   const bottom = table(out, { x: at.x, y: at.y + 0.5, columns, rows, sizePt: pt, rowH, headH: rowH * 2 });
+  // The hint sits beside the log's title, where the first row will be written.
+  if (list.issues.length === 0) out.push({ kind: "hint", x: at.x + 2.2, y: at.y + 0.3, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
   const rfiY = bottom + 0.45;
   out.push(text(at.x, rfiY + 0.3, "Pending RFI Log", pt, true));
   const rfi = [
@@ -249,7 +256,8 @@ export function drawingListItems(given: DrawingList, x0: number, w: number, h: n
   }
   let bottom = TOP;
   for (const item of mine.tables) bottom = Math.max(bottom, tableItems(out, list, { ...item, x: x0 + item.x }, plan.size));
-  if (list.issues.length === 0 && page === 0) {
+  // A list too long for its log to follow says so itself; else the log carries the hint.
+  if (list.issues.length === 0 && page === 0 && !plan.pages.some((item) => item.log)) {
     out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
   }
   // The log reads wider than a narrow list, up to the frame's edge.

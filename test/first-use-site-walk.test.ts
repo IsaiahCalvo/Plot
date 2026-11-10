@@ -3,6 +3,8 @@ import { applyAction, type PlotAction, type PlotDocument } from "../src/document
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
+import { drawingList } from "../src/document/front-data.ts";
+import { drawingListItems } from "../src/document/front-layout-list.ts";
 
 /** First-time user's path on the built test site, in its frame (2026-11-10). */
 
@@ -31,5 +33,15 @@ describe("a closet's tag, once set down on the plan", () => {
     const html = renderSelectionSectionHtml({ document: doc, sheet, tool: "select" });
     expect(html).toContain('class="pp-next"');
     expect(html.indexOf('class="pp-next"')).toBeLessThan(html.indexOf(">Device<"));
+  });
+});
+
+describe("a new job's Drawing List, before the first issue", () => {
+  it("prints its Revision Log with a blank row and its Pending RFI Log, so the page keeps one form", () => {
+    const items = drawingListItems(drawingList(newProjectDocument({ name: "Maple" })), 0, 30, 22);
+    const words = items.flatMap((item) => (item.kind === "text" || item.kind === "hint" ? [item.text] : []));
+    expect(words).toContain("Revision Log");
+    expect(words).toContain("Pending RFI Log");
+    expect(words.filter((word) => word.startsWith("No issue yet"))).toHaveLength(1);
   });
 });
