@@ -527,6 +527,36 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("Undo of a move typed in the Device card's More keeps the Device picked and More open", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-mark").nth(2).boundingBox())!;
+    await page.mouse.dblclick(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length > 0);
+    await page.locator(".pp-more-btn:visible").first().click();
+    const x = page.locator('[data-pp-edit="device-x"]:visible').first();
+    await x.waitFor();
+    const was = await x.inputValue();
+    await x.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    // Typed long, so the field's words differ from the rounded number the card shows.
+    await page.keyboard.type(`${(Number(was) + 2).toFixed(2)}0001`);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Move Device/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    for (const way of ["undo", "redo", "undo"] as const) {
+      await page.locator(`.strip-btn[data-history=${way}]`).click();
+      await page.waitForFunction((moved) => /Move Device/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? "") === moved, way === "redo", { timeout: 5000 }).catch(async () => { throw new Error(way + " label: " + (await page.evaluate(() => [...document.querySelectorAll("[data-history]")].map((b) => b.className + "=" + b.getAttribute("aria-label")).join(" | ")))); });
+      await page.waitForTimeout(400);
+      // More closed at the press, so the card he was working in went away.
+      expect(await page.locator('[data-pp-edit="device-x"]:visible').count(), way).toBeGreaterThan(0);
+      expect(await page.locator("[data-desk]:not(.sp-desk) .device-mark.is-selected").count(), way).toBeGreaterThan(0);
+    }
+    expect(await page.locator('[data-pp-edit="device-x"]:visible').first().inputValue()).toBe(was);
+    await page.context().close();
+  }, 120_000);
+
   it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
