@@ -12,6 +12,9 @@
  */
 import { placeFlyouts } from "./flyouts.ts";
 
+/** Under this height of canvas the dock keeps to one row. */
+const SHORT_DESK_PX = 420;
+
 let queued = false;
 let watched: HTMLElement | null = null;
 let sizes: ResizeObserver | null = null;
@@ -23,7 +26,11 @@ function fitDock(): void {
     return;
   }
   dock.classList.remove("is-fold", "is-wrap");
-  if (dock.scrollWidth > dock.clientWidth + 1) {
+  // A short canvas (a schedule's table docked under it at 800 px) folds the dock to its one row too: two rows
+  // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
+  const room = document.querySelector<HTMLElement>(".region-desk");
+  const short = room !== null && room.clientHeight > 0 && room.clientHeight < SHORT_DESK_PX;
+  if (short || dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
     // Narrower still (a split pane): the folded groups go onto a second row, never cut off.
     if (dock.scrollWidth > dock.clientWidth + 1) dock.classList.add("is-wrap");
