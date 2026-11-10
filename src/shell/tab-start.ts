@@ -59,12 +59,33 @@ function onKey(event: KeyboardEvent): void {
   next.focus();
 }
 
+/**
+ * A press on the desk takes the keys out of a field in a panel. The desk
+ * handles its own presses and stops the browser's default, so focus stayed in
+ * the field he had typed in: after a click on the plan, Delete and the arrows
+ * still went to that field and not to what he had just clicked (broken-feel
+ * audit, 2026-11-10). Only fields in the side panels: a field on the desk
+ * itself (a title block cell, a text box), a command's boxes in the dock, the
+ * command line and the schedule grid keep the keys by design.
+ */
+function leaveField(desk: HTMLElement, target: Element): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body || desk.contains(active)) return;
+  const typing = active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+  // Only the side panels' fields: a command's own boxes in the dock, the command line and the schedule keep the keys while he clicks points.
+  if (!typing || !active.closest(".props-panel, .left-panel") || active.closest("[data-schedule], .split-host")) return;
+  if (target.closest("input, textarea, select, [contenteditable]")) return;
+  active.blur();
+  if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(desk);
+}
+
 function clear(event: Event): void {
   const target = event.target instanceof Element ? event.target : null;
   const desk = target?.closest<HTMLElement>("[data-desk]") ?? null;
   if (event.type === "pointerdown") {
     chosen = desk !== null;
     if (desk) delete desk.dataset[AUTO];
+    if (desk && target) leaveField(desk, target);
   } else if (event.type === "focusin" && !quiet) {
     // Focus a paint put back on a fresh desk is not a choice; anything else is.
     chosen = desk !== null;

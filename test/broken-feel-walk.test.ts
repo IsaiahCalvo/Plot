@@ -225,4 +225,24 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForFunction(() => /^Redid .*This page does not show it\.$/.test(document.querySelector(".toast")?.textContent?.trim() ?? ""));
     await page.context().close();
   }, 90_000);
+
+  it("a click on the plan takes the keys out of a panel field", async () => {
+    const page = await open();
+    const field = page.locator(".props-panel input[data-pp-edit]").first();
+    await field.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("Zz");
+    const typed = await field.inputValue();
+    expect(typed).toMatch(/Zz$/);
+
+    // In Sheet mode a click on the plan picks the Viewport frame and paints nothing new, so focus
+    // stayed in the field: Backspace then ate its last letter instead of going to the desk.
+    const plan = await at(page, 0.5, 0.5);
+    await page.mouse.click(plan.x, plan.y);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    await page.keyboard.press("Backspace");
+    await page.waitForTimeout(300);
+    expect(await page.locator(".props-panel input[data-pp-edit]").first().inputValue()).toBe(typed);
+    await page.context().close();
+  }, 90_000);
 });
