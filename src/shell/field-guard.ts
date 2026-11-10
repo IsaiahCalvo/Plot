@@ -1,6 +1,9 @@
 import { atRest, fits, isFieldKind, offer, rawMoney, refusalWords, type FieldKind } from "./field-kinds.ts";
 import { placeFloating } from "./float.ts";
 
+/** Fired on a field when a typed key or a paste was refused whole. */
+export const REFUSED_KEY = "plot:refused-key";
+
 /**
  * One guard for every field in the window. A field names what it holds with
  * `data-kind` (field-kinds.ts); this file refuses the keys and the pasted
@@ -118,6 +121,8 @@ function onBeforeInput(event: InputEvent): void {
   event.preventDefault();
   if (result.insert !== null && result.insert !== "") insert(hit.field, result.insert);
   if (result.refused) say(hit.field, refusalWords(hit.kind));
+  // A schedule cell opened by this very key hears that nothing went in (schedule-grid.ts).
+  if (result.insert === null) hit.field.dispatchEvent(new CustomEvent(REFUSED_KEY, { bubbles: true }));
 }
 
 /** A number as short as it can be written: 0.1 + 0.2 steps to 0.3, not 0.30000000000000004. */

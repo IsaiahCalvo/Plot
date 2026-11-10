@@ -175,7 +175,7 @@ describe("schedule cells: a number-only column refuses letters as typed", () => 
     const set = view([{ key: "qty" }, { key: "mount" }, { key: "tap" }, { key: "port" }, { key: "ip" }], {
       setEdits: [{ kind: "bomItem", field: "qty" }, { kind: "field", field: "mountHeight" }, { kind: "field", field: "tap" }, { kind: "panelPort", field: "port" }, { kind: "patch", field: "ip" }],
     });
-    expect([0, 1, 2, 3, 4].map((x) => cellKindOf(set, x))).toEqual(["whole", "height", null, null, null]);
+    expect([0, 1, 2, 3, 4].map((x) => cellKindOf(set, x))).toEqual(["whole", "height", "tap", null, null]);
     const old = view([{ key: "mountHeight" }, { key: "recordKbps" }, { key: "fps" }, { key: "motion" }, { key: "recordDays" }, { key: "description" }, { key: "fps", readOnly: true }]);
     expect([0, 1, 2, 3, 4, 5, 6].map((x) => cellKindOf(old, x))).toEqual(["height", "number", "number", "percent", "number", null, null]);
   });
@@ -188,5 +188,16 @@ describe("schedule cells: a number-only column refuses letters as typed", () => 
     for (const good of ["10 ft", "10'-0\"", "96", "96 in", "8'-6\" AFF", "10 f", "9' a"]) expect(fits("height", good), good).toBe(true);
     for (const bad of ["ten", "10 m", "10 high"]) expect(fits("height", bad), bad).toBe(false);
     expect(offer("whole", "1", "x", "")).toEqual({ insert: null, refused: true });
+  });
+});
+
+describe("the tap kind: letters that spell no watts are refused as typed", () => {
+  it("takes every tap the commit check takes, whole or half-typed", () => {
+    for (const good of ["1", "1/2", "2.5 W", "5 watts", "2.5w", "5 W @ 70 V", "1 W @ 25 v", "5 wa", "1 /"]) expect(fits("tap", good), good).toBe(true);
+  });
+  it("refuses a word that is not watts or volts, and keeps the number of a paste", () => {
+    expect(offer("tap", "", "l", "")).toEqual({ insert: null, refused: true });
+    expect(offer("tap", "8 ", "o", "")).toEqual({ insert: null, refused: true });
+    expect(offer("tap", "", "5 loud", "")).toEqual({ insert: "5", refused: true });
   });
 });
