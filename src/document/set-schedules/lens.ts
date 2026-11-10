@@ -4,7 +4,7 @@ import { fmt, runLengths } from "../systems/host.ts";
 import { lensDevices, LENS_ROLE_WORDS, strobeProduct, type LensRole } from "../systems/lens-roles.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { SYSTEM_PRODUCTS } from "../systems/products.ts";
-import { bubbleCableText, byFloorThenTag, locationOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The LENS Device Schedule: every head end, expansion, button, box, strobe
@@ -26,6 +26,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "cable", header: "Cable", weight: 0.6, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "run", header: "Run (ft)", weight: 0.5, align: "center" },
   { key: "type", header: "Type", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
+  // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
+  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
 ];
 
 const PRODUCT: Readonly<Record<LensRole, string>> = {
@@ -73,6 +75,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
         bubbleCableText(host, device),
         feet === undefined ? "" : String(feet),
         typicalText(host, device),
+        sheetOf(device),
       ],
     };
   };
@@ -82,7 +85,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
     cells[1] = "";
     cells[2] = floorLabel(power.floor);
     cells[3] = "LENS Expansion (Plot adds it; see the wall layout)";
-    for (const i of [7, 9, 10, 11]) cells[i] = "";
+    for (const i of [7, 9, 10, 11, 12]) cells[i] = "";
     return { deviceIds: [] as string[], cells };
   };
   const groups = GROUPS.map((g) => ({

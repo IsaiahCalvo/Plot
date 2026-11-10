@@ -6,7 +6,7 @@ import type { PartKind } from "../typical-gen/types.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
 import { switchPortText } from "./camera.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, sheetOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { closetText, homeClosetOf } from "./where.ts";
 import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
@@ -41,6 +41,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "line", header: "Cable Tag", weight: 1.1, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
+  // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
+  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
 ];
 
 export function isAvDevice(host: SetScheduleHost, device: Device): boolean {
@@ -147,6 +149,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
         own.map((run) => run.tag).filter(Boolean).join(", "),
         device.patch.ip,
         device.description && what.device !== device.description ? what.device : "",
+        sheetOf(device),
       ],
     };
   });

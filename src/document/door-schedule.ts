@@ -161,8 +161,11 @@ function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<st
   const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map((device) => madeName(device.buildingFloor, ownNumber(device))));
   const out = new Map<string, string>();
   for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, madeName(device.buildingFloor, ownNumber(device)));
+  // A lock that is the door's own Device on the plan (a wireless lock, WL-1-03) keeps its tag as the point
+  // name, so the tag on the plan is found in the schedule (look pass six, Nov 10: Avon's 26 were in none).
+  for (const device of leads) if (findBlock(stencil, device.blockId)?.figure === "lock") out.set(device.id, device.name);
   const rest = leads
-    .filter((device) => doorRoleOf(stencil, device) !== "door")
+    .filter((device) => doorRoleOf(stencil, device) !== "door" && !out.has(device.id))
     .slice()
     .sort((a, b) => a.buildingFloor - b.buildingFloor || untagged(a) - untagged(b) || a.seriesId.localeCompare(b.seriesId) || ownNumber(a) - ownNumber(b));
   for (const device of rest) {

@@ -231,7 +231,11 @@ function blockOf(stencil: Stencil, device: Device): Block | undefined {
 }
 
 export function deviceMatchesSchedule(stencil: Stencil, device: Device, kind: ScheduleKind): boolean {
-  return blockOf(stencil, device)?.categoryId === CATEGORY_ID[kind];
+  const block = blockOf(stencil, device);
+  if (block?.categoryId === CATEGORY_ID[kind]) return true;
+  // A lock on the plan is a door wherever its Block is filed: Avon's 26 wireless locks sat in a
+  // "Wireless Locks" Category of their own, on the plans and in no schedule (look pass six, Nov 10).
+  return kind === "door" && block?.figure === "lock";
 }
 
 export function devicesOnSchedule(document: ScheduleHost, kind: ScheduleKind): Device[] {

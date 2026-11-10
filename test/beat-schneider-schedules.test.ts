@@ -5,6 +5,9 @@ import type { PlotDocument } from "../src/document/model.ts";
 import { panelJob, powerBudget } from "../src/document/panel-layout/index.ts";
 import { BATTERY_7AH } from "../src/document/panel-layout/catalog.ts";
 import { batteriesText, batterySets, hoursText, standbyRows, standbyTable } from "../src/document/panel-layout/standby.ts";
+import { patchingRowsOf } from "../src/document/patching.ts";
+import { patchingExcelKeys, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../src/document/patching-print.ts";
+import { deviceMatchesSchedule } from "../src/document/schedule.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { drawingNumber } from "../src/document/sheet.ts";
 
@@ -77,5 +80,66 @@ describe("Battery Standby", () => {
     expect(batteriesText([BATTERY_7AH])).toBe("12 V 7 Ah");
     expect(hoursText(4.29)).toBe("4.2 h");
     expect(hoursText(27.9)).toBe("27 h");
+  });
+});
+
+/** Look pass six (Nov 10, audit-nov9/look6/A.md): the rest of the schedules name their Sheet, and a lock on a plan is in a schedule. */
+describe("look pass six: Sheet on every schedule, and no Device left out", () => {
+  for (const kind of ["av", "intrusion", "lens", "clocks", "stations"] as const) {
+    it(`${kind}: Sheet is the last column and every row has a cell for it`, () => {
+      const table = setScheduleOf(school, kind);
+      expect(table.columns.at(-1)).toMatchObject({ key: "sheet", header: "Sheet" });
+      for (const row of table.groups.flatMap((group) => group.rows)) {
+        expect(row.cells).toHaveLength(table.columns.length);
+        const device = school.devices.find((item) => item.id === row.deviceIds?.[0]);
+        if (device?.placement.kind === "placed") expect(row.cells.at(-1)).toBe(drawingNumber(device.placement.sheetId));
+      }
+    });
+  }
+
+  it("clocks and stations name the Typical beside the Sheet", () => {
+    for (const kind of ["clocks", "stations"] as const) expect(setScheduleOf(school, kind).columns.at(-2)?.header).toBe("Typical");
+  });
+
+  it("Patching prints Typical and Sheet last, and a blank Typical asks for no fill-in note", () => {
+    const columns = patchingPrintedColumns(school);
+    expect(columns.slice(-2).map((column) => column.header)).toEqual(["Typical", "Sheet"]);
+    const rows = patchingRowsOf(school);
+    const placed = rows.find((row) => !row.unplaced && row.typical)!;
+    expect(placed).toBeDefined();
+    expect(patchingPrintCell(placed, "typical")).toMatch(/^[A-Z]+\d+$/);
+    expect(patchingPrintCell(placed, "sheet")).toBe(placed.sheet);
+    // Excel keeps its own columns: the two reference columns are paper only.
+    expect(patchingExcelKeys(school)).not.toContain("typical");
+    const full = { ...placed, description: "x", location: "x", ip: "x", mac: "x", serial: "x", switch: "x", switchPort: "x", patchPanel: "x", patchPort: "x", vlan: "x", notes: "x" };
+    const only = columns.filter((column) => column.key === "tag" || column.key === "typical" || column.key === "sheet");
+    expect(patchingFillInNote([{ ...full, typical: undefined } as never], only)).toBeNull();
+  });
+
+  it("a lock in a Category of its own lists on the Access schedule under its own tag", () => {
+    const stencil = school.stencil;
+    const from = stencil.blocks.find((block) => block.categoryId === "access-control") ?? stencil.blocks[0]!;
+    const plan = school.devices.find((device) => device.placement.kind === "placed")!;
+    const lock = { ...plan, id: "wl-1", blockId: "block-wl", name: "WL-1-01", typical: undefined };
+    const doc = {
+      ...school,
+      stencil: {
+        ...stencil,
+        categories: [...stencil.categories, { ...stencil.categories[0]!, id: "wireless-locks", name: "Wireless Locks" }],
+        blocks: [...stencil.blocks, { ...from, id: "block-wl", name: "WL", categoryId: "wireless-locks", figure: "lock" }],
+      },
+      devices: [...school.devices, lock],
+    } as PlotDocument;
+    expect(deviceMatchesSchedule(doc.stencil, lock as never, "door")).toBe(true);
+    expect(deviceMatchesSchedule(doc.stencil, lock as never, "camera")).toBe(false);
+    const rows = setScheduleOf(doc, "access").groups.flatMap((group) => group.rows);
+    const row = rows.find((item) => item.deviceIds?.includes("wl-1"))!;
+    expect(row).toBeDefined();
+    expect(row.cells).toContain("WL-1-01");
+    expect(row.cells.at(-1)).toBe(drawingNumber((plan.placement as { sheetId: string }).sheetId));
+    // The doors already there keep their rows and names.
+    const before = setScheduleOf(school, "access").groups.flatMap((group) => group.rows).map((item) => item.cells.join("|"));
+    const after = rows.filter((item) => !item.deviceIds?.includes("wl-1")).map((item) => item.cells.join("|"));
+    expect(after).toEqual(before);
   });
 });
