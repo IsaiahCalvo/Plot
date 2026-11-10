@@ -648,7 +648,7 @@ export type PlotAction =
   | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
   | { readonly type: "moveSheetTable"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
   | { readonly type: "drawView"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint }
-  | { readonly type: "moveSheetView"; readonly sheetId: string; readonly viewId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "moveSheetView"; readonly sheetId: string; readonly viewId: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
   | { readonly type: "setSheetViewZoom"; readonly sheetId: string; readonly viewId: string; readonly zoom: number }
   | { readonly type: "addNoteItem"; readonly sheetId: string; readonly text?: string }
   | { readonly type: "editNote"; readonly sheetId: string; readonly noteId: string; readonly number?: number; readonly text?: string }
@@ -2887,7 +2887,7 @@ function applyActionCore(input: {
       }));
     case "moveSheetView":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: moveSheetView(sheet, action.viewId, action.xIn, action.yIn),
+        sheet: moveSheetView(sheet, action.viewId, action.xIn, action.yIn, { widthIn: action.widthIn, heightIn: action.heightIn }),
       }));
     case "setSheetViewZoom":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

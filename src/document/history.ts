@@ -449,6 +449,7 @@ export function historyLabel(action: PlotAction): string | null {
   if (action.type === "addCustomTable") return `Add ${action.title?.trim() || "a table"}`;
   // Slice 18: a layout he draws himself.
   if (action.type === "addHandLayout") return `Add ${action.title?.trim() || (action.kind === "wall" ? "a wall layout" : "a panel layout")}`;
+  if (action.type === "moveSheetView" && (action.widthIn !== undefined || action.heightIn !== undefined)) return "Resize View";
   if (action.type === "addHandBox") return "Add a box";
   if (action.type === "moveHandBox") return action.toSheet ? `Move a box to ${action.toSheet}` : "Move a box";
   if (action.type === "editHandBox") return action.tag !== undefined ? "Change a box's tag" : "Change who furnishes a box";

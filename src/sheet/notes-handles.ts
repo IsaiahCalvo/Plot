@@ -3,7 +3,7 @@ import { clampNotesBox, snapNotesMove, snapNotesResize, type Guide } from "../do
 import type { Sheet } from "../document/sheet.ts";
 import { frameSnapAt, type PaperRect } from "../document/viewports.ts";
 import { showGuides } from "./enlarged-plan-bind.ts";
-import { kitHandlesHtml } from "./kit-html.ts";
+import { kitHandlesHtml, showKitSize } from "./kit-html.ts";
 import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
 import { CORNER_IDS, EDGE_IDS, type HandleId } from "./handles.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -110,8 +110,9 @@ export function bindNotesDrag(input: {
       input.onMove(live.xIn, live.yIn);
       return;
     }
-    // draw.io's rule: Shift keeps the proportions, Ctrl or Cmd holds the center still.
-    const centered = event.ctrlKey || event.metaKey;
+    // draw.io's rule: Shift keeps the proportions, Ctrl or Cmd holds the center still. Alt does too,
+    // as in Survey and on every other box here (a placed schedule, a View, a Shape).
+    const centered = event.ctrlKey || event.metaKey || event.altKey;
     const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, centered });
     const pointer = { xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn };
     const raw = resizeAbout({ handle: drag.handle, box: drag.start, pointer, anchor, constrained: event.shiftKey });
@@ -119,6 +120,7 @@ export function bindNotesDrag(input: {
     const free = event.altKey || centered || event.shiftKey;
     const next = free ? { box: clampNotesBox(sheet, raw), guides: [] } : snapNotesResize(sheet, raw, drag.handle, snap);
     place(next.box, next.guides);
+    showKitSize(frame, { widthIn: live.widthIn, heightIn: frame.offsetHeight / PX_PER_IN });
     input.onResize(live);
   });
 
@@ -131,6 +133,7 @@ export function bindNotesDrag(input: {
     drag = null;
     window.removeEventListener("keydown", onKey, true);
     frame.classList.remove("is-moving", "is-resizing");
+    showKitSize(frame, null);
     place(was.start, []);
     if (was.kind === "move") input.onMove(live.xIn, live.yIn);
     else input.onResize(live);
@@ -143,6 +146,7 @@ export function bindNotesDrag(input: {
     if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!was) return;
     frame.classList.remove("is-moving", "is-resizing");
+    showKitSize(frame, null);
     showGuides(paper, []);
     if (!was.moved && was.field && event.type === "pointerup") focusAt(was.field, was.at.x, was.at.y);
   };

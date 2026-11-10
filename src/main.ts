@@ -2714,8 +2714,8 @@ function bind(): void {
       onMoveSheetTable: (xIn, yIn, size) => {
         void moveSheetTable(xIn, yIn, size);
       },
-      onMoveSheetView: (viewId, xIn, yIn) => {
-        void moveSheetView(viewId, xIn, yIn);
+      onMoveSheetView: (viewId, xIn, yIn, size) => {
+        void moveSheetView(viewId, xIn, yIn, size);
       },
       liveViewId: state.liveViewId,
       onEnterSheetView: (viewId) => {
@@ -4624,18 +4624,18 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
 }
 
-async function moveSheetView(viewId: string, xIn: number, yIn: number): Promise<void> {
+async function moveSheetView(viewId: string, xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
     state.document = applyTracked({
       document: state.document,
-      action: { type: "moveSheetView", sheetId: state.selectedSheetId, viewId, xIn, yIn },
+      action: { type: "moveSheetView", sheetId: state.selectedSheetId, viewId, xIn, yIn, ...(size ?? {}) },
     });
     // As a placed schedule's move: the paint lights Undo and gives a later Undo something to put back.
     render();
-    await persistOpen("Moved View");
+    await persistOpen(size ? "Resized View" : "Moved View");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that View", "error");
     render();

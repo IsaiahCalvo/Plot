@@ -69,3 +69,23 @@ export function cullKitBoxes(root: ParentNode, zoom: number): void {
     }
   }
 }
+
+/**
+ * The live size under a box on the paper while a grabber drags it, as a Shape's width and height
+ * pills (canvas-feedback.ts boxPillsSvg) and Survey's readout: one chip, in paper inches.
+ * `null` takes it off.
+ */
+export function showKitSize(frame: HTMLElement, size: { widthIn: number; heightIn: number } | null): void {
+  let chip = frame.querySelector<HTMLElement>(":scope > .kit-size");
+  if (!size) {
+    chip?.remove();
+    return;
+  }
+  if (!chip) {
+    chip = frame.ownerDocument.createElement("span");
+    chip.className = "kit-size";
+    chip.setAttribute("aria-hidden", "true");
+    frame.append(chip);
+  }
+  chip.textContent = `${size.widthIn.toFixed(2)}" × ${size.heightIn.toFixed(2)}"`;
+}

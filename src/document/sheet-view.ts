@@ -73,12 +73,13 @@ export function underlayOriginInView(input: {
   };
 }
 
-export function moveSheetView(sheet: Sheet, viewId: string, xIn: number, yIn: number): Sheet {
+/** Move a View, or with `size` resize it: one write for a corner drag, as a placed schedule's (sheet-table.ts). */
+export function moveSheetView(sheet: Sheet, viewId: string, xIn: number, yIn: number, size?: { widthIn?: number; heightIn?: number }): Sheet {
   const current = sheet.views.find((view) => view.id === viewId);
   if (!current) {
     throw new SheetViewError("That View is not on this Sheet");
   }
-  const next = clampSheetView(sheet.template.paper, { ...current, xIn, yIn });
+  const next = clampSheetView(sheet.template.paper, { ...current, xIn, yIn, widthIn: size?.widthIn ?? current.widthIn, heightIn: size?.heightIn ?? current.heightIn });
   return {
     ...sheet,
     views: sheet.views.map((view) => (view.id === viewId ? { ...view, ...next } : view)),

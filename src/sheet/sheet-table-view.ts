@@ -8,7 +8,8 @@ import type { SheetTable } from "../document/sheet-table.ts";
 import { MIN_SHEET_TABLE_HEIGHT_IN, MIN_SHEET_TABLE_WIDTH_IN } from "../document/sheet-table.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paperInchesFromClient } from "./notes.ts";
-import { kitHandlesHtml } from "./kit-html.ts";
+import { kitHandlesHtml, showKitSize } from "./kit-html.ts";
+import { holdFarSide } from "./hold-far-side.ts";
 import { DRAG_START_PX, resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
 import { cornerOf } from "./handle-drag.ts";
 import type { HandleId } from "./handles.ts";
@@ -146,9 +147,9 @@ export function bindSheetTable(input: {
     if (drag.handle) {
       const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, centered: event.ctrlKey || event.metaKey || event.altKey });
       const next = resizeAbout({ handle: drag.handle, box: drag.start, pointer: point, anchor, constrained: event.shiftKey });
-      const widthIn = Math.min(Math.max(next.widthIn, MIN_SHEET_TABLE_WIDTH_IN), paper.widthIn);
-      const heightIn = Math.min(Math.max(next.heightIn, MIN_SHEET_TABLE_HEIGHT_IN), paper.heightIn);
-      live = { xIn: Math.min(Math.max(next.xIn, 0), paper.widthIn - widthIn), yIn: Math.min(Math.max(next.yIn, 0), paper.heightIn - heightIn), widthIn, heightIn };
+      // The far side holds at the least size and at the paper's edge; the box used to slide instead.
+      live = holdFarSide(drag.handle, drag.start, next, paper, event.ctrlKey || event.metaKey || event.altKey, { widthIn: MIN_SHEET_TABLE_WIDTH_IN, heightIn: MIN_SHEET_TABLE_HEIGHT_IN });
+      showKitSize(frame, live);
     } else {
       live = { ...live, xIn: Math.min(Math.max(point.xIn, 0), paper.widthIn - live.widthIn), yIn: Math.min(Math.max(point.yIn, 0), paper.heightIn - live.heightIn) };
     }
@@ -159,6 +160,7 @@ export function bindSheetTable(input: {
     const was = drag;
     drag = null;
     window.removeEventListener("keydown", onKey, true);
+    showKitSize(frame, null);
     if (pointerId !== null && frame.hasPointerCapture(pointerId)) frame.releasePointerCapture(pointerId);
     return was;
   };

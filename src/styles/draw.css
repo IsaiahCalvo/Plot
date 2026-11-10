@@ -897,7 +897,7 @@
 }
 
 .sheet-view.is-filled {
-  overflow: hidden;
+  /* The crop clips the plan (.sheet-view-crop); the frame itself does not, or its corner handles would be cut in half. */
   background: var(--paper);
 }
 

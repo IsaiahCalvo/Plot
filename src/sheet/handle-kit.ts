@@ -229,16 +229,22 @@ export function resizeAnchorFor(input: { handle: string; box: Box; centered?: bo
   return input.centered === true ? { xIn: input.box.xIn + input.box.widthIn / 2, yIn: input.box.yIn + input.box.heightIn / 2 } : oppositePoint(input.handle, input.box);
 }
 
-/** Spec 5.5: nothing collapses to nothing. */
+/** Spec 5.5: nothing collapses to nothing. The floor for a box with no size to measure against. */
 export const KIT_MIN_SCALE = 0.05;
+/**
+ * Survey's floor (resizeMinimum.js MIN_RESIZE_PAGE_UNITS): a resized box keeps 4 pt on each
+ * axis, or its own starting size if it was thinner. A share of the start alone (5%) left a
+ * small Shape a speck that could hardly be found, let alone grabbed.
+ */
+export const KIT_MIN_IN = 4 / 72;
 
 /**
  * draw.io's `union`, about any anchor. Each axis the handle drives scales by
  * how far the pointer is from the anchor against how far the handle was. When
  * the pin sits on the grabbed edge itself there is nothing to scale against,
  * so that axis falls back to the opposite side. `constrained` (Shift) keeps
- * the proportions the way Survey does: the two scales averaged, each keeping
- * its sign, so a drag through the anchor flips only the axis that crossed.
+ * the proportions the way Survey does: the bigger of the two moves leads, each
+ * axis keeping its sign, so a drag through the anchor flips only the axis that crossed.
  */
 export function resizeAbout(input: { handle: string; box: Box; pointer: Point; anchor: Point; constrained?: boolean }): Box {
   const e = EDGES[input.handle];
@@ -253,7 +259,9 @@ export function resizeAbout(input: { handle: string; box: Box; pointer: Point; a
   let sx = drivesX ? safeRatio(input.pointer.xIn - ax, grabbed.xIn - ax) : 1;
   let sy = drivesY ? safeRatio(input.pointer.yIn - ay, grabbed.yIn - ay) : 1;
   if (input.constrained === true && drivesX && drivesY) {
-    const mag = (Math.abs(sx) + Math.abs(sy)) / 2;
+    // Survey's lockAspectToBiggerMove (Drawboard): the bigger of the two moves leads, so the
+    // corner stays under the pointer on that axis. The average let the corner slide away from it.
+    const mag = Math.abs(Math.abs(sx) - 1) >= Math.abs(Math.abs(sy) - 1) ? Math.abs(sx) : Math.abs(sy);
     sx = Math.sign(sx || 1) * mag;
     sy = Math.sign(sy || 1) * mag;
   } else if (input.constrained === true) {
@@ -261,8 +269,8 @@ export function resizeAbout(input: { handle: string; box: Box; pointer: Point; a
     if (drivesX) sy = Math.abs(sx);
     else sx = Math.abs(sy);
   }
-  sx = floorScale(sx);
-  sy = floorScale(sy);
+  sx = floorScale(sx, input.box.widthIn);
+  sy = floorScale(sy, input.box.heightIn);
   const cx = drivesX ? ax : input.constrained === true ? input.anchor.xIn : 0;
   const cy = drivesY ? ay : input.constrained === true ? input.anchor.yIn : 0;
   const x0 = cx + (input.box.xIn - cx) * sx;
@@ -278,8 +286,10 @@ function safeRatio(num: number, den: number): number {
   return Number.isFinite(r) ? r : 1;
 }
 
-function floorScale(scale: number): number {
-  return (scale < 0 ? -1 : 1) * Math.max(KIT_MIN_SCALE, Math.abs(scale));
+function floorScale(scale: number, startIn: number): number {
+  // On a 36 in Sheet at fit 4 pt is half a screen px, so the old 5% of the start still holds where it is the larger.
+  const least = startIn > 0 ? Math.max(KIT_MIN_SCALE, Math.min(KIT_MIN_IN, startIn) / startIn) : KIT_MIN_SCALE;
+  return (scale < 0 ? -1 : 1) * Math.max(least, Math.abs(scale));
 }
 
 /** The bearing from a center to a point, in degrees, y down. */

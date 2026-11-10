@@ -151,6 +151,24 @@ body:not([data-pin-shown]) .kit-pin * {
   display: block;
 }
 
+/* The live size chip under a box being resized (kit-html.ts showKitSize): the Shape pills' look. */
+.kit-size {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  z-index: 4;
+  transform-origin: 50% 0;
+  transform: translate(-50%, calc(8px / var(--desk-zoom, 1))) scale(calc(1 / var(--desk-zoom, 1)));
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--select);
+  color: var(--ink-inverse);
+  font: 500 10.5px/14px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .kit-html-dot {
   border-radius: 50%;
 }

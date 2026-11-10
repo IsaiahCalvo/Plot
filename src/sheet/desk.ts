@@ -983,7 +983,7 @@ export function bindDesk(input: {
   onResizeNotes?: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
   onAddNotes?: () => void;
   onMoveSheetTable?: (xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }) => void;
-  onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
+  onMoveSheetView?: (viewId: string, xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }) => void;
   liveViewId?: string | null;
   onEnterSheetView?: (viewId: string) => void;
   onZoomSheetView?: (viewId: string, zoom: number) => void;
@@ -2950,7 +2950,7 @@ export function bindDesk(input: {
     paper,
     sheet,
     liveViewId: input.liveViewId,
-    onMove: (viewId, xIn, yIn) => input.onMoveSheetView?.(viewId, xIn, yIn),
+    onMove: (viewId, xIn, yIn, size) => input.onMoveSheetView?.(viewId, xIn, yIn, size),
     onEnter: (viewId) => input.onEnterSheetView?.(viewId),
     onZoom: (viewId, zoom) => input.onZoomSheetView?.(viewId, zoom),
   });

@@ -1,5 +1,5 @@
 import type { EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
-import { clampFrame, ENLARGED_MIN_IN } from "../document/enlarged-plans.ts";
+import { clampFrame, ENLARGED_MIN_IN, enlargedBounds } from "../document/enlarged-plans.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { closetLabelIn, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
@@ -16,6 +16,8 @@ import { fitViewCard, fitViewCardsOnZoom } from "./enlarged-plan-fit.ts";
 import { layersFold } from "./viewport-card.ts";
 import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
 import type { HandleId } from "./handles.ts";
+import { holdFarSide } from "./hold-far-side.ts";
+import { showKitSize } from "./kit-html.ts";
 
 /** main.ts fills this: one undo step on the open Sheet, then save. */
 export const enlargedPlanApply: Slot<(op: EnlargedPlanOp, done: string) => void> = createSlot("enlargedPlanApply");
@@ -52,10 +54,16 @@ export function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y
 }
 
 /** The shared kit's resize (handle-kit.ts, draw.io's rule): Shift keeps the shape, Ctrl or Cmd holds the middle. */
-function resizeView(box: PaperRect, handle: HandleId, at: { xIn: number; yIn: number }, event: PointerEvent): PaperRect {
-  const anchor = resizeAnchorFor({ handle, box, centered: event.ctrlKey || event.metaKey || event.altKey });
+function resizeView(sheet: Sheet, box: PaperRect, handle: HandleId, at: { xIn: number; yIn: number }, event: PointerEvent): PaperRect {
+  const centered = event.ctrlKey || event.metaKey || event.altKey;
+  const anchor = resizeAnchorFor({ handle, box, centered });
   const next = resizeAbout({ handle, box, pointer: at, anchor, constrained: event.shiftKey });
-  return { ...next, widthIn: Math.max(ENLARGED_MIN_IN, next.widthIn), heightIn: Math.max(ENLARGED_MIN_IN, next.heightIn) };
+  // The far side holds at the least size and at the edge of the area views may sit in. Flooring
+  // the size alone let the frame slide once it was 1 in across (hold-far-side.ts).
+  const b = enlargedBounds(sheet);
+  const local = (r: PaperRect): PaperRect => ({ ...r, xIn: r.xIn - b.x, yIn: r.yIn - b.y });
+  const held = holdFarSide(handle, local(box), local(next), { widthIn: b.w, heightIn: b.h }, centered, { widthIn: ENLARGED_MIN_IN, heightIn: ENLARGED_MIN_IN });
+  return { ...held, xIn: held.xIn + b.x, yIn: held.yIn + b.y };
 }
 
 function placeFrame(frame: HTMLElement, box: PaperRect): void {
@@ -90,6 +98,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   frame.addEventListener("pointermove", (event) => {
     if (!drag) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.downX, event.clientY - drag.downY) < 4) return;
+    if (!drag.moved) window.addEventListener("keydown", onDragEsc, true);
     drag.moved = true;
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
     if (drag.kind === "pan") {
@@ -102,7 +111,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const raw =
       drag.kind === "move"
         ? { ...box, xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }
-        : resizeView(box, drag.handle ?? "br", { xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }, event);
+        : resizeView(sheet, box, drag.handle ?? "br", { xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }, event);
     // Alt drags free, the way Rayon and Figma drop snapping while Alt is down.
     // A resize off the bottom right corner, or with Shift or Ctrl, is not snapped: snapping one edge pulls it out of true.
     const free = event.altKey || (drag.kind === "resize" && (drag.handle !== "br" || event.shiftKey || event.ctrlKey || event.metaKey));
@@ -110,12 +119,29 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const clamped = clampFrame(sheet, snapped.frame);
     showGuides(paper, snapped.guides);
     placeFrame(frame, clamped);
+    if (drag.kind === "resize") showKitSize(frame, clamped);
     frame.dataset.live = JSON.stringify(clamped);
   });
+  // Esc in a move, a resize or a pan puts the view back and writes nothing, as in every other drag.
+  const onDragEsc = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !drag?.moved) return;
+    event.preventDefault();
+    event.stopPropagation();
+    drag = null;
+    window.removeEventListener("keydown", onDragEsc, true);
+    showKitSize(frame, null);
+    showGuides(paper, []);
+    placeFrame(frame, box);
+    for (const layer of frame.querySelectorAll<HTMLElement>(".enlarged-plan-clip, .enlarged-plan-devices")) layer.style.translate = "";
+    delete frame.dataset.live;
+  };
   const finish = (event: PointerEvent): void => {
     const was = drag;
     drag = null;
+    window.removeEventListener("keydown", onDragEsc, true);
+    if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!was) return;
+    showKitSize(frame, null);
     showGuides(paper, []);
     if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!was.moved) {
