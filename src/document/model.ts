@@ -306,7 +306,7 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
-import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages } from "./schedule-actions.ts";
+import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
@@ -314,7 +314,7 @@ import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
-import { carriesPatching, isSetScheduleSheet, patchingMayRide, patchingRide, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { carriesPatching, isSetScheduleSheet, patchingMarkedKey, patchingMayRide, patchingRide, settlingPatching, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
 import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
 import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
@@ -2275,14 +2275,18 @@ function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
  */
 function patchingRideInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before) return after;
-  return patchingRideSettled(after, patchingRide(before)?.key ?? null);
+  return patchingRideSettled(after);
 }
 
-function patchingRideSettled(after: PlotDocument, was: string | null | undefined): PlotDocument {
+function patchingRideSettled(after: PlotDocument): PlotDocument {
   const ride = patchingRide(after);
   const own = hasPatchingSheets(after);
-  if ((ride !== null) === own && (own || patchingInSet(after))) return withBoardPages({ ...after, sections: patchingSectionsOf(after, ride === null) });
-  return was !== undefined && (ride?.key ?? null) !== was ? withBoardPages(after) : after;
+  const now = ride?.key ?? null;
+  const was = patchingMarkedKey(after.sections);
+  const moves = (ride !== null) === own && (own || patchingInSet(after));
+  if (!moves && now === was) return after;
+  // The Sheet marked as carrying it is not the one it rides now: each Sheet's name and mark follow.
+  return settlingPatching(now, () => withPatchingHost(moves ? { ...after, sections: patchingSectionsOf(after, ride === null) } : after, was, now));
 }
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
@@ -3466,7 +3470,7 @@ function applyActionCore(input: {
       };
     case "buildPatchingSchedule":
       return {
-        ...patchingRideSettled(buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now), undefined),
+        ...patchingRideSettled(buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now)),
         scheduleView: "patching",
       };
     case "setScheduleInSet":
@@ -4257,7 +4261,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     // G's Enclosure Schedule leads them, so its Sheet takes its new title and the schedules under it.
     Object.assign(parsed, { sections: withWallFieldSheets(parsed) });
     // A short Patching Schedule rides one of those Sheets and gives up D01 (`patchingRide`).
-    Object.assign(parsed, { sections: patchingRideSettled({ ...parsed }, undefined).sections });
+    Object.assign(parsed, { sections: patchingRideSettled({ ...parsed }).sections });
   }
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });

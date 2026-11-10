@@ -249,6 +249,38 @@ function marksPatching(sheet: Pick<Sheet, "alsoSchedules"> | undefined): boolean
   return (sheet?.alsoSchedules ?? []).includes(PATCHING_MARK);
 }
 
+let settled: { readonly key: string | null } | null = null;
+
+/**
+ * Lay Sheets out with the Patching Schedule riding the Sheet `key` names (null: none). Outside this, the
+ * reconcilers read the Sheet already marked as carrying it: the ride is settled once, at the end of a step
+ * (model.ts, `patchingRideInStep`), not asked again by each of them on a half-laid job.
+ */
+export function settlingPatching<T>(key: string | null, lay: () => T): T {
+  const was = settled;
+  settled = { key };
+  try {
+    return lay();
+  } finally {
+    settled = was;
+  }
+}
+
+/** The Sheet that carries the Patching Schedule, for the code that names and marks Sheets. */
+export function patchingHostKey(host: ShareHost): string | null {
+  return settled ? settled.key : patchingMarkedKey(host.sections);
+}
+
+/** The Sheet marked as carrying the Patching Schedule, by its first table; null when none is. */
+export function patchingMarkedKey(sections: readonly SectionLike[]): string | null {
+  for (const section of sections) {
+    for (const sheet of section.sheets) {
+      if (marksPatching(sheet)) return sheet.generated?.recipe === "enclosureSchedule" ? ENCLOSURE_LEAD : (setScheduleKindOfSheet(sheet) ?? null);
+    }
+  }
+  return null;
+}
+
 /** One Section's schedules packed in its own order: who rides under whom, and every Sheet that takes schedules. */
 function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetScheduleKind[], leadAlone = false): { shared: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
   const out = new Map<ShareKey, SetScheduleKind[]>();
@@ -393,15 +425,21 @@ const rideCache: { reads: readonly unknown[]; sheets: string; ride: PatchingRide
 
 const RIDE_BLIND: ReadonlySet<string> = new Set(["sections", "project", "selection", "scheduleView", "lastOpenSheetId", "viewportViews"]);
 
-/** What of the Sheets the ride reads: each schedule Sheet's hold on its tables, and the Sheets a held Patching page keeps. */
+/**
+ * What of the Sheets a table's place reads: each Sheet he holds (his notes, a lock) by what it shows and what
+ * rides it, each page he detached, and the Board and Patching Schedules' own Sheets (`boardRide`, the back room
+ * in `patchingRideNow`). Not a free page, its number or what rides it: those are the answer. They change at the
+ * end of nearly every step, and asking again then builds every schedule's table over (9 ms a step on a 32 reader job).
+ */
 function rideSheetsKey(host: ShareHost): string {
   return host.sections
-    .flatMap((section) => section.sheets.flatMap((sheet) => {
+    .map((section) => `${section.letter}[${section.sheets.flatMap((sheet) => {
       const held = handWorkOf(sheet) !== null || sheet.generated?.state === "locked";
-      if (!held && !sheet.detachedFrom && !isPatchingSheet(sheet)) return [];
-      return [`${section.letter}:${sheet.id}:${sheet.generated?.key ?? ""}:${held ? "h" : ""}:${sheet.detachedFrom?.key ?? ""}:${(sheet.alsoSchedules ?? []).join(",")}`];
-    }))
-    .join("|");
+      const own = sheet.generated?.recipe === "boardSchedule" || isPatchingSheet(sheet);
+      if (!held && !own && !sheet.detachedFrom) return [];
+      return [`${sheet.kind}:${sheet.generated?.recipe ?? ""}:${sheet.generated?.key ?? ""}:${held ? `h${(sheet.alsoSchedules ?? []).join(",")}` : ""}:${sheet.detachedFrom?.recipe ?? ""}:${sheet.detachedFrom?.key ?? ""}:${sheet.sheetTable?.kind ?? ""}`];
+    }).join("|")}]`)
+    .join("");
 }
 
 /**
@@ -456,10 +494,15 @@ function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
   if (!laid) return null;
   const { layout, note } = laid;
   const height = blockHeightIn(layout) + (note ? PATCHING_NOTE_IN : 0);
-  const room = shareRoom();
+  // Once it has its own Sheet it comes back only to a Sheet with room to spare: a job whose tables grow and
+  // shrink by a row with each edit would else gain and lose D01 on every one (a 16 door build flipped 50 times).
+  const room = shareRoom() - (own.length > 0 ? PATCHING_BACK_ROOM_IN : 0);
   const sheet = placeGuests(host, setSchedulesInSet(host)).sheets.find((item) => (item.closed === null || item.patching === true) && item.bottom + SHARE_GAP_IN + height <= room);
   return sheet ? { key: sheet.kind, y: sheet.bottom + SHARE_GAP_IN, layout, note } : null;
 }
+
+/** Clear paper a Sheet must keep, in Viewport inches, before a Patching Schedule with its own Sheet rides it again: about an eighth of the page. */
+const PATCHING_BACK_ROOM_IN = 3;
 
 /** Room the fill-in line takes under the riding Patching Schedule. */
 const PATCHING_NOTE_IN = sheetIn(11);
@@ -556,7 +599,7 @@ export function withRiders(sheet: Sheet, kinds: readonly SetScheduleKind[], patc
 export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetScheduleKind[], shared: ReadonlyMap<string, readonly SetScheduleKind[]> = new Map()): PageWant[] {
   const riding = new Set([...shared.values()].flat());
   // The Sheet the Patching Schedule rides is named for both tables too.
-  const patching = patchingRide(host as unknown as ShareHost)?.key;
+  const patching = patchingHostKey(host as unknown as ShareHost);
   return kinds.flatMap((kind) => {
     // A schedule that shares another's Sheet has no page of its own; the Sheet they share is named for them all.
     if (riding.has(kind)) return [];
@@ -585,7 +628,7 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
     // wall layout, so a closet added later still takes a wall number before the Cable Schedule; in I, K and N they
     // come before the detail Sheets, as SE-011's K01 does.
     const shared = sharedSchedules(host, section, kinds, on);
-    const patching = patchingRide(host)?.key;
+    const patching = patchingHostKey(host);
     const wants = setScheduleWants(host, kinds, shared);
     const titleFrom = titleSourceSheet(host)?.titleBlock;
     const sheets = reconcilePages(section, {
