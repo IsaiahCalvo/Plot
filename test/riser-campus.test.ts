@@ -50,6 +50,14 @@ describe("a campus linked by fiber", () => {
     expect(heading.y).toBeGreaterThan(top - box.h * 0.12);
   });
 
+  it("keeps no room under the buildings for a bus when every backbone stays inside one building", async () => {
+    const { campusExtent } = await import("../src/document/riser/riser-pages.ts");
+    const model = buildRiserModel(campus());
+    const inside = { ...model, backbones: model.backbones.filter((backbone) => backbone.fromClosetId !== "gym" && backbone.toClosetId !== "gym") };
+    expect(inside.backbones.length).toBeGreaterThan(0);
+    expect(campusExtent(inside, 1068).bottom).toBeLessThan(campusExtent(model, 1068).bottom);
+  });
+
   it("draws a campus Sheet first, then one riser per building", () => {
     const doc = campus();
     const titles = riserSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle);
