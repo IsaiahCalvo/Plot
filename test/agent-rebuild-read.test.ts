@@ -81,7 +81,8 @@ describe("the rebuild's reading rules read the issued set back", () => {
 
   it("reads every cable's tag, From, home closet and Pathway", async () => {
     // The rebuild homes a Device by its cable's termination closet and fills home runs by Pathway.
-    const want = (await rowsOf("cable")).map((row) => [row["Cable Tag"], row.From, row["Termination Location"], row.Pathway]);
+    // Backbone rows (BB-01) run closet to closet, not from a Device: the reader leaves them out.
+    const want = (await rowsOf("cable")).filter((row) => !/^BB-\d+$/.test(row["Cable Tag"] ?? "")).map((row) => [row["Cable Tag"], row.From, row["Termination Location"], row.Pathway]);
     expect(facts.cables.map((row: Row) => [row["Cable Tag"], row.From, row["Location 2"] ?? "", row.Pathway ?? ""])).toEqual(want);
   });
 

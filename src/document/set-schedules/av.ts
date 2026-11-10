@@ -45,9 +45,12 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
 ];
 
+const INTERCOM_CATEGORIES: ReadonlySet<string> = new Set(["intercoms", "desk-stations"]);
+
 export function isAvDevice(host: SetScheduleHost, device: Device): boolean {
   const kind = typicalOf(host, device)?.kind;
-  return kind === "av" || kind === "intercom" || categoryIdOf(host, device) === "intercoms";
+  // A desk station is the intercom's answering point: on the plan, so on this schedule (St Leos' DS-1-01 to 04 were in none, look pass six).
+  return kind === "av" || kind === "intercom" || INTERCOM_CATEGORIES.has(categoryIdOf(host, device) ?? "");
 }
 
 export function avDevices(host: SetScheduleHost): Device[] {
@@ -58,7 +61,7 @@ export function avDevices(host: SetScheduleHost): Device[] {
 export const INTERCOM_SCHEDULE_TITLE = "Intercom Schedule";
 
 function isIntercom(host: SetScheduleHost, device: Device): boolean {
-  return typicalOf(host, device)?.kind === "intercom" || categoryIdOf(host, device) === "intercoms" || mainPart(host, device)?.kind === "intercom";
+  return typicalOf(host, device)?.kind === "intercom" || INTERCOM_CATEGORIES.has(categoryIdOf(host, device) ?? "") || mainPart(host, device)?.kind === "intercom";
 }
 
 /**

@@ -6,7 +6,11 @@ import { panelJob, powerBudget } from "../src/document/panel-layout/index.ts";
 import { BATTERY_7AH } from "../src/document/panel-layout/catalog.ts";
 import { batteriesText, batterySets, hoursText, standbyRows, standbyTable } from "../src/document/panel-layout/standby.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
-import { patchingExcelKeys, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../src/document/patching-print.ts";
+import { closetPlanOf } from "../src/document/closets.ts";
+import { halfSizeTransform } from "../src/document/print-paper.ts";
+import { BACKBONE_HEADING } from "../src/document/set-schedules/cable.ts";
+import { backboneCableFeet } from "../src/document/set-schedules/route-estimate.ts";
+import { PATCHING_FILL_IN_PT, patchingExcelKeys, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../src/document/patching-print.ts";
 import { deviceMatchesSchedule } from "../src/document/schedule.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { drawingNumber } from "../src/document/sheet.ts";
@@ -141,5 +145,66 @@ describe("look pass six: Sheet on every schedule, and no Device left out", () =>
     const before = setScheduleOf(school, "access").groups.flatMap((group) => group.rows).map((item) => item.cells.join("|"));
     const after = rows.filter((item) => !item.deviceIds?.includes("wl-1")).map((item) => item.cells.join("|"));
     expect(after).toEqual(before);
+  });
+});
+
+/** The rest of look pass six (look6.md, Nov 10). */
+describe("look pass six: plan tags, backbones, the count's gap, the Patching note", () => {
+  it("each Point Schedule row names the tag the plan shows at the door, before its Sheet", () => {
+    const table = setScheduleOf(school, "access");
+    expect(table.columns.at(-2)).toMatchObject({ key: "planTag", header: "Plan Tag" });
+    const rows = table.groups.flatMap((group) => group.rows);
+    for (const row of rows) expect(row.cells.at(-2)).toBe(school.devices.find((item) => item.id === row.deviceIds[0])!.name);
+  });
+
+  it("a desk station on a plan lists on the Intercom schedule", () => {
+    const stencil = school.stencil;
+    const plan = school.devices.find((device) => device.placement.kind === "placed")!;
+    const desk = { ...plan, id: "ds-1", blockId: "block-ds-test", name: "DS-1-09", typical: undefined };
+    const doc = {
+      ...school,
+      stencil: {
+        ...stencil,
+        categories: stencil.categories.some((item) => item.id === "desk-stations") ? stencil.categories : [...stencil.categories, { ...stencil.categories[0]!, id: "desk-stations", name: "Desk Stations" }],
+        blocks: [...stencil.blocks, { ...stencil.blocks[0]!, id: "block-ds-test", name: "DS", categoryId: "desk-stations", figure: "deskStation" }],
+      },
+      devices: [...school.devices, desk],
+    } as PlotDocument;
+    const rows = setScheduleOf(doc, "av").groups.flatMap((group) => group.rows);
+    expect(rows.some((row) => row.deviceIds.includes("ds-1") && row.cells.includes("DS-1-09"))).toBe(true);
+  });
+
+  it("the Cable Schedule lists each backbone cable with the length the Bill of Materials counts", () => {
+    const plan = closetPlanOf(school as never);
+    const wanted = plan.backbones.flatMap((line) => line.cables.filter((item) => item.count > 0 && school.cableTypes.some((type) => type.id === item.cableTypeId)).map(() => line));
+    const table = setScheduleOf(school, "cable");
+    const group = table.groups.find((item) => item.heading === BACKBONE_HEADING);
+    if (wanted.length === 0) return expect(group).toBeUndefined();
+    expect(group!.rows).toHaveLength(wanted.length);
+    const lengthAt = table.columns.findIndex((column) => column.key === "length");
+    group!.rows.forEach((row, index) => {
+      expect(row.cells).toHaveLength(table.columns.length);
+      expect(row.cells[0]).toBe(`BB-${String(index + 1).padStart(2, "0")}`);
+      const feet = backboneCableFeet(school as never, wanted[index]!);
+      if (lengthAt >= 0) expect(row.cells[lengthAt]).toBe(feet === null ? "" : `${Math.round(feet)} ft`);
+    });
+  });
+
+  it("the sample job has a backbone, so the test above checks real rows", () => {
+    expect(closetPlanOf(school as never).backbones.length).toBeGreaterThan(0);
+  });
+
+  it("the Device Count's Total says what it leaves out, and says nothing when it leaves nothing out", () => {
+    const before = setScheduleOf(school, "bom").total!;
+    expect(before.at(-1)).toBe("");
+    const pick = school.devices.find((device) => device.placement.kind === "placed" && setScheduleOf(school, "camera").groups.some((group) => group.rows.some((row) => row.deviceIds.includes(device.id))))!;
+    const doc = { ...school, devices: school.devices.map((device) => (device.id === pick.id ? { ...device, status: "existing" as const } : device)) } as PlotDocument;
+    const after = setScheduleOf(doc, "bom").total!;
+    expect(Number(after[5])).toBe(Number(before[5]) - 1);
+    expect(after.at(-1)).toBe("New work only. The plans and Legend also show 1 existing");
+  });
+
+  it("the Patching note prints at 4.5 pt or more on an 11x17 half-size set", () => {
+    expect(PATCHING_FILL_IN_PT * halfSizeTransform().scale).toBeGreaterThanOrEqual(4.5);
   });
 });

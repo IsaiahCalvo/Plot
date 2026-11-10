@@ -72,7 +72,7 @@ describe("intrusion jobs", () => {
     expect([at("KP-1-01").input, at("KP-1-02").input, at("SS-1-01").input]).toEqual(["RS-485 2", "RS-485 4", "RS-485 2"]);
     const table = setScheduleOf(doc as never, "intrusion");
     expect(table.title).toBe("Intrusion Zone Schedule");
-    expect(table.columns.map((c) => c.header)).toEqual(["Zone", "Point Name", "Device Tag", "Device Type", "Location", "Panel/Expander and Input", "Cable", "Typical"]);
+    expect(table.columns.map((c) => c.header)).toEqual(["Zone", "Point Name", "Device Tag", "Device Type", "Location", "Panel/Expander and Input", "Cable", "Typical", "Sheet"]);
     const first = table.groups[0]!.rows[0]!.cells;
     expect([first[0], first[1], first[5], first[6], first[7]]).toEqual(["33", "DPC-1-01", "BE-1-01 Z1 (auto)", "L3", "I6"]);
     expect(SET_SCHEDULE_INFO.intrusion.section).toBe("S");

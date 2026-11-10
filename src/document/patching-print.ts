@@ -96,6 +96,12 @@ export function patchingPrintCell(row: PatchingRowView, key: PatchingPaperKey, h
  * site), and Schneider's sets carry no blank column without a reason, so the page says what the
  * blanks are for. A column he does not want on paper comes off in Print. Null when every column has words.
  */
+/**
+ * The note's type. One size whatever the table's own type: at 9 pt it printed 4.33 pt on an 11x17 half-size set,
+ * under the 4.5 pt the look passes hold every line of text to (look pass six, Nov 10: Kent Place, Mountainside).
+ */
+export const PATCHING_FILL_IN_PT = 10;
+
 export const PATCHING_FILL_IN_NOTE = "Blank columns are filled in on site as the network is set up.";
 
 export function patchingFillInNote(rows: readonly PatchingRowView[], printed: readonly PatchingPrintColumn[], host?: object): string | null {

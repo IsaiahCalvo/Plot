@@ -1,7 +1,9 @@
 import { closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
+import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
+import { closetPlanOf, type ClosetSource } from "../closets.ts";
+import { drawingNumber } from "../sheet.ts";
 import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
@@ -23,6 +25,7 @@ import {
   typicalOf,
   typicalText,
   type SetColumn,
+  type SetRow,
   type SetScheduleHost,
   type SetTable,
 } from "./table.ts";
@@ -608,6 +611,50 @@ function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
   return locked.length ? { locked } : {};
 }
 
+export const BACKBONE_HEADING = "Backbones";
+
+/**
+ * The cables between closets, one row per cable type on each backbone: the riser draws them and the Bill of
+ * Materials buys them, and the Cable Schedule listed none (YMCA's 589 ft of fiber, look pass six, Nov 10).
+ * Tagged BB-01 on in the riser's own order; the length is the one the Bill of Materials counts. Read-only rows.
+ */
+function backboneRows(host: SetScheduleHost): SetRow[] {
+  const plan = closetPlanOf(host as unknown as ClosetSource);
+  const closets = closetsOf(host);
+  const riser = host.sections.flatMap((section) => section.sheets).find((sheet) => sheet.kind === "riser" && sheet.inSet !== false);
+  const rows: SetRow[] = [];
+  for (const line of plan.backbones) {
+    const from = plan.closets.find((closet) => closet.id === line.fromClosetId);
+    const to = plan.closets.find((closet) => closet.id === line.toClosetId);
+    if (!from || !to) continue;
+    const feet = backboneCableFeet(host as never, line);
+    for (const item of line.cables) {
+      const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
+      if (!type || item.count <= 0) continue;
+      const code = item.count > 1 ? `(${item.count}) ${type.code}` : type.code;
+      rows.push({
+        deviceIds: [],
+        cells: [
+          `BB-${String(rows.length + 1).padStart(2, "0")}`,
+          code,
+          `${cableTypeText(host, type.code)}${line.existing && !isExistingCable(type) ? " (existing, by others)" : ""}`,
+          from.name,
+          closetText(from, closets),
+          closetText(to, closets),
+          to.name,
+          "",
+          line.lengthFt ? "Backbone" : feet === null ? "Backbone" : "Backbone, estimate",
+          feet === null ? "" : `${Math.round(feet)} ft`,
+          "",
+          riser ? drawingNumber(riser.id) : "",
+        ],
+        locked: ["tag", "location"],
+      });
+    }
+  }
+  return rows;
+}
+
 export function cableSchedule(host: SetScheduleHost): SetTable {
   const byDevice = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
@@ -622,6 +669,8 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
       ...lockedOf(Boolean(run.part || !run.runId), Boolean(gearClosetName(host as unknown as WallFieldHost, device))),
     })),
   );
+  const backbones = backboneRows(host);
+  if (backbones.length) groups.push({ heading: BACKBONE_HEADING, rows: backbones });
   // Pathway and Length fill from drawn routes and run lengths. A job with
   // neither prints no empty fifth of the sheet (Schneider fidelity audit).
   const at = (key: string) => COLUMNS.findIndex((column) => column.key === key);

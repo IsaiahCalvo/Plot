@@ -57,6 +57,9 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "fire", header: "Unlock on FA", weight: 0.6, edit: { kind: "field", field: "fireRelease" }, align: "center" },
   { key: "notes", header: "Notes", weight: 1.6, edit: { kind: "field", field: "description" } },
   // VA 28 05 00, 1.6.F.1.k: each door row gives its floor plan and its standard detail. The detail was here; the plan Sheet was not (Nov 10). Last, as on the Cable Schedule, so SE-011's column order stands.
+  // The tag the plan shows at the door (its reader's or lock's bubble), so a plan tag is found in its row: South Amboy's
+  // 91 lock doors were listed by door number alone, and a search for CR-1-49 found the plan and nothing else (look pass six).
+  { key: "planTag", header: "Plan Tag", weight: 0.8, align: "center" },
   { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
 ];
 
@@ -402,6 +405,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
       existingPanelNote(withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))), panel),
+      door.lead.name,
       sheetOf(door.lead),
     ],
   };
@@ -454,6 +458,7 @@ function ownControllerRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
       door.lead.description,
+      door.lead.name,
       sheetOf(door.lead),
     ],
   };
