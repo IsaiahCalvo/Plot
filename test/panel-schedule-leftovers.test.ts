@@ -157,7 +157,7 @@ describe("the Patching Schedule's print columns", { timeout: 60000 }, () => {
     expect(runs.some((run) => run.length > 2)).toBe(true);
     for (const run of runs) expect(run).toEqual([...run].sort((a, b) => b.localeCompare(a, "en", { numeric: true, sensitivity: "base" })));
     // Plot's columns back.
-    expect(patchingPrintedColumns(view(doc, "patching", null))).toHaveLength(11);
+    expect(patchingPrintedColumns(view(doc, "patching", null))).toHaveLength(13); // his 11, then Typical and Sheet
   });
 
   it("writes Excel in the print order, every column kept, the unprinted ones after", () => {
