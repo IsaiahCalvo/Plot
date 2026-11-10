@@ -13,7 +13,7 @@ describe("a plan Sheet's bar scale", () => {
     expect(labels.map((label) => label.s)).toEqual(["0", "4'", "8'", "16'"]);
     expect(labels[3]!.x).toBeCloseTo(10, 5);
     expect(labels[3]!.x - labels[0]!.x).toBeCloseTo(16 * perFoot, 5);
-    const boxes = prims.filter((p) => p.t === "rect") as unknown as Rect[];
+    const boxes = prims.filter((p) => p.t === "rect" && (p as { tag?: string }).tag !== "barBack") as unknown as Rect[];
     expect(boxes.reduce((sum, box) => sum + box.w, 0)).toBeCloseTo(16 * perFoot, 5);
   });
 

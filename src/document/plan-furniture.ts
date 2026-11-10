@@ -96,6 +96,8 @@ export function barScale(right: number, bottom: number, canvasInPerWorldIn: numb
   const feet = (value: number): string => (Number.isInteger(value) ? `${value}'` : `${Math.round(value * 12)}"`);
   const label = (x: number, s: string): Prim => ({ t: "text", x, y: bottom, s, size: 10, anchor: "middle", font: "arial", tag: "barLabel" });
   return [
+    // White under it, as under the key plan's number: a plan that runs to the frame would cross the labels.
+    { t: "rect", x: x0 - 0.12, y: y - 0.06, w: w * 2 + 0.3, h: bottom - y + 0.1, sw: 0, fill: "#ffffff", tag: "barBack" },
     { t: "rect", x: x0, y, w: w / 2, h: BAR_HEIGHT_IN, sw: 0.6, fill: "#000000", tag: "barFill" },
     { t: "rect", x: x0 + w / 2, y, w: w / 2, h: BAR_HEIGHT_IN, sw: 0.6, tag: "barBox" },
     { t: "rect", x: x0 + w, y, w, h: BAR_HEIGHT_IN, sw: 0.6, fill: "#000000", tag: "barFill" },
