@@ -41,6 +41,18 @@ export const setPastCloudsNow = createSlot<(revision: string) => void>("setPastC
 export const removePastCloudsNow = createSlot<() => void>("removePastCloudsNow");
 /** Clouds the Devices added since the last issue, as the revision typed, without leaving the dialog. */
 /** Lands a closet's waiting cables from the Issue box, as the Links pane's Land all does. */
+/** Draws the set and reads it back, as Acrobat's and Bluebeam's Preflight do on demand: small text, and tags no schedule lists. */
+export const checkPrintedNow = createSlot<() => void>("checkPrintedNow");
+export type PrintedCheck =
+  | { readonly state: "running" }
+  | { readonly state: "failed" }
+  | {
+      readonly state: "done";
+      /** Sheets with drawing text under 4.5 pt on 11x17, worst first. */
+      readonly small: readonly { readonly sheetId: string; readonly number: string; readonly count: number; readonly pt: number; readonly sample: string }[];
+      /** Placed Devices a search of the PDF finds on their plan only. */
+      readonly noSchedule: { readonly tags: readonly string[]; readonly deviceId: string } | null;
+    };
 export const landAllNow = createSlot<(closetId: string) => void>("landAllNow");
 /** One closet's waiting cables: what the Issue box needs to offer Land all. */
 export type LandOffer = { readonly closetId: string; readonly words: string };
@@ -121,6 +133,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly drafts?: readonly { readonly sheetId: string; readonly number: string; readonly title: string }[];
   /** The Drawing List's Attached PDFs: a whole-set Issue prints their pages after the last Sheet. */
   readonly attached?: readonly { readonly title: string; readonly pages: number }[];
+  /** The printed set read back for small text and tags in no schedule, once he asks (Check the printed set). */
+  readonly printed?: PrintedCheck;
   /** Each page's drawing number, in set order: a page range names the Sheets it prints (UI audit 39). */
   readonly numbers?: readonly string[];
   /** Each page, in set order: true when Lock can lock it, so a page range counts only its own (UI audit 39). */
@@ -285,6 +299,32 @@ function pickOf(text: string | undefined): PickItem | undefined {
   return (kind === "pathway" || kind === "shape") && rest.length > 0 ? { kind, id: rest.join(":") } : undefined;
 }
 
+/**
+ * The printed set, read back on demand. Revit lists its warnings live and Acrobat and Bluebeam run Preflight
+ * when asked and list what they find, each line a way to the fault; none of them stops the print. The checks
+ * Plot can read off the job are in the list above; these two need the pages drawn first, which takes seconds.
+ */
+export function printedHtml(prompt: Pick<PrintPrompt, "printed">, disabled = ""): string {
+  const printed = prompt.printed;
+  if (!printed || printed.state === "failed") {
+    return `<div class="print-check" data-print-printed><button type="button" class="p-link" data-print-check ${disabled}>Check the printed set</button> <span class="print-check-note">${printed ? "Plot could not draw the set to check it. Try again." : "Draws the pages and reads them back for text too small to read and tags no schedule lists."}</span></div>`;
+  }
+  if (printed.state === "running") return `<div class="print-check" data-print-printed role="status"><span class="print-check-note">Checking the printed set…</span></div>`;
+  const rows = [
+    ...printed.small.map(
+      (item) =>
+        `<li><span>${escapeAttr(item.number)} prints ${item.count === 1 ? "1 piece of text" : `${item.count} pieces of text`} under 4.5 pt on 11x17, the smallest ${item.pt} pt ("${escapeAttr(item.sample)}").</span> <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button></li>`,
+    ),
+    ...(printed.noSchedule
+      ? [
+          `<li><span>${printed.noSchedule.tags.length === 1 ? "1 Device is" : `${printed.noSchedule.tags.length} Devices are`} on a plan and in no schedule: ${escapeAttr(printed.noSchedule.tags.slice(0, 5).join(", "))}${printed.noSchedule.tags.length > 5 ? ` and ${printed.noSchedule.tags.length - 5} more` : ""}.</span> <button type="button" class="p-link" data-print-device="${escapeAttr(printed.noSchedule.deviceId)}">Show me</button></li>`,
+        ]
+      : []),
+  ];
+  if (rows.length === 0) return `<div class="print-check is-clean" data-print-printed role="status"><span class="print-check-note">Printed set checked: no text under 4.5 pt, and every tag on a plan is in a schedule.</span></div>`;
+  return `<div class="print-warn" role="alert" data-print-printed><p class="p-group">Printed set: ${rows.length} thing${rows.length === 1 ? "" : "s"} to check</p><ul>${rows.join("")}</ul></div>`;
+}
+
 /** Gaps in the set itself, each with the way to it. Unplaced Devices wait in the Stencil. */
 function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
@@ -296,6 +336,10 @@ function setHtml(prompt: PrintPrompt): string {
         ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "fireTyped" ? item.clash.deviceId : item.deviceId)}">Show me</button>`
         : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
+        : item.kind === "titleDiffers"
+        ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${escapeAttr(item.field)}">Show me</button>`
+        : item.kind === "noView" || item.kind === "noFarEnd"
+        ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.deviceId)}">Show me</button>`
         : item.kind === "noRevision"
         ? ` <button type="button" class="p-link" data-print-put-in="${escapeAttr(item.revision)}" data-print-numbers="${escapeAttr(item.numbers.join(","))}">Put ${item.numbers.length === 1 ? "it" : "them"} in revision ${escapeAttr(item.revision)}${newIssue(item.revision) ? " instead" : ""}</button>`
         : "";
@@ -459,6 +503,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           </div>
           ${draftsHtml(prompt)}
           ${setHtml(prompt)}
+          ${printedHtml(prompt, disabled)}
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds, prompt.fileStem, prompt.newClouds) : ""}
           ${lockOutHtml(prompt, disabled)}
           ${overflowHtml(prompt)}
@@ -587,6 +632,10 @@ export function bindPrintDialog(input: {
     const fields = readFields(dialog);
     input.onChange(fields);
     setPastCloudsNow.peek()?.(dialog.querySelector<HTMLInputElement>("[data-print-rev-number]")?.value ?? "");
+  });
+  dialog.querySelector<HTMLElement>("[data-print-check]")?.addEventListener("click", () => {
+    input.onChange(readFields(dialog));
+    checkPrintedNow.peek()?.();
   });
   dialog.querySelectorAll<HTMLElement>("[data-print-land-all]").forEach((button) =>
     button.addEventListener("click", () => {

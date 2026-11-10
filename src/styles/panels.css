@@ -2588,6 +2588,15 @@ button.sc-sync:hover > span {
   margin-top: 0;
 }
 
+/* Check the printed set: a quiet line until it finds something, then a warning group like the rest. */
+.print-check {
+  margin: var(--sp-2) 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
 /* Drafts Issue leaves out (slice 19): a fact, not a problem, so plain ink. */
 .print-warn.is-info,
 .print-warn.is-info .p-group {

@@ -71,3 +71,10 @@ SE-011 fails 1, 2, 3, 6, 7 and 9.
 ## The machine check
 
 `plot job check <job>` (src/document/set-check.ts) runs all nine checks on the set as Issue would print it and writes nothing. For check 5 it names a symbol on the plans that the Legend leaves out, a Device the job buys that no plan of the set shows, and a new Device on a plan that the Device Count misses. Existing Devices are on the Legend only, by design, so the two totals may differ by them. For check 4 a head-end box with no bubble (ACP, by the Nov 3 tag ruling) is named as not on its plan; that one is by design.
+
+## In the Issue dialog
+
+Issue lists the same faults before the PDF goes out, each with Show me, and none stops the issue (the pattern of Revit's warnings list and of Preflight in Acrobat and Bluebeam: a list, a way to each fault, no block).
+
+- Live, read off the job when the dialog opens (src/document/issue-better.ts): a title block line that reads two ways across the set, a camera that shows no view, a cable with a blank To. Plans with no scale and cables with no length were there already.
+- On demand, "Check the printed set": Plot draws the pages and reads them back (src/document/set-check.ts) for drawing text under 4.5 pt on 11x17 and for Devices on a plan that no schedule lists.

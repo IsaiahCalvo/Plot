@@ -27,7 +27,7 @@ export const MIN_TEXT_PT = 4.5;
 /** Words a template leaves behind. SE-011 prints "Title goes here" and leaves "Systems Description" as typed. */
 const TEMPLATE_WORDS = /\b(title goes here|lorem ipsum|placeholder|your (?:company|project|text) (?:name )?here|click to add|untitled)\b/i;
 
-export type SmallText = { readonly page: string; readonly text: string; readonly pt: number };
+export type SmallText = { readonly page: string; readonly pageIndex: number; readonly text: string; readonly pt: number };
 
 export type SetCheck = {
   readonly pages: number;
@@ -204,7 +204,7 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
       if (TEMPLATE_WORDS.test(run.text)) templateWords.push({ page: name, text: run.text.trim() });
       if (run.x >= fieldRight) continue;
       const pt = (run.sizePt / step.scale) * half;
-      if (pt < MIN_TEXT_PT - 0.01) smallText.push({ page: name, text: run.text.trim(), pt: Number(pt.toFixed(2)) });
+      if (pt < MIN_TEXT_PT - 0.01) smallText.push({ page: name, pageIndex: index, text: run.text.trim(), pt: Number(pt.toFixed(2)) });
     }
   });
   smallText.sort((a, b) => a.pt - b.pt);
