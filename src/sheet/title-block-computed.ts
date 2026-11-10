@@ -11,12 +11,15 @@ import { openRailWindow } from "../shell/rail-more.ts";
  * and the place that sets it opens.
  */
 
-type Computed = { readonly words: (cell: HTMLElement) => string; readonly go: () => void };
+/** `opened` is what the jump put on screen: the tip keeps clear of it (field-guard.ts). */
+type Computed = { readonly words: (cell: HTMLElement) => string; readonly go: () => void; readonly opened: () => Element | null };
 
 /** The zoom and Drawing Scale menu on the status strip (zoom-control.ts). */
 function scaleMenu(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-zoom] .zoom-menu");
 }
+
+const sheetsPane = (): Element | null => document.querySelector("[data-sheets-list]")?.closest(".left-panel") ?? null;
 
 const sheetsList = (): void => {
   openLeftPanel("sheets");
@@ -24,8 +27,8 @@ const sheetsList = (): void => {
 };
 
 const COMPUTED: Readonly<Record<string, Computed>> = {
-  sheetInSet: { words: () => "Plot counts the Sheets in the set: add or take out Sheets in the Sheets list", go: sheetsList },
-  drawingNumber: { words: () => "Plot numbers a Sheet when you add it: see them all in the Sheets list", go: sheetsList },
+  sheetInSet: { words: () => "Plot counts the Sheets in the set: add or take out Sheets in the Sheets list", go: sheetsList, opened: sheetsPane },
+  drawingNumber: { words: () => "Plot numbers a Sheet when you add it: see them all in the Sheets list", go: sheetsList, opened: sheetsPane },
   drawingSize: {
     words: () => "The paper is set for the whole job: change it in Project settings",
     go: () => {
@@ -33,6 +36,7 @@ const COMPUTED: Readonly<Record<string, Computed>> = {
       // After the window's own first focus (rail-more.ts), which lands on its first field.
       requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-pp-paper]")?.focus({ preventScroll: true })));
     },
+    opened: () => document.querySelector('[data-rail-window-pop="project"]:not([hidden]) .rw-window'),
   },
   drawingScale: {
     words: () => {
@@ -49,6 +53,10 @@ const COMPUTED: Readonly<Record<string, Computed>> = {
         applyChromeState();
       }
     },
+    opened: () => {
+      const menu = scaleMenu();
+      return menu && !menu.hidden ? menu : null;
+    },
   },
 };
 
@@ -63,7 +71,7 @@ export function explainComputedCell(cell: HTMLElement): boolean {
   if (!entry) return false;
   const words = entry.words(cell);
   entry.go();
-  whenStill(cell, () => sayAtField(cell, words));
+  whenStill(cell, () => sayAtField(cell, words, entry.opened));
   return true;
 }
 
