@@ -165,4 +165,25 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await bar()).toBe(picked);
     await page.context().close();
   }, 120_000);
+
+  it("a click on the plan enters what is typed in a schedule cell", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator("[data-open-schedule]").first().click();
+    const cell = page.locator('.jss_worksheet td[data-x="3"][data-y="2"]');
+    await cell.waitFor();
+    await cell.click();
+    await page.keyboard.type("Hall 9");
+    const editing = (): Promise<boolean> => page.evaluate(() => document.querySelector(".jss_worksheet td.editor") !== null);
+    expect(await editing()).toBe(true);
+
+    // Excel enters the cell when he clicks away. The cell used to stay open, with the keys still in it.
+    const plan = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+    await page.mouse.click(plan.x + plan.width / 2, plan.y + 40);
+    await page.waitForFunction(() => document.querySelector(".jss_worksheet td.editor") === null);
+    await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="3"][data-y="2"]')?.textContent?.trim() === "Hall 9");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
+    await page.context().close();
+  }, 120_000);
 });

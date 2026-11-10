@@ -1356,6 +1356,14 @@ let pressInSchedule = true;
 
 function onPagePress(event: PointerEvent): void {
   pressInSchedule = event.target instanceof Element && !!event.target.closest("[data-schedule], [data-grid-find], [data-grid-filter-menu], [data-grid-note]");
+  // Excel enters what is typed when he clicks away. The desk takes its press before the engine sees a
+  // mousedown, so a cell stayed open, empty or half typed, with the keys still in it, after a click on
+  // the plan (broken-feel audit, 2026-11-10).
+  if (pressInSchedule || !(event.target instanceof Element) || !event.target.closest("[data-desk]")) return;
+  for (const state of [live, ...paneGrids]) {
+    const editing = state?.host.isConnected ? editorOf(state) : null;
+    if (state && editing) state.sheet.closeEditor(editing, true);
+  }
 }
 
 /**
