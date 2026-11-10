@@ -179,7 +179,7 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     const items = drawStrip(input, page).items;
     // Measured as drawn before he moved any label, so dragging a label never slides the whole riser.
     const moved = Object.keys(input.offsets).length > 0;
-    return centredInBand(items, moved ? drawStrip({ ...input, offsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u);
+    return centeredInBand(items, moved ? drawStrip({ ...input, offsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u);
   }
   const { u, model } = input;
   if (page.shared) {
@@ -262,7 +262,7 @@ function floorMarkOf(u: Units): (item: RiserItem) => boolean {
  * small risers (Galaxy fit-out packages) sit low at C01's sizes and leave the top half blank; this draws twice
  * their size and balances the blank above and below.
  */
-function centredInBand(items: RiserItem[], plain: readonly RiserItem[], bands: number, columns: number, u: Units): RiserItem[] {
+function centeredInBand(items: RiserItem[], plain: readonly RiserItem[], bands: number, columns: number, u: Units): RiserItem[] {
   if (bands !== 1 && columns !== 1) return items;
   const floorMark = floorMarkOf(u);
   const floor = plain.find((item) => item.kind === "line" && floorMark(item));
