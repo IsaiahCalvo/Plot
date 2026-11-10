@@ -13,7 +13,7 @@ import { sheetRevisions } from "./revisions.ts";
 import { setPrintedWords } from "./set-printed-words.ts";
 import { artGeneration } from "./typical-gen/art.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
-import { bubblesOn, loneHalfOf } from "./tag-bubble.ts";
+import { bubbleTextOf, bubblesOn, countsCables, loneHalfOf } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
 import { legendLineWords, legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
@@ -392,7 +392,7 @@ export function typicalIndex(host: FrontHost): TypicalIndexRow[] {
 }
 
 /** The tag grammar the Legend's Device Labeling box spells out. */
-export type Labeling = { readonly pattern: string; readonly types: readonly Abbreviation[]; readonly floor: boolean; readonly bubble: boolean; readonly lone?: "cable" | "typical" };
+export type Labeling = { readonly pattern: string; readonly types: readonly Abbreviation[]; readonly floor: boolean; readonly bubble: boolean; readonly lone?: "cable" | "typical"; readonly counted?: true };
 
 function patternOf(series: Series): string {
   return series.pieces.map((piece) => (piece.kind === "text" ? "XX" : piece.kind === "floor" ? "YY" : "ZZ")).join("-");
@@ -420,6 +420,7 @@ export function labeling(host: FrontHost): Labeling | null {
     floor: series.some((item) => item.pieces.some((piece) => piece.kind === "floor")),
     bubble,
     ...(lone ? { lone } : {}),
+    ...(bubble && host.devices.some((device) => countsCables(bubbleTextOf(bubbleHost, device).cable)) ? { counted: true as const } : {}),
   };
 }
 
