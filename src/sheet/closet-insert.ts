@@ -60,7 +60,7 @@ export function armClosetInsert(insert: Insert): boolean {
   lead.textContent = "Placing";
   const how = document.createElement("span");
   how.className = "frame-pick-how";
-  how.textContent = `${insert.how ?? "Click in its room"}. Esc cancels`;
+  how.textContent = `${insert.how ?? "Click in its room"}. Esc or a right-click cancels`;
   hint.append(lead, ` ${closetSpotText(insert.closet)} `, how);
   const planBox = liveViewport(insert.sheet.id)!.el.getBoundingClientRect();
   hint.style.left = `${Math.round(planBox.left + planBox.width / 2)}px`;

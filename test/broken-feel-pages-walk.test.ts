@@ -495,6 +495,38 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("a right-click while a Stencil tile or a closet tag rides the pointer stops the placing and opens no menu", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").dblclick({ position: { x: 30, y: 30 } });
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator('.left-panel [data-block-id="block-cr"]:visible').click();
+    await page.waitForSelector("[data-place-done]");
+    const box = (await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").boundingBox())!;
+    const marks = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark").length);
+    const before = await marks();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: "right" });
+    // The menu of the Device picked before opened, and the click that closed it dropped a Device.
+    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
+    expect(await page.locator(".canvas-menu:visible").count()).toBe(0);
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await page.waitForTimeout(500);
+    expect(await marks()).toBe(before);
+    // The closet tag: the hint names the right-click, and it cancels.
+    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator(".left-panel:visible [data-cl-add]").click();
+    await page.locator(".left-panel:visible [data-cl-spot]").last().click();
+    await page.waitForSelector("[data-closet-insert-hint]");
+    expect(await page.locator("[data-closet-insert-hint]").innerText()).toMatch(/right-click cancels/);
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4, { steps: 3 });
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4, { button: "right" });
+    await page.waitForFunction(() => !document.querySelector("[data-closet-insert-hint]"), undefined, { timeout: 5000 });
+    expect(await page.locator(".canvas-menu:visible").count()).toBe(0);
+    await page.context().close();
+  }, 120_000);
+
   it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
