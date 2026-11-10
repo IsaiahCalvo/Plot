@@ -4,7 +4,7 @@ import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
-import { syncFramePick } from "./sheet/frame-pick.ts";
+import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
@@ -83,6 +83,7 @@ import {
   type PickItem,
   type PlotAction,
   type PlotDocument,
+  type PlotSelection,
   type PatchingClashResolution,
   type PatchingExcelRow,
   type PatchingField,
@@ -704,7 +705,7 @@ window.addEventListener("beforeunload", () => {
  * the selection across undo). When none of it does, the pick that step saved
  * comes back with it.
  */
-function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument {
+function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: PlotSelection, redone = false): PlotDocument {
   const sheetId = selectionSheetId(before.selection) ?? state.selectedSheetId;
   const sheet = sheetId ? findSheet(after, sheetId) : undefined;
   const was = sheetId ? findSheet(before, sheetId) : undefined;
@@ -732,7 +733,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
       // Fall through to the usual carry.
     }
   }
-  const keep = selectionItems(before.selection).filter((item) =>
+  const stands = (item: PickItem): boolean =>
     item.kind === "shape"
       ? sheet.shapes.some((shape) => shape.id === item.id)
       : item.kind === "device"
@@ -741,8 +742,8 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
           ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
           : item.kind === "marker"
             ? sheet.markers.some((marker) => marker.id === item.id)
-            : false,
-  );
+            : false;
+  const keep = selectionItems(before.selection).filter(stands);
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
   const revived: PickItem[] = keep.length > 0 ? [] : [
@@ -752,9 +753,25 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
     ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
     ...sheet.markers.filter((marker) => !was?.markers.some((old) => old.id === marker.id)).map((marker) => ({ kind: "marker" as const, id: marker.id })),
   ];
-  const items = keep.length > 0 ? keep : revived;
+  // A step done again leaves picked what it left picked the first time (the copy a Duplicate made).
+  const again = redone && selectionSheetId(after.selection) === sheetId ? selectionItems(after.selection).filter(stands) : [];
+  const items = again.length > 0 ? again : keep.length > 0 ? keep : revived;
   if (items.length === 0) {
-    return keep.length === 0 && selectionItems(before.selection).length > 0 ? pick({ document: after, action: { type: "clearSelection" } }) : after;
+    if (keep.length === 0 && selectionItems(before.selection).length > 0) {
+      // The step took away what was picked and brought nothing back (he undid a
+      // Duplicate or a Paste): the pick goes back to what it was before that
+      // step. Word and Visio do the same.
+      const earlier = pickBefore && selectionSheetId(pickBefore) === sheetId ? selectionItems(pickBefore).filter(stands) : [];
+      if (earlier.length > 0) {
+        try {
+          return pick({ document: after, action: { type: "selectItems", sheetId, items: earlier } });
+        } catch {
+          // Fall through to no pick.
+        }
+      }
+      return pick({ document: after, action: { type: "clearSelection" } });
+    }
+    return after;
   }
   try {
     return pick({ document: after, action: { type: "selectItems", sheetId, items } });
@@ -1030,6 +1047,7 @@ function applyTracked(input: {
     label: label ?? input.action.type,
     // An action with no label is not a step: selection, view state, or IO.
     policy: label === null ? "skip" : (input.policy ?? "normal"),
+    pickBefore: input.document.selection,
   });
   return next;
 }
@@ -5497,6 +5515,7 @@ function pickWords(pick: AwayPick): { what: string; many: boolean } {
 function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   const verb = matchesShortcut(event, "copy") ? "copy" : matchesShortcut(event, "cut") ? "cut" : matchesShortcut(event, "duplicate") ? "duplicate" : null;
   if (!verb || !state.document) return false;
+  if (sayFramePick(verb)) return true;
   const away = awayPick();
   if (!away) return false;
   const sheet = findSheet(state.document, away.home);
@@ -5510,6 +5529,18 @@ function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   } else {
     setStatus(`${what} ${many ? "are" : "is"} on ${number}. Open ${number} to ${verb} ${many ? "them" : "it"}.`, "ok", null, { label: `Open ${number}`, run: () => openSheet(away.home) });
   }
+  render();
+  return true;
+}
+
+/**
+ * The Viewport frame picked in Sheet mode (frame-pick.ts) is part of the Sheet:
+ * Delete, Cut, Copy and Duplicate did nothing to it and said nothing. True when it said why.
+ */
+function sayFramePick(verb: string): boolean {
+  const doc = state.document;
+  if (!doc || !state.selectedSheetId || !framePickedOn(state.selectedSheetId) || doc.selection.kind !== "none") return false;
+  setStatus(`You can't ${verb} the Viewport. Double-click it to work on what is in it.`);
   render();
   return true;
 }
@@ -6577,7 +6608,7 @@ async function undoStep(): Promise<void> {
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), step.pickBefore);
   pagesLate = false;
   lateFrom = null;
   resetDrawSession();
@@ -6602,7 +6633,7 @@ async function redoStep(): Promise<void> {
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), undefined, true);
   pagesLate = false;
   lateFrom = null;
   resetDrawSession();
@@ -7028,7 +7059,7 @@ function bindGlobalKeys(): void {
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {
-      if (sayHiddenPick("delete")) {
+      if (sayHiddenPick("delete") || sayFramePick("delete")) {
         event.preventDefault();
         return;
       }

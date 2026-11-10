@@ -10,6 +10,7 @@ import { launchChromium } from "./launch-chromium.ts";
 import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
 import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
+import { TEST_PICTURE } from "./test-picture.ts";
 
 /**
  * The broken-feel audit (2026-11-10), in a real browser with real presses and
@@ -292,6 +293,61 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForTimeout(500);
     const after = await seen(page);
     expect(after.undo).toBe(hidden.undo);
+    expect(after.dialogs).toBe(0);
+    await page.context().close();
+  }, 90_000);
+  it("Undo of a Duplicate picks the Device it was made from again, and Redo picks the copy", async () => {
+    const page = await open();
+    await enterViewport(page);
+    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
+    const mark = (await first.boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    const picked = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-mark.is-selected")].map((el) => el.dataset.deviceId ?? ""));
+    const [from] = await picked();
+    const all = (await seen(page)).devices;
+    await page.keyboard.press("Control+d");
+    await page.waitForFunction((n) => document.querySelectorAll(".device-layer .device-mark").length === n + 1, all);
+    const [copy] = await picked();
+    expect(copy).not.toBe(from);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((n) => document.querySelectorAll(".device-layer .device-mark").length === n, all);
+    // It left him with nothing picked, so the next key did nothing.
+    expect(await picked()).toEqual([from]);
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction((n) => document.querySelectorAll(".device-layer .device-mark").length === n + 1, all);
+    expect(await picked()).toEqual([copy]);
+    await page.context().close();
+  }, 90_000);
+
+  it("a placed picture comes picked, so the arrows and Delete act on it at once", async () => {
+    const page = await open();
+    await enterViewport(page);
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.type("IMAGEATTACH", { delay: 20 });
+    await page.keyboard.press("Enter");
+    await (await chooser).setFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from(TEST_PICTURE.bytesBase64, "base64") });
+    await page.waitForFunction(() => /Picture/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    // It lay over the plan with nothing picked: the arrows panned and Delete did nothing.
+    await page.waitForSelector("[data-desk]:not(.sp-desk) .shape-mark.is-selected", { state: "attached" });
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => /^Undo Delete/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    expect(await page.locator("[data-desk]:not(.sp-desk) .shape-mark").count()).toBe(0);
+    await page.context().close();
+  }, 90_000);
+  it("Delete, Cut, Copy and Duplicate on the picked Viewport frame say why they do nothing", async () => {
+    const page = await open();
+    const p = await at(page, 0.5, 0.5);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForSelector("[data-frame-pick-hint]");
+    const before = (await seen(page)).undo;
+    for (const [key, verb] of [["Delete", "delete"], ["Control+d", "duplicate"], ["Control+x", "cut"], ["Control+c", "copy"]] as const) {
+      await page.keyboard.press(key);
+      // Each key did nothing and said nothing.
+      await page.waitForFunction((word) => new RegExp(`can't ${word} the Viewport`).test(document.querySelector(".toast")?.textContent ?? ""), verb);
+    }
+    const after = await seen(page);
+    expect(after.undo).toBe(before);
     expect(after.dialogs).toBe(0);
     await page.context().close();
   }, 90_000);
