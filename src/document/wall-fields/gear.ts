@@ -306,7 +306,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
-  const upsWarning = upsOverload(closet.name, [...(net?.items ?? []), ...injectorsOnUps(out)]);
+  const upsWarning = upsOverload(closet.name, [...(net?.items ?? []), ...(net ? wall.filter((g) => g.kind === "ups") : []), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
 }
