@@ -127,6 +127,7 @@ import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
 import { setOutlinePagesShown } from "./shell/show-on.ts";
+import { noteFromToastHtml, renderToastHtml } from "./shell/status-strip.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
@@ -2162,6 +2163,57 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   return true;
 }
 
+/** The toast as the status stands. A toast with a step to take always shows, whatever its words. */
+function toastHtmlNow(): string {
+  return state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
+    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
+    : "";
+}
+
+/** The Renumber or Leave a gap prompt for the Devices a Delete names; blank when none. */
+function deleteDialogHtmlNow(): string {
+  const deleteTargets = state.document
+    ? state.document.devices.filter((device) => state.deletePromptIds.includes(device.id) || device.id === state.deletePromptId)
+    : [];
+  return deleteTargets.length > 0 && state.document
+    ? renderDeleteDialogHtml({
+        name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
+        mode: state.document.deviceDeleteMode,
+        landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
+      })
+    : "";
+}
+
+/** Cancel, Esc or a click off the Delete prompt: it shuts, and nothing else on screen changes. */
+function closeDeletePrompt(): void {
+  state.deletePromptId = null;
+  state.deletePromptIds = [];
+  if (!paintSlotOnly("dialog-delete", "")) render();
+}
+
+/**
+ * Paints one slot and nothing else, for a change only that slot shows: a toast's words, the Delete
+ * prompt. The whole paint builds the app's HTML to find out what changed: 19 ms for a "Copied"
+ * toast and 29 ms to open the prompt on a plan of 79 Devices (paint audit, 2026-11-10). False
+ * when it cannot (no paint to patch, a whole paint owed, a mode the patch does not cover).
+ */
+function paintSlotOnly(name: string, html: string): boolean {
+  const app = document.querySelector<HTMLElement>("#app");
+  if (!app || !lastPaint || !state.document || nudgePaintOwed || (pagesLate && selectedSheet()?.kind !== "plan")) return false;
+  if (lastPaint.key !== bindKey() || lastPaint.sheetId !== state.selectedSheetId || lastPaint.focus !== state.focus) return false;
+  if (!lastPaint.slots.has(name)) return false;
+  const slots = new Map(lastPaint.slots);
+  slots.set(name, html);
+  const restoreDialogFocus = name.startsWith("dialog-") ? keepDialogFocus() : () => {};
+  if (!patchSlots(app, slots, [name])) return false;
+  lastPaint = { ...lastPaint, slots };
+  applyChromeState();
+  restoreDialogFocus();
+  // The prompt took the focus with it: the desk takes the keys back, as a patch does.
+  if (document.activeElement === document.body || document.activeElement === null) focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
+  return true;
+}
+
 function fillSlots(paint: SplitPaint): string {
   return fillCam(paint.skeleton.replace(/<!--\[([\w-]+)--><!--\1\]-->/g, (all, name: string) => {
     const html = paint.slots.get(name);
@@ -2180,9 +2232,7 @@ function appHtml(): string {
       })
     : "";
   // A toast with a step to take always shows, whatever its words (bughunt 13: Move to Sheet's Renumber now).
-  const toast = state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
-    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
-    : "";
+  const toast = toastHtmlNow();
   const fileHtml = state.document
     ? renderFileMenuHtml({
         open: state.chrome.file,
@@ -2237,17 +2287,7 @@ function appHtml(): string {
           sort: landingView.sort,
         })
       : "";
-  const deleteTargets = state.document
-    ? state.document.devices.filter((device) => state.deletePromptIds.includes(device.id) || device.id === state.deletePromptId)
-    : [];
-  const deleteDialog =
-    deleteTargets.length > 0 && state.document
-      ? renderDeleteDialogHtml({
-          name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
-          mode: state.document.deviceDeleteMode,
-          landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
-        })
-      : "";
+  const deleteDialog = deleteDialogHtmlNow();
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
   const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
   const scheduleDock =
@@ -2469,15 +2509,11 @@ function bindDeleteDialog(root: ParentNode): void {
     });
   });
   root.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
-    state.deletePromptId = null;
-    state.deletePromptIds = [];
-    render();
+    closeDeletePrompt();
   });
   root.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
     if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
-      state.deletePromptId = null;
-      state.deletePromptIds = [];
-      render();
+      closeDeletePrompt();
     }
   });
 }
@@ -5301,7 +5337,7 @@ function promptDeleteSelection(): void {
     }
     state.deletePromptId = deviceIds[0] ?? null;
     state.deletePromptIds = deviceIds;
-    render();
+    if (!paintSlotOnly("dialog-delete", deleteDialogHtmlNow())) render();
     return;
   }
   if (items.length > 0) {
@@ -6483,9 +6519,7 @@ function bindGlobalKeys(): void {
     }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
       event.preventDefault();
-      state.deletePromptId = null;
-      state.deletePromptIds = [];
-      render();
+      closeDeletePrompt();
       return;
     }
     if (event.key === "Escape" && state.duplicatePrompt) {
@@ -7471,7 +7505,7 @@ function provideSlots(): void {
     },
     say: (text, tone) => {
       setStatus(text, tone === "error" ? "error" : "ok");
-      render();
+      if (!paintSlotOnly("toast", renderToastHtml(noteFromToastHtml(toastHtmlNow())))) render();
     },
   });
   bindEditKeys();
