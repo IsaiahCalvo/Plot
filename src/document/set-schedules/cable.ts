@@ -2,7 +2,7 @@ import { closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
+import { backboneCableFeet, deviceHomeFeet, estimateFeet, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
@@ -323,7 +323,6 @@ function alarmHopOf(host: SetScheduleHost, device: Device): NonNullable<Intrusio
   return hit.points.get(device.id)?.from ?? null;
 }
 
-const square = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
 
 /**
  * A zone or bus run that ends on a board out in the field: "BE-1-03, Corridor 104", measured square
@@ -346,7 +345,7 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
-  const feet = estimateFeet(square(a, b) / scale / 12);
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, to ${head.name}` };
 }
 
@@ -386,7 +385,7 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
   const a = device.placement;
   const b = panel.placement;
-  const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }
 
