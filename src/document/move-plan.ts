@@ -15,11 +15,34 @@ import { nudgeUnderlayPlacement } from "./underlay.ts";
  * and slide the work over it, or lock the work and slide a replaced plan
  * under it until the two line up.
  *
+ * A picture he put on the Sheet (a key plan, a photo) is the page's, not the
+ * plan's: it and what he drew on it (its frame, its hatch, its "KEY PLAN"
+ * words) stay where they are when the plan under them moves or grows
+ * (St Leos B03, Nov 10: Resize plan by 2 doubled the key plan's frame and
+ * pushed it off the Sheet). Plot's own north arrow, key plan and bar scale
+ * are laid out from the Viewport and never moved.
+ *
  * Positions are Viewport inches. Nothing is clamped to the frame here: a
  * plan slid half out keeps its Devices on their rooms, and sliding it back
  * puts every one of them exactly where it was. What it pushes out of the
  * frame shows in the Markups list (frame-keep.ts).
  */
+
+/** How far past a picture's edge its own words and frame may sit, inches. */
+const PICTURE_REACH_IN = 0.35;
+
+/** The Shapes that are a picture on the page and what is drawn on it: these stay put under Move plan and Resize plan. */
+export function pagePictureShapes(sheet: Pick<Sheet, "shapes">): ReadonlySet<string> {
+  const pictures = sheet.shapes.filter((shape) => shape.geom.kind === "image").map((shape) => geomBox(shape.geom));
+  if (pictures.length === 0) return new Set();
+  const on = (shape: Shape): boolean => {
+    if (shape.geom.kind === "image") return true;
+    const box = geomBox(shape.geom);
+    const mid = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+    return pictures.some((p) => mid.xIn >= p.xIn - PICTURE_REACH_IN && mid.xIn <= p.xIn + p.widthIn + PICTURE_REACH_IN && mid.yIn >= p.yIn - PICTURE_REACH_IN && mid.yIn <= p.yIn + p.heightIn + PICTURE_REACH_IN);
+  };
+  return new Set(sheet.shapes.filter(on).map((shape) => shape.id));
+}
 
 /** True when at least one Layer inside the Viewport would move. */
 export function planCanMove(sheet: Sheet, devices: readonly Device[]): boolean {
@@ -47,6 +70,7 @@ export function movePlanContents(input: {
     throw new Error("Every Layer in this Viewport is locked");
   }
   const free = (layerId: string): boolean => !isLayerLocked(sheet.layerStates, layerId);
+  const pictures = pagePictureShapes(sheet);
   const devices = input.devices.map((device) => {
     const place = device.placement;
     if (place.kind !== "placed" || place.sheetId !== sheet.id || !free(device.layerId)) {
@@ -65,7 +89,7 @@ export function movePlanContents(input: {
     sheet: {
       ...sheet,
       viewport: { ...sheet.viewport, underlay: movedUnderlay },
-      shapes: sheet.shapes.map((shape) => (free(shape.layerId) ? translateShape(shape, dxIn, dyIn) : shape)),
+      shapes: sheet.shapes.map((shape) => (free(shape.layerId) && !pictures.has(shape.id) ? translateShape(shape, dxIn, dyIn) : shape)),
       markers: sheet.markers.map((marker) => (free(marker.layerId) ? { ...marker, xIn: marker.xIn + dxIn, yIn: marker.yIn + dyIn } : marker)),
       ...(sheet.pathways
         ? {
@@ -89,6 +113,7 @@ export function scalePlanContents(input: { sheet: Sheet; devices: readonly Devic
   if (!(k > 0) || !Number.isFinite(k)) throw new Error("Scale the plan by a real amount");
   const free = (layerId: string): boolean => !isLayerLocked(sheet.layerStates, layerId);
   const at = (point: Point): Point => ({ xIn: pivot.xIn + (point.xIn - pivot.xIn) * k, yIn: pivot.yIn + (point.yIn - pivot.yIn) * k });
+  const pictures = pagePictureShapes(sheet);
   const devices = input.devices.map((device) => {
     const place = device.placement;
     if (place.kind !== "placed" || place.sheetId !== sheet.id || !free(device.layerId)) return device;
@@ -119,7 +144,7 @@ export function scalePlanContents(input: { sheet: Sheet; devices: readonly Devic
     devices,
     sheet: {
       ...sheet,
-      shapes: sheet.shapes.map((item) => (free(item.layerId) ? shape(item) : item)),
+      shapes: sheet.shapes.map((item) => (free(item.layerId) && !pictures.has(item.id) ? shape(item) : item)),
       markers: sheet.markers.map((marker) => (free(marker.layerId) ? { ...marker, ...at(marker) } : marker)),
       ...(sheet.pathways ? { pathways: sheet.pathways.map((run) => (free(run.layerId) ? { ...run, points: run.points.map(at) } : run)) } : {}),
       ...(enlarged ? { enlargedPlans: enlarged } : {}),
