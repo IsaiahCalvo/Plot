@@ -1807,6 +1807,9 @@ export function cancelDragOut(): boolean {
   session.points = [];
   session.cursor = null;
   session.snap = null;
+  // The polar guide from the dropped start stayed painted until the pointer moved.
+  clearTracking();
+  dropTrack();
   return true;
 }
 
@@ -1850,6 +1853,7 @@ export function cancelDraw(): boolean {
   // starts a new one. Putting the tool down is the next Esc's job.
   const { sheetId, tool, circle, arc, stroke } = session;
   resetDrawSession();
+  dropTrack();
   session = { sheetId, tool, points: [], cursor: null, shift: false, snap: null, circle, arc, stroke, drag: null };
   return true;
 }

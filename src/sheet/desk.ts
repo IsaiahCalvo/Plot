@@ -299,6 +299,7 @@ export function holdDeskFits(on: boolean): void {
   endHeldFit = null;
   end?.();
 }
+if (typeof window !== "undefined") window.addEventListener("plot:hold-desk-fits", (event) => holdDeskFits(Boolean((event as CustomEvent<boolean>).detail)));
 
 export function setDeskPin(pin: DeskPin | null): void {
   deskPin = pin;

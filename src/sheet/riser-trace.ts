@@ -7,7 +7,7 @@ import { drawSource } from "../document/recipes/page-state.ts";
 import { riserItemsForSheet } from "../document/riser/riser-sheets.ts";
 import { findSheet } from "../document/sheet.ts";
 import { findCloset, closetLabelIn, closetPlanOf, sameBuilding } from "../document/closets.ts";
-import type { PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotDocument } from "../document/model.ts";
 import { backboneText } from "../document/riser/riser-draw-backbones.ts";
 import { buildRiserModel, type RiserGroup } from "../document/riser/riser-model.ts";
 import { floorName, tagRange } from "../document/riser/riser-words.ts";
@@ -15,12 +15,13 @@ import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { camera, repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
-import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
+import { pickDevices, pickedDeviceIds, pickSent, withPicked, type PickSent } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { riserShapePick, setRiserShapePick, shapePickNode } from "./riser-shape-pick.ts";
+import { alsoPickedGroups, setAlsoPicked } from "./riser-also-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
@@ -715,7 +716,43 @@ function pickedNow(group: RiserGroup): boolean {
   if (!current) return false;
   const now = selection.get() ?? current.selection;
   const ids = now.kind === "pick" ? now.items.filter((item) => item.kind === "device").map((item) => item.id) : [];
-  return ids.length > 0 && ids.some((id) => group.deviceIds.includes(id));
+  // A group on another plan than the pick's is picked beside it (riser-also-pick.ts).
+  return (ids.length > 0 && ids.some((id) => group.deviceIds.includes(id))) || alsoPickedGroups(now).includes(group.key);
+}
+
+/** The plan Sheet the Device pick is on; null with no Device picked. */
+function pickSheetId(): string | null {
+  const now = current ? selection.get() ?? current.selection : null;
+  return now?.kind === "pick" && now.items.some((item) => item.kind === "device") ? now.sheetId : null;
+}
+
+/** True when none of the group's Devices is on this plan Sheet, so the one pick cannot hold it. */
+function offPlan(group: RiserGroup, sheetId: string): boolean {
+  if (!current) return false;
+  const on = new Set(current.devices.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheetId ? [device.id] : [])));
+  return !group.deviceIds.some((id) => on.has(id));
+}
+
+/** The pick an action of `pickDevices` makes, worked out now: the selection store follows a paint later. */
+function pickAfter(sent: PickSent | null): PlotDocument["selection"] | null {
+  if (!current || !sent) return null;
+  try {
+    return applyAction({ document: current, action: sent }).selection;
+  } catch {
+    return null;
+  }
+}
+
+/** Ahead of sending a pick, so its paint shows them: the groups of `keys` it cannot hold stay picked beside it. */
+function keepOffPlan(keys: readonly string[], sent: PickSent | null): void {
+  if (!current) return;
+  const from = selection.get() ?? current.selection;
+  const next = pickAfter(sent);
+  const off = next && next.kind === "pick" ? keys.filter((key) => {
+    const group = groupOf(key);
+    return !!group && offPlan(group, next.sheetId);
+  }) : [];
+  setAlsoPicked(off, next, from);
 }
 
 // --- moving a closet on its floor (Visio: drag a list member to a new place) -------------
@@ -1184,16 +1221,40 @@ export function bindRiserTrace(): void {
     setMember(null);
     // A closet box or a backbone picks as a shape (riser-shape-pick.ts); it holds no Devices.
     if (!adding) setRiserShapePick(hit.attr === "data-riser-closet" ? { kind: "closet", id: hit.value } : hit.attr === "data-riser-backbone" ? { kind: "backbone", id: hit.value } : null);
-    const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, adding) : [];
+    const now = selection.get() ?? current.selection;
+    const also = adding ? [...alsoPickedGroups(now)] : [];
+    const planId = adding ? pickSheetId() : null;
+    // Shift+click on a group of another floor: the pick holds one plan's Devices, so the group is
+    // picked beside it, and moves and lines up with the rest (Visio adds any shape on the page).
+    if (group && planId && offPlan(group, planId)) {
+      const had = also.includes(group.key);
+      setAlsoPicked(had ? also.filter((key) => key !== group.key) : [...also, group.key], now);
+      pickOrder = had ? pickOrder.filter((key) => key !== group.key) : [...pickOrder.filter((key) => key !== group.key), group.key];
+      picked = null;
+      repaintApp.peek()?.();
+      return;
+    }
+    const ids = group ? withPicked(current, now, group.deviceIds, adding) : [];
     // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
     picked = group && !adding ? group.key : null;
     if (group) {
       const had = pickedNow(group);
       pickOrder = !adding ? [group.key] : had ? pickOrder.filter((key) => key !== group.key) : [...pickOrder, group.key];
     }
+    // The last group on the pick's own plan came out: the groups beside it are the pick now.
+    if (group && ids.length === 0 && also.length > 0) {
+      const order = pickOrder;
+      pickGroups(also, false);
+      pickOrder = order.filter((key) => also.includes(key));
+      return;
+    }
     // Quiet, as Tab, Ctrl+A and a box select are: the outlines and the selection bar are the answer
     // (Visio says nothing on a pick). A toast on every click covered the top of the page.
-    if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "", true);
+    if (ids.length > 0) {
+      const deskId = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "";
+      keepOffPlan(also, pickSent(current, ids, deskId));
+      pickDevices(current, ids, deskId, true);
+    }
     // A backbone or a closet has no Devices of its own to pick: a click on it lets go of the last pick, as a click on another shape does in Visio.
     else if (group || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
   }, true);
@@ -1257,13 +1318,17 @@ function pickGroups(keys: readonly string[], adding: boolean): void {
   const count = new Map<string, number>();
   for (const id of ids) count.set(sheetOf.get(id) ?? "", (count.get(sheetOf.get(id) ?? "") ?? 0) + 1);
   ids.sort((a, b) => (count.get(sheetOf.get(b) ?? "") ?? 0) - (count.get(sheetOf.get(a) ?? "") ?? 0));
+  const also = adding ? [...alsoPickedGroups(selection.get() ?? current.selection)] : [];
   const all = adding ? withPicked(current, selection.get() ?? current.selection, ids, true) : ids;
   picked = !adding && keys.length === 1 ? keys[0] ?? null : null;
   pickOrder = adding ? [...pickOrder, ...keys.filter((key) => !pickOrder.includes(key))] : [...keys];
   clearFramePick();
   // Quiet: the outlines and the selection bar (which says what was left out) are the answer.
-  if (all.length > 0) pickDevices(current, all, sheetId, true);
-  else if (!adding) panelAction.peek()?.({ type: "clearSelection" }, "");
+  if (all.length > 0) {
+    // The groups on other floors than the pick's plan stay picked beside it (riser-also-pick.ts).
+    keepOffPlan([...also, ...keys], pickSent(current, all, sheetId));
+    pickDevices(current, all, sheetId, true);
+  } else if (!adding) panelAction.peek()?.({ type: "clearSelection" }, "");
 }
 
 /**

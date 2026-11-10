@@ -18,6 +18,7 @@ import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } fro
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { anchorBox, clearBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
+import { alsoPickedGroups } from "./riser-also-pick.ts";
 import { typicalOptions } from "./typical-fields.ts";
 import { OPENING_WORD } from "../document/walls.ts";
 import { focusedOpening } from "./wall-focus.ts";
@@ -59,7 +60,7 @@ function factsOf(want: Want): SelectionBarFacts {
   const { d, pick } = want;
   const devices = pick.filter((p) => p.kind === "device");
   // On a riser page, a group on two floors says how many of its Devices the pick left out.
-  const elsewhere = want.mode === "page" && d.desk.querySelector(".riser-sheet") ? riserLeftOut(d.document, deviceIdsOf(pick)) : null;
+  const elsewhere = want.mode === "page" && d.desk.querySelector(".riser-sheet") ? riserLeftOut(d.document, deviceIdsOf(pick), alsoPickedGroups(selection.get() ?? d.document.selection)) : null;
   const one = pick.length === 1 ? pick[0]! : null;
   const door = focusedOpening();
   const opening = one?.kind === "shape" && door?.wallId === one.id ? openingOf(d.sheet, door.wallId, door.openingId)?.opening : undefined;

@@ -55,11 +55,12 @@ let restCache: { document: PlotDocument; key: string; rest: { count: number; she
  * A riser group picked from its page picks only its Devices on one plan Sheet
  * (slice 3); this is how many of its others are left out, and where.
  */
-export function riserLeftOut(document: PlotDocument, ids: readonly string[]): { count: number; sheets: string } | null {
-  const key = ids.join(" ");
+export function riserLeftOut(document: PlotDocument, ids: readonly string[], also: readonly string[] = []): { count: number; sheets: string } | null {
+  const key = `${ids.join(" ")}|${also.join(" ")}`;
   if (restCache && restCache.document === document && restCache.key === key) return restCache.rest;
   const want = new Set(ids);
-  const others = new Set(buildRiserModel(document).groups.filter((group) => group.deviceIds.some((id) => want.has(id))).flatMap((group) => group.deviceIds.filter((id) => !want.has(id))));
+  // A group picked beside the pick (riser-also-pick.ts) has all its Devices on another plan.
+  const others = new Set(buildRiserModel(document).groups.filter((group) => also.includes(group.key) || group.deviceIds.some((id) => want.has(id))).flatMap((group) => group.deviceIds.filter((id) => !want.has(id))));
   const sheets = [...new Set(document.devices.flatMap((device) => (others.has(device.id) && device.placement.kind === "placed" ? [device.placement.sheetId] : [])))];
   const count = document.devices.filter((device) => others.has(device.id) && device.placement.kind === "placed").length;
   const rest = count > 0 ? { count, sheets: sheets.map((id) => drawingNumber(id)).join(", ") } : null;

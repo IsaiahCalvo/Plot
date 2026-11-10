@@ -1,5 +1,6 @@
 import type { PlotAction } from "../document/model.ts";
 import { isTextEntryTarget } from "../document/history.ts";
+import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { editDesk } from "./edit-command.ts";
 import { isPhone } from "./device-card.ts";
@@ -209,6 +210,22 @@ function onKeyDown(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     deleteView(view);
+    return;
+  }
+  // Arrows nudge a picked Notes frame, schedule or View, as they nudge a Shape.
+  // They used to pan the paper under it, so the key looked as if it moved the
+  // thing and nothing was written (annotation tools audit, 2026-11-10).
+  const step = sheet && picked && pickedNode() && !event.ctrlKey && !event.metaKey ? nudgeDelta(event.key, event) : null;
+  if (sheet && picked && step) {
+    const on = editDesk()?.sheet;
+    const box = picked.kind === "notes" ? on?.notes : picked.kind === "table" ? on?.sheetTable : on?.views.find((view) => picked?.kind === "view" && view.id === picked.id);
+    if (!box) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const to = { sheetId: sheet, xIn: box.xIn + step.dxIn, yIn: box.yIn + step.dyIn };
+    if (picked.kind === "notes") send({ type: "moveNotes", ...to }, "Moved the Notes frame");
+    else if (picked.kind === "table") send({ type: "moveSheetTable", ...to }, "Moved the schedule");
+    else send({ type: "moveSheetView", ...to, viewId: picked.id }, "Moved the View");
     return;
   }
   if (!sheet || (event.key !== "Delete" && event.key !== "Backspace") || !pickedNode() || !picked) return;
