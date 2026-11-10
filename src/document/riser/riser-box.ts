@@ -61,7 +61,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   });
   // A pole box's camera cable lands on the surge protector, then the switch port: one level run, in line (UI audit 18).
   const inLine = surgeInLine(box.stack);
-  const [a, b] = inLine ? [] : centers.filter((_, i) => !box.stack[i]?.direct && !box.stack[i]?.hand);
+  const plain = inLine ? [] : centers.filter((_, i) => !box.stack[i]?.direct && !box.stack[i]?.hand);
+  const [a, b] = plain;
   if (inLine) {
     const surge = centers[inLine[0]]!;
     const sw = centers[inLine[1]]!;
@@ -71,7 +72,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   }
   // The patch cords between the first two parts, as C01 runs them from PP to SW.
   if (a && b) {
-    const cx = a.x + a.w / 2;
+    // Down the middle of the narrower of the two, so a wide box over a narrow one still lands on it
+    // (Englewood's "Existing PoE Switch As-Is (By Others)" over "SW": the line fell right of the SW).
+    const cx = a.x + Math.min(a.w, b.w) / 2;
     const cy = (a.y + a.h + b.y) / 2;
     out.push(line(u.x(cx), u.x(a.y + a.h), u.x(cx), u.x(b.y), lw, trace));
     out.push(tick(u, cx, cy, true, trace));
@@ -81,6 +84,16 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy - 2.2), patch ? `${patch} Patch` : "Patch", { size: u.pt(U.textPt), anchor: "end", trace, bold: true }));
       out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy + 3.8), "Cords", { size: u.pt(U.textPt), anchor: "end", trace, bold: true }));
     }
+  }
+  // A third part and on hang off the one above the same way, so no box in the stack stands loose
+  // (Englewood's Office IDF: its third box read as gear nothing runs to).
+  for (let at = 2; at < plain.length; at += 1) {
+    const over = plain[at - 1]!;
+    const under = plain[at]!;
+    if (under.y <= over.y + over.h) continue;
+    const cx = over.x + Math.min(over.w, under.w) / 2;
+    out.push(line(u.x(cx), u.x(over.y + over.h), u.x(cx), u.x(under.y), lw, trace));
+    out.push(tick(u, cx, (over.y + over.h + under.y) / 2, true, trace));
   }
   const pp = centers[inLine ? inLine[0] : 0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };
   const ppY = pp.y + pp.h / 2;
