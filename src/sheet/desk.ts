@@ -2605,7 +2605,10 @@ export function bindDesk(input: {
         // The picture's place opens a file chooser and nothing else: the desk stays as it is under it.
         const opensTitleBlock = hit.kind === "field" && (hit.field.startsWith("tb:") || hit.field === COVER_PICTURE_FIELD);
         // A Drawing List row opens another Sheet: that Sheet opens as its tab would, not inside its Viewport.
-        if (inViewport && input.focus !== "viewport" && !opensTitleBlock && hit.kind !== "sheet") input.onFocus("viewport");
+        // A hit that opens a list, a panel field or a left pane does that and no more: going into the
+        // Viewport behind the list was a second effect of one double-click (integrator's check of v298).
+        const opensList = hit.kind === "field" || hit.kind === "pane";
+        if (inViewport && input.focus !== "viewport" && !opensTitleBlock && !opensList && hit.kind !== "sheet") input.onFocus("viewport");
         return;
       }
       // A page Plot draws has no Devices to pick and no added views: its Viewport mode is the zoom and pan.

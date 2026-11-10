@@ -209,4 +209,20 @@ describe("the cover's site picture box", () => {
       });
     }
   }, 60_000);
+  it("a double-click that opens a list or a pane does not also go into the Viewport (integrator's check of v298)", async () => {
+    await page.keyboard.press("Escape");
+    for (const [tab, target] of [["A3", '[data-open-left="sheets"]'], ["A2", '[data-open-field^="front-"]'], ["A1", '[data-open-field^="front-"]']] as const) {
+      await page.click(`[data-sheet-tab="${tab}"]`);
+      await page.waitForSelector(`${target}`, { state: "attached" });
+      await page.keyboard.press("Escape");
+      const before = await focusOf(page);
+      expect(before, tab).not.toBe("viewport");
+      const box = await page.locator(target).first().boundingBox();
+      expect(box, tab).toBeTruthy();
+      await page.mouse.dblclick(box!.x + box!.width / 2, box!.y + Math.min(box!.height / 2, 6));
+      await page.waitForTimeout(500);
+      expect(await focusOf(page), tab).toBe(before);
+      await page.keyboard.press("Escape");
+    }
+  }, 60_000);
 });
