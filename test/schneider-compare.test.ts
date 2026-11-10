@@ -98,4 +98,20 @@ describe("camera and intercom schedules print at Schneider's 9 pt when they fit"
     // A point schedule keeps Schneider's 6.74 pt even with room to spare.
     expect(fittedTypePt({ ...short, deviceList: undefined }, 30)).toBe(scheduleTypePt(20));
   });
+
+  it("a short list with a long Location or two wraps them and keeps its neighbours' 8.2 pt (Noor Add-on G02, look 11)", async () => {
+    const { fittedTypePt, scheduleTypePt } = await import("../src/document/set-schedules/layout.ts");
+    const { canvasPt, TYPE } = await import("../src/document/paper-tokens.ts");
+    const columns = Array.from({ length: 25 }, (_, i) => ({ key: `c${i}`, header: `Col ${i}`, weight: 1 }));
+    const row = (location: string) => ({ deviceIds: [], cells: columns.map((_, i) => (i === 2 ? location : "A1")) });
+    const long = "Southwest corner, exterior (playground) by the gymnasium doors and the loading dock";
+    const table = (rows: number) => ({ title: "Camera Schedule", columns, groups: [{ heading: "", rows: Array.from({ length: rows }, () => row(long)) }], deviceList: true as const });
+    // Too wide on one line at 8.2 pt, but it fits on two.
+    const inner = 20;
+    expect(fittedTypePt(table(6), inner)).toBe(canvasPt(TYPE.tableGH));
+    // A long list keeps the compact size: taller rows there cost a Sheet (Davion N02, Saddle River K03).
+    expect(fittedTypePt(table(40), inner)).toBe(scheduleTypePt(25));
+    // Words too long even for two lines stay at the compact size.
+    expect(fittedTypePt({ ...table(6), groups: [{ heading: "", rows: [row(`${long} ${long} ${long} ${long}`)] }] }, inner)).toBe(scheduleTypePt(25));
+  });
 });

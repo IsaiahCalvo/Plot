@@ -398,7 +398,11 @@ function drawStrip(input: DrawInput, page: BuildingPage): { items: RiserItem[]; 
     if (!bare) out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor, input.model.floorNames, band.building));
     const foot = band.foot ?? 0;
     const up = lift(band.cols, band.h - foot);
-    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - foot - up, placed, up > 0)));
+    // Closets lifted off the floor line stand on their names' line, so a closet with more in it stood taller
+    // and no two frames, panels or switches were level (Calvary C01, look 11). Each takes the tallest one's frame.
+    const tallest = Math.max(0, ...band.cols.map((col) => col.box?.h ?? 0));
+    const cols = up > 0 ? band.cols.map((col) => (col.box && col.box.h < tallest ? { ...col, box: { ...col.box, h: tallest } } : col)) : band.cols;
+    cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - foot - up, placed, up > 0)));
     top = bottom;
   }
   out.push(...drawLinks(input, page, placed));
