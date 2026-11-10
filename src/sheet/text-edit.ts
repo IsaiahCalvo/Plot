@@ -24,6 +24,8 @@ type Session = {
   seed: string;
   onCommit: (text: string) => void;
   onCancel: () => void;
+  /** He cleared words that were there and left the box. Falls back to onCancel. */
+  onEmpty: (() => void) | null;
 };
 
 let live: Session | null = null;
@@ -98,6 +100,8 @@ function close(keep: boolean): void {
   const text = s.field.value.replace(/\s+$/, "");
   if (keep && text.trim() !== "" && text !== s.seed) {
     s.onCommit(text);
+  } else if (keep && text.trim() === "" && s.seed.trim() !== "" && s.onEmpty) {
+    s.onEmpty();
   } else {
     s.onCancel();
   }
@@ -136,6 +140,7 @@ export function openTextEditor(input: {
   label: string;
   onCommit: (text: string) => void;
   onCancel?: () => void;
+  onEmpty?: () => void;
 }): boolean {
   commitTextEditor();
   const screen = input.screen;
@@ -173,7 +178,7 @@ export function openTextEditor(input: {
   field.addEventListener("input", () => fit(field));
   // Presses inside the editor stay there: the desk must not pick or pan.
   node.addEventListener("pointerdown", (event) => event.stopPropagation());
-  live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}) };
+  live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null };
   hideOriginal(live.shapeId);
   fit(field);
   if (!screen) magnify(node, field);
@@ -198,6 +203,9 @@ export function editShapeTextInPlace(shapeId: string): boolean {
     shapeId,
     label: "Edit the text",
     onCommit: (text) => commit(shapeId, text),
+    // AutoCAD and Visio drop a text whose words were all erased. The old words used
+    // to come back when he clicked away, as if the edit had not taken.
+    onEmpty: () => commit(shapeId, ""),
   });
 }
 
