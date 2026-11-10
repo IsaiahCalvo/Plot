@@ -90,6 +90,7 @@ import {
   setMatchMode,
   isDrawTool,
   resetDrawSession,
+  finishStandingRun,
   paintDrawOverlay,
   renderDrawOverlayHtml,
   renderTextLayerHtml,
@@ -2756,15 +2757,11 @@ export function bindDesk(input: {
       // remains"). So a run with enough points to stand is kept, as Enter keeps
       // it, and the command ends; one Undo takes it away. Less than that (one
       // point, an Arc's two of three) has nothing to keep and is thrown away.
-      const live = isDrawTool(input.tool ?? "select") ? currentDrawSession() : null;
-      const liveTool: string = live?.tool ?? "";
-      const least = liveTool === "polygon" ? 3 : liveTool === "polyline" || liveTool === "wall" || liveTool === "pathway" || liveTool === "spline" ? 2 : Infinity;
-      const enough = live && !live.drag && !isMatchMode() && !streamsNow(liveTool) && live.points.length >= least;
-      if (enough) {
+      const kept = isDrawTool(input.tool ?? "select") ? finishStandingRun() : null;
+      if (kept) {
         event.preventDefault();
         event.stopPropagation();
-        const commit = finishDraw();
-        if (commit) input.onDraw?.(commit);
+        input.onDraw?.(kept);
         input.onReleaseTool?.();
         return;
       }

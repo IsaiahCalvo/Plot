@@ -1844,6 +1844,22 @@ export function commitDragOut(input: { pointerId: number; point: Point; zoom: nu
   return finishDraw();
 }
 
+/**
+ * A run tool's draft with enough points to stand alone (a Polyline's two, a
+ * Polygon's three), finished as Enter would finish it. AutoCAD keeps what LINE
+ * or PLINE has placed when the command ends by any road, so Esc, a change of
+ * tool and a change of Sheet all call this. Null when nothing stands yet.
+ */
+export function finishStandingRun(): DrawCommit | null {
+  const live = session;
+  const tool: string = live?.tool ?? "";
+  const least = tool === "polygon" ? 3 : tool === "polyline" || tool === "wall" || tool === "pathway" || tool === "spline" ? 2 : Infinity;
+  if (!live || live.drag || isMatchMode() || streamsNow(tool) || live.points.length < least) {
+    return null;
+  }
+  return finishDraw();
+}
+
 export function cancelDraw(): boolean {
   if (!session || session.points.length === 0) {
     resetDrawSession();

@@ -171,7 +171,7 @@ import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -1233,6 +1233,7 @@ function selectedSheet() {
 
 function openSheet(id: string): void {
   if (id !== state.selectedSheetId) {
+    keepStandingRun();
     clearNoteOrMarkerSelection();
     state.pendingMarkerNoteId = null;
   }
@@ -5893,7 +5894,28 @@ function armDeskTool(tool: DeskTool): void {
 }
 
 /** Arms a tool without painting, for a caller that paints next anyway. */
+/**
+ * A Polyline, Wall, Pathway, Spline or Polygon that already stands goes into the
+ * job when its command is ended by another tool or another Sheet, as it does on
+ * Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
+ */
+function keepStandingRun(): void {
+  const sheetId = state.selectedSheetId;
+  if (!state.document || !sheetId || !isDrawTool(state.tool)) return;
+  const commit = finishStandingRun();
+  if (!commit || commit.type === "matchPoints" || commit.type === "drawView") return;
+  try {
+    const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
+    const action = commit.type === "drawPathway" ? pathwayDrawAction(commit.points, sheetId, pathwayId!) : drawAction(commit, sheetId);
+    state.document = applyTracked({ document: state.document, action });
+    saveSoon(pathwayId ? "Saved pathway" : "Saved Shape");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
+  }
+}
+
 function takeDeskTool(tool: DeskTool): void {
+  if (tool !== state.tool) keepStandingRun();
   state.tool = tool;
   // Each drawing tool draws with the paint it used last (Survey's tools do).
   if (isPaintTool(tool)) {

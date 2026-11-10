@@ -510,6 +510,44 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
+  // Esc keeps a run that stands (AutoCAD's LINE). Ending the command by typing another
+  // tool's name, or by opening another Sheet, threw the same run away.
+  for (const tool of ["polyline", "wall", "pathway"]) {
+    it(`a ${tool} that stands is kept when another tool or Sheet ends it`, async () => {
+      const page = await open();
+      const empty = await at(page, 0.7, 0.06);
+      await page.mouse.dblclick(empty.x, empty.y);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+      const undo = (): Promise<string> => seen(page).then((s) => s.undo);
+      const start = async (): Promise<void> => {
+        await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), tool);
+        await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+        await page.mouse.click(300, 160);
+        await page.waitForTimeout(200);
+        await page.mouse.click(350, 190);
+        await page.waitForTimeout(200);
+        await page.mouse.move(400, 170);
+      };
+      await start();
+      expect(await undo()).toBe("Nothing to undo");
+      await page.keyboard.type("rectangle");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "rectangle");
+      const kept = await undo();
+      expect(kept).toMatch(/^Undo Draw /);
+      expect((await seen(page)).preview).toBe(0);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Control+z");
+      await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+
+      await start();
+      await page.evaluate(() => document.querySelector<HTMLElement>("[data-sheet-tab=B2]")?.click());
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "B2");
+      expect(await undo()).toBe(kept);
+      await page.context().close();
+    }, 90_000);
+  }
+
   // In the Viewport a drag with the wheel button panned from a Device but not
   // from the plan itself, which is most of what is under the pointer. AutoCAD
   // pans from anywhere, and in the middle of a command too.
