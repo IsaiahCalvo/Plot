@@ -42,3 +42,18 @@ describe("the Sheet an undo step shows on", () => {
     expect(sheetToShowStep(doc, doc, drawn)).toBeNull();
   });
 });
+
+describe("a Sheet an undo brings back", () => {
+  it("opens, whatever page is open; a page Plot draws coming back opens nothing", () => {
+    const gone = act(doc, { type: "deleteSheet", sheetId: otherPlan } as PlotAction);
+    expect(allSheets(gone).some((sheet) => sheet.id === otherPlan)).toBe(false);
+    // Undo of the delete, from a page Plot draws and from the other plan.
+    expect(sheetToShowStep(gone, doc, drawn)).toBe(otherPlan);
+    expect(sheetToShowStep(gone, doc, home)).toBe(otherPlan);
+    // Redo of the delete: the Sheet is gone, so nothing opens for it.
+    expect(sheetToShowStep(doc, gone, home)).toBeNull();
+    const made = allSheets(doc).find((sheet) => sheet.generated)!;
+    const without: PlotDocument = { ...doc, sections: doc.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== made.id) })) };
+    expect(sheetToShowStep(without, doc, home)).toBeNull();
+  });
+});

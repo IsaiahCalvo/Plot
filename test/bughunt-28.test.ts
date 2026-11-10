@@ -92,6 +92,8 @@ describe("bughunt 28: bughunt 27's left list", () => {
     expect(nextDuplicateFloor(sheet("Site Plan", "Site Plan"))).toBe(1);
     expect(nextDuplicateFloor(sheet("B01", "Overall Site Plan"))).toBe(1);
     expect(nextDuplicateFloor(sheet("B01", "First Floor Plan"))).toBe(2);
+    // Floors 2 and 3 are drawn already: the copy is offered the fourth.
+    expect(nextDuplicateFloor(sheet("B01", "First Floor Plan"), [1, 2, 3])).toBe(4);
   });
 
   it("lists a wireless lock's own reader and REX on I01 (Left 5)", async () => {
