@@ -192,25 +192,39 @@ function generated(prims: Prim[]): GeneratedColumn {
   };
 }
 
-/** `beside` is drawn when first read, for the same reason the hash waits: only the Sheet on show asks. */
-function column(id: string, closet: Closet, kind: WallColumnKind, title: string, drawn: Drawn): WallColumn {
+/**
+ * A column is drawn when first read, and so is its `beside`, for the same reason the hash waits: only
+ * the Sheet on show asks. A wall box drag makes the set again on each frame, and drawing every
+ * closet's column for it was two thirds of the frame on a job of 11 wall pages (2026-11-10).
+ */
+function column(id: string, closet: Closet, kind: WallColumnKind, title: string, draw: () => Drawn): WallColumn {
+  let drawn: Drawn | undefined;
+  let main: GeneratedColumn | undefined;
   let beside: GeneratedColumn | null | undefined;
+  // Words are measured in the face they print in.
+  const inFace = <T>(run: () => T): T => {
+    const prev = setBodyFace("arial");
+    try {
+      return run();
+    } finally {
+      setBodyFace(prev);
+    }
+  };
+  const made = (): Drawn => (drawn ??= inFace(draw));
   return {
     id,
     closetKey: closet.key,
     kind,
     title,
-    column: generated(drawn.prims),
+    get column(): GeneratedColumn {
+      return (main ??= inFace(() => generated(made().prims)));
+    },
     get beside(): GeneratedColumn | undefined {
       if (beside === undefined) {
-        // Words are measured in the face they print in.
-        const prev = setBodyFace("arial");
-        try {
-          const prims = drawn.beside();
-          beside = prims ? generated(prims) : null;
-        } finally {
-          setBodyFace(prev);
-        }
+        beside = inFace(() => {
+          const prims = made().beside();
+          return prims ? generated(prims) : null;
+        });
       }
       return beside ?? undefined;
     },
@@ -408,7 +422,7 @@ export function existingWallColumn(e: WallEntry): WallColumn {
   if (known) return known;
   const prev = setBodyFace("arial");
   try {
-    const made = column(e.id, e.gear.closet, e.kind, e.title, existingColumn(e.gear, columnKeys(e)));
+    const made = column(e.id, e.gear.closet, e.kind, e.title, () => existingColumn(e.gear, columnKeys(e)));
     existingMemo.set(e.gear, made);
     return made;
   } finally {
@@ -419,9 +433,11 @@ export function existingWallColumn(e: WallEntry): WallColumn {
 function buildSet(host: WallFieldHost): WallFieldSet {
   const { gear, entries } = wallFieldPlan(host);
   const columns = entries.map((e) => {
-    const keys = columnKeys(e);
-    const drawn = e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
-    return column(e.id, e.gear.closet, e.kind, e.title, drawn);
+    const draw = (): Drawn => {
+      const keys = columnKeys(e);
+      return e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
+    };
+    return column(e.id, e.gear.closet, e.kind, e.title, draw);
   });
   return { gear, columns };
 }

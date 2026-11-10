@@ -292,8 +292,15 @@ export function zoneLine(zone: { readonly speakers: readonly ZoneSpeaker[]; read
   const byTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
   const all = zone.speakers.filter((s) => !s.ip && !s.station).map((s) => s.device).sort(byTag);
   const start = zone.amp?.device.placement;
-  const sheetId = start?.kind === "placed" ? start.sheetId : all.find((d) => d.placement.kind === "placed")?.placement.kind === "placed" ? (all.find((d) => d.placement.kind === "placed")!.placement as { sheetId: string }).sheetId : null;
-  const at = (d: Device) => (d.placement.kind === "placed" && d.placement.sheetId === sheetId ? d.placement : null);
+  // Each Device's place is read once: the loop below asks for it many thousands of times on a long line, and a
+  // watched Device notes every read (a third of a 640 ms page settle on a job of 537 Devices, 2026-11-10).
+  const placed = new Map(all.map((d) => [d, d.placement] as const));
+  const first = all.map((d) => placed.get(d)!).find((place) => place.kind === "placed");
+  const sheetId = start?.kind === "placed" ? start.sheetId : first?.kind === "placed" ? first.sheetId : null;
+  const at = (d: Device) => {
+    const place = placed.get(d)!;
+    return place.kind === "placed" && place.sheetId === sheetId ? place : null;
+  };
   const near = all.filter((d) => at(d));
   const rest = all.filter((d) => !at(d));
   if (near.length < 2) return [...near, ...rest];

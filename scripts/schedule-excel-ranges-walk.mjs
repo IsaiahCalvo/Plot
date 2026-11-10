@@ -121,7 +121,8 @@ if (asked) {
   check("Replace moves it over", (await text(X, 3)) === "D1" && (await text(X, 4)) === "D2" && (await text(X, 1)) === "" && (await text(X, 2)) === "", [await text(X, 1), await text(X, 2), await text(X, 3), await text(X, 4)]);
 }
 // Plot's own cells neither move nor take a move.
-const roX = 12;
+// Found by its header: the storage columns (Data rate, FPS, Motion %, Days) came in ahead of it and a fixed 12 fell on one of them.
+const roX = await page.evaluate((G) => Number([...document.querySelectorAll(`${G} thead td[data-x]`)].find((td) => td.textContent.trim() === "Lens (H)")?.dataset.x ?? 12), G);
 await cell(roX - 2, 1).click(); await settle(150);
 const src = await center(roX - 2, 1), onto = await center(roX, 1);
 await page.mouse.move(src.b.x + 2, src.y); await page.mouse.down(); await page.mouse.move(onto.x, onto.y, { steps: 6 }); await page.mouse.up(); await settle(400);

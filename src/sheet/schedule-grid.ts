@@ -56,6 +56,10 @@ export type GridHandlers = {
   readonly onError: (message: string) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
+  /** Columns took new widths (a drag on a header's edge, a best fit, Paste Special's widths): a step Undo takes back (column-width-steps.ts). */
+  readonly onColumnWidths?: (kind: OpenScheduleKind, columns: readonly number[], to: readonly number[], from: readonly number[]) => void;
+  /** A grid was made afresh: its columns are at their own widths again, and the width steps before are gone. */
+  readonly onGridMade?: (kind: OpenScheduleKind) => void;
   /** A row was picked in the grid: show its Device on the plan (workflow audit 3). */
   readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
   /** Several rows were picked at once (slice 16): pick all their Devices, so the selection bar acts on them. */
@@ -623,6 +627,7 @@ function bindFreezeEdge(): void {
 
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
   bindFreezeEdge();
+  input.handlers.onGridMade?.(input.kind);
   const host = window.document.createElement("div");
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
@@ -877,6 +882,12 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       // Each pick column shows its own value: the Typical pick opened blank, its arrow alone (Isaiah, 2026-10-21).
       const own = (worksheets[0]?.options.columns?.[Number(x)] as { source?: unknown } | undefined)?.source;
       showPickedType(td, Array.isArray(own) ? (own as jspreadsheet.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
+    },
+    onresizecolumn: (_sheet: unknown, column: number | number[], width: number | number[], old: number | number[]) => {
+      if (!state || replayingWidths) return;
+      const columns = [column].flat().map(Number);
+      const list = (value: number | number[]): number[] => columns.map((_, at) => Number(Array.isArray(value) ? value[at] ?? value[0] : value));
+      state.handlers.onColumnWidths?.(state.kind, columns, list(width), list(old));
     },
     oneditionend: () => {
       if (state) setCellMode(state, null);
@@ -2867,6 +2878,23 @@ export function prepareScheduleGrid(document: PlotDocument, kind: OpenScheduleKi
 
 /** Lift the grid out before Plot repaints, remembering whether it had focus. */
 /** A patch paint kept the card: bring its rows up to date with the Devices. */
+/** True while Undo or Redo puts a width back: that is no new step. */
+let replayingWidths = false;
+
+/** Put columns of the open grid at these widths, for Undo and Redo of a resize. False with no such grid. */
+export function setScheduleColumnWidths(kind: OpenScheduleKind, columns: readonly number[], widths: readonly number[]): boolean {
+  if (!live || !live.host.isConnected || live.kind !== kind) return false;
+  replayingWidths = true;
+  try {
+    columns.forEach((column, at) => {
+      if (column < live!.view.columns.length && widths[at]! > 0) live!.sheet.setWidth(column, widths[at]!);
+    });
+  } finally {
+    replayingWidths = false;
+  }
+  return true;
+}
+
 export function refreshScheduleGrid(document: PlotDocument): void {
   if (live && live.host.isConnected && document.scheduleView === live.kind) {
     const view = gridViewOf(document, live.kind);
