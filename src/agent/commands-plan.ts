@@ -139,7 +139,7 @@ function cropArg(args: Args): UnderlayClip | undefined {
   }
   return { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! };
 }
-const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none';
+const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none (takes the scale off, floor plan or not)';
 
 export const PLAN_COMMANDS: Command[] = [
   {
@@ -257,13 +257,13 @@ export const PLAN_COMMANDS: Command[] = [
         const label = /^none$/i.test(typed.trim()) ? null : typed;
         const steps = (doc: PlotDocument): PlotAction[] => {
           const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
-          if (sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has a floor plan: set its scale off two points on it, --from x,y --to x,y --length "240'".`);
+          if (sheet.viewport.underlay && label !== null) throw new ArgsError(`${arg(args, 1, "")} has a floor plan: set its scale off two points on it, --from x,y --to x,y --length "240'". --scale none takes its scale off.`);
           if (label !== null && !scaleOfLabel(modernScaleLabel(label.trim()))) throw new ArgsError(`--scale takes a scale as printed on 11x17, like 1" = 20'-0" or 1/8" = 1'-0". "${typed}" is not one.`);
           return [{ type: "setDrawingScale", sheetId: sheet.id, label }];
         };
         const result = write(ctx, args, steps, "Set Drawing Scale");
         const sheet = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, ""));
-        return { ...result, drawingScale: sheet.viewport.drawingScale };
+        return { ...result, drawingScale: sheet.viewport.drawingScale, ...(sheet.viewport.underlay && label === null ? { note: `${drawingNumberOf(arg(args, 1, ""))} has no scale now: its bar scale is gone and cable lengths measured on it print blank until you set a scale again.` } : {}) };
       }
       const a = parsePairArg(args, "from", "the first point, x,y");
       const b = parsePairArg(args, "to", "the second point, x,y");

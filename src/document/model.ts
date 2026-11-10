@@ -3055,7 +3055,15 @@ function applyActionCore(input: {
     }
     case "setDrawingScale": {
       const current = requireSheet(document, action.sheetId);
-      if (current.viewport.underlay) throw new PlotDocumentError("This Sheet has a floor plan: set its Drawing Scale off two points on it");
+      // A plan scaled off a length that turned out wrong goes back to no scale ("not to scale", Saint James and
+      // Varisco B04, Nov 10): this page's scale is dropped, so nothing measures off it until it is set again.
+      const plan = current.viewport.underlay;
+      if (plan && action.label === null) {
+        const pageScales = plan.pageScales.filter((one) => one.page !== plan.source.page);
+        if (pageScales.length === plan.pageScales.length && current.viewport.drawingScale === null) return document;
+        return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, drawingScale: null, underlay: { ...plan, pageScales } } }, input.now);
+      }
+      if (plan) throw new PlotDocumentError("This Sheet has a floor plan: set its Drawing Scale off two points on it");
       const label = action.label === null ? null : modernScaleLabel(action.label.trim());
       if (label !== null && !(scaleOfLabel(label) ?? 0)) throw new PlotDocumentError(`"${action.label}" is not a Drawing Scale, like 1" = 20'-0"`);
       if (label === current.viewport.drawingScale) return document;

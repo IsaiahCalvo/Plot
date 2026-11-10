@@ -169,8 +169,17 @@ export function terminationRows(items: readonly GearItem[]): [string, string][] 
       const lands = group.flatMap((i) => i.lands);
       return [`${tagRanges(group.map((i) => i.tag))} (${g.partNumber}): ${tagRanges([...new Set(lands.map((l) => l.tag))])}`, String(lands.length)];
     }
-    const names = [...new Set(g.lands.map((l) => l.tag))];
     const name = g.tag ? `${g.tag} (${g.partNumber || g.label})` : g.label;
-    return [`${name}: ${tagRanges(names)}`, String(g.lands.length)];
+    // A looped 70 V line is one run for all its speakers (gear.ts, `looped`).
+    const runs = g.lands.filter((l) => !l.looped).length || g.lands.length;
+    // A Device that lands two cables here says so, so the names add up to the count beside them:
+    // "IPS-1-01 (2 runs), LENS-1-01" against 3, not two names against 3 (look pass 11, CPC and Calvary).
+    const times = new Map<string, number>();
+    for (const land of g.lands) if (!land.looped) times.set(land.tag, (times.get(land.tag) ?? 0) + 1);
+    const names = [...new Set(g.lands.map((l) => l.tag))];
+    const once = names.filter((tag) => (times.get(tag) ?? 1) < 2);
+    const more = names.filter((tag) => (times.get(tag) ?? 1) >= 2).map((tag) => `${tag} (${times.get(tag)} runs)`);
+    const listed = more.length === 0 ? tagRanges(names) : [once.length > 0 ? tagRanges(once) : "", ...more].filter(Boolean).join(", ");
+    return [`${name}: ${listed}`, String(runs)];
   });
 }

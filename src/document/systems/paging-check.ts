@@ -73,10 +73,9 @@ const zoneWords = (z: Zone) => `Zone ${[z.number, z.name].filter(Boolean).join("
  * Bogen's chart caps at 104 ft, and the check said nothing because no run was drawn). `estimate` when it is Plot's.
  */
 function loopFeet(host: SystemHost, z: Zone): { feet: number; estimate: boolean } | null {
-  if (z.longestFt !== null) return { feet: z.longestFt, estimate: false };
-  if (!host.sections) return null;
+  if (!host.sections) return z.longestFt !== null ? { feet: z.longestFt, estimate: false } : null;
   const feet = longestOf(host as unknown as SetScheduleHost, z);
-  return feet === null ? null : { feet, estimate: true };
+  return feet === null ? null : { feet, estimate: z.longestFt === null };
 }
 
 function zoneChecks(out: SystemFinding[], z: Zone, line: { feet: number; estimate: boolean } | null): void {

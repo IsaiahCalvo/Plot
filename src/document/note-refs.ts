@@ -191,7 +191,14 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
   }
   const sheet = sheetFor(host, what, from);
   if (sheet && !isInSet(sheet)) return { text: plainWords(what), ok: false, draft: drawingNumber(sheet.id) };
-  return sheet ? { text: drawingNumber(sheet.id), ok: true } : { text: plainWords(what), ok: false };
+  if (!sheet) return { text: plainWords(what), ok: false };
+  // A schedule named with no page number is all its pages: "K01 through K09", not K01 alone, when it runs on
+  // (look pass 11: Watchung's plan note sent the reader to K01 for a zone printed on K07).
+  const whole = /^schedule:[a-z]+$/i.exec(what.trim());
+  const run = whole && sheet.generated?.key.toLowerCase() === `${whole[0].toLowerCase()}:1` ? allSheets(host).filter((one) => isInSet(one) && new RegExp(`^${whole[0]}:\\d+$`, "i").test(one.generated?.key ?? "")) : [];
+  const last = run.length > 1 ? drawingNumber(run[run.length - 1]!.id) : "";
+  const first = drawingNumber(sheet.id);
+  return { text: last && last !== first ? `${first} through ${last}` : first, ok: true };
 }
 
 /**

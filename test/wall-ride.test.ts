@@ -79,5 +79,11 @@ describe("the schedules make room for the wall when that saves a Sheet", () => {
     const doc = act(before, { type: "setClosetSetting", closetKey: "IDF 2-05", wall: "existing" });
     expect(wallRide(doc)).toBeNull();
     expect(lead(doc).alsoSchedules).toEqual(["bom"]);
+    // Its own Sheet draws no wall and no rack, and its title says what it holds (look pass 11, Noor Add-on G01).
+    const own = g(doc).find((sheet) => sheet.generated?.key.startsWith("wall:idf 2-05"))!;
+    expect(own.titleBlock.drawingTitle).toBe("Closet Equipment, Existing Conditions");
+    const drawn = g(doc).filter((sheet) => sheet.generated?.recipe === "wallLayout" && sheet !== own).map((sheet) => sheet.titleBlock.drawingTitle);
+    expect(drawn.every((title) => title.startsWith("Wall Layouts and Rack Elevations"))).toBe(true);
+    expect(drawn.some((title) => / of /.test(title)) ? drawn.every((title) => title.endsWith(` of ${drawn.length}`)) : drawn.length === 1).toBe(true);
   });
 });

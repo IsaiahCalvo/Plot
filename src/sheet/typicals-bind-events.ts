@@ -60,7 +60,10 @@ function onClick(event: MouseEvent): void {
   }
   if (hit("[data-ty-heights-open]")) {
     heightsPaneState.open = true;
-    repaintApp.peek()?.();
+    // The job's heights are on the list of all Typicals. From inside a Typical the button opened
+    // them where he could not see them and nothing moved (broken-feel audit, 2026-11-10).
+    if (typicalsPaneState.openId !== null) showTypicalList();
+    else repaintApp.peek()?.();
     requestAnimationFrame(() => {
       const fold = document.querySelector<HTMLElement>('[data-ty-fold="heights"]');
       fold?.scrollIntoView({ block: "start" });

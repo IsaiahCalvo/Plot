@@ -3,6 +3,7 @@ import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type 
 import { pageScaleOf } from "../src/document/scale.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { movePlanContents, pagePictureShapes, scalePlanContents } from "../src/document/move-plan.ts";
 
 // Hazlet B02 (look pass 11): a picture plan with no scale sat small, and the only way to enlarge it
 // with its Devices was to move each Device by the ratio, by hand.
@@ -67,5 +68,55 @@ describe("Resize plan", () => {
     expect(() => act(bare, { type: "resizePlan", sheetId: "B1", k: 2 })).toThrow(/floor plan/);
     expect(() => act(placed(), { type: "resizePlan", sheetId: "B1", k: 0 })).toThrow(/over 0/);
     expect(() => act(placed(), { type: "resizePlan", sheetId: "B1" })).toThrow(/over 0/);
+  });
+});
+
+// St Leos B03 (Nov 10): Resize plan by 2 doubled the key plan's frame and slid the picture off the Sheet.
+describe("a picture on the page stays put under the plan", () => {
+  const P = (xIn: number, yIn: number) => ({ xIn, yIn });
+  function withKeyPlan(): PlotDocument {
+    let doc = placed();
+    doc = act(doc, { type: "drawRectangle", sheetId: "B1", a: P(20, 14), b: P(23, 16) });
+    doc = act(doc, { type: "drawRectangle", sheetId: "B1", a: P(21, 14.5), b: P(21.5, 15) });
+    doc = act(doc, { type: "drawRectangle", sheetId: "B1", a: P(4, 4), b: P(6, 5) });
+    // The first rectangle becomes the picture; the second is the hatch drawn on it; the third is a room on the plan.
+    const sheets = doc.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => (sheet.id !== "B1" ? sheet : { ...sheet, shapes: sheet.shapes.map((shape, at) => (at === 0 ? { ...shape, geom: { kind: "image", a: P(20, 14), b: P(23, 16), mimeType: "image/png", bytesBase64: "AA==", widthPx: 30, heightPx: 20 } } : shape)) })) }));
+    return { ...doc, sections: sheets } as PlotDocument;
+  }
+  const boxes = (doc: { shapes: readonly { geom: unknown }[] }) => doc.shapes.map((shape) => JSON.stringify((shape.geom as { a: unknown; b: unknown }).a) + JSON.stringify((shape.geom as { a: unknown; b: unknown }).b));
+
+  it("knows the picture and what is drawn on it from what is drawn on the plan", () => {
+    const sheet = sheetOf(withKeyPlan());
+    expect(pagePictureShapes(sheet).size).toBe(2);
+    expect(pagePictureShapes(sheet).has(sheet.shapes[2]!.id)).toBe(false);
+    expect(pagePictureShapes(sheetOf(placed())).size).toBe(0);
+  });
+
+  it("leaves both where they are when the plan grows, and when it moves", () => {
+    const sheet = sheetOf(withKeyPlan());
+    const before = boxes(sheet);
+    const grown = boxes(scalePlanContents({ sheet, devices: [], k: 2, pivot: P(0, 0) }).sheet);
+    expect(grown.slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(grown[2]).toBe(JSON.stringify(P(8, 8)) + JSON.stringify(P(12, 10)));
+    const moved = boxes(movePlanContents({ sheet, devices: [], dxIn: 1, dyIn: 1 }).sheet);
+    expect(moved.slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(moved[2]).toBe(JSON.stringify(P(5, 5)) + JSON.stringify(P(7, 6)));
+  });
+});
+
+// Saint James, Varisco B04 (Nov 10): a plan scaled off a guessed length that the source says is not to scale.
+describe("a plan's scale can be taken off", () => {
+  it("drops the page's scale and the Sheet's label, and leaves the plan where it is", () => {
+    let doc = placed();
+    const plan = planOf(doc);
+    doc = act(doc, { type: "calibrateDrawingScale", sheetId: "B1", a: { xIn: plan.xIn, yIn: plan.yIn }, b: { xIn: plan.xIn + plan.widthIn, yIn: plan.yIn }, length: "100'", apply: { kind: "thisPage" } });
+    expect(sheetOf(doc).viewport.drawingScale).toBeTruthy();
+    expect(pageScaleOf(sheetOf(doc).viewport.underlay!)).toBeTruthy();
+    doc = act(doc, { type: "setDrawingScale", sheetId: "B1", label: null });
+    expect(sheetOf(doc).viewport.drawingScale).toBeNull();
+    expect(pageScaleOf(sheetOf(doc).viewport.underlay!)).toBeFalsy();
+    expect(planOf(doc)).toEqual(plan);
+    // A typed scale still needs two points on a plan.
+    expect(() => act(doc, { type: "setDrawingScale", sheetId: "B1", label: "1\" = 20'-0\"" })).toThrow(/two points/);
   });
 });

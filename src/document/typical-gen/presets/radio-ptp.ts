@@ -1,5 +1,6 @@
 import type { AvLine, CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { BACKBOARD, GROUND_BAR, MAST } from "./cellular-parts.ts";
+import { RADIO_NOTE } from "./radio-note.ts";
 
 /**
  * Point-to-point radios, M8 (no product named) and M9 (Ubiquiti airFiber 60
@@ -112,6 +113,6 @@ export const RADIO_M8: TypicalSpec = ptp({
   adapter: { label: "PoE Injector", keyText: "PoE Injector, per the Radio's Maker", productId: "PoE injector" },
   notes: [
     ...COMMON.map((n, k) => `${k + 1}. ${n}`),
-    "4. This detail names no radio. Type the maker's radio, its mount and its PoE injector, and its beam and reach on the Device.",
+    `4. ${RADIO_NOTE}`,
   ],
 });

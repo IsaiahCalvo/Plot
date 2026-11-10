@@ -353,4 +353,23 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await floor.isVisible()).toBe(true);
     await page.context().close();
   }, 120_000);
+
+  it("Change the job's heights, pressed inside a Typical, shows the heights", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="typicals"]').click();
+    await page.locator("[data-ty-open]").first().click();
+    const button = page.locator(".left-panel [data-ty-heights-open]");
+    await button.waitFor();
+    await button.click();
+    // The heights are on the list of all Typicals: the button opened them there, out of sight, and nothing moved.
+    const fold = page.locator('.left-panel [data-ty-fold="heights"]');
+    await fold.waitFor({ state: "visible" });
+    expect(await fold.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-ty-height]") ?? false);
+    const box = (await page.locator(".left-panel [data-ty-height]").first().boundingBox())!;
+    expect(box.y).toBeGreaterThan(0);
+    expect(box.y).toBeLessThan(900);
+    await page.context().close();
+  }, 120_000);
 });

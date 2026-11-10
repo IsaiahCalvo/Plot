@@ -24,17 +24,26 @@ export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
 }
 
 /**
- * The line's feet from the amplifier to its last Device: the drawn figure when every speaker run is drawn, else the
- * Cable Schedule's loop (its first run home and each leg after, estimates included). Blank when a leg has no length
- * (Watchung gap 9: blank on every zone of a job with no drawn routes).
+ * The line's feet from the amplifier to its last Device, as the Cable Schedule's own rows add up: the first run
+ * home and each leg after it, estimates included, so the two schedules agree (Fort Lee G02, look pass 11: zone 1
+ * read 64 ft beside cable rows of 43 and 35, since the drawn figure left out the rise to the head end's floor).
+ * A speaker whose row runs home on its own (a run he landed or measured) starts its own count. The drawn figure
+ * stands when it is longer, or when a row has no length. Blank when neither gives one (Watchung gap 9: blank on
+ * every zone of a job with no drawn routes).
  */
 export function longestOf(host: SetScheduleHost, z: Zone): number | null {
-  if (z.longestFt !== null) return z.longestFt;
   const line = zoneLine(z);
-  if (line.length === 0) return null;
+  if (line.length === 0) return z.longestFt;
   const runs = cableRunsOf(host);
-  const legs = line.map((device) => runs.find((run) => run.deviceId === device.id && /^U1/.test(run.code))?.feet ?? null);
-  return legs.every((feet) => feet !== null) ? legs.reduce((sum: number, feet) => sum + feet!, 0) : null;
+  let far = 0;
+  let most = 0;
+  for (const [at, device] of line.entries()) {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    if (run?.feet === undefined || run.feet === null) return z.longestFt;
+    far = at > 0 && run.to === line[at - 1]!.name ? far + run.feet : run.feet;
+    most = Math.max(most, far);
+  }
+  return Math.max(most, z.longestFt ?? 0);
 }
 
 export function zoneSchedule(host: SetScheduleHost): SetTable {
