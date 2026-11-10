@@ -2581,7 +2581,8 @@ export function bindDesk(input: {
         // (page-go.ts): going into the Viewport here took the mode straight back.
         // The picture's place opens a file chooser and nothing else: the desk stays as it is under it.
         const opensTitleBlock = hit.kind === "field" && (hit.field.startsWith("tb:") || hit.field === COVER_PICTURE_FIELD);
-        if (inViewport && input.focus !== "viewport" && !opensTitleBlock) input.onFocus("viewport");
+        // A Drawing List row opens another Sheet: that Sheet opens as its tab would, not inside its Viewport.
+        if (inViewport && input.focus !== "viewport" && !opensTitleBlock && hit.kind !== "sheet") input.onFocus("viewport");
         return;
       }
       // A page Plot draws has no Devices to pick and no added views: its Viewport mode is the zoom and pan.
