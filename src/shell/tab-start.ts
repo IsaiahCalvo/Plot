@@ -76,8 +76,12 @@ function leaveField(desk: HTMLElement, target: Element): void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || active === document.body || desk.contains(active)) return;
   const typing = active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+  // A button he pressed keeps the keys too, wherever it is: after New Block, a click on a Device and
+  // Enter opened New Block again, and Space pressed it once more (broken-feel audit, 2026-11-10).
+  // A button holds nothing to type into, so the desk always takes the keys from one.
+  const button = active.matches("button, [role=button], summary, a[href]") && !active.closest("[role=dialog], [role=alertdialog], .dialog, [data-schedule], .split-host");
   // Only the side panels' fields: a command's own boxes in the dock, the command line and the schedule keep the keys while he clicks points.
-  if (!typing || !active.closest(".props-panel, .left-panel") || active.closest("[data-schedule], .split-host")) return;
+  if (!button && (!typing || !active.closest(".props-panel, .left-panel") || active.closest("[data-schedule], .split-host"))) return;
   if (target.closest("input, textarea, select, [contenteditable]")) return;
   active.blur();
   if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(desk);
