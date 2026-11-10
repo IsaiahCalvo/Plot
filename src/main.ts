@@ -7041,7 +7041,10 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
-    if (event.key === "Escape" && state.document && state.document.selection.kind !== "none") {
+    // In a split view the pane he left still draws its Device as picked after the pick itself is let go, and
+    // Delete asks about it: Esc lets go of that too, or nothing in the working pane could.
+    const keptInPane = state.selectedDeviceId !== null && currentLayout().mode !== "single";
+    if (event.key === "Escape" && state.document && (state.document.selection.kind !== "none" || keptInPane)) {
       event.preventDefault();
       void selectItems([]);
       return;
