@@ -2249,7 +2249,9 @@ function appHtml(): string {
     deleteTargets.length > 0 && state.document
       ? renderDeleteDialogHtml({
           name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
-          mode: state.document.deviceDeleteMode,
+          // A set that went out: the box leads with Leave a gap until he has chosen for this issue.
+          mode: state.document.issues?.length && !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
+          ...(state.document.issues?.length ? { issued: state.document.issues.at(-1)!.number } : {}),
           landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
         })
       : "";
@@ -5369,7 +5371,10 @@ function promptDeleteSelection(): void {
  * step, and the toast offers the other one (feel audit 19).
  */
 function deleteModeKey(): string {
-  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}`;
+  // Asked once more after each issue: a Renumber chosen while the job was being drawn went straight through on a
+  // set that had gone out, and changed tags the installer already had (second-path walk, 2026-11-10).
+  const issues = state.document?.issues?.length ?? 0;
+  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}${issues ? `:${issues}` : ""}`;
 }
 
 function deleteModeChosen(): boolean {

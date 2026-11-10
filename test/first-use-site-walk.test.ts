@@ -71,3 +71,13 @@ describe("a floor plan replaced after the set went out", () => {
     expect(html).not.toContain("data-print-clouds-new ");
   });
 });
+
+describe("deleting a Device on a set that went out", () => {
+  it("says the tags are out and leads with Leave a gap", async () => {
+    const { renderDeleteDialogHtml } = await import("../src/sheet/stencil.ts");
+    const html = renderDeleteDialogHtml({ name: "C-1-10", mode: "gap", issued: "0" });
+    expect(html).toContain("Revision 0 is out with these tags.");
+    expect(html).toMatch(/class="" data-delete-mode="gap"/);
+    expect(renderDeleteDialogHtml({ name: "C-1-10", mode: "resequence" })).not.toContain("data-delete-issued");
+  });
+});
