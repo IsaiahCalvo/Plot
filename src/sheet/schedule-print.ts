@@ -192,8 +192,14 @@ export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers & { 
   const menu = details.querySelector<HTMLElement>(".sc-print-menu");
   const fit = (): void => {
     if (!details.open || !menu) return;
-    const room = Math.floor(details.getBoundingClientRect().top) - 13;
-    menu.style.maxHeight = `${Math.max(120, Math.min(440, room))}px`;
+    const box = details.getBoundingClientRect();
+    const above = Math.floor(box.top) - 13;
+    const below = Math.floor(window.innerHeight - box.bottom) - 13;
+    // Filling the canvas, the band's head sits at the top of the window: the menu then opens downward
+    // (menu sweep 2026-11-10: it ran 114 px off the top with the schedule set to Fill the canvas).
+    const down = above < 240 && below > above;
+    menu.classList.toggle("opens-down", down);
+    menu.style.maxHeight = `${Math.max(120, Math.min(440, down ? below : above))}px`;
   };
   details.addEventListener("toggle", () => {
     openFor = details.open ? kind : openFor === kind ? null : openFor;

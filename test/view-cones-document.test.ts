@@ -80,4 +80,15 @@ describe("view cones in a job", () => {
     expect(clip.x + clip.w).toBeLessThanOrEqual(view.w + 1e-9);
     expect(clip.y + clip.h).toBeLessThanOrEqual(view.h + 1e-9);
   });
+
+  it("cuts cones at a photo's edge, and at the frame alone over a Faded line drawing", () => {
+    const sheet = sheetOf(demo(), "B1");
+    const view = viewportBoxInches(sheet);
+    const underlay = { ...sheet.viewport.underlay!, placement: { xIn: 2, yIn: 1, widthIn: 10, heightIn: 6 } };
+    const withTone = (tone: "faded" | "photo" | "color") => ({ ...sheet, viewport: { ...sheet.viewport, underlay: { ...underlay, crop: undefined, display: { tone, opacity: 1 } } } }) as typeof sheet;
+    expect(coneClipBox(withTone("photo"))).toEqual({ x: 2, y: 1, w: 10, h: 6 });
+    expect(coneClipBox(withTone("color"))).toEqual({ x: 2, y: 1, w: 10, h: 6 });
+    // Noor-Ul-Iman C-1-02 (look pass 8): the paper is white past a line drawing's edge, so no cut there.
+    expect(coneClipBox(withTone("faded"))).toEqual({ x: 0, y: 0, w: view.w, h: view.h });
+  });
 });

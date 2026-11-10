@@ -4,6 +4,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { underlayPrints } from "./trace.ts";
 import type { Typical } from "./typicals.ts";
 import { shownPlacement } from "./underlay-clip.ts";
+import { underlayDisplayOf } from "./underlay-display.ts";
 import { cameraOptics } from "./view-cone-resolve.ts";
 
 /**
@@ -64,13 +65,16 @@ export function coneColors(document: ColorDocument, device: Device, polygons: nu
  * Where cones may draw, in the Viewport's own inches: the Viewport frame, and
  * the plan picture inside it when the Sheet shows one. A cone that ran past
  * the picture onto white paper looked like an error (Calvary Old Bridge B01
- * and B02, look pass 3).
+ * and B02, look pass 3). That holds for a photo, whose edge shows. A Faded
+ * line drawing is white paper to its edge and past it, so the cut there was
+ * a straight line through a cone for no reason the reader can see
+ * (Noor-Ul-Iman C-1-02, look pass 8): its cones stop at the frame alone.
  */
 export function coneClipBox(sheet: Sheet): { x: number; y: number; w: number; h: number } {
   const view = viewportBoxInches(sheet);
   const frame = { x: 0, y: 0, w: view.w, h: view.h };
   const underlay = sheet.viewport.underlay;
-  if (!underlay || !underlayPrints(sheet)) return frame;
+  if (!underlay || !underlayPrints(sheet) || underlayDisplayOf(underlay).tone === "faded") return frame;
   const p = shownPlacement(underlay);
   const x = Math.max(0, p.xIn);
   const y = Math.max(0, p.yIn);
