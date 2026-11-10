@@ -15,7 +15,7 @@ import { dragStepIn, GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
-import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
+import { insideArea, paperPressOn, startAreaSelect, toolPress } from "./area-select.ts";
 import { markOpened } from "./page-opened.ts";
 import { burstQuiet, panelAction } from "../shell/selection-panel.ts";
 import { selection } from "../shell/contracts.ts";
@@ -636,6 +636,7 @@ export function bindWallBoxDrag(): void {
   if (bound || typeof window === "undefined") return;
   bound = true;
   window.addEventListener("pointerdown", (event) => {
+    if (toolPress(event)) return;
     const target = event.target instanceof Element ? event.target : null;
     const hit = target?.closest<SVGRectElement>("svg.wall-field-sheet [data-wall-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
     const svg = hit ? svgOf(hit) : null;
@@ -674,6 +675,7 @@ export function bindWallBoxDrag(): void {
     startDrag(event, svg, group);
   }, true);
   window.addEventListener("dblclick", (event) => {
+    if (toolPress(event)) return;
     const target = event.target instanceof Element ? event.target : null;
     if (event.button !== 0 || target?.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return;
     const hit = target?.closest<SVGRectElement>("svg.wall-field-sheet [data-wall-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
