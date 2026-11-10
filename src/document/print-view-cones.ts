@@ -23,7 +23,9 @@ type ConeDocument = {
   readonly layers?: readonly Layer[];
 };
 
-const FILL_ALPHA = 0.2;
+/** Pale enough that a room name under a cone still reads in print: at 0.2 the cones on a
+ *  dense camera plan (Kent Place B01, Davion B01) buried the plan's words (print read, Nov 10). */
+const FILL_ALPHA = 0.1;
 /** The edge is the color mixed this far toward white: PDF strokes here carry no alpha. */
 const EDGE_TINT = 0.15;
 

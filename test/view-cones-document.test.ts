@@ -69,8 +69,9 @@ describe("view cones in a job", () => {
     const on = countingPage();
     drawViewCones(on.page, document, sheetOf(document, "B1"));
     expect(on.rings).toBeGreaterThanOrEqual(8);
-    // One fill per cone since the DORI tones, each the plain 0.2 while the bands are off.
-    expect(new Set(on.alphas)).toEqual(new Set([0.2]));
+    // One fill per cone since the DORI tones, each the plain 0.1 while the bands are off
+    // (0.2 buried room names on dense camera plans, Nov 10).
+    expect(new Set(on.alphas)).toEqual(new Set([0.1]));
     // The cones stop at the Viewport frame: the clip is set before the first one paints (look pass 2, item 5).
     // And at the plan picture's edge inside it (Calvary Old Bridge, look pass 3).
     const view = viewportBoxInches(sheetOf(document, "B1"));

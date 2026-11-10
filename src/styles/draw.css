@@ -1336,7 +1336,8 @@
 
 .view-cone {
   fill: var(--cone);
-  fill-opacity: 0.2;
+  /* As the print (FILL_ALPHA): pale enough that room names under a cone still read. */
+  fill-opacity: 0.1;
   stroke: var(--cone);
   stroke-opacity: 0.85;
   stroke-width: 1.25;
@@ -1355,7 +1356,7 @@
 }
 
 .view-cone.is-picked {
-  fill-opacity: 0.24;
+  fill-opacity: 0.16;
   stroke-opacity: 0.9;
 }
 
