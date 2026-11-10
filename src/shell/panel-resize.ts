@@ -10,6 +10,9 @@
  * empty store just gives 264.
  */
 
+/** Said on the window while the edge moves: the desk holds its fits (desk.ts `holdDeskFits`). An event, since the shell does not load the desk. */
+export const HOLD_FITS_EVENT = "plot:hold-desk-fits";
+
 export const LEFT_PANEL_MIN = 264;
 export const LEFT_PANEL_MAX = 528;
 const KEY = "plot.leftPanelWidth";
@@ -96,6 +99,10 @@ export function bindLeftPanelResize(): void {
     const left = host.getBoundingClientRect().left;
     handle.setPointerCapture(event.pointerId);
     document.documentElement.classList.add("is-resizing-panel");
+    // As the split divider does: a fitted Sheet is moved and scaled as a picture while the edge
+    // moves, and fitted for real at the release. A real fit each frame was 150 ms a frame on a
+    // plan of 79 Devices (2026-11-10).
+    window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
     let width = current();
     const move = (e: PointerEvent): void => {
       width = fitLeftPanelWidth(e.clientX - left, window.innerWidth);
@@ -106,6 +113,7 @@ export function bindLeftPanelResize(): void {
       handle.removeEventListener("pointerup", done);
       handle.removeEventListener("pointercancel", done);
       document.documentElement.classList.remove("is-resizing-panel");
+      window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
       save(width);
     };
     handle.addEventListener("pointermove", move);
