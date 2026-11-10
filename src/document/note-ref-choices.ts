@@ -85,7 +85,7 @@ export function refChoices(host: NoteRefHost): RefChoice[] {
   // A short schedule that shares a Sheet is still a page to point at: its token finds the Sheet it prints on.
   for (const sheet of allSheets(host)) {
     for (const kind of sheet.alsoSchedules ?? []) {
-      const title = isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind;
+      const title = isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind === "patching" ? "Patching Schedule" : kind;
       out.push(choice(host, { token: `{sheet:schedule:${kind}:1}`, label: title, group: "Pages", names: [title], detail: "" }));
     }
   }

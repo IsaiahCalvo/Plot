@@ -6,7 +6,7 @@ import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
 import { isScheduleAlone, printColumnsOf, type TableView } from "../document/schedule-placement.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
 import { isSetScheduleKind } from "../document/set-schedules/index.ts";
-import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
+import { carriesPatching, setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
 import { editHost } from "./edit-spec.ts";
 import { tableSpec, TABLE_SPECS } from "../document/tables/index.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
@@ -37,6 +37,8 @@ export function printedSheetIds(document: PlotDocument, target: string): string[
     return allSheets(document).filter((sheet) => sheet.customTable?.id === id || sheet.customPage?.table === id).map((sheet) => sheet.id);
   }
   const sheets = allSheets(document);
+  // A short Patching Schedule prints on a Section G schedule Sheet (set-schedules/sheets.ts, `patchingRide`).
+  if (target === "patching" && !sheets.some(isPatchingSheet)) return sheets.filter((sheet) => carriesPatching(document, sheet)).map((sheet) => sheet.id);
   return (target === "patching" ? sheets.filter(isPatchingSheet) : isSetScheduleKind(target) ? setScheduleSheetsOf(sheets, target) : []).map((sheet) => sheet.id);
 }
 
@@ -81,6 +83,14 @@ function columnsHtml(document: PlotDocument, target: string): string {
  * schedule its own Sheet, or let it share again. Shown only when it shares now or he split it off.
  */
 function shareHtml(document: PlotDocument, target: string, ids: readonly string[]): string {
+  if (target === "patching") {
+    // Short, it prints on a Section G schedule Sheet (set-schedules/sheets.ts, `patchingRide`).
+    if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="A short Patching Schedule prints on the Schedules Sheet in G">Share a Sheet with other short schedules</button>`;
+    const host = allSheets(document).find((one) => carriesPatching(document, one));
+    if (!host) return "";
+    return `<p class="sc-print-where" data-print-shares>Prints on ${esc(drawingNumber(host.id))} with the other short schedules.</p>
+      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Sheet</button>`;
+  }
   if (!isSetScheduleKind(target)) return "";
   if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules print on one Sheet, each under the one above">Share a Sheet with other short schedules</button>`;
   const sheet = allSheets(document).find((one) => one.id === ids[0]);

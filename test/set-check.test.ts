@@ -66,6 +66,17 @@ describe("job check reads an issued set", () => {
     }
   });
 
+  it("passes the starter job: a door's contact rides on its reader's row and bubble", async () => {
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const document = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    expect(document.devices.some((device) => device.name.startsWith("DC-"))).toBe(true);
+    const found = await checkIssuedSet(await renderIssuePdf(document, { kind: "all" }), document);
+    expect(found.tags.notOnPlan).toEqual([]);
+    expect(found.tags.onNoOtherPage).toEqual([]);
+    expect(found.counts.onPlanNotCounted).toEqual([]);
+    expect(found.smallText).toEqual([]);
+  }, 60000);
+
   it("reads a pressed word at its full height, however narrow", () => {
     // 9 pt pressed to 70% with Tz, and the same through a text matrix narrower than tall: both are 9 pt tall.
     const [byTz, byMatrix] = pageTexts("BT /F1 9 Tf 70 Tz 1 0 0 1 100 100 Tm (SPK-1-01) Tj ET BT /F1 1 Tf 100 Tz 6.3 0 0 9 100 200 Tm (SPK-1-02) Tj ET");

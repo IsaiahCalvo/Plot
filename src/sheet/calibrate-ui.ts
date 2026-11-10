@@ -5,6 +5,7 @@ import {
   pageScaleOf,
   paperDistanceInches,
   parseWorldInches,
+  standardScales,
   underlayToViewport,
   type StandardScale,
 } from "../document/scale.ts";
@@ -80,29 +81,59 @@ export function readApplyScope(session: CalibrateSession): ScaleApplyScope {
   return { kind: "thisPage" };
 }
 
-/** The standard scale this calibration is close to, offered as one click. */
-export function snapSuggestion(session: CalibrateSession): StandardScale | null {
+/**
+ * The standard scale this calibration goes to. The nearest one when it is close and the plan still fits its
+ * Viewport at that size. Otherwise the next smaller one: a picture fitted to the page measures an odd scale
+ * (1" = 17'-3 5/8" on a 240 ft school, hard walk 2026-11-10) that is close to nothing, or close to one that
+ * would push the plan off the page. Null when the measured scale is already a standard one.
+ */
+export function snapSuggestion(session: CalibrateSession, sheet?: Sheet): StandardScale | null {
   if (!session.a || !session.b || session.length.trim().length === 0) {
     return null;
   }
   try {
     const paper = paperDistanceInches(session.a, session.b);
-    return paper < 1e-4 ? null : nearestStandardScale(paper / parseWorldInches(session.length), undefined, calibratePaper.paper);
+    if (paper < 1e-4) return null;
+    const measured = paper / parseWorldInches(session.length);
+    const all = standardScales("architectural", calibratePaper.paper);
+    if (all.some((scale) => Math.abs(scale.paperInPerWorldIn / measured - 1) < 1e-4)) return null;
+    const at = sheet?.viewport.underlay?.placement;
+    const box = sheet ? viewportBoxInches(sheet) : null;
+    const fits = (scale: StandardScale): boolean => !at || !box || (at.widthIn * (scale.paperInPerWorldIn / measured) <= box.w + 1e-6 && at.heightIn * (scale.paperInPerWorldIn / measured) <= box.h + 1e-6);
+    const near = nearestStandardScale(measured, undefined, calibratePaper.paper);
+    if (near && fits(near)) return near;
+    // Without the Sheet there is no page to fit: only the near one is offered, as before.
+    if (!sheet) return near;
+    const smaller = all.filter((scale) => scale.paperInPerWorldIn < measured && fits(scale)).sort((x, y) => y.paperInPerWorldIn - x.paperInPerWorldIn)[0];
+    return smaller ?? null;
   } catch {
     return null;
   }
 }
 
-/** "Snap to 1/4\" = 1'-0\"", and how much that resizes the plan. */
-export function snapButtonHtml(session: CalibrateSession): string {
-  const snap = snapSuggestion(session);
+function measuredLabel(session: CalibrateSession): string {
+  return scaleLabelOnPaper(paperDistanceInches(session.a!, session.b!) / parseWorldInches(session.length), calibratePaper.paper);
+}
+
+/**
+ * With a standard scale to go to, Set takes it and this chip keeps the odd one: a set never prints
+ * 1" = 5'-1 3/4" unless he asks (the chip used to be the standard one, and Enter set the odd scale).
+ */
+export function snapButtonHtml(session: CalibrateSession, sheet?: Sheet): string {
+  const snap = snapSuggestion(session, sheet);
   if (!snap || !session.a || !session.b) {
     return "";
   }
+  return `<button type="button" class="calibrate-snap" data-calibrate-exact title="Leaves the plan the size it is. The title block prints this scale.">Keep ${measuredLabel(session).replaceAll('"', "&quot;")}</button>`;
+}
+
+/** The Set button's words: the standard scale it goes to and how much that resizes the plan, or plain "Set scale". */
+export function setButtonWords(session: CalibrateSession, sheet?: Sheet): { label: string; title: string } {
+  const snap = snapSuggestion(session, sheet);
+  if (!snap || !session.a || !session.b) return { label: "Set scale", title: "" };
   const measured = paperDistanceInches(session.a, session.b) / parseWorldInches(session.length);
   const change = Math.round((snap.paperInPerWorldIn / measured - 1) * 1000) / 10;
-  const how = `Resizes the plan ${change > 0 ? "up" : "down"} ${Math.abs(change)}% so it prints at a standard scale`;
-  return `<button type="button" class="calibrate-snap" data-calibrate-snap title="${how}">Snap to ${snap.label.replaceAll('"', "&quot;")}</button>`;
+  return { label: `Set ${snap.label}`, title: `Resizes the plan ${change > 0 ? "up" : "down"} ${Math.abs(change)}% so it prints at a standard scale` };
 }
 
 export function scalePreview(session: CalibrateSession): string {

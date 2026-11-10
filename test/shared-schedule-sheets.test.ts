@@ -15,8 +15,8 @@ import { SHARE_GAP_IN, setScheduleBlocks, setScheduleKindOfSheet, setScheduleKin
 
 type Action = Parameters<typeof applyAction>[0]["action"];
 const step = (document: PlotDocument, action: Action): PlotDocument => applyAction({ document, action });
-/** These tests look at one Section's own packing: the schedules of other Sections keep their own Sheets (by default a short one rides G's Sheet, guest-schedules.test.ts). */
-const alone = (document: PlotDocument): PlotDocument => (["camera", "access", "av", "intrusion"] as const).reduce((doc, kind) => applyAction({ document: doc, action: { type: "setScheduleAlone", kind, alone: true } }), document);
+/** These tests look at one Section's own packing: the schedules of other Sections keep their own Sheets (by default a short one rides G's Sheet, guest-schedules.test.ts and patching-ride.test.ts). */
+const alone = (document: PlotDocument): PlotDocument => (["camera", "access", "av", "intrusion", "patching"] as const).reduce((doc, kind) => applyAction({ document: doc, action: { type: "setScheduleAlone", kind, alone: true } }), document);
 const job = (): PlotDocument => alone(step(createProject({ name: "Shared Sheets" }), { type: "createSheet", section: "B", buildingFloor: 1 }));
 const drop = (document: PlotDocument, blockId: string, xIn: number, yIn = 3): PlotDocument => step(document, { type: "dropDevice", sheetId: "B1", blockId, xIn, yIn });
 const sheet = (doc: PlotDocument, id: string): Sheet => allSheets(doc).find((one) => one.id === id)!;
@@ -80,7 +80,7 @@ describe("his own Sheet for one schedule", () => {
   });
 
   it("refuses a table that is no set schedule", () => {
-    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "patching", alone: true })).toThrow(/Only a set schedule or the Board Schedule shares a Sheet/);
+    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "cableTypes", alone: true })).toThrow(/Only a set schedule or the Board Schedule shares a Sheet/);
   });
 
   it("keeps a Sheet that holds his typed title out of the sharing", () => {

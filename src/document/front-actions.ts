@@ -10,6 +10,7 @@ import { isBlankRevision } from "./revisions.ts";
 import { legendRowKey, withOverride, type Overrides } from "./overrides.ts";
 import type { RevisionRow, Sheet } from "./sheet.ts";
 import { doorPortSnapshot } from "./panel-layout/issued.ts";
+import { setMark } from "./set-mark.ts";
 import type { PanelHost } from "./panel-layout/index.ts";
 
 /**
@@ -116,9 +117,9 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       // compared against, so older ones give theirs up.
       const deviceMarks = deviceMarksOf(document.devices);
       const issues = made.issues.map((issue) => {
-        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks };
-        if (!issue.deviceMarks) return issue;
-        const { deviceMarks: _old, ...rest } = issue;
+        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks, setMark: setMark({ ...document, sections: made.sections }) };
+        if (!issue.deviceMarks && !issue.setMark) return issue;
+        const { deviceMarks: _old, setMark: _mark, ...rest } = issue;
         return rest;
       });
       return { issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };

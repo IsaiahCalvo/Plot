@@ -16,7 +16,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
-import { enclosureRiders, setScheduleSheetItems, withRiders } from "../set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, setScheduleSheetItems, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -62,7 +62,9 @@ export function wallPageGroups<T extends Groupable>(entries: readonly T[]): T[][
   for (const e of entries) {
     const closet = closetOf(e.id);
     const page = pages.at(-1);
-    if (page && existing(e) && page.every(existing) && page.length < EXISTING_WALL_COLUMNS) page.push(e);
+    // It joins a Sheet of light one-column closets too (a pole enclosure beside an existing wall), not a full wall or a wall and its rack:
+    // Englewood's second existing wall printed alone on G03 beside a G02 with room.
+    if (page && existing(e) && page.every((one) => existing(one) || light(one)) && page.length < EXISTING_WALL_COLUMNS) page.push(e);
     else if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else if (page && sharing && light(e) && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else {
@@ -170,7 +172,7 @@ export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonl
   });
   if (!withSchedule) return walls;
   // With the Cable Schedule and the other short G schedules under it, the Sheet is named for them all.
-  const shared = enclosureRiders(host as unknown as RiderHost).length > 0 || boardRideOf(host as unknown as PanelSheetHost) !== null;
+  const shared = enclosureRiders(host as unknown as RiderHost).length > 0 || boardRideOf(host as unknown as PanelSheetHost) !== null || patchingHostKey(host as unknown as RiderHost) === ENCLOSURE_LEAD;
   return [{ recipe: "enclosureSchedule", key: "enclosure", title: shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
 }
 
@@ -186,7 +188,7 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
       owns: isWallFieldSheet,
       make: (want, id, existing) => {
         const page = existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want };
-        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost)) : page;
+        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost), patchingHostKey(host as unknown as RiderHost) === ENCLOSURE_LEAD) : page;
       },
     });
     if (!sheets) return section;
