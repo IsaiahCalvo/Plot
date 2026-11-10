@@ -116,6 +116,7 @@ import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
 import { PAGE_HIT_SELECTOR, focusPanel, goOfHit, runPageGo } from "./page-go.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
@@ -2578,7 +2579,8 @@ export function bindDesk(input: {
         // page, so zoom and pan work inside any Viewport. A pick on the page stays its own.
         // A cover line that comes from the title block opens that field in Title block mode
         // (page-go.ts): going into the Viewport here took the mode straight back.
-        const opensTitleBlock = hit.kind === "field" && hit.field.startsWith("tb:");
+        // The picture's place opens a file chooser and nothing else: the desk stays as it is under it.
+        const opensTitleBlock = hit.kind === "field" && (hit.field.startsWith("tb:") || hit.field === COVER_PICTURE_FIELD);
         if (inViewport && input.focus !== "viewport" && !opensTitleBlock) input.onFocus("viewport");
         return;
       }
