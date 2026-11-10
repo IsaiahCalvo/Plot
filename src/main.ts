@@ -156,7 +156,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, burstAction, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
@@ -171,7 +171,7 @@ import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -391,7 +391,7 @@ let nudgeTimer: number | undefined;
 
 /** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
 function closesOnPause(key: string): boolean {
-  return key === "nudge" || key.startsWith("wheel:");
+  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:");
 }
 
 function closeFieldSession(): void {
@@ -1233,6 +1233,7 @@ function selectedSheet() {
 
 function openSheet(id: string): void {
   if (id !== state.selectedSheetId) {
+    keepStandingRun();
     clearNoteOrMarkerSelection();
     state.pendingMarkerNoteId = null;
   }
@@ -5893,7 +5894,28 @@ function armDeskTool(tool: DeskTool): void {
 }
 
 /** Arms a tool without painting, for a caller that paints next anyway. */
+/**
+ * A Polyline, Wall, Pathway, Spline or Polygon that already stands goes into the
+ * job when its command is ended by another tool or another Sheet, as it does on
+ * Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
+ */
+function keepStandingRun(): void {
+  const sheetId = state.selectedSheetId;
+  if (!state.document || !sheetId || !isDrawTool(state.tool)) return;
+  const commit = finishStandingRun();
+  if (!commit || commit.type === "matchPoints" || commit.type === "drawView") return;
+  try {
+    const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
+    const action = commit.type === "drawPathway" ? pathwayDrawAction(commit.points, sheetId, pathwayId!) : drawAction(commit, sheetId);
+    state.document = applyTracked({ document: state.document, action });
+    saveSoon(pathwayId ? "Saved pathway" : "Saved Shape");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
+  }
+}
+
 function takeDeskTool(tool: DeskTool): void {
+  if (tool !== state.tool) keepStandingRun();
   state.tool = tool;
   // Each drawing tool draws with the paint it used last (Survey's tools do).
   if (isPaintTool(tool)) {
@@ -7814,6 +7836,17 @@ function provideSlots(): void {
     }
   });
   // The right panel's fields write through here: one action, one undo step.
+  burstAction.provide((key, action, label, done) => {
+    if (!state.document) return;
+    try {
+      dragWrite(key, action, label, "pause");
+      setStatus(done);
+      saveSoon("Saved");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+    }
+    render();
+  });
   panelAction.provide((action, done, inline) => {
     if (!state.document) {
       return;
