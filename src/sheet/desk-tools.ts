@@ -492,6 +492,27 @@ export function bindUnderlay(input: {
       mark.dataset.heightIn = String(heightIn);
     }
     input.onResizeDevice?.(r.deviceId, widthIn, heightIn, center);
+    paintDeviceSize({ center, widthIn, heightIn, turnDeg: r.turnDeg, scale: r.scale });
+  };
+
+  /**
+   * Survey's live readout for a stamp: one chip under the symbol with its size in paper inches,
+   * the same words a placed schedule's chip uses (kit-html.ts showKitSize). `null` takes it off.
+   */
+  const paintDeviceSize = (size: { center: { xIn: number; yIn: number }; widthIn: number; heightIn: number; turnDeg: number; scale: number } | null): void => {
+    const overlay = input.desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
+    if (!overlay) return;
+    if (!size) {
+      overlay.querySelector("[data-device-size]")?.remove();
+      return;
+    }
+    const view = viewportBoxInches(input.sheet);
+    overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
+    // The turned symbol's lowest point, then clear of the frame and its corner handles.
+    const rad = (size.turnDeg * Math.PI) / 180;
+    const reach = (Math.abs(Math.sin(rad)) * size.widthIn + Math.abs(Math.cos(rad)) * size.heightIn) / 2;
+    const at = { x: size.center.xIn * PX_PER_IN, y: (size.center.yIn + reach) * PX_PER_IN + 30 / size.scale };
+    overlay.innerHTML = `<g data-device-size>${pillSvg(at, `${size.widthIn.toFixed(2)}" × ${size.heightIn.toFixed(2)}"`, 0, size.scale)}</g>`;
   };
 
   const endDeviceResize = (): void => {
@@ -499,6 +520,7 @@ export function bindUnderlay(input: {
       return;
     }
     resizing = null;
+    paintDeviceSize(null);
     window.removeEventListener("pointermove", applyDeviceResize);
     window.removeEventListener("pointerup", endDeviceResize);
     window.removeEventListener("pointercancel", endDeviceResize);
@@ -1026,7 +1048,8 @@ export function bindUnderlay(input: {
       return;
     }
     if (resizing) {
-      resizing = null;
+      // The whole end, not the flag alone: that left the window's move, release and Esc listeners on after every corner drag.
+      endDeviceResize();
       return;
     }
     if (!nudging) {

@@ -12,9 +12,11 @@ describe("a Mac's keys", () => {
 
   it("says Ctrl as the command key and Alt as Option on a Mac", () => {
     expect(platformKeys("Copied it. Ctrl+Z takes it off.", true)).toBe("Copied it. ⌘Z takes it off.");
+    expect(platformKeys("View · pinch or Ctrl + wheel zooms the plan", true)).toBe("View · pinch or ⌘ wheel zooms the plan");
+    expect(platformKeys("Alt+drag copies. Ctrl+click adds.", true)).toBe("⌥ drag copies. ⌘ click adds.");
     expect(platformKeys("Ctrl Z brings it all back.", true)).toBe("⌘Z brings it all back.");
     expect(platformKeys("F2 to edit, Alt+Down opens a list.", true)).toBe("F2 to edit, ⌥Down opens a list.");
-    expect(platformKeys("pinch or Ctrl + wheel zooms the plan", true)).toBe("pinch or ⌘wheel zooms the plan");
+    expect(platformKeys("pinch or Ctrl + wheel zooms the plan", true)).toBe("pinch or ⌘ wheel zooms the plan");
     expect(platformKeys("C or Ctrl to copy", true)).toBe("C or ⌘ to copy");
   });
 
