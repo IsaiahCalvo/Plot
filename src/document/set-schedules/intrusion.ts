@@ -1,6 +1,6 @@
 import type { Device } from "../device.ts";
 import { intrusionPoints, INTRUSION_ROLE_WORDS, type IntrusionPoint } from "../systems/intrusion-points.ts";
-import { bubbleCableText, locationOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The Intrusion Zone Schedule (Davion, 2026-11-02): one row per Verkada alarm
@@ -19,6 +19,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "landsOn", header: "Panel/Expander and Input", weight: 1.3, edit: { kind: "field", field: "panel" }, align: "center" },
   { key: "cable", header: "Cable", weight: 0.5, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
+  // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
+  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
@@ -55,6 +57,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       landsOn(p),
       bubbleCableText(host, p.device),
       typicalText(host, p.device),
+      sheetOf(p.device),
     ],
   });
   const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });

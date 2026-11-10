@@ -36,7 +36,9 @@ describe("the split bubble", () => {
   it("gives every bubble in a job one size, Schneider's ring or its small one, whatever the tags say", () => {
     // SE-011: 27.1 pt round 6.29 pt words. Galaxy and 550 Madison: 20.2 to 20.7 pt, three quarters of it.
     expect(bubbleDiameterIn(9)).toBeCloseTo((9 / 72) * BUBBLE_MIN_DIAMETER_RATIO, 3);
-    expect(bubbleDiameterIn(9, "compact") / bubbleDiameterIn(9)).toBeCloseTo(COMPACT_BUBBLE, 2);
+    expect(bubbleDiameterIn(13.5, "compact") / bubbleDiameterIn(13.5)).toBeCloseTo(COMPACT_BUBBLE, 2);
+    // At the floor size the small ring is the usual one: its words would print under 4.5 pt.
+    expect(bubbleDiameterIn(MIN_TAG_PT, "compact")).toBe(bubbleDiameterIn(MIN_TAG_PT));
     let doc = act(job(), { type: "setTagStyle", style: "bubble" });
     const sheet = findSheet(doc, "B1")!;
     const tags = paperTagsFor(doc, sheet);

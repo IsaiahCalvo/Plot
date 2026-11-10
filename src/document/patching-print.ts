@@ -13,10 +13,23 @@ import { wrapCell } from "./set-schedules/layout.ts";
 
 export type PatchingPrintKey = "tag" | "description" | "location" | "switch" | "switchPort" | "patchPanelPort" | "vlan" | "ip" | "subnetMask" | "gateway" | "mac";
 
-export type PatchingPrintColumn = { readonly key: PatchingPrintKey; readonly header: string; readonly weight: number };
+/** A column on the paper: one he can turn on and off, or one of the two reference columns that always close the row. */
+export type PatchingPaperKey = PatchingPrintKey | "typical" | "sheet";
+
+export type PatchingPrintColumn = { readonly key: PatchingPaperKey; readonly header: string; readonly weight: number };
+
+/**
+ * Every printed row ends with its detail and its plan Sheet, as the Cable Schedule's rows do (beat
+ * Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10: Patching named neither). They are Plot's own
+ * words, read off the Device: not in the Print control, not typed, and Excel keeps its own Sheet column.
+ */
+export const PATCHING_REFERENCE_COLUMNS: readonly PatchingPrintColumn[] = [
+  { key: "typical", header: "Typical", weight: 0.6 },
+  { key: "sheet", header: "Sheet", weight: 0.6 },
+];
 
 /** The printed columns in Schneider's order, each with its share of the width. */
-export const PATCHING_PRINT_COLUMNS: readonly PatchingPrintColumn[] = [
+export const PATCHING_PRINT_COLUMNS: readonly (PatchingPrintColumn & { readonly key: PatchingPrintKey })[] = [
   { key: "tag", header: "Tag", weight: 1.15 },
   { key: "description", header: "Description", weight: 1.7 },
   { key: "location", header: "Location", weight: 0.95 },
@@ -41,9 +54,12 @@ export function patchingViewOf(host: object): TableView | undefined {
 /** The columns the job prints, in its order; Tag always among them. */
 export function patchingPrintedColumns(host: object): PatchingPrintColumn[] {
   const view = patchingViewOf(host);
-  return printColumnsOf(KEYS, view)
-    .filter((item) => item.printed || item.key === "tag")
-    .map((item) => PATCHING_PRINT_COLUMNS.find((column) => column.key === item.key)!);
+  return [
+    ...printColumnsOf(KEYS, view)
+      .filter((item) => item.printed || item.key === "tag")
+      .map((item) => PATCHING_PRINT_COLUMNS.find((column) => column.key === item.key)!),
+    ...PATCHING_REFERENCE_COLUMNS,
+  ];
 }
 
 /**
@@ -64,7 +80,9 @@ export function patchingExcelKeys(host: object): PatchingPrintKey[] {
  * same name and reads it back as blank (patching.ts xlsxCell), so a round trip changes nothing; the
  * grid keeps what was typed (UI audit 15).
  */
-export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey, host?: object): string {
+export function patchingPrintCell(row: PatchingRowView, key: PatchingPaperKey, host?: object): string {
+  if (key === "typical") return row.typical ?? "";
+  if (key === "sheet") return row.sheet;
   if (key === "description" && !row.description.trim()) return row.blockName ?? "";
   // A typed "MDF 120" prints as its closet heading does, "MDF (120)" (UI audit 28).
   if (key === "location" && host) return closetWords(row.location, host);
@@ -78,11 +96,18 @@ export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey, h
  * site), and Schneider's sets carry no blank column without a reason, so the page says what the
  * blanks are for. A column he does not want on paper comes off in Print. Null when every column has words.
  */
+/**
+ * The note's type. One size whatever the table's own type: at 9 pt it printed 4.33 pt on an 11x17 half-size set,
+ * under the 4.5 pt the look passes hold every line of text to (look pass six, Nov 10: Kent Place, Mountainside).
+ */
+export const PATCHING_FILL_IN_PT = 10;
+
 export const PATCHING_FILL_IN_NOTE = "Blank columns are filled in on site as the network is set up.";
 
 export function patchingFillInNote(rows: readonly PatchingRowView[], printed: readonly PatchingPrintColumn[], host?: object): string | null {
   if (rows.length === 0) return null;
-  return printed.some((column) => rows.every((row) => !patchingPrintCell(row, column.key, host).trim())) ? PATCHING_FILL_IN_NOTE : null;
+  // The reference columns are Plot's own: a job whose network gear has no Typical is not asked to fill one in.
+  return printed.some((column) => column.key !== "typical" && column.key !== "sheet" && rows.every((row) => !patchingPrintCell(row, column.key, host).trim())) ? PATCHING_FILL_IN_NOTE : null;
 }
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });

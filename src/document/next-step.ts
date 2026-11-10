@@ -43,6 +43,8 @@ export type NextStepHost = {
   readonly landOn?: string;
   /** False when no Sheet has a site or an address typed. Left out, the step is skipped. */
   readonly hasAddress?: boolean;
+  /** How many times the set has gone out. Left out or 0, the last step is Issue. */
+  readonly issueCount?: number;
 };
 
 export function nextStep(host: NextStepHost): NextStep | null {
@@ -99,6 +101,9 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (host.hasAddress === false) {
     return { kind: "address", label: "Type the site address", why: "It prints on the cover and in every title block." };
   }
+  // A fourth new-job walk (2026-11-10): the PDF was made and the card still said "Next: Issue the set".
+  // Once a set has gone out the walk is over; the Issue button stays in the top bar.
+  if ((host.issueCount ?? 0) > 0) return null;
   return { kind: "issue", label: "Issue the set", why: "Plot checks the set, then makes the PDF." };
 }
 

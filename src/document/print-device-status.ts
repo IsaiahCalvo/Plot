@@ -1,3 +1,4 @@
+import { regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
 import { STATUS_MARK, statusOf } from "./device-status.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
@@ -15,7 +16,9 @@ import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
 
 /** The status mark's ring: its paper size, and the gray existing work prints in. */
-export const STATUS_MARK_IN = 0.11;
+export const STATUS_MARK_IN = 0.18;
+/** The status letter's type, canvas points. */
+export const STATUS_LETTER_PT = 10;
 const MARK_INK = "#000000";
 const LINE_IN = 0.008;
 
@@ -69,9 +72,11 @@ export function drawStatusMark(page: PdfPageBuilder, device: Placed, view: { x: 
     return;
   }
   const r = STATUS_MARK_IN / 2;
-  const mx = cx + p.widthIn / 2;
-  const my = cy - p.heightIn / 2;
+  // Just off the corner, so the larger mark covers little of the symbol.
+  const mx = cx + p.widthIn / 2 + r * 0.3;
+  const my = cy - p.heightIn / 2 - r * 0.3;
   page.fillRgb("#ffffff").strokeRgb(MARK_INK).lineWidthIn(LINE_IN).dashIn([]).circleIn(mx, my, r, "b");
-  const sizePt = 6;
-  page.textIn({ xIn: mx - (sizePt / 72) * 0.3, yIn: my + (sizePt / 72) * 0.36, text: letter, sizePt, color: MARK_INK });
+  // 4.6 pt on 11x17: no letter on a plan prints under 4.5 pt (CSM200 212.1D). It was 2.75 pt.
+  const sizePt = STATUS_LETTER_PT;
+  page.textIn({ xIn: mx - regularWidthIn(letter, sizePt) / 2, yIn: my + (sizePt / 72) * 0.36, text: letter, sizePt, color: MARK_INK });
 }

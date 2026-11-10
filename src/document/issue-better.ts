@@ -1,0 +1,73 @@
+import type { Device } from "./device.ts";
+import { isWork } from "./device-status.ts";
+import type { SetWarning } from "./issue-checks.ts";
+import { isLayerHidden, LAYER_VIEW_CONES } from "./layers.ts";
+import { cableRunsOf } from "./set-schedules/cable.ts";
+import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { drawingNumber, SET_WIDE_TITLE_FIELDS, type Sheet } from "./sheet.ts";
+import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
+
+/**
+ * The "better than SE-011" checks Issue can read off the job before the PDF is drawn
+ * (docs/reference/beat-schneider.md; the command line's `plot job check` runs the same
+ * ones on the printed set): title block lines that read two ways across the set, a
+ * camera that shows no view on its plan, a cable whose Cable Schedule row names no far end.
+ */
+
+const TITLE_WORDS: Record<string, string> = {
+  projectName: "Project name",
+  systemsDescription: "Systems Description",
+  site: "Site",
+  address: "Address",
+  companyAddress: "Company address",
+  companyPhone: "Company phone",
+  companySite: "Company web site",
+  legalLine: "Property notice",
+};
+
+/** Check 9: a set-wide title block line most Sheets agree on and a few do not. SE-011's job number reads three ways. */
+export function titleLinesThatDiffer(sheets: readonly Sheet[]): SetWarning[] {
+  const out: SetWarning[] = [];
+  for (const field of ["projectName", ...SET_WIDE_TITLE_FIELDS] as const) {
+    // A Sheet with its own site (a second school in one set) prints its own Site and Address on purpose.
+    const pool = sheets.filter((sheet) => !((field === "site" || field === "address") && sheet.ownSite));
+    const groups = new Map<string, Sheet[]>();
+    for (const sheet of pool) {
+      const value = sheet.titleBlock[field].trim();
+      groups.set(value, [...(groups.get(value) ?? []), sheet]);
+    }
+    if (groups.size < 2) continue;
+    const ranked = [...groups].sort((a, b) => b[1].length - a[1].length);
+    const [most, ...rest] = ranked;
+    const odd = rest.flatMap(([, list]) => list);
+    out.push({ kind: "titleDiffers", field, label: TITLE_WORDS[field] ?? field, most: most![0], others: rest.map(([value]) => value), sheetId: odd[0]!.id, numbers: odd.map((sheet) => drawingNumber(sheet.id)) });
+  }
+  return out;
+}
+
+type ConeHost = Parameters<typeof deviceViewCone>[0];
+
+/** Check 6: a camera on a plan that prints no view, Sheet by Sheet. A Sheet with View cones hidden is his choice. */
+export function camerasWithNoView(host: { readonly devices: readonly Device[] }, sheets: readonly Sheet[]): SetWarning[] {
+  const out: SetWarning[] = [];
+  const document = host as unknown as ConeHost;
+  for (const sheet of sheets) {
+    // A site Sheet with no plan under it is blank paper on purpose (Camden's pole Sheet).
+    if (sheet.kind !== "plan" || !sheet.viewport.underlay || isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) continue;
+    const blind = host.devices.filter((device) => {
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) return false;
+      return aimOptics(document, device).kind === "lens" && !deviceViewCone(document, sheet, device);
+    });
+    if (blind.length > 0) out.push({ kind: "noView", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: blind.map((device) => device.name), deviceId: blind[0]!.id });
+  }
+  return out;
+}
+
+/** Check 7: cables whose Cable Schedule row names no far end: a blank To and no closet. A switch by others leaves To blank on purpose. */
+export function cablesWithNoEnd(host: SetScheduleHost): SetWarning[] {
+  const work = new Map(host.devices.filter(isWork).map((device) => [device.id, device]));
+  const open = cableRunsOf(host).filter((run) => !run.byOthers && !run.part && !run.to.trim() && !run.closet.trim() && run.code !== "TBD" && work.has(run.deviceId));
+  if (open.length === 0) return [];
+  const tags = [...new Set(open.map((run) => run.tag || run.device))];
+  return [{ kind: "noFarEnd", tags, deviceId: open[0]!.deviceId }];
+}

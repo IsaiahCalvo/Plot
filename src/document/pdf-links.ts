@@ -197,6 +197,20 @@ function widthPt(run: Run, text: string): number {
   return regularWidthIn(text, run.sizePt) * 72 * run.stretch * (run.narrow ? 0.82 : 1);
 }
 
+/** One shown run for a check of an issued page: its words, its height on the page (points) and where it starts. */
+/** `sizePt` is the glyph height: the font size through the page's vertical scale. A word pressed narrower (Tz, or a text matrix narrower than tall) keeps its height, so it reads the same here as in pdf.js; `stretch` says how far it is pressed. */
+export type PageText = { readonly text: string; readonly sizePt: number; readonly stretch: number; readonly x: number; readonly y: number };
+
+/** Every text run a page shows, at the size it prints (the page's own scale folded in). */
+export function pageTexts(operators: string): PageText[] {
+  return textRuns(operators).map((run) => {
+    const [x, y] = through(run.at, 0, 0);
+    const tall = Math.hypot(run.at[2], run.at[3]);
+    const wide = Math.hypot(run.at[0], run.at[1]) * run.stretch;
+    return { text: run.text, sizePt: run.sizePt * tall, stretch: tall > 0 ? wide / tall : 1, x, y };
+  });
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

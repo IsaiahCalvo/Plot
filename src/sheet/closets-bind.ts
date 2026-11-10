@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "../shell/field-guard.ts";
 import { parseFloor } from "../document/floor-label.ts";
 import type { ClosetAction as RiserAction } from "../document/closet-actions.ts";
 import type { LinkAction } from "../document/links/actions.ts";
@@ -33,20 +34,38 @@ function send(action: ClosetAction, done: string): string | null {
   return typeof refused === "string" ? refused : null;
 }
 
-function showError(field: HTMLElement, why: string): void {
+function showError(field: HTMLElement, said: string): void {
+  const why = putBack(field, said);
   const holder = field.closest(".clo-row, .clo-bb-row, .clo-floor-row") ?? field.parentElement;
   holder?.parentElement?.querySelectorAll(".pp-error[data-cl-error]").forEach((node) => node.remove());
   const note = document.createElement("p");
-  note.className = "pp-error";
+  // Heard, not seen: the words show in the tip under the field, so no row moves (field-guard.ts).
+  note.className = "pp-error is-heard";
   note.dataset.clError = "";
   note.setAttribute("role", "alert");
   note.textContent = why.endsWith(".") ? why : `${why}.`;
   holder?.after(note);
   field.setAttribute("aria-invalid", "true");
-  field.addEventListener("input", () => {
+  sayAtField(field, said);
+  const clear = (): void => {
+    window.clearTimeout(timer);
+    field.removeEventListener("input", clear);
     note.remove();
     field.removeAttribute("aria-invalid");
-  }, { once: true });
+  };
+  field.addEventListener("input", clear, { once: true });
+  // No red ring left on a field that holds a good value again.
+  const timer = window.setTimeout(clear, REASON_MS);
+}
+
+/** A refused value typed in place: the old one comes back, picked, and the note says it is still there. */
+function putBack(field: HTMLElement, why: string): string {
+  if (!(field instanceof HTMLInputElement) || field.type !== "text") return why;
+  const old = field.dataset.was;
+  if (old === undefined || old === field.value) return why;
+  field.value = old;
+  if (document.activeElement === field) field.select();
+  return old ? `${why.replace(/\.$/, "")}, so it is still “${old}”` : why;
 }
 
 /** The field Tab or Shift+Tab is moving to, by its key, so the repaint after the commit keeps it there. */
@@ -69,11 +88,12 @@ function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void 
   }
   if (was === undefined) delete field.dataset.was;
   else field.dataset.was = was;
-  // The repaint rebuilt the pane: put his text back and say why there.
+  // The repaint rebuilt the pane with the saved value: it stays, picked, and the reason goes under it (field rules).
   const again = (key && document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`)) || field;
-  if (again instanceof HTMLInputElement && value !== null) again.value = value;
+  if (was !== undefined) again.dataset.was = was;
   showError(again, refused);
   again.focus();
+  if (again instanceof HTMLInputElement && again.type === "text") again.select();
 }
 
 /** The repaint lands a frame or two later; each time focus left the pane, hand it back to that field. */

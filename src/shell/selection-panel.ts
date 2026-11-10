@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
@@ -816,9 +817,9 @@ export function keepPanelFocus(): () => void {
 }
 
 /**
- * Enter and Tab commit here, not on the blur that follows. A refusal keeps
- * what he typed and keeps him in the field with the reason under it (Survey's
- * RotationInputField). Tab then goes on to the next field: W, H, and on.
+ * Enter and Tab commit here, not on the blur that follows. A refusal puts the
+ * old value back, picked, and keeps him in the field with the reason under
+ * it; the next Tab goes on. Tab otherwise goes to the next field: W, H, and on.
  */
 function commitByKey(field: PanelField, step: number | null): void {
   const fields = panelFields();
@@ -925,9 +926,9 @@ function stayInWindow(field: PanelField): boolean {
  * A refused edit puts the old value back and says why in words under the row,
  * not only in red: "A Project needs a name, so it is still …".
  */
-function refuse(field: PanelField, why: string, keepTyped = false): void {
+function refuse(field: PanelField, why: string): void {
   const was = field.dataset.ppWas ?? "";
-  if (!keepTyped) field.value = was;
+  field.value = was;
   const row = field.closest(".pp-row");
   // One note per section. A field whose note goes loses its red ring with it, and
   // an older refusal's timer can't clear the new one: no red ring without words,
@@ -940,12 +941,14 @@ function refuse(field: PanelField, why: string, keepTyped = false): void {
   field.classList.add("is-invalid");
   field.setAttribute("aria-invalid", "true");
   const note = document.createElement("p");
-  note.className = "pp-error";
+  // Heard, not seen: the words show in the tip under the field, so no row moves (field-guard.ts).
+  note.className = "pp-error is-heard";
   note.id = `pp-error-${field.dataset.ppEdit ?? "field"}`;
   note.setAttribute("role", "alert");
-  note.textContent = keepTyped || !was ? `${why}.` : `${why}, so it is still “${was}”.`;
+  note.textContent = !was ? `${why}.` : `${why}, so it is still “${was}”.`;
   row?.after(note);
   field.setAttribute("aria-describedby", note.id);
+  sayAtField(field, why);
   const clear = (): void => {
     if (refusals.get(field) !== clear) return;
     refusals.delete(field);
@@ -958,7 +961,7 @@ function refuse(field: PanelField, why: string, keepTyped = false): void {
   };
   refusals.set(field, clear);
   field.addEventListener("input", clear, { once: true });
-  const timer = window.setTimeout(clear, 5000);
+  const timer = window.setTimeout(clear, REASON_MS);
 }
 
 /** Each refused field's way to clear its red ring and note. */
@@ -1025,23 +1028,28 @@ function onFieldChange(event: Event): void {
   }
 }
 
-/** One field into one action. Enter and Tab keep a refused value to fix; a click away reverts it. */
+/**
+ * One field into one action. A refused value goes back to the old one, by
+ * Enter, Tab or a click away alike, with the reason under the row (field
+ * rules, docs/ui/field-kinds.md). Kept in the field it stayed red after Tab,
+ * and Tab could not leave until it was fixed (WCAG 2.1.2, no keyboard trap).
+ */
 function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "same" {
   const send = panelAction.peek();
   if (!send || field.dataset.ppSent === field.value) return "same";
   field.dataset.ppSent = field.value;
   const action = actionFor(field);
   if (typeof action === "string") {
-    refuse(field, action, byKey);
-    // Nothing went out, so the same words typed again must be tried again.
-    delete field.dataset.ppSent;
+    refuse(field, action);
+    // The old value is back and needs no sending; the same wrong words typed again are tried again.
+    field.dataset.ppSent = field.value;
     return "refused";
   }
   if (!action) return "same";
   const refused = send(action.action, action.done, true);
   if (typeof refused === "string") {
-    refuse(field, refused.replace(/\.$/, ""), byKey);
-    if (byKey) delete field.dataset.ppSent;
+    refuse(field, refused.replace(/\.$/, ""));
+    field.dataset.ppSent = field.value;
     return "refused";
   }
   return "sent";

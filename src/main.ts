@@ -217,7 +217,7 @@ import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./doc
 import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
 import { landAllPlans } from "./document/land-all.ts";
 import { modelProblems } from "./document/links/document.ts";
-import { cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { checkPrintedNow, type PrintedCheck, cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -7096,6 +7096,41 @@ function provideSlots(): void {
     syncSelectedDevice();
     setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. Choose in the Typical row.`);
     render();
+  });
+  checkPrintedNow.provide(() => {
+    const doc = state.document;
+    if (!doc || !state.printPrompt || state.printPrompt.printed?.state === "running") return;
+    state.printPrompt = { ...state.printPrompt, printed: { state: "running" } };
+    render();
+    const settle = (printed: PrintedCheck): void => {
+      // He may have shut the box or changed the job while the pages were drawn.
+      if (!state.printPrompt || state.document !== doc) return;
+      state.printPrompt = { ...state.printPrompt, printed };
+      render();
+    };
+    void (async () => {
+      // One frame, so "Checking the printed set…" shows before the pages are drawn.
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      const rooms = await roomsForBlankLocations(doc).catch(() => []);
+      const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
+      await Promise.all([vendorArtReady(), loadArt()]);
+      const { checkIssuedSet } = await import("./document/set-check.ts");
+      const found = await checkIssuedSet(await renderIssuePdf(printed, { kind: "all" }), doc);
+      const sheets = issuedSheetsInScope(doc, { kind: "all" });
+      const byPage = new Map<number, { count: number; pt: number; sample: string }>();
+      // Smallest first, so each page keeps its worst run as the sample.
+      for (const item of found.smallText) {
+        const at = byPage.get(item.pageIndex);
+        if (at) at.count += 1;
+        else byPage.set(item.pageIndex, { count: 1, pt: item.pt, sample: item.text.slice(0, 24) });
+      }
+      const small = [...byPage]
+        .flatMap(([index, item]) => (sheets[index] ? [{ sheetId: sheets[index]!.id, number: drawingNumber(sheets[index]!.id), ...item }] : []))
+        .sort((a, b) => b.count - a.count);
+      const lone = found.tags.onNoOtherPage;
+      const first = lone.length ? doc.devices.find((device) => device.name === lone[0]) : undefined;
+      settle({ state: "done", small, noSchedule: first ? { tags: lone, deviceId: first.id } : null });
+    })().catch(() => settle({ state: "failed" }));
   });
   landAllNow.provide((closetId) => {
     const doc = state.document;

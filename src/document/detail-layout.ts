@@ -39,6 +39,13 @@ export const LONE_DETAIL_SCALE = 3;
  */
 export const SCHNEIDER_BODY_SCALE = PAGE_DRAWING_SCALE;
 
+/**
+ * The scale under which a generated detail's body words print under 4.5 pt on
+ * 11x17 (1/8 in on Arch D), the floor for text on a drawing (Los Alamos CAD
+ * manual CSM200 212.1D; handoff beat-schneider.md, item 3).
+ */
+export const FLOOR_BODY_SCALE = SCHNEIDER_BODY_SCALE * (4.51 / 5.04);
+
 /** A stack narrower than this share of its Sheet reads as a tall, narrow strip. */
 const NARROW_SHARE = 0.4;
 

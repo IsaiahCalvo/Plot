@@ -6,6 +6,8 @@ import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { ArgsError, arg, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
+import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 
 /**
  * Cable pathways on a plan Sheet (home run, conduit, J-hooks, cable tray),
@@ -15,6 +17,33 @@ import { read, write, type Command } from "./command-types.ts";
  */
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
+
+type TagSaid = { device: string; prints: [number, number]; paper: string; centersIn: number; clearIn: number; leader: boolean; note?: string };
+
+/** Where a pinned tag will print: the settled spot, and its distances on the set's paper (Specialty Steel: "a pin of 1.1 printed about 0.5 in from the symbol"). */
+function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number }): TagSaid[] {
+  if (device.placement.kind !== "placed") return [];
+  const placement = device.placement;
+  const sheet = allSheets(document).find((item) => item.id === placement.sheetId);
+  const drop = sheet ? tagDropFor(document, sheet, device.id, at) : null;
+  if (!drop) return [];
+  const k = tagPrintFactor(document);
+  const dist = Math.hypot(drop.at.dxIn, drop.at.dyIn);
+  const half = (sheetBubbleIn(document, document.devices) ?? 0) / 2;
+  const cos = dist > 1e-6 ? Math.abs(drop.at.dxIn) / dist : 0;
+  const sin = dist > 1e-6 ? Math.abs(drop.at.dyIn) / dist : 1;
+  const symbol = Math.min(cos > 1e-6 ? placement.widthIn / 2 / cos : Infinity, sin > 1e-6 ? placement.heightIn / 2 / sin : Infinity);
+  const moved = Math.hypot(drop.at.dxIn - at.dxIn, drop.at.dyIn - at.dyIn) > 0.002;
+  return [{
+    device: device.name,
+    prints: [round(drop.at.dxIn), round(drop.at.dyIn)],
+    paper: tagPaperName(document),
+    centersIn: round(dist * k),
+    clearIn: round(Math.max(0, dist - half - symbol) * k),
+    leader: Boolean(drop.leader),
+    ...(moved ? { note: "Closer than half a bubble width to its symbol, so the bubble sits against the symbol with no leader. Set it farther out for a leader." } : {}),
+  }];
+}
 
 export function pathwayList(document: PlotDocument, sheetId?: string) {
   const tags = new Map(document.devices.map((device) => [device.id, device.name]));
@@ -138,14 +167,19 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "device tag",
     usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
-    summary: "Pin a Device's tag bubble at an offset from it (paper inches, within 6 in), or --back to let Plot place it again.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+    summary: "Pin a Device's tag bubble at an offset from it: Sheet inches from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply says how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (a spot closer than half a bubble width does).",
+    run: (ctx, args) => {
+      let said: TagSaid[] = [];
+      const result = write(ctx, args, (doc) => {
         const refs = args.positional.slice(1);
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
         const at = flag(args, "back") !== undefined ? null : parsePairArg(args, "at", "the offset, like 0.4,-0.3, or --back");
-        return [{ type: "setDeviceTag", deviceIds: refs.map((ref) => findDeviceRef(doc, ref).id), at: at ? { dxIn: at.x, dyIn: at.y } : null }];
-      }),
+        const devices = refs.map((ref) => findDeviceRef(doc, ref));
+        if (at) said = devices.flatMap((device) => tagSaid(doc, device, { dxIn: at.x, dyIn: at.y }));
+        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: at ? { dxIn: at.x, dyIn: at.y } : null }];
+      });
+      return said.length ? { ...result, tags: said } : result;
+    },
   },
   {
     name: "matchline add",

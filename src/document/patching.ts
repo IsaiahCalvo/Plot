@@ -4,6 +4,7 @@ import { blockPlainName } from "./block-words.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { isWork } from "./device-status.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
+import { typicalCode } from "./typicals.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
@@ -223,6 +224,8 @@ export type PatchingRowView = {
   readonly closet?: string;
   /** The Device's Block in words, as the Legend names it ("Camera"): what paper prints when no Description is typed (UI audit 15). */
   readonly blockName?: string;
+  /** The Device's Typical code ("N1"), for the printed row's detail reference; absent when it has none. */
+  readonly typical?: string;
 };
 
 /** A printed line: a closet heading across the table, or a Device's row. */
@@ -377,6 +380,8 @@ function rowViewOf(device: Device, closet: string, document: PatchingRowsHost): 
   const block = stencil ? findBlock(stencil, device.blockId) : undefined;
   const series = block && stencil ? stencil.series.find((item) => item.id === block.seriesId)?.name ?? "" : "";
   const blockName = block ? paperName(document, device, blockPlainName(block, series)) : "";
+  const found = stencil && device.typical?.kind !== "tbd" ? deviceTypical(document as Parameters<typeof deviceTypical>[0], device) : null;
+  const typical = device.typical?.kind === "tbd" ? "TBD" : found ? typicalCode(found) : "";
   return {
     deviceId: device.id,
     tag: device.name,
@@ -395,6 +400,7 @@ function rowViewOf(device: Device, closet: string, document: PatchingRowsHost): 
     unplaced: device.placement.kind === "unplaced",
     ...(closet ? { closet } : {}),
     ...(blockName ? { blockName } : {}),
+    ...(typical ? { typical } : {}),
   };
 }
 

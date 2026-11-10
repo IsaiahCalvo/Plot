@@ -383,12 +383,18 @@ export const MIN_SYMBOL_SIZE_IN = 0.08;
 export const MAX_SYMBOL_SIZE_IN = 2;
 
 /**
- * Tag type on paper. The US National CAD Standard's floor for plotted text is
- * 3/32 inch (6.75 pt); 1/8 inch (9 pt) is the usual tag on a low-voltage set.
+ * Tag type on paper. No tag prints under 4.5 pt on 11x17, which is 1/8 in on
+ * Arch D: the Los Alamos CAD manual's floor for plotted text (CSM200 212.1D),
+ * and the set's own rule (handoff beat-schneider.md, item 3). The floor was
+ * 6.75 canvas pt (3.1 pt on 11x17, the size Schneider's most crowded plans
+ * drop to) until 2026-11-10; a job saved under the new floor opens at it.
  */
 /** 13.5 canvas pt: tags print 6.2 pt tall on 11x17 in a 27 pt bubble, Schneider's (2026-10-04, 11x17 sizes). A job keeps the size it was saved with. */
 export const DEFAULT_TAG_PT = 13.5;
-export const MIN_TAG_PT = 6.75;
+/** 4.5 pt on 11x17, 9 pt (1/8 in) on Arch D, in canvas points: a hair over 108/11, so no rounding on the way to paper prints 4.4999. */
+export const MIN_TAG_PT = 9.82;
+/** The floor before 2026-11-10: a saved size from here up to MIN_TAG_PT opens at MIN_TAG_PT. */
+export const OLD_MIN_TAG_PT = 6.75;
 export const MAX_TAG_PT = 24;
 
 /** Furniture is building: it keeps real size off the Drawing Scale. Every other Block is a symbol. */
@@ -411,9 +417,16 @@ export function requireSymbolSize(value: number): number {
   return value;
 }
 
+/** A saved tag size: one from under today's floor comes up to it, so an old job still opens. */
+export function savedTagSize(value: number): number {
+  return typeof value === "number" && value >= OLD_MIN_TAG_PT && value < MIN_TAG_PT ? MIN_TAG_PT : requireTagSize(value);
+}
+
 export function requireTagSize(value: number): number {
+  // 4.5 pt typed on 11x17 is 9.818 canvas points: the floor itself.
+  if (typeof value === "number" && value < MIN_TAG_PT && value > MIN_TAG_PT - 0.01) return MIN_TAG_PT;
   if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_TAG_PT || value > MAX_TAG_PT) {
-    throw new Error(`Type a tag size from ${MIN_TAG_PT} to ${MAX_TAG_PT} pt. Tags print no smaller than 3/32 in.`);
+    throw new Error(`Type a tag size from ${MIN_TAG_PT} to ${MAX_TAG_PT} pt. Tags print no smaller than 4.5 pt on 11x17 (1/8 in on Arch D).`);
   }
   return value;
 }

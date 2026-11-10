@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "../shell/field-guard.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
 import type { Typical, TypicalPart } from "../document/typicals.ts";
@@ -52,22 +53,38 @@ function focusKey(key: string | null, step = 0): void {
   if (next instanceof HTMLInputElement && next.type === "text") next.select();
 }
 
-function showError(field: HTMLElement, why: string): void {
+function showError(field: HTMLElement, said: string): void {
+  const why = putBack(field, said);
   const holder = field.closest(".pp-row, .ty-part, .ty-cable-row, .ty-height-row") ?? field.parentElement;
   holder?.parentElement?.querySelectorAll(".pp-error[data-ty-error]").forEach((node) => node.remove());
   const note = document.createElement("p");
-  note.className = "pp-error";
+  // Heard, not seen: the words show in the tip under the field, so no row moves (field-guard.ts).
+  note.className = "pp-error is-heard";
   note.dataset.tyError = "";
   note.setAttribute("role", "alert");
   note.textContent = why.endsWith(".") ? why : `${why}.`;
   holder?.after(note);
-  // A row at the panel's foot would hide it below the fold (UI audit 40).
-  note.scrollIntoView?.({ block: "nearest" });
   field.setAttribute("aria-invalid", "true");
-  field.addEventListener("input", () => {
+  sayAtField(field, said);
+  const clear = (): void => {
+    window.clearTimeout(timer);
+    field.removeEventListener("input", clear);
     note.remove();
     field.removeAttribute("aria-invalid");
-  }, { once: true });
+  };
+  field.addEventListener("input", clear, { once: true });
+  // No red ring left on a field that holds a good value again.
+  const timer = window.setTimeout(clear, REASON_MS);
+}
+
+/** A refused value typed in place: the old one comes back, picked, and the note says it is still there. */
+function putBack(field: HTMLElement, why: string): string {
+  if (!(field instanceof HTMLInputElement) || field.type !== "text") return why;
+  const old = field.dataset.was;
+  if (old === undefined || old === field.value) return why;
+  field.value = old;
+  if (document.activeElement === field) field.select();
+  return old ? `${why.replace(/\.$/, "")}, so it is still “${old}”` : why;
 }
 
 /** One action, one undo step. A refusal comes back as words for the field. */
@@ -83,11 +100,11 @@ function sendFrom(field: HTMLElement, action: PlotAction, done: string, step = 0
   const refused = send(action, done);
   if (refused) {
     const again = document.querySelector<HTMLElement>(`[data-typicals-pane] [data-ty-key="${CSS.escape(key ?? "")}"]`) ?? field;
-    if (again instanceof HTMLInputElement && field instanceof HTMLInputElement) again.value = field.value;
-    // Esc then puts back what is saved, not the refused words (UI audit 40).
-    if (savedBefore !== undefined && again.dataset.saved === undefined) again.dataset.saved = savedBefore;
+    // The repaint left the saved value in the field: a refused value goes back to the old one (field rules).
+    if (savedBefore !== undefined) again.dataset.was = savedBefore;
     showError(again, refused);
     again.focus();
+    if (again instanceof HTMLInputElement && again.type === "text") again.select();
     return;
   }
   requestAnimationFrame(() => focusKey(key, step));
@@ -146,8 +163,8 @@ function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: stri
     // Blank follows the cable; a number of feet sets it; 0 means no limit.
     const feet = value.trim() === "" ? undefined : Number(value.replace(/\s*(ft|feet|')\s*$/i, ""));
     if (feet !== undefined && !(Number.isFinite(feet) && feet >= 0)) {
-      showError(field, "Type the longest run in feet, like 295. Leave it blank to follow the cable.");
       field.dataset.was = was;
+      showError(field, "Type the longest run in feet, like 295. Leave it blank to follow the cable.");
       return;
     }
     sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { maxRunFt: feet === undefined ? undefined : Math.round(feet) } }, "Cable Type saved", step);

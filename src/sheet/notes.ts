@@ -172,12 +172,13 @@ export function renderNotesFrameHtml(input: {
   const items = input.frame.notes
     .map((note) => {
       const selected = note.id === selectedId;
+      const keyed = input.markers.some((marker) => marker.noteId === note.id);
       // The paper shows what prints ("See C01"); a click in the note shows what he typed ("{sheet:riser}").
       const shown = input.words ? input.words(note.text) : note.text;
       const raw = shown === note.text ? "" : ` data-note-raw="${escapeAttr(note.text)}" data-note-shown="${escapeAttr(shown)}" title="Prints: ${escapeAttr(shown)}"`;
       return `
         <li class="notes-item ${selected ? "is-selected" : ""}" data-note-id="${escapeAttr(note.id)}">
-          <span class="notes-index">
+          <span class="notes-index ${keyed ? "is-keyed" : ""}">
             <input class="notes-number" data-note-number data-kind="whole" type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
             <span aria-hidden="true">.</span>
           </span>
@@ -202,16 +203,17 @@ export function renderNotesFrameHtml(input: {
     </div>`;
 }
 
+/** A keyed note mark, as it prints (print-markers.ts): the note's number in an oval just above the Marker's point. */
 function markerSvg(marker: Marker, number: number | null, selected: boolean): string {
   const puff = marker.puff
-    ? `<ellipse class="marker-puff" cx="16" cy="16" rx="15" ry="12" />`
+    ? `<ellipse class="marker-puff" cx="16" cy="13.5" rx="15.3" ry="12" />`
     : "";
   const label = number === null ? "?" : String(number);
   return `
     <svg class="marker-svg ${selected ? "is-selected" : ""} ${marker.puff ? "has-puff" : ""}" viewBox="0 0 40 32" aria-hidden="true">
       ${puff}
-      <polygon class="marker-triangle" points="6,26 16,4 26,26" />
-      <text class="marker-number" data-marker-number x="30" y="22">${escapeAttr(label)}</text>
+      <ellipse class="marker-oval" cx="16" cy="13.5" rx="10.9" ry="7.6" />
+      <text class="marker-number" data-marker-number x="16" y="17.1" text-anchor="middle">${escapeAttr(label)}</text>
     </svg>`;
 }
 

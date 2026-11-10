@@ -8,7 +8,7 @@ import { lensRange } from "../typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, sheetOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { closetText, homeClosetOf, runClosetOf } from "./where.ts";
 import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
 
@@ -54,6 +54,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "heading", header: "Heading", weight: 0.6, align: "center" },
   { key: "purpose", header: "Purpose", weight: 0.75, align: "center" },
   { key: "reach", header: "Reach", weight: 0.55, align: "center" },
+  // VA 28 05 00, 1.6.F.2: each camera row gives its floor plan Sheet and its standard detail (Nov 10). Last, as on the Cable Schedule, so SE-011's column order stands.
+  { key: "sheet", header: "Sheet", weight: 0.45, align: "center" },
   // No IP column: EDC never assigns camera IPs (Isaiah, 2026-10-02). The
   // Patching Schedule still keeps the IP field for a job that has them.
 ];
@@ -345,6 +347,7 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         view.heading,
         view.purpose,
         view.reach,
+        sheetOf(device),
       ],
     };
   });

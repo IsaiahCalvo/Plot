@@ -88,7 +88,7 @@ const LINE_COST = 8;
 const IN_VIEW_COST = RING_COST * 1.5;
 /** A bubble on the architect's words (a room name) costs a bit more than on a line. */
 const TEXT_COST = 12;
-/** Plot's own words on the plan (a door number, SEE NOTE, a route's size, a match line label): a bubble covers one only when nothing else is left. */
+/** Plot's own words on the plan (a door number, a keyed note oval, a route's size, a match line label): a bubble covers one only when nothing else is left. */
 const OWN_TEXT_COST = 500;
 
 /** Does a bubble out along `degrees` (screen, y down) sit in the camera's view? */

@@ -84,7 +84,7 @@ describe("bughunt 18: floors below grade", { timeout: 180000 }, () => {
     expect(tags).toEqual(expect.arrayContaining(["C-P1-01", "C-P2-01", "CR-D-P1-01", "C-01-01"]));
     expect(tags.join(" ")).not.toMatch(/-00-|--1|-0-/);
     const headings = (await groups(JOB, "cable")).map((g) => g.heading);
-    expect(headings).toEqual(["Level P2", "Level P1", "Floor 1"]);
+    expect(headings).toEqual(["Level P2", "Level P1", "Floor 1", "Backbones"]);
     const camera = await cells(JOB, "camera");
     expect(camera.find((row) => Object.values(row).includes("C-P1-01"))!.Floor).toBe("P1");
   });

@@ -76,6 +76,8 @@ No field holds money today: the parts list has no prices (decision, Nov 3). The 
 | Descriptions, notes, shape text, Typical notes, RFI words, schedule cell notes, pasted rows | `text` |
 | Title block words typed on the strip | `text` (they wrap as before) |
 
+**A value refused on Enter or Tab** (the kind took every key, the field's own check did not: floor "1q", a size out of range) goes back to the old value, picked, and the reason shows in the tip under the field, the same chip a refused key shows. The tip floats, so no row under the field moves; it holds the reason's first sentence, two lines at most (`shortReason` in `field-guard.ts`; the floor rules read "Type a floor like 2, P1, LL, G, M1 or R"). The whole reason stays in a note only a screen reader meets. The red ring and the tip leave after 5 seconds or at the first key of the fix. The next Tab moves on. A refused value kept in the field held Tab there until it was fixed, which WCAG 2.1.2 (No Keyboard Trap) rules out, and it differed from a click away, which already put the old value back. This holds in the right panel, Project settings, the Closets and Typicals panes, the fill style fields, and the wall, opening and pathway pills. Forms with their own button (New Project, Rename, Issue, Duplicate) keep what was typed beside the error, as forms do, and a Layer rename stays open on a taken name as Windows' rename box does.
+
 **Left free on purpose:** the command line, search boxes, the map key, check boxes, sliders, file picks, and schedule cells that mix numbers and words (Excel's rule above). `cellKindOf` in `src/sheet/schedule-grid-map.ts` names the number-only columns.
 
 ## Checked, Nov 9

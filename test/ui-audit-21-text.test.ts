@@ -35,7 +35,7 @@ function printedSizes(doc: PlotDocument): number[] {
 }
 
 describe("text size", () => {
-  it("prints a tool's new box at 6.29 pt on 11x17, left, and an old box at 4.47 pt", () => {
+  it("prints a tool's new box at 6.29 pt on 11x17, left, and an old box at the 4.5 pt floor", () => {
     let doc = job();
     doc = apply(doc, { type: "drawText", sheetId: S, origin: P(2, 2), widthIn: 4, text: "New note", sizePt: DEFAULT_TEXT_SIZE_PT });
     doc = apply(doc, { type: "drawText", sheetId: S, origin: P(2, 5), widthIn: 4, text: "Old note" });
@@ -43,8 +43,8 @@ describe("text size", () => {
     expect(fresh!.geom).toMatchObject({ sizePt: DEFAULT_TEXT_SIZE_PT, align: "left" });
     expect(pt11Of(DEFAULT_TEXT_SIZE_PT)).toBeCloseTo(6.29, 2);
     expect(textCentered(fresh!.geom as never)).toBe(false);
-    expect(pt11Of(textSizeOf(old!.geom as never))).toBeCloseTo(4.47, 2);
-    expect(printedSizes(doc).map((s) => Number(pt11Of(s).toFixed(2)))).toEqual([6.29, 4.47]);
+    expect(pt11Of(textSizeOf(old!.geom as never))).toBeCloseTo(4.5, 2);
+    expect(printedSizes(doc).map((s) => Number(pt11Of(s).toFixed(2)))).toEqual([6.29, 4.5]);
     // The desk sets the same size and keeps it on the left.
     expect(html(doc)).toMatch(/font-size:18\.29\d*px"/);
     expect(html(doc)).not.toContain("text-align:center");

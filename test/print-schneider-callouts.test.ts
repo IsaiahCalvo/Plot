@@ -42,16 +42,18 @@ function runs(stream: string): { font: string; size: number; y: number; text: st
   }));
 }
 
-describe("a Marker prints as words, not a triangle", () => {
-  it("prints SEE NOTE and the number in regular black Helvetica, no navy fill", () => {
+describe("a Marker prints as a keyed note oval, not a triangle", () => {
+  it("prints the note's number in regular black Helvetica inside a white oval, no navy fill", () => {
     const doc = notesDoc();
     const stream = ops((page) => drawMarkers(page, findSheet(doc, "B1")!));
     const ink = runs(stream).filter((run) => run.font === "F1");
-    expect(ink.map((run) => run.text)).toEqual(["SEE NOTE 1"]);
+    expect(ink.map((run) => run.text)).toEqual(["1"]);
     expect(ink[0]!.size).toBe(10);
     expect(stream).toContain("0 0 0 rg");
     expect(stream).not.toContain("0.086 0.196 0.31 rg");
-    expect(stream).not.toMatch(/\bf\n/);
+    // The oval: four curves, filled white and stroked.
+    expect(stream).toContain("1 1 1 rg");
+    expect(stream).toMatch(/( c ){3}| c [\s\S]* c [\s\S]* c [\s\S]* c b\n/);
   });
 });
 
@@ -65,10 +67,11 @@ describe("the notes list prints like Schneider's", () => {
     const body = all.slice(1);
     expect(new Set(body.map((run) => run.font))).toEqual(new Set(["F1"]));
     // The blank note Plot seeds prints nothing; the written ones count 1, 2 on paper, with no gap.
-    expect(body.map((run) => run.text)).toEqual(["1.", "Verify mounting height.", "2.", "Run cable in conduit above the ceiling."]);
-    // Each note's number sits on its first line; notes follow at 1.2 times 12 pt.
-    expect(body[0]!.y).toBe(body[1]!.y);
-    expect(body[0]!.y - body[2]!.y).toBeCloseTo(PRINT_NOTES.textPt * PRINT_NOTES.pitch, 2);
+    expect(body.map((run) => run.text)).toEqual(["1", "Verify mounting height.", "2.", "Run cable in conduit above the ceiling."]);
+    // Note 1 has a Marker on the plan, so its number prints in the Marker's oval, centered on the line's capitals.
+    expect(body[0]!.size).toBe(10);
+    expect(Math.abs(body[0]!.y - body[1]!.y)).toBeLessThan(1.5);
+    expect(body[1]!.y - body[3]!.y).toBeCloseTo(PRINT_NOTES.textPt * PRINT_NOTES.pitch, 2);
     expect(body[2]!.y).toBe(body[3]!.y);
     // No paper fill, no border: the only path is the clip.
     expect(stream).not.toMatch(/ re\nf/);

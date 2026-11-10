@@ -37,6 +37,14 @@ describe("plot pathway", () => {
     const step = await ok("device", "tag", JOB, "C-1-01", "--at", "0.5,-0.4");
     expect(step.changes.changed).toEqual(["Device C-1-01"]);
     expect(tagAt()).toEqual({ dxIn: 0.5, dyIn: -0.4 });
+    // The reply says where the bubble prints on the set's paper.
+    expect(step.tags).toHaveLength(1);
+    expect(step.tags[0]).toMatchObject({ device: "C-1-01", paper: expect.stringMatching(/11x17|Arch D/), leader: expect.any(Boolean) });
+    expect(step.tags[0].centersIn).toBeGreaterThan(0);
+    const far = await ok("device", "tag", JOB, "C-1-01", "--at", "2,0");
+    expect(far.tags[0]).toMatchObject({ prints: [2, 0], leader: true });
+    expect(far.tags[0].note).toBeUndefined();
+    expect(far.tags[0].clearIn).toBeGreaterThan(0.3);
     await ok("device", "tag", JOB, "C-1-01", "--back");
     expect(tagAt()).toBeUndefined();
     expect((await fails("device", "tag", JOB, "C-1-01", "--at", "40,0")).error).toMatch(/within 6 in/);

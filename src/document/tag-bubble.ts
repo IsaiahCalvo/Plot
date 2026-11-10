@@ -1,6 +1,6 @@
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
-import { deviceField, type Device } from "./device.ts";
+import { deviceField, MIN_TAG_PT, type Device } from "./device.ts";
 import { isFuture, isRemoved, isWork } from "./device-status.ts";
 import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
@@ -197,7 +197,8 @@ export function loneHalfOf(host: BubbleHost): "cable" | "typical" | null {
  * bare symbols, since the reader's Typical draws them and its cable reaches
  * them. Head-end gear (an ACP, a switch, an NVR) prints as its boxed symbol
  * with no bubble; the riser and the closet's wall layout name it (SE-011
- * SEC-B06, SEC-B11). Plot used to print "See CR-1-03" and "See G02" in a
+ * SEC-B06, SEC-B11). Gear whose symbol carries no letters keeps a name-only
+ * bubble (readsItsLetters). Plot used to print "See CR-1-03" and "See G02" in a
  * bubble for these, which no Schneider set does (Isaiah, 2026-11-03).
  * A part or panel with a cable or a Typical of its own keeps its bubble, and
  * so does head-end gear whose tag he set by hand: a tag he put somewhere
@@ -210,8 +211,22 @@ export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = 
   if (isDoorPartHost(host) && readerDoorOf(host, device)) return false;
   if (!isWork(device)) return true;
   if (device.tagAt) return true;
-  if (bubbles && "stencil" in host && isHeadEnd(host as Parameters<typeof isHeadEnd>[0], device)) return false;
+  if (bubbles && "stencil" in host && isHeadEnd(host as Parameters<typeof isHeadEnd>[0], device)) return !readsItsLetters(host as Parameters<typeof isHeadEnd>[0], device);
   return true;
+}
+
+/** Figures drawn as a box with the gear's letters in it ("ACP", "SW", "AMP", "BP"). */
+const LETTER_BOXES: ReadonlySet<string> = new Set(["acp", "switch", "equipment", "alarmPanel"]);
+
+/**
+ * Head-end gear whose symbol names it. A LENS cabinet or a master clock draws
+ * a picture with no letters, so with no bubble nothing on the plan said which
+ * Device it was (CPC High Point's EXP-1-01 to 03, look pass 5): it keeps a
+ * name-only bubble.
+ */
+function readsItsLetters(host: Parameters<typeof isHeadEnd>[0], device: Device): boolean {
+  const block = host.stencil.blocks.find((item) => item.id === device.blockId);
+  return !block || LETTER_BOXES.has(block.figure);
 }
 
 /**
@@ -334,11 +349,19 @@ export const COMPACT_BUBBLE = 0.75;
  */
 export function bubbleDiameterIn(sizePt: number, fit: TagFit = "regular"): number {
   const whole = (sizePt / 72) * BUBBLE_MIN_DIAMETER_RATIO;
-  return Math.round(whole * (fit === "compact" ? COMPACT_BUBBLE : 1) * 1000) / 1000;
+  // The crowded ring never goes under the one the floor's type fills: its words would print under 4.5 pt on 11x17.
+  const small = Math.max(COMPACT_BUBBLE, Math.min(1, BUBBLE_WORD_FLOOR_PT / sizePt));
+  return Math.round(whole * (fit === "compact" ? small : 1) * 1000) / 1000;
 }
 
-/** The smallest a bubble's words go: 6.75 pt on the layout, 3.2 pt on 11x17, 550 Madison's size. */
-export const BUBBLE_WORD_FLOOR_PT = 6.75;
+/**
+ * The smallest a bubble's words go: 4.5 pt on 11x17 (1/8 in on Arch D), the
+ * Los Alamos CAD manual's floor for plotted text (CSM200 212.1D). Schneider's
+ * crowded plans go to 3.2 pt (550 Madison); Plot's sets do not (handoff
+ * beat-schneider.md, item 3). A word too long at the floor is pressed
+ * narrower, never set smaller.
+ */
+export const BUBBLE_WORD_FLOOR_PT = MIN_TAG_PT;
 
 /** How small a long tag's words may go under a Tags size of `sizePt`. */
 export function longTagFloorPt(sizePt: number): number {

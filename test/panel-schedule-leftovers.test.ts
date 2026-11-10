@@ -140,13 +140,13 @@ const view = (doc: PlotDocument, kind: string, next: TableView | null): PlotDocu
 
 describe("the Patching Schedule's print columns", { timeout: 60000 }, () => {
   it("prints every column in Schneider's order until he picks", () => {
-    expect(patchingPrintedColumns(sample()).map((column) => column.header)).toEqual(["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC"]);
+    expect(patchingPrintedColumns(sample()).map((column) => column.header)).toEqual(["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC", "Typical", "Sheet"]); // Typical and Sheet always close the row (look pass six)
     expect(patchingTableOf(sample())[0]).toEqual([...PATCHING_XLSX_HEADERS]);
   });
 
   it("prints the columns he picks, in his order, sorted, and Tag always", () => {
     const doc = view(sample(), "patching", { printColumns: ["ip", "switch", "switchPort"], order: ["ip", "switch"], sort: { col: "tag", dir: "desc" } });
-    expect(patchingPrintedColumns(doc).map((column) => column.header)).toEqual(["IP", "Switch", "Tag", "Switch port"]);
+    expect(patchingPrintedColumns(doc).map((column) => column.header)).toEqual(["IP", "Switch", "Tag", "Switch port", "Typical", "Sheet"]);
     // Inside each closet, last to first.
     const lines = patchingPagesOf(doc).flat();
     const runs: string[][] = [[]];
@@ -157,7 +157,7 @@ describe("the Patching Schedule's print columns", { timeout: 60000 }, () => {
     expect(runs.some((run) => run.length > 2)).toBe(true);
     for (const run of runs) expect(run).toEqual([...run].sort((a, b) => b.localeCompare(a, "en", { numeric: true, sensitivity: "base" })));
     // Plot's columns back.
-    expect(patchingPrintedColumns(view(doc, "patching", null))).toHaveLength(11);
+    expect(patchingPrintedColumns(view(doc, "patching", null))).toHaveLength(13); // his 11, then Typical and Sheet
   });
 
   it("writes Excel in the print order, every column kept, the unprinted ones after", () => {

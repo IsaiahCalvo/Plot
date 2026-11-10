@@ -23,12 +23,12 @@ import { wallScene, wordsAndGlyphs, zoneTagLines } from "./wall-scene.ts";
 import { printedMarkerNumber } from "./notes.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
-import { MARKER_TEXT_PT, markerText, markerTextBox } from "./print-markers.ts";
+import { markerOval, markerText } from "./print-markers.ts";
 import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-lines.ts";
 import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
-import { headEndStacks, STACK_LABEL_SHARE } from "./head-end-stack.ts";
+import { headEndStacks, stackLabelPt } from "./head-end-stack.ts";
 import { widthOf } from "./front-layout-kit.ts";
 import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, sheetWordPt, tagsOnPlan, type BubbleHost, type TagFit } from "./tag-bubble.ts";
@@ -363,13 +363,17 @@ export type TagDrop = { readonly at: { readonly dxIn: number; readonly dyIn: num
  * Where a tag dragged to `at` lands. A leader shows once a tag stands clear of
  * its symbol, so one let go just off it looked loose and kept a short leader
  * (Isaiah, 2026-11-03: "when I move it back close, the leader line just
- * stays"). Inside a pull of one bubble width (a name tag: two line heights) the
+ * stays"). Inside a pull of half a bubble width (a name tag: two line heights) the
  * tag sits back against its symbol at the usual gap and the leader goes, the
  * way a Visio shape snaps to another within its snap strength. Further out it
  * stays where it was let go, with its leader.
  */
-/** How close a dragged tag must come to settle against its symbol: bubble widths, and name tag line heights. */
-export const TAG_SNAP_BUBBLES = 1;
+/**
+ * How close a dragged tag must come to settle against its symbol: bubble widths, and name tag line heights.
+ * Half a bubble width: at a whole one, no hand-set bubble could stand closer than 0.36 in on 11x17, so a short
+ * pin always printed against its symbol whatever number was typed (Kent Place, YMCA, look pass 5).
+ */
+export const TAG_SNAP_BUBBLES = 0.5;
 export const TAG_SNAP_LINES = 2;
 
 export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string, at: { dxIn: number; dyIn: number }): TagDrop | null {
@@ -418,7 +422,7 @@ export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
 /**
- * A hand-set bubble spot, settled: inside a pull of one bubble width of its
+ * A hand-set bubble spot, settled: inside a pull of half a bubble width of its
  * symbol it sits against the symbol, on the side he left it. The drop does
  * this (tagDropFor), and the layout does it again, so a tag he set by its
  * symbol stays by it when the job's ring changes size and does not grow a
@@ -475,18 +479,16 @@ export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] 
 }
 
 /**
- * The words Plot prints over the plan on its own: SEE NOTE markers, a
+ * The words Plot prints over the plan on its own: keyed note ovals, a
  * route's size and closet, and match line labels (fidelity audit 3: a
  * bubble covered a conduit's size and a marker covered a bubble's codes).
  */
 function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[] {
   const out: PlanTextBox[] = [];
-  const em = MARKER_TEXT_PT / 72;
   for (const marker of sheet.markers) {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) continue;
-    const text = markerText(printedMarkerNumber(sheet.notes, marker));
-    const box = markerTextBox(marker.xIn, marker.yIn, text);
-    out.push({ text, own: true, x0: box.xIn, y0: box.yIn - em, x1: box.xIn + box.widthIn, y1: box.yIn + em * 0.25 });
+    const oval = markerOval(marker.xIn, marker.yIn);
+    out.push({ text: markerText(printedMarkerNumber(sheet.notes, marker)), own: true, x0: oval.cx - oval.rx, y0: oval.cy - oval.ry, x1: oval.cx + oval.rx, y1: oval.cy + oval.ry });
   }
   if (sheet.pathways?.length && !isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) {
     for (const drawing of pathwayScene(sheet, devices)) {
@@ -565,7 +567,7 @@ export function taggedDevices<T extends Device>(document: TagDocument, devices: 
 /** A stack's run of tags under its symbol (head-end-stack.ts): bubbles keep off it too. */
 function stackLabelBoxes(document: TagDocument, shown: readonly Placed[]): PlanTextBox[] {
   if (!("stencil" in document)) return [];
-  const sizePt = tagSizePt(document.tagSizePt) * STACK_LABEL_SHARE;
+  const sizePt = stackLabelPt(tagSizePt(document.tagSizePt));
   return headEndStacks(document as Parameters<typeof headEndStacks>[0], shown).map((stack) => {
     const p = stack.lead.placement;
     const half = widthOf(stack.label, sizePt, false) / 2;
@@ -717,7 +719,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
   for (const stack of stacks) {
     const p = stack.lead.placement;
-    const sizePt = tagSizePt(document.tagSizePt) * STACK_LABEL_SHARE;
+    const sizePt = stackLabelPt(tagSizePt(document.tagSizePt));
     const wide = widthOf(stack.label, sizePt, false);
     page.inLayer(stack.lead.layerId, () => page.haloTextIn({ xIn: view.x + p.xIn - wide / 2, yIn: view.y + p.yIn + p.heightIn / 2 + (sizePt / 72) * 0.95, text: stack.label, sizePt, color: tagInk(stack.lead), halo: TAG_HALO, font: TAG_FONT }));
   }

@@ -41,6 +41,7 @@ import { backboneFeet, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesClo
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
+import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -132,6 +133,12 @@ export type SetWarning =
   /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
   /** A closet whose wall is marked existing: its G Sheet prints only the equipment to fit, no layout (look pass 2, item 6). A reminder, never a stop. */
   | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string }
+  /** A set-wide title block line that reads another way on a few Sheets (issue-better.ts): "Davion Inc." on 18 Sheets and "Davion" on 12. */
+  | { readonly kind: "titleDiffers"; readonly field: string; readonly label: string; readonly most: string; readonly others: readonly string[]; readonly sheetId: string; readonly numbers: readonly string[] }
+  /** Cameras on a plan that print no view: no lens picked, or never aimed (issue-better.ts). */
+  | { readonly kind: "noView"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
+  /** Cables whose Cable Schedule row prints a blank To (issue-better.ts). */
+  | { readonly kind: "noFarEnd"; readonly tags: readonly string[]; readonly deviceId: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
@@ -285,6 +292,11 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.cableTypes) {
     const blank = cablesInSet(host as FrontHost).filter((type) => !type.description.trim() && !type.application.trim() && !type.partNumber.trim());
     if (blank.length > 0) out.push({ kind: "blankCable", codes: blank.map((type) => type.code) });
+  }
+  // The "better than SE-011" checks Issue can read off the job (issue-better.ts).
+  out.push(...titleLinesThatDiffer(sheets));
+  if ((host as Partial<SetScheduleHost>).stencil && (host as Partial<SetScheduleHost>).typicals) {
+    out.push(...camerasWithNoView({ ...host, devices: printed }, sheets), ...cablesWithNoEnd(host as unknown as SetScheduleHost));
   }
   return out;
 }
@@ -615,6 +627,19 @@ export function setWarningText(warning: SetWarning): string {
     case "isolated": {
       const one = warning.kept.length === 1;
       return `Layers are isolated on ${warning.number}, so only ${listed(warning.kept)} ${one ? "prints" : "print"} there. Unisolate them to print the whole plan.`;
+    }
+    case "titleDiffers": {
+      const n = warning.numbers.length;
+      const other = warning.others.length === 1 ? (warning.others[0] ? `"${warning.others[0]}"` : "blank") : "something else";
+      return `${warning.label} reads ${warning.most ? `"${warning.most}"` : "blank"} on most Sheets and ${other} on ${n === 1 ? warning.numbers[0] : listed(warning.numbers)}. Type it once more on any Sheet and the whole set takes it.`;
+    }
+    case "noView": {
+      const one = warning.tags.length === 1;
+      return `${listed(warning.tags)} on ${warning.number} ${one ? "shows" : "show"} no camera view. Pick ${one ? "its" : "each one's"} model or aim it, and the plan draws what it sees.`;
+    }
+    case "noFarEnd": {
+      const one = warning.tags.length === 1;
+      return `${one ? "1 cable prints" : `${warning.tags.length} cables print`} no far end on the Cable Schedule, To and Closet both blank: ${listed(warning.tags)}. Land ${one ? "it" : "them"} on a switch or panel, or give the Typical's cable a home.`;
     }
     case "offPlan": {
       const one = warning.tags.length === 1;
