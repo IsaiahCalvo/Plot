@@ -1,6 +1,6 @@
 import { isTextEntryTarget } from "../document/history.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
-import { panelAction } from "../shell/selection-panel.ts";
+import { burstAction, panelAction } from "../shell/selection-panel.ts";
 import { editDesk } from "./edit-command.ts";
 import { arrowToPlanAxis, paintedScale } from "./viewport-camera.ts";
 import type { PlotAction } from "../document/model.ts";
@@ -166,7 +166,8 @@ function onKeyDown(event: KeyboardEvent): void {
   const delta = { dxIn: along.dx, dyIn: along.dy };
   event.preventDefault();
   event.stopImmediatePropagation();
-  send({ type: "moveMarker", sheetId: desk.sheet.id, markerId: selection.markerId, ...delta }, "Nudged the Marker");
+  // One Undo step for a burst of presses, as a Device nudge is.
+  burstAction.peek()?.(`nudge:marker:${selection.markerId}`, { type: "moveMarker", sheetId: desk.sheet.id, markerId: selection.markerId, ...delta }, "Nudge", "Nudged the Marker");
 }
 
 export function bindManageDrags(): void {

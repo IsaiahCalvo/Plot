@@ -83,6 +83,13 @@ import { showOnBehindMore, showOnSectionHtml, syncShowOn } from "./show-on.ts";
 
 /** One slot for every edit the grid makes. `done` is the status word on success. */
 /** A string back means the edit was refused, and says why. */
+/**
+ * A key that writes on every press and is one Undo step for the burst, as a
+ * Device nudge is (main.ts `dragWrite`, "pause"): arrows on a door, a Marker,
+ * a Notes frame, a schedule or a View.
+ */
+export const burstAction: Slot<(key: string, action: PlotAction, label: string, done: string) => void> = createSlot("burstAction");
+
 export const panelAction: Slot<(action: PlotAction, done: string, inline?: boolean) => string | void> = createSlot("panelAction");
 
 function esc(value: string): string {
