@@ -373,6 +373,24 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("Show on plan, pressed with Enter, gives the plan the keys while the closet tag rides the pointer", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator(".left-panel:visible [data-cl-add]").click();
+    const show = page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last();
+    await show.waitFor();
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Placing/.test(document.body.textContent ?? ""));
+    // The keys stayed on the button: Enter pressed it again, and Esc left them on the rail.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !/Placing/.test(document.body.textContent ?? ""));
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+
   it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
