@@ -7,7 +7,7 @@ import { applyTableView, isScheduleAlone, isScheduleKept, isScheduleOff, type Ta
 import { layoutSchedule, PAGE_PAD_IN, schedulePageItems, shiftItems, type ScheduleItem, type ScheduleLayout } from "./layout.ts";
 import { PAGE_DRAWING_SCALE, sheetIn } from "../paper-tokens.ts";
 import { enclosureScheduleHeightIn11 } from "../gear-model/enclosure-schedule.ts";
-import { enclosureScheduleInSet, enclosureScheduleRows, WALL_FIELD_SECTION } from "../wall-fields/sheets.ts";
+import { enclosureScheduleInSet, enclosureScheduleRows, WALL_FIELD_SECTION, wallRideWant } from "../wall-fields/sheets.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { boardRideOf, type PanelSheetHost } from "../panel-sheets.ts";
 import { many } from "../tables/spec.ts";
@@ -257,7 +257,14 @@ export function setScheduleSheetItems(host: SetScheduleHost, sheet: Sheet): Sche
 type ShareHost = ScheduleSheetHost & { readonly sections: readonly SectionLike[] };
 type ShareKey = SetScheduleKind | typeof ENCLOSURE_LEAD;
 /** One Sheet that takes schedules: its first table, how far down it is full, and (when it holds his notes or a lock) the only schedules it keeps. */
-type ShareSheet = { kind: ShareKey; bottom: number; closed: readonly SetScheduleKind[] | null; patching?: boolean };
+type ShareSheet = {
+  kind: ShareKey;
+  bottom: number;
+  closed: readonly SetScheduleKind[] | null;
+  patching?: boolean;
+  /** Room kept at the Sheet's foot for the unsurveyed walls (`wallReserveIn`), counted in `bottom`: the tables sit this much higher than `bottom` says. */
+  foot?: number;
+};
 
 function shareRoom(): number {
   return pageBox().h - PAGE_PAD_IN;
@@ -305,7 +312,7 @@ export function patchingMarkedKeys(sections: readonly SectionLike[]): string[] {
 }
 
 /** One Section's schedules packed in its own order: who rides under whom, and every Sheet that takes schedules. */
-function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetScheduleKind[], leadAlone = false): { shared: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
+function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetScheduleKind[], leadAlone = false, wall?: number | null): { shared: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
   const out = new Map<ShareKey, SetScheduleKind[]>();
   const sheets: ShareSheet[] = [];
   const table = host as unknown as SetScheduleHost;
@@ -316,10 +323,12 @@ function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetS
   if (section.letter === WALL_FIELD_SECTION && (kinds.length > 0 || leadAlone) && enclosureScheduleInSet(host as unknown as EnclosureHost)) {
     const own = section.sheets.find((sheet) => sheet.generated?.recipe === "enclosureSchedule");
     const held = own !== undefined && (handWorkOf(own) !== null || own.generated?.state === "locked");
-    const bottom = enclosureBlockHeightIn(host as unknown as EnclosureHost);
+    // The lone Sheet of unsurveyed walls prints at this Sheet's foot when that saves a Sheet (`wallReserveIn`): the schedules leave it the room.
+    const foot = (wall === undefined ? wallReserveIn(host) : wall) ?? 0;
+    const bottom = enclosureBlockHeightIn(host as unknown as EnclosureHost) + foot;
     const isDetached = section.sheets.some((sheet) => sheet.detachedFrom?.recipe === "enclosureSchedule");
     if (!isScheduleAlone(host, ENCLOSURE_LEAD) && !isDetached && bottom <= room) {
-      open = { kind: ENCLOSURE_LEAD, bottom, closed: held ? setScheduleRiders(own!) : null, patching: marksPatching(own) };
+      open = { kind: ENCLOSURE_LEAD, bottom, closed: held ? setScheduleRiders(own!) : null, patching: marksPatching(own), foot };
       sheets.push(open);
     }
   }
@@ -375,7 +384,7 @@ function placeGuests(host: ShareHost, on: ReadonlySet<SetScheduleKind>): { guest
   const sheets = `${[...on].join(",")}#${rideSheetsKey(host)}`;
   const hit = guestCache.find((one) => one.sheets === sheets && one.reads.length === reads.length && one.reads.every((value, index) => value === reads[index]));
   if (hit) return hit.placed;
-  const placed = placeGuestsNow(host, on);
+  const placed = placeGuestsWith(host, on);
   guestCache.unshift({ reads, sheets, placed });
   if (guestCache.length > 4) guestCache.pop();
   return placed;
@@ -389,10 +398,11 @@ function jobReads(host: object): unknown[] {
   return Object.keys(all).filter((key) => !RIDE_BLIND.has(key)).sort().flatMap((key) => [key, all[key]]);
 }
 
-function placeGuestsNow(host: ShareHost, on: ReadonlySet<SetScheduleKind>): { guests: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
+/** `wall`: the room the unsurveyed walls take under the Enclosure Schedule; left out, `wallReserveIn` says. `homeless` counts the guests that found no room. */
+function placeGuestsWith(host: ShareHost, on: ReadonlySet<SetScheduleKind>, wall?: number | null): { guests: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[]; homeless: number } {
   const guests = new Map<ShareKey, SetScheduleKind[]>();
   const home = host.sections.find((section) => section.letter === WALL_FIELD_SECTION);
-  if (!home) return { guests, sheets: [] };
+  if (!home) return { guests, sheets: [], homeless: 0 };
   // Each group is one Section's whole Sheet of schedules, kept together and in order.
   const groups = host.sections.flatMap((section): SetScheduleKind[][] => {
     if (section.letter === WALL_FIELD_SECTION) return [];
@@ -405,20 +415,99 @@ function placeGuestsNow(host: ShareHost, on: ReadonlySet<SetScheduleKind>): { gu
     const group = [only.kind as SetScheduleKind, ...(packed.shared.get(only.kind) ?? [])];
     return group.length === kinds.length ? [group] : [];
   });
-  const packed = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true);
+  const packed = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true, wall);
   const sheets = packed.sheets;
   // Each Sheet as full as its own riders leave it.
-  if (groups.length === 0) return { guests, sheets };
+  if (groups.length === 0) return { guests, sheets, homeless: 0 };
   const room = shareRoom();
   const table = host as unknown as SetScheduleHost;
+  let homeless = 0;
   for (const group of groups) {
     const height = group.reduce((sum, kind) => sum + SHARE_GAP_IN + blockHeightIn(setScheduleLayout(table, kind)), 0);
     const sheet = sheets.find((item) => (item.closed === null || group.every((kind) => item.closed!.includes(kind))) && item.bottom + height <= room);
-    if (!sheet) continue;
+    if (!sheet) {
+      homeless += 1;
+      continue;
+    }
     guests.set(sheet.kind, [...(guests.get(sheet.kind) ?? []), ...group]);
     sheet.bottom += height;
   }
-  return { guests, sheets };
+  return { guests, sheets, homeless };
+}
+
+/** In a Sheet's `alsoSchedules`: the unsurveyed walls print here, under the Enclosure Schedule (wall-fields/sheets.ts, `wallRide`). */
+export const WALL_MARK = "walls";
+
+/** From the last table's foot on the Enclosure Schedule's Sheet to the riding wall's title. */
+const WALL_RIDE_GAP_IN = 0.6;
+
+const reserveCache: { reads: readonly unknown[]; sheets: string; reserve: number | null }[] = [];
+let askingReserve = false;
+
+/**
+ * The room the schedules leave at the foot of the Enclosure Schedule's Sheet for the set's one Sheet of
+ * unsurveyed walls, in Viewport inches; null when the walls keep their own Sheet. Such a page is words and a
+ * few short tables: alone it left a Sheet four fifths blank on seven jobs (look passes 5 and 8), where
+ * Schneider gathers a small package's short tables on one sheet (Galaxy fitout P1, "ACS Schedules").
+ * 0 when the walls fit under everything already there. Else the schedules make room when the set then prints
+ * on fewer Sheets, counting the schedules and the Patching Schedule that pushes off: moving a blank from one
+ * Sheet to another is no gain. A Sheet with his notes or a lock keeps what it had.
+ */
+/** True while `wallReserveIn` is working its answer out: what it asks on the way gets no for an answer, which is not to be kept. */
+export function wallReserveAsking(): boolean {
+  return askingReserve;
+}
+
+export function wallReserveIn(host: ShareHost): number | null {
+  // The Enclosure Schedule's rows ask which Sheet draws each closet, which asks this: one at a time.
+  if (askingReserve) return null;
+  const reads = jobReads(host);
+  const sheets = rideSheetsKey(host);
+  const hit = reserveCache.find((one) => one.sheets === sheets && one.reads.length === reads.length && one.reads.every((value, index) => value === reads[index]));
+  if (hit) return hit.reserve;
+  askingReserve = true;
+  try {
+    const reserve = wallReserveNow(host);
+    reserveCache.unshift({ reads, sheets, reserve });
+    if (reserveCache.length > 4) reserveCache.pop();
+    return reserve;
+  } finally {
+    askingReserve = false;
+  }
+}
+
+function wallReserveNow(host: ShareHost): number | null {
+  const want = wallRideWant(host as unknown as Parameters<typeof wallRideWant>[0]);
+  const home = host.sections.find((section) => section.letter === WALL_FIELD_SECTION);
+  if (!want || !home || !enclosureScheduleInSet(host as unknown as EnclosureHost)) return null;
+  const need = WALL_RIDE_GAP_IN + want.tall;
+  const own = home.sheets.find((sheet) => sheet.generated?.recipe === "enclosureSchedule");
+  // Held, it keeps the walls it had, under the tables it had.
+  if (own && (handWorkOf(own) !== null || own.generated?.state === "locked")) return (own.alsoSchedules ?? []).includes(WALL_MARK) ? 0 : null;
+  if (isScheduleAlone(host, ENCLOSURE_LEAD) || home.sheets.some((sheet) => sheet.detachedFrom?.recipe === "enclosureSchedule")) return null;
+  const room = shareRoom();
+  const on = setSchedulesInSet(host);
+  const wish = patchingWish(host as PatchingRideHost);
+  // Room under everything already on the Sheet: nothing moves.
+  const plain = placeGuestsWith(host, on, null);
+  const lead = plain.sheets.find((sheet) => sheet.kind === ENCLOSURE_LEAD);
+  if (!lead) return null;
+  const rides = wish ? patchingPick(wish, plain.sheets) : null;
+  if (lead.bottom + (rides === lead ? SHARE_GAP_IN + wish!.height : 0) + need <= room) return 0;
+  if (enclosureBlockHeightIn(host as unknown as EnclosureHost) + need > room) return null;
+  const count = (wall: number | null, placed = placeGuestsWith(host, on, wall)): number =>
+    placed.sheets.length + placed.homeless + (wish && !patchingPick(wish, placed.sheets) ? 1 : 0) + (wall === null ? 1 : 0);
+  return count(need) < count(null, plain) ? need : null;
+}
+
+/** How far down the Enclosure Schedule's Sheet the riding walls' title sits, under every table there, in Viewport inches; null when they keep their own Sheet. */
+export function wallRideYIn(host: ShareHost): number | null {
+  if (wallReserveIn(host) === null) return null;
+  const lead = placeGuests(host, setSchedulesInSet(host)).sheets.find((sheet) => sheet.kind === ENCLOSURE_LEAD);
+  if (!lead) return null;
+  const ride = patchingRide(host);
+  const tables = ride?.key === ENCLOSURE_LEAD ? ride.y + blockHeightIn(ride.layout) + (ride.note ? PATCHING_NOTE_IN : 0) : lead.bottom - (lead.foot ?? 0);
+  return tables + WALL_RIDE_GAP_IN;
 }
 
 /** The Patching Schedule's own-Sheet mark (schedule-placement.ts, `isScheduleAlone`). */
@@ -515,34 +604,35 @@ export function patchingMayRide(host: ShareHost): boolean {
   return !isScheduleAlone(host, PATCHING_SHARE) && patchingRideLayout(host as PatchingRideHost) !== null;
 }
 
-function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
+/** The Patching Schedule as it would ride, before a look at the Sheets' room: its table, its height, and whether it has a Sheet of its own now. */
+type PatchingWish = { readonly layout: ScheduleLayout; readonly note: string | null; readonly height: number; readonly own: boolean };
+
+function patchingWish(host: PatchingRideHost): PatchingWish | null {
   if (isScheduleAlone(host, PATCHING_SHARE) || !patchingInSet(host as Parameters<typeof patchingInSet>[0])) return null;
   const own = host.sections.flatMap((section) => section.sheets.filter(isPatchingSheet));
   if (own.some((sheet) => handWorkOf(sheet) !== null || sheet.generated?.state === "locked")) return null;
   if (host.sections.some((section) => section.sheets.some((sheet) => sheet.detachedFrom?.key.startsWith("schedule:patching:")))) return null;
   const laid = patchingRideLayout(host);
   if (!laid) return null;
-  const { layout, note } = laid;
-  const height = blockHeightIn(layout) + (note ? PATCHING_NOTE_IN : 0);
-  // Once it has its own Sheet it comes back only to a Sheet with room to spare: a job whose tables grow and
-  // shrink by a row with each edit would else gain and lose D01 on every one (a 16 door build flipped 50 times).
-  const sheets = placeGuests(host, setSchedulesInSet(host)).sheets;
-  const takes = (room: number) => sheets.find((item) => (item.closed === null || item.patching === true) && item.bottom + SHARE_GAP_IN + height <= room);
-  if (own.length > 0 && !takes(shareRoom() - PATCHING_BACK_ROOM_IN)) return null;
-  // Which Sheet it rides is by plain room, with or without its own Sheet: the job opens to the Sheets it was saved with.
-  const sheet = takes(shareRoom());
-  return sheet ? { key: sheet.kind, y: sheet.bottom + SHARE_GAP_IN, layout, note } : null;
+  return { layout: laid.layout, note: laid.note, height: blockHeightIn(laid.layout) + (laid.note ? PATCHING_NOTE_IN : 0), own: own.length > 0 };
 }
 
-/**
- * How far down the Enclosure Schedule's Sheet its tables reach, riders, guests and the Patching Schedule
- * counted, in Viewport inches; null when that Sheet takes nothing more (none, his notes or a lock, its own Sheet).
- */
-export function leadSheetBottomIn(host: ShareHost): number | null {
-  const lead = placeGuests(host, setSchedulesInSet(host)).sheets.find((sheet) => sheet.kind === ENCLOSURE_LEAD);
-  if (!lead || lead.closed !== null) return null;
-  const ride = patchingRide(host);
-  return ride?.key === ENCLOSURE_LEAD ? ride.y + blockHeightIn(ride.layout) + (ride.note ? PATCHING_NOTE_IN : 0) : lead.bottom;
+/** The Sheet the Patching Schedule rides, of these; null when none has the room. */
+function patchingPick(wish: PatchingWish, sheets: readonly ShareSheet[]): ShareSheet | null {
+  // Once it has its own Sheet it comes back only to a Sheet with room to spare: a job whose tables grow and
+  // shrink by a row with each edit would else gain and lose D01 on every one (a 16 door build flipped 50 times).
+  const takes = (room: number) => sheets.find((item) => (item.closed === null || item.patching === true) && item.bottom + SHARE_GAP_IN + wish.height <= room);
+  if (wish.own && !takes(shareRoom() - PATCHING_BACK_ROOM_IN)) return null;
+  // Which Sheet it rides is by plain room, with or without its own Sheet: the job opens to the Sheets it was saved with.
+  return takes(shareRoom()) ?? null;
+}
+
+function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
+  const wish = patchingWish(host);
+  if (!wish) return null;
+  const sheet = patchingPick(wish, placeGuests(host, setSchedulesInSet(host)).sheets);
+  // Above the room the Sheet keeps at its foot for the unsurveyed walls (`wallReserveIn`).
+  return sheet ? { key: sheet.kind, y: sheet.bottom - (sheet.foot ?? 0) + SHARE_GAP_IN, layout: wish.layout, note: wish.note } : null;
 }
 
 /** Clear paper a Sheet must keep, in Viewport inches, before a Patching Schedule with its own Sheet rides it again: about an eighth of the page. */
@@ -631,8 +721,8 @@ function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName:
 }
 
 /** The Sheet with these schedules riding under its own; the same Sheet when they already do. */
-export function withRiders(sheet: Sheet, kinds: readonly SetScheduleKind[], patching = false): Sheet {
-  const riders: string[] = patching ? [...kinds, PATCHING_MARK] : [...kinds];
+export function withRiders(sheet: Sheet, kinds: readonly SetScheduleKind[], patching = false, walls = false): Sheet {
+  const riders: string[] = [...kinds, ...(patching ? [PATCHING_MARK] : []), ...(walls ? [WALL_MARK] : [])];
   const now = sheet.alsoSchedules ?? [];
   if (now.length === riders.length && now.every((kind, index) => kind === riders[index])) return sheet;
   const { alsoSchedules: _was, ...rest } = sheet;
@@ -688,7 +778,7 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
     });
     // The Enclosure Schedule's Sheet carries the schedules under it, and says so in its title (wall-fields/sheets.ts).
     const lead = shared.get(ENCLOSURE_LEAD) ?? [];
-    const led = (sheets ?? section.sheets).map((sheet) => (sheet.generated?.recipe === "enclosureSchedule" ? withRiders(sheet, lead, patching === ENCLOSURE_LEAD) : sheet));
+    const led = (sheets ?? section.sheets).map((sheet) => (sheet.generated?.recipe === "enclosureSchedule" ? withRiders(sheet, lead, patching === ENCLOSURE_LEAD, wallReserveIn(host as unknown as ShareHost) !== null) : sheet));
     const next = led.every((sheet, index) => sheet === (sheets ?? section.sheets)[index]) ? sheets : led;
     if (!next) return section;
     changed = true;

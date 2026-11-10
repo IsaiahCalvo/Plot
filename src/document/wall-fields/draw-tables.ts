@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, pt, wrap, type Prim } from "../typical-gen/geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "../typical-gen/geometry.ts";
 import { keyAt } from "../typical-gen/av-view-parts.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
 
@@ -33,7 +33,10 @@ export function keyList(entries: readonly { key: number; text: string }[], x: nu
 
 /** Rows of two columns with rules, a bold header and a bold total. */
 export function table(title: string, head: [string, string], rows: readonly [string, string][], total: [string, string] | null, x: number, y: number, w: number): Block {
-  const w2 = pt(52);
+  // The second column is as wide as its widest words, up to two fifths of the table: "120 VAC (not published)"
+  // crossed the 52 pt cell's edge into the names (Manchester G02, look pass 8).
+  const widest = Math.max(textWidth(head[1], TEXT.body, { bold: true }), ...rows.map((row) => textWidth(row[1], TEXT.body)), total ? textWidth(total[1], TEXT.body, { bold: true }) : 0);
+  const w2 = Math.min(Math.max(pt(52), widest + pt(6)), w * 0.4);
   const w1 = w - w2;
   const out: Prim[] = [{ t: "text", x, y: y + pt(6), s: title, size: TEXT.body, bold: true, tag: "tableTitle" }];
   let cy = y + pt(10);
