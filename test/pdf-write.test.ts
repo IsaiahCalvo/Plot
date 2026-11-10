@@ -78,4 +78,15 @@ describe("the Issue PDF's file, written by pdf-lib", () => {
     expect(inspection.pageCount).toBe(1);
     expect(inspection.text[0]).toContain("C-1-01");
   });
+
+  it("names the file for a viewer's tab and Properties, with no date so the bytes repeat", async () => {
+    const document = applyAction({ document: noAutoSchedules(createProject({ name: "Pdf Lib" })), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const bytes = await renderIssuePdf(document, { kind: "all" });
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(pdf.getTitle()).toBe("Pdf Lib");
+    expect(pdf.getAuthor()).toBe("Eastern DataComm");
+    expect(pdf.getCreationDate()).toBeUndefined();
+    expect(await renderIssuePdf(document, { kind: "all" })).toEqual(bytes);
+    expect((await PDFDocument.load(await writeArchDPdf(PAGES), { updateMetadata: false })).getTitle()).toBeUndefined();
+  });
 });
