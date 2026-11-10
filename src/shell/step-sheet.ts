@@ -50,7 +50,14 @@ export function sheetToShowStep(before: PlotDocument, after: PlotDocument, openI
   const now = allSheets(after);
   for (const sheet of now) {
     const old = was.get(sheet.id);
-    if (!old || old === sheet) continue;
+    // A Sheet the step brings back (Undo after Delete Sheet, Redo after Add Sheet) is the whole of what it
+    // draws: third-path walk, 2026-11-10, a deleted floor came back behind the riser Plot had opened instead.
+    // A page Plot draws comes and goes with the job, so it opens nothing.
+    if (!old) {
+      if (!sheet.generated) add(drawn, sheet.id);
+      continue;
+    }
+    if (old === sheet) continue;
     if (OWN.some((key) => !same(ownPart(old, key), ownPart(sheet, key)))) add(drawn, sheet.id);
   }
 

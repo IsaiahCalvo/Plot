@@ -24,6 +24,8 @@ Researched 2026-09-30. Current models only; older ones (CD42, CD52, CB52, CM41) 
 | CP63-E | PTZ, 4K, 32× zoom (current) | Ø 10.08 in, H 15.98 in with pendant cap, 13.23 in without | Pendant cap included; ACC-MNT-XLARM-1 large arm, ACC-MNT-CORNER-1, ACC-MNT-POLE-1 | 802.3bt Type 3, 48 W with IR, 51 W extended temp | No | IK10, IP66 |
 | CB63-TE | Telephoto bullet, 4K, 15–50 mm; Verkada's LPR camera (with CB53-TE) | L 11.85 in, Ø 3.94 in | Wall or pole (plate on ACC-MNT-POLE-1), junction box adapter included | 802.3at, 23 W | None | IK10, IP66/67 |
 
+Older parts on old orders (read 2026-11-10): **ACC-MNT-8**, "Pendant Cap Mounting Adapter Kit", the pendant cap before ACC-MNT-PEND-1: Ø 155 × 35 mm, 300 g, aluminum, 3/4 in female and 1.5 in male NPT; Verkada's sheet lists the dome and fisheye series (Kent Place's order also hangs its five CH52-E on it). Library Typicals N24 and R15. **LIC-CH52-xY** was the CH52-E's own license; Verkada's CH52-E datasheet now lists LIC-CAM-MLT4-xY-CAP, which is what Plot prints.
+
 Mount kits named on the datasheets: ACC-MNT-ARM-1 (arm), ACC-MNT-CORNER-1 (corner), ACC-MNT-PEND-1 (pendant cap), ACC-MNT-POLE-1 (pole), ACC-MNT-XLARM-1 (large arm). PoE++ injector ACC-POE-90W-NA. The help center has a "Camera Mount Matrix" page that maps each camera to its mounts.
 
 Back box: **not published** as a requirement. The mount plate screws to the surface.
@@ -31,6 +33,8 @@ Back box: **not published** as a requirement. The mount plate screws to the surf
 Mounting height: **not published** by Verkada for most cameras. The CP52-E install guide (p.3) says 8 to 10 ft on a wall arm; the LPR help page says 8 to 10 ft for CB53 and CB63 bullets. Pole, PTZ and LPR typicals and their sources: `docs/ui/build-v3/typical-gen/pole-ptz-lpr.md`.
 
 Sources: [Camera power requirements](https://help.verkada.com/verkada-cameras/installation/camera-power-requirements.md), [CD43](https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf), [CD53](https://docs.verkada.com/docs/video-security-cd53-datasheet.pdf), [CD63-E](https://docs.verkada.com/docs/video-security-cd63-e-datasheet.pdf), [CM42-S](https://docs.verkada.com/docs/video-security-cm42-s-datasheet.pdf), [CB53-E](https://docs.verkada.com/docs/video-security-cb53-e-datasheet.pdf), [CF83-E](https://docs.verkada.com/docs/video-security-cf83-e-datasheet.pdf), [CY53-E](https://docs.verkada.com/docs/video-security-cy53-e-datasheet.pdf), [CH53-E](https://docs.verkada.com/docs/video-security-ch53-e-datasheet.pdf), [Fisheye overview](https://docs.verkada.com/docs/video-security-fisheye-series-overview.pdf), [Multisensor overview](https://docs.verkada.com/docs/video-security-multisensor-series-overview.pdf), [PTZ overview](https://docs.verkada.com/docs/video-security-ptz-series-overview.pdf), [Mount matrix](https://help.verkada.com/verkada-cameras/installation/camera-deployment/camera-mount-matrix.md).
+
+CR63-E lens (video-security-cr63-e-datasheet.pdf p. 2, read 2026-11-10): 1/1.2 in sensor, 4K (3840 x 2160), varifocal 5.9 to 13.3 mm, F1.5 to F2.9, 2.25x optical zoom. Field of view, horizontal 109° to 49° (102° to 47° after LDC), vertical 58° to 28°, diagonal 113° to 55°. IR range 66 ft / 20 m.
 
 ## Wall, corner and junction box mounts (Typicals N16, R7, R8, R9)
 

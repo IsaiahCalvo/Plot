@@ -17,6 +17,7 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I7: "Wireless Alarm Hub on PoE (Verkada WH52)",
   I8: "Wireless Panic Button, Battery (Verkada BR33)",
   I9: "Double Door Position Contacts in Series on One Alarm Zone (two GRI 4460A)",
+  I10: "Wired Duress Button on an Alarm Zone, Under Desk (LENS LD2)",
 };
 
 /**
@@ -30,7 +31,7 @@ const OWN_DEVICE: Readonly<Record<string, readonly string[]>> = { I1: ["BE32-HW"
 const PER_DEVICE: Readonly<Record<string, Readonly<Record<string, number>>>> = { I9: { "4460A": 2 } };
 
 export const BUILTIN_INTRUSION: readonly Typical[] = VERKADA_ALARM_TYPICALS.map((spec) => {
-  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", ["Verkada", "GRI"]);
+  const typical = systemTypical(spec, "alarm", SUBTITLES[spec.code] ?? "", ["Verkada", "GRI", "Eastern DataComm"]);
   const skip = OWN_DEVICE[spec.code] ?? [];
   const qty = PER_DEVICE[spec.code] ?? {};
   const parts = typical.parts.filter((part) => !skip.includes(part.partNumber)).map((part) => (qty[part.partNumber] ? { ...part, qty: qty[part.partNumber] } : part));

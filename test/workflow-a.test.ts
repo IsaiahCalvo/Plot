@@ -30,6 +30,18 @@ describe("Notes list rows", () => {
     const armed = renderNotesListHtml({ sheet, pendingMarkerNoteId: second.id, pendingMarkerPuff: false, selectedNoteId: second.id });
     expect(armed).toContain("Marking note 2 · Esc stops");
   });
+
+  it("names the note typed last when the picked note is the blank one under it", () => {
+    let document = applyAction({ document: createProject({ name: "Maple" }), action: { type: "createSheet", section: "B" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document, action: { type: "addNoteItem", sheetId: "B1", text: "Door contacts in head" } });
+    document = applyAction({ document, action: { type: "addNoteItem", sheetId: "B1", text: "" } });
+    const sheet = document.sections.find((section) => section.letter === "B")!.sheets[0]!;
+    const blank = sheet.notes!.notes.at(-1)!;
+    expect(blank.text).toBe("");
+    const html = renderNotesListHtml({ sheet, pendingMarkerNoteId: null, pendingMarkerPuff: false, selectedNoteId: blank.id });
+    expect(html).toContain(`Place marker for note ${sheet.notes!.notes.at(-2)!.number}`);
+  });
 });
 
 describe("clash dialog", () => {

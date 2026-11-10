@@ -152,6 +152,8 @@ export type PenGeom = {
 export type CurveGeom = {
   readonly kind: "curve";
   readonly cubics: readonly Cubic[];
+  /** Drawn with the Spline tool: it shows AutoCAD's fit point grips (vertex-edit.ts). A Freehand stroke has none. */
+  readonly spline?: true;
 };
 
 export type CloudGeom = {
@@ -1610,7 +1612,7 @@ function parseGeom(value: unknown): ShapeGeom {
     return { kind: "pen", points: value.points.map((point, index) => requirePoint(point, `Pen point ${index + 1}`)) };
   }
   if (value.kind === "curve") {
-    return { kind: "curve", cubics: parseCubics(value.cubics) };
+    return { kind: "curve", cubics: parseCubics(value.cubics), ...(value.spline === true ? { spline: true as const } : {}) };
   }
   if (value.kind === "cloud") {
     const a = requirePoint(value.a, "Cloud corner");

@@ -14,7 +14,7 @@ type Edit = { action: PlotAction; done: string };
 function rfiFields(index: number, rfi: { gc: string; se: string; description: string }, isNew: boolean): string {
   const data = `data-rfi-index="${index}"${isNew ? " data-rfi-new" : ""}`;
   const gc = ppKit.input({ edit: "front-rfi-gc", value: rfi.gc, label: isNew ? "New RFI: the GC's number" : `RFI ${index + 1}: the GC's number`, placeholder: "GC no.", data });
-  const se = ppKit.input({ edit: "front-rfi-se", value: rfi.se, label: isNew ? "New RFI: your number" : `RFI ${index + 1}: your number`, placeholder: "SE no.", data });
+  const se = ppKit.input({ edit: "front-rfi-se", value: rfi.se, label: isNew ? "New RFI: your number" : `RFI ${index + 1}: your number`, placeholder: "EDC no.", data });
   // The words grow a line at a time as you type (UI audit 6): a one-line field showed only a long RFI's tail.
   const words = ppKit.area({ edit: "front-rfi-description", value: rfi.description, label: isNew ? "New RFI: what it asks. Enter adds it" : `RFI ${index + 1}: what it asks`, placeholder: isNew ? "What it asks" : "", data });
   const off = ppKit.canEdit() ? "" : "disabled";

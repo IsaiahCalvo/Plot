@@ -82,6 +82,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // CP63-E datasheet p.2 (32x zoom, 6.5-212 mm); CB63-TE datasheet p.2 (15-50 mm telephoto, LPR).
   "Verkada CP63-E": zoom(64, 2, 3840),
   "Verkada CB63-TE": zoom(48, 13, 3840),
+  // CR63-E datasheet p.2 (read 2026-11-10): 5.9-13.3 mm, horizontal 109° to 49° before LDC, 3840 x 2160.
+  "Verkada CR63-E": zoom(109, 49, 3840),
   // i-PRO: i-pro.com product pages, 16:9 mode; matches i-PRO's Visio stencil.
   "i-PRO WV-S22500-V3L": zoom(105, 33, 3072),
   "i-PRO WV-S25500-V3LN": zoom(103, 33, 3072),

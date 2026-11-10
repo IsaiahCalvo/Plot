@@ -151,13 +151,12 @@ import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCa
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
-import { liveExtraViewport } from "./sheet/live-viewport.ts";
 import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { keepPanelFocus, burstAction, panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
@@ -168,6 +167,7 @@ import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
+import { liveLayersOf } from "./sheet/live-viewport.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
@@ -587,16 +587,20 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { documen
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
-  if (!doc || !sheet || !was || state.focus !== "viewport" || liveExtraViewport(sheet) || !updateDeskLive(sheet, doc)) return false;
+  if (!doc || !sheet || !was || state.focus !== "viewport" || !updateDeskLive(sheet, doc)) return false;
   const zoom = layerZoomFor(sheet.id);
-  renderDeviceLayerHtml({ document: doc, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+  // Inside an added view the live layers draw the Sheet as that view sees it, as the whole paint
+  // does (desk.ts `renderPaperHtml`). The still pictures in the other views follow at the whole
+  // paint, as a drag's do: AutoCAD too shows a drag only in the viewport it runs in.
+  const live = liveLayersOf(sheet, doc);
+  renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
   if (!patchDeviceLayer(document)) return false;
   markSlotDirty("devices");
-  repaintShapeLayers(sheet, doc.selection);
-  repaintViewCones({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintRanges({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
-  repaintPickFrame(sheet, doc);
+  repaintShapeLayers(live.sheet, doc.selection);
+  repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
+  repaintPickFrame(live.sheet, live.document);
   return true;
 }
 
@@ -708,6 +712,10 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
   if (!sheetId || !sheet) {
     return after;
   }
+  // The step's job comes back with its pages as they were, and a pick changes none of them. Worked
+  // in full, the pick asked afresh where the Board Schedule prints: about 95 ms of each Ctrl+Z on a
+  // job of 143 Devices (2026-11-10).
+  const pick = applyActionHoldingPages;
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   // A door or window the step brought back to a Wall that stood comes back
@@ -718,7 +726,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
   const back = doors(sheet).filter((door) => !had.has(door.openingId) && was?.shapes.some((shape) => shape.id === door.wallId));
   if (back.length === 1) {
     try {
-      const picked = applyAction({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
+      const picked = pick({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
       setFocusedOpening(back[0]!);
       return picked;
     } catch {
@@ -756,17 +764,17 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
       const earlier = pickBefore && selectionSheetId(pickBefore) === sheetId ? selectionItems(pickBefore).filter(stands) : [];
       if (earlier.length > 0) {
         try {
-          return applyAction({ document: after, action: { type: "selectItems", sheetId, items: earlier } });
+          return pick({ document: after, action: { type: "selectItems", sheetId, items: earlier } });
         } catch {
           // Fall through to no pick.
         }
       }
-      return applyAction({ document: after, action: { type: "clearSelection" } });
+      return pick({ document: after, action: { type: "clearSelection" } });
     }
     return after;
   }
   try {
-    return applyAction({ document: after, action: { type: "selectItems", sheetId, items } });
+    return pick({ document: after, action: { type: "selectItems", sheetId, items } });
   } catch {
     return after;
   }
@@ -3781,7 +3789,7 @@ function openDuplicatePrompt(): void {
   const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
-    buildingFloor: floorLabel(nextDuplicateFloor(sheet)),
+    buildingFloor: floorLabel(nextDuplicateFloor(sheet, (state.document.sections.find((section) => section.sheets.some((item) => item.id === sheet.id))?.sheets ?? []).filter((item) => (item.building ?? "") === (sheet.building ?? "")).map((item) => item.buildingFloor))),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
     sourceTitle: sheet.titleBlock.drawingTitle,
@@ -5251,7 +5259,12 @@ function togglePlaceMarker(): void {
   }
   const sheet = findSheet(state.document, state.selectedSheetId);
   const last = sheet?.notes?.notes.find((item) => item.id === lastNoteId);
-  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? last ?? sheet.notes?.notes[0] : undefined;
+  const picked = sheet ? selectedNoteOf(sheet, state.document.selection) ?? last ?? sheet.notes?.notes[0] : undefined;
+  // Enter after a note leaves the caret in a new blank one. A blank note prints nothing and takes no number,
+  // so the Marker is for the note typed last, not the blank under it.
+  const all = sheet?.notes?.notes ?? [];
+  const written = picked && !picked.text.trim() ? all.slice(0, all.indexOf(picked)).reverse().find((item) => item.text.trim()) : undefined;
+  const note = written ?? picked;
   if (!note) {
     setStatus("Add Notes before you drop a Marker", "error");
     render();
@@ -5931,6 +5944,17 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
     return;
   }
   try {
+    if (text === "") {
+      // Every word erased: the box goes, in one Undo step.
+      const word = findSheet(state.document, state.selectedSheetId)?.shapes.find((shape) => shape.id === shapeId)?.geom.kind === "callout" ? "Callout" : "Text box";
+      state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: shapeId }] } });
+      state.document = applyTracked({ document: state.document, action: { type: "deleteSelection" } });
+      render();
+      await persistOpen("Saved");
+      setStatus(`Deleted the empty ${word}`);
+      render();
+      return;
+    }
     state.document = applyTracked({
       document: state.document,
       action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },
@@ -7855,13 +7879,19 @@ function provideSlots(): void {
           state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
         }
         syncSelectedDevice();
+        // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
+        // a click on the plan picks only the frame, so once he clicked away the copy could not be
+        // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
+        const madeCopy = action.type === "addMarker" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
+        const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
+        if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save
         // lays the schedule pages out (settleLatePages), 100 ms under the hand right after a paste.
         saveSoon("Saved");
         setStatus(word, "ok", null, step ?? null);
         if (then?.tool) takeDeskTool(then.tool);
         // A paste, a copy, a turn: the plan shows it in this frame, the card and the toast in the next.
-        if (then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
+        if (entered || then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
         return true;
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Plot can't do that", "error");
@@ -7911,6 +7941,22 @@ function provideSlots(): void {
       setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
     }
     render();
+  });
+  // An arrow on wall layout boxes: the page has drawn the move, so the write alone, and one Undo step a burst.
+  burstQuiet.provide((key, actions, label, done) => {
+    if (!state.document || state.busy || actions.length === 0) return false;
+    const before = state.document;
+    try {
+      for (const action of actions) dragWrite(key, action, label, "pause");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+      render();
+      return false;
+    }
+    if (state.document === before) return false;
+    setStatus(done);
+    saveSoon("Saved");
+    return true;
   });
   panelAction.provide((action, done, inline) => {
     if (!state.document) {

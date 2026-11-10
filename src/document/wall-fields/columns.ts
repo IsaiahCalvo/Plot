@@ -6,7 +6,7 @@ import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
 import { enclosureGear } from "./enclosure-gear.ts";
 import { enclosurePrims } from "./draw-enclosure.ts";
-import { amps, currentRows, injectorPowerRows, injectorsOnUps, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
+import { amps, closetUps, currentRows, injectorPowerRows, injectorsOnUps, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
 
 /**
  * Each closet as the columns a G sheet prints (decision 8, one per room):
@@ -261,7 +261,7 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Drawn | null {
   const rows: [string, string][] = [...powered.map((g): [string, string] => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ...injectors.map((i) => i.row)];
   return both(drawn.prims, [
     keyBlock([gear.rack.frame, ...gear.rack.items], keys),
-    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total on the UPS", amps(total)], 0, y, w) : null),
+    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, [closetUps(gear) ? "Total on the UPS" : "Total", amps(total)], 0, y, w) : null),
     termBlock(gear.rack.items),
   ]);
 }

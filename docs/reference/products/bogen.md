@@ -73,3 +73,19 @@ Plot's part: `AMP` in `src/document/typical-gen/presets/av-head-parts.ts` (MUSIC
 - Wall baffle layout (install guide): aim all baffles the same way. In halls, one about every 20 ft. A classroom usually needs one, at the front of the room or near the entrance.
 
 Sources: [NQ-S1810CT-T1 data sheet](https://fullcompass.com/common/files/90137-NQS1810CTT1DataSheet.pdf), [NQ-S1810WT-G3 install guide](https://www.bogen.com/sites/default/files/2023-06/740-00169A%20NQ-S1810WT-G3%20%20Installation%20and%20Use%20Guide%20%281%29.pdf), [NQ-S1810WT-G3 product page](https://www.bogen.com/product/education-e7000-commercial-c4000-standalone-ip-paging-devices/voip-wall-baffle-speaker-nq), [NQ-E7020 spec sheet](https://www.bogen.com/sites/default/files/2026-01/750-00027_NQ-E7020%20Spec%20Sheet_C4K.pdf), [NQ-E7020 application manual](https://www.bogen.com/sites/default/files/wp-content/uploads/bogen-ip/NQ_E7020-Digital-Call-Switch-Application.pdf), [S86/S810 ceiling speaker specs](https://www.fullcompass.com/common/files/19452-S810Specifications.pdf), [NQ-GA10P (reseller page)](https://www.thetelecomspot.com/products/bogen-nq-ga10p-nyquist-10w-poe-plenum-rated-intercom-module), [NQ-GAXMR1 (reseller page)](https://www.thetelecomspot.com/products/bogen-nq-gaxmr1-nyquist-ip-paging-system-distributed-audio-transformer-module-40w).
+
+## S5T foreground speaker (NEAR)
+
+From the S5/S5T owner's guide, Technical Specifications (read 2026-11-10). Library Typical V27.
+
+| Fact | Value |
+|---|---|
+| Models | S5TW white, S5TB black; S5 is the 8 ohm only version |
+| Size | 9-3/4 H × 6-7/8 W × 6-1/8 D in; 8-1/8 in deep on its bracket |
+| Weight | 9 lb |
+| Drivers | 5-1/4 in metal-composite cone, 1 in titanium horn-loaded tweeter |
+| 70 V taps | 32, 16, 8, 4, 2, 1 W |
+| Terminals | Pressure clamp (the guide prints no terminal names; Plot draws + and −) |
+| Mount | Its aluminum bracket, in the box; safety cable CK10 is an option |
+| Mounting height, weather rating | **not published** |
+

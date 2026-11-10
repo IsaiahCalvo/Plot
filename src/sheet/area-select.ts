@@ -68,6 +68,16 @@ export function startAreaSelect(event: PointerEvent, then: { area: (rect: AreaRe
   return end;
 }
 
+/**
+ * Is a tool other than Select armed on the desk under this press? Then the press is the tool's (a Rectangle's
+ * corner, a Line's end), not a pick of what Plot drew under it: with Rectangle armed, a click on a wall box
+ * picked the box and set no corner, so no Shape could start over a box (hand walk 2026-11-10).
+ */
+export function toolPress(event: Event): boolean {
+  const desk = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-desk]") : null;
+  return desk !== null && (desk.dataset.tool ?? "select") !== "select";
+}
+
 /** A press on a drawn page's paper, away from his own Shapes and the page's other controls, in Sheet or Viewport mode with the pick tool. */
 export function paperPressOn(event: PointerEvent, page: string): { svg: SVGSVGElement; sheetId: string } | null {
   const target = event.target instanceof Element ? event.target : null;

@@ -93,6 +93,7 @@ All are PoE: 11.5 W on 802.3af, 25.5 W on 802.3at for the extended temperature r
 | Model | What it is | W × H × D | Mounting | I/O | Rating |
 |---|---|---|---|---|---|
 | TD33 | Mullion video intercom + reader | 1.7 × 9.0 × 1.1 in | Mullion; surface box ACC-INT-SMB-4, angle ACC-INT-ANGLE-4 | 2 dry in, 1 dry relay, 1 RS-485 | IK07, IP65 |
+| TD52 | Video intercom, **no reader of its own** (older model; powers one Verkada reader on its RS-485 port) | 9.4 × 5 × 1.7 in | Flush mount plate in the box; surface box ACC-INT-SURF, angle box, trim plate, rain hood extra | 2 dry in, 1 dry relay (30 VDC 1 A), 1 RS-485 (12 V, 250 mA) | IK08, IP66 |
 | TD53 | Video intercom + reader | 4.7 × 9.0 × 1.3 in | Flush on a **double-gang box**; surface box in the box; conduit, angle, trim plate, rain hood extra | 3 dry in, 2 dry relays (30 VDC 1 A), 1 RS-485 | IK08, IP66 |
 | TD63 | Video intercom + reader + keypad | 4.7 × 10.4 × 1.3 in | Flush on a double-gang box; same accessory family | Same as TD53 | IK08, IP66 |
 | TS12 (-N, -N-RB, -N-R2B) | Square audio intercom (RB = red emergency button) | 5.0 × 5.0 × 2.2 in (2.4 in for RB models) | Surface box, emergency adapter plate, conduit mount | 2 dry in, 1 dry relay (30 VDC 1 A), RS-485, 12 V 250 mA out, audio line out or amp out (16 W into 4 Ω) | IK10, IP69 |
@@ -104,5 +105,7 @@ TD53 / TD63 terminal block, exactly as printed on the datasheet: Relay 1 `NC` `C
 TS12 terminals named in the wiring guide: `IN1`, `IN2` with a shared ground, output `NO`/`COM`/`NC`, `Audio+`/`Audio-`. The printed block labels are only in pictures; confirm from the unit.
 
 Mounting height for intercoms: **not published** by Verkada (asked the help center directly).
+
+TD52 I/O block as printed in its install guide (V2.0, 20231010, p.11), pins 1 to 10: Output `NO` `COM` `NC`, RS-485 `GND` `B` `A` `12V`, Input `GND` `IN 1` `IN 2`. Reader leads (p.15): Red 12V, Black ground, White A, Green B; the 12 V output is for the reader only. As a one-door controller the DPI goes on IN 1 and the REX on IN 2 (p.15); the relay switches an access power controller, fail secure on NO (p.16). 11.5 W on 802.3af, 25.5 W on 802.3at; PoE+ is needed for the RS-485 port (pp.3, 4). Mounting height: **not published**. Sizes of ACC-INT-SURF and the angle box: **not published** in the documents read. Library Typical A14. Source: [TD52 install guide](https://docs.verkada.com/docs/verkada-td52-video-intercom-install-guide.pdf), read 2026-11-10.
 
 Sources: [Intercom overview](https://docs.verkada.com/docs/video-intercom-overview.pdf), [TD53 datasheet](https://docs.verkada.com/docs/td53-video-intercom-datasheet.pdf), [TD63 datasheet](https://docs.verkada.com/docs/td63-video-intercom-datasheet.pdf), [TS12 datasheet](https://docs.verkada.com/docs/ts12-square-audio-intercom-datasheet.pdf), [Wire a video intercom](https://help.verkada.com/intercom/configuration/wire-a-video-intercom.md).

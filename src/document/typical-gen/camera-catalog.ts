@@ -134,6 +134,9 @@ export const MOUNTS: Record<string, Product> = {
   // Verkada.
   "ACC-MNT-REC-2": mnt("Verkada", "ACC-MNT-REC-2", "Recessed Ceiling Mount", "vkRec", "recessed", 8.3, 3.69),
   "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 1.43),
+  // ACC-MNT-8, "Pendant Cap Mounting Adapter Kit": the pendant cap Verkada sold before ACC-MNT-PEND-1, Ø 155 x 35 mm, 3/4 in female
+  // and 1.5 in male NPT (Verkada's ACC-MNT-8 sheet, securityinformed.com copy, read 2026-11-10). Kent Place's order buys 26.
+  "ACC-MNT-8": mnt("Verkada", "ACC-MNT-8", "Pendant Cap Mount", "vkMnt8", "pendant", 6.1, 1.4),
   "ACC-MNT-UPEND-1": mnt("Verkada", "ACC-MNT-UPEND-1", "Umbrella Pendant Cap Mount", "vkUPend", "pendant", 6.77, 2.65),
   "ACC-MNT-ARM-1": mnt("Verkada", "ACC-MNT-ARM-1", "Arm Mount", "vkArm", "arm", 9.3, 5.0),
   "ACC-MNT-CORNER-1": mnt("Verkada", "ACC-MNT-CORNER-1", "Corner Mount", "vkCorner", "bracket", 7.9, 7.5),

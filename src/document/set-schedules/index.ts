@@ -1,3 +1,4 @@
+import { withOldTags } from "./old-tags.ts";
 import type { Device } from "../device.ts";
 import { accessDoors, accessSchedule } from "./access.ts";
 import { avDevices, avSchedule } from "./av.ts";
@@ -187,7 +188,8 @@ export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): Set
 
 function workOut(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
-  return kind === "cable" || kind === "bom" || kind === "demo" || kind === "storage" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
+  if (kind === "cable" || kind === "bom" || kind === "storage") return tableOf(host, kind);
+  return withOldTags(host, kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind)));
 }
 
 function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {

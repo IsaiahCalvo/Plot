@@ -366,7 +366,7 @@ export function drawSplineOn(sheet: Sheet, input: { points: readonly Point[]; me
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "curve", cubics: splineCubics(points, input) },
+    geom: { kind: "curve", cubics: splineCubics(points, input), spline: true },
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

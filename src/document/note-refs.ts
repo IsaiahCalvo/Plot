@@ -4,7 +4,7 @@ import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
 import { sameBuilding } from "./closets.ts";
-import { wallRide } from "./wall-fields/sheets.ts";
+import { wallPageKeyOf, wallRide } from "./wall-fields/sheets.ts";
 import { pageOfFloor } from "./riser/riser-draw-links.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
 import type { RiserPage } from "./riser/riser-pages.ts";
@@ -132,8 +132,13 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
     if (closet) {
       const own = bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
       if (own) return own;
+      const drawn = "stencil" in host && host.devices !== undefined;
+      // A closet that shares another closet's Sheet is found on that Sheet (wall-fields/sheets.ts, `wallPageGroups`).
+      const shared = drawn ? wallPageKeyOf(host as unknown as Parameters<typeof wallPageKeyOf>[0], closet.id) : null;
+      const beside = shared ? bySetOrder(host, (sheet) => sheet.generated?.key === shared) : undefined;
+      if (beside) return beside;
       // An unsurveyed wall that prints on the Enclosure Schedule's Sheet (wall-fields/sheets.ts, `wallRide`).
-      const rides = "stencil" in host && host.devices !== undefined && wallRide(host as unknown as Parameters<typeof wallRide>[0])?.entries.some((entry) => entry.id.startsWith(`${closet.id}:`));
+      const rides = drawn && wallRide(host as unknown as Parameters<typeof wallRide>[0])?.entries.some((entry) => entry.id.startsWith(`${closet.id}:`));
       return rides ? bySetOrder(host, (sheet) => sheet.generated?.recipe === "enclosureSchedule") : undefined;
     }
   }

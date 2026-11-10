@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { jobs, SCHOOL } from "./lib/site-walk-kit.mjs";
+import { armTool, selectTool } from "./lib/control-sweep-draw.mjs";
 
 const [base, outDir] = process.argv.slice(2);
 if (!base || !outDir) throw new Error("Usage: node scripts/visio-wall-walk.mjs <base url> <shots dir>");
@@ -108,6 +109,21 @@ try {
   await wait(700);
   check(JSON.stringify(await offset()) === JSON.stringify(off2), "Ctrl+Z puts it back");
 
+  // 5b. A burst of arrows is one Undo, as a Device nudge is; an Undo before the burst's pause too, and the box is drawn back.
+  for (let i = 0; i < 3; i += 1) { await page.keyboard.press("ArrowDown"); await wait(100); }
+  const drawn = await hitBox(KEY);
+  check(drawn.y > b.y + 2, "each press draws the box where it lands");
+  await wait(900);
+  const off4 = await offset();
+  check(off4.dyIn === off2.dyIn + 6 && off4.dxIn === off2.dxIn, `three arrows nudge it 6 in (${JSON.stringify(off4)})`);
+  await page.keyboard.press("Control+z");
+  await wait(700);
+  check(JSON.stringify(await offset()) === JSON.stringify(off2), "one Ctrl+Z puts the whole burst back");
+  for (let i = 0; i < 2; i += 1) { await page.keyboard.press("ArrowDown"); await wait(100); }
+  await page.keyboard.press("Control+z");
+  await wait(700);
+  check(JSON.stringify(await offset()) === JSON.stringify(off2) && Math.abs((await hitBox(KEY)).y - b.y) < 0.6, "Ctrl+Z right after the last press puts it back, and draws it there");
+
   // 6. It cannot leave the plywood: a long drag left stops at the edge, and the saved move is the one drawn.
   b = await hitBox(KEY);
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -135,6 +151,25 @@ try {
   await wait(500);
   const pp2 = await hitBox("closet-mdf/pp1");
   check(Math.abs(pp2.x - pp.x) < 0.5 && Math.abs(pp2.y - pp.y) < 0.5, "a patch panel in the rack stays in its rack unit");
+
+  // 8. With Rectangle armed a click on a box is the Rectangle's corner, not a pick of the box.
+  const g2Shapes = async () => ((await jobs(page))[SCHOOL]?.sections ?? []).flatMap((section) => section.sheets).find((sheet) => sheet.id === "G2")?.shapes?.length ?? 0;
+  await page.keyboard.press("Escape");
+  await wait(300);
+  const had = await g2Shapes();
+  const offWas = JSON.stringify(await offset());
+  await armTool(page, "rectangle");
+  await wait(400);
+  b = await hitBox(KEY);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await wait(200);
+  await page.mouse.click(b.x + b.width / 2 + 70, b.y + b.height / 2 + 45);
+  await wait(600);
+  await selectTool(page);
+  await wait(400);
+  check((await g2Shapes()) === had + 1, "a Rectangle starts on a box when its tool is armed");
+  check(JSON.stringify(await offset()) === offWas, "and the box stays where it was");
+  await shot("rectangle-over-box");
 } catch (error) {
   console.log("FAIL", error.message);
   failures += 1;

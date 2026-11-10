@@ -90,6 +90,13 @@ import { showOnBehindMore, showOnSectionHtml, syncShowOn } from "./show-on.ts";
  */
 export const burstAction: Slot<(key: string, action: PlotAction, label: string, done: string) => void> = createSlot("burstAction");
 
+/**
+ * One press of such a burst that takes several writes (three wall boxes nudged together), with no paint: the
+ * caller has drawn the move itself, and the paint that follows the burst's pause settles the rest. False when
+ * nothing was written.
+ */
+export const burstQuiet: Slot<(key: string, actions: readonly PlotAction[], label: string, done: string) => boolean> = createSlot("burstQuiet");
+
 export const panelAction: Slot<(action: PlotAction, done: string, inline?: boolean) => string | void> = createSlot("panelAction");
 
 function esc(value: string): string {
@@ -533,6 +540,10 @@ function shapeWord(shape: Shape): string {
   }
   if (shape.geom.kind === "polyline" && shape.geom.closed) {
     return "Polygon";
+  }
+  // The tool's own name, as the Selection bar and the Markups list say it (the panel said "Curve").
+  if (shape.geom.kind === "curve") {
+    return shape.geom.spline ? "Spline" : "Freehand";
   }
   const kind = shape.geom.kind as string;
   return SHAPE_WORD[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);

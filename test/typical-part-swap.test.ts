@@ -25,6 +25,9 @@ describe("Use a library part", () => {
   });
 
   it("keeps words with no maker and model whole, and drops a trailing (by others)", () => {
+    expect(rowWords({ label: "x", keyText: "Door Position Contact, recessed, GRI 4460A" })).toEqual({ maker: "GRI", description: "Door Position Contact, recessed", partNumber: "4460A" });
+    expect(rowWords({ label: "x", keyText: "Card Reader, Verkada AD34" })).toEqual({ maker: "Verkada", description: "Card Reader", partNumber: "AD34" });
+    expect(rowWords({ label: "x", keyText: "Bogen, Speaker, Control 126WT" })).toEqual({ maker: "Bogen", description: "Speaker", partNumber: "Control 126WT" });
     expect(rowWords({ label: "Door Contact" })).toEqual({ maker: "", description: "Door Contact", partNumber: "" });
     expect(rowWords({ label: "x", keyText: "Electric Strike, fail-secure (by others)" })).toEqual({ maker: "", description: "Electric Strike, fail-secure", partNumber: "" });
   });

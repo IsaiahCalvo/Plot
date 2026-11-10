@@ -94,6 +94,12 @@ describe("bughunt 16: left from bughunt 15", { timeout: 180000 }, () => {
   it("names the building on a wall layout note link when two buildings have an IDF 1", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "16.2,13.8", "--location", "Dock");
     await ok("device", "set", JOB, "C-1-01", "--closet", "IDF 1, Main");
+    // Two racks on bare walls share one Sheet, and each closet's link finds that Sheet.
+    const both = docOf(JOB);
+    const onShared = ["wall:IDF 1, Main", "wall:IDF 1, Annex"].map((key) => resolveRef(both, "sheet", key));
+    expect(onShared.every((ref) => ref.ok)).toBe(true);
+    // A box on the wall beside the rack, so each IDF 1 keeps a Sheet of its own: two racks on bare walls share one (wall-page-share.test.ts).
+    for (const name of ["IDF 1, Main", "IDF 1, Annex"]) await ok("gear", "add", JOB, name, "AL600");
     const doc = docOf(JOB);
     const walls = refChoices(doc).filter((choice) => choice.group === "Wall layouts").map((choice) => choice.token);
     expect(walls).toContain("{sheet:wall:IDF 1, Main}");

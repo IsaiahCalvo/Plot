@@ -40,9 +40,9 @@ let pressing = false;
 /** The bar names a Shape as the right panel does (bughunt 10): a closed polyline is a Polygon, a curve is Freehand. */
 function shapeWord(shape: Shape | undefined): string {
   if (shape?.wipeout) return "Wipeout";
-  const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string } | undefined;
+  const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true } | undefined;
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
-  const kind = !geom || !shape ? "shape" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? "freehand" : geom.kind;
+  const kind = !geom || !shape ? "shape" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.spline ? "spline" : "freehand") : geom.kind;
   const facts = (TOOL_FACTS as Record<string, { label: string } | undefined>)[kind as DeskTool];
   return facts?.label ?? `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)}`;
 }

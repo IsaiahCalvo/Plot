@@ -87,8 +87,17 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
 }
 
 /** The floor Duplicate offers: the next one up, but a site plan's copy stays a site plan on its floor (bughunt 28). */
-export function nextDuplicateFloor(sheet: Pick<Sheet, "name" | "titleBlock" | "buildingFloor">): number {
-  return isSitePlanSheet(sheet) ? sheet.buildingFloor : floorAbove(sheet.buildingFloor);
+export function nextDuplicateFloor(sheet: Pick<Sheet, "name" | "titleBlock" | "buildingFloor">, taken: readonly number[] = []): number {
+  if (isSitePlanSheet(sheet)) return sheet.buildingFloor;
+  // The first floor up that no plan of this building has yet: with floors 1 to 3 drawn, a copy of floor 2
+  // was offered as a second "Third Floor Plan" (third-path walk, 2026-11-10).
+  let floor = floorAbove(sheet.buildingFloor);
+  for (let i = 0; i < 200 && taken.includes(floor); i += 1) {
+    const up = floorAbove(floor);
+    if (up === floor) break;
+    floor = up;
+  }
+  return floor;
 }
 
 /**

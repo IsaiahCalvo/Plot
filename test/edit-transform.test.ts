@@ -99,6 +99,19 @@ describe("transform verbs run on a mixed pick of Shapes and Devices", () => {
     expect(() => edit(doc, { verb: "paste", clip: { shapes: [], devices: [] }, dxIn: 0, dyIn: 0 })).toThrow(/Nothing to paste/);
   });
 
+  it("keeps a typed Location on a copy on its own Sheet and drops it on another Sheet", () => {
+    let { doc } = start();
+    doc = applyAction({ document: doc, action: { type: "createSheet", section: "B", name: "Level 2", buildingFloor: 2 } });
+    doc = { ...doc, devices: doc.devices.map((device) => ({ ...device, fields: { ...device.fields, location: "Classroom 202", mountHeight: "9 ft" } })) };
+    const clip = clipOf(picksOn(findSheet(doc, "B1")!, doc.devices, [{ kind: "device", id: doc.devices[0]!.id }]));
+    const same = edit(doc, { verb: "paste", clip, dxIn: 1, dyIn: 1 });
+    expect(same.devices[1]!.fields?.location).toBe("Classroom 202");
+    const other = applyAction({ document: doc, action: { type: "editVerb", sheetId: "B2", edit: { verb: "paste", clip, dxIn: 0, dyIn: 0 } } as PlotAction });
+    expect(other.devices[1]!.placement).toMatchObject({ sheetId: "B2" });
+    expect(other.devices[1]!.fields?.location).toBeUndefined();
+    expect(other.devices[1]!.fields?.mountHeight).toBe("9 ft");
+  });
+
   it("refuses the whole verb when a picked thing is on a locked Layer, and arrange reorders", () => {
     const { doc, items } = start();
     const locked = applyAction({ document: doc, action: { type: "setSheetLayerLocked", sheetId: "B1", layerId: LAYER_SHAPES, locked: true } });

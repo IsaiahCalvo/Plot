@@ -77,7 +77,8 @@ function wallBoxRows(hit: SVGElement, at: { x: number; y: number }): Row[] | nul
     rows.push({ kind: "sub", id: "box-align", label: count >= 3 ? "Align and distribute" : "Align", rows: align });
   }
   if (rows.length > 0) rows.push(rule);
-  rows.push(item("box-settings", "Closet settings…", () => openClosetCard(spot.closetKey, at)));
+  // The card opens at this box's row, as a double-click on the box does.
+  rows.push(item("box-settings", "Closet settings…", () => openClosetCard(spot.closetKey, at, box.key)));
   // A panel's part or the rack frame cannot come off (gear-actions.ts says where to change it), so no Hide.
   if (!fixed) {
     rows.push(rule);

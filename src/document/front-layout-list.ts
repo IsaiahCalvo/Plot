@@ -21,6 +21,8 @@ const CAPTION_UP = 0.16;
 /** The table's top: its caption on the one title band every page shares (UI audit 4; it sat 0.56 in lower). */
 const TOP = titleBaselineIn(TYPE.tableGH) - FRONT_PAD_IN + CAPTION_UP;
 const HEAD_H = 0.68;
+/** Where a log starts when it heads a column: its title on the list caption's line, its table at the list's top. */
+const LOG_TOP = TOP - 0.5;
 const PAD = 0.08;
 /** SE-011's list type, scaled; it never shrinks, so a long list runs on to another Sheet as Galaxy's does. */
 const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 18, rowH: 0.34 }];
@@ -105,9 +107,11 @@ function planAt(list: DrawingList, size: Size, w: number, h: number, pages: numb
   const last = out.at(-1)!;
   if (!logPlaced && at >= heights.length) {
     const below = TOP + HEAD_H + last.used.at(-1)! + 0.45;
-    if (below + logH <= h) last.log = { x: last.tables.at(-1)!.x, y: below };
-    else if (last.tables.length < across) last.log = { x: last.tables.length * (tw + GAP), y: 0.2 };
-    else if (out.length < pages) out.push({ tables: [], log: { x: 0, y: 0.2 }, used: [] });
+    // Beside the list when a table's width is free, both on the one title band: under it, a short job's whole
+    // Drawing List sat in the left third of a bare Sheet (hub re-issue of 28 jobs, 2026-11-10, Davion A03).
+    if (last.tables.length < across) last.log = { x: last.tables.length * (tw + GAP), y: LOG_TOP };
+    else if (below + logH <= h) last.log = { x: last.tables.at(-1)!.x, y: below };
+    else if (out.length < pages) out.push({ tables: [], log: { x: 0, y: LOG_TOP }, used: [] });
     logPlaced = Boolean(out.at(-1)!.log);
   }
   return { size, pages: out.map(({ tables, log }) => ({ tables, log })), unplaced: heights.length - at, logPlaced };
@@ -202,7 +206,7 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
 function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
   const pt = SIZES[0]!.pt;
   const rowH = SIZES[0]!.rowH;
-  out.push(text(at.x, at.y + 0.3, "Revision Log", pt, true));
+  out.push(text(at.x, at.y + 0.5 - CAPTION_UP, "Revision Log", pt, true));
   const job = list.jobNumber ?? "";
   // The job number stays on one line ("SAMPLE-0" over "1" read as two numbers, UI audit 5): its column
   // takes the room it needs from the description's.
@@ -217,12 +221,13 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
   const rows = list.issues.length === 0 ? [["", "", "", "", ""]] : list.issues.map((issue) => [issue.number, issue.date, job, issue.description, issue.basis]);
   const bottom = table(out, { x: at.x, y: at.y + 0.5, columns, rows, sizePt: pt, rowH, headH: rowH * 2 });
   // The hint sits beside the log's title, where the first row will be written.
-  if (list.issues.length === 0) out.push({ kind: "hint", x: at.x + 2.2, y: at.y + 0.3, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
+  if (list.issues.length === 0) out.push({ kind: "hint", x: at.x + 2.2, y: at.y + 0.5 - CAPTION_UP, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
   const rfiY = bottom + 0.45;
-  out.push(text(at.x, rfiY + 0.3, "Pending RFI Log", pt, true));
+  out.push(text(at.x, rfiY + 0.5 - CAPTION_UP, "Pending RFI Log", pt, true));
   const rfi = [
     { label: "GC RFI Number", w: w * 0.18, align: "middle" as const },
-    { label: "SE RFI Number", w: w * 0.18, align: "middle" as const },
+    // SE-011 heads this "SE RFI Number": Schneider Electric's own initials. On an Eastern DataComm set it is EDC's.
+    { label: "EDC RFI Number", w: w * 0.18, align: "middle" as const },
     { label: "RFI Description", w: w * 0.64 },
   ];
   table(out, { x: at.x, y: rfiY + 0.5, columns: rfi, rows: rfiRows(list), sizePt: pt, rowH, headH: rowH * 2 });

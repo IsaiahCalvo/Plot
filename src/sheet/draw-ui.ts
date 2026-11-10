@@ -53,6 +53,7 @@ import { kitFrame } from "./handle-kit.ts";
 import { shapePin } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
+import { startsOnBox } from "../document/vertex-edit.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
@@ -868,7 +869,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const box = shapeTurn.box;
   const turn = shapeTurn.deg ? { deg: shapeTurn.deg, ...frameMiddle(shapeTurn) } : null;
   const pin = shapePin(shape);
-  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id, isTurnedRectangle(shape)), pin });
+  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id, startsOnBox(shape)), pin });
   const picked = pickedVertex();
   const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
   const padPx = gripPadPx(handles, zoom);
@@ -878,7 +879,9 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
   const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${kitMarks}${marks}</g>`;
+  // A Line's or Arrow's middle grip moves it (Alt bends it), so its pointer says move, not add.
+  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : "";
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}"${midMoves}>${kitMarks}${marks}</g>`;
 }
 
 const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);
