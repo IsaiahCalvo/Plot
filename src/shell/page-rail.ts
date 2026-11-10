@@ -124,7 +124,7 @@ export function devicesWithNoTypical(document: PlotDocument, sheetId: string): {
   return all[0] ?? null;
 }
 
-type ClosetSteps = { closetOffPlan?: string; closetOffSheet?: { closet: string; closetId: string; sheetId: string; number: string }; cablesToLand?: number; landOn?: string };
+type ClosetSteps = { closetOffPlan?: string; closetOffPlanId?: string; closetOffSheet?: { closet: string; closetId: string; sheetId: string; number: string }; cablesToLand?: number; landOn?: string };
 
 /** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
 const closetStepCache = new WeakMap<PlotDocument, ClosetSteps>();
@@ -146,7 +146,7 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
   })[0];
   const plans = off ? [] : landAllPlans(document);
   const made = {
-    ...(off ? { closetOffPlan: off.name } : {}),
+    ...(off ? { closetOffPlan: off.name, closetOffPlanId: off.id } : {}),
     ...(lost ? { closetOffSheet: lost } : {}),
     ...(plans.length > 0 ? { cablesToLand: plans.reduce((sum, plan) => sum + plan.count, 0), ...(plans.length === 1 ? { landOn: plans[0]!.switchName } : {}) } : {}),
   };
@@ -201,7 +201,13 @@ function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
     // It names its Sheet in its own words, and presses that closet's own button.
     return `<div class="pp-next" data-next-step="spot"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-forward='[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot="${ppKit.esc(lost.closetId)}"]' ${ppKit.canEdit() && lost.sheetId === sheet.id ? "" : "disabled"}>${ppKit.esc(step.label)}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
   }
-  const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${NEXT_STEP_TARGET[step.kind]}'`;
+  // The panel step picks up the Access panel Block itself, so the next click on the plan drops it: it used to
+  // open the Stencil and leave him to find the tile (hard walk, 2026-11-10).
+  // The closet the card names, not the first one in the panel: "Show IDF 9 on the plan" armed the MDF (hard walk, 2026-11-10).
+  const offPlan = step.kind === "spot" ? closetSteps(document, sheets).closetOffPlanId : undefined;
+  const panelBlock = step.kind === "panel" ? document.stencil.blocks.find((block) => block.figure === "acp") : undefined;
+  const forward = panelBlock ? `.tile[data-block-id="${ppKit.esc(panelBlock.id)}"][aria-pressed="false"]` : offPlan ? `[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot="${ppKit.esc(offPlan)}"]` : NEXT_STEP_TARGET[step.kind];
+  const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${forward}'`;
   return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">${ppKit.esc(step.word ?? "Next")}</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
 }
 

@@ -73,6 +73,7 @@ import {
   sameUnderlaySource,
   scaleOfLabel,
   type CalibrateDrawingScaleInput,
+  snapPivot,
 } from "./scale.ts";
 import {
   buildUnderlay,
@@ -1220,7 +1221,7 @@ function calibrateDrawingScaleOn(input: {
           sheet: current,
           devices: input.document.devices,
           k,
-          pivot: { xIn: (input.calibration.a.xIn + input.calibration.b.xIn) / 2, yIn: (input.calibration.a.yIn + input.calibration.b.yIn) / 2 },
+          pivot: snapPivot(input.calibration),
         })
       : { sheet: current, devices: null };
   let next = updateSheet(

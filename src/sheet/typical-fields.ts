@@ -57,11 +57,19 @@ export function typicalOptions(document: PlotDocument, selected: string, default
 function typicalSelectHtml(document: PlotDocument, attrs: string, selected: string, defaultLabel: string, devices: readonly Device[]): string {
   const { esc } = ppKit;
   const option = (o: { value: string; label: string; on: boolean }): string => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`;
-  const own = typicalOptions(document, selected, defaultLabel).map(option).join("");
-  const library = libraryChoices(document, typicalKindsOf(document, devices), allIntercoms(document, devices));
+  // The job's Typicals of the picked Devices' own kind lead; the rest wait in a group at the end. Thirteen doors
+  // on a job with cameras, speakers and Wi-Fi were offered N1, N14, V11 and W1 above every door Typical (hard walk, 2026-11-10).
+  const kinds = typicalKindsOf(document, devices);
+  const kindOf = new Map(document.typicals.map((typical) => [typical.id, typical.kind]));
+  const fits = (o: { value: string }): boolean => kinds.size === 0 || !kindOf.has(o.value) || kinds.has(kindOf.get(o.value)!) || o.value === selected;
+  const all = typicalOptions(document, selected, defaultLabel);
+  const others = all.filter((o) => !fits(o));
+  const own = all.filter(fits).map(option).join("");
+  const otherKinds = others.length === 0 ? "" : `<optgroup label="Other Typicals in this job">${others.map(option).join("")}</optgroup>`;
+  const library = libraryChoices(document, kinds, allIntercoms(document, devices));
   const fromLibrary = library.length === 0 ? "" : `<optgroup label="From the EDC library (adds it to this job)">${library.map((typical) => option({ value: `${LIBRARY_VALUE}${libraryIdOf(typical)}`, label: typicalLabel(typical), on: false })).join("")}</optgroup>`;
   const mixed = selected === "" ? `<option value="" selected disabled>Mixed</option>` : "";
-  return `<span class="pp-select"><select ${attrs} aria-label="Typical">${mixed}${own}${fromLibrary}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
+  return `<span class="pp-select"><select ${attrs} aria-label="Typical">${mixed}${own}${fromLibrary}${otherKinds}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
 }
 
 function slotKey(device: Device): string {

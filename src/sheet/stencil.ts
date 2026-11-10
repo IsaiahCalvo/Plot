@@ -262,7 +262,7 @@ export function renderDeleteDialogHtml(input: {
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-delete-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         ${input.landed ? `<p class="dialog-sub" data-delete-landed>${escapeAttr(input.landed)}</p>` : ""}
-        <p class="dialog-sub">Renumber the tags after it, or leave a gap in the numbers. Plot remembers your choice.</p>
+        <p class="dialog-sub">Renumber the tags after ${/^\d+ Devices$/.test(input.name) ? "them" : "it"}, or leave a gap in the numbers. Plot remembers your choice.</p>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-delete-cancel>Cancel</button>
           <button type="button" class="${input.mode === "gap" ? "" : "secondary"}" data-delete-mode="gap" aria-pressed="${input.mode === "gap" ? "true" : "false"}">Leave a gap</button>

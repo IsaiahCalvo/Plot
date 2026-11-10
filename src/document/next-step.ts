@@ -94,12 +94,12 @@ export function nextStep(host: NextStepHost): NextStep | null {
   }
   if ((host.doorsWithNoPanel ?? 0) > 0) {
     const n = host.doorsWithNoPanel!;
-    return { kind: "panel", label: `Add an access panel for ${n} ${n === 1 ? "door" : "doors"}`, why: "Drop an Access panel from the Stencil by its closet. The doors land on its ports." };
+    return { kind: "panel", label: `Add an access panel for ${n} ${n === 1 ? "door" : "doors"}`, why: "Click the plan by its closet to drop one. The doors land on its ports." };
   }
   // Doors added later (a new floor in week two, 2026-11-09) landed on a full panel, and only the Issue box said so.
   if ((host.doorsWithNoPort ?? 0) > 0) {
     const n = host.doorsWithNoPort!;
-    return { kind: "panel", label: `Add a panel for ${n} ${n === 1 ? "door" : "doors"}`, why: `${host.fullPanel ? `${host.fullPanel} is full` : "The panel is full"}. Drop an Access panel from the Stencil, or use a bigger controller.` };
+    return { kind: "panel", label: `Add a panel for ${n} ${n === 1 ? "door" : "doors"}`, why: `${host.fullPanel ? `${host.fullPanel} is full` : "The panel is full"}. Click the plan to drop another Access panel, or use a bigger controller.` };
   }
   // A second new-job walk (2026-11-09) went from the closet straight to Issue: the cover and
   // every title block printed with no site address, where SE-011's cover leads with it.

@@ -124,6 +124,13 @@ function onChromeClick(event: MouseEvent): void {
       target.click();
     }
     applyChromeState();
+    // The Next card names one step, so one press does it: when the first press only opened the step's panel,
+    // the step's own control is pressed too ("Land 1 cable" took two presses with Closets shut, hard walk 2026-11-10).
+    const verb = forward.closest(".pp-next") ? forward.dataset.forward?.split(", ")[1] : undefined;
+    if (verb && target?.matches("[data-left-panel]")) {
+      const second = document.querySelector<HTMLElement>(verb);
+      if (second && !(second as HTMLButtonElement).disabled && !second.matches("input")) second.click();
+    }
     return;
   }
 
