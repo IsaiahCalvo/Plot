@@ -2,7 +2,7 @@ import { clipOf, type Clip } from "../document/edit-arrange.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { middleOf } from "./edit-commit.ts";
 import type { Point } from "../document/geom.ts";
-import type { PickItem } from "../document/model.ts";
+import type { Device, PickItem, Sheet } from "../document/model.ts";
 import { cameraApi } from "../shell/contracts.ts";
 import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
 
@@ -42,6 +42,18 @@ export function copySelection(): boolean {
   const count = clip.shapes.length + clip.devices.length + (clip.pathways?.length ?? 0);
   say(count === 1 ? "Copied 1" : `Copied ${count}`);
   return true;
+}
+
+/**
+ * Copy a pick that lives on another Sheet than the open one: a row picked on a
+ * schedule page picks its Device on the plan. Its own Sheet is the source, so
+ * a paste on a plan gives a copy (broken-feel audit, 2026-11-10: the key did nothing).
+ */
+export function copyPickOn(sheet: Sheet, devices: readonly Device[], items: readonly PickItem[]): number {
+  const next = clipOf(picksOn(sheet, devices, items));
+  const count = next.shapes.length + next.devices.length + (next.pathways?.length ?? 0);
+  if (count > 0) clip = next;
+  return count;
 }
 
 export function cutSelection(): void {

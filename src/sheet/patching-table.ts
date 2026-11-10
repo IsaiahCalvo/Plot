@@ -101,7 +101,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   // Under them, the whole table with its title and heads: a double-click there opens the grid too (test site walk, 2026-11-10).
   const tableHit = `<rect class="ds-hit" stroke-width="0" data-open-row="#table" data-row-schedule="patching" x="${x}" y="${pad}" width="${width}" height="${y + headerH + lines.length * dataH - pad}"><title>${esc(`${PATCHING_TITLE}: double-click to open the table`)}</title></rect>`;
   const hits = tableHit + lines
-    .map((line, lineIndex) => (line.kind === "row" ? `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(line.row.deviceId)}" data-row-schedule="patching" x="${x}" y="${y + headerH + lineIndex * dataH}" width="${width}" height="${dataH}"><title>${esc(`${line.row.tag}: double-click to open it in the table`)}</title></rect>` : ""))
+    .map((line, lineIndex) => (line.kind === "row" ? `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(line.row.deviceId)}" data-row-schedule="patching" data-shows="${esc(line.row.deviceId)}" x="${x}" y="${y + headerH + lineIndex * dataH}" width="${width}" height="${dataH}"><title>${esc(`${line.row.tag}: double-click to open it in the table`)}</title></rect>` : ""))
     .join("");
 
   return `

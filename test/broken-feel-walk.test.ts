@@ -48,7 +48,7 @@ function seen(page: Page): Promise<Seen> {
 }
 
 async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: number }> {
-  const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+  const box = (await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").boundingBox())!;
   return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }
 
@@ -160,4 +160,36 @@ describe("nothing feels broken, in the browser", () => {
       await page.context().close();
     }, 90_000);
   }
+
+  it("Undo in a split view leaves the desk where it is when a pane already shows the step's Sheet", async () => {
+    const page = await open();
+    const home = (await seen(page)).sheet;
+    await page.locator("[data-split-menu]").click();
+    await page.locator('[data-canvas-item="split-columns"]').click();
+    await page.waitForSelector("[data-split-pane]:not(.is-active) [data-split-body]");
+    await enterViewport(page);
+    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
+    const mark = (await first.boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
+
+    // Work in the other pane: the desk moves there, and the first Sheet stays in sight in its pane.
+    const body = (await page.locator("[data-split-pane]:not(.is-active) [data-split-body]").boundingBox())!;
+    await page.mouse.click(body.x + body.width / 2, body.y + body.height * 0.9);
+    await page.waitForFunction((was) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== was, home);
+    const other = (await seen(page)).sheet;
+    const panes = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll("[data-split-pane]")].map((pane) => pane.querySelector(".split-pick-words")?.textContent ?? "desk"));
+    const before = await panes();
+    expect(before.filter((words) => words === "desk")).toHaveLength(1);
+
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Undo Nudge");
+    await page.waitForTimeout(400);
+    // It used to open the step's Sheet on the desk too: two panes with one Sheet, and the Sheet he worked on gone.
+    expect((await seen(page)).sheet).toBe(other);
+    expect(await panes()).toEqual(before);
+    await page.context().close();
+  }, 90_000);
 });

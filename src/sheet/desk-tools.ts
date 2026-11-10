@@ -1400,8 +1400,14 @@ export function bindShapeEditing(input: {
   let drag: EditDrag | null = null;
   let pointerId: number | null = null;
 
-  const selected = (): PickItem[] =>
-    input.document ? selectionItems(input.document.selection) : [];
+  // Only a pick that lives on this Sheet. A row picked on a schedule, a wall layout or a panel
+  // page picks its Devices on their plan, and an arrow key there nudged them on that plan,
+  // out of sight (broken-feel audit, 2026-11-10). Now the arrow pans, as with nothing picked.
+  const selected = (): PickItem[] => {
+    const selection = input.document?.selection;
+    if (!selection || (selection.kind !== "none" && selection.sheetId !== input.sheet.id)) return [];
+    return selectionItems(selection);
+  };
 
   const shapeIdsSelected = (): string[] =>
     selected()
@@ -2377,7 +2383,7 @@ export function bindShapeEditing(input: {
     // In a turned view an arrow moves along the plan axis nearest it on screen.
     const along = step ? arrowToPlanAxis(step.dxIn, step.dyIn) : null;
     const delta = along ? { dxIn: along.dx, dyIn: along.dy } : null;
-    if (delta && !event.altKey && selected().some((item) => item.kind === "shape" || item.kind === "device")) {
+    if (delta && !event.altKey && selected().some((item) => item.kind === "shape" || item.kind === "device" || item.kind === "pathway")) {
       event.preventDefault();
       event.stopPropagation();
       if (input.onNudge) {

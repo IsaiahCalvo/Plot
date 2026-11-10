@@ -126,7 +126,7 @@ import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
-import { setOutlinePagesShown } from "./shell/show-on.ts";
+import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
 import { noteFromToastHtml, renderToastHtml } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
@@ -174,6 +174,8 @@ import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { installChoiceKeys } from "./shell/choice-keys.ts";
+import { isAnnotateTool } from "./sheet/annotate-state.ts";
+import { isDiagramPage } from "./document/diagram-page.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
@@ -199,7 +201,7 @@ import type { FindHit } from "./sheet/find-search.ts";
 import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
-import { zoomToSelection } from "./sheet/edit-clipboard.ts";
+import { copyPickOn, zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
 import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } from "./sheet/derived-rooms.ts";
@@ -409,6 +411,10 @@ function closeFieldSession(): void {
 function nudgeSelection(dxIn: number, dyIn: number): void {
   const sheet = selectedSheet();
   if (!state.document || !sheet) {
+    return;
+  }
+  // A pick on another Sheet is not this Sheet's to move (desk-tools.ts `selected`).
+  if (state.document.selection.kind !== "none" && state.document.selection.sheetId !== sheet.id) {
     return;
   }
   const items = selectionItems(state.document.selection);
@@ -696,13 +702,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   const keep = selectionItems(before.selection).filter((item) =>
-    item.kind === "shape" ? sheet.shapes.some((shape) => shape.id === item.id) : item.kind === "device" ? onSheet(after, item.id) : false,
+    item.kind === "shape"
+      ? sheet.shapes.some((shape) => shape.id === item.id)
+      : item.kind === "device"
+        ? onSheet(after, item.id)
+        : item.kind === "pathway"
+          ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
+          : false,
   );
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
   const revived: PickItem[] = keep.length > 0 ? [] : [
     ...sheet.shapes.filter((shape) => !was?.shapes.some((old) => old.id === shape.id)).map((shape) => ({ kind: "shape" as const, id: shape.id })),
     ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
+    // A Pathway comes back picked too, as a Line does (annotation tools audit).
+    ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
   ];
   const items = keep.length > 0 ? keep : revived;
   if (items.length === 0) {
@@ -815,7 +829,11 @@ function commitPathwayDrag(): void {
     const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
     if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
       const before = state.document;
-      state.document = applyTracked({ document: before, action: live.action, label: "Move pathway point" });
+      const was = sheet.pathways?.find((item) => item.id === live.action.pathwayId)?.points ?? [];
+      const now = live.action.patch.points ?? was;
+      // Every point moved by the same step: the drag was by the body, not by a grip.
+      const whole = was.length > 1 && was.length === now.length && was.every((p, i) => Math.abs(now[i]!.xIn - p.xIn - (now[0]!.xIn - was[0]!.xIn)) < 1e-6 && Math.abs(now[i]!.yIn - p.yIn - (now[0]!.yIn - was[0]!.yIn)) < 1e-6);
+      state.document = applyTracked({ document: before, action: live.action, label: whole ? "Move pathway" : "Move pathway point" });
       saveSoon("Saved pathway");
       // A quick edit, as a Shape's release is: the plan now, the whole app in the next task.
       if (paintPlanFirst(before, live.action.sheetId)) return;
@@ -5376,28 +5394,72 @@ function syncSelectedDevice(): void {
  * this page (a schedule row, a riser group, a wall box). A Typical's detail
  * that the pick only uses does not count: Delete there would take the Device.
  */
-function hiddenPick(): { home: string; deviceIds: string[]; count: number } | null {
+type AwayPick = { home: string; deviceIds: string[]; items: PickItem[]; count: number; shown: boolean };
+
+/** A pick that lives on another Sheet than the open one, and whether this page shows it. Null in a split view, and when the pick is on the open Sheet. */
+function awayPick(): AwayPick | null {
   const doc = state.document;
   if (!doc || currentLayout().mode !== "single") return null;
   let home: string;
   let deviceIds: string[];
-  let count: number;
+  let items: PickItem[];
   if (doc.selection.kind !== "none") {
     home = doc.selection.sheetId;
     deviceIds = selectedDeviceIds(doc.selection);
-    count = Math.max(1, selectionItems(doc.selection).length);
+    items = selectionItems(doc.selection);
   } else {
     // The Device last picked, kept for the card and the lists after the pick itself is let go.
     const device = state.selectedDeviceId ? doc.devices.find((item) => item.id === state.selectedDeviceId) : undefined;
     if (!device || device.placement.kind !== "placed") return null;
     home = device.placement.sheetId;
     deviceIds = [device.id];
-    count = 1;
+    items = [{ kind: "device", id: device.id }];
   }
   if (home === state.selectedSheetId) return null;
   const found = outlineSelectors(doc, deviceIds).filter((selector) => !selector.startsWith("[data-open-typical"));
-  if (found.length > 0 && document.querySelector(`[data-desk] :is(${found.join(", ")})`) !== null) return null;
-  return { home, deviceIds, count };
+  // Rows he picked himself on a schedule or the Patching Schedule wear their own outline (show-on.ts).
+  const rows = pickedRowSelector(deviceIds);
+  const shown = (found.length > 0 && document.querySelector(`[data-desk] :is(${found.join(", ")})`) !== null) || (rows !== "" && document.querySelector(`[data-desk] :is(${rows})`) !== null);
+  return { home, deviceIds, items, count: Math.max(1, items.length), shown };
+}
+
+/** The pick, when nothing on this page shows it. */
+function hiddenPick(): AwayPick | null {
+  const away = awayPick();
+  return away && !away.shown ? away : null;
+}
+
+/** What a toast calls the pick: the Device's name, or how many things. */
+function pickWords(pick: AwayPick): { what: string; many: boolean } {
+  const only = pick.deviceIds.length === 1 && pick.count === 1 ? state.document?.devices.find((device) => device.id === pick.deviceIds[0]) : undefined;
+  const many = pick.count > 1;
+  return { what: only ? only.name : many ? `${pick.count} things` : "The pick", many };
+}
+
+/**
+ * Copy, Cut and Duplicate on a pick whose Sheet is not open (a row picked on a
+ * schedule page, a Device left picked on a plan). Copy takes it, so a paste on
+ * a plan gives a copy. Cut and Duplicate would change a plan he cannot see, so
+ * they say where it is. They used to do nothing and say nothing (broken-feel audit, 2026-11-10).
+ */
+function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
+  const verb = matchesShortcut(event, "copy") ? "copy" : matchesShortcut(event, "cut") ? "cut" : matchesShortcut(event, "duplicate") ? "duplicate" : null;
+  if (!verb || !state.document) return false;
+  const away = awayPick();
+  if (!away) return false;
+  const sheet = findSheet(state.document, away.home);
+  if (!sheet) return false;
+  const number = drawingNumber(away.home);
+  const { what, many } = pickWords(away);
+  if (verb === "copy") {
+    const count = copyPickOn(sheet, state.document.devices, away.items);
+    if (count === 0) return false;
+    setStatus(`Copied ${what}. Paste ${many ? "them" : "it"} on a plan.`);
+  } else {
+    setStatus(`${what} ${many ? "are" : "is"} on ${number}. Open ${number} to ${verb} ${many ? "them" : "it"}.`, "ok", null, { label: `Open ${number}`, run: () => openSheet(away.home) });
+  }
+  render();
+  return true;
 }
 
 /** Say where the pick is, with a button that opens that Sheet. True when the pick is not on this page. */
@@ -5405,9 +5467,7 @@ function sayHiddenPick(verb: string): boolean {
   const hidden = hiddenPick();
   if (!hidden || !state.document) return false;
   const number = drawingNumber(hidden.home);
-  const only = hidden.deviceIds.length === 1 && hidden.count === 1 ? state.document.devices.find((device) => device.id === hidden.deviceIds[0]) : undefined;
-  const many = hidden.count > 1;
-  const what = only ? only.name : many ? `${hidden.count} things` : "The pick";
+  const { what, many } = pickWords(hidden);
   setStatus(`${what} ${many ? "are" : "is"} picked on ${number}. Open ${number} to ${verb} ${many ? "them" : "it"}.`, "ok", null, { label: `Open ${number}`, run: () => openSheet(hidden.home) });
   render();
   return true;
@@ -5804,6 +5864,14 @@ function takeDeskTool(tool: DeskTool): void {
   state.chrome = { ...state.chrome, draw: false };
   if (!isDrawTool(tool)) {
     resetDrawSession();
+  }
+  // A tool that draws in the Viewport works in the Viewport. Armed from the
+  // Sheet it still drew there and left the new thing picked, but in Sheet
+  // focus a click on the plan picks only the frame, so once he clicked away
+  // the thing he had just drawn could not be clicked again.
+  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool);
+  if (drawsInViewport && state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
+    state.focus = "viewport";
   }
   setStatus(commandPrompt(tool, 0) || (tool === "pan" ? "Pan · drag to move the view · Esc for Select" : "Select"));
 }
@@ -6355,6 +6423,9 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 function showStepSheet(before: PlotDocument, after: PlotDocument): void {
   const show = sheetToShowStep(before, after, state.selectedSheetId);
   if (!show) return;
+  // A split view pane already shows that Sheet: the change is in sight, so the desk stays where he works.
+  const layout = currentLayout();
+  if (layout.mode !== "single" && layout.panes.some((pane, index) => index !== layout.active && pane.kind === "sheet" && pane.sheetId === show)) return;
   state.selectedSheetId = show;
   state.focus = "sheet";
   state.liveViewId = null;
@@ -6812,6 +6883,10 @@ function bindGlobalKeys(): void {
       return;
     }
     if (typeAnywhere(event)) {
+      return;
+    }
+    if (clipKeyOnAwayPick(event)) {
+      event.preventDefault();
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {

@@ -200,6 +200,38 @@ describe("annotation tools, in the browser", () => {
     }
   }
 
+  // In Sheet focus a click on the plan picks only the Viewport's frame. A tool
+  // armed there drew in the Viewport anyway and left its thing picked, and once
+  // he clicked away it could not be clicked again. Arming goes into the Viewport.
+  it("a thing drawn from the Sheet can be clicked again, with nothing moving", async () => {
+    const page = await open();
+    const focus = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus ?? "");
+    const frame = async (): Promise<string> => {
+      const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+      return [box.x, box.y, box.width, box.height].map((v) => v.toFixed(1)).join(",");
+    };
+    expect(await focus()).toBe("sheet");
+    const before = await frame();
+    await page.click("[data-desk-tool=line]");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    expect(await frame()).toBe(before);
+    const a = await at(page, 0.3, 0.1);
+    const b = await at(page, 0.45, 0.14);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    const away = await at(page, 0.7, 0.06);
+    await page.mouse.click(away.x, away.y);
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 0);
+    await page.mouse.click((a.x + b.x) / 2, (a.y + b.y) / 2);
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark").length === 0);
+    await page.context().close();
+  }, 90_000);
+
   // A double-click on a Dimension puts focus on its Text size list. A list
   // holds no text, so Delete and Undo there still act on the paper.
   it("Delete and Undo work with focus on a list in the panel", async () => {
@@ -231,6 +263,58 @@ describe("annotation tools, in the browser", () => {
     await page.waitForFunction(() => document.activeElement instanceof HTMLSelectElement);
     await page.keyboard.press("Control+z");
     await page.waitForFunction(() => document.querySelectorAll(".dimension-mark").length === 0);
+    await page.context().close();
+  }, 90_000);
+
+  // A Pathway is a drawn thing as a Polyline is: arrows nudge it, a drag by its
+  // body moves it, and Undo and Redo leave it picked. Before, arrows panned the
+  // view, the drag did nothing, and each Undo dropped the pick.
+  it("a picked Pathway nudges, drags and stays picked through Undo", async () => {
+    const page = await open();
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=pathway]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "pathway");
+    const a = await at(page, 0.3, 0.3);
+    const b = await at(page, 0.5, 0.3);
+    const c = await at(page, 0.5, 0.45);
+    for (const p of [a, b, c]) await page.mouse.click(p.x, p.y);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector(".pathway-pick") !== null);
+    const where = (): Promise<{ x: number; y: number; picked: boolean; n: number; undo: string }> =>
+      page.evaluate(() => {
+        const all = document.querySelectorAll("g.pathway[data-pathway]");
+        const r = all[all.length - 1]?.getBoundingClientRect();
+        return { x: Math.round(r?.left ?? -1), y: Math.round(r?.top ?? -1), picked: document.querySelector(".pathway-pick") !== null, n: all.length, undo: document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "" };
+      });
+    const start = await where();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
+    const nudged = await where();
+    expect(nudged.x).toBeGreaterThan(start.x);
+    expect(nudged.y).toBe(start.y);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((x) => Math.round([...document.querySelectorAll("g.pathway[data-pathway]")].at(-1)!.getBoundingClientRect().left) === x, start.x);
+    expect((await where()).picked).toBe(true);
+
+    const mid = { x: (a.x + b.x) / 2, y: a.y };
+    await page.mouse.move(mid.x, mid.y);
+    await page.mouse.down();
+    await page.mouse.move(mid.x + 20, mid.y + 15, { steps: 4 });
+    await page.mouse.move(mid.x + 40, mid.y + 30, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move pathway");
+    const moved = await where();
+    expect(moved.x - start.x).toBe(40);
+    expect(moved.y - start.y).toBe(30);
+    expect(moved.picked).toBe(true);
+    await page.keyboard.press("Meta+z");
+    await page.waitForFunction((x) => Math.round([...document.querySelectorAll("g.pathway[data-pathway]")].at(-1)!.getBoundingClientRect().left) === x, start.x);
+    expect((await where()).picked).toBe(true);
+
+    await page.keyboard.press("Backspace");
+    await page.waitForFunction(() => document.querySelectorAll("g.pathway[data-pathway]").length === 0);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector(".pathway-pick") !== null);
     await page.context().close();
   }, 90_000);
 

@@ -16,7 +16,8 @@ import { DRAG_START_PX } from "./handle-kit.ts";
  * a route picks it (Shift adds or drops it), unless a Device, a grip or a
  * Shape is under the pointer: those keep their own press. A press on a grip of
  * the picked route drags that point; Shift holds the leg to 15°, and a point
- * let go on a Device lands on its middle and serves it. Each frame writes;
+ * let go on a Device lands on its middle and serves it. A press on the body
+ * drags the whole route, as a Line or a Polyline moves. Each frame writes;
  * the release is one undo step (main.ts `dragWrite`). The point stays put for
  * the first 4 px, so a click on a grip writes nothing, and Esc puts it back
  * (interaction-rules section 7).
@@ -95,9 +96,19 @@ export function bindPathwayEditing(input: {
       if (Math.hypot(event.clientX - live.downX, event.clientY - live.downY) < DRAG_START_PX) return;
       live.moved = true;
       // The route's length rides beside the point while it moves (cable-length-live.ts).
-      setRouteDrag({ pathwayId: live.pathway.id, index: live.index });
+      if (live.index >= 0) setRouteDrag({ pathwayId: live.pathway.id, index: live.index });
     }
     const raw = input.pointFrom(event);
+    if (live.index < 0) {
+      // A drag by the body moves the whole route, as it moves a Line or a Polyline.
+      const dx = raw.xIn - live.grab.xIn;
+      const dy = raw.yIn - live.grab.yIn;
+      const key = `${dx.toFixed(4)},${dy.toFixed(4)}`;
+      if (key === live.last) return;
+      live.last = key;
+      input.onEdit?.(live.pathway.id, { points: live.pathway.points.map((p) => ({ xIn: p.xIn + dx, yIn: p.yIn + dy })) });
+      return;
+    }
     let point = { xIn: live.from.xIn + raw.xIn - live.grab.xIn, yIn: live.from.yIn + raw.yIn - live.grab.yIn };
     const document = input.document;
     const device = document ? deviceAt(document, input.sheet, point) : null;
@@ -165,6 +176,13 @@ export function bindPathwayEditing(input: {
       const item: PickItem = { kind: "pathway", id: pathway.id };
       const now = selectionItems(input.document.selection);
       input.onSelectItems?.(event.shiftKey ? togglePick(now, item) : [item]);
+      if (!event.shiftKey) {
+        live = { pathway, index: -1, grab: point, from: point, downX: event.clientX, downY: event.clientY, moved: false, last: "" };
+        window.addEventListener("keydown", onKey, true);
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", end);
+        window.addEventListener("pointercancel", end);
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
     },
