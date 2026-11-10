@@ -179,6 +179,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
   // chained off the one before it, never reaches this closet (Mountainside gap 16).
   const alarmFrom = new Map(closet.field.some((device) => typicalOf(host, device)?.kind === "alarm") ? intrusionPoints(host as never).map((p) => [p.device.id, p.from] as const) : []);
+  // An alarm board on this closet's wall patches to the switch inside the closet, as an access panel does: its own
+  // CAT6 takes a port but is no incoming cable (Davion IDF 2 read "(7) A1" where the riser brings six).
+  const boardsHere = new Set(alarmHeads(host, closet).map((box) => box.deviceId));
   let loops: ReadonlySet<string> | null = null;
   const looped = (device: Device): boolean => (loops ??= loopedSpeakers(host)).has(device.id);
   for (const device of closet.field) {
@@ -202,7 +205,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       // Cable already in the walls (a Cable Type marked existing) comes in with nothing new to pull (Watchung gap 11).
       // A speaker fed from the one before it on its zone's loop brings no cable of its own into the closet.
       const onLoop = run.code === "U1" && looped(device);
-      if (head !== "amp" && !onLoop && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
+      if (head !== "amp" && !onLoop && !(boardsHere.has(device.id) && CAT6.test(run.code)) && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
       } else if (CAT6.test(run.code) && othersNetwork(host, device, run.code)) {
@@ -268,9 +271,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     return words === equipment.description ? equipment : { ...equipment, description: words };
   };
   for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
-  // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
+  // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02); an
+  // expansion homed to another closet hangs there (lens-head.ts).
   const lens = lensPanel ? null : lensWall(host, all);
-  if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
+  for (const box of lens?.boxes ?? []) if (box.closetKey === closet.key) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
   // The alarm panels and expanders on the plan (Type I1, I2); the panel takes this closet's RS-485 runs. A job with no
   // panel Device still gets one BP52 for its M6 keypads' D3, as before.
   const alarmBoxes = alarmHeads(host, closet);
@@ -375,14 +379,14 @@ export function upsOverload(closetName: string, items: readonly GearItem[]): str
  */
 function lensRuns(host: WallFieldHost, closet: Closet, lens: NonNullable<ReturnType<typeof lensWall>>, runs: Map<string, number>): void {
   const landed = new Set(lens.boxes.flatMap((b) => b.lands.map((l) => l.deviceId)));
+  const here = new Set(lens.boxes.filter((b) => b.closetKey === closet.key).flatMap((b) => b.lands.map((l) => l.deviceId)));
   const lensCode = (code: string) => /^S\d/.test(code);
   for (const device of closet.field) {
     if (!landed.has(device.id)) continue;
     for (const run of homeRunsOf(host, device)) if (lensCode(run.code)) runs.set(run.code, (runs.get(run.code) ?? 0) - run.count);
   }
-  if (lens.closetKey !== closet.key) return;
   for (const device of host.devices) {
-    if (!landed.has(device.id)) continue;
+    if (!here.has(device.id)) continue;
     for (const run of homeRunsOf(host, device)) if (lensCode(run.code)) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
   }
 }

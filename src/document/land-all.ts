@@ -7,6 +7,7 @@ import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
 import { typicalCodeOf } from "./systems/host.ts";
 import { isAmplifier } from "./systems/paging-zones.ts";
+import { isExistingCable } from "./cable-types.ts";
 import { isPoleCloset, landPoles, poleLandAction, poleLands } from "./pole-switch.ts";
 
 /**
@@ -56,6 +57,16 @@ function isDataRun(host: LandHost, run: CableRun): boolean {
   return isDataCode(code);
 }
 
+/**
+ * Data cable the job reuses, under a code of its own ("A1X", a copy of A1 marked existing: Englewood). It is no
+ * plain A-number, so nothing asked it to land; in a closet with EDC's own switch it still needs one of that
+ * switch's ports (Englewood's Snack Shop: four reused cameras on the new eight-port NetWay, none with a port).
+ */
+function isReusedDataRun(host: LandHost, run: CableRun): boolean {
+  const type = run.cableTypeId ? host.cableTypes.find((item) => item.id === run.cableTypeId) : undefined;
+  return isExistingCable(type) && /^A\d+[A-Z]+$/i.test(type?.code ?? "");
+}
+
 /** A fiber cable (N1, the NetWay's strands): a camera's fiber lands on the switch's SFP ports (bughunt 14). */
 export function isFiberRun(host: LandHost, run: CableRun): boolean {
   const code = run.cableTypeId ? host.cableTypes.find((type) => type.id === run.cableTypeId)?.code : undefined;
@@ -68,13 +79,16 @@ export function isFiberRun(host: LandHost, run: CableRun): boolean {
  */
 export function unlandedIn(host: LandHost, closet: Closet): CableRun[] {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
+  // Reused cable in a closet whose switch is not EDC's lands on gear Plot cannot see: left alone (cable-types.ts).
+  let own: boolean | undefined;
+  const ownSwitch = (): boolean => (own ??= !switchByOthers(host, closet) && closetSwitch(host, closet) !== null);
   const runs = runsOf(host).filter((run) => {
     if (run.cord || run.a.kind !== "device" || run.b.kind !== "open") return false;
     const device = devices.get(run.a.deviceId);
     // A panel's own data cable lands as any cable does (unlandedPanels leaves a panel with one alone):
     // a Verkada AC12 at its door runs its CAT6 home to the closet switch (Avon, Hillsdale, S30-2).
     if (!device || !isWork(device) || figureOf(host, device) === "switch") return false;
-    if (!isDataRun(host, run) && !(isFiberRun(host, run) && figureOf(host, device) === "camera")) return false;
+    if (!isDataRun(host, run) && !(isFiberRun(host, run) && figureOf(host, device) === "camera") && !(ownSwitch() && isReusedDataRun(host, run))) return false;
     return homeClosetOf(host, device)?.closet.id === closet.id;
   });
   const name = (run: CableRun): string => (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name ?? "" : "");
