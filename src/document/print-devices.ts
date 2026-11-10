@@ -27,6 +27,8 @@ import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-li
 import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
+import { headEndStacks, STACK_LABEL_SHARE } from "./head-end-stack.ts";
+import { widthOf } from "./front-layout-kit.ts";
 import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, sheetWordPt, tagsOnPlan, type BubbleHost, type TagFit } from "./tag-bubble.ts";
 
@@ -650,7 +652,11 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
 export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil; blackSymbols?: true; lineSymbols?: true }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
-  const devices = shownDevices(document, sheet);
+  const every = shownDevices(document, sheet);
+  // Many like panels at one closet print as one symbol with their run of tags under it (head-end-stack.ts).
+  const stacks = headEndStacks(document, every);
+  const folded = new Set(stacks.flatMap((stack) => stack.rest.map((device) => device.id)));
+  const devices = folded.size > 0 ? every.filter((device) => !folded.has(device.id)) : every;
   if (planNeedsCasing(sheet, true)) {
     // `.device-layer.is-cased`: a white casing round each glyph over a Color Underlay, hugging its ink.
     for (const device of devices) {
@@ -671,6 +677,12 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
+  for (const stack of stacks) {
+    const p = stack.lead.placement;
+    const sizePt = tagSizePt(document.tagSizePt) * STACK_LABEL_SHARE;
+    const wide = widthOf(stack.label, sizePt, false);
+    page.inLayer(stack.lead.layerId, () => page.haloTextIn({ xIn: view.x + p.xIn - wide / 2, yIn: view.y + p.yIn + p.heightIn / 2 + (sizePt / 72) * 0.95, text: stack.label, sizePt, color: tagInk(stack.lead), halo: TAG_HALO, font: TAG_FONT }));
+  }
   const tagged = taggedDevices(document, devices);
   const bubbleIn = sheetBubbleIn(document, tagged);
   const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));

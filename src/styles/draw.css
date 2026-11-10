@@ -111,6 +111,23 @@
   pointer-events: none;
 }
 
+/* The run of tags under one symbol that stands for many like panels at a
+   closet (head-end-stack.ts): "ACP-1-01 to ACP-1-23", haloed as a tag is. */
+.device-stack-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 0);
+  white-space: nowrap;
+  font-family: var(--font-paper-arial);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--paper-ink);
+  -webkit-text-stroke: 0.3em var(--paper);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
 /* The split bubble (tag-bubble.ts): name on top, cable bottom left, typical
    bottom right. Its paper disc is its halo on a dark aerial, as the PDF
    prints it; the ring and words take the tag's color, so a pick turns it
