@@ -1,5 +1,6 @@
 import { atRest, fits, isFieldKind, offer, rawMoney, refusalWords, type FieldKind } from "./field-kinds.ts";
 import { placeFloating } from "./float.ts";
+import { FLOOR_HINT, FLOOR_SHORT } from "../document/floor-label.ts";
 
 /** Fired on a field when a typed key or a paste was refused whole. */
 export const REFUSED_KEY = "plot:refused-key";
@@ -80,10 +81,13 @@ export function hideFieldTip(): void {
   if (tip) tip.hidden = true;
 }
 
-function say(field: Field, words: string): void {
+function say(field: HTMLElement, words: string, ms = TIP_MS, reason = false): void {
   if (!words) return;
   tipStays = false;
   const node = tipNode();
+  // A reason may run to two lines; a screen reader hears it from the field's own note, not twice.
+  node.classList.toggle("is-reason", reason);
+  node.toggleAttribute("aria-hidden", reason);
   const anchor = field.closest<HTMLElement>(".pp-input, .p-field, .arg-pill, .cp-field, .menu-field") ?? field;
   // The same tip for the same field stays put: a held key does not make it blink.
   if (tipFor !== field || node.hidden || node.textContent !== words) {
@@ -93,7 +97,7 @@ function say(field: Field, words: string): void {
   }
   tipFor = field;
   window.clearTimeout(tipTimer);
-  tipTimer = window.setTimeout(hideFieldTip, TIP_MS);
+  tipTimer = window.setTimeout(hideFieldTip, ms);
 }
 
 /** Put text in at the caret with the browser's own insert, so its undo stack keeps the step. */
@@ -174,13 +178,32 @@ function settle(target: EventTarget | null): void {
   hit.field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: shown }));
 }
 
+/** How long a refused value's reason and red ring stay. */
+export const REASON_MS = 5000;
+
 /**
- * The tip under a field for a value its own check refused on Enter or Tab: the
- * same chip a refused key shows, so every refusal reads alike.
+ * A reason cut to what a tip can hold: its first sentence, and the long floor
+ * rules as one short line. The whole reason stays in the field's own note
+ * for a screen reader.
+ */
+export function shortReason(why: string): string {
+  const text = why.trim();
+  if (text.startsWith(FLOOR_HINT)) return FLOOR_SHORT;
+  if (/^Type a floor from 1 to 200/.test(text)) return "Type a floor from 1 to 200, or P1, M1 or R";
+  const first = /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
+  return first.replace(/\.$/, "");
+}
+
+/**
+ * The tip under a field (or a button) for a value its own check refused on
+ * Enter or Tab: the same chip a refused key shows, so every refusal reads
+ * alike, and floating, so no row under the field moves (the note that used
+ * to sit under the row pushed the rows below it down, seven lines for a floor).
  */
 export function sayAtField(field: HTMLElement, words: string): void {
-  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field.isContentEditable)) return;
-  say(field as Field, words);
+  say(field, shortReason(words), REASON_MS, true);
+  // The reason leaves with the first key of the fix.
+  field.addEventListener("input", () => tipFor === field && hideFieldTip(), { once: true });
   // A value refused as the field is left (Tab, a click away) is said after the leaving: the tip runs out its time.
   tipStays = true;
 }

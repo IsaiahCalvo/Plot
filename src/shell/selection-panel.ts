@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
@@ -940,12 +941,14 @@ function refuse(field: PanelField, why: string): void {
   field.classList.add("is-invalid");
   field.setAttribute("aria-invalid", "true");
   const note = document.createElement("p");
-  note.className = "pp-error";
+  // Heard, not seen: the words show in the tip under the field, so no row moves (field-guard.ts).
+  note.className = "pp-error is-heard";
   note.id = `pp-error-${field.dataset.ppEdit ?? "field"}`;
   note.setAttribute("role", "alert");
   note.textContent = !was ? `${why}.` : `${why}, so it is still “${was}”.`;
   row?.after(note);
   field.setAttribute("aria-describedby", note.id);
+  sayAtField(field, why);
   const clear = (): void => {
     if (refusals.get(field) !== clear) return;
     refusals.delete(field);
@@ -958,7 +961,7 @@ function refuse(field: PanelField, why: string): void {
   };
   refusals.set(field, clear);
   field.addEventListener("input", clear, { once: true });
-  const timer = window.setTimeout(clear, 5000);
+  const timer = window.setTimeout(clear, REASON_MS);
 }
 
 /** Each refused field's way to clear its red ring and note. */

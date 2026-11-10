@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "../shell/field-guard.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
 import type { Typical, TypicalPart } from "../document/typicals.ts";
@@ -57,14 +58,14 @@ function showError(field: HTMLElement, said: string): void {
   const holder = field.closest(".pp-row, .ty-part, .ty-cable-row, .ty-height-row") ?? field.parentElement;
   holder?.parentElement?.querySelectorAll(".pp-error[data-ty-error]").forEach((node) => node.remove());
   const note = document.createElement("p");
-  note.className = "pp-error";
+  // Heard, not seen: the words show in the tip under the field, so no row moves (field-guard.ts).
+  note.className = "pp-error is-heard";
   note.dataset.tyError = "";
   note.setAttribute("role", "alert");
   note.textContent = why.endsWith(".") ? why : `${why}.`;
   holder?.after(note);
-  // A row at the panel's foot would hide it below the fold (UI audit 40).
-  note.scrollIntoView?.({ block: "nearest" });
   field.setAttribute("aria-invalid", "true");
+  sayAtField(field, said);
   const clear = (): void => {
     window.clearTimeout(timer);
     field.removeEventListener("input", clear);
@@ -73,7 +74,7 @@ function showError(field: HTMLElement, said: string): void {
   };
   field.addEventListener("input", clear, { once: true });
   // No red ring left on a field that holds a good value again.
-  const timer = window.setTimeout(clear, 5000);
+  const timer = window.setTimeout(clear, REASON_MS);
 }
 
 /** A refused value typed in place: the old one comes back, picked, and the note says it is still there. */

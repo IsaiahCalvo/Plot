@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { cleanFillStyle, FILL_GRAY, FILL_PRESETS, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyle, type FillStyleInput } from "../document/fill-style.ts";
 import { hatchPattern } from "../document/hatch.ts";
 import { wallDraft } from "../sheet/wall-focus.ts";
@@ -124,9 +125,11 @@ function showRefusal(field: HTMLElement, why: string | void): void {
   field.setAttribute("aria-invalid", "true");
   const row = field.closest(".pp-row");
   row?.parentElement?.querySelector(".fs-error")?.remove();
-  row?.insertAdjacentHTML("afterend", `<p class="pp-error fs-error" role="alert"></p>`);
+  row?.insertAdjacentHTML("afterend", `<p class="pp-error fs-error is-heard" role="alert"></p>`);
   const note = row?.nextElementSibling;
   if (note) note.textContent = old ? `${why.replace(/\.$/, "")}, so it is still “${old}”.` : why;
+  // Heard from the note, seen in the tip under the field: no row moves.
+  sayAtField(field, why);
   const clear = (): void => {
     window.clearTimeout(timer);
     field.removeEventListener("input", clear);
@@ -134,7 +137,7 @@ function showRefusal(field: HTMLElement, why: string | void): void {
     note?.remove();
   };
   field.addEventListener("input", clear, { once: true });
-  const timer = window.setTimeout(clear, 5000);
+  const timer = window.setTimeout(clear, REASON_MS);
 }
 
 function onClick(event: MouseEvent): void {

@@ -124,6 +124,8 @@ export function parseFloor(text: unknown): number | null {
 
 /** The words Plot says when a floor is refused. */
 export const FLOOR_HINT = "Type a building floor of 1 or more, P1 for the first level below grade, LL for a lower level, G for a ground floor, M1 for a mezzanine or R for the roof";
+/** The same in one short line, for the tip under a field. */
+export const FLOOR_SHORT = "Type a floor like 2, P1, LL, G, M1 or R";
 
 /**
  * Floors between two floors, with no floor 0 between P1 and 1. A mezzanine
