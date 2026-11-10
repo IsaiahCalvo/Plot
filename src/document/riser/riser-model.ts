@@ -222,6 +222,19 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (isHeadEnd(host, device) && !fieldExpander) {
       const system = systemHead(host, device);
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
+      // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
+      // (Davion: BE-1-01 in the IDF to the panel in IDF 2; the wall layouts and the Cable Schedule had it, the riser none).
+      const bus = alarm.get(device.id)?.from;
+      const busHome = bus && bus.device.id !== device.id ? deviceHome(host, bus.device)?.closet : undefined;
+      if (bus && busHome && busHome.id !== home.closet.id && (bus.panel || expanderInCloset(bus.device, busHome))) {
+        const cables = specItems(device.cable).filter((item) => !patched(host.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? ""));
+        if (cables.length > 0) {
+          const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
+          const entry = from.get(busHome.id) ?? { cables: [], deviceIds: [] };
+          from.set(busHome.id, { cables: addCables(entry.cables, cables), deviceIds: [...entry.deviceIds, device.id] });
+          onward.set(home.closet.id, from);
+        }
+      }
       continue;
     }
     // A camera homed to a pole or outdoor enclosure draws beside it, on the enclosure's building and floor:
