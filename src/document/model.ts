@@ -1087,13 +1087,20 @@ function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | 
 }
 
 function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
+  // Only the Section that holds the Sheet is made anew, and none when the Sheet is as it was (a pick,
+  // a note let go on the way to another Sheet): new Sections around the same Sheets read as another
+  // job, and each row picked in a schedule worked all 13 schedules out again, 0.3 s a click on 498 Devices.
+  let changed = false;
+  const sections = document.sections.map((section) => {
+    const at = section.sheets.findIndex((sheet) => sheet.id === sheetId);
+    if (at < 0 || section.sheets[at] === next) return section;
+    changed = true;
+    return { ...section, sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)) };
+  });
   return {
     ...document,
     project: { ...document.project, updatedAt: nowIso(now) },
-    sections: document.sections.map((section) => ({
-      ...section,
-      sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)),
-    })),
+    sections: changed ? sections : document.sections,
   };
 }
 

@@ -1,7 +1,8 @@
 import { type DetailItem } from "../detail-layout.ts";
 import { canvasPt, PAGE_DRAWING_SCALE, titleBaselineIn, TYPE, WALL } from "../paper-tokens.ts";
 import { boldWidthIn, wrapRegularText } from "../print-text.ts";
-import { TEXT } from "../typical-gen/geometry.ts";
+import { TEXT, textWidth, type Prim } from "../typical-gen/geometry.ts";
+import { shortBarLabel } from "../typical-gen/net-rack.ts";
 import type { WallColumn } from "./columns.ts";
 
 /**
@@ -130,13 +131,27 @@ export function printedWeights(column: WallColumn["column"], scale: number): Wal
   const low = printedPt(smallestWords(column), scale) < WALL_MIN_TEXT_PT;
   if (Math.abs(k - 1) < 1e-9 && !low) return column;
   const prims = column.drawing.prims.map((p) => {
-    if (p.t === "text") return low && p.size < floor ? { ...p, size: floor } : p;
+    if (p.t === "text") return low && p.size < floor ? raised(p, floor) : p;
     const q = { ...p } as Record<string, unknown>;
     for (const key of ["w", "sw"] as const) if (typeof q[key] === "number" && key in p && (key === "sw" || p.t !== "rect")) q[key] = (q[key] as number) * k;
     if (Array.isArray(q.dash)) q.dash = (q.dash as number[]).map((d) => d * k);
     return q as typeof p;
   });
   return { ...column, drawing: { ...column.drawing, prims }, hash: `${column.hash}:w${k.toFixed(4)}${low ? `:t${floor.toFixed(4)}` : ""}` };
+}
+
+/**
+ * A word brought up to the 4.5 pt floor. A rack bar's words were shrunk to fit beside its key bubble, so grown
+ * again they ran under it ("PP-1, Patch Panel..." lost its P on Watchung Hills G02, look pass 11): the bar then
+ * says its tag alone, as a bar too narrow for its words does, and the key names the product.
+ */
+function raised(p: Extract<Prim, { t: "text" }>, floor: number): Prim {
+  if (p.tag?.startsWith("itemLabel:") && p.anchor === "middle") {
+    const short = shortBarLabel(p.s);
+    const room = textWidth(p.s, p.size);
+    if (short && textWidth(p.s, floor) > room * 1.02 && textWidth(short, floor) <= room * 1.02) return { ...p, s: short, size: floor };
+  }
+  return { ...p, size: floor };
 }
 
 export function wallFieldItems(all: readonly WallColumn[], w: number, h: number): DetailItem[] {

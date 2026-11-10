@@ -6,6 +6,7 @@ import { isPhotoSheet } from "./photo-page/photo-sheets.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { handWorkOf, plainPage, type HandWork } from "./recipes/generated.ts";
+import { wallRidesElsewhere } from "./wall-fields/sheets.ts";
 
 /**
  * Never drop his notes with a page (BUILD-PLAN slice 1). A Sheet Plot draws
@@ -52,6 +53,8 @@ export function keepHandWork(before: PlotDocument, after: PlotDocument, spare: R
       // A page that only moved to a new number (its key still drawn) is not dropped.
       if (marks.has(markOf(section.letter, sheet))) continue;
       if (sheet.generated && moved.has(`${section.letter}|${sheet.generated.recipe}|${sheet.generated.title}|${sheet.titleBlock.drawingTitle}`)) continue;
+      // A closet's wall set beside its neighbour's still prints: a title typed on its old page keeps no blank draft.
+      if (handWorkOf(sheet) === "title" && wallRidesElsewhere(after as never, sheet)) continue;
       // Its id is free: a Sheet is dropped only when no Sheet in `after` has its id.
       const id = sheet.id;
       // Only a typed title on it: nothing else to print, so it waits off the issued set.

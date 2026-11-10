@@ -3293,7 +3293,9 @@ export function bindDesk(input: {
 
   // A cell or control in a split view pane keeps the keys (docs/ui/split-view/DESIGN.md).
   // So does a title block field he is typing in, on the Sheet or in the big copy (title-block-expand.ts).
-  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing")) focusDeskForKeys(desk);
+  // So does the schedule's Find box: a hit on another Sheet opens that Sheet, and the next Enter
+  // must find again (Excel's Find Next), not walk the grid a row down (hand walk 2026-11-10).
+  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing, [data-grid-find], [data-grid-filter-menu], [data-grid-note]")) focusDeskForKeys(desk);
 }
 
 /** The bound desk's dock binder (bindDesk), for a patch that swaps the dock slot alone. */

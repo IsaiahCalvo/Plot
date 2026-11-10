@@ -70,6 +70,12 @@ export type ReconcileInput = {
   readonly owns: (sheet: Sheet) => boolean;
   /** The page for a want at an id, from the matched Sheet when there is one. */
   readonly make: (want: PageWant, id: string, existing: Sheet | undefined) => Sheet;
+  /**
+   * True for a dropped page whose drawing now prints on another of these pages (a closet's wall set beside
+   * its neighbour's). Kept for a typed title alone it would be a blank draft holding its number, and the
+   * set's Drawing numbers would skip it (Watchung Hills G03, G05, G07, look pass 11).
+   */
+  readonly ridesElsewhere?: (sheet: Sheet) => boolean;
 };
 
 /**
@@ -93,6 +99,7 @@ export function reconcilePages(section: SectionLike, input: ReconcileInput): She
   // (Englewood's C07 printed a blank page once the campus riser left, shared.md S36).
   for (const sheet of old) {
     const work = used.has(sheet) ? null : handWorkOf(sheet);
+    if (work === "title" && input.ridesElsewhere?.(sheet)) continue;
     if (work) others.push(work === "title" ? { ...plainPage(sheet), inSet: false } : plainPage(sheet));
   }
   const reserved = new Set(others.filter((sheet) => recipeOf(sheet, letter) === null).map((sheet) => sheetNumber(sheet.id)));

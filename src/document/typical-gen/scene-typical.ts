@@ -1,5 +1,5 @@
 import { CAMERAS, MOUNTS } from "./camera-catalog.ts";
-import { keyBubbleScale } from "./annotate.ts";
+import { keyBubbleScale, withByOthers } from "./annotate.ts";
 import { digitBaseline, pt, wrap, type Drawing, type Face, type PathSeg, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { placeArt, placeStack } from "./scene-art.ts";
@@ -100,7 +100,7 @@ function extraKeys(spec: TypicalSpec, scene: Scene, groups: Map<string, Text[]>)
   let y = last[last.length - 1]!.y + pitch;
   const out: Prim[] = [];
   for (const e of extras) {
-    const words = wrap([e.text, e.byOthers ? "(by others)" : ""].filter(Boolean).join(" "), ref.size, scene.size[0] - ref.x - 0.15, style);
+    const words = wrap(withByOthers(e.text, e.byOthers), ref.size, scene.size[0] - ref.x - 0.15, style);
     const cy = y - digitBaseline(ref.size);
     out.push(...placeSymbol("keyBubble", cx, cy, { tag: "keyList", scale: keyBubbleScale(e.key) }));
     out.push({ t: "text", x: cx, y, s: String(e.key), size: ref.size, anchor: "middle", ...style, tag: "keyDigit" });

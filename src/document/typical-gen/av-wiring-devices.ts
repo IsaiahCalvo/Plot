@@ -81,7 +81,7 @@ export function avBoxHeight(slot: AvSlot): number {
 export function nameLines(slot: AvSlot): string[] {
   const p = slot.part;
   const words = p.nameLines ? [...p.nameLines] : wrap(p.label, TEXT.name, slot.box.w + pt(3) + 1e-6);
-  if (p.byOthers) words.push("(by others)");
+  if (p.byOthers && !/\(by others\)\s*$/i.test(p.label)) words.push("(by others)");
   if (p.tapText) words.push(p.tapText);
   if (p.boxNote) words.push(...wrap(p.boxNote, TEXT.name, slot.box.w + pt(24)));
   return words;

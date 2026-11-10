@@ -109,7 +109,7 @@ export const IP_SPEAKER_V21: TypicalSpec = {
 /** Two screws on a speaker's own strip or Euroblock: the sheets do not name them, so they read + and -. */
 const PAIR = [{ name: "+", role: "signal" as const }, { name: "-", role: "signal" as const }];
 
-type WallSpeaker = { code: string; id?: string; label: string; keyText: string; productId: string; size: { w: number; h: number; d: number }; heightIn: number; tapWatts: number; taps: string; mount: "wall" | "outdoor"; caption: string; box: PartSpec; notes: string[]; recessed?: boolean };
+type WallSpeaker = { code: string; id?: string; label: string; /** The detail's title words when two details share a label (V25 and V26). */ subtitle?: string; keyText: string; productId: string; size: { w: number; h: number; d: number }; heightIn: number; tapWatts: number; taps: string; mount: "wall" | "outdoor"; caption: string; box: PartSpec; notes: string[]; recessed?: boolean };
 
 function wallSpeaker(s: WallSpeaker): TypicalSpec {
   const spk: PartSpec = {
@@ -121,6 +121,7 @@ function wallSpeaker(s: WallSpeaker): TypicalSpec {
   return {
     code: s.code,
     title: `Paging Type ${s.code} Detail`,
+    ...(s.subtitle ? { subtitle: s.subtitle } : {}),
     font: "arial",
     context: {
       kind: "av", ceilingIn: 108, plenumIn: 24,
@@ -154,13 +155,14 @@ export const HIDDEN_SPEAKER_V24 = wallSpeaker({
 /** Bogen A-Series spec sheets: sealed polypropylene cabinets on a 180 degree aluminum bracket, gold-plated barrier strip, Mil-Std-810E. */
 const weatherBox = backBox("BOX", "Weatherproof Box", 120, { w: 2.5, h: 4.5, d: 2.5 }, "weatherBox");
 export const CABINET_A6T_V25 = wallSpeaker({
-  code: "V25", label: "Outdoor Cabinet Speaker", keyText: "Bogen, 6.5 in All-Weather Cabinet Speaker, 70 V, A6T", productId: "Bogen A6T",
+  // Both Bogen cabinets on one Sheet read as one detail drawn twice (Saddle River V8 and V9, look pass 11): the title names the size.
+  code: "V25", label: "Outdoor Cabinet Speaker", subtitle: "Outdoor Cabinet Speaker, 6.5 in (Bogen A6T)", keyText: "Bogen, 6.5 in All-Weather Cabinet Speaker, 70 V, A6T", productId: "Bogen A6T",
   size: { w: 7.125, h: 13.4375, d: 7.6875 }, heightIn: 120, tapWatts: 8, taps: "32, 16 or 8 W", mount: "outdoor", caption: "Wall Mounted - Exterior",
   box: weatherBox,
   notes: ["Fix the bracket to the wall over the box and tie a safety strap to the cabinet's brass insert.", "Exterior: 3/4\" conduit and fittings rated for wet locations."],
 });
 export const CABINET_A2T_V26 = wallSpeaker({
-  code: "V26", label: "Outdoor Cabinet Speaker", keyText: "Bogen, 5.25 in All-Weather Cabinet Speaker, 70 V, A2T", productId: "Bogen A2T",
+  code: "V26", label: "Outdoor Cabinet Speaker", subtitle: "Outdoor Cabinet Speaker, 5.25 in (Bogen A2T)", keyText: "Bogen, 5.25 in All-Weather Cabinet Speaker, 70 V, A2T", productId: "Bogen A2T",
   size: { w: 9, h: 8, d: 8.25 }, heightIn: 120, tapWatts: 4, taps: "16, 8 or 4 W", mount: "outdoor", caption: "Wall Mounted - Exterior",
   box: weatherBox,
   notes: ["Fix the bracket to the wall over the box and tie a safety strap to the cabinet's brass insert.", "Exterior: 3/4\" conduit and fittings rated for wet locations."],
