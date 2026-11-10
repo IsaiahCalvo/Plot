@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { autoRoomsFor, withAutoLocations } from "../document/auto-location.ts";
+import { autoRoomsFor, withAutoLocations, type AutoRooms } from "../document/auto-location.ts";
+import { planRoomsCli } from "./plan-rooms-cli.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { serializePatchingTsv, serializePatchingXlsx } from "../document/patching.ts";
@@ -35,9 +36,9 @@ function tableOf(args: Args): TableId {
   return id;
 }
 
-/** The document as Excel sees it: each blank Location its room (the Zones on the plan). */
-function asExcelSees(document: PlotDocument): PlotDocument {
-  return withAutoLocations(document, autoRoomsFor(document));
+/** The document as Excel sees it: each blank Location its room (a Zone on the plan, or the room the PDF plan names), as the printed schedule shows it. */
+function asExcelSees(document: PlotDocument, rooms: AutoRooms): PlotDocument {
+  return withAutoLocations(document, autoRoomsFor(document, rooms));
 }
 
 export function scheduleSet(ctx: Ctx, args: Args) {
@@ -123,9 +124,10 @@ export async function scheduleImport(ctx: Ctx, args: Args) {
   const file = path.resolve(need(args, "file", "the Excel file, like --file cable.xlsx (.xlsx, .csv or .tsv)"));
   const keep = keepOf(args);
   const rows = await fileRows(file);
-  if (tableSpec(id).source === "devices") return importDeviceTable(job, id, rows, keep, args);
+  const rooms = await planRoomsCli(job.document);
+  if (tableSpec(id).source === "devices") return importDeviceTable(job, id, rows, keep, args, rooms);
   const spec = tableSpec(id);
-  const shownDoc = asExcelSees(job.document);
+  const shownDoc = asExcelSees(job.document, rooms);
   const copy = job.document.scheduleCopies.tables?.[id];
   // A trial first, as the desk does: a clash stops here, before the job changes.
   let resolutions: TableClashResolution[] | undefined;
@@ -139,7 +141,7 @@ export async function scheduleImport(ctx: Ctx, args: Args) {
     plan = planTableImport({ shown: shownDoc, id, rows, copy, resolutions });
   }
   const message = `Imported from Excel. ${tableImportSummary(plan.report, spec.unit)}`;
-  const steps: PlotAction[] = tableImportSteps(job.document, id, plan.edits, undefined, plan.fileCopy);
+  const steps: PlotAction[] = tableImportSteps(job.document, id, plan.edits, rooms, plan.fileCopy);
   const { document: _document, ...step } = applySteps(job, steps, { label: flag(args, "label") ?? tableImportLabel(plan.report, id), dryRun: bool(args, "dry-run") });
   return {
     ...step,
@@ -151,12 +153,13 @@ export async function scheduleImport(ctx: Ctx, args: Args) {
   };
 }
 
-export function scheduleExport(ctx: Ctx, args: Args) {
+export async function scheduleExport(ctx: Ctx, args: Args) {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const id = tableOf(args);
   const out = path.resolve(flag(args, "out") ?? tableFileName(job.document.project.name, id));
   const tsv = /\.(tsv|txt)$/i.test(out);
-  const doc = asExcelSees(job.document);
+  const rooms = await planRoomsCli(job.document);
+  const doc = asExcelSees(job.document, rooms);
   if (/\.csv$/i.test(out)) throw new ArgsError("Plot writes .xlsx or .tsv. Excel opens both.");
   const bytes =
     id === "patching" ? (tsv ? serializePatchingTsv(doc) : serializePatchingXlsx(doc))
@@ -164,7 +167,7 @@ export function scheduleExport(ctx: Ctx, args: Args) {
     : tsv ? serializeModelTableTsv(doc, id) : serializeModelTableXlsx(doc, id);
   writeFileSync(out, bytes);
   // The copy the next import compares against, kept in the job (no undo step when it is the same).
-  const { document: _document, ...step } = applySteps(job, [{ type: "exportSchedule", kind: id }], { label: `Export ${tableSpec(id).title}` });
+  const { document: _document, ...step } = applySteps(job, [{ type: "exportSchedule", kind: id, rooms }], { label: `Export ${tableSpec(id).title}` });
   return { file: out, rows: tableData(doc, id).rows.length, copyKept: step.changed, revision: step.revision };
 }
 

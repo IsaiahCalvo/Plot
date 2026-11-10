@@ -77,3 +77,19 @@ export async function withPlanRoomsCli(document: PlotDocument): Promise<PlotDocu
   // A locked page's copy of the job fills its blank Locations the same way, as the desk's Issue does.
   return withLockedCopies(withRoomsFilled(document, found), (copy) => withRoomsFilled(copy, found));
 }
+
+/** Rooms for the Devices given, read off their PDF plans with Node's pdf.js. */
+export async function planRoomsFound(document: PlotDocument): Promise<{ deviceId: string; room: string }[]> {
+  // A plan Node can't read names no room; it is not read again on every save.
+  return roomsFromPlans(document, (underlay) => readLabelsNode(underlay).catch(() => ({ labels: [], mask: null, pxPerIn: 1, x0: 0, y0: 0 })));
+}
+
+/**
+ * Every placed Device's room off its PDF plan, typed Location or not: what an Excel export writes for a
+ * blank Location and what an import reads a Location against, as the desk's planRoomsOf.
+ */
+export async function planRoomsCli(document: PlotDocument): Promise<Record<string, string>> {
+  const devices = document.devices.map((device) => (device.fields?.location ? { ...device, fields: { ...device.fields, location: "" } } : device));
+  const found = await roomsFromPlans({ ...document, devices }, readLabelsNode).catch(() => []);
+  return Object.fromEntries(found.map((item) => [item.deviceId, item.room]));
+}

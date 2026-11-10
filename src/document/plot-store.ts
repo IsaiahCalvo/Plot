@@ -31,7 +31,7 @@ import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
 import { PATCHING_TITLE, patchingExcelIdsOf, patchingTableOf, patchingXlsxPathFor } from "./patching.ts";
 import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
-import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
+import { autoRoomsFor, planRoomsStillTrue, roomsOfEntries, withAutoLocations, type PlanRoomEntries } from "./auto-location.ts";
 import { openFailure, openFailureTip, technicalDetail } from "./file-errors.ts";
 import { attachmentsIn, attachmentsOut } from "./attachment-store.ts";
 
@@ -266,19 +266,62 @@ function patchingRecordFor(filePath: string): string {
   return path.join(backupFolderFor(filePath), "patching-excel-written.json");
 }
 
+/** The rooms read off the plans at the last write of the job's Excel, or null. */
+function keptPlanRooms(filePath: string): PlanRoomEntries | null {
+  try {
+    const record = patchingRecordFor(filePath);
+    const kept = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { planRooms?: PlanRoomEntries }).planRooms : undefined;
+    return kept && typeof kept === "object" ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The kept plan rooms that still hold for this document: what a save writes with no fresh reading. */
+export function patchingPlanRooms(filePath: string, document: PlotDocument): Record<string, { at: string; room: string }> {
+  return planRoomsStillTrue(document, keptPlanRooms(filePath));
+}
+
+/** The job's Excel rows as they print: each blank Location its room, a Zone ahead of the plan's own words. */
+function sidecarTable(document: PlotDocument, plan: PlanRoomEntries): string[][] {
+  return patchingTableOf(withAutoLocations(document, autoRoomsFor(document, roomsOfEntries(plan))));
+}
+
+/**
+ * Jobs whose Excel a save wrote with the rooms it had kept. The reader that can open a PDF
+ * (agent/patching-rooms.ts) looks at each once the command or the save is done, and writes the Excel
+ * again when a Device sits somewhere the kept rooms do not cover.
+ */
+export const patchingWrites = new Map<string, PlotDocument>();
+
 /**
  * Write the job's Excel unless it holds edits the job lacks (patching-sidecar.ts). True when Plot kept
- * his file: the save tells him to apply it.
+ * his file: the save tells him to apply it. `plan` is a fresh reading of the rooms on the PDF plans;
+ * without one the rooms kept from the last reading stand in where the Device has not moved.
  */
-export function writePatchingSidecar(filePath: string, document: PlotDocument): boolean {
+export function writePatchingSidecar(filePath: string, document: PlotDocument, plan?: PlanRoomEntries): boolean {
   const target = patchingXlsxPathFor(filePath);
-  const table = patchingTableOf(withAutoLocations(document, zoneRoomsOf(document)));
+  const rooms = plan ?? patchingPlanRooms(filePath, document);
+  if (!plan) patchingWrites.set(filePath, document);
+  const table = sidecarTable(document, rooms);
   const record = patchingRecordFor(filePath);
-  if (holdsEdits(filePath, table)) return true;
-  writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
   mkdirSync(path.dirname(record), { recursive: true });
+  if (holdsEdits(filePath, table, patchingTableOf(document, "typed"))) {
+    // His file stays; the reading is still kept, so the next save does not read the plans again.
+    if (plan) {
+      let last: Record<string, unknown> = {};
+      try {
+        last = JSON.parse(readFileSync(record, "utf8")) as Record<string, unknown>;
+      } catch {
+        last = {};
+      }
+      if (Array.isArray(last.rows)) writeFileAtomic(record, JSON.stringify({ ...last, planRooms: rooms }));
+    }
+    return true;
+  }
+  writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
   // Each tag's Device too: a delete that closes the gap renumbers tags while his workbook keeps the old ones (bughunt 30).
-  writeFileAtomic(record, JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table) }));
+  writeFileAtomic(record, JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table), planRooms: rooms }));
   return false;
 }
 
@@ -293,7 +336,7 @@ export function patchingExcelIds(filePath: string): Record<string, string> | nul
   }
 }
 
-function holdsEdits(filePath: string, table: readonly (readonly string[])[]): boolean {
+function holdsEdits(filePath: string, table: readonly (readonly string[])[], typed: readonly (readonly string[])[]): boolean {
   const target = patchingXlsxPathFor(filePath);
   if (!existsSync(target)) return false;
   const record = patchingRecordFor(filePath);
@@ -303,7 +346,7 @@ function holdsEdits(filePath: string, table: readonly (readonly string[])[]): bo
   } catch {
     last = null;
   }
-  return excelHoldsEdits(readFileSync(target), last, table);
+  return excelHoldsEdits(readFileSync(target), last, table, typed);
 }
 
 /**
@@ -325,13 +368,14 @@ export function acknowledgePatchingExcel(filePath: string, stamp: string, now?: 
   mkdirSync(folder, { recursive: true });
   copyFileSync(target, path.join(folder, `applied-${stampFor(now ?? new Date())} ${path.basename(target)}`));
   const ids = patchingExcelIds(filePath);
-  writeFileAtomic(patchingRecordFor(filePath), JSON.stringify({ rows, ...(ids ? { ids } : {}) }));
+  const planRooms = keptPlanRooms(filePath);
+  writeFileAtomic(patchingRecordFor(filePath), JSON.stringify({ rows, ...(ids ? { ids } : {}), ...(planRooms ? { planRooms } : {}) }));
   return true;
 }
 
 /** True when the job's Excel beside this PLT holds edits the job lacks: the desk shows Apply in the toolbar. */
 export function patchingExcelHoldsEdits(filePath: string, document: PlotDocument): boolean {
-  return holdsEdits(filePath, patchingTableOf(withAutoLocations(document, zoneRoomsOf(document))));
+  return holdsEdits(filePath, sidecarTable(document, patchingPlanRooms(filePath, document)), patchingTableOf(document, "typed"));
 }
 
 /** Open a job file, or say which file is damaged and which backup opens. */
