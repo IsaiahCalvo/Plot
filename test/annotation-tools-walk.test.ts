@@ -200,6 +200,38 @@ describe("annotation tools, in the browser", () => {
     }
   }
 
+  // In Sheet focus a click on the plan picks only the Viewport's frame. A tool
+  // armed there drew in the Viewport anyway and left its thing picked, and once
+  // he clicked away it could not be clicked again. Arming goes into the Viewport.
+  it("a thing drawn from the Sheet can be clicked again, with nothing moving", async () => {
+    const page = await open();
+    const focus = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus ?? "");
+    const frame = async (): Promise<string> => {
+      const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+      return [box.x, box.y, box.width, box.height].map((v) => v.toFixed(1)).join(",");
+    };
+    expect(await focus()).toBe("sheet");
+    const before = await frame();
+    await page.click("[data-desk-tool=line]");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    expect(await frame()).toBe(before);
+    const a = await at(page, 0.3, 0.1);
+    const b = await at(page, 0.45, 0.14);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    const away = await at(page, 0.7, 0.06);
+    await page.mouse.click(away.x, away.y);
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 0);
+    await page.mouse.click((a.x + b.x) / 2, (a.y + b.y) / 2);
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark").length === 0);
+    await page.context().close();
+  }, 90_000);
+
   // A double-click on a Dimension puts focus on its Text size list. A list
   // holds no text, so Delete and Undo there still act on the paper.
   it("Delete and Undo work with focus on a list in the panel", async () => {
