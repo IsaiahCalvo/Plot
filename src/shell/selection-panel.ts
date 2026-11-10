@@ -58,6 +58,7 @@ import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } f
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
 import { nextStepHtml, pageRailHtml } from "./page-rail.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
+import { textTurnOf } from "../document/text-look.ts";
 import { devicePinPos, pinPosEdit, PIN_POS, shapePinPos, shapeTurns } from "../sheet/pin-pos.ts";
 import { installRailMore, moreHtml } from "./rail-more.ts";
 import { installRailFit } from "./rail-fit.ts";
@@ -608,6 +609,8 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   }
   const box = geomBox(shape.geom);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
+  // A closet's tag stays level in its room: it is the closet's spot, not a note to turn.
+  const closetTagHere = (document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.shapeId === shape.id));
   const textGeom = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : null;
   // Rayon and draw.io show a text object's words in the panel too. It writes on
   // leaving the field, one undo step, the same as typing on the canvas.
@@ -622,7 +625,8 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
     ))}
     ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}
-    ${shapeTurns(shape) ? pinPosRow(shapePinPos(shape), [...PIN_POS.map((pos) => pos.name), "Custom"], who) : ""}`;
+    ${shapeTurns(shape) ? pinPosRow(shapePinPos(shape), [...PIN_POS.map((pos) => pos.name), "Custom"], who) : ""}
+    ${shape.geom.kind === "text" && !closetTagHere ? row("Rotation", input({ edit: "text-turn", value: String(shape.geom.rotDeg ?? 0), label: "Rotation, degrees clockwise. One line of Text turns about its first letter", unit: "°", numeric: true, data: who })) : ""}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
   const revisionRow = drawsCloud(shape)
@@ -1323,6 +1327,12 @@ function actionFor(field: PanelField): Edit | string | null {
       const dxIn = edit === "device-x" ? delta : 0;
       const dyIn = edit === "device-y" ? delta : 0;
       return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Device moved" };
+    }
+    case "text-turn": {
+      const value = finite(field);
+      if (typeof value === "string") return "Type the turn in degrees, like 90";
+      const rotDeg = textTurnOf(value);
+      return { action: { type: "setTextLook", sheetId, shapeIds: [shapeId], look: { rotDeg } }, done: rotDeg ? `Text turned to ${rotDeg}°` : "Text level" };
     }
     case "shape-revision": {
       const revision = field.value.trim();

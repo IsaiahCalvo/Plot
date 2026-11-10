@@ -1,3 +1,4 @@
+import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
 import { canCloud, drawsCloud } from "./cloud-border.ts";
@@ -419,16 +420,18 @@ function textSizeInput(sizePt: number | undefined, align?: "left" | "center"): {
 
 export function drawTextOn(
   sheet: Sheet,
-  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; align?: "left" | "center" },
+  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; align?: "left" | "center"; look?: TextLook },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Text box");
   const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
+  const plain = fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt, input.align ?? "left") });
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt, input.align ?? "left") }),
+    // Its weight said outright, and one line's turn, typeface and lean (text-look.ts).
+    geom: input.look ? textGeomWithLook(plain, input.look) : plain,
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

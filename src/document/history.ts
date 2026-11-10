@@ -396,6 +396,8 @@ const LABELS: Record<string, string | null> = {
   setShapeStyle: "Change Style",
   setTextBackground: "Change text background",
   setTextSize: "Change text size",
+  setTextLook: "Change text",
+  deleteShapes: "Delete",
   calibrateDrawingScale: "Set Drawing Scale",
   setDrawingScale: "Set Drawing Scale",
 

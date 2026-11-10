@@ -5,6 +5,8 @@ import { HATCH_PATTERNS, hatchPattern } from "../document/hatch.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { allSheets, type Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
+import type { TextLook } from "../document/text-look.ts";
+import { boldWidthIn, regularWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
@@ -38,6 +40,32 @@ function shapeRow(shape: Shape) {
     fill: canFill(shape) ? { ...fill, word: fillWord(fill) } : null,
     outline: { color: shape.stroke.color, weightIn: shape.stroke.weightIn, dash: shape.stroke.dash },
     ...(shape.wipeout ? { wipeout: true } : {}),
+  };
+}
+
+/** The width that holds the longest line of these words at this size. */
+function fitWidthIn(text: string, sizePt: number | undefined, bold: boolean): number {
+  const size = sizePt ?? SHAPE_TEXT_PT;
+  const measure = bold || sizePt === undefined ? boldWidthIn : regularWidthIn;
+  return Math.max(...text.split(/\r?\n/).map((line) => measure(line, size))) + SHAPE_TEXT_PAD_X_IN * 2 + 0.02;
+}
+
+/** A Text Shape as the list gives it: its words and its look. */
+function textRow(shape: Shape) {
+  const g = shape.geom;
+  if (g.kind !== "text" && g.kind !== "callout") return shapeRow(shape);
+  const bold = g.kind === "text" && g.face ? g.face === "bold" : g.weight !== "regular";
+  return {
+    id: shape.id,
+    kind: g.kind,
+    text: g.text,
+    at: [Math.round(g.origin.xIn * 1000) / 1000, Math.round(g.origin.yIn * 1000) / 1000],
+    color: shape.stroke.color,
+    weight: bold ? "bold" : "regular",
+    ...(g.sizePt !== undefined ? { sizePt: g.sizePt } : {}),
+    ...(g.kind === "text" && g.rotDeg ? { rotateDeg: g.rotDeg } : {}),
+    ...(g.kind === "text" && g.family ? { font: g.family } : {}),
+    ...(g.kind === "text" && g.italic ? { italic: true } : {}),
   };
 }
 
@@ -163,8 +191,8 @@ export const SHAPE_COMMANDS: Command[] = [
   {
     name: "shape list",
     usage: "plot shape list <job> <sheet>",
-    summary: "The shapes drawn on one Sheet: id, kind, Fill (for shapes with an inside) and outline color, weight and dash.",
-    run: (ctx, args) => read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map(shapeRow)),
+    summary: "The shapes drawn on one Sheet: id, kind, Fill (for shapes with an inside) and outline color, weight and dash; for Text also its words, spot, colour, weight, size and turn.",
+    run: (ctx, args) => read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((shape) => (shape.geom.kind === "text" || shape.geom.kind === "callout" ? { ...shapeRow(shape), ...textRow(shape) } : shapeRow(shape)))),
   },
   {
     name: "shape hatches",
@@ -241,6 +269,79 @@ export const SHAPE_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Wipeout");
       if (flag(args, "dry-run")) return result;
       return { ...result, wipeouts: read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.filter((s) => s.wipeout).map((s) => ({ sheet: sheet.id, ...shapeRow(s) })))) };
+    },
+  },
+  {
+    name: "shape text",
+    usage: 'plot shape text <job> <sheet> --at x,y --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
+    summary:
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' colour and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+    run: (ctx, args) => {
+      const ids = words(args, "ids", "shape ids, comma separated");
+      const color = words(args, "color", "a hex code like 000000");
+      const turn = num(args, "rotate");
+      const font = words(args, "font", "arial, calibri or verdana");
+      if (flag(args, "bold") !== undefined && flag(args, "regular") !== undefined) throw new ArgsError("Give --bold or --regular, not both.");
+      const family = font === undefined ? undefined : font.toLowerCase() === "plot" ? null : (font.toLowerCase() as TextLook["family"]);
+      const look: TextLook = {
+        ...(flag(args, "bold") !== undefined ? { weight: "bold" as const } : flag(args, "regular") !== undefined ? { weight: "regular" as const } : {}),
+        ...(turn !== undefined ? { rotDeg: turn } : {}),
+        ...(family !== undefined ? { family } : {}),
+        ...(flag(args, "italic") !== undefined ? { italic: true } : flag(args, "upright") !== undefined ? { italic: false } : {}),
+      };
+      const hasLook = Object.keys(look).length > 0;
+      const stroke = color === undefined ? undefined : { color: color.startsWith("#") ? color : `#${color}` };
+      if (ids !== undefined) {
+        if (!hasLook && !stroke) throw new ArgsError("Say what to change: --bold, --regular, --rotate, --font, --italic, --upright or --color.");
+        const steps = (doc: PlotDocument): PlotAction[] =>
+          findShapes(doc, ids).flatMap(({ sheet, ids: list }) => {
+            for (const id of list) {
+              const kind = sheet.shapes.find((s) => s.id === id)!.geom.kind;
+              if (kind !== "text" && kind !== "callout") throw new ArgsError(`${id} is a ${kind}, not Text.`);
+            }
+            return [
+              ...(hasLook ? [{ type: "setTextLook" as const, sheetId: sheet.id, shapeIds: list, look }] : []),
+              ...(stroke ? [{ type: "setShapeStyle" as const, sheetId: sheet.id, shapeIds: list, style: { stroke } }] : []),
+            ];
+          });
+        const result = write(ctx, args, steps, "Change text");
+        return { ...result, ...(flag(args, "dry-run") ? {} : { shapes: read(ctx, args, (doc) => findShapes(doc, ids).flatMap(({ sheet, ids: list }) => sheet.shapes.filter((s) => list.includes(s.id)).map(textRow))) }) };
+      }
+      const at = parsePairArg(args, "at", "the box's top left, like 4.5,3.2");
+      const text = words(args, "text", "the words");
+      if (!text?.trim()) throw new ArgsError('Say the words: --text "ROOM 104".');
+      const size = num(args, "size");
+      const width = num(args, "width");
+      const background = words(args, "background", "none, white or border");
+      if (background !== undefined && !["none", "white", "border"].includes(background)) throw new ArgsError(`--background takes none, white or border, not "${background}".`);
+      const before = new Set(read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((s) => s.id)));
+      const steps = (doc: PlotDocument): PlotAction[] => {
+        const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+        return [{
+          type: "drawText",
+          sheetId: sheet.id,
+          origin: { xIn: at.x, yIn: at.y },
+          text,
+          // A room name's box fits its words unless a width is said: the Text tool's 2 in box covered the plan round it.
+          ...(width !== undefined ? { widthIn: width } : { widthIn: fitWidthIn(text, size, look.weight === "bold"), heightIn: 0.05 }),
+          ...(size !== undefined ? { sizePt: size } : {}),
+          background: (background ?? "none") as "none" | "white" | "border",
+          ...(stroke ? { stroke } : {}),
+          ...(hasLook ? { look } : {}),
+        }];
+      };
+      const result = write(ctx, args, steps, "Text");
+      if (flag(args, "dry-run")) return result;
+      return { ...result, shapes: read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "")).shapes.filter((s) => !before.has(s.id)).map(textRow)) };
+    },
+  },
+  {
+    name: "shape delete",
+    usage: "plot shape delete <job> <ids>",
+    summary: "Delete Shapes by id (comma separated; a unique start of an id works; plot shape list shows them), as picking them and pressing Delete. A Shape on a locked Layer is refused. One undo step.",
+    run: (ctx, args) => {
+      const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, arg(args, 1, "the shape ids")).map(({ sheet, ids }) => ({ type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }));
+      return write(ctx, args, steps, "Delete");
     },
   },
   {
