@@ -631,10 +631,19 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   // A closet's tag stays picked once it is set down, to be dragged into its room. The panel called it a
   // "Text box" and the Next card went away mid-path (first-use walk on the test site, 2026-11-10): it is
   // named for what it is, and the card stays over it.
-  const closetTag = (document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.shapeId === shape.id));
+  const tagOf = (document.closets ?? []).find((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.shapeId === shape.id));
+  const closetTag = tagOf !== undefined;
+  // A closet's words can stand clear of its room on a leader, as AutoCAD's multileader holds its text apart from its
+  // arrowhead (MLEADER; MLEADEREDIT's Add Leader and Remove Leader). The tip stays the closet's spot, so no cable
+  // length moves. Until now only `plot closet spot --label` did it (coordinator, Nov 10).
+  const leaderRow = tagOf && canEdit()
+    ? row("Leader", shape.geom.kind === "callout"
+      ? `<button type="button" class="pp-btn pp-btn-inline" data-closet-leader="remove" data-closet-id="${esc(tagOf.id)}" title="Put the words back on the closet's spot">Remove leader</button>`
+      : `<button type="button" class="pp-btn pp-btn-inline" data-closet-leader="add" data-closet-id="${esc(tagOf.id)}" title="Move the words clear of the room. A leader points back to the closet's spot, and cable lengths stay as they are">Add leader</button>`)
+    : "";
   return `
     ${closetTag ? nextStepHtml(document, sheet) : ""}
-    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
+    ${section("selection", "Selection", selectionRows + leaderRow, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${section("style", "Style", styleRows)}
     ${props}

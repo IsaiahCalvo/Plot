@@ -68,6 +68,28 @@ export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt:
   return { sheet: { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...last, geom: bold }] }, shapeId: last.id };
 }
 
+/** The closet tags on this Sheet that stand on a leader (Callouts). */
+export function closetLeaderIds(host: SpotHost, sheetId: string): Set<string> {
+  const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
+  const ids = new Set(closetsOf(host).flatMap((closet) => closetSpotsOf(closet)).filter((spot) => spot.sheetId === sheetId).map((spot) => spot.shapeId));
+  return new Set((sheet?.shapes ?? []).filter((shape) => ids.has(shape.id) && shape.geom.kind === "callout").map((shape) => shape.id));
+}
+
+/** `after` with each moved closet leader's tip and bend back where `before` had them: only its words moved. */
+export function holdLeaderTips(before: Sheet, after: Sheet, moved: readonly string[], leaders: ReadonlySet<string>): Sheet {
+  const held = moved.filter((id) => leaders.has(id));
+  if (held.length === 0) return after;
+  return {
+    ...after,
+    shapes: after.shapes.map((shape) => {
+      const was = held.includes(shape.id) ? before.shapes.find((one) => one.id === shape.id) : undefined;
+      if (!was || was.geom.kind !== "callout" || shape.geom.kind !== "callout") return shape;
+      const { knee: _moved, ...geom } = shape.geom;
+      return { ...shape, geom: { ...geom, tip: was.geom.tip, ...(was.geom.knee ? { knee: was.geom.knee } : {}) } };
+    }),
+  };
+}
+
 /** The Sheet without one Text box. */
 export function withoutShape(sheet: Sheet, shapeId: string): Sheet {
   return sheet.shapes.some((shape) => shape.id === shapeId) ? { ...sheet, shapes: sheet.shapes.filter((shape) => shape.id !== shapeId) } : sheet;

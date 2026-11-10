@@ -278,7 +278,7 @@ import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLand
 import { tagIsAway } from "./closet-tag-floor.ts";
 import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
-import { closetSpotPt, closetSpotSize, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
+import { closetLeaderIds, closetSpotPt, closetSpotSize, closetSpotsInStep, drawClosetSpot, holdLeaderTips, withoutShape } from "./closet-spot.ts";
 import { renameClosetWords } from "./closet-rename.ts";
 import {
   applyTypicalAction,
@@ -3486,12 +3486,16 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => bendShapeOn(sheet, action)),
       }));
-    case "moveShapes":
+    case "moveShapes": {
+      // A closet's tag on a leader, dragged alone: its words move and its tip stays on the closet's spot, as the
+      // text grip of AutoCAD's multileader leaves the arrowhead where it is. The tip's own grip moves the spot.
+      const leaders = action.shapeIds.length === 1 ? closetLeaderIds(document, action.sheetId) : new Set<string>();
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() =>
-          carryPathwaysOn(stretchJoinedWalls(sheet, action.shapeIds.length ? moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn) : sheet, action.shapeIds), action.pathwayIds ?? [], (p) => ({ xIn: p.xIn + action.dxIn, yIn: p.yIn + action.dyIn })),
+          carryPathwaysOn(stretchJoinedWalls(sheet, action.shapeIds.length ? holdLeaderTips(sheet, moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn), action.shapeIds, leaders) : sheet, action.shapeIds), action.pathwayIds ?? [], (p) => ({ xIn: p.xIn + action.dxIn, yIn: p.yIn + action.dyIn })),
         ),
       }));
+    }
     case "copyShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => copyShapeOn(sheet, action.shapeId, action.dxIn, action.dyIn)),

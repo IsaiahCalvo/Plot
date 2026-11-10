@@ -55,6 +55,26 @@ describe("a closet's words apart from its spot", () => {
     expect(b1(doc).shapes.some((shape) => shape.geom.kind === "callout")).toBe(false);
   });
 
+  it("leaves the tip on the spot when the words are dragged, and moves a plain tag whole", () => {
+    let doc = start();
+    const id = idf(doc).id;
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 }, label: { xIn: 12, yIn: 3 } } as PlotAction);
+    const before = tagOf(doc);
+    const point = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    doc = act(doc, { type: "moveShapes", sheetId: "B1", shapeIds: [before.id], dxIn: 2, dyIn: 1.5 } as PlotAction);
+    const after = tagOf(doc);
+    if (before.geom.kind !== "callout" || after.geom.kind !== "callout") throw new Error("not a callout");
+    expect(after.geom.origin).toEqual({ xIn: 14, yIn: 4.5 });
+    expect(after.geom.tip).toEqual(before.geom.tip);
+    const held = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    expect(held.xIn).toBeCloseTo(point.xIn, 6);
+    expect(held.yIn).toBeCloseTo(point.yIn, 6);
+    // A plain tag is its own spot: a drag moves the point cables measure to.
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction);
+    doc = act(doc, { type: "moveShapes", sheetId: "B1", shapeIds: [tagOf(doc).id], dxIn: 2, dyIn: 0 } as PlotAction);
+    expect(closetPointOn(doc as never, idf(doc), b1(doc))!.xIn).toBeCloseTo(point.xIn + 2, 6);
+  });
+
   it("asks for a spot when the Sheet has no tag yet", () => {
     const doc = start();
     expect(() => act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction)).toThrow(/tag on this Sheet first/);
