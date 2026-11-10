@@ -80,7 +80,9 @@ describe("speaker lines run to the AMP that feeds their zone (finding 13)", () =
     // AMP-1-01 rides in the MDF head end's spare space, as the BOM buys it (Saddle River gap 13): no cabinet of its own.
     expect(amps(doc)).toEqual({ MDF: [], "IDF 2": [] });
     // The two IDF 2 speakers come to the MDF. The head end's own 70 V lines are its speakers' lines, never counted twice (bughunt 19).
-    expect(u1(doc)).toEqual({ MDF: u1(school()).MDF! + 2, "IDF 2": 0 });
+    // They loop on their zone's line, so one line comes into the MDF for the zone (look pass 11, Fort Lee G01:
+    // the wall counted one U1 per speaker where the riser and the Bill of Materials count one per zone).
+    expect(u1(doc)).toEqual({ MDF: 1, "IDF 2": 0 });
     const head = wallFieldPlan(doc).gear[0]!.wall.find((i) => i.id === PAGING_CABINET.id)!;
     expect(head.description).toContain("with amplifier AMP-1-01 (NQ-A4060-G2) in its spare space");
     const fed = new Set(doc.devices.filter((d) => d.fields?.zone && d.name.startsWith("SPK")).map((d) => d.name));
