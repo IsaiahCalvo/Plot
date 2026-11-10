@@ -66,6 +66,22 @@ describe("a quick edit on the plan, settled a moment later", () => {
     expect(plain(settleDragPages(held, school))).toBe(plain(full));
   });
 
+  it("a pick on a settled job, held, is the pick worked in full", () => {
+    // main.ts holds the pages for every pick: worked in full it read the Board Schedule's ride, 7 ms of a click.
+    const picks: PlotAction[] = [
+      { type: "selectItems", sheetId, items: [{ kind: "device", id: device.id }] },
+      { type: "selectWindow", sheetId, x0: 0, y0: 0, x1: 12, y1: 12 },
+      { type: "selectCrossing", sheetId, x0: 0, y0: 0, x1: 12, y1: 12 },
+      { type: "clearSelection" },
+    ];
+    for (const action of picks) {
+      const full = applyAction({ document: picked, action, now });
+      const held = applyActionHoldingPages({ document: picked, action, now });
+      expect(plain(held), action.type).toBe(plain(full));
+      expect(settleDragPages(held), action.type).toBe(held);
+    }
+  });
+
   it("a settled job settles to itself", () => {
     const late = settleDragPages(applyActionHoldingPages({ document: school, action: edits[2]![1], now }));
     expect(settleDragPages(late)).toBe(late);

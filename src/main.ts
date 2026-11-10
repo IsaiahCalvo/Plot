@@ -460,16 +460,72 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   // A nudge paints as a frame of a drag does: the plan's own layers in place, and the rest (the
   // card's X and Y, the bars) once the key rests. A full paint was 39 ms of script a press on a
   // job of 143 Devices, so a held arrow ran at under 30 steps a second (paint audit, 2026-11-10).
-  if (!hold.held && state.document !== before && state.statusKind !== "error" && nudgeFrame(before, sheet)) {
-    nudgePaintOwed = true;
-    window.clearTimeout(nudgePaintTimer);
-    nudgePaintTimer = window.setTimeout(() => {
-      if (nudgePaintOwed) render();
-    }, NUDGE_REST_MS);
+  if (!hold.held && before && state.document !== before && state.statusKind !== "error" && nudgeFrame(before, sheet)) {
+    restPaintSoon();
   } else {
     render();
   }
   saveSoon("Saved");
+}
+
+/** The whole app paints once the hand rests, after an edit that painted the plan in place. */
+function restPaintSoon(afterMs = NUDGE_REST_MS): void {
+  nudgePaintOwed = true;
+  window.clearTimeout(nudgePaintTimer);
+  nudgePaintTimer = window.setTimeout(() => {
+    if (!nudgePaintOwed) return;
+    // A drag that began in the meantime holds its marks in its own wrapper: the whole paint would
+    // set them home for a frame. It waits for the release.
+    if (gestureLive || document.querySelector(".device-drag-layer")) restPaintSoon(NUDGE_REST_MS);
+    else render();
+  }, afterMs);
+}
+
+/**
+ * A pick shows on the plan in the frame of the press: the marks' pick, the frame and its grips,
+ * painted in place. The card and the bars follow in the very next task, after that frame is on
+ * screen. One whole paint was 21 to 33 ms of a click on a plan of 79 Devices (paint audit, 2026-11-10).
+ */
+function paintPickInPlace(before: PlotDocument, sheetId: string, status: string): boolean {
+  if (state.status !== status) return false;
+  return paintPlanFirst(before, sheetId);
+}
+
+/** The plan's own layers in place now; the whole app in the task after that frame. False: paint in full. */
+function paintPlanFirst(before: PlotDocument, sheetId: string): boolean {
+  const doc = state.document;
+  if (!doc || doc === before || state.statusKind === "error" || state.printPrompt || selectedSheet()?.kind !== "plan") return false;
+  if (!paintTransformFrame(before, sheetId)) return false;
+  // The bar by the pick, and whatever else follows the pick, hear of it now.
+  selection.set(doc.selection);
+  nudgePaintOwed = true;
+  window.clearTimeout(nudgePaintTimer);
+  window.requestAnimationFrame(() => {
+    if (nudgePaintOwed) restPaintSoon(0);
+  });
+  return true;
+}
+/** A release's tags ease to their new spots over 200 ms (draw.css `--dur-settle`); the whole paint waits for them. */
+const RELEASE_REST_MS = 240;
+
+/**
+ * A drag's release paints as its frames did: the plan's own layers in place, the tags laid out
+ * afresh, and the whole app (the card, the bars) once the hand rests. The whole paint was 49 ms of
+ * the release on a plan of 79 Devices (paint audit, 2026-11-10). Only when the edit left the pick
+ * and the status line as they were: a new pick shows its card at once.
+ */
+function paintReleaseInPlace(before: PlotDocument, sheetId: string, status: string): boolean {
+  const doc = state.document;
+  if (!doc || doc === before || state.status !== status || state.statusKind === "error") return false;
+  if (JSON.stringify(doc.selection) !== JSON.stringify(before.selection)) return false;
+  // The dragged marks have just gone home from the drag's wrapper. A tag eases to its new spot
+  // only from a style the browser has worked out since (draw.css `is-settling`); unread, it jumped
+  // 14 px in one frame. One read settles the style, not the layout.
+  const label = document.querySelector<HTMLElement>("[data-device-layer] > .device-mark[data-tag-laid] > .device-label");
+  if (label) void getComputedStyle(label).getPropertyValue("--tag-dx");
+  if (!paintTransformFrame(before, sheetId)) return false;
+  restPaintSoon(RELEASE_REST_MS);
+  return true;
 }
 
 /** A nudge's paint in place, the tags riding with their Devices as they stood (print-devices.ts `holdPaperTags`). */
@@ -751,6 +807,8 @@ let pagesLate = false;
 const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb"]);
 
 /** The jobs a quick edit left with pages unworked: an undo step that holds one lays it out before it shows. */
+/** Actions that only change what is picked. */
+const PICKS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["selectItems", "selectWindow", "selectCrossing", "selectLasso", "selectNote", "selectMarker", "clearSelection"]);
 const lateDocs = new WeakMap<PlotDocument, PlotDocument>();
 /** The job before the first quick edit since the pages were last laid out: where the issues follow each page from. */
 let lateFrom: PlotDocument | null = null;
@@ -865,7 +923,10 @@ function applyTracked(input: {
   }
   // A pick made while pages are owed holds them too: the step it rides in would lay the Board
   // Schedule's ride out again from the moved Devices, 100 ms of a drag's release on a job of 143.
-  const held = frame || quick || (passive && pagesLate && input.document === state.document);
+  // So does any pick: it changes no row, and worked in full it still read the ride (7 ms of a
+  // plain click). Pages owed stay owed; a job with none owed has none to lay out.
+  const pick = passive && PICKS.has(input.action.type);
+  const held = frame || quick || pick || (passive && pagesLate && input.document === state.document);
   const next = held ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
   if (quick || (passive && pagesLate)) lateDocs.set(next, lateFrom ?? from);
   if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
@@ -5362,6 +5423,8 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
   if (!state.document || !state.selectedSheetId || deviceIds.length === 0) {
     return;
   }
+  const before = state.document;
+  const status = state.status;
   try {
     // A Device dragged out of a stack lands where its glyph showed, not
     // where its point was (device-fan.ts): one off the spot keeps no shift.
@@ -5388,7 +5451,7 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
     setStatus(error instanceof Error ? error.message : "Plot can't move that", "error");
   }
   // Paint first, then write: the drop shows at once, not after the save.
-  render();
+  if (!paintReleaseInPlace(before, state.selectedSheetId, status)) render();
   saveSoon("Saved");
 }
 
@@ -5475,6 +5538,9 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  const before = state.document;
+  const status = state.status;
+  const placing = state.pendingBlockId;
   state.pendingBlockId = null;
   if (!(items.length === 1 && items[0]!.kind === "device")) {
     noteStack(null);
@@ -5494,7 +5560,7 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
     gestureOwesRender = true;
     return;
   }
-  render();
+  if (placing || !paintPickInPlace(before, state.selectedSheetId, status)) render();
 }
 
 async function runSelect(
@@ -7383,16 +7449,20 @@ function provideSlots(): void {
   editHost.provide({
     run: (action, word, step, then) => {
       if (!state.document) return false;
+      const before = state.document;
       try {
         state.document = applyTracked({ document: state.document, action });
         if (then?.pick && state.selectedSheetId) {
           state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
         }
         syncSelectedDevice();
-        void persistOpen("Saved");
+        // With the save that follows any edit, not in the task after this one: on a plan the save
+        // lays the schedule pages out (settleLatePages), 100 ms under the hand right after a paste.
+        saveSoon("Saved");
         setStatus(word, "ok", null, step ?? null);
         if (then?.tool) takeDeskTool(then.tool);
-        render();
+        // A paste, a copy, a turn: the plan shows it in this frame, the card and the toast in the next.
+        if (then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
         return true;
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Plot can't do that", "error");
