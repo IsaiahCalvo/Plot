@@ -1,9 +1,12 @@
-import { guardedPaste } from "../shell/field-guard.ts";
 import type { FieldKind } from "../shell/field-kinds.ts";
 import { FIT_SPECS, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import { cameraApi, deskFocus, statusFacts } from "../shell/contracts.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-block-layout.ts";
+import { liveCardCamera } from "./title-block-expand-gestures.ts";
+import { JOB_NUMBER, dropEmptyJobLine, ensureJobLine, markJobLine } from "./title-block-job-line.ts";
+import { jobNumberProblem } from "../document/title-block-fit.ts";
+import { guardedPaste, sayAtField } from "../shell/field-guard.ts";
 
 /**
  * Title block editing, §6 of `docs/ui/design-spec-v2.md`, with zero visual
@@ -119,6 +122,7 @@ function twins(name: string, except?: Element): HTMLElement[] {
 function mirror(name: string, text: string, except?: Element): void {
   for (const twin of twins(name, except)) {
     if (fieldText(twin) !== text) twin.textContent = text;
+    if (name === JOB_NUMBER) markJobLine(twin, text);
     refit(twin);
   }
 }
@@ -170,11 +174,16 @@ function activate(): void {
 function titleFieldKind(name: string): FieldKind {
   const revision = parseRevisionFieldName(name);
   if (revision) return revision.column === "date" ? "date" : revision.column === "number" ? "code" : "text";
+  // One line: a job number never wraps.
+  if (name === JOB_NUMBER) return "name";
   return name === "companyPhone" ? "phone" : "text";
 }
 
 /** Make a strip's painted words typeable: the Sheet's, or the copy Expand lifts (title-block-expand.ts). */
 export function armFields(root: HTMLElement): void {
+  // A job with no number gets the line to type a first one in (title-block-job-line.ts).
+  const job = ensureJobLine(root);
+  if (job) markJobLine(job);
   for (const el of fieldsOf(root)) {
     el.setAttribute("tabindex", specOf(el)?.kind === "text" ? "0" : "-1");
     el.setAttribute("spellcheck", "false");
@@ -187,6 +196,7 @@ export function armFields(root: HTMLElement): void {
 
 /** Leaving the mode in place (desk.ts `modeSwitch`): the words go back to plain paint. */
 export function disarmFields(root: HTMLElement): void {
+  dropEmptyJobLine(root);
   for (const el of fieldsOf(root)) {
     el.removeAttribute("tabindex");
     el.removeAttribute("spellcheck");
@@ -487,6 +497,20 @@ function onFieldInput(event: Event): void {
     return;
   }
   const input = commitInput(el.dataset.field ?? "");
+  if (input && el.dataset.field === JOB_NUMBER) {
+    // A number too long for its one line is refused: the old one goes back, and a tip says why.
+    const problem = jobNumberProblem(fieldText(el));
+    if (problem) {
+      el.textContent = input.value;
+      placeCaret(el, null);
+      markJobLine(el);
+      sayAtField(el, problem);
+      // The tip leaves with the next key that goes in, not with this one that did not.
+      event.stopImmediatePropagation();
+      return;
+    }
+    markJobLine(el);
+  }
   if (input) {
     syncing = true;
     input.value = fieldText(el);
@@ -600,6 +624,8 @@ function reportOverflow(root: HTMLElement | null): void {
   const warnings: string[] = [];
   for (const el of fieldsOf(root)) {
     const spec = specOf(el);
+    // The job number is refused before it can run over (jobNumberProblem).
+    if (el.dataset.field === JOB_NUMBER) continue;
     const lines = overflowLineCount(measureOverflow(el));
     if (spec && lines > 0) {
       warnings.push(overflowSentence(spec.label, lines));
@@ -650,9 +676,9 @@ function measureOverflow(el: HTMLElement): { over: number; lineHeight: number } 
  * then by the minimum amount. W2 owns the scrolling; this only asks.
  */
 function reveal(el: HTMLElement): void {
-  // The expanded copy scrolls in its own card, not the desk.
+  // The expanded copy has its own camera, not the desk's.
   if (el.closest(".tb-float-strip")) {
-    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    liveCardCamera()?.reveal(el);
     return;
   }
   const api = cameraApi.peek();

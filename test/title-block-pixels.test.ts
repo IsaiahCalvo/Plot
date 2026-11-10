@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Browser, type Page } from "playwright";
-import { STRIP_FIELD_ORDER } from "../src/sheet/title-block-layout.ts";
+import { JOB_NUMBER_FIELD, STRIP_FIELD_ORDER } from "../src/sheet/title-block-layout.ts";
 import { openApp, warmApp } from "./walk-page.ts";
 
 /**
@@ -364,7 +364,13 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     await toView();
     const view = await measure(page);
     await enterEdit();
-    const edit = await measure(page);
+    const measured = await measure(page);
+    // The mode adds one field the view does not have: the place to type a first job number,
+    // which takes no room and paints nothing until he is in it (title-block-job-line.ts).
+    const hadJob = view.fields.some((field) => field.name === JOB_NUMBER_FIELD.name);
+    const added = measured.fields.filter((field) => field.name === JOB_NUMBER_FIELD.name);
+    expect(added).toHaveLength(1);
+    const edit = { ...measured, fields: measured.fields.filter((field) => hadJob || field.name !== JOB_NUMBER_FIELD.name) };
 
     expect(edit.fields.map((field) => field.name)).toEqual(view.fields.map((field) => field.name));
     for (const [index, before] of view.fields.entries()) {
@@ -562,7 +568,8 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     await toView();
     await enterEdit();
     // Workflow audit 11: Tab stops only where he types.
-    const order = STRIP_FIELD_ORDER.filter((spec) => spec.kind === "text").map((spec) => spec.name);
+    // The job number sits under the address, and Tab reaches it there.
+    const order = STRIP_FIELD_ORDER.filter((spec) => spec.kind === "text").flatMap((spec) => (spec.name === "address" ? [spec.name, JOB_NUMBER_FIELD.name] : [spec.name]));
     const visited: string[] = [];
     await page.evaluate(() => {
       const first = document.querySelector<HTMLElement>('.title-strip.is-editing [data-field][contenteditable]');

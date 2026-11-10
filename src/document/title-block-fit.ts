@@ -107,6 +107,21 @@ export function titleFieldFit(field: FitField, text: string): Fit {
   return spec.fixed ? { scale: MIN_FIT_SCALE, overflows: true } : { scale: 1, overflows: false };
 }
 
+/** The job number line's box: the project lines' width, one line. */
+const JOB_LINE_WIDTH_IN = (PROJECT_INNER_IN - 2 * TB_CSS.projPad.x) * ONE_LINE_SLACK;
+
+/**
+ * Why a job number cannot print, or null. The line "Job Number: 24-117"
+ * prints once under the address at its own size (decision 7); it does not
+ * shrink or wrap, so a number too long for that one line is refused where it
+ * is typed, and the old one stays.
+ */
+export function jobNumberProblem(value: string): string | null {
+  if (!value.trim()) return null;
+  // As typed, less the spaces before it: spaces after it count, so a held space bar stops at the box's edge too.
+  return widthIn(`Job Number: ${value.trimStart()}`, TB_CSS.projJob) <= JOB_LINE_WIDTH_IN ? null : "Too long to print on one line. Shorten the job number.";
+}
+
 /** The style a field prints in after fitting. */
 export function fittedStyle(field: FitField, text: string): TextStyle {
   const { style } = FIT_SPECS[field];

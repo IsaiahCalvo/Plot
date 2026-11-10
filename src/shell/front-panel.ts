@@ -1,3 +1,4 @@
+import { jobNumberProblem } from "../document/title-block-fit.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { abbreviationMeaning } from "../document/abbreviations.ts";
@@ -316,7 +317,12 @@ export function frontFieldAction(field: HTMLInputElement): Edit | string | null 
   }
   const key = name.replace(/^front-/, "");
   if (key === "addresses") return edit({ field: "addresses", value: field.value }, field.value.trim() ? "Cover addresses changed" : "More addresses left off the cover");
-  if (key === "jobNumber" || key === "submittalNumber" || key === "basisLine" || key === "customStatus") {
+  if (key === "jobNumber") {
+    const problem = jobNumberProblem(field.value);
+    if (problem) return problem;
+    return edit({ field: key, value: field.value }, field.value.trim() ? "Job number changed on every Sheet" : "Job number left off every Sheet");
+  }
+  if (key === "submittalNumber" || key === "basisLine" || key === "customStatus") {
     return edit({ field: key, value: field.value }, field.value.trim() ? "Cover changed" : "Line left off the cover");
   }
   return null;

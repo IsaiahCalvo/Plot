@@ -1,3 +1,4 @@
+import { jobNumberProblem } from "./title-block-fit.ts";
 import type { TypicalImage } from "./typicals.ts";
 import { parsePortSnapshot, type PortSnapshot } from "./issued-ports.ts";
 /**
@@ -359,7 +360,12 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
     }
     case "abbreviationShown":
       return { ...front, abbreviationsHidden: toggled(front.abbreviationsHidden, edit.code, !edit.shown) };
-    default:
+    default: {
+      if (edit.field === "jobNumber") {
+        const problem = jobNumberProblem(edit.value);
+        if (problem) throw new Error(problem);
+      }
       return { ...front, [edit.field]: edit.value.trim() };
+    }
   }
 }

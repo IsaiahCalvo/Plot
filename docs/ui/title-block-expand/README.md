@@ -13,3 +13,18 @@ Pictures from `scripts/title-block-expand-look.mjs` (before = the build at a259a
 - `after-look.jsonl`: what the look script measured: live typing both ways, Esc, a click on the dim, Collapse, Done, Ctrl Z, Undo and Redo, reload, no sideways page scroll at 390, and reduced motion.
 
 Tests: `test/title-block-expand.test.ts` and `test/title-block-expand-walk.test.ts`.
+
+## Zoom and the job number (2026-11-10)
+
+Isaiah's comment on the big title block: "i want to be able to zoom into the title block when it is expanded just like we zoom into a viewport all the same ways (ex. two finger trackpad zoom)", and "i feel like i should be able to see the job number if one exists but not sure how to remove it if one doesn't exist".
+
+**Zoom.** The big copy has a camera (`src/sheet/title-block-expand-zoom.ts`, the math; `title-block-expand-gestures.ts`, the gestures). It runs the desk's own code: `wheel.ts` for what a wheel event means and its rates, `zoom-glide.ts` for the glide, the ladder in `camera.ts` for Ctrl + and -, `pan-momentum.ts` for a drag let go.
+
+- A two-finger scroll or a plain wheel pans. A pinch, or Ctrl/Cmd + wheel, zooms about the pointer. Ctrl/Cmd + and - step, Ctrl/Cmd 0 and 1 go back to the fit. The zoom menu beside the readout does the same, and the readout shows the card's zoom (100% is the fit). A middle-button drag pans.
+- The floor is the fit: the whole title block already shows. The ceiling is the Viewport's 3.2 times, or the paper at 400% when the fit is small.
+- An edge of the card may come in from the room's edge by half the room's short side, the desk's rule for the Sheet (`overscrollMargin`), so a zoom about the pointer keeps its spot at every corner. A zoom out that ends at the fit off the middle eases back to it.
+- Tab to a field off the canvas pans it in, and typing keeps the caret in view.
+
+**Job number.** Decision 7 stands: it prints under the address only when the job has one. In Title block mode the number is now a field. With none, the big copy shows the line in gray, "Job Number: None. Does not print."; it takes no room. Type a number and it prints on every Sheet and the cover; clear it and the line goes. The Title block panel has the same field under the address. A number too long for its one line is refused where it is typed: the old one stays and a tip says why (`jobNumberProblem`, also checked by `plot front set`).
+
+Tests: `test/title-block-expand-zoom.test.ts`, `test/title-block-job-number.test.ts`, and the browser walk `test/title-block-zoom-walk.test.ts` (real wheel events).
