@@ -4,8 +4,9 @@ import { blockPlainName, isBlockCode } from "./block-words.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
-import type { Device, Series, Stencil } from "./device.ts";
-import { statusOf, type DeviceStatus } from "./device-status.ts";
+import { findBlock, type Device, type Series, type Stencil } from "./device.ts";
+import { isWork, statusOf, type DeviceStatus } from "./device-status.ts";
+import { typicalWiring } from "./typical-gen-input.ts";
 import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
@@ -370,7 +371,17 @@ export function cablesInSet(host: FrontHost): CableType[] {
   };
   const placed = new Set(authoredSheets(host).map((sheet) => sheet.id));
   host.devices.filter((device) => device.placement.kind !== "placed" || placed.has(device.placement.sheetId)).forEach((device) => add(device.cable));
-  typicalsInSet({ typicals: host.typicals ?? [], devices: host.devices }).forEach((typical) => add(typical.defaultCable));
+  const printed = typicalsInSet({ typicals: host.typicals ?? [], devices: host.devices });
+  printed.forEach((typical) => add(typical.defaultCable));
+  // A new panel with no cable typed still runs its own network cable, and the Cable Schedule and the BOM list it
+  // (bubbleCable, set-schedules/table.ts): Manchester's Legend read L6 alone beside an A1 row (look pass 11).
+  const network = types.find((type) => type.code.toUpperCase() === "A1");
+  const byId = new Map(printed.map((typical) => [typical.id, typical]));
+  if (network && host.devices.some((device) => !device.cable && isWork(device) && findBlock(host.stencil, device.blockId)?.figure === "acp" && !(device.typical?.kind === "ref" && byId.get(device.typical.typicalId)?.defaultCable))) ids.add(network.id);
+  // A cable a printed Typical's wiring draws is on the drawings, whether or not a Device runs it: Mountainside's
+  // I1 drew "E2" and Somerset's A2 "D1" with no Legend row to say what they are.
+  const drawn = new Set(printed.flatMap((typical) => typicalWiring(typical)?.cables.map((cable) => cable.code) ?? []));
+  types.filter((type) => drawn.has(type.code)).forEach((type) => ids.add(type.id));
   if (host.closets?.length) closetPlanOf(host as ClosetSource).backbones.forEach((line) => line.cables.forEach((item) => ids.add(item.cableTypeId)));
   const used = types.filter((type) => ids.has(type.id));
   // A composite (L = L1, L2, L3, L4) brings the cables it names.

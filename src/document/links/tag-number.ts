@@ -48,7 +48,36 @@ function numberedLabels(host: TagHost, device: Device): { label: string; legend:
   const cables = typicalWiring(typical)?.cables ?? [];
   const labels = [...cables.flatMap((cable) => (cable.label?.trim() ? [labelUnderRule(cable.label.trim(), rule, cables)] : [])), ...(rule ? [rule] : [])];
   const legend = legendOf(typical);
-  return [...new Set(labels)].filter((label) => /^[^-]+-.+/.test(label) && !isPimRule(label) && keyOf(label, legend, 0, 1) !== null).map((label) => ({ label, legend }));
+  const heads = tagHeadsOf(host.devices);
+  const own = tagHead(device.name);
+  // A label that is another Device's own tag is that Device's cable, drawn on this one's detail: an alarm panel's
+  // detail shows its expanders' bus cables as BE-xx-yy. It is not the panel's to number, and counting it sent the
+  // panel's own network cable past every expander: BP-1-01's read BP-01-04 beside three expanders on Davion, and
+  // BP-01-23 beside 22 on Mountainside (look pass 11, Nov 10).
+  const anothers = (label: string): boolean => {
+    const head = /^([A-Za-z][A-Za-z0-9]*)-[a-z]{2}-[a-z]{2}$/.exec(label)?.[1]?.toUpperCase();
+    return !!head && head !== own && heads.has(head);
+  };
+  return [...new Set(labels)].filter((label) => /^[^-]+-.+/.test(label) && !isPimRule(label) && !anothers(label) && keyOf(label, legend, 0, 1) !== null).map((label) => ({ label, legend }));
+}
+
+/** "BP" of BP-1-01: the head a Device's own tag starts with, upper case. */
+const tagHead = (name: string): string => (/^([A-Za-z][A-Za-z0-9]*)-/.exec(name.trim())?.[1] ?? "").toUpperCase();
+
+const tagHeads = new WeakMap<readonly Device[], Set<string>>();
+
+/** Every head the job's Device tags start with, read once per list. */
+function tagHeadsOf(devices: readonly Device[]): Set<string> {
+  let known = tagHeads.get(devices);
+  if (!known) {
+    known = new Set();
+    for (const device of devices) {
+      const head = tagHead(device.name);
+      if (head) known.add(head);
+    }
+    tagHeads.set(devices, known);
+  }
+  return known;
 }
 
 /** The tag a label prints for floor and number, upper case; null when its number is not the Device's. */

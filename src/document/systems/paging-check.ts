@@ -5,7 +5,7 @@ import { isHead, lensDevices } from "./lens-roles.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
-import { ampChannels, ampZones, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -30,7 +30,8 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     if (channels < 1 || extra.length === 0) continue;
     const names = extra.map((z) => `Zone ${z}`);
     const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
-    const code = typicalCodeOf(host, amp);
+    // The amplifier's own model says so when it has fewer channels than its Typical draws.
+    const code = channels < drawnChannels(host, amp) ? ampProduct(amp, host)?.model ?? "" : typicalCodeOf(host, amp);
     out.push(finding(P, "warn", "channels", `${amp.name} lists ${channels + extra.length} zones, but its ${code || "amplifier"} has ${channels} channel${channels === 1 ? "" : "s"}, so ${list} get${extra.length === 1 ? "s" : ""} no 70 V line. Feed ${extra.length === 1 ? "it" : "them"} from another amplifier.`, [amp]));
   }
   // An amplifier that lists a zone of classroom stations only: the stations run from their bridge (bughunt 18).

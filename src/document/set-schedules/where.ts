@@ -127,7 +127,11 @@ export function switchOf(host: SetScheduleHost, device: Device): { board: string
   if (typed) return { board: typed, port: device.patch.switchPort.trim() };
   const closet = homeClosetOf(host, device);
   const switches = closet ? equipmentOf(host).filter((item) => item.kind === "switch" && item.closetId === closet.id && item.name) : [];
-  return switches.length === 1 ? { board: switches[0]!.name, port: device.patch.switchPort.trim() } : null;
+  // A switch that is a Device's own (the paging head end's, PA-1-01) is not the closet's: beside it the closet's
+  // one switch is still the one. Kent Place's three panels in the MDF read no To end at all (look pass 11, Nov 10).
+  const own = switches.filter((item) => !item.deviceId);
+  const one = switches.length === 1 ? switches[0]! : own.length === 1 ? own[0]! : null;
+  return one ? { board: one.name, port: device.patch.switchPort.trim() } : null;
 }
 
 /** "SW1 port 12", or "SW1" while no port is chosen. */

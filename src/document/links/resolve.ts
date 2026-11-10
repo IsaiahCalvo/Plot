@@ -165,6 +165,18 @@ function zoneChannelLabel(device: Device, label: string | undefined): string | u
   return /^\d+$/.test(zone) ? `${channel[1]}${two(Number(zone))}` : label;
 }
 
+/**
+ * An amplifier that runs several zone lines off one drawn cable ("(5)U1H" on a one-output amplifier, its detail's
+ * one "ZN-yy-zz" line): each line is its own cable, so the n-th takes the n-th channel's label, as V18's two drawn
+ * lines do. Specialty Steel's five home runs all read ZN-01-01 (look pass 11).
+ */
+function zoneLineLabel(host: ResolveHost, run: CableRun, device: Device, label: string | undefined): string | undefined {
+  if (!label || !/^ZN-yy-zz$/i.test(label) || !isZoneAmp(device) || run.a.kind !== "device") return label;
+  const lines = runsOfDevice(host, run.a.deviceId).filter((one) => one.cableTypeId === run.cableTypeId);
+  const at = lines.findIndex((one) => one.id === run.id);
+  return lines.length > 1 && at >= 0 ? `ZN-yy-${two(at + 1)}` : label;
+}
+
 /** An AMP, or a head end with its own amplifier (V17) whose Zone field lists zones (paging-zones.ts isAmplifier). */
 function isZoneAmp(device: Device): boolean {
   return /^AMP-/i.test(device.name) || (/^PA-/i.test(device.name) && deviceField(device, "zone").trim() !== "");
@@ -263,7 +275,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const device = deviceById(host.devices, deviceId);
   if (!device) return code;
   const typical = deviceTypical(host, device);
-  const own = zoneChannelLabel(device, wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim());
+  const own = zoneChannelLabel(device, zoneLineLabel(host, run, device, wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim()));
   // The label the detail prints for this cable (typical-gen-input.ts): the rule's tail, unless the label is different on purpose (A9's IC-xx-yy).
   const ruleText = typical?.cableLabelRule.trim() ?? "";
   const cables = typical ? typicalWiring(typical)?.cables ?? [] : [];
@@ -318,7 +330,12 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       if (/rack|board|panel/.test(what)) return farEq && farKind !== "switch" ? farEq : ph;
       return ph;
     };
-    return `${head}-${replacePlaceholders(tail, fill)}`;
+    // A wiring cable with no label of its own, on a Typical whose rule already names another of its cables: the
+    // rule's tag would print twice on one door. St Leos G03 read CR-D-01-02 on the reader's cable and again on the
+    // maglock's two junction box cables (look pass 12, Nov 10). The code joins the tag, as it does with no rule.
+    const mine = wiringCablesOf(host, run, typical) ?? [];
+    const twice = mine.length > 0 && mine.every((cable) => !cable.label?.trim()) && cables.some((cable) => !mine.includes(cable) && cable.label?.trim() && labelUnderRule(cable.label.trim(), ruleText, cables) === ruleText);
+    return `${head}-${replacePlaceholders(tail, fill)}${twice && code ? `-${code}` : ""}`;
   }
   // The code joins the tag only when the Device runs more than one kind of cable.
   const many = new Set(runsOfDevice(host, deviceId).map((item) => item.cableTypeId)).size > 1;
