@@ -82,6 +82,7 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
     alike.set(likeKey(g), [...(alike.get(likeKey(g)) ?? []), g]);
   }
   for (const g of gear.wall) {
+    if (g.kind === "ups" && gear.rack) continue; // its row comes last, with the rack's load
     if (g.kind === "rack" || onUps.includes(g) || (g.kind === "poeInjector" && injectors.get(g.partNumber)!.length > 1 && injectors.get(g.partNumber)![0] !== g)) continue;
     const same = g.kind === "poeInjector" ? [] : alike.get(likeKey(g)) ?? [];
     if (same.length >= SAME_PART_ROW) {
@@ -99,10 +100,17 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
     } else add(g, `${g.tag}, ${g.partNumber || g.label}`);
   }
   // The UPS takes what the rack behind it draws, not its own 16 A nameplate.
-  const ups = gear.rack?.items.find((g) => g.kind === "ups");
-  if (ups) {
-    const load = [...gear.rack!.items.filter((g) => g.kind !== "ups"), ...onUps].reduce((s, g) => s + (g.amps ?? 0), 0);
+  // A UPS on a wall shelf feeds the rack as one in the rack does (Community Center, content check round 2).
+  const ups = closetUps(gear);
+  const rack = gear.rack?.items.filter((g) => g.kind !== "ups") ?? [];
+  if (ups && gear.rack) {
+    const load = [...rack, ...onUps].reduce((s, g) => s + (g.amps ?? 0), 0);
     rows.push([`${ups.tag}, ${ups.partNumber} (feeds the rack)`, amps(load)]);
+    total += load;
+  } else if (rack.some((g) => g.amps)) {
+    // A rack with its UPS hidden still draws: the closet's total and its circuit count keep the rack's load.
+    const load = rack.reduce((s, g) => s + (g.amps ?? 0), 0);
+    rows.push(["Rack equipment (no UPS)", amps(load)]);
     total += load;
   }
   return { rows, total };
@@ -127,7 +135,12 @@ export function tagRanges(tags: readonly string[]): string {
  * camera stays up with the switch. The Rack Power table lists them and the UPS check counts them.
  */
 export function injectorsOnUps(gear: { wall: readonly GearItem[]; rack?: { items: readonly GearItem[] } | null }): GearItem[] {
-  return gear.rack?.items.some((g) => g.kind === "ups") ? gear.wall.filter((g) => g.kind === "poeInjector") : [];
+  return gear.rack && closetUps(gear) ? gear.wall.filter((g) => g.kind === "poeInjector") : [];
+}
+
+/** The closet's UPS: the one in the rack, or one on a wall shelf beside it. */
+export function closetUps(gear: { wall: readonly GearItem[]; rack?: { items: readonly GearItem[] } | null }): GearItem | undefined {
+  return gear.rack?.items.find((g) => g.kind === "ups") ?? gear.wall.find((g) => g.kind === "ups");
 }
 
 /** Rack Power rows for the injectors on the UPS: one row per part number, naming the cameras they feed. */

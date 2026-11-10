@@ -64,13 +64,16 @@ export function renderNotesListHtml(input: {
     .join("");
   const pending = input.pendingMarkerNoteId !== null;
   const pendingNumber = frame.notes.find((note) => note.id === input.pendingMarkerNoteId)?.number ?? "";
-  const pickedNumber = frame.notes.find((note) => note.id === pickedId)?.number ?? null;
+  // A blank picked note takes no Marker: the button names the note typed last above it (togglePlaceMarker).
+  const pickedAt = frame.notes.findIndex((note) => note.id === pickedId);
+  const pickedNote = pickedAt < 0 ? undefined : frame.notes[pickedAt]!.text.trim() ? frame.notes[pickedAt] : frame.notes.slice(0, pickedAt).reverse().find((note) => note.text.trim()) ?? frame.notes[pickedAt];
+  const pickedNumber = pickedNote?.number ?? null;
   const options = frame.notes
     .map((note) => `<option value="${escapeAttr(note.id)}">${note.number}. ${escapeAttr(note.text.slice(0, 40))}</option>`)
     .join("");
   const retarget =
     input.sheet.markers.length > 0 && options
-      ? `<label class="p-row nl-retarget"><span class="p-label">Retarget</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Marker at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
+      ? `<label class="p-row nl-retarget"><span class="p-label" title="The note the picked Marker points to">Marker for</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Marker at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
       : "";
   return `
     <div class="nl" data-notes-list>
@@ -79,7 +82,7 @@ export function renderNotesListHtml(input: {
         <button type="button" class="p-btn" data-nl-add>Add note</button>
         <button type="button" class="p-btn" data-nl-insert-ref title="Put a page's live number in the note, like {sheet:riser}. Or type { in a note.">Insert page</button>
         <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
-        <label class="p-check nl-puff"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
+        <label class="p-check nl-puff" title="Draw a cloud around the marker, to make it stand out on a busy plan"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
         <button type="button" class="p-btn" data-nl-delete title="Delete this Sheet's Notes frame and its Markers">Delete Notes frame</button>
       </div>
       ${retarget}

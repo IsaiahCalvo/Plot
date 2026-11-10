@@ -91,7 +91,7 @@ describe("the Revision Log and the Pending RFI Log", () => {
   it("add a Pending RFI Log with SE-011's three columns and blank rows to write in", () => {
     expect(words).toContain("Pending RFI Log");
     expect(words.join(" ")).toMatch(/GC RFI.*Number/);
-    expect(words.join(" ")).toMatch(/SE RFI.*Number/);
+    expect(words.join(" ")).toMatch(/EDC RFI.*Number/);
     expect(words).toContain("RFI Description");
     expect(RFI_ROWS).toBeGreaterThanOrEqual(2);
   });

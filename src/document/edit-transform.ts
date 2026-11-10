@@ -149,6 +149,11 @@ function withoutDoor(fields: NonNullable<Device["fields"]>): Partial<Device> {
   return Object.keys(rest).length > 0 ? { fields: rest as Device["fields"] } : {};
 }
 
+function withoutLocation(fields: NonNullable<Device["fields"]>): Device["fields"] {
+  const { location: _location, ...rest } = fields as Record<string, string>;
+  return rest as Device["fields"];
+}
+
 function carriedFields(device: Device): Partial<Device> {
   return {
     typical: device.typical,
@@ -198,7 +203,11 @@ export function copyPicks(input: {
       if (added && added.placement.kind === "placed") {
         // A closet set by hand stays with a copy on its own floor; on another floor the copy homes by that floor's rule.
         const { homeClosetId, ...rest } = carriedFields(device);
-        const carried = added.buildingFloor === device.buildingFloor && homeClosetId ? { ...rest, homeClosetId } : rest;
+        const onFloor = added.buildingFloor === device.buildingFloor && homeClosetId ? { ...rest, homeClosetId } : rest;
+        // A typed Location is a room on the Sheet it was copied from: pasted on another Sheet, the copy takes its
+        // room from that plan instead, as a duplicated Sheet's Devices do (third-path walk, 2026-11-10: a reader
+        // copied from the second floor printed "Classroom 202" on the first floor's schedules).
+        const carried = device.placement.sheetId !== input.sheet.id && onFloor.fields?.location ? { ...onFloor, fields: withoutLocation(onFloor.fields) } : onFloor;
         devices[before] = { ...added, ...carried, layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
         madeDevices.push(added.id);
         copyOf.set(device.id, added.id);

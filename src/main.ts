@@ -3789,7 +3789,7 @@ function openDuplicatePrompt(): void {
   const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
-    buildingFloor: floorLabel(nextDuplicateFloor(sheet)),
+    buildingFloor: floorLabel(nextDuplicateFloor(sheet, (state.document.sections.find((section) => section.sheets.some((item) => item.id === sheet.id))?.sheets ?? []).filter((item) => (item.building ?? "") === (sheet.building ?? "")).map((item) => item.buildingFloor))),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
     sourceTitle: sheet.titleBlock.drawingTitle,
@@ -5259,7 +5259,12 @@ function togglePlaceMarker(): void {
   }
   const sheet = findSheet(state.document, state.selectedSheetId);
   const last = sheet?.notes?.notes.find((item) => item.id === lastNoteId);
-  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? last ?? sheet.notes?.notes[0] : undefined;
+  const picked = sheet ? selectedNoteOf(sheet, state.document.selection) ?? last ?? sheet.notes?.notes[0] : undefined;
+  // Enter after a note leaves the caret in a new blank one. A blank note prints nothing and takes no number,
+  // so the Marker is for the note typed last, not the blank under it.
+  const all = sheet?.notes?.notes ?? [];
+  const written = picked && !picked.text.trim() ? all.slice(0, all.indexOf(picked)).reverse().find((item) => item.text.trim()) : undefined;
+  const note = written ?? picked;
   if (!note) {
     setStatus("Add Notes before you drop a Marker", "error");
     render();

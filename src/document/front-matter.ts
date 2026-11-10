@@ -106,6 +106,8 @@ export type SetIssue = {
   readonly deviceMarks?: Readonly<Record<string, string>>;
   /** The floor plan each Sheet went out on (new-device-clouds.ts `planMarksOf`). Kept on the latest issue only. */
   readonly planMarks?: Readonly<Record<string, string>>;
+  /** A mark of each Typical the set printed (typical-marks.ts). Kept on the latest issue only. */
+  readonly typicalMarks?: Readonly<Record<string, string>>;
   /** A hash of all that prints, as this issue went out (set-mark.ts): the Next card tells by it whether the set has changed since. Kept on the latest issue only. */
   readonly setMark?: string;
 };
@@ -255,7 +257,10 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     const plans = typeof raw.planMarks === "object" && raw.planMarks !== null && !Array.isArray(raw.planMarks)
       ? Object.fromEntries(Object.entries(raw.planMarks as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length <= 400))
       : undefined;
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}), ...(marks ? { deviceMarks: marks } : {}), ...(plans ? { planMarks: plans } : {}), ...(typeof raw.setMark === "string" && raw.setMark ? { setMark: text(raw.setMark, 32) } : {}) }];
+    const typicals = typeof raw.typicalMarks === "object" && raw.typicalMarks !== null && !Array.isArray(raw.typicalMarks)
+      ? Object.fromEntries(Object.entries(raw.typicalMarks as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length <= 32))
+      : undefined;
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}), ...(marks ? { deviceMarks: marks } : {}), ...(plans ? { planMarks: plans } : {}), ...(typicals ? { typicalMarks: typicals } : {}), ...(typeof raw.setMark === "string" && raw.setMark ? { setMark: text(raw.setMark, 32) } : {}) }];
   });
 }
 

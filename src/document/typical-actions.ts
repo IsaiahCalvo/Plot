@@ -425,6 +425,12 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<Typica
   // The row's own By others box says it; the words would print it twice.
   const words = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim();
   const bits = words.split(",").map((bit) => bit.trim());
+  // "Door Position Contact, recessed, GRI 4460A": the words first and "Maker Model" last, as a wiring file often
+  // writes it (St Leos A8 printed maker "Door Position Contact", part "GRI 4460A"). A short first bit is a maker
+  // with a two-word model ("Bogen, Speaker, Control 126WT") unless the last bit opens with a maker's initials.
+  const last = /^([A-Z][A-Za-z&.-]*(?: [A-Z][A-Za-z&.-]*)?) (\S*\d\S*)$/.exec(bits[bits.length - 1]!);
+  const wordsFirst = last && bits.length >= 2 && (bits.length === 2 || bits[0]!.split(/\s+/).length >= 3 || /^[A-Z]{2,}\b/.test(last[1]!));
+  if (last && wordsFirst) return { maker: last[1]!, description: bits.slice(0, -1).join(", "), partNumber: last[2]! };
   if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!)) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
   return { maker: "", description: words, partNumber: "" };
 }
