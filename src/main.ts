@@ -150,7 +150,6 @@ import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCa
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
-import { liveExtraViewport } from "./sheet/live-viewport.ts";
 import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
@@ -167,6 +166,7 @@ import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
+import { liveLayersOf } from "./sheet/live-viewport.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
@@ -586,16 +586,20 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { documen
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
-  if (!doc || !sheet || !was || state.focus !== "viewport" || liveExtraViewport(sheet) || !updateDeskLive(sheet, doc)) return false;
+  if (!doc || !sheet || !was || state.focus !== "viewport" || !updateDeskLive(sheet, doc)) return false;
   const zoom = layerZoomFor(sheet.id);
-  renderDeviceLayerHtml({ document: doc, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+  // Inside an added view the live layers draw the Sheet as that view sees it, as the whole paint
+  // does (desk.ts `renderPaperHtml`). The still pictures in the other views follow at the whole
+  // paint, as a drag's do: AutoCAD too shows a drag only in the viewport it runs in.
+  const live = liveLayersOf(sheet, doc);
+  renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
   if (!patchDeviceLayer(document)) return false;
   markSlotDirty("devices");
-  repaintShapeLayers(sheet, doc.selection);
-  repaintViewCones({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintRanges({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
-  repaintPickFrame(sheet, doc);
+  repaintShapeLayers(live.sheet, doc.selection);
+  repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
+  repaintPickFrame(live.sheet, live.document);
   return true;
 }
 
