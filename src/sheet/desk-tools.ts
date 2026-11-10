@@ -54,7 +54,7 @@ import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
 import { startGripModes } from "./edit-command.ts";
 import { holdBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
-import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
+import { startsOnBox, vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -2256,7 +2256,7 @@ export function bindShapeEditing(input: {
       }
       // Exactly the second press, as the browser's dblclick fires: a third press must not swap back.
       if (pressCount(event) === 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "divider" && kind !== "matchline" && kind !== "dimension") {
-        toggleBoxMode(bodyId, isTurnedRectangle(shape));
+        toggleBoxMode(bodyId, startsOnBox(shape));
         input.onSelectItems?.(selected());
         event.preventDefault();
         event.stopPropagation();

@@ -646,6 +646,58 @@ describe("annotation tools, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  // AutoCAD gives a Spline a grip on each fit point. Plot's had only its box. A double-click
+  // on a picked Spline swaps the box for the grips, as it does for a Polygon.
+  it("a Spline's fit points can be dragged, one Undo step each", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=spline]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "spline");
+    for (const [x, y] of [[300, 330], [360, 390], [430, 340], [500, 400]] as const) {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(200);
+    }
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".pp-kind:not(.num)")].some((n) => n.textContent === "Spline"))).toBe(true);
+    const grips = (): Promise<string[]> => page.evaluate(() => [...new Set([...document.querySelectorAll<HTMLElement>("[data-desk] .handle[data-handle]")].map((n) => n.dataset.handle!))]);
+    expect(await grips()).toContain("mtr");
+    const d = (): Promise<string> => page.evaluate(() => document.querySelector("[data-shape-layer] .shape-mark.is-selected path.shape-stroke")?.getAttribute("d") ?? "");
+    const before = await d();
+    await page.waitForTimeout(800);
+    // A spot on the curve itself, clear of the box's own handles and of anything drawn over it.
+    const on = await page.evaluate(() => {
+      const path = document.querySelector<SVGPathElement>("[data-shape-layer] .shape-mark.is-selected path.shape-stroke")!;
+      const m = path.getScreenCTM()!;
+      const mark = path.closest(".shape-mark");
+      for (const share of [0.3, 0.4, 0.6, 0.7, 0.2, 0.8]) {
+        const at = path.getPointAtLength(path.getTotalLength() * share).matrixTransform(m);
+        if (document.elementFromPoint(at.x, at.y)?.closest(".shape-mark") === mark) return { x: at.x, y: at.y };
+      }
+      return null;
+    });
+    expect(on).not.toBeNull();
+    await page.mouse.dblclick(on!.x, on!.y);
+    await page.waitForFunction(() => document.querySelector("[data-desk] .handle-vertex[data-handle=v1]") !== null);
+    expect(await grips()).toEqual(["v0", "v1", "v2", "v3"]);
+    const grip = (await page.locator("[data-desk] .handle-vertex[data-handle=v1]").boundingBox())!;
+    const gx = grip.x + grip.width / 2;
+    const gy = grip.y + grip.height / 2;
+    await page.mouse.move(gx, gy);
+    await page.mouse.down();
+    await page.mouse.move(gx + 20, gy - 25, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Edit a point");
+    expect(await d()).not.toBe(before);
+    expect((await seen(page)).picked).toBe(1);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Draw Spline");
+    expect(await d()).toBe(before);
+    await page.context().close();
+  }, 90_000);
+
   // In the Viewport a drag with the wheel button panned from a Device but not
   // from the plan itself, which is most of what is under the pointer. AutoCAD
   // pans from anywhere, and in the middle of a command too.

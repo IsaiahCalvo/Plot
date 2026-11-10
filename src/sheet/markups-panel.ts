@@ -51,7 +51,8 @@ function esc(value: string): string {
 }
 
 function kindOf(shape: Shape): Kind {
-  const geom = shape.geom as { kind: string; closed?: boolean; region?: string };
+  const geom = shape.geom as { kind: string; closed?: boolean; region?: string; spline?: true };
+  if (geom.kind === "curve" && geom.spline) return { word: "Spline", glyph: "spline", group: "lines" };
   if (geom.kind === "polyline" && geom.region === "hatch") return { word: "Hatch", glyph: "hatch", group: "shapes" };
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
   if (isTurnedRectangle(shape) && KINDS.rectangle) return KINDS.rectangle;
