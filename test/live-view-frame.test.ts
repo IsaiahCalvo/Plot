@@ -61,3 +61,36 @@ describe("the layers a frame paints in place", () => {
     expect(body).toContain("liveLayersOf(sheet, doc)");
   });
 });
+
+/**
+ * Each view's still picture is a paint slot of its own. In the page's frame, an edit to a Device
+ * that an added view shows changed the frame, so the whole desk was built and bound again after
+ * every such edit, in the main view too: 92 ms against 53 ms on a job of 143 Devices, and every
+ * node of the desk new (2026-11-10).
+ */
+describe("the views' still pictures", () => {
+  const paint = async (doc: PlotDocument, liveId: string | null) => {
+    const { renderEnlargedPlansHtml } = await import("../src/sheet/enlarged-plan-ui.ts");
+    const { splitSlots } = await import("../src/shell/paint-slots.ts");
+    const sheet = findSheet(doc, S)!;
+    return splitSlots(renderEnlargedPlansHtml({ host: doc, sheet, pxPerIn: 96, liveId, planHtml: `<svg data-n="${doc.devices.length}"></svg>`, viewDevicesHtml: () => `<i>${JSON.stringify(doc.devices.map((d) => d.placement))}</i>` }));
+  };
+
+  it("change with a moved Device and leave the page's frame as it was", async () => {
+    const before = job();
+    const after = apply(before, { type: "moveDevices", sheetId: S, deviceIds: [before.devices[0]!.id], dxIn: 0.25, dyIn: 0 });
+    for (const liveId of [null, "v2"]) {
+      const was = await paint(before, liveId);
+      const now = await paint(after, liveId);
+      expect(now.skeleton).toBe(was.skeleton);
+      const changed = [...now.slots].filter(([name, html]) => was.slots.get(name) !== html).map(([name]) => name);
+      expect(changed).toEqual(liveId ? ["view-still-main"] : ["view-still-devices-0"]);
+    }
+  });
+
+  it("are named by the view's place in the list, so a second view has its own", async () => {
+    const two = apply(job(), { type: "enlargedPlan", sheetId: S, op: "add", id: "v3", title: "IDF", crop: { xIn: 9, yIn: 4, widthIn: 3, heightIn: 2 } });
+    expect([...(await paint(two, null)).slots.keys()]).toEqual(["view-still-0", "view-still-devices-0", "view-still-1", "view-still-devices-1"]);
+    expect([...(await paint(two, "v2")).slots.keys()]).toEqual(["view-still-main", "view-still-1", "view-still-devices-1"]);
+  });
+});
