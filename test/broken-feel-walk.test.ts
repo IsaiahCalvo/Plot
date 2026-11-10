@@ -210,6 +210,17 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
     await page.waitForTimeout(400);
     expect(await toast()).not.toMatch(/does not show it/);
+
+    // A field of the picked Device, put back in its card on the right: the card is the sign (it said "This page does not show it").
+    await page.locator('.props-panel [data-selection-section] input[aria-label="Old tag"]').click();
+    await page.keyboard.type("T-9");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Old tag/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+    await page.waitForTimeout(400);
+    expect(await page.locator('.props-panel [data-selection-section] input[aria-label="Old tag"]').inputValue()).toBe("");
+    expect(await toast()).not.toMatch(/does not show it/);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
