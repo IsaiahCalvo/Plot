@@ -41,6 +41,7 @@ import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
+import { withTextLook, type TextLook } from "./text-look.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
@@ -651,6 +652,10 @@ export type PlotAction =
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   /** Canvas points (6.29 pt on 11x17 is 13.72): text-size.ts. */
   | { readonly type: "setTextSize"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly sizePt: number }
+  /** A Text box's weight; one line's turn, typeface and lean (text-look.ts). */
+  | { readonly type: "setTextLook"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly look: TextLook }
+  /** Shapes by id, as Erase takes them one at a time (plot shape delete). */
+  | { readonly type: "deleteShapes"; readonly sheetId: string; readonly shapeIds: readonly string[] }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   /**
    * A plan Sheet with no floor plan under it (a small site job with only a pole on it): its Drawing Scale
@@ -784,7 +789,8 @@ export type PlotAction =
   | { readonly type: "drawSpline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly method: "fit" | "cv"; readonly knots: "chord" | "sqrt" | "uniform"; readonly closed: boolean; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
-  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
+  /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
+  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
@@ -3038,6 +3044,21 @@ function applyActionCore(input: {
     case "setTextSize": {
       const current = requireSheet(document, action.sheetId);
       return updateSheet(document, action.sheetId, wrapDrawError(() => withTextSize(current, action.shapeIds, action.sizePt)), input.now);
+    }
+    case "setTextLook": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, wrapDrawError(() => withTextLook(current, action.shapeIds, action.look)), input.now);
+    }
+    case "deleteShapes": {
+      let sheet = requireSheet(document, action.sheetId);
+      if (action.shapeIds.length === 0) throw new PlotDocumentError("Say which Shapes to delete");
+      for (const id of action.shapeIds) {
+        const shape = sheet.shapes.find((item) => item.id === id);
+        if (!shape) throw new PlotDocumentError("That Shape is not on this Sheet");
+        wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: shape.layerId, verb: "erase" }));
+        sheet = deleteShapeOn(sheet, id);
+      }
+      return pruneDocument(updateSheet(document, action.sheetId, sheet, input.now));
     }
     case "setTextBackground": {
       const current = requireSheet(document, action.sheetId);

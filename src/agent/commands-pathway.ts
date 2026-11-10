@@ -184,7 +184,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "device symbol",
     usage: "plot device symbol <job> <device...> (--by dx,dy | --back)",
-    summary: "Move a Device's symbol off its real spot so it does not cover a room name (Sheet inches; right and down are plus; within 6 in of the spot), or --back to put it on the spot again. The Device stays where it is: a dot prints on its real spot with a leader to the symbol, and cable lengths and its room still read from the spot. As AutoCAD moves a block's attribute apart from its insertion point. To move the Device itself use device move.",
+    summary: "Move a Device's symbol off its real spot so it does not cover a room name (Sheet inches; right and down are plus; within 6 in of the spot), or --back to put it on the spot again. The Device stays where it is: a dot prints on its real spot with a leader to the symbol, and cable lengths and its room still read from the spot. As AutoCAD moves a block's attribute apart from its insertion point. device list gives the real spot as at and the moved symbol as symbolAt. To move the Device itself use device move.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const refs = args.positional.slice(1);
