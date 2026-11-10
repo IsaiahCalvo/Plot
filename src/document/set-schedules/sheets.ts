@@ -377,6 +377,9 @@ export function guestSchedules(host: ShareHost, on: ReadonlySet<SetScheduleKind>
   return placeGuests(host, on).guests;
 }
 
+/** A Section's last schedule Sheet under this share of the page is a few short tables alone: they ride a G Sheet with room. */
+const TAIL_GUEST_SHARE = 0.4;
+
 /** The guests by the G Sheet each rides, and Section G's schedule Sheets as full as the guests leave them. */
 function placeGuests(host: ShareHost, on: ReadonlySet<SetScheduleKind>): { guests: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
   // One step asks many times, each with new Section arrays that say the same (`jobReads`, `rideSheetsKey`).
@@ -410,10 +413,17 @@ function placeGuestsWith(host: ShareHost, on: ReadonlySet<SetScheduleKind>, wall
     if (kinds.length === 0) return [];
     const packed = packSection(host, section, kinds);
     const only = packed.sheets[0];
-    // Its own Sheet with his notes or a lock stays where it is; so does a Section that needs a second schedule Sheet.
-    if (packed.sheets.length !== 1 || !only || only.closed !== null) return [];
-    const group = [only.kind as SetScheduleKind, ...(packed.shared.get(only.kind) ?? [])];
-    return group.length === kinds.length ? [group] : [];
+    // Its own Sheet with his notes or a lock stays where it is.
+    if (!only || packed.sheets.some((sheet) => sheet.closed !== null)) return [];
+    if (packed.sheets.length === 1) {
+      const group = [only.kind as SetScheduleKind, ...(packed.shared.get(only.kind) ?? [])];
+      return group.length === kinds.length ? [group] : [];
+    }
+    // A Section with more schedule Sheets: the short schedules left over on its last Sheet ride too, when they
+    // leave most of it blank. Kent Place's nine-row Amplifier Schedule sat alone on K03 (look pass 8).
+    const tail = packed.sheets.at(-1)!;
+    const short = setScheduleLayout(host as unknown as SetScheduleHost, tail.kind as SetScheduleKind).pages.length === 1;
+    return short && tail.bottom < shareRoom() * TAIL_GUEST_SHARE ? [[tail.kind as SetScheduleKind, ...(packed.shared.get(tail.kind) ?? [])]] : [];
   });
   const packed = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true, wall);
   const sheets = packed.sheets;
@@ -635,8 +645,12 @@ function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
   return sheet ? { key: sheet.kind, y: sheet.bottom - (sheet.foot ?? 0) + SHARE_GAP_IN, layout: wish.layout, note: wish.note } : null;
 }
 
-/** Clear paper a Sheet must keep, in Viewport inches, before a Patching Schedule with its own Sheet rides it again: about an eighth of the page. */
-const PATCHING_BACK_ROOM_IN = 3;
+/**
+ * Clear paper a Sheet must keep, in Viewport inches, before a Patching Schedule with its own Sheet rides it
+ * again: three table rows. It was 3 in, and a job saved with D01 then kept it though the table fit with two
+ * inches to spare (Noor and Noor Add-on, look pass 8): what a set prints must not turn on the Sheets it had.
+ */
+const PATCHING_BACK_ROOM_IN = 1;
 
 /** Room the fill-in line takes under the riding Patching Schedule. */
 const PATCHING_NOTE_IN = sheetIn(11);
@@ -694,6 +708,9 @@ function plotTitled(kind: SetScheduleKind, title: string): boolean {
   return title === SECTION_TITLES[kind] || title.startsWith(SET_SCHEDULE_INFO[kind].title) || (kind === "av" && title.startsWith(INTERCOM_SCHEDULE_TITLE));
 }
 
+/** What a long schedule's last page is named for, after its own name, when more than one table rides under it. */
+const SHARED_TAIL = " and other Schedules";
+
 function titleOf(host: SetScheduleHost, kind: SetScheduleKind, index: number, count: number): string {
   const base = baseTitleOf(host, kind);
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
@@ -738,9 +755,14 @@ export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetSched
     // A schedule that shares another's Sheet has no page of its own; the Sheet they share is named for them all.
     if (riding.has(kind)) return [];
     const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
-    // A long schedule keeps its own name on every page; the short ones under its last page are named on the page card.
     if (count === 1 && (shared.has(kind) || patching === kind)) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
-    return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: titleOf(host, kind, index, count) }));
+    // A long schedule keeps its own name on every page. Its last page names what rides under it too, so the
+    // Drawing List says where that table is: Watchung's Bill of Materials sat on "Cable Schedule 2 of 2" and
+    // Saddle River's Patching Schedule on G03, named nowhere (look pass 8).
+    const also = [...(shared.get(kind) ?? []).map((rider) => baseTitleOf(host, rider)), ...(patching === kind ? [PATCHING_TITLE] : [])];
+    const tail = also.length === 0 ? "" : also.length === 1 ? `, ${also[0]}` : SHARED_TAIL;
+    const last = hostPageOf(setScheduleLayout(host, kind));
+    return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: `${titleOf(host, kind, index, count)}${index === last ? tail : ""}` }));
   });
 }
 

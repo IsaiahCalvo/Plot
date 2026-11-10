@@ -1,3 +1,4 @@
+import { frontOf } from "../document/front-matter.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
@@ -85,7 +86,7 @@ function duplicateHtml(document: PlotDocument, sheet: Sheet): string {
  * Revisions, which move into More when the screen is short (rail-fit.ts).
  */
 function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
-  const html = titleBlockPanelHtml(sheet, document.issues ?? []);
+  const html = titleBlockPanelHtml(sheet, document.issues ?? [], frontOf(document).jobNumber);
   const first = html.indexOf(`<div class="pp-sect `);
   const second = html.indexOf(`<div class="pp-sect `, first + 1);
   return second < 0 ? html : html.slice(0, second) + ppKit.spill(html.slice(second), 1);

@@ -129,7 +129,9 @@ describe("one double-click rule: every generated page draws its hits", () => {
     expect(hits[1]!.y).toBeGreaterThan(hits[0]!.y);
     expect(hits[1]!.y).toBeCloseTo(hits[0]!.y + hits[0]!.h, 6);
     const svg = renderSetScheduleSheetSvg({ document: doc, sheet: page });
-    expect(values(svg, "data-open-row")[1]).toBe(named(doc, "CR-1-03").id);
+    // The whole table lies under its rows: its title and heads open the grid too.
+    expect(values(svg, "data-open-row")[0]).toBe("#table");
+    expect(values(svg, "data-open-row")[2]).toBe(named(doc, "CR-1-03").id);
     expect(values(svg, "data-row-schedule")[0]).toBe("access");
   });
 
@@ -138,13 +140,34 @@ describe("one double-click rule: every generated page draws its hits", () => {
     const cover = sheet(doc, "A1");
     expect(coverFieldOf(doc, cover, "Submittal Number: SUB-001")).toBe("front-submittalNumber");
     expect(coverFieldOf(doc, cover, cover.titleBlock.site)).toBe("tb:site");
-    expect(coverFieldOf(doc, cover, "44 Commerce Way")).toBeNull();
+    // The firm's lines, the date and the revision open where they are typed, on the title block.
+    expect(coverFieldOf(doc, cover, "44 Commerce Way")).toBe("tb:companyAddress");
+    expect(coverFieldOf(doc, cover, cover.titleBlock.companyPhone)).toBe("tb:companyPhone");
+    expect(coverFieldOf(doc, cover, "Revision 0")).toBe("tb:revision-0-number");
+    expect(coverFieldOf(doc, cover, "10/01/2026")).toBe("tb:revision-0-date");
+    expect(coverFieldOf(doc, cover, "Words no field holds")).toBeNull();
     expect(values(renderFrontSheetSvg({ document: doc, sheet: cover }), "data-open-field")).toEqual(expect.arrayContaining(["tb:projectName", "front-submittalNumber", "front-jobNumber"]));
     const legend = renderFrontSheetSvg({ document: doc, sheet: sheet(doc, "A2") });
     const blocks = values(legend, "data-open-legend");
     expect(new Set(blocks).size).toBe(blocks.length);
     const first = legendRows(doc).find((row) => !row.hidden)!;
     expect(legendBlockOf(doc, first.name, new Set())).toBe(blocks[0]);
+  });
+
+  it("A02 and A03: every table answers, and a row opens its own thing", () => {
+    const doc = sample();
+    const legend = renderFrontSheetSvg({ document: doc, sheet: sheet(doc, "A2") });
+    const fields = values(legend, "data-open-field");
+    expect(fields).toEqual(expect.arrayContaining(["front-legend", "front-abbr", "front-cable", "front-abbr:ACP", `front-cable:${doc.cableTypes.find((type) => type.code === "E1")!.id}`]));
+    expect(values(legend, "data-open-left")).toEqual(["typicals"]);
+    // One hit per Typical row, over the one per detail the Legend already had none of.
+    expect(values(legend, "data-open-typical")).toHaveLength(8);
+    const list = renderFrontSheetSvg({ document: doc, sheet: sheet(doc, "A3") });
+    const pages = values(list, "data-open-page");
+    expect(pages.slice(0, 4)).toEqual(["A1", "A2", "A3", "B1"]);
+    expect(new Set(pages).size).toBe(pages.length);
+    expect(values(list, "data-open-left")).toEqual(["sheets"]);
+    expect(values(list, "data-open-field")).toEqual(["tb:revision-0-description", "front-rfi"]);
   });
 
   it("every hit is a plain box: no stroke widens it over its neighbour", () => {

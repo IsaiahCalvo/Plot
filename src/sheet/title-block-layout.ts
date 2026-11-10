@@ -132,6 +132,15 @@ export const STRIP_FIELD_ORDER: readonly TitleBlockFieldSpec[] = [
   { name: "legalLine", label: "Legal", kind: "text", wraps: false },
 ];
 
+/**
+ * The job number, under the address. It is not in `STRIP_FIELD_ORDER`: that
+ * list is what every strip prints, and this line prints only when the job has
+ * a number (decision 7). In Title block mode it is a field like the others,
+ * and Tab reaches it after the address, where it sits.
+ */
+export const JOB_NUMBER_FIELD: TitleBlockFieldSpec = { name: "jobNumber", label: "Job Number", kind: "text", wraps: false };
+
 export function fieldSpec(name: string): TitleBlockFieldSpec | null {
+  if (name === JOB_NUMBER_FIELD.name) return JOB_NUMBER_FIELD;
   return STRIP_FIELD_ORDER.find((spec) => spec.name === name) ?? null;
 }

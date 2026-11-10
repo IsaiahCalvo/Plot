@@ -24,6 +24,8 @@ import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
+import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
+import type { Equipment } from "../wall-fields/catalog.ts";
 import type { BomItem } from "../bom-items.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -276,6 +278,11 @@ function byTypedModel(devices: readonly Device[], row: Typical["parts"][number],
   return [...groups.entries()];
 }
 
+/** The LENS cabinet a Block with the LENS panel figure stands for: an expansion, a LENS-2, else the LENS IP head end. */
+function lensCabinet(block: string): Equipment {
+  return /^EXP\b/i.test(block) ? LENS_EXP : /LENS-?2/i.test(block) ? LENS_2_HEAD : LENS_IP_HEAD;
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
@@ -303,6 +310,13 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
+      // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
+      const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
+      if (cabinet) {
+        const [cabinetMaker, cabinetPart] = splitMaker(cabinet.maker, bucket.model || cabinet.partNumber, makers);
+        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), cabinet.description, cabinetMaker, cabinetPart, String(bucket.devices.length), floorsText(bucket.devices)] };
+      }
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices)] };
       }

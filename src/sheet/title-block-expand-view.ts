@@ -1,5 +1,7 @@
 import { armFields } from "./title-block-fields.ts";
+import { dropEmptyJobLine } from "./title-block-job-line.ts";
 import { expandScale, insetFor, poseOfBox, turnOf, type Inset, type Pose } from "./title-block-expand-motion.ts";
+import { FIT_CAM, cardSize, clampCardCam, copySize, type CardCam, type CardFrame } from "./title-block-expand-zoom.ts";
 
 /**
  * The DOM half of Title block Expand (title-block-expand.ts): the host over
@@ -32,6 +34,8 @@ export function copyOf(inner: HTMLElement, live: boolean): HTMLElement {
     el.removeAttribute("contenteditable");
     el.removeAttribute("tabindex");
   }
+  // The flight carries what prints: the empty job number line is only a place to type.
+  if (!live) dropEmptyJobLine(copy);
   strip.append(copy);
   if (live) {
     armFields(strip);
@@ -76,18 +80,68 @@ export function placeHost(host: HTMLElement): void {
   host.style.setProperty("--tb-room-top", `${Math.round(above)}px`);
   host.style.setProperty("--tb-room-bottom", `${Math.round(below)}px`);
   const strip = floatStrip(host);
-  const sizer = host.querySelector<HTMLElement>(".tb-expand-sizer");
-  if (!strip || !sizer) return;
-  const w = strip.querySelector<HTMLElement>(":scope > .tb-inner")?.offsetWidth ?? 0;
-  const h = strip.querySelector<HTMLElement>(":scope > .tb-inner")?.offsetHeight ?? 0;
+  const inner = innerOf(strip);
+  const band = host.querySelector<HTMLElement>(".tb-expand-band");
+  if (!strip || !inner || !band) return;
   const card = cardOf(host);
   const pad = Number.parseFloat(getComputedStyle(card).paddingLeft) || 0;
   const gutter = Number.parseFloat(getComputedStyle(host).getPropertyValue("--tb-gutter")) || 16;
-  const scale = expandScale(box.width - gutter * 2 - pad * 2, w);
-  strip.style.setProperty("--tb-scale", String(scale));
-  strip.style.setProperty("--desk-zoom", String(scale));
-  sizer.style.width = `${Math.floor(w * scale)}px`;
-  sizer.style.height = `${Math.ceil(h * scale)}px`;
+  const room = band.getBoundingClientRect();
+  const w = inner.offsetWidth;
+  frames.set(host, {
+    stripW: w,
+    stripH: inner.offsetHeight,
+    fit: expandScale(box.width - gutter * 2 - pad * 2, w),
+    pad,
+    roomW: room.width,
+    roomH: room.height,
+    roomLeft: room.left,
+    roomTop: room.top,
+  });
+  setCardCam(host, cardCamOf(host));
+}
+
+/** The room the card sits in, on screen, with what the camera needs (title-block-expand-zoom.ts). */
+export type HostFrame = CardFrame & { readonly roomLeft: number; readonly roomTop: number };
+
+const frames = new WeakMap<HTMLElement, HostFrame>();
+const cams = new WeakMap<HTMLElement, CardCam>();
+
+/** The frame `placeHost` last measured: a gesture reads it without a layout. */
+export function hostFrame(host: HTMLElement): HostFrame | null {
+  return frames.get(host) ?? null;
+}
+
+export function cardCamOf(host: HTMLElement): CardCam {
+  return cams.get(host) ?? FIT_CAM;
+}
+
+/**
+ * Put the card's camera on screen: the copy at its zoom, its middle where the
+ * camera says. Returns the camera as kept (clamped).
+ */
+export function setCardCam(host: HTMLElement, wanted: CardCam): CardCam {
+  const frame = frames.get(host);
+  const strip = floatStrip(host);
+  const sizer = host.querySelector<HTMLElement>(".tb-expand-sizer");
+  if (!frame || !strip || !sizer) return wanted;
+  const cam = clampCardCam(wanted, frame);
+  cams.set(host, cam);
+  const scale = String(frame.fit * cam.k);
+  if (strip.style.getPropertyValue("--tb-scale") !== scale) {
+    strip.style.setProperty("--tb-scale", scale);
+    strip.style.setProperty("--desk-zoom", scale);
+    const copy = copySize(frame, cam.k);
+    sizer.style.width = `${copy.w}px`;
+    sizer.style.height = `${copy.h}px`;
+  }
+  // Placed by the copy's true middle and not snapped to whole px: half a px lost at the fit is two at four times.
+  const size = cardSize(frame, cam.k);
+  const px = (value: number): string => `${Math.round(value * 100) / 100}px`;
+  const move = `${px((frame.roomW - size.w) / 2 + cam.x)} ${px((frame.roomH - size.h) / 2 + cam.y)}`;
+  const card = cardOf(host);
+  if (card.style.translate !== move) card.style.translate = move;
+  return cam;
 }
 
 /** The scale the copy is drawn at (placeHost). */
@@ -101,25 +155,14 @@ export function sheetPose(inner: HTMLElement, host: HTMLElement): Pose {
   return poseOfBox(inner.getBoundingClientRect(), turnOf(getComputedStyle(inner).transform), inner.offsetWidth, origin);
 }
 
-/** The copy's pose in the card, and what the card's scroll window hides of it. */
+/** The copy's pose in the card, and what the canvas hides of it when it is zoomed past the canvas. */
 export function cardPose(host: HTMLElement): { pose: Pose; inset: Inset } {
   const origin = host.getBoundingClientRect();
   const sizer = innerOf(floatStrip(host))!.getBoundingClientRect();
-  const card = cardOf(host);
-  const outer = card.getBoundingClientRect();
-  const clip = { left: outer.left + card.clientLeft, top: outer.top + card.clientTop, width: card.clientWidth, height: card.clientHeight };
+  const clip = { left: origin.left, top: origin.top, width: origin.width, height: origin.height };
   const scale = floatScale(host);
   return {
     pose: { cx: sizer.left + sizer.width / 2 - origin.left, cy: sizer.top + sizer.height / 2 - origin.top, rot: 0, scale },
     inset: insetFor(sizer, clip, scale),
   };
-}
-
-/** Scroll the card so `field` sits in the middle of its window. */
-export function centerField(host: HTMLElement, field: Element | null): void {
-  const card = cardOf(host);
-  if (!field || card.scrollWidth <= card.clientWidth) return;
-  const box = field.getBoundingClientRect();
-  const window_ = card.getBoundingClientRect();
-  card.scrollLeft += box.left + box.width / 2 - (window_.left + window_.width / 2);
 }
