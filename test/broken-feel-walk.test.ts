@@ -286,6 +286,28 @@ describe("nothing feels broken, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  it("an arrow key in the Issue window does not move the Device picked behind it", async () => {
+    const page = await open();
+    await enterViewport(page);
+    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
+    const mark = (await first.boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    const left = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>(".device-mark.is-selected")?.style.left ?? "");
+    const start = await left();
+    await page.locator("button", { hasText: /^Issue$/ }).first().click();
+    const dialog = page.locator('[aria-modal="true"]', { hasText: "One PDF of this" });
+    await dialog.waitFor();
+    // The keys on the window itself, not in one of its fields.
+    await dialog.getByText("One PDF of this").click();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(900);
+    expect(await left()).toBe(start);
+    expect((await seen(page)).undo).toBe("Nothing to undo");
+    await page.context().close();
+  }, 90_000);
+
   it("the arrow keys and Delete leave a Device on a locked or hidden Layer alone", async () => {
     const page = await open();
     await page.locator('[data-left-panel="layers"]').click();
