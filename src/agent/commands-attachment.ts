@@ -5,6 +5,7 @@ import { attachmentsOf, frontOf, type Attachment, type AttachmentFile } from "..
 import { readAttachmentFile } from "../document/print-attachments.ts";
 import type { TypicalImage } from "../document/typicals.ts";
 import { imageSize } from "./commands-plan.ts";
+import { findDeviceRef } from "./refs.ts";
 import { ArgsError, arg, flag, type Args } from "./args.ts";
 import { AgentError } from "./session.ts";
 import { write, type Command } from "./command-types.ts";
@@ -70,6 +71,26 @@ export const ATTACHMENT_COMMANDS: Command[] = [
       if (file === undefined || file === "true" || !file.trim()) throw new ArgsError("Give --file /full/path/aerial.png, or --remove");
       const picture = pictureOf(file);
       return write(ctx, args, () => [{ type: "editFront", edit: { field: "coverPicture", picture } }], "Set cover picture");
+    },
+  },
+  {
+    name: "device photo",
+    usage: 'plot device photo <job> <device> (--file /full/path/photo.jpg [--note "Mount left of the conduit"] | --note "words" | --remove)',
+    summary: "Put a site photo (JPEG or PNG) on a Device, with a note on what to watch for there. One photo per Device. Plot lays the photos out on Device Photos Sheets in Section P, eight to a Sheet, in Sheet and tag order. --note alone changes the note; --remove takes the photo off.",
+    run: async (ctx, args) => {
+      const ref = arg(args, 1, "the Device's tag, like C-1-04");
+      const note = flag(args, "note");
+      const words = note === undefined || note === "true" ? undefined : note;
+      if (flag(args, "remove") !== undefined) {
+        return write(ctx, args, (doc) => [{ type: "setDevicePhoto", deviceId: findDeviceRef(doc, ref).id, image: null }], "Remove Device photo");
+      }
+      const file = flag(args, "file");
+      if (file === undefined || file === "true" || !file.trim()) {
+        if (words === undefined) throw new ArgsError('Give --file /full/path/photo.jpg, --note "words", or --remove');
+        return write(ctx, args, (doc) => [{ type: "setDevicePhotoNote", deviceId: findDeviceRef(doc, ref).id, note: words }], "Set photo note");
+      }
+      const { kind: _kind, ...image } = pictureOf(file);
+      return write(ctx, args, (doc) => [{ type: "setDevicePhoto", deviceId: findDeviceRef(doc, ref).id, image, ...(words === undefined ? {} : { note: words }) }], "Set Device photo");
     },
   },
   {

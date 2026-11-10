@@ -47,7 +47,7 @@ const base64Of = (bytes: Uint8Array): string => {
 };
 
 /** The picked file as a cover picture, or why not. A very large picture is drawn down and saved as a JPEG. */
-export async function coverPictureFromFile(file: File): Promise<TypicalImage | string> {
+export async function coverPictureFromFile(file: File, limits: { readonly maxSidePx: number; readonly keepBytes: number } = { maxSidePx: MAX_SIDE_PX, keepBytes: KEEP_BYTES }): Promise<TypicalImage | string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mimeType = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : null;
   if (!mimeType) return "That file is not a PNG or JPEG picture";
@@ -59,12 +59,12 @@ export async function coverPictureFromFile(file: File): Promise<TypicalImage | s
   }
   const source = file.name.slice(0, 200);
   const side = Math.max(bitmap.width, bitmap.height);
-  if (side <= MAX_SIDE_PX && bytes.length <= KEEP_BYTES) {
+  if (side <= limits.maxSidePx && bytes.length <= limits.keepBytes) {
     const kept: TypicalImage = { kind: "image", mimeType, bytesBase64: base64Of(bytes), widthPx: bitmap.width, heightPx: bitmap.height, source };
     bitmap.close();
     return kept;
   }
-  const scale = Math.min(1, MAX_SIDE_PX / side);
+  const scale = Math.min(1, limits.maxSidePx / side);
   const canvas = window.document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));

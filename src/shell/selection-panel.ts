@@ -25,6 +25,7 @@ import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
 import { frontClickAction, frontFieldAction, frontSelectAction } from "./front-panel.ts";
+import { devicePhotoClickAction, devicePhotoFieldAction, devicePhotoHtml } from "./device-photo-panel.ts";
 import { bindLegendRowDrag } from "./legend-row-drag.ts";
 import { bindAbbreviationAdd } from "./front-abbr-add.ts";
 import { bindLegendSymbolPick } from "./legend-symbol-pick.ts";
@@ -363,6 +364,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     ${cableLengthRow(document, device)}
     ${pagingRows(document, [device])}
     ${row("Description", area({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }), "data-tall")}
+    ${devicePhotoHtml(document, device)}
     ${place}`;
   const pinPos = here && placed ? devicePinPos(document, device) : null;
   const modifyRows = here && placed
@@ -700,7 +702,7 @@ function installPanelListeners(): void {
 }
 
 function onFoldClick(event: MouseEvent): void {
-  const front = event.target instanceof Element && canEdit() ? frontClickAction(event.target) : null;
+  const front = event.target instanceof Element && canEdit() ? (frontClickAction(event.target) ?? devicePhotoClickAction(event.target)) : null;
   if (front) {
     panelAction.peek()?.(front.action, front.done);
     return;
@@ -1170,6 +1172,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "range-angle":
     case "range-heading":
       return field instanceof HTMLInputElement ? rangeFieldAction(field) : null;
+    case "device-photo-note":
+      return devicePhotoFieldAction(field);
     case "device-old-tag":
       // The tag on the drawings he rebuilt from (Davion gap 21): kept for Find, printed nowhere.
       return { action: { type: "editScheduleField", deviceId, field: "oldTag", value: field.value.trim() }, done: field.value.trim() ? "Old tag saved" : "Old tag cleared" };
