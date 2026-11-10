@@ -387,6 +387,7 @@ function closeFieldSession(): void {
   fieldSession = null;
   window.clearTimeout(nudgeTimer);
   if (open && state.document) {
+    if (pagesLate) lateDocs.set(state.document, lateFrom ?? state.document);
     history.checkpoint({ document: state.document, label: open.label ?? historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
   }
 }
@@ -694,6 +695,47 @@ let gestureLive = false;
 let gestureOwesRender = false;
 /** True when frames of the live drag left the schedule pages unworked (applyTracked): the next write settles them. */
 let pagesOwed = false;
+/**
+ * True when a quick edit on the plan left the schedule and drawn pages unworked: the save that
+ * follows 280 ms after the last edit settles them, and so does anything that reads them sooner
+ * (`settleLatePages`). Every Device drop, nudge and move laid every schedule out before it painted:
+ * 126 to 150 ms of document work on Hillsdale's 143 Devices, 5 ms held (2026-11-10).
+ */
+let pagesLate = false;
+
+/** Device edits on a plan Sheet that paint first and lay the schedules out a moment later. */
+const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "setDeviceRotation", "setDeviceTag", "editVerb"]);
+
+/** The jobs a quick edit left with pages unworked: an undo step that holds one lays it out before it shows. */
+const lateDocs = new WeakMap<PlotDocument, PlotDocument>();
+/** The job before the first quick edit since the pages were last laid out: where the issues follow each page from. */
+let lateFrom: PlotDocument | null = null;
+
+/** A step out of the history, with its pages laid out if a quick edit left them. */
+function settledStep(document: PlotDocument): PlotDocument {
+  const from = lateDocs.get(document);
+  if (!from) return document;
+  const settled = settleDragPages(document, from);
+  if (history.current() === document) history.amendCurrent(settled);
+  return settled;
+}
+
+/** The pages a quick edit owes, laid out now. True when the job changed, so the caller paints. */
+function settleLatePages(): boolean {
+  if (!pagesLate || !state.document || gestureLive) return false;
+  pagesLate = false;
+  const before = state.document;
+  const from = lateFrom ?? undefined;
+  lateFrom = null;
+  const settled = settleDragPages(before, from);
+  // The undo step keeps the settled job too, so Undo back to it shows no stale Sheet tab.
+  const top = history.current();
+  if (top === before) history.amendCurrent(settled);
+  else if (top && lateDocs.has(top)) history.amendCurrent(settleDragPages(top, lateDocs.get(top)));
+  if (settled === before) return false;
+  state.document = settled;
+  return true;
+}
 
 const history = createHistory();
 
@@ -756,10 +798,29 @@ function applyTracked(input: {
   // A frame of a pointer drag leaves the schedule pages as they were; the write that ends the drag
   // lays them out once, first, so its one step holds them as they should be.
   const frame = input.policy === "skip" && gestureLive && input.document === state.document;
-  const from = !frame && pagesOwed && input.document === state.document ? settleDragPages(input.document) : input.document;
+  const onPlan = (): boolean => !state.printPrompt && selectedSheet()?.kind === "plan";
+  // A quick edit on the plan paints first; the save that follows lays the schedules out (settleLatePages).
+  const quick = !frame && input.document === state.document && QUICK_EDITS.has(input.action.type) && onPlan();
+  // A pick or a view change moves no row: it neither lays the pages out nor waits for them.
+  const passive = !frame && !quick && historyLabel(input.action) === null;
+  let from = input.document;
+  if (!frame && !quick && !passive) {
+    if ((pagesOwed || pagesLate) && input.document === state.document) from = settleDragPages(input.document, (pagesLate && lateFrom) || undefined);
+    if (input.document === state.document) {
+      pagesLate = false;
+      lateFrom = null;
+    }
+    pagesOwed = false;
+  }
   if (frame) pagesOwed = true;
-  else pagesOwed = false;
-  const next = frame ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
+  if (quick && !pagesLate) lateFrom = from;
+  if (quick) {
+    // Frames of a drag this edit ends owe their pages too: the same late settle lays them out.
+    pagesLate = true;
+    pagesOwed = false;
+  }
+  const next = frame || quick ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
+  if (quick || (passive && pagesLate)) lateDocs.set(next, lateFrom ?? from);
   if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
   const plain = input.label ?? historyLabel(input.action);
   const label = plain === null || input.label ? plain : nameTheStep(plain, input.action, input.document, next);
@@ -1308,6 +1369,8 @@ function render(): void {
   syncSplitView();
   // So does the whole set view's board (whole-set.ts).
   syncWholeSet();
+  // Off the plan, or with the Issue box up, the pages a quick edit owes are read: lay them out first.
+  if (pagesLate && (state.printPrompt || selectedSheet()?.kind !== "plan")) settleLatePages();
   // A dropped riser closet's move is written before anything paints the job without it.
   flushClosetMove();
   const app = document.querySelector("#app");
@@ -2571,13 +2634,17 @@ function bind(): void {
         // A drag that ended with no last write still owes the schedule pages their layout.
         if (pagesOwed && state.document) {
           pagesOwed = false;
-          state.document = settleDragPages(state.document);
+          state.document = settleDragPages(state.document, (pagesLate && lateFrom) || undefined);
+          pagesLate = false;
+          lateFrom = null;
           gestureOwesRender = true;
         }
         if (gestureOwesRender) {
           gestureOwesRender = false;
           renderSoon();
         }
+        // A save that came due while the pointer was down left the late pages for now.
+        if (pagesLate) saveSoon("Saved");
       },
       onReleaseTool: () => {
         if (state.tool === "select") return false;
@@ -2944,6 +3011,7 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
 }
 
 async function writeStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
+  if (settleLatePages()) render();
   const now = state.document;
   const path = state.openPath;
   const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
@@ -3014,6 +3082,8 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   if (!state.document || !state.openPath) {
     return null;
   }
+  // The file never holds pages a quick edit left unworked.
+  if (settleLatePages()) render();
   state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
@@ -3042,6 +3112,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
 }
 
 function openPrintPrompt(): void {
+  settleLatePages();
   if (!state.document) {
     setStatus("Open or create a Project before you Issue", "error");
     render();
@@ -6020,7 +6091,9 @@ async function undoStep(): Promise<void> {
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
+  pagesLate = false;
+  lateFrom = null;
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -6039,7 +6112,9 @@ async function redoStep(): Promise<void> {
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
+  pagesLate = false;
+  lateFrom = null;
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -7449,7 +7524,9 @@ async function jumpHistory(offset: number): Promise<void> {
   if (!step || !state.document) return;
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
-  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(settledStep(step.document), state.document));
+  pagesLate = false;
+  lateFrom = null;
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();

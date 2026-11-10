@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { applyAction, applyActionHoldingPages, settleDragPages, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+
+/**
+ * A Device edit on the plan paints first and lays the schedule pages out with the save that
+ * follows (main.ts `settleLatePages`). On Hillsdale's 143 Devices a nudge was 126 ms of document
+ * work and a drop 148 ms, 100 ms of it every schedule laid out again (2026-11-10). These hold the
+ * proof that nothing goes stale: the edit held and then settled is the very job a full edit gives.
+ */
+const now = new Date("2026-11-10T00:00:00Z");
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const plain = (document: PlotDocument): string => JSON.stringify(document).replace(ID, "ID");
+const school = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+const sheetId = "B1";
+const device = school.devices.find((item) => item.placement.kind === "placed" && item.placement.sheetId === sheetId)!;
+const picked = applyAction({ document: school, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: device.id }] } });
+
+const edits: [string, PlotAction, PlotDocument][] = [
+  ["a nudge", { type: "moveDevices", sheetId, deviceIds: [device.id], dxIn: 0.0625, dyIn: 0 }, school],
+  ["a move across the plan", { type: "moveDevices", sheetId, deviceIds: [device.id], dxIn: 6, dyIn: 3 }, school],
+  ["a drop", { type: "dropDevice", sheetId, blockId: device.blockId, xIn: 9, yIn: 9 }, school],
+  ["a Location edit", { type: "setDevicesField", deviceIds: [device.id], field: "location", value: "Room 999" } as PlotAction, school],
+  ["a delete", { type: "deleteSelection" }, picked],
+];
+
+describe("a quick edit on the plan, settled a moment later", () => {
+  for (const [name, action, document] of edits) {
+    it(`${name} gives the same job as the full edit`, () => {
+      const full = applyAction({ document, action, now });
+      const late = settleDragPages(applyActionHoldingPages({ document, action, now }), document);
+      expect(plain(late)).toBe(plain(full));
+    });
+  }
+
+  it("many drops held and settled once add the same schedule Sheets as each drop worked in full", () => {
+    const drop = (i: number): PlotAction => ({ type: "dropDevice", sheetId, blockId: device.blockId, xIn: 3 + (i % 12), yIn: 3 + Math.floor(i / 12) });
+    let full = school;
+    let held = school;
+    for (let i = 0; i < 70; i += 1) {
+      full = applyAction({ document: full, action: drop(i), now });
+      held = applyActionHoldingPages({ document: held, action: drop(i), now });
+    }
+    // Held, the pages wait: this is the state the plan paints from.
+    expect(allSheets(held).length).toBe(allSheets(school).length);
+    const late = settleDragPages(held, school);
+    expect(allSheets(late).length).toBeGreaterThan(allSheets(school).length);
+    expect(allSheets(late).map((sheet) => `${sheet.id} ${sheet.name}`)).toEqual(allSheets(full).map((sheet) => `${sheet.id} ${sheet.name}`));
+    // The revision still lists every Sheet it went out on, the Board Schedule's among them.
+    expect(late.issues).toEqual(full.issues);
+    expect(plain(late)).toBe(plain(full));
+  }, 60000);
+
+  it("a settled job settles to itself", () => {
+    const late = settleDragPages(applyActionHoldingPages({ document: school, action: edits[2]![1], now }));
+    expect(settleDragPages(late)).toBe(late);
+  });
+});

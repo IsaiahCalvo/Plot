@@ -2067,15 +2067,31 @@ export function applyActionHoldingPages(input: { document: PlotDocument; action:
 /** Held by a drag's frames only: the riser, System Diagram and detail pages too (13 ms a frame more). */
 let drawnHeld = 0;
 
-/** Every page Plot draws, laid out from the document as it stands, after a drag's held frames. */
-export function settleDragPages(after: PlotDocument): PlotDocument {
-  let next = after;
-  for (const lay of [withDetailSheets, withRiserSheets, withDiagramSheets]) {
-    const sections = lay(next);
-    if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
+/** Above zero while `settleDragPages` lays the pages out: the issues follow them once, at its end. */
+let issuesWait = 0;
+
+/**
+ * Every page Plot draws, laid out from the document as it stands, after a drag's held frames or a
+ * run of quick edits on the plan. `from` is the job before those edits, with its pages laid out:
+ * the issues follow each page from where it stood there to where it stands now, in one go. Read
+ * from the held job itself, what its pages showed is guessed from Devices that have already
+ * changed, and a revision lost the Board Schedule's Sheet when 70 drops moved it (2026-11-10).
+ */
+export function settleDragPages(after: PlotDocument, from?: PlotDocument): PlotDocument {
+  let settled: PlotDocument;
+  issuesWait += 1;
+  try {
+    let next = after;
+    for (const lay of [withDetailSheets, withRiserSheets, withDiagramSheets]) {
+      const sections = lay(next);
+      if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
+    }
+    const drawn = next === after ? after : syncStep(after, next, { type: "clearSelection" });
+    settled = settleHeldPages(drawn);
+  } finally {
+    issuesWait -= 1;
   }
-  const drawn = next === after ? after : syncStep(after, next, { type: "clearSelection" });
-  return settleHeldPages(drawn);
+  return settled === after ? after : issuesFollowPages(from ?? after, settled);
 }
 
 /** The schedule and wall layout pages, laid out from the document as it stands, after a run of held steps. */
@@ -2100,6 +2116,9 @@ let pagesHeld = 0;
  */
 function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || after.sections === before.sections || !after.issues?.length) return after;
+  // Held (a drag's frame, a quick edit on the plan): no page Plot draws has moved, and the settle that
+  // follows runs this with the pages laid out. It was 14 of a held nudge's 19 ms on Hillsdale.
+  if (drawnHeld > 0 || issuesWait > 0) return after;
   const keyOf = (sheet: Sheet): string | null => (sheet.generated ? `${sheet.generated.recipe}|${sheet.generated.key}` : null);
   // What a Sheet shows, by key: its own page, and each short schedule that shares it (set-schedules/sheets.ts).
   // A schedule that moves onto a shared Sheet, or back onto its own, takes its revisions along: the Sheet it
