@@ -362,4 +362,16 @@ describe("nothing feels broken, in the browser", () => {
     expect(after.dialogs).toBe(0);
     await page.context().close();
   }, 90_000);
+  it("Esc out of Find gives the keys back to the desk", async () => {
+    const page = await open();
+    await enterViewport(page);
+    await page.keyboard.press("Control+f");
+    await page.waitForSelector(".find-pop [data-find-input]");
+    await page.keyboard.type("zz");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector(".find-pop") === null);
+    // The keys sat on the page body, so Tab went to the left rail instead of the first Device.
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 90_000);
 });
