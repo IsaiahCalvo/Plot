@@ -54,6 +54,40 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(uncloudedNewDevices(other)).toEqual([]);
   });
 
+  it("finds a Device moved, deleted since the last issue, and clouds the deleted one where it was", () => {
+    const job = issuedJob();
+    const [first, second] = job.document.devices.map((device) => device.id) as [string, string];
+    expect(Object.keys(job.document.issues!.at(-1)!.deviceMarks!)).toHaveLength(2);
+    // A nudge is not a move.
+    let document = applyAction({ document: job.document, action: { type: "moveDevices", sheetId: job.sheetId, deviceIds: [first], dxIn: 0.1, dyIn: 0 } });
+    expect(uncloudedNewDevices(document)).toEqual([]);
+    document = applyAction({ document, action: { type: "moveDevices", sheetId: job.sheetId, deviceIds: [first], dxIn: 5, dyIn: 3 } });
+    document = applyAction({ document, action: { type: "deleteDevice", deviceId: second, mode: "gap" } });
+    const list = uncloudedNewDevices(document);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.kinds).toEqual({ moved: 1, deleted: 1 });
+    expect(list[0]!.boxes).toHaveLength(2);
+    // The deleted one's cloud is around where it sat (3, 2).
+    expect(list[0]!.boxes.some((box) => box.a.xIn < 3 && box.b.xIn > 3 && box.a.yIn < 2 && box.b.yIn > 2)).toBe(true);
+    expect(newDeviceCloudsText(list, "0")).toBe(`2 Devices on ${list[0]!.number} (1 moved, 1 deleted) have no revision cloud since revision 0.`);
+    const clouded = newDeviceCloudActions(list, "1").reduce((doc, action) => applyAction({ document: doc, action }), document);
+    expect(uncloudedNewDevices(clouded)).toEqual([]);
+    // The next issue starts from where things are now, and the older issue gives up its marks.
+    const again = applyAction({ document: clouded, action: { type: "recordIssue", issue: { number: "1", date: "", description: "", basis: "", by: "" } } });
+    expect(uncloudedNewDevices(again)).toEqual([]);
+    expect(again.issues!.map((issue) => Boolean(issue.deviceMarks))).toEqual([false, true]);
+  });
+
+  it("counts a Typical changed by hand as a change, and reads an older mark with no Typical as unchanged", () => {
+    const job = issuedJob();
+    const first = job.document.devices[0]!.id;
+    const changed = applyAction({ document: job.document, action: { type: "setDeviceTypical", deviceIds: [first], value: { kind: "tbd" } } });
+    const list = uncloudedNewDevices(changed);
+    expect(list[0]?.kinds).toEqual({ changed: 1 });
+    const older = { ...changed, issues: changed.issues!.map((issue) => ({ ...issue, deviceMarks: Object.fromEntries(Object.entries(issue.deviceMarks!).map(([id, mark]) => [id, mark.split("|").slice(0, 4).join("|")])) })) };
+    expect(uncloudedNewDevices(older)).toEqual([]);
+  });
+
   it("reads an older issue by order: Devices past the last one it knew are new, and an old one that gained a cable is not", () => {
     const job = issuedJob();
     const document = job.drop(6, 4);

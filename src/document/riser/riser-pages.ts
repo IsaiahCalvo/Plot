@@ -306,7 +306,10 @@ export function campusExtent(model: RiserModel, widthUnits: number): { colW: num
   const colW = Math.min(CAMPUS.colMax, (widthUnits - 60 - (n - 1) * CAMPUS.gap) / n);
   const most = Math.max(0, ...model.buildings.map((building) => model.closets.filter((info) => sameBuilding(info.closet.building, building.name)).length));
   const boxes = CAMPUS.top + 26 + most * (CAMPUS.boxH + CAMPUS.boxGap) + 14;
-  return { colW, bottom: boxes + 8 + model.backbones.length * CAMPUS.busPitch + 10 };
+  // Only a backbone between two buildings runs under them; one inside a building stays in its box.
+  const home = new Map(model.closets.map((info) => [info.closet.id, info.closet.building] as const));
+  const across = model.backbones.filter((backbone) => !sameBuilding(home.get(backbone.fromClosetId) ?? "", home.get(backbone.toClosetId) ?? "")).length;
+  return { colW, bottom: across > 0 ? boxes + 8 + model.backbones.length * CAMPUS.busPitch + 10 : boxes };
 }
 
 /** The campus Sheet grows until its buildings narrow or its bus reaches the Sheet's foot (three buildings stood in the top fifth). */

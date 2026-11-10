@@ -1,6 +1,7 @@
 import type { Prim } from "./typical-gen/geometry.ts";
 import { contentHash, inkBox, type GeneratedColumn } from "./typical-drawing.ts";
 import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import { keyAreaOnPaper, keyPlanView, type KeyPlanView } from "./key-plan-view.ts";
 
 /**
@@ -61,6 +62,49 @@ function northArrow(cx: number, cy: number, deg: number): Prim[] {
     { t: "poly", pts: [tip, tail, right], w: 0.75, closed: true, fill: "#000000", tag: "northArrow" },
     { t: "poly", pts: [tip, left, tail], w: 0.75, closed: true, tag: "northArrow" },
     { t: "text", x: letter[0], y: letter[1] + 0.06, s: "N", size: 12, bold: true, anchor: "middle", font: "arial", tag: "northLetter" },
+  ];
+}
+
+/** Canvas inches per real inch on a plan Sheet, or null when it has no scale set. */
+function planScaleOf(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) return null;
+  const own = pageScaleOf(underlay)?.paperInPerWorldIn;
+  const scale = own && own > 0 ? own : scaleOfLabel(sheet.viewport.drawingScale);
+  return scale && scale > 0 && Number.isFinite(scale) ? scale : null;
+}
+
+// Units whose half is a whole foot (past 1), so no label reads 2.5'.
+const BAR_FEET = [1, 2, 4, 8, 10, 16, 20, 40, 80, 100, 200, 400, 1000];
+const BAR_TARGET_IN = 1;
+const BAR_HEIGHT_IN = 0.07;
+
+/**
+ * A bar scale: 0, one unit, two units, the first unit halved, in feet. A text
+ * scale is true at one paper size only; the bar stays true on 11x17, on
+ * Arch D and on a copy shrunk to letter (Los Alamos CSM200 207.1: a graphic
+ * scale on every drawing made to scale). SE-011's plans carry none.
+ */
+export function barScale(right: number, bottom: number, canvasInPerWorldIn: number): Prim[] {
+  const perFoot = canvasInPerWorldIn * 12;
+  const unit = BAR_FEET.find((feet) => feet * perFoot >= BAR_TARGET_IN) ?? BAR_FEET.at(-1)!;
+  const w = unit * perFoot;
+  // A scale so large or small that two units run under half an inch or past five says nothing useful.
+  if (!(w * 2 >= 0.5 && w * 2 <= 5)) return [];
+  const x0 = right - w * 2;
+  const y = bottom - 0.2 - BAR_HEIGHT_IN;
+  const feet = (value: number): string => (Number.isInteger(value) ? `${value}'` : `${Math.round(value * 12)}"`);
+  const label = (x: number, s: string): Prim => ({ t: "text", x, y: bottom, s, size: 10, anchor: "middle", font: "arial", tag: "barLabel" });
+  return [
+    // White under it, as under the key plan's number: a plan that runs to the frame would cross the labels.
+    { t: "rect", x: x0 - 0.12, y: y - 0.06, w: w * 2 + 0.3, h: bottom - y + 0.1, sw: 0, fill: "#ffffff", tag: "barBack" },
+    { t: "rect", x: x0, y, w: w / 2, h: BAR_HEIGHT_IN, sw: 0.6, fill: "#000000", tag: "barFill" },
+    { t: "rect", x: x0 + w / 2, y, w: w / 2, h: BAR_HEIGHT_IN, sw: 0.6, tag: "barBox" },
+    { t: "rect", x: x0 + w, y, w, h: BAR_HEIGHT_IN, sw: 0.6, fill: "#000000", tag: "barFill" },
+    label(x0, "0"),
+    label(x0 + w / 2, feet(unit / 2)),
+    label(x0 + w, feet(unit)),
+    label(x0 + w * 2, feet(unit * 2)),
   ];
 }
 
@@ -130,7 +174,8 @@ function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
 export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
   const deg = northDegOf(sheet);
   const keys = keyPlanSheets(document, sheet);
-  if (deg === null && keys.length === 0) return null;
+  const scale = isFloorPlanSheet(sheet) ? planScaleOf(sheet) : null;
+  if (deg === null && keys.length === 0 && scale === null) return null;
   const view = viewportBoxInches(sheet);
   const prims: Prim[] = [];
   const cx = view.w - EDGE_IN - NORTH_RADIUS_IN - 0.1;
@@ -140,6 +185,9 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
   const keyView = keys.length ? keyPlanView(sheet, keys, { right, bottom: view.h - EDGE_IN - 0.22 }) : null;
   if (keyView) prims.push(...keyViewPrims(sheet, keyView));
   else if (keys.length) prims.push(...keyPlan(right, view.h - EDGE_IN, keys, sheet.id));
+  // The bar scale stands left of the arrow and the key plan, on the same foot line.
+  if (scale !== null) prims.push(...barScale(prims.length > 0 ? inkBox(prims, "arial").x - 0.45 : view.w - EDGE_IN - 0.2, view.h - EDGE_IN, scale));
+  if (prims.length === 0) return null;
   const drawing = { width: view.w, height: view.h, prims, face: "arial" as const };
   const box = inkBox(prims, "arial");
   return { x: box.x, y: box.y, column: { drawing, box, hash: contentHash(JSON.stringify(prims)) }, ...(keyView ? { keyView } : {}) };

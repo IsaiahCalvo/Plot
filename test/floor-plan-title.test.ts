@@ -49,4 +49,20 @@ describe("a new floor plan Sheet is named by its floor", () => {
     one = applyAction({ document: one, action: { type: "setSheetBuilding", sheetId: only, building: "Police Department" } });
     expect(title(one, only)).toBe("First Floor Plan");
   });
+
+  it("naming a plan's building takes a closet whose first tag is there, not one that only shows a second tag there", () => {
+    let document = createProject({ name: "Two Buildings" });
+    document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const [main, annex] = allSheets(document).filter((sheet) => sheet.kind === "plan").map((sheet) => sheet.id) as [string, string];
+    document = { ...document, closets: [{ id: "closet:1", name: "MDF", buildingFloor: 1, room: "", building: "", contents: [] }] } as typeof document;
+    document = applyAction({ document, action: { type: "placeClosetSpot", closetId: "closet:1", sheetId: main, at: { xIn: 2, yIn: 2 } } });
+    document = applyAction({ document, action: { type: "placeClosetSpot", closetId: "closet:1", sheetId: annex, at: { xIn: 2, yIn: 2 } } });
+    expect(document.closets![0]!.spot?.sheetId).toBe(main);
+    expect(document.closets![0]!.moreSpots?.[0]?.sheetId).toBe(annex);
+    document = applyAction({ document, action: { type: "setSheetBuilding", sheetId: annex, building: "Annex" } });
+    expect(document.closets![0]!.building).toBe("");
+    document = applyAction({ document, action: { type: "setSheetBuilding", sheetId: main, building: "Main Hall" } });
+    expect(document.closets![0]!.building).toBe("Main Hall");
+  });
 });

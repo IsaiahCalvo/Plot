@@ -216,11 +216,27 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
       const band = floor === undefined ? undefined : drawn[at]!.placed.bands.get(floor);
       if (!box || !band) return null;
       const geom = strip.columns[box.col]!;
-      return { x: geom.boxX + geom.boxW + BACKBONE_LANE_GAP, y: strip.top + box.y + box.h - 8, foot: strip.top + band.bottom - ROW_LANE_U + 2 };
+      const all = [...drawn[at]!.placed.bands.values()];
+      return {
+        at,
+        x: geom.boxX + geom.boxW + BACKBONE_LANE_GAP,
+        y: strip.top + box.y + box.h - 8,
+        foot: strip.top + band.bottom - ROW_LANE_U + 2,
+        // Its floor is the row's highest, or lowest: nothing of its own row stands over, or under, it.
+        first: all.every((other) => other.top >= band.top),
+        last: all.every((other) => other.bottom <= band.bottom),
+      };
     });
     const [a, b] = ends;
     if (!a || !b) continue;
-    const points: [number, number][] = [[a.x, a.y], [a.x, a.foot], [trunkX, a.foot], [trunkX, b.foot], [b.x, b.foot], [b.x, b.y]];
+    // Rows next to each other join straight: the lower closet's lane runs up to the clear room over the upper
+    // row's floor line and along it. Out to the trunk and back drew a loop round the upper row's field runs
+    // (South Amboy C02, fifth look pass). Rows farther apart still take the trunk, clear of the row between.
+    const [up, down] = a.at < b.at ? [a, b] : [b, a];
+    const direct = down.at - up.at === 1 && up.last && down.first;
+    const points: [number, number][] = direct
+      ? [[up.x, up.y], [up.x, up.foot], ...(Math.abs(up.x - down.x) > 0.01 ? [[down.x, up.foot] as [number, number]] : []), [down.x, down.y]]
+      : [[a.x, a.y], [a.x, a.foot], [trunkX, a.foot], [trunkX, b.foot], [b.x, b.foot], [b.x, b.y]];
     out.push(roundedPath(points.map(([x, y]) => [u.x(x), u.x(y)] as const), u.x(U.bend), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
   }
   return out;

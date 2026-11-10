@@ -2,6 +2,7 @@ import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { writeSheetLinks } from "./pdf-links.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
 import { paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
@@ -769,13 +770,24 @@ function silentToUnicode(): string {
  * it. No object streams, for the same reason and for older PDF readers.
  */
 /** What the writer adds for a reader: each page's label and bookmark, and the job's Layer names (pdf-layers.ts). */
-export type IssueReaderMeta = { readonly pages?: readonly IssuePageMeta[]; readonly layers?: readonly IssueLayerName[] };
+export type IssueReaderMeta = {
+  readonly pages?: readonly IssuePageMeta[];
+  readonly layers?: readonly IssueLayerName[];
+  /** The file's Title and Author, as a PDF viewer's tab and Properties show them. No dates: the same job writes the same bytes. */
+  readonly title?: string;
+  readonly author?: string;
+  /** Codes that stand for a Sheet, as a Typical's "A6" stands for its detail on "L01": a cell that reads the code opens that Sheet. */
+  readonly codes?: ReadonlyMap<string, string>;
+};
 
 export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: IssueReaderMeta = {}): Promise<Uint8Array> {
   if (pages.length === 0) {
     throw new Error("This Project has no Sheets to Issue");
   }
   const doc = await PDFDocument.create({ updateMetadata: false });
+  // A viewer's tab read the file name's path or "Untitled", and Properties was empty (hand-off walk, 2026-11-09).
+  if (meta.title?.trim()) doc.setTitle(meta.title.trim(), { showInWindowTitleBar: true });
+  if (meta.author?.trim()) doc.setAuthor(meta.author.trim());
   const context = doc.context;
   const fonts = context.obj({});
   for (const [name, face] of STANDARD_FONTS) {
@@ -824,6 +836,8 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
   }
   writeOptionalContent(doc, marked, meta.layers ?? []);
   if (meta.pages) writeSheetNavigation(doc, meta.pages);
+  // Text that names another Sheet opens it (pdf-links.ts). Nothing is drawn.
+  if (meta.pages) writeSheetLinks(doc, pages.map((page) => page.operators), meta.pages.map((page) => page.label), meta.codes);
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 

@@ -157,3 +157,19 @@ describe("the split bubble", () => {
     expect(text).not.toMatch(/\/F2 [\d.]+ Tf\n100 Tz\n[^\n]+\n[^\n]+ Td\n\(A1\) Tj/);
   });
 });
+
+describe("a cable list with a count in one quarter (fourth and fifth look passes)", () => {
+  const ring = bubbleDiameterIn(13.5);
+  it('prints "A1,(2)U1" as "A1+2" at the Sheet\'s size, never pressed thin', () => {
+    const out = bubbleWordsIn({ name: "AMP-1-01", cable: "A1,(2)U1", typical: "V3" }, ring, 13.5, 13.25);
+    expect(out.cable).toBe("A1+2");
+    expect(out.sizePt ?? 13.5).toBe(13.25);
+    expect(out.squeeze?.cable ?? 1).toBeGreaterThan(0.95);
+  });
+  it('counts every cable past the first: "A1,(5)U1H" is "A1+5"', () => {
+    expect(bubbleWordsIn({ name: "AMP-1-01", cable: "A1,(5)U1H", typical: "V2" }, ring, 13.5, 13).cable).toBe("A1+5");
+  });
+  it("leaves a list that fits as it is", () => {
+    expect(bubbleWordsIn({ name: "C-1-01", cable: "A1,U1", typical: "V3" }, ring, 13.5, 13.5).cable).toBe("A1,U1");
+  });
+});

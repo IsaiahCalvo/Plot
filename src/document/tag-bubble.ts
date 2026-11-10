@@ -285,8 +285,11 @@ function splitIn(text: BubbleText, room: number, sizePt: number): number {
   const cable = bubbleWordWidthIn(text.cable, sizePt) - room;
   const typical = bubbleWordWidthIn(text.typical, sizePt) - room;
   const most = room * SPLIT_MOST;
-  if (cable > 0 && typical < 0) return Math.min(cable, -typical, most);
-  if (typical > 0 && cable < 0) return -Math.min(typical, -cable, most);
+  // The line lands midway between the two words when both then fit, so the long code is not set
+  // edge to edge beside a short one with air to spare ("A1,L" on Somerset, fourth look pass).
+  const share = (long: number, spare: number): number => Math.min(spare >= long ? (long + spare) / 2 : spare, most);
+  if (cable > 0 && typical < 0) return share(cable, -typical);
+  if (typical > 0 && cable < 0) return -share(typical, -cable);
   return 0;
 }
 
@@ -371,7 +374,7 @@ export function sheetWordPt(texts: readonly BubbleText[], diameterIn: number, si
  */
 function fitsAt(text: BubbleText, r: number, pt: number, sizePt: number): boolean {
   void sizePt;
-  return bubbleWordsFit(text, r, pt, true) || bubbleWordsFit(counted(text), r, pt, true);
+  return bubbleWordsFit(text, r, pt, true) || bubbleWordsFit(counted(text), r, pt, true) || bubbleWordsFit(countedAll(text), r, pt, true);
 }
 
 function counted(text: BubbleText): BubbleText {
@@ -382,6 +385,31 @@ function counted(text: BubbleText): BubbleText {
 function countedCodes(list: string): string {
   const codes = list.split(",").filter(Boolean);
   return codes.length > 2 ? `${codes[0]}+${codes.length - 1}` : list;
+}
+
+/**
+ * A list that names a count keeps its first code and counts the other cables:
+ * "A1,(2)U1" prints "A1+2", "A1,(5)U1H" prints "A1+5". Two codes and a count
+ * are too long for a quarter of the ring at any size worth reading (Saddle
+ * River, Fort Lee, Specialty Steel: fourth and fifth look passes).
+ */
+function countedCables(list: string): string {
+  const codes = list.split(",").filter(Boolean);
+  if (codes.length < 2 || !codes.some((code) => /^\(\d+\)/.test(code))) return countedCodes(list);
+  const count = (code: string): number => Number(/^\((\d+)\)/.exec(code)?.[1] ?? 1);
+  const first = codes[0]!.replace(/^\(\d+\)/, "");
+  const rest = codes.slice(1).reduce((sum, code) => sum + count(code), 0) + count(codes[0]!) - 1;
+  return `${first}+${rest}`;
+}
+
+/** Whether a cable list prints counted ("A1+2") in a bubble: over two codes, or two with a count. The Legend then says what the count is. */
+export function countsCables(list: string): boolean {
+  const codes = list.split(",").filter(Boolean);
+  return codes.length > 2 || (codes.length === 2 && codes.some((code) => /^\(\d+\)/.test(code)));
+}
+
+function countedAll(text: BubbleText): BubbleText {
+  return { ...text, cable: countedCables(text.cable), typical: countedCables(text.typical) };
 }
 
 /** The narrowest a word is pressed before its type goes smaller instead. */
@@ -403,7 +431,9 @@ export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: numb
     return pt === sizePt ? out : { ...out, sizePt: pt };
   };
   if (bubbleWordsFit(text, r, sheetPt, true)) return sized(text, sheetPt);
-  const short = counted(text);
+  const some = counted(text);
+  if (bubbleWordsFit(some, r, sheetPt, true)) return sized(some, sheetPt);
+  const short = countedAll(text);
   if (bubbleWordsFit(short, r, sheetPt, true)) return sized(short, sheetPt);
   // Pressed narrower at the Sheet's size first, so its words stay as tall as its neighbours'.
   const floor = longTagFloorPt(sizePt);

@@ -662,6 +662,14 @@ function badCell(field: string, value: string): string | null {
   return field === "mountHeight" ? mountHeightProblem(value) : field === "tap" ? tapProblem(value) : field === "reach" ? reachProblem(value) : null;
 }
 
+/** The Block a Type typed or picked for this Device names, or none: the same lookup the Type edit makes. */
+export function scheduleTypeBlock(document: { readonly stencil: Stencil; readonly devices: readonly Device[] }, deviceId: string, value: string): Block | undefined {
+  const device = document.devices.find((item) => item.id === deviceId);
+  if (!device) return undefined;
+  const kind: ScheduleKind | null = deviceMatchesSchedule(document.stencil, device, "camera") ? "camera" : deviceMatchesSchedule(document.stencil, device, "door") ? "door" : null;
+  return kind ? findBlockByName(document.stencil, kind, value) : undefined;
+}
+
 export function editScheduleFieldOn(input: {
   document: ScheduleHost;
   deviceId: string;

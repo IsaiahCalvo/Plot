@@ -77,7 +77,7 @@ const DIRECTIONS = [270, 0, 90, 180, 315, 45, 135, 225, 292.5, 337.5, 22.5, 67.5
 const RINGS = 8;
 
 const HARD = 1000;
-const OUT_OF_BOUNDS = 5000;
+const OUT_OF_BOUNDS = 1e6;
 const LEADER_CROSS = 200;
 const RING_COST = 30;
 /** Two leaders crossing cost two rings out: worth a short step to untangle, never a long reach. */
@@ -230,6 +230,16 @@ export function placeBubbles(
       // A kept spot is saved to 1/10000 in: rounding must not push it over a line it sat on.
       blocked ||= x - ri < bounds.left - KEPT_SLACK_IN || y - ri < bounds.top - KEPT_SLACK_IN || x + ri > bounds.right + KEPT_SLACK_IN || y + ri > bounds.bottom + KEPT_SLACK_IN;
     }
+    // Its own symbol as drawn: a turned horn or camera reaches past its box at the corners, and a
+    // bubble set by the box then touched the symbol (Specialty Steel HRN-1-05, YMCA: fifth look pass).
+    const far = Math.hypot(dx, dy);
+    if (item.edge && far > 1e-6) {
+      const reach = item.edge(dx / far, dy / far);
+      if (reach !== undefined && far < reach + ri + BUBBLE_GAP_IN / 2 - KEPT_SLACK_IN) {
+        cost += HARD * 2;
+        blocked = true;
+      }
+    }
     const disc = grow({ left: x, top: y, right: x, bottom: y }, ri + BUBBLE_GAP_IN);
     glyphs.near(disc, (other) => {
       if (circleHitsRect(x, y, ri + BUBBLE_GAP_IN / 2, rects[other]!)) {
@@ -288,7 +298,7 @@ export function placeBubbles(
         const angle = (degrees * Math.PI) / 180;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        const dist = edgeReach(item.w, item.h, cos, sin) + ri + BUBBLE_GAP_IN + ring * r * 0.7;
+        const dist = Math.max(edgeReach(item.w, item.h, cos, sin), item.edge?.(cos, sin) ?? 0) + ri + BUBBLE_GAP_IN + ring * r * 0.7;
         const found = costAt(index, round(cos * dist), round(sin * dist), ring * RING_COST + order * 0.5 + (inView(item.aim, degrees) ? IN_VIEW_COST : 0));
         if (!best || found.cost < best.cost) best = found;
       }

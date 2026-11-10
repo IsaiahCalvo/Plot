@@ -138,6 +138,22 @@ describe("three closets on one floor", () => {
     }
   });
 
+  it("joins rows next to each other straight, with no loop out to a trunk", () => {
+    const items = riserItemsForSheet(doc, riserSheets(doc)[0]!);
+    const runs = items.flatMap((item) => (item.kind === "path" && item.trace?.kind === "backbone" ? [item] : []));
+    // Straight runs that lie flat: a join by the trunk has two (out and back), a straight join one at most.
+    const flat = runs.map((run) => {
+      let at = { x: run.x, y: run.y };
+      let count = 0;
+      for (const seg of run.segments) {
+        if (seg.kind !== "C" && Math.abs(seg.y - at.y) < 0.001 && Math.abs(seg.x - at.x) > 0.05) count += 1;
+        at = { x: seg.x, y: seg.y };
+      }
+      return count;
+    });
+    expect(Math.min(...flat)).toBeLessThanOrEqual(1);
+  });
+
   it("stands the trunk between rows next to the drawing, not out at the Sheet's edge", () => {
     const sheet = riserSheets(doc)[0]!;
     const box = viewportBoxInches(sheet);

@@ -62,7 +62,7 @@ export type NewClouds = { readonly last: string; readonly list: readonly NewDevi
 function newCloudsHtml(fresh: NewClouds | undefined, next: string): string {
   if (!fresh?.list.length) return "";
   const total = fresh.list.reduce((sum, item) => sum + item.count, 0);
-  return `<div class="print-warn" role="alert" data-print-new-clouds><p class="p-group">New since revision ${esc(fresh.last)}</p><ul><li><span>${esc(newDeviceCloudsText(fresh.list, fresh.last))}</span> <button type="button" class="p-link" data-print-sheet="${esc(fresh.list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-new data-print-clouds-new-one="${total === 1 ? "1" : ""}" ${next.trim() ? "" : "hidden"}>${esc(newCloudsFixWords(total === 1, next))}</button></li></ul></div>`;
+  return `<div class="print-warn" role="alert" data-print-new-clouds><p class="p-group">${fresh.list.some((item) => item.kinds) ? "Changed" : "New"} since revision ${esc(fresh.last)}</p><ul><li><span>${esc(newDeviceCloudsText(fresh.list, fresh.last))}</span> <button type="button" class="p-link" data-print-sheet="${esc(fresh.list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-new data-print-clouds-new-one="${total === 1 ? "1" : ""}" ${next.trim() ? "" : "hidden"}>${esc(newCloudsFixWords(total === 1, next))}</button></li></ul></div>`;
 }
 
 function newCloudsFixWords(one: boolean, next: string): string {
