@@ -69,3 +69,31 @@ describe("a closet too narrow for its head-end column keeps the gear inside its 
     expect(narrow.h).toBeGreaterThan(wide.h);
   });
 });
+
+describe("the wall layout counts a looped line as one run (Fort Lee G01, look pass 11)", () => {
+  it("brings two U1 into the closet for two zones, and lands them as two runs on the amplifier", async () => {
+    const { wallFieldPlan } = await import("../src/document/wall-fields/columns.ts");
+    const { terminationRows } = await import("../src/document/wall-fields/draw-tables.ts");
+    const gear = wallFieldPlan(school() as never).gear.find((g) => g.closet.name === "MDF")!;
+    expect(gear.runs.find((run) => run.code === "U1")?.count).toBe(2);
+    const row = terminationRows(gear.wall).find(([words]) => /SPK-1-01/.test(words))!;
+    // Every speaker on the lines is named; the count is the cables that land.
+    expect(row[0]).toMatch(/SPK-1-01 thru SPK-1-05/);
+    expect(row[1]).toBe("2");
+  });
+});
+
+describe("a zone's longest run adds up as its Cable Schedule rows do", () => {
+  it("is the first run home plus each loop leg after it", async () => {
+    const { cableRunsOf } = await import("../src/document/set-schedules/cable.ts");
+    const { zoneSchedule } = await import("../src/document/set-schedules/paging.ts");
+    const doc = school();
+    const runs = cableRunsOf(doc as never).filter((run) => /^U1/.test(run.code) && /^SPK/.test(run.tag ?? ""));
+    const zone = zoneSchedule(doc as never);
+    const longest = zone.columns.findIndex((column) => column.header === "Longest Run (ft)");
+    const feet = zone.groups[0]!.rows.map((row) => row.cells[longest]);
+    // No scale on this plan: no row has a length, so the zone prints none either.
+    if (runs.some((run) => run.feet === undefined || run.feet === null)) expect(feet.every((cell) => cell === "")).toBe(true);
+    else expect(Number(feet[0]) + Number(feet[1])).toBe(runs.reduce((sum, run) => sum + run.feet!, 0));
+  });
+});

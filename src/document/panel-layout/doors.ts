@@ -175,6 +175,11 @@ function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel
 const SEALED = new Map([VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62].map((board) => [board.model, board.doors]));
 const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY;
 
+/** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
+export function isIntercomDoor(door: JobDoor): boolean {
+  return door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false;
+}
+
 /** A man-trap door (A10): its interlock run ("IL") lands in its partner's lock loop, so the pair shares a panel. */
 const isManTrapDoor = (door: JobDoor): boolean => Boolean(door.wiring?.cables.some((cable) => cable.id === "IL"));
 
@@ -188,6 +193,9 @@ export type SplitManTrap = readonly [JobDoor, JobDoor];
  * Man-trap doors Plot places go two by two (in door order, per nearest panel), each pair to the nearest
  * panel with two free ports, so a full panel never splits a pair (bughunt 20). A pair no panel has room
  * for goes into `splits`.
+ * A Verkada intercom door takes no port (build.ts buildPanel leaves it off the boards), so it uses up no
+ * room here either: counted, two intercom doors filled a four-door AC42 and sent the next door's lock
+ * power to a panel in another closet (Kent Place, IC-1-07).
  */
 export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = []): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
@@ -202,7 +210,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   // Doors he landed or named take their ports first.
   for (const door of doors) {
     const fixed = fixedOf(door);
-    if (fixed) take(fixed);
+    if (fixed && !isIntercomDoor(door)) take(fixed);
   }
   const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
   /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */
@@ -246,8 +254,10 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     let panel = fixedOf(door);
     if (!panel && !named) {
       panel = natural(door);
-      if (panel && !free(panel)) panel = roomy(door, panel, 1) ?? panel;
-      if (panel) take(panel);
+      if (panel && !isIntercomDoor(door)) {
+        if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
+        take(panel);
+      }
     }
     if (panel) out.set(door.id, panel);
   }

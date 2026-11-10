@@ -1,4 +1,5 @@
 import { FLOOR_IN_TAG, floorTwo, parseFloor } from "../floor-label.ts";
+import { deviceById } from "../device-index.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import { numberInTag, ownNumber, type Device } from "../device.ts";
 import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
@@ -95,7 +96,16 @@ function doorNumbers(host: TagHost): Map<string, number> {
   return out;
 }
 
-const byTag = (a: Device, b: Device): number => a.buildingFloor - b.buildingFloor || (numberInTag(a) === null ? 1 : 0) - (numberInTag(b) === null ? 1 : 0) || a.seriesId.localeCompare(b.seriesId) || ownNumber(a) - ownNumber(b) || a.name.localeCompare(b.name);
+/**
+ * Each Device's place in tag order, read once: the sort asks for a Device's number many times over, and each ask
+ * ran the tag pattern again (11 ms of a page settle on a job of 537 Devices, 2026-11-10).
+ */
+type TagKey = { readonly floor: number; readonly unnumbered: number; readonly series: string; readonly own: number; readonly name: string };
+const tagKey = (device: Device): TagKey => {
+  const inTag = numberInTag(device);
+  return { floor: device.buildingFloor, unnumbered: inTag === null ? 1 : 0, series: device.seriesId, own: inTag ?? device.sequence, name: device.name };
+};
+const byTagKey = (a: TagKey, b: TagKey): number => a.floor - b.floor || a.unnumbered - b.unnumbered || a.series.localeCompare(b.series) || a.own - b.own || a.name.localeCompare(b.name);
 
 function build(host: TagHost): Map<string, number> {
   const base = buildWith(host, new Map());
@@ -106,7 +116,7 @@ function build(host: TagHost): Map<string, number> {
   const pins = new Map<string, number>();
   for (const id of base.keys()) {
     const n = held.get(id);
-    const device = host.devices.find((item) => item.id === id);
+    const device = deviceById(host.devices, id);
     if (n !== undefined && device && n !== ownNumber(device)) pins.set(id, n);
   }
   return pins.size > 0 ? buildWith(host, pins) : base;
@@ -114,7 +124,14 @@ function build(host: TagHost): Map<string, number> {
 
 function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string, number> {
   const doors = doorNumbers(host);
-  const keeps = (device: Device): number => ((doors.get(device.id) ?? ownNumber(device)) === ownNumber(device) ? 0 : 1);
+  const places = new Map<Device, TagKey>();
+  const keyFor = (device: Device): TagKey => {
+    let key = places.get(device);
+    if (!key) places.set(device, (key = tagKey(device)));
+    return key;
+  };
+  const byTag = (a: Device, b: Device): number => byTagKey(keyFor(a), keyFor(b));
+  const keeps = (device: Device): number => ((doors.get(device.id) ?? keyFor(device).own) === keyFor(device).own ? 0 : 1);
   const typed = new Set(runsOf(host).flatMap((run) => (run.label?.trim() ? [run.label.trim().toUpperCase()] : [])));
   const taken = new Set<string>();
   const out = new Map<string, number>();

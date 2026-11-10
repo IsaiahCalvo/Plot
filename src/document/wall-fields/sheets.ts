@@ -102,11 +102,23 @@ export function isWallFieldSheet(sheet: Pick<Sheet, "kind" | "id">): boolean {
 
 export const ENCLOSURE_TITLE = "Enclosure Schedule";
 
-function title(index: number, count: number, schedule: boolean): string {
-  if (schedule && index === 0) return ENCLOSURE_TITLE;
-  const at = index - (schedule ? 1 : 0);
-  const walls = count - (schedule ? 1 : 0);
-  return walls > 1 ? `${WALL_FIELD_TITLE} ${at + 1} of ${walls}` : WALL_FIELD_TITLE;
+/**
+ * A page of closets nobody surveyed draws no wall and no rack, only what to fit there: titled "Wall Layouts and
+ * Rack Elevations" it promised drawings the Sheet does not hold (look pass 11: Noor Add-on, River Edge, Mountainside G01).
+ */
+export const EXISTING_WALLS_TITLE = "Closet Equipment, Existing Conditions";
+
+/** Each wall page's title: the drawn pages count among themselves, and so do the pages of unsurveyed closets. */
+function wallTitles(groups: readonly (readonly WallEntry[])[]): string[] {
+  const bare = groups.map((group) => group.every((entry) => entry.kind === "existing"));
+  const total = (which: boolean): number => bare.filter((one) => one === which).length;
+  const at = new Map<boolean, number>();
+  return bare.map((which) => {
+    const n = (at.get(which) ?? 0) + 1;
+    at.set(which, n);
+    const words = which ? EXISTING_WALLS_TITLE : WALL_FIELD_TITLE;
+    return total(which) > 1 ? `${words} ${n} of ${total(which)}` : words;
+  });
 }
 
 /** Panel Type and its H Sheet for a panel tag, from Section H. */
@@ -182,7 +194,7 @@ export const SHARED_G_WALL_TITLE = "Schedules and Wall Layouts";
 type RiderHost = Parameters<typeof enclosureRiders>[0];
 
 /** A title Plot wrote on a G Sheet before pages carried their mark. */
-const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title === SHARED_G_TITLE || title === SHARED_G_WALL_TITLE || title.startsWith(WALL_FIELD_TITLE);
+const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title === SHARED_G_TITLE || title === SHARED_G_WALL_TITLE || title.startsWith(WALL_FIELD_TITLE) || title.startsWith(EXISTING_WALLS_TITLE);
 
 type WallHost = Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] };
 
@@ -303,13 +315,13 @@ let wantsKept: { key: readonly unknown[]; wants: PageWant[] } | null = null;
 function wallFieldWantsNow(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
   const groups = wallPagesOf(host);
   const withSchedule = hasSchedule(host) && wallFieldPlan(host).entries.length > 0;
-  const count = groups.length + (withSchedule ? 1 : 0);
+  const titles = wallTitles(groups);
   const seen = new Map<string, number>();
   const walls = groups.map((group, index): PageWant => {
     const closet = group[0]!.id.slice(0, group[0]!.id.lastIndexOf(":"));
     const n = (seen.get(closet) ?? 0) + 1;
     seen.set(closet, n);
-    return { recipe: "wallLayout", key: `wall:${closet}${n > 1 ? `#${n}` : ""}`, title: title(index + (withSchedule ? 1 : 0), count, withSchedule) };
+    return { recipe: "wallLayout", key: `wall:${closet}${n > 1 ? `#${n}` : ""}`, title: titles[index]! };
   });
   if (!withSchedule) return walls;
   // With the Cable Schedule and the other short G schedules under it, the Sheet is named for them all.

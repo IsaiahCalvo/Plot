@@ -52,7 +52,9 @@ describe("replacement speakers on existing wire", () => {
     expect(noLength.match(/ZN-01-01/g)?.length).toBe(3);
     const closets = closetsOf(doc as never);
     const runs = closetGear(doc as never, closets[0]!, closets.length, closets).runs;
-    expect(runs.find((r) => r.code === "U1")?.count).toBe(2);
+    // The zone's line comes into the closet on the existing wire (SPK-1-04 is nearest the amplifier); the two new
+    // speakers loop off it, so no new U1 comes in. It read 2, one per new speaker, before look pass 11 (Fort Lee G01).
+    expect(runs.find((r) => r.code === "U1")).toBeUndefined();
     expect(runs.find((r) => r.code === "U9")).toBeUndefined();
     const bom = bomSchedule(doc as never).groups.flatMap((g) => g.rows).map((r) => r.cells.join("|"));
     expect(bom.some((line) => line.startsWith("U9"))).toBe(false);

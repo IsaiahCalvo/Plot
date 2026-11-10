@@ -3,6 +3,7 @@ import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocume
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { closetSpotsOf, closetsOf, closetTagPoint } from "../src/document/links/types.ts";
 import { allSheets } from "../src/document/sheet.ts";
+import { historyLabel, nameTheStep } from "../src/document/history.ts";
 import { closetPointOn } from "../src/document/set-schedules/route-estimate.ts";
 
 // Look pass 11 (Davion B01, Kent Place B03): a closet's tag is its words and the point cables measure to.
@@ -53,6 +54,38 @@ describe("a closet's words apart from its spot", () => {
     doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction);
     expect(tagOf(doc).geom.kind).toBe("text");
     expect(b1(doc).shapes.some((shape) => shape.geom.kind === "callout")).toBe(false);
+  });
+
+  it("leaves the tip on the spot when the words are dragged, and moves a plain tag whole", () => {
+    let doc = start();
+    const id = idf(doc).id;
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 }, label: { xIn: 12, yIn: 3 } } as PlotAction);
+    const before = tagOf(doc);
+    const point = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    doc = act(doc, { type: "moveShapes", sheetId: "B1", shapeIds: [before.id], dxIn: 2, dyIn: 1.5 } as PlotAction);
+    const after = tagOf(doc);
+    if (before.geom.kind !== "callout" || after.geom.kind !== "callout") throw new Error("not a callout");
+    expect(after.geom.origin).toEqual({ xIn: 14, yIn: 4.5 });
+    expect(after.geom.tip).toEqual(before.geom.tip);
+    const held = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    expect(held.xIn).toBeCloseTo(point.xIn, 6);
+    expect(held.yIn).toBeCloseTo(point.yIn, 6);
+    // A plain tag is its own spot: a drag moves the point cables measure to.
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction);
+    doc = act(doc, { type: "moveShapes", sheetId: "B1", shapeIds: [tagOf(doc).id], dxIn: 2, dyIn: 0 } as PlotAction);
+    expect(closetPointOn(doc as never, idf(doc), b1(doc))!.xIn).toBeCloseTo(point.xIn + 2, 6);
+  });
+
+  it("names the Undo step as the desk's buttons do", () => {
+    const named = (before: PlotDocument, action: PlotAction) => nameTheStep(historyLabel(action) ?? "", action, before, act(before, action));
+    let doc = start();
+    const id = idf(doc).id;
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction);
+    const add = { type: "placeClosetSpot", closetId: id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction;
+    expect(named(doc, add)).toBe("Add leader");
+    doc = act(doc, add);
+    expect(named(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", label: { xIn: 2, yIn: 14 } } as PlotAction)).toBe("Move IDF on B01");
+    expect(named(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction)).toBe("Remove leader");
   });
 
   it("asks for a spot when the Sheet has no tag yet", () => {

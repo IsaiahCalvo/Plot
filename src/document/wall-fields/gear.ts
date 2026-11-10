@@ -1,6 +1,7 @@
 import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
+import { pagingZones, zoneLine } from "../systems/paging-zones.ts";
 import type { Typical } from "../typicals.ts";
 import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
@@ -25,7 +26,7 @@ import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
-import { injectedCameras, poePlusPlusWarning } from "./poe-injectors.ts";
+import { injectedCameras, poePlusPlusWarning, typicalInjectedCameras, typicalInjector } from "./poe-injectors.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -36,7 +37,29 @@ import { injectedCameras, poePlusPlusWarning } from "./poe-injectors.ts";
  * wall field in the same step.
  */
 
-export type Landing = { readonly deviceId: string; readonly tag: string; readonly code: string; readonly at: string };
+export type Landing = {
+  readonly deviceId: string; readonly tag: string; readonly code: string; readonly at: string;
+  /** On a 70 V loop after its first speaker: it is on the box's line, yet its own cable ends at the speaker before it, so it is no run into the closet. */
+  readonly looped?: true;
+};
+
+const loopedKept = new WeakMap<object, { typicals: unknown; ids: ReadonlySet<string> }>();
+
+/**
+ * The speakers a 70 V line reaches after its first one (systems/paging-zones.ts, `zoneLine`). The Cable Schedule,
+ * the riser and the Bill of Materials run one cable home per zone; the wall counted one per speaker (Fort Lee
+ * G01, look pass 11: "(6) U1" and "Runs 6" for two looped lines).
+ */
+function loopedSpeakers(host: WallFieldHost): ReadonlySet<string> {
+  const known = loopedKept.get(host.devices);
+  if (known && known.typicals === host.typicals) return known.ids;
+  const ids = new Set<string>();
+  for (const zone of pagingZones(host as unknown as Parameters<typeof pagingZones>[0])) {
+    if (zone.amp) for (const device of zoneLine(zone).slice(1)) ids.add(device.id);
+  }
+  loopedKept.set(host.devices, { typicals: host.typicals, ids });
+  return ids;
+}
 
 export type GearItem = Equipment & {
   /** Unique in the closet. */
@@ -49,6 +72,8 @@ export type GearItem = Equipment & {
   /** The Section H panel it belongs to; null for a stand-in with no ACP yet. Absent: not access gear. */
   readonly panelTag?: string | null;
   readonly lands: readonly Landing[];
+  /** Its Device's Typical lists and buys it; the wall only shows where it hangs. */
+  readonly inTypical?: true;
   /** His changes on this box (gear-overrides.ts), and what Plot picked before them. */
   readonly hand?: readonly GearProp[];
   readonly plot?: PlotPick;
@@ -154,6 +179,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
   // chained off the one before it, never reaches this closet (Mountainside gap 16).
   const alarmFrom = new Map(closet.field.some((device) => typicalOf(host, device)?.kind === "alarm") ? intrusionPoints(host as never).map((p) => [p.device.id, p.from] as const) : []);
+  // An alarm board on this closet's wall patches to the switch inside the closet, as an access panel does: its own
+  // CAT6 takes a port but is no incoming cable (Davion IDF 2 read "(7) A1" where the riser brings six).
+  const boardsHere = new Set(alarmHeads(host, closet).map((box) => box.deviceId));
+  let loops: ReadonlySet<string> | null = null;
+  const looped = (device: Device): boolean => (loops ??= loopedSpeakers(host)).has(device.id);
   for (const device of closet.field) {
     // The intrusion alarm's own runs (Type I): its contacts' L3 is no access door, its D3 lands on the alarm panel.
     const intrusion = typicalOf(host, device)?.kind === "alarm";
@@ -173,7 +203,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       if (head === "pa") continue;
       // So are an amplifier's own (V18): G02 read "(5) U1" for four speakers on AMP-1-01 (bughunt 28).
       // Cable already in the walls (a Cable Type marked existing) comes in with nothing new to pull (Watchung gap 11).
-      if (head !== "amp" && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
+      // A speaker fed from the one before it on its zone's loop brings no cable of its own into the closet.
+      const onLoop = run.code === "U1" && looped(device);
+      if (head !== "amp" && !onLoop && !(boardsHere.has(device.id) && CAT6.test(run.code)) && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
       } else if (CAT6.test(run.code) && othersNetwork(host, device, run.code)) {
@@ -214,7 +246,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const racked = speakerPlan.boxes.filter((box) => box.equipment.id.startsWith("NQ-CAB-") && !heads.some((head) => head.deviceId === box.deviceId));
   const riding = cabinetHead ? racked[0] : undefined;
   const pairs = racked.filter((box) => box !== riding);
-  const landsOf = (box: HeadEndBox) => box.lands.map((l) => ({ ...l, code: "U1" }));
+  const landsOf = (box: HeadEndBox): Landing[] => box.lands.map((l) => ({ ...l, code: "U1", ...((loops ??= loopedSpeakers(host)).has(l.deviceId) ? { looped: true as const } : {}) }));
   for (const box of speakerPlan.boxes) {
     if (box === riding || pairs.includes(box)) continue;
     if (box.deviceId && heads.some((head) => head.deviceId === box.deviceId)) headLands.set(box.deviceId, [...(headLands.get(box.deviceId) ?? []), ...landsOf(box)]);
@@ -230,7 +262,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     else wall.push(item(pairedAmpCabinet(a.equipment, a.tag, b.equipment, b.tag), `head:${a.tag}`, a.tag, false, [...landsOf(a), ...landsOf(b)], a.deviceId));
   }
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
-    for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1") runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
+    for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1" && !looped(d)) runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
   }
   // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
   // A box's words name its Typical as this job numbers it ("(Type V17)" on a job whose head end is V2, look pass 11).
@@ -239,9 +271,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     return words === equipment.description ? equipment : { ...equipment, description: words };
   };
   for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
-  // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
+  // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02); an
+  // expansion homed to another closet hangs there (lens-head.ts).
   const lens = lensPanel ? null : lensWall(host, all);
-  if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
+  for (const box of lens?.boxes ?? []) if (box.closetKey === closet.key) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
   // The alarm panels and expanders on the plan (Type I1, I2); the panel takes this closet's RS-485 runs. A job with no
   // panel Device still gets one BP52 for its M6 keypads' D3, as before.
   const alarmBoxes = alarmHeads(host, closet);
@@ -253,9 +286,15 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   alarmBoxes.forEach((box) => wall.push(item(typedHere(box.equipment), `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
   // An 802.3bt camera's injector hangs beside the rack: its cable lands on it, then the switch (poe-injectors.ts).
-  injectedCameras(host, closet).forEach((d, n) => {
+  const ownInjector = injectedCameras(host, closet);
+  ownInjector.forEach((d, n) => {
     const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
     wall.push(item(GEAR.POE90!, `poe:${d.id}`, `INJ-${n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]));
+  });
+  // One its Typical keys hangs here too, as the model the Typical names; the Typical's row buys it (`inTypical`).
+  typicalInjectedCameras(host, closet).forEach((d, n) => {
+    const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
+    wall.push({ ...item(findGear(typicalInjector(host, d)) ?? GEAR.POE90!, `poe:${d.id}`, `INJ-${ownInjector.length + n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]), inTypical: true });
   });
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
@@ -340,14 +379,14 @@ export function upsOverload(closetName: string, items: readonly GearItem[]): str
  */
 function lensRuns(host: WallFieldHost, closet: Closet, lens: NonNullable<ReturnType<typeof lensWall>>, runs: Map<string, number>): void {
   const landed = new Set(lens.boxes.flatMap((b) => b.lands.map((l) => l.deviceId)));
+  const here = new Set(lens.boxes.filter((b) => b.closetKey === closet.key).flatMap((b) => b.lands.map((l) => l.deviceId)));
   const lensCode = (code: string) => /^S\d/.test(code);
   for (const device of closet.field) {
     if (!landed.has(device.id)) continue;
     for (const run of homeRunsOf(host, device)) if (lensCode(run.code)) runs.set(run.code, (runs.get(run.code) ?? 0) - run.count);
   }
-  if (lens.closetKey !== closet.key) return;
   for (const device of host.devices) {
-    if (!landed.has(device.id)) continue;
+    if (!here.has(device.id)) continue;
     for (const run of homeRunsOf(host, device)) if (lensCode(run.code)) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
   }
 }

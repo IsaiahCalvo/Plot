@@ -113,5 +113,5 @@ export const ESTIMATE_FOOT = "* Includes usual draws for parts whose datasheet g
 export function budgetTable(build: PanelBuild): Table {
   const watts = new Map(build.boards.map((b) => [`${b.product.model} (Position ${b.position})`, b.product.builtInWatts]));
   const rows = powerBudget(build).map((row) => budgetCells(row, watts.get(row.supply)));
-  return { title: "Power Budget", head: [...BUDGET_HEAD], rows: rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]], foot: ESTIMATE_FOOT };
+  return { title: "Power Budget", head: [...BUDGET_HEAD], rows: rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]], ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}) };
 }

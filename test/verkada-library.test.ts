@@ -105,6 +105,17 @@ describe("PoE++ injectors and the Camera Schedule", () => {
       expect(bomSchedule(doc() as never).groups.flatMap((g) => g.rows).some((row) => row.cells.includes("ACC-POE-60W"))).toBe(true);
       await run("gear", "hide", "Vk", "MDF", "INJ-1");
       expect(gear().warnings.some((w) => /C-1-01 needs 802\.3bt/.test(w))).toBe(true);
+      // YMCA Camp Mason G01 (look pass 11): a Typical that keys its own injector buys it, and the wall still shows
+      // where it hangs. The Bill of Materials counts it once, from the Typical.
+      const keyed = doc();
+      const dome = keyed.devices.find((d) => d.name === "C-1-02")!;
+      const typicalId = dome.typical?.kind === "ref" ? dome.typical.typicalId : "";
+      const own = { ...keyed, typicals: keyed.typicals.map((t) => (t.id === typicalId ? { ...t, parts: [...t.parts, { key: t.parts.length + 1, description: "60 W PoE++ Injector", maker: "Verkada", partNumber: "ACC-POE-60W", byOthers: false }] } : t)) };
+      const closets = closetsOf(own as never);
+      const hung = closetGear(own as never, closets[0]!, closets.length, closets).wall.filter((g) => g.kind === "poeInjector" && g.lands[0]?.tag === "C-1-02");
+      expect(hung.map((g) => [g.partNumber, g.inTypical])).toEqual([["ACC-POE-60W", true]]);
+      const bought = bomSchedule(own as never).groups.flatMap((g) => g.rows).filter((row) => row.cells.includes("ACC-POE-60W") && row.deviceIds?.includes(dome.id));
+      expect(bought.map((row) => row.cells[5])).toEqual(["1"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

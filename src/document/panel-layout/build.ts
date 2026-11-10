@@ -4,7 +4,7 @@ import {
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
-import type { JobDoor, JobPanel } from "./doors.ts";
+import { isIntercomDoor, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
@@ -171,10 +171,7 @@ export function lifeSafetyPower(model: string): boolean {
   return /\bFPO|LIFE\s?SAFETY|\bLSP\b/i.test(model);
 }
 
-/** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
-export function isIntercomDoor(door: JobDoor): boolean {
-  return door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false;
-}
+export { isIntercomDoor };
 
 /** Every Verkada board Plot knows, by the model he types: "AC41", "Verkada AC41", "ac41", "AC-41". */
 export const VERKADA_BOARDS: readonly Board[] = [VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62];
@@ -329,6 +326,24 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
   if (family === "lens") return [BATTERY_7AH, BATTERY_7AH];
   // Columbia SEC-J07: one 12 V battery on each AMAG supply, two on each Altronix supply.
   return power.flatMap((p) => (p.product.maker === "AMAG" ? [BATTERY_7AH] : [BATTERY_7AH, BATTERY_7AH]));
+}
+
+/**
+ * The box each of a panel's batteries sits in, in the order of `batteries`: the supply's own box
+ * (LPS-1-01) for the pair an outside supply charges, else the panel. The pairs sit at the list's end,
+ * one per supply, as `batteries` lays them out.
+ */
+export function batteryBoxes(build: Pick<PanelBuild, "panel" | "supplies" | "batteries">): string[] {
+  const boxes = build.batteries.map(() => build.panel.tag);
+  let end = boxes.length;
+  for (const supply of [...build.supplies].reverse()) {
+    if (supply.inKit) continue;
+    const n = supply.product.maker === "AMAG" ? 1 : 2;
+    if (end - n < 0 || build.batteries.slice(end - n, end).some((b) => b !== BATTERY_7AH)) break;
+    if (supply.enclosureTag) for (let i = end - n; i < end; i += 1) boxes[i] = supply.enclosureTag;
+    end -= n;
+  }
+  return boxes;
 }
 
 /**
