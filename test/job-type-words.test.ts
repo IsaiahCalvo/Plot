@@ -10,8 +10,8 @@ const typical = (family: string, number: number, library: string, more: Partial<
 describe("library words name a Typical as the job numbers it", () => {
   const head = typical("V", 2, "lib-av-v17", {
     notes: ["4. LENS lands on NQ-E7010 input 1 as an emergency all-call routine (Type V15).", "2. Amplifiers hang beside it (Type V3)."],
-    operation: { heading: "Paging Head End", paragraphs: ["Each channel drives one zone (Type V11)."] },
-  } as Partial<Typical>);
+    operation: { ingress: "Each channel drives one zone (Type V11).", egress: "", fireAlarm: "" },
+  });
   const host = { typicals: [typical("V", 1, "lib-av-v2"), head, typical("V", 3, "lib-av-v18")], devices: [] };
 
   it("moves a library number to the job's code, and drops a Typical the job does not hold", () => {
@@ -23,7 +23,7 @@ describe("library words name a Typical as the job numbers it", () => {
   it("keeps a code the job has in a job Typical's words, and drops one it has not", () => {
     const out = withJobWords(host, head);
     expect(out.notes).toEqual(["4. LENS lands on NQ-E7010 input 1 as an emergency all-call routine.", "2. Amplifiers hang beside it (Type V3)."]);
-    expect(out.operation?.paragraphs).toEqual(["Each channel drives one zone."]);
+    expect(out.operation?.ingress).toBe("Each channel drives one zone.");
     // The same words give the same object, so the drawing's cache holds.
     expect(withJobWords(host, head)).toBe(out);
     // Words he typed on his own Typical print as typed.
@@ -33,6 +33,6 @@ describe("library words name a Typical as the job numbers it", () => {
 
   it("names the library's speaker by the job's code once the job holds it", () => {
     const withSpeaker = { ...host, typicals: [...host.typicals, typical("V", 4, "lib-av-v11")] };
-    expect(withJobWords(withSpeaker, head).operation?.paragraphs).toEqual(["Each channel drives one zone (Type V4)."]);
+    expect(withJobWords(withSpeaker, head).operation?.ingress).toBe("Each channel drives one zone (Type V4).");
   });
 });
