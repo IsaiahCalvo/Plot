@@ -695,10 +695,10 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
   const devices = host.devices.filter((device) => byDevice.has(device.id));
   // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
-  // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure.
+  // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure; every other one is measured, whatever its Pathway says ("Home run to MDF" on Saint James went unmarked).
   const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
-    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && /^(Estimate|Drawn route)/.test(run.pathway) ? `${APPROX_MARK}${run.length}` : run.length;
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],

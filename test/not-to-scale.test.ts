@@ -57,6 +57,15 @@ describe("a plan marked not to scale", () => {
     expect(after.map((row) => row.length)).toEqual(before.map((row) => (row.length ? `${APPROX_MARK}${row.length}` : "")));
   });
 
+  it("leaves a length he typed as he typed it", () => {
+    let doc = act(job(), { type: "setSheetNotToScale", sheetId: "B1", on: true });
+    const camera = doc.devices[0]!;
+    doc = { ...doc, devices: doc.devices.map((device) => (device.id === camera.id ? { ...device, fields: { ...device.fields, cableLength: "250" } } : device)) };
+    const rows = lengths(doc).filter((row) => row.length);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.length === "250 ft")).toBe(true);
+  });
+
   it("is a plan Sheet's mark only", () => {
     expect(() => act(job(), { type: "setSheetNotToScale", sheetId: "A1", on: true })).toThrow(/Only a plan Sheet/);
   });
