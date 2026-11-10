@@ -3864,6 +3864,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     // the Sheet he is on; the card title already says which schedule it is.
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
     setStatus("");
+    saveSoon("Saved");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't open that Schedule", "error");
   }
@@ -4101,6 +4102,9 @@ async function closeSchedule(): Promise<void> {
       action: { type: "closeSchedule" },
     });
     setStatus("");
+    // The job keeps which table is open, so a closed one must be written too: a reload brought the table
+    // back over the Sheet after he had closed it (second-path walk, 2026-11-10).
+    saveSoon("Saved");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't close that Schedule", "error");
   }
