@@ -35,11 +35,11 @@ describe("riser labels moved, aligned and spread together", { timeout: 60_000 },
     expect(plainStepName({ type: "moveRiserLabels", moves: keys.map((key) => ({ key, dxIn: 0.5, dyIn: -0.25 })) } as PlotAction, doc, moved)).toBe("Move 3 riser labels");
   });
 
-  it("refuses an empty move and a label sent more than a foot", () => {
+  it("refuses an empty move and a label sent past any Sheet", () => {
     const doc = sample();
     const key = [...boxes(doc).keys()][0]!;
     expect(() => act(doc, { type: "moveRiserLabels", moves: [] } as PlotAction)).toThrow();
-    expect(() => act(doc, { type: "moveRiserLabels", moves: [{ key, dxIn: 13, dyIn: 0 }] } as PlotAction)).toThrow();
+    expect(() => act(doc, { type: "moveRiserLabels", moves: [{ key, dxIn: 400, dyIn: 0 }] } as PlotAction)).toThrow();
   });
 
   it("aligns to the group picked first, and leaves the first where it is", () => {
@@ -61,8 +61,8 @@ describe("riser labels moved, aligned and spread together", { timeout: 60_000 },
     expect(alignedLabelMoves(map, {}, ["a", "b"], "spread-x").moves).toEqual([]);
   });
 
-  it("keeps a label that would go past a foot where it is, and says so", () => {
-    const map = new Map([["a", { x: 0, y: 0, w: 1, h: 0.2 }], ["b", { x: 20, y: 0, w: 1, h: 0.2 }]]);
+  it("keeps a label that would go past any Sheet where it is, and says so", () => {
+    const map = new Map([["a", { x: 0, y: 0, w: 1, h: 0.2 }], ["b", { x: 200, y: 0, w: 1, h: 0.2 }]]);
     expect(alignedLabelMoves(map, {}, ["a", "b"], "left")).toEqual({ moves: [], stuck: ["b"] });
   });
 

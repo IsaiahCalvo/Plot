@@ -15,7 +15,7 @@ import {
 } from "./closet-actions.ts";
 import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
 import { NO_HOME_CLOSET } from "./device.ts";
-import { riserClosetOrderKey, riserClosetOrders, riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
+import { RISER_MOVE_MAX_IN, riserClosetOrderKey, riserClosetPlaceKey, riserClosetOrders, riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
 import { floorMates } from "./riser/riser-bands.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { cableTypeByCode, defaultCableTypes, type CableType } from "./cable-types.ts";
@@ -170,7 +170,11 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
     case "setRiserLabelWords":
       return withOverride(host, riserWordsKey(labelKey(action)), labelWords(host, action), action.by ?? "desk", now);
     case "moveRiserCloset":
-      return movedCloset(host, action, now);
+      // A closet put in a new place along its floor settles into that place: its free move goes.
+      return withOverride(movedCloset(host, action, now), riserClosetPlaceKey(action.closetId), undefined);
+    case "placeRiserCloset":
+      requireCloset(plan, action.closetId);
+      return withOverride(host, riserClosetPlaceKey(action.closetId), movedBy(action, "Move a closet on the riser"), action.by ?? "desk", now);
     case "resetRiserLabels": {
       const keys = [...Object.keys(riserLabelOffsets(host)).map(riserLabelKey), ...Object.keys(riserLabelWords(host)).map(riserWordsKey)];
       return keys.reduce((next, key) => withOverride(next, key, undefined), host);
@@ -182,8 +186,6 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
 
 import { applyBackboneAction } from "./closet-backbone.ts";
 
-/** A label can move up to a foot from home; beyond that it is a typo, not a drag. */
-const MAX_LABEL_MOVE_IN = 12;
 
 function labelKey(action: Extract<ClosetAction, { type: "moveRiserLabel" | "setRiserLabelWords" }>): string {
   const key = action.key.trim();
@@ -226,8 +228,13 @@ function movedCloset<H extends ClosetHost>(host: H, action: Extract<ClosetAction
 
 /** The label's offset, or undefined when it is back where Plot puts it. */
 function movedLabel(action: Extract<ClosetAction, { type: "moveRiserLabel" }>): LabelOffset | undefined {
-  if (![action.dxIn, action.dyIn].every((value) => Number.isFinite(value) && Math.abs(value) <= MAX_LABEL_MOVE_IN)) {
-    throw new ClosetError("Move a riser label less than a foot");
+  return movedBy(action, "Move a riser label");
+}
+
+/** A move off Plot's place, or undefined when it is back there. Past RISER_MOVE_MAX_IN it is a typed slip, not a drag. */
+function movedBy(action: { readonly dxIn: number; readonly dyIn: number }, what: string): LabelOffset | undefined {
+  if (![action.dxIn, action.dyIn].every((value) => Number.isFinite(value) && Math.abs(value) <= RISER_MOVE_MAX_IN)) {
+    throw new ClosetError(`${what} less than ${RISER_MOVE_MAX_IN} in`);
   }
   if (Math.abs(action.dxIn) < 0.005 && Math.abs(action.dyIn) < 0.005) return undefined;
   return { dxIn: Math.round(action.dxIn * 1000) / 1000, dyIn: Math.round(action.dyIn * 1000) / 1000 };

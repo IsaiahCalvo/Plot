@@ -1,7 +1,8 @@
 import { applyClosetAction } from "../document/closet-apply.ts";
+import type { ClosetAction } from "../document/closet-actions.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { isTextEntryTarget } from "../document/history.ts";
-import { riserLabelOffsets, riserLabelWords, type LabelOffset } from "../document/overrides.ts";
+import { RISER_MOVE_MAX_IN, riserClosetPlaces, riserLabelOffsets, riserLabelWords, type LabelOffset } from "../document/overrides.ts";
 import { drawSource } from "../document/recipes/page-state.ts";
 import { riserItemsForSheet } from "../document/riser/riser-sheets.ts";
 import { findSheet } from "../document/sheet.ts";
@@ -84,7 +85,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     return backbone && from && to ? `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
   }
   const closet = findCloset(plan, value);
-  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it. Drag it sideways to move it on its floor.` : "";
+  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it. Drag it to move it.` : "";
 }
 
 /**
@@ -178,8 +179,8 @@ export function riserMember(): Member | null {
 
 /** Screen px a label snaps from, as maxGraph's guides take half of draw.io's 10 px grid. */
 const SNAP_PX = 5;
-/** Plot keeps a label within a foot of home (closet-apply.ts). */
-const MAX_IN = 12;
+/** A typed-slip guard far past any Sheet, not a fence: a label goes wherever he drags it (closet-apply.ts). */
+const MAX_IN = RISER_MOVE_MAX_IN;
 
 function inchesPerPx(page: SVGSVGElement): number {
   const svg = page.isConnected ? page : document.querySelector<SVGSVGElement>("svg.riser-sheet") ?? page;
@@ -700,7 +701,7 @@ export function alignRiserLabels(to: AlignTo): boolean {
   const { moves, stuck } = riserAlignMoves(current, sheet, keys, to);
   const spread = to === "spread-x" || to === "spread-y";
   if (moves.length > 0) panelAction.peek()?.({ type: "moveRiserLabels", moves }, spread ? "Distributed the labels" : "Aligned the labels");
-  if (stuck.length > 0) editHost.peek()?.say(`${stuck.length === 1 ? "One label stayed" : `${stuck.length} labels stayed`}: a riser label moves at most a foot from its group. Move ${stuck.length === 1 ? "it" : "them"} nearer first.`);
+  if (stuck.length > 0) editHost.peek()?.say(`${stuck.length === 1 ? "One label stayed" : `${stuck.length} labels stayed`}: a riser label moves at most ${MAX_IN} in from its group. Move ${stuck.length === 1 ? "it" : "them"} nearer first.`);
   else if (moves.length === 0) editHost.peek()?.say(keys.length < (spread ? 3 : 2) ? (spread ? "Pick three or more groups to distribute their labels" : "Pick two or more groups to align their labels") : spread ? "The labels are already spread evenly" : "The labels already line up");
   return true;
 }
@@ -721,12 +722,12 @@ function pickedNow(group: RiserGroup): boolean {
 // --- moving a closet on its floor (Visio: drag a list member to a new place) -------------
 
 /**
- * A closet box drags sideways among the closets on its floor, as Visio
- * reorders a list's members (swimlanes) by drag. Floors and columns are the
- * riser's lists: a box keeps its floor, so the drag follows the pointer
- * across only. The other boxes slide aside as it passes them, every line
- * redrawn glued to its new place; letting go settles it into its slot, and
- * Esc puts it all back. One undo step.
+ * A closet box drags anywhere, as a Visio shape does, and stays where he
+ * drops it: its own floor's runs ride with it and every line to it is redrawn
+ * glued as it goes (Isaiah, Nov 10: "when i try to drag this it just snaps
+ * back"). Dragged past another closet on its floor it trades places with it
+ * instead, as Visio reorders a list's members: the other boxes slide aside
+ * and letting go settles it into its slot. Esc puts it all back. One undo step.
  */
 type ClosetDrag = {
   id: string;
@@ -743,8 +744,10 @@ type ClosetDrag = {
   height: number;
   /** The other boxes on its floor: their centers when the drag began. */
   others: ({ id: string } & Spot)[];
-  /** Its floor's closets stand in rows (riser-pages.ts fillPlan): the box follows the pointer up and down too. */
+  /** Its floor's closets stand in rows (riser-pages.ts fillPlan): moving up or down can trade places too. */
   rows: boolean;
+  /** How far off Plot's place it stood when the drag began (in). */
+  was: LabelOffset;
   startSlot: number;
   slot: number;
   dx: number;
@@ -794,13 +797,13 @@ function boxXs(svg: SVGSVGElement, ids: readonly string[], d: ClosetDrag): Map<s
   const out = new Map<string, { x: number; y: number }>();
   for (const id of ids) {
     const box = boxOf(svg, id);
-    if (box) out.set(id, id === d.id ? { x: d.startX + d.dx, y: d.rows ? d.startY + d.dy : box.y.baseVal.value } : { x: box.x.baseVal.value, y: box.y.baseVal.value });
+    if (box) out.set(id, id === d.id ? { x: d.startX + d.dx, y: d.startY + d.dy } : { x: box.x.baseVal.value, y: box.y.baseVal.value });
   }
   return out;
 }
 
 /** Draw the riser for this job state in place, then slide each box from where it was to where it now is (FLIP). */
-function paintRiser(d: ClosetDrag, doc: PlotDocument, settleDragged: boolean): SVGSVGElement | null {
+function paintRiser(d: ClosetDrag, doc: PlotDocument, settleDragged: boolean, live = false): SVGSVGElement | null {
   const svg = liveSvg(d.svg);
   const sheet = sheetOf(d.sheetId);
   if (!svg || !sheet) return null;
@@ -815,7 +818,8 @@ function paintRiser(d: ClosetDrag, doc: PlotDocument, settleDragged: boolean): S
   const fresh = holder.querySelector("svg");
   if (!fresh) return svg;
   svg.replaceChildren(...fresh.childNodes);
-  slide(svg, d, was, settleDragged, lines);
+  // A free move redraws under the pointer every frame: nothing slides or fades, the lines just follow.
+  if (!live) slide(svg, d, was, settleDragged, lines);
   return svg;
 }
 
@@ -874,26 +878,34 @@ function holdDragged(d: ClosetDrag): void {
   const box = svg && boxOf(svg, d.id);
   if (!svg || !box) return;
   const off = d.startX + d.dx - box.x.baseVal.value;
-  const down = d.rows ? d.startY + d.dy - box.y.baseVal.value : 0;
+  const down = d.startY + d.dy - box.y.baseVal.value;
+  const held = Math.hypot(off, down) < 0.0005 ? "" : `translate(${off}px, ${down}px)`;
   for (const el of closetItems(svg, d.id, d.owner)) {
     el.style.transition = "none";
-    el.style.transform = `translate(${off}px, ${down}px)`;
+    el.style.transform = held;
   }
 }
 
 function slotFor(d: ClosetDrag): number {
-  const center = { cx: d.startX + d.dx + d.width / 2, cy: d.startY + d.dy + d.height / 2 };
+  // Side by side, only the sideways travel trades places: a box dragged down past its mates is still between them.
+  const center = { cx: d.startX + d.dx + d.width / 2, cy: d.startY + (d.rows ? d.dy : 0) + d.height / 2 };
   return d.others.filter((one) => readsBefore(one, center, d.height)).length;
 }
 
 function previewDoc(d: ClosetDrag): PlotDocument | null {
   if (!current) return null;
-  if (d.slot === d.startSlot) return current;
   try {
+    if (d.slot === d.startSlot) return applyClosetAction(current, placeAction(d));
     return applyClosetAction(current, { type: "moveRiserCloset", closetId: d.id, toIndex: d.slot });
   } catch {
     return null;
   }
+}
+
+/** The dragged closet where the pointer holds it: its place before the drag plus the drag. */
+function placeAction(d: ClosetDrag): Extract<ClosetAction, { type: "placeRiserCloset" }> {
+  const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, Math.round(v * 1000) / 1000));
+  return { type: "placeRiserCloset", closetId: d.id, dxIn: clamp(d.was.dxIn + d.dx), dyIn: clamp(d.was.dyIn + d.dy) };
 }
 
 function onClosetDown(event: PointerEvent): void {
@@ -919,7 +931,8 @@ function onClosetDown(event: PointerEvent): void {
   const rows = others.some((one) => Math.abs(one.cy - mine.cy) > height / 2);
   const owner = new Map(buildRiserModel(current).groups.map((group) => [group.key, group.closetId]));
   const startSlot = others.filter((one) => readsBefore(one, mine, height)).length;
-  closetDrag = { id, svg, sheetId: deskSheetId(svg), x: event.clientX, y: event.clientY, pointer: event.pointerId, moved: false, startX, startY, width, height, others, rows, startSlot, slot: startSlot, dx: 0, dy: 0, owner };
+  const was = riserClosetPlaces(current)[id] ?? { dxIn: 0, dyIn: 0 };
+  closetDrag = { id, svg, sheetId: deskSheetId(svg), x: event.clientX, y: event.clientY, pointer: event.pointerId, moved: false, startX, startY, width, height, others, rows, was, startSlot, slot: startSlot, dx: 0, dy: 0, owner };
 }
 
 function onClosetMove(event: PointerEvent): void {
@@ -929,12 +942,7 @@ function onClosetMove(event: PointerEvent): void {
   event.preventDefault();
   event.stopPropagation();
   if (!d.moved) {
-    const name = current ? findCloset(closetPlanOf(current), d.id)?.name ?? "This closet" : "This closet";
-    const why = lockedPage(d.sheetId)
-      ? "This page is locked. Unlock it in the right panel to move its closets."
-      : d.others.length === 0
-        ? `${name} is the only closet on its floor. To put it on another floor, change its floor in the Closets panel.`
-        : "";
+    const why = lockedPage(d.sheetId) ? "This page is locked. Unlock it in the right panel to move its closets." : "";
     if (why) {
       closetDrag = null;
       editHost.peek()?.say(why);
@@ -943,20 +951,36 @@ function onClosetMove(event: PointerEvent): void {
     d.moved = true;
     document.documentElement.classList.add("is-riser-dragging");
   }
-  // A box stays on its floor: only the pointer's sideways travel moves it.
   d.dx = (event.clientX - d.x) * inchesPerPx(d.svg);
-  d.dy = d.rows ? (event.clientY - d.y) * inchesPerPx(d.svg) : 0;
+  d.dy = (event.clientY - d.y) * inchesPerPx(d.svg);
   const slot = slotFor(d);
-  if (slot !== d.slot) {
-    d.slot = slot;
+  const traded = slot !== d.slot;
+  d.slot = slot;
+  // In its own slot the riser is redrawn with the box where the pointer holds it, so its lines follow. In
+  // another closet's slot the page shows the trade, and the box rides over it until he lets go.
+  if (traded) {
+    cancelAnimationFrame(livePaint);
     const doc = previewDoc(d);
     if (doc) paintRiser(d, doc, false);
+  } else if (slot === d.startSlot) {
+    // Once a frame at most: the box itself follows the pointer at once (holdDragged), the lines a frame behind.
+    cancelAnimationFrame(livePaint);
+    livePaint = requestAnimationFrame(() => {
+      if (closetDrag !== d) return;
+      const doc = previewDoc(d);
+      if (doc) paintRiser(d, doc, false, true);
+      holdDragged(d);
+    });
   }
   holdDragged(d);
 }
 
+/** The frame waiting to redraw the riser under a free drag. */
+let livePaint = 0;
+
 function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   closetDrag = null;
+  cancelAnimationFrame(livePaint);
   // Visio keeps the shape it dragged picked.
   setRiserShapePick({ kind: "closet", id: d.id });
   document.documentElement.classList.remove("is-riser-dragging");
@@ -983,7 +1007,15 @@ function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
     if (after) slide(after, d, was, true, lines);
     return;
   }
-  // Back where it was: the job is unchanged, so draw it as it stands and settle every box home.
+  if (commit && Math.hypot(d.dx, d.dy) >= 0.005) {
+    // Dropped in its own slot: it stays where he let go. The drag already drew it there, so nothing jumps.
+    const name = findCloset(closetPlanOf(current), d.id)?.name ?? "Closet";
+    const doc = previewDoc(d);
+    if (doc) paintRiser(d, doc, false, true);
+    panelAction.peek()?.(placeAction(d), `Moved ${name}`);
+    return;
+  }
+  // Esc: the job is unchanged, so draw it as it stands and settle every box home.
   d.slot = d.startSlot;
   paintRiser(d, current, true);
 }
@@ -1013,7 +1045,7 @@ function settleHeld(svg: SVGSVGElement, d: ClosetDrag): boolean {
   const box = boxOf(svg, d.id);
   if (!box || reducedMotion()) return false;
   const off = d.startX + d.dx - box.x.baseVal.value;
-  const down = d.rows ? d.startY + d.dy - box.y.baseVal.value : 0;
+  const down = d.startY + d.dy - box.y.baseVal.value;
   const items = closetItems(svg, d.id, d.owner);
   for (const el of items) {
     el.style.transition = "none";

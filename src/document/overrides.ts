@@ -23,6 +23,7 @@ const LEGEND_ROW = "legend/symbol/";
 
 export const riserLabelKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/offset`;
 export const riserWordsKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/words`;
+export const riserClosetPlaceKey = (closetId: string): string => `${RISER_CLOSET}${closetId}/at`;
 export const riserClosetOrderKey = (closetId: string): string => `${RISER_CLOSET}${closetId}/order`;
 export const legendRowKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/hidden`;
 
@@ -51,10 +52,16 @@ export function withOverride<H extends OverrideHost>(host: H, key: string, value
   return (Object.keys(next).length > 0 ? { ...base, overrides: next } : base) as H;
 }
 
+/**
+ * How far a riser label or closet may sit from where Plot draws it (in). The inside of a Viewport is an endless
+ * canvas (Isaiah, Nov 10), so this is only a guard against a typed slip, far past any Sheet.
+ */
+export const RISER_MOVE_MAX_IN = 100;
+
 const isOffset = (value: unknown): value is LabelOffset => {
   if (typeof value !== "object" || value === null) return false;
   const { dxIn, dyIn } = value as Record<string, unknown>;
-  return typeof dxIn === "number" && typeof dyIn === "number" && Number.isFinite(dxIn) && Number.isFinite(dyIn) && Math.abs(dxIn) <= 12 && Math.abs(dyIn) <= 12;
+  return typeof dxIn === "number" && typeof dyIn === "number" && Number.isFinite(dxIn) && Number.isFinite(dyIn) && Math.abs(dxIn) <= RISER_MOVE_MAX_IN && Math.abs(dyIn) <= RISER_MOVE_MAX_IN;
 };
 
 /** The riser labels he dragged, by group key: inches off where Plot puts them. */
@@ -73,6 +80,16 @@ export function riserLabelWords(host: OverrideHost): Readonly<Record<string, str
   for (const [key, item] of Object.entries(overridesOf(host))) {
     if (!key.startsWith(RISER_LABEL) || !key.endsWith("/words") || typeof item.value !== "string" || !item.value.trim()) continue;
     out[key.slice(RISER_LABEL.length, -"/words".length)] = item.value;
+  }
+  return out;
+}
+
+/** The closets he dragged on the riser, by closet id: inches off where Plot draws them. */
+export function riserClosetPlaces(host: OverrideHost): Readonly<Record<string, LabelOffset>> {
+  const out: Record<string, LabelOffset> = {};
+  for (const [key, item] of Object.entries(overridesOf(host))) {
+    if (!key.startsWith(RISER_CLOSET) || !key.endsWith("/at") || !isOffset(item.value)) continue;
+    out[key.slice(RISER_CLOSET.length, -"/at".length)] = { dxIn: item.value.dxIn, dyIn: item.value.dyIn };
   }
   return out;
 }
@@ -142,7 +159,11 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 
 /** A saved value Plot can use for its key; anything else is dropped. */
 function usable(key: string, value: unknown): boolean {
-  if (key.startsWith(RISER_CLOSET)) return key.endsWith("/order") && typeof value === "number" && Number.isFinite(value);
+  if (key.startsWith(RISER_CLOSET)) {
+    // Where he dragged the closet on the riser, or its place among the closets on its floor.
+    if (key.endsWith("/at")) return isOffset(value);
+    return key.endsWith("/order") && typeof value === "number" && Number.isFinite(value);
+  }
   if (key.startsWith(RISER_LABEL)) {
     if (key.endsWith("/offset")) return isOffset(value);
     // His words for a riser label: a few short lines.

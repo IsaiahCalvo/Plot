@@ -23,6 +23,8 @@ export type DrawInput = {
   readonly u: Units;
   /** Where he dragged each group's label, by group key. */
   readonly offsets: Readonly<Record<string, LabelOffset>>;
+  /** Where he dragged each closet's box, with its runs, by closet id. */
+  readonly closetOffsets?: Readonly<Record<string, LabelOffset>>;
   /** Backbones drawn between rows of closets by the page (drawBuildingPage): their stubs run on, with no break mark. */
   readonly rowJoined?: ReadonlySet<string>;
   /** Floors of this row of closets that go on in a row under it: no floor line or name of their own here. */
@@ -30,8 +32,8 @@ export type DrawInput = {
 };
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
-export type PlacedBox = { readonly col: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly anchors: BoxAnchors };
-export type PlacedRow = { readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number; /** The last line of its words (u). */ readonly wordsBottom?: number };
+export type PlacedBox = { /** How far he dragged it sideways (u). */ readonly dx?: number; /** He dragged it off Plot's place. */ readonly moved?: boolean; readonly col: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly anchors: BoxAnchors };
+export type PlacedRow = { /** How far it rode sideways with its dragged closet (u). */ readonly dx?: number; readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number; /** The last line of its words (u). */ readonly wordsBottom?: number };
 export type Placed = {
   readonly boxes: Map<string, PlacedBox>;
   readonly rows: PlacedRow[];
@@ -129,17 +131,22 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   const geom = page.columns[index]!;
   let feed: number | null = null;
   let rightFeed: number | null = null;
+  // A closet he dragged draws that far off Plot's place, and its own floor's runs ride with it (Visio moves a
+  // shape with its text). The rows are laid out as if it stood at home, so nothing else on the Sheet shifts.
+  const off = col.box ? input.closetOffsets?.[col.box.info.closet.id] : undefined;
+  const dx = (off?.dxIn ?? 0) / input.u.k;
+  const dy = (off?.dyIn ?? 0) / input.u.k;
   if (col.box) {
     // On the Sheet's first band the closet drops into any spare room, up to a row, clear of the top edge.
     const spare = Math.max(0, bottom - top - U.closetTop - col.box.h - 27);
     // A lifted closet keeps the 27 u under it that a band's height counts for its name and backbone words (three lines);
     // 14.4 u let a second line of words run through the floor line (Watchung's IDF rows, Nov 9 look pass).
     const y = tall ? bottom - CLOSET_WORDS_U - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
-    const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
+    const drawn = drawClosetBox(input.u, col.box, geom.boxX + dx, y + dy, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
-    placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
-    feed = drawn.anchors.left.y;
-    rightFeed = col.box.info.headEnd.some((head) => !head.system) ? drawn.anchors.right.y : null;
+    placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX + dx, y: y + dy, w: col.box.w, h: col.box.h, anchors: drawn.anchors, ...(dx ? { dx } : {}), ...(dx || dy ? { moved: true } : {}) });
+    feed = drawn.anchors.left.y - dy;
+    rightFeed = col.box.info.headEnd.some((head) => !head.system) ? drawn.anchors.right.y - dy : null;
   }
   for (const side of ["left", "right"] as const) {
     const rows = col[side];
@@ -148,9 +155,11 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
     const own = start !== null && rows.every((row) => row.group.closetId === col.box?.info.closet.id);
     const ys = (own ? feedYs(rows, start!, top, bottom) : null) ?? rowYs(rows, top, bottom);
     rows.forEach((row, at) => {
-      const y = ys[at]!;
-      out.push(...labelItems(input, row, side, side === "left" ? geom.labelRight : geom.labelLeft, y));
-      placed.rows.push({ group: row.group, col: index, side, y, wordsBottom: y + 1.1 + hang(row) });
+      const rides = row.group.closetId === col.box?.info.closet.id;
+      const y = ys[at]! + (rides ? dy : 0);
+      const over = rides ? dx : 0;
+      out.push(...labelItems(input, row, side, (side === "left" ? geom.labelRight : geom.labelLeft) + over, y));
+      placed.rows.push({ group: row.group, col: index, side, y, wordsBottom: y + 1.1 + hang(row), ...(over ? { dx: over } : {}) });
     });
   }
   return out;
@@ -178,8 +187,8 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   if (!page.strips) {
     const items = drawStrip(input, page).items;
     // Measured as drawn before he moved any label, so dragging a label never slides the whole riser.
-    const moved = Object.keys(input.offsets).length > 0;
-    return centeredInBand(items, moved ? drawStrip({ ...input, offsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u);
+    const moved = Object.keys(input.offsets).length > 0 || Object.keys(input.closetOffsets ?? {}).length > 0;
+    return centeredInBand(items, moved ? drawStrip({ ...input, offsets: {}, closetOffsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u);
   }
   const { u, model } = input;
   if (page.shared) {
@@ -225,7 +234,7 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
       const all = [...drawn[at]!.placed.bands.values()];
       return {
         at,
-        x: geom.boxX + geom.boxW + BACKBONE_LANE_GAP,
+        x: box.x + geom.boxW + BACKBONE_LANE_GAP,
         y: strip.top + box.y + box.h - 8,
         foot: strip.top + band.bottom - ROW_LANE_U + 2,
         // Its floor is the row's highest, or lowest: nothing of its own row stands over, or under, it.

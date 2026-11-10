@@ -99,6 +99,8 @@ const ALL = [
   "moveRiserLabels",
   // Closets reordered on their floor by drag (Visio: drag a list member). plot act only.
   "moveRiserCloset",
+  // A closet dragged anywhere on its riser (Visio: drag a shape). plot act only.
+  "placeRiserCloset",
   // The main Viewport's view kept in the job (AutoCAD keeps a viewport's view). plot act only.
   "setViewportViews",
   // Duplicate a job Typical to change it for one job (Revit's Duplicate type). plot act only.
@@ -137,7 +139,7 @@ export const FIRST_WAVE = {
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",
-  addListSheet: "act", moveRiserLabel: "act", moveRiserLabels: "act", setRiserLabelWords: "act", moveRiserCloset: "act", resetRiserLabels: "act",
+  addListSheet: "act", moveRiserLabel: "act", moveRiserLabels: "act", setRiserLabelWords: "act", moveRiserCloset: "act", placeRiserCloset: "act", resetRiserLabels: "act",
   editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision",
   editSheetRevision: "act", deleteSheetRevision: "act", addSheetRevision: "act",
 } as const satisfies Record<FirstWave, string>;

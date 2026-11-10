@@ -90,7 +90,7 @@ describe("the overrides store", { timeout: 60_000 }, () => {
     expect(legendSymbols(old).some((row) => row.blockId === added)).toBe(true);
     expect((old.riser as Record<string, unknown>).labelOffsets).toBeUndefined();
     expect((old.front as Record<string, unknown>).legendHidden).toBeUndefined();
-    expect(parseOverrides({ overrides: { "riser/group/x/offset": { value: { dxIn: 40, dyIn: 0 } } } })).toBeUndefined();
+    expect(parseOverrides({ overrides: { "riser/group/x/offset": { value: { dxIn: 400, dyIn: 0 } } } })).toBeUndefined();
   });
 
   it("lists a change whose item is gone as unused", () => {
