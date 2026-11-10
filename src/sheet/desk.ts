@@ -2413,10 +2413,16 @@ export function bindDesk(input: {
     if (event.pointerType === "touch" && pinch.size >= 2) {
       return;
     }
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
+    // AutoCAD and Visio: a drag with the wheel button pans wherever it starts,
+    // over the plan, a Device or a Shape. It used to pan only from bare paper,
+    // so over a plan (most of the Viewport) the wheel button did nothing.
+    const wheelButton = event.button === 1 && event.pointerType === "mouse";
+    const onDrawing = wheelButton && event.target instanceof Element && event.target.closest("[data-viewport], [data-notes-frame], [data-sheet-table]") !== null && event.target.closest(`[data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, input, textarea, select, ${CHROME_SURFACES}`) === null;
+    if (!onDrawing && (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement)) {
       return;
     }
     if (
+      !onDrawing &&
       event.target instanceof Element &&
       event.target.closest(
         // A finger on a Device pans (critique 4, finding 4) unless Move armed

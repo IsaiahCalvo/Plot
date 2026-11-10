@@ -474,6 +474,55 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
+  // In the Viewport a drag with the wheel button panned from a Device but not
+  // from the plan itself, which is most of what is under the pointer. AutoCAD
+  // pans from anywhere, and in the middle of a command too.
+  it("a wheel-button drag pans from the plan, idle and in the middle of a Polyline", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const world = (): Promise<{ x: number; y: number }> =>
+      page.evaluate(() => {
+        const r = document.querySelector("[data-viewport-world]")!.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top) };
+      });
+    const wheelDrag = async (): Promise<void> => {
+      const from = await at(page, 0.5, 0.5);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down({ button: "middle" });
+      for (let i = 1; i <= 10; i += 1) {
+        await page.mouse.move(from.x - 4 * i, from.y - 2 * i);
+        await page.waitForTimeout(30);
+      }
+      // Rest before the release, so the pan does not glide on.
+      await page.waitForTimeout(300);
+      await page.mouse.up({ button: "middle" });
+      await page.waitForTimeout(500);
+    };
+    const start = await world();
+    await wheelDrag();
+    const idle = await world();
+    expect({ x: idle.x - start.x, y: idle.y - start.y }).toEqual({ x: -40, y: -20 });
+
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=polyline]")?.click());
+    const a = await at(page, 0.3, 0.3);
+    const b = await at(page, 0.4, 0.35);
+    await page.mouse.click(a.x, a.y);
+    await page.mouse.click(b.x, b.y);
+    await wheelDrag();
+    const mid = await world();
+    expect({ x: mid.x - idle.x, y: mid.y - idle.y }).toEqual({ x: -40, y: -20 });
+    // The pan placed no point: one more click and Enter make a three-point Polyline.
+    const c = await at(page, 0.45, 0.25);
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    const d = await page.evaluate(() => document.querySelector("[data-shape-layer] .shape-mark.is-selected path")?.getAttribute("d") ?? "");
+    expect(d.match(/[ML]/g)?.length).toBe(3);
+    await page.context().close();
+  }, 90_000);
+
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();
     await page.click("[data-desk-tool=measure]");
