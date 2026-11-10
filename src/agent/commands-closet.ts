@@ -152,19 +152,21 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--only]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y] [--only]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. With no --at, the tag already on the Sheet keeps its spot.',
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
         const only = bool(args, "only") ? { only: true } : {};
-        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only }];
-        const center = parsePair(where, "--at");
         const size = closetSpotSize(closet, closetSpotPt(doc));
+        const words = flag(args, "label") !== undefined ? parsePair(flag(args, "label")!, "--label") : null;
+        const label = words ? { label: { xIn: words.x - size.widthIn / 2, yIn: words.y - size.heightIn / 2 } } : {};
+        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only, ...label }];
+        const center = parsePair(where, "--at");
         const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
-        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only }];
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label }];
       }),
   },
   {

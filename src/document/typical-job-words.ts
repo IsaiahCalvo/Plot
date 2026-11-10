@@ -3,6 +3,7 @@ import { statusOf } from "./device-status.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical } from "./typicals.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
+import { libraryCodeOf } from "./typical-numbers.ts";
 
 /**
  * Paging Typicals' words as this job prints them (bughunt 28, made by Claude, Isaiah may overrule).
@@ -79,8 +80,69 @@ function wiringWords(spec: TypicalSpec, library: string, job: { head: boolean; e
 
 const seen = new WeakMap<Typical, { key: string; out: Typical }>();
 
-/** The Typical with this job's paging words; the same object when nothing changes. */
+/** "(Type V15)" with the space before it: how the library's words name another Typical in passing. */
+const TYPE_IN_PARENS = / ?\((Type|Typical) ([A-Z]{1,3}\d{1,3})\)/g;
+
+type CodeBook = { readonly codes: ReadonlySet<string>; readonly byLibrary: ReadonlyMap<string, string>; readonly key: string };
+const books = new WeakMap<readonly Typical[], CodeBook>();
+
+/** The job's Typical codes, and each library Typical's code on this job by the code the library gave it. */
+function codeBook(typicals: readonly Typical[]): CodeBook {
+  const known = books.get(typicals);
+  if (known) return known;
+  const codes = new Set<string>();
+  const byLibrary = new Map<string, string>();
+  for (const typical of typicals) {
+    const code = `${typical.family}${typical.number}`;
+    codes.add(code);
+    if (typical.library && !byLibrary.has(libraryCodeOf(typical))) byLibrary.set(libraryCodeOf(typical), code);
+  }
+  const book = { codes, byLibrary, key: [...byLibrary].map(([from, to]) => `${from}>${to}`).join(",") + "|" + [...codes].join(",") };
+  books.set(typicals, book);
+  return book;
+}
+
+/**
+ * Library words with each "(Type V17)" naming the Typical as this job numbers it (look pass 11: Saddle
+ * River's head end is V2 and its speakers V1, and the wall key said "(Type V17)", the head end's detail
+ * "(Type V15)" and "(Type V11)"). The library's number moves to the job's code for that library Typical;
+ * a Typical the job does not hold is not named at all, since no page of the set shows it. `trust` keeps
+ * a code the job has as it stands: a job Typical's words were renumbered with it (typical-numbers.ts,
+ * `withTypeRefs`), so only a code no Typical of the job has is the library's own.
+ */
+export function jobTypeWords(host: { readonly typicals?: readonly Typical[] }, text: string, trust: "job codes" | "library codes"): string {
+  if (!host.typicals || !text.includes("(Typ")) return text;
+  const book = codeBook(host.typicals);
+  return text.replace(TYPE_IN_PARENS, (whole: string, word: string, code: string) => {
+    if (trust === "job codes" && book.codes.has(code)) return whole;
+    const mine = book.byLibrary.get(code);
+    return mine ? `${whole.startsWith(" ") ? " " : ""}(${word} ${mine})` : "";
+  });
+}
+
+const typed = new WeakMap<Typical, { key: string; out: Typical }>();
+
+/** A library Typical's own words with the Typicals they name as this job numbers them (`jobTypeWords`). */
+function withJobTypes(host: Host, typical: Typical): Typical {
+  if (!typical.library || !host.typicals) return typical;
+  const { title, subtitle, notes, operation, wiring } = typical;
+  const before = JSON.stringify({ title, subtitle, notes, operation, wiring });
+  if (!before.includes("(Typ")) return typical;
+  const key = codeBook(host.typicals).key;
+  const was = typed.get(typical);
+  if (was?.key === key) return was.out;
+  const after = jobTypeWords(host, before, "job codes");
+  const out = after === before ? typical : { ...typical, ...(JSON.parse(after) as Pick<Typical, "title" | "subtitle" | "notes" | "operation" | "wiring">) };
+  typed.set(typical, { key, out });
+  return out;
+}
+
+/** The Typical with this job's words: paging's wire words, and the Typicals it names as the job numbers them. The same object when nothing changes. */
 export function withJobWords(host: Host, typical: Typical): Typical {
+  return withJobTypes(host, withPagingWords(host, typical));
+}
+
+function withPagingWords(host: Host, typical: Typical): Typical {
   const library = typical.library?.id;
   // With no Stencil the job's Devices cannot be read: the library's words stand.
   if ((library !== V11 && library !== V18) || !host.stencil) return typical;

@@ -34,3 +34,26 @@ export function jobKey(host: object): unknown[] {
 export function sameJob(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
+
+const drawnSheets = new WeakMap<object, readonly unknown[]>();
+
+/**
+ * The job's key for an answer that reads the Sheets he drew and never a page Plot lays out (the cable
+ * runs): the Sections stand as their Sheets that are not Plot's own pages. An edit lays the schedule,
+ * wall and riser pages out again, which made new Sections, so the runs the settle had just worked out
+ * were worked out once more for the Next card's paint: 110 ms of every release and undo on Watchung's
+ * 537 Devices.
+ */
+export function jobKeyLessPlotPages(host: object): unknown[] {
+  const key = jobKey(host);
+  const at = key.indexOf("sections");
+  if (at < 0 || at % 2 !== 0 || !Array.isArray(key[at + 1])) return key;
+  const sections = key[at + 1] as readonly { readonly sheets?: readonly { readonly generated?: unknown }[] }[];
+  let sheets = drawnSheets.get(sections);
+  if (!sheets) {
+    sheets = sections.flatMap((section) => (section.sheets ?? []).filter((sheet) => !sheet.generated));
+    drawnSheets.set(sections, sheets);
+  }
+  key.splice(at, 2);
+  return [...key, "sheets", ...sheets];
+}

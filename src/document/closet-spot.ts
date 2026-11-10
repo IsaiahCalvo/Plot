@@ -1,5 +1,5 @@
 import { MIN_TAG_PT } from "./device.ts";
-import { drawTextOn } from "./draw.ts";
+import { drawCalloutOn, drawTextOn } from "./draw.ts";
 import type { Point } from "./geom.ts";
 import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
 import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "./print-text.ts";
@@ -47,15 +47,25 @@ export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: nu
   return { widthIn: widthFor(closetSpotText(closet), sizePt), heightIn: heightFor(sizePt) };
 }
 
-/** The Sheet with the closet's tag drawn at `at` (the plan's middle when absent), and the new Text box's id. */
-export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({})): { sheet: Sheet; shapeId: string } {
+/**
+ * The Sheet with the closet's tag drawn at `at` (the plan's middle when absent), and the new Shape's id.
+ * With `label`, the words stand there instead (the box's top left), a Callout whose tip is the closet's spot:
+ * the middle of where the plain tag would sit, which cables still measure to.
+ */
+export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point): { sheet: Sheet; shapeId: string } {
   const text = closetSpotText(closet);
   const widthIn = widthFor(text, sizePt);
   const heightIn = heightFor(sizePt);
   const box = viewportBoxInches(sheet);
   const origin = at ?? { xIn: box.w / 2 - widthIn / 2, yIn: box.h / 2 - heightIn / 2 };
-  const drawn = drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt, align: "center" });
-  return { sheet: drawn, shapeId: drawn.shapes.at(-1)!.id };
+  const drawn = label
+    ? drawCalloutOn(sheet, { tip: { xIn: origin.xIn + widthIn / 2, yIn: origin.yIn + heightIn / 2 }, origin: label, widthIn, heightIn, text, background: "border", sizePt })
+    : drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt, align: "center" });
+  const last = drawn.shapes.at(-1)!;
+  if (last.geom.kind !== "callout" || last.geom.weight === undefined) return { sheet: drawn, shapeId: last.id };
+  // Bold, as the plain tag prints: a new Callout's words are a note's regular face.
+  const { weight: _regular, ...bold } = last.geom;
+  return { sheet: { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...last, geom: bold }] }, shapeId: last.id };
 }
 
 /** The Sheet without one Text box. */
@@ -81,7 +91,7 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
     if (!closet.spot) continue;
     const spots = closetSpotsOf(closet);
     // A tag he deleted, or whose Sheet went, lets go of the closet; its other tags stay.
-    const live = spots.filter((spot) => sections.some((section) => section.sheets.some((sheet) => sheet.id === spot.sheetId && sheet.shapes.some((shape) => shape.id === spot.shapeId && shape.geom.kind === "text"))));
+    const live = spots.filter((spot) => sections.some((section) => section.sheets.some((sheet) => sheet.id === spot.sheetId && sheet.shapes.some((shape) => shape.id === spot.shapeId && (shape.geom.kind === "text" || shape.geom.kind === "callout")))));
     if (live.length !== spots.length) {
       nextClosets = nextClosets.map((item) => {
         if (item.id !== closet.id) return item;
@@ -95,7 +105,7 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
     for (const spot of live) {
       const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === spot.sheetId)!;
       const shape = sheet.shapes.find((item) => item.id === spot.shapeId)!;
-      if (shape.geom.kind !== "text" || (shape.geom.text === text && shape.geom.sizePt === sizePt)) continue;
+      if ((shape.geom.kind !== "text" && shape.geom.kind !== "callout") || (shape.geom.text === text && shape.geom.sizePt === sizePt)) continue;
       const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
       const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };
       sections = sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((item) => (item === sheet ? next : item)) } : section));

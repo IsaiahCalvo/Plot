@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { closetSpotsOf, closetsOf, closetTagPoint } from "../src/document/links/types.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { closetPointOn } from "../src/document/set-schedules/route-estimate.ts";
+
+// Look pass 11 (Davion B01, Kent Place B03): a closet's tag is its words and the point cables measure to.
+// With a Device on the closet's true spot the words printed through the symbol, and moving the tag moved
+// every length (Davion 18,568 to 19,378 ft). The words may now stand apart, on a leader to the spot.
+const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
+
+describe("a closet's words apart from its spot", () => {
+  const start = () => act(newProjectDocument({ name: "Davion" }), { type: "addCloset", closet: { buildingFloor: 1, name: "IDF", room: "Electric Room 144" } } as PlotAction);
+  const idf = (doc: PlotDocument) => closetsOf(doc)[0]!;
+  const b1 = (doc: PlotDocument) => allSheets(doc).find((sheet) => sheet.id === "B1")!;
+  const tagOf = (doc: PlotDocument) => b1(doc).shapes.find((shape) => shape.id === idf(doc).spot!.shapeId)!;
+
+  it("keeps the point cables measure to when only the words move", () => {
+    let doc = start();
+    doc = act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction);
+    const point = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    doc = act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction);
+    const tag = tagOf(doc);
+    expect(tag.geom.kind).toBe("callout");
+    if (tag.geom.kind !== "callout") return;
+    expect(tag.geom.origin).toEqual({ xIn: 12, yIn: 3 });
+    expect(tag.geom.text).toBe("IDF (Electric Room 144)");
+    // Bold, as the plain tag (the border is the default).
+    expect(tag.geom.weight).toBeUndefined();
+    const after = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    expect(after.xIn).toBeCloseTo(point.xIn, 6);
+    expect(after.yIn).toBeCloseTo(point.yIn, 6);
+    expect(closetTagPoint(tag)).toEqual(tag.geom.tip);
+    expect(closetSpotsOf(idf(doc))).toHaveLength(1);
+    // The words moved again: the spot still holds. Saved and opened, too.
+    doc = act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 2, yIn: 14 } } as PlotAction);
+    doc = parsePlot(serializePlot(doc));
+    const again = closetPointOn(doc as never, idf(doc), b1(doc))!;
+    expect(again.xIn).toBeCloseTo(point.xIn, 6);
+    expect(again.yIn).toBeCloseTo(point.yIn, 6);
+    expect(b1(doc).shapes.filter((shape) => shape.geom.kind === "callout")).toHaveLength(1);
+  });
+
+  it("follows the closet's name, and a plain spot puts the words back on the point", () => {
+    let doc = start();
+    const id = idf(doc).id;
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 }, label: { xIn: 12, yIn: 3 } } as PlotAction);
+    doc = act(doc, { type: "editCloset", closetId: id, patch: { room: "144" } } as PlotAction);
+    const tag = tagOf(doc);
+    expect(tag.geom.kind === "callout" && tag.geom.text).toBe("IDF (144)");
+    expect(idf(doc).spot).toBeDefined();
+    doc = act(doc, { type: "placeClosetSpot", closetId: id, sheetId: "B1", at: { xIn: 6, yIn: 9 } } as PlotAction);
+    expect(tagOf(doc).geom.kind).toBe("text");
+    expect(b1(doc).shapes.some((shape) => shape.geom.kind === "callout")).toBe(false);
+  });
+
+  it("asks for a spot when the Sheet has no tag yet", () => {
+    const doc = start();
+    expect(() => act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction)).toThrow(/tag on this Sheet first/);
+  });
+});

@@ -98,9 +98,13 @@ export type Sheet = {
   /**
    * The north arrow a floor plan prints (plan-furniture.ts): degrees
    * clockwise from straight up that north points, so it turns with a plan
-   * placed off true north, or hidden. Absent: north straight up.
+   * placed off true north, or hidden. Absent: north straight up. `corner`
+   * moves the arrow, the key plan and the bar scale out of the lower right
+   * corner, for a plan whose Devices or cones sit there (Davion B01); `shift` moves
+   * them on from their corner by main view inches (right and down are plus),
+   * kept on the drawing area.
    */
-  readonly north?: { readonly deg: number; readonly hidden?: true };
+  readonly north?: { readonly deg: number; readonly hidden?: true; readonly corner?: FurnitureCorner; readonly shift?: { readonly xIn: number; readonly yIn: number } };
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   /**
@@ -460,3 +464,7 @@ export function notAFloorPlanMessage(document: PlotLike, sheet: Pick<Sheet, "id"
 export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {
   return allSheets(document).find((sheet) => sheet.id === sheetId);
 }
+
+/** A corner of a plan Sheet's drawing area the north arrow, key plan and bar scale can stand in, other than the lower right. */
+export type FurnitureCorner = "lower-left" | "upper-left" | "upper-right";
+export const FURNITURE_CORNERS: readonly FurnitureCorner[] = ["lower-left", "upper-left", "upper-right"];

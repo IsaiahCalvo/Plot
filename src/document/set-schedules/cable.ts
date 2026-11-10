@@ -49,6 +49,7 @@ import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
+import { jobKeyLessPlotPages } from "../job-key.ts";
 
 /**
  * The Cable Schedule: one row per cable run, read from the bubble's cables
@@ -580,7 +581,7 @@ const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
   const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   const links = loopLinks(host);
   return links.size ? runs.map((run) => looped(host, run, links.get(run.deviceId))) : runs;
-});
+}, jobKeyLessPlotPages);
 
 /**
  * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
