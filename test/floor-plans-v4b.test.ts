@@ -175,7 +175,7 @@ describe("symbol color on the PDF", () => {
     document = applyAction({ document, action: { type: "setSymbolStyle", blackSymbols: true } });
     expect(document.blackSymbols).toBe(true);
     // A size change leaves the choice alone, and it survives a save.
-    document = applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 9 } });
+    document = applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 10 } });
     expect(parsePlot(serializePlot(document)).blackSymbols).toBe(true);
     document = applyAction({ document, action: { type: "setSymbolStyle", blackSymbols: false } });
     expect(document).not.toHaveProperty("blackSymbols");

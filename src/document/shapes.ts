@@ -169,7 +169,7 @@ export type TextGeom = {
   readonly heightIn: number;
   readonly text: string;
   readonly background?: TextBackground;
-  /** Its own type size, canvas points (text-size.ts). Absent: 9.75 canvas pt, as every Text box saved before UI audit 21. */
+  /** Its own type size, canvas points (text-size.ts). Absent: 9.82 canvas pt (SHAPE_TEXT_PT), as every Text box saved before UI audit 21. */
   readonly sizePt?: number;
   /** Where the words sit. Absent: centered when it has a size (a closet's tag, "MDF (120)"), else left (text-size.ts `textCentered`). */
   readonly align?: "left" | "center";
@@ -205,7 +205,7 @@ export type CalloutGeom = {
   readonly heightIn: number;
   readonly text: string;
   readonly background?: TextBackground;
-  /** Its own type size, canvas points (text-size.ts). Absent: 9.75 canvas pt. */
+  /** Its own type size, canvas points (text-size.ts). Absent: 9.82 canvas pt (SHAPE_TEXT_PT). */
   readonly sizePt?: number;
   /** "regular": a plan note's plain face (UI audit 22). Absent: bold, as every Callout saved before. */
   readonly weight?: "regular";

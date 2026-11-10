@@ -1,3 +1,4 @@
+import { MIN_TAG_PT } from "./device.ts";
 import type { Device, Stencil } from "./device.ts";
 import { isHeadEnd } from "./closet-homes.ts";
 import { isWork } from "./device-status.ts";
@@ -29,6 +30,10 @@ export const STACK_FROM = 3;
 const TOUCH = 1.3;
 /** The label's size, as a share of the job's tag size. */
 export const STACK_LABEL_SHARE = 0.7;
+/** The stack label's type for a Tags size, canvas points: never under the floor for text on a plan (4.5 pt on 11x17). */
+export function stackLabelPt(tagPt: number): number {
+  return Math.max(MIN_TAG_PT, tagPt * STACK_LABEL_SHARE);
+}
 
 export type HeadEndStack = {
   /** The one that draws. */

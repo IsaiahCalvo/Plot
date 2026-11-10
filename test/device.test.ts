@@ -1,4 +1,4 @@
-import { DEFAULT_SYMBOL_SIZE_IN } from "../src/document/device.ts";
+import { DEFAULT_SYMBOL_SIZE_IN, MIN_TAG_PT } from "../src/document/device.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -393,9 +393,9 @@ describe("Annotative symbols (critique 3, findings 1 and 2)", () => {
     expect(placed.widthIn).toBeCloseTo(0.6, 9);
   });
 
-  it("refuses a tag under 3/32 in, and a PLT from before takes the Project size", () => {
+  it("refuses a tag under 4.5 pt on 11x17, and a PLT from before takes the floor", () => {
     const document = twoSheets();
-    expect(() => applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 6 } })).toThrow(/3\/32/);
+    expect(() => applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 6 } })).toThrow(/4\.5 pt on 11x17/);
     const dropped = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 } });
     const legacy = JSON.parse(serializePlot(dropped));
     delete legacy.symbolSizeIn;
@@ -404,6 +404,9 @@ describe("Annotative symbols (critique 3, findings 1 and 2)", () => {
     legacy.devices[0].placement.heightIn = 0.11;
     const reopened = parsePlot(JSON.stringify(legacy));
     expect(sizeOf(reopened, 0).widthIn).toBeCloseTo(DEFAULT_SYMBOL_SIZE_IN, 9);
-    expect(reopened.tagSizePt).toBe(9);
+    expect(reopened.tagSizePt).toBe(MIN_TAG_PT);
+    // A job saved at the old 9 pt opens at the floor too.
+    legacy.tagSizePt = 9;
+    expect(parsePlot(JSON.stringify(legacy)).tagSizePt).toBe(MIN_TAG_PT);
   });
 });

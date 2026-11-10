@@ -86,6 +86,24 @@ describe("head-end gear on a plan", () => {
   });
 });
 
+describe("head-end gear whose symbol carries no letters", () => {
+  it("keeps a name bubble with no Typical and no cable: nothing else on the plan names it (CPC EXP-1-01, look pass 5)", () => {
+    const base = schoolJob({ floor2Cameras: 3 });
+    const sheetId = base.devices.find((d) => d.blockId === "block-acp")!.placement.kind === "placed" ? (base.devices.find((d) => d.blockId === "block-acp")!.placement as { sheetId: string }).sheetId : "B1";
+    let doc = act(base, { type: "dropDevice", sheetId, blockId: "block-exp", xIn: 9, yIn: 9 });
+    doc = act(doc, { type: "dropDevice", sheetId, blockId: "block-amp", xIn: 10, yIn: 9 });
+    const strip = (blockId: string) => {
+      const device = doc.devices.find((d) => d.blockId === blockId)!;
+      const { typical: _t, cable: _c, ...bare } = device as typeof device & { typical?: unknown; cable?: unknown };
+      return bare as typeof device;
+    };
+    // The LENS cabinet is a picture: without a bubble it is an unnamed symbol.
+    expect(tagsOnPlan(doc, strip("block-exp"))).toBe(true);
+    // The amplifier's box says AMP: no bubble, as the ACP.
+    expect(tagsOnPlan(doc, strip("block-amp"))).toBe(false);
+  });
+});
+
 describe("plan sheet furniture", () => {
   const plans = () => act(newProjectDocument({ name: "Furniture" }), { type: "createSheet", section: "B" });
   const bSheets = (doc: ReturnType<typeof plans>) => doc.sections.find((s) => s.letter === "B")!.sheets;

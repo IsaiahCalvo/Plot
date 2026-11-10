@@ -196,11 +196,16 @@ describe("a tag let go near its symbol settles against it (Isaiah, 2026-11-03)",
     const far = tagDropFor(doc, sheet, id, { dxIn: 3, dyIn: 0 })!;
     expect(far.at).toEqual({ dxIn: 3, dyIn: 0 });
     expect(far.leader).toBeDefined();
-    const near = tagDropFor(doc, sheet, id, { dxIn: 0.9, dyIn: 0.1 })!;
+    // Inside half a bubble width of the symbol's edge.
+    const near = tagDropFor(doc, sheet, id, { dxIn: 0.72, dyIn: 0.08 })!;
     expect(near.leader).toBeUndefined();
     // Along the same heading it was let go on.
-    expect(near.at.dyIn / near.at.dxIn).toBeCloseTo(0.1 / 0.9, 2);
-    expect(Math.hypot(near.at.dxIn, near.at.dyIn)).toBeLessThan(0.9);
+    expect(near.at.dyIn / near.at.dxIn).toBeCloseTo(0.08 / 0.72, 2);
+    expect(Math.hypot(near.at.dxIn, near.at.dyIn)).toBeLessThan(0.72);
+    // A whole bubble width was too wide a pull: no hand-set bubble could stand near its symbol (look pass 5).
+    const off = tagDropFor(doc, sheet, id, { dxIn: 1.1, dyIn: 0 })!;
+    expect(off.at).toEqual({ dxIn: 1.1, dyIn: 0 });
+    expect(off.leader).toBeDefined();
   });
 
   it("a name tag just off its symbol goes back against its nearest side", () => {

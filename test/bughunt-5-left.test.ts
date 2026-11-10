@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { LONG_TAG_LETTERS, setWarningText, type SetWarning } from "../src/document/issue-checks.ts";
 import { bubbleWordWidthIn } from "../src/document/print-tag-font.ts";
-import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubbleWordsIn, type BubbleText } from "../src/document/tag-bubble.ts";
+import { BUBBLE_STROKE_IN, BUBBLE_WORD_FLOOR_PT, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubbleWordsIn, type BubbleText } from "../src/document/tag-bubble.ts";
 
 /**
  * Bughunt 5, the two items it left (docs/ui/build-v4/BUGHUNT-5.md, 9 and 10).
@@ -38,10 +38,11 @@ describe("bughunt 5, item 9: a long tag's words stay inside its ring", () => {
   }
 
   it("keeps round 3: short tags print at the Sheet's type, the long one at the floor and pressed to fit", () => {
-    const d = bubbleDiameterIn(9);
-    for (const name of SHORT) expect(bubbleWordsIn(tag(name), d, 9).sizePt).toBeUndefined();
-    const long = bubbleWordsIn(tag(LONG), d, 9);
-    expect(long.sizePt).toBe(6.75);
+    const d = bubbleDiameterIn(13.5);
+    for (const name of SHORT) expect(bubbleWordsIn(tag(name), d, 13.5).sizePt).toBeUndefined();
+    const long = bubbleWordsIn(tag(LONG), d, 13.5);
+    // The floor: 4.5 pt on 11x17.
+    expect(long.sizePt).toBe(BUBBLE_WORD_FLOOR_PT);
     expect(long.squeeze?.name).toBeLessThan(1);
   });
 });
