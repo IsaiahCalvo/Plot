@@ -1,5 +1,6 @@
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
+import { closetContentsOf, closetSettingOf, closetSwitchByOthers } from "../closet-network.ts";
 import { closetPlanOf, RISER_SYSTEM_LABELS, type RiserSystem } from "../closets.ts";
 import { deviceField, reachValue, findBlock, findCategory, type Block, type Device } from "../device.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
@@ -384,6 +385,11 @@ function sideBySide(nodes: readonly DiagramNode[], ties: readonly DiagramTie[], 
   return out;
 }
 
+/** Whose a switch is: its closet's Network choice when one is made, else the switch's own record. */
+export function switchByOthers(host: Parameters<typeof closetSwitchByOthers>[0], item: Pick<Equipment, "closetId" | "byOthers">): boolean {
+  return item.closetId && closetSettingOf(host, item.closetId)?.network ? closetSwitchByOthers(host, item.closetId) : Boolean(item.byOthers);
+}
+
 export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const groups = new Map<string, Group>();
   const systems = new Set<RiserSystem>();
@@ -547,8 +553,13 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied, row !== "above");
   // The owner's switches carry the network unless the job brings its own.
   const switches = (host.equipment ?? []).filter((item) => item.kind === "switch");
-  const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !item.byOthers && !item.deviceId && !item.typed);
-  const saidByOthers = switches.some((item) => item.byOthers) || closetPlanOf(host).closets.some((closet) => closet.contents.some((item) => /^\s*SW\b.*by others/i.test(item)));
+  // Whose a closet's switch is follows the closet's own Network choice, as the wall page, the riser and the BOM read it:
+  // the switch kept its first "by others" after the closet was set to EDC, and the diagram went on saying
+  // "Network Switch (By Others)" (content check, Cape May Community Center and Welcome Center, 2026-11-10).
+  const networkHost = host as unknown as Parameters<typeof closetSwitchByOthers>[0];
+  const others = (item: Equipment): boolean => switchByOthers(networkHost, item);
+  const ownSwitch = all.some((group) => group.facts[0]!.id === "switch" && !group.facts[0]!.existing) || switches.some((item) => !others(item) && !item.deviceId && !item.typed);
+  const saidByOthers = switches.some(others) || closetPlanOf(host).closets.some((closet) => closetContentsOf(networkHost, closet as never, closet.contents).some((item) => /^\s*SW\b.*by others/i.test(item)));
   const byOthers = !ownSwitch && saidByOthers;
   const cellKeys = new Set(all.filter((group) => group.facts.some((fact) => fact.cell)).map((group) => group.key));
   const onCell = (one: DiagramNode): boolean => cellKeys.has(one.key) || one.children.some(onCell);

@@ -428,15 +428,22 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     const whole = run.cableTypeId ? linkTag(resolve, run) : linkTag(resolve, run) || device.name;
     const where = whereOf(host, device, run);
     return parts.map((code): CableRun => {
-      const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase());
+      // A run's one stand-in cable (resolve.ts: outdoor CAT for CAT, a heavier speaker line) is its wiring cable
+      // though the codes differ.
+      const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase()) ?? (parts.length === 1 && wiring.length === 1 ? wiring[0] : undefined);
+      // The Device's one cable set to a type with other conductors (18/4 shielded for a contact's 22/2) still runs
+      // where its Typical's one home run goes, so the row keeps its To. Which conductor lands where is not known,
+      // so Terminations stays blank and Issue still flags the cable (content check, South Amboy, 2026-11-10).
+      const homes = cable || parts.length > 1 || runs.filter((one) => one.cableTypeId).length !== 1 ? [] : homeRuns(typical).filter((item) => item.home);
+      const goes = homes.length === 1 ? homes[0] : undefined;
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
-        ...(atTheDevice(host, device, cable?.home) ?? inTheDoorBox(device, typical, cable) ?? where),
+        ...(atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: boxAtTheDoor(typical, cable) || (landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home)),
+        to: boxAtTheDoor(typical, cable ?? goes) || (landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home)),
         terminations: terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
@@ -534,7 +541,17 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     // bubble says "(2)A1", Schneider's way (Isaiah, 2026-10-02).
     const like = wiring.find((cable) => cable.code.toUpperCase() === item.code.toUpperCase());
     const tag = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, numberedFor(host as unknown as ResolveHost, device, rule)) : device.name;
-    runs.push(like ? { ...fromCable(like, item.composite), tag } : { ...base, code: item.code, composite: item.composite, tag, to: "", terminations: "", fromWiring: false });
+    if (like) {
+      runs.push({ ...fromCable(like, item.composite), tag });
+      continue;
+    }
+    // Another cable typed on the Device in place of the Typical's (18/4 shielded for a door contact's 22/2): it
+    // still runs where the Typical's cable runs, so the row keeps its To (content check, South Amboy door
+    // contacts, 2026-11-10). Its conductors differ, so Terminations stays blank.
+    const swapped = device.cable?.override && item.code !== "TBD" ? left.shift() : undefined;
+    runs.push(swapped
+      ? { ...fromCable(swapped, item.composite), code: item.code, terminations: "", fromWiring: false }
+      : { ...base, code: item.code, composite: item.composite, tag, to: "", terminations: "", fromWiring: false });
   }
   // A bubble he set by hand says what runs; one that follows the Typical takes all its wiring.
   if (!device.cable?.override && device.cable?.kind !== "none") runs.push(...left.map((cable) => fromCable(cable, "")));
