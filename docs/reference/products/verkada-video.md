@@ -34,6 +34,8 @@ Mounting height: **not published** by Verkada for most cameras. The CP52-E insta
 
 Sources: [Camera power requirements](https://help.verkada.com/verkada-cameras/installation/camera-power-requirements.md), [CD43](https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf), [CD53](https://docs.verkada.com/docs/video-security-cd53-datasheet.pdf), [CD63-E](https://docs.verkada.com/docs/video-security-cd63-e-datasheet.pdf), [CM42-S](https://docs.verkada.com/docs/video-security-cm42-s-datasheet.pdf), [CB53-E](https://docs.verkada.com/docs/video-security-cb53-e-datasheet.pdf), [CF83-E](https://docs.verkada.com/docs/video-security-cf83-e-datasheet.pdf), [CY53-E](https://docs.verkada.com/docs/video-security-cy53-e-datasheet.pdf), [CH53-E](https://docs.verkada.com/docs/video-security-ch53-e-datasheet.pdf), [Fisheye overview](https://docs.verkada.com/docs/video-security-fisheye-series-overview.pdf), [Multisensor overview](https://docs.verkada.com/docs/video-security-multisensor-series-overview.pdf), [PTZ overview](https://docs.verkada.com/docs/video-security-ptz-series-overview.pdf), [Mount matrix](https://help.verkada.com/verkada-cameras/installation/camera-deployment/camera-mount-matrix.md).
 
+CR63-E lens (video-security-cr63-e-datasheet.pdf p. 2, read 2026-11-10): 1/1.2 in sensor, 4K (3840 x 2160), varifocal 5.9 to 13.3 mm, F1.5 to F2.9, 2.25x optical zoom. Field of view, horizontal 109° to 49° (102° to 47° after LDC), vertical 58° to 28°, diagonal 113° to 55°. IR range 66 ft / 20 m.
+
 ## Wall, corner and junction box mounts (Typicals N16, R7, R8, R9)
 
 Read 2026-11-02 for the Davion plant job. Page numbers are the PDF's own.

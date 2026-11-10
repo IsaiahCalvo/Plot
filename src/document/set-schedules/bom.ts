@@ -320,7 +320,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices)] };
       }
-      const [maker, part] = splitMaker(first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
+      // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
+      const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker : undefined;
+      const [maker, part] = splitMaker(typedMaker ?? first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : bucket.model ? maker : "", typical ? tbd(part, false) : bucket.model ? part : "", String(bucket.devices.length), floorsText(bucket.devices)],
@@ -586,9 +588,9 @@ function chargesBatteries(partNumber: string): boolean {
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
-  const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string, system: BomSystem = "", plain?: string): void => {
+  const add = (item: string, product: Pick<Product, "maker" | "model" | "description" | "orderAs">, where: string, deviceId?: string, system: BomSystem = "", plain?: string): void => {
     const key = `${product.maker}\u0000${product.model || product.description}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
-    const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
+    const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.orderAs ?? product.model, qty: 0, where: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
     entry.qty += 1;
     const device = deviceId ? byId.get(deviceId) : undefined;
     entry.systems.add(system || (device ? deviceSystem(host, device) : ""));
@@ -606,7 +608,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // A panel marked Existing on the plan is already on the wall: listed, never bought (device-status.ts).
     // A relocated panel is the same panel moved: its boards are not bought again (bughunt 16).
     const existing = statusOf(build.panel.device) !== "new";
-    const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
+    const mark = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.

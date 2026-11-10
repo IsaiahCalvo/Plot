@@ -42,6 +42,8 @@ Sources: [AC42 install guide](https://docs.verkada.com/docs/access-control-ac42-
 
 i-PRO sells access control under the MonitorCast name. The hardware is Mercury boards (MC-LP1502 controller, MC-MR52 sub-panels) in LifeSafety Power FlexPower enclosures. That is the same family Schneider uses at RCH, so Schneider's Section H is a close model for i-PRO panels.
 
+Order codes (EDC's South Amboy calculators, ms-hs-ac-calc and es-sensors-calc, sheet "Hardware+ BOM", read 2026-11-10): the Series 3 boards are bought as `MC-MR52-S3B` ("with 2 Door Licenses included") and `MC-MR16IN-S3` ("No Door Licenses included"); the 8-door Trove2 kit as `MC-T2MK7F8MC`; the 4-door Trove1 kit as `MC-T1MK1F4SQMC`. `MC-MP1502` and `MC-LP1501` are bought by those names. The drawings keep the short board names (MC-MR52, MC-MR16IN); the Bill of Materials and the Board Schedule's Part Number print the order codes.
+
 | i-PRO part | LSP part it maps to | Enclosure (H x W x D) | Inside |
 |---|---|---|---|
 | MC-250/250-3C85D-1 (24 doors) | FPO250/250-3C85D8PE12M-T24 | E12, 48 x 36 x 8 in | Two 250 W supplies (12 V 20 A or 24 V 10 A); 24 fused relay lock outputs (3 A); 40 aux outputs (2.5 A); Mercury backplate prewired for LP1502 and MR52 |

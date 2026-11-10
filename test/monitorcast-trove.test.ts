@@ -37,12 +37,12 @@ describe("MonitorCast panels and Mercury parts", () => {
   it("puts a MonitorCast panel in i-PRO's Trove2 kit with its own power, not LifeSafety Power", async () => {
     await ok("device", "set", JOB, "ACP-1-01", "--model", "MonitorCast");
     const lines = await bom();
-    expect(lines.some((l) => l.includes("T2MK7F8MC"))).toBe(true);
+    expect(lines.some((l) => l.includes("MC-T2MK7F8MC"))).toBe(true);
     expect(lines.some((l) => /E8M2|FPO/.test(l))).toBe(false);
     // The kit's eFlow104NB and VR6 come with it: never bought again.
     expect(lines.some((l) => /eFlow104NB|VR6/.test(l))).toBe(false);
     expect(lines.find((l) => l.includes("12 V 12 Ah"))).toMatch(/\| 2 \|/);
-    expect((await cells("enclosure"))[0]!["Enclosure Part Number"]).toBe("T2MK7F8MC");
+    expect((await cells("enclosure"))[0]!["Enclosure Part Number"]).toBe("MC-T2MK7F8MC");
   });
 
   it("keeps LifeSafety Power when the Model names it", async () => {

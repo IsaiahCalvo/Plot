@@ -273,7 +273,7 @@ export function tagSuffix(tag: string): string {
  * Lock and board power. Verkada: an Altronix lock supply beside the controller only for dry locks. Mercury:
  * Altronix lock and board supplies in their own boxes beside the Trove, as 550 Madison hangs them. AMAG: the
  * enclosure's own AMAG supply inside, an Altronix lock supply beside it (Columbia's LPS-YY-01). i-PRO: the
- * Trove2 kit (T2MK7F8MC) and its own eFlow104NB and VR6, as EDC's calculator buys it (South Amboy gap 4);
+ * Trove2 kit (MC-T2MK7F8MC) and its own eFlow104NB and VR6, as EDC's calculator buys it (South Amboy gap 4);
  * both LifeSafety supplies inside the E8M2 when his Model names LifeSafety Power.
  *
  * Lock power defaults to the Altronix AL600ULACM (Isaiah, 2026-10-02; EDC's ClickUp jobs). The alternates:
