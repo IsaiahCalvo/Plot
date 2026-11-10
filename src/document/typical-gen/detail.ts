@@ -72,6 +72,10 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
   }
 }
 
+/** AV notes beside the views: their column's width (as under the views) and the gap from the views. */
+const SIDE_NOTES_W = pt(420);
+const SIDE_NOTES_GAP = pt(36);
+
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   if (spec.scene && SCENES[spec.scene]) {
     // Schneider's column lifted by construction; the wiring model stays semantic (terminals, cables).
@@ -106,6 +110,8 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
       ? doorTitle(spec, W)
       : titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
   let notesY: number;
+  /** Bottom of views that stand beside the notes (AV, wide wiring): the wiring starts under both. */
+  let viewsBottom = 0;
   let notesX: number;
   if (spec.context.kind === "door") {
     const elev = doorElevations(spec, spec.context, heights.aff);
@@ -123,11 +129,25 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     // AV (V family): views side by side, centred; keys and notes under them, left aligned.
     const av = avViews(spec, spec.context, heights.aff);
     const top = pt(24) + titleDrop;
-    prims.push(...shift(av.prims, Math.max(pt(20), (W - av.width) / 2), top));
-    const keys = keyList(spec, pt(40), top + av.height + pt(16), pt(300), pt(9.84));
-    prims.push(...keys.prims);
-    notesY = top + av.height + pt(16) + keys.height + pt(14);
-    notesX = pt(34.02);
+    // A head end's wiring runs far wider than its views. Keys and notes then stand beside the views, not
+    // under them, so the page is not a tall stack with blank paper each side (Saddle River V02 printed 4.2 pt words).
+    const group = av.width + SIDE_NOTES_GAP + SIDE_NOTES_W;
+    const wide = spec.avLines ? bounds(avWiringDiagram(spec).prims).w : 0;
+    if (wide >= group) {
+      const left = (W - group) / 2;
+      prims.push(...shift(av.prims, left, top));
+      notesX = left + av.width + SIDE_NOTES_GAP;
+      const keys = keyList(spec, notesX + pt(6), top + pt(10), pt(300), pt(9.84));
+      prims.push(...keys.prims);
+      notesY = top + pt(10) + keys.height + pt(14);
+      viewsBottom = top + av.height;
+    } else {
+      prims.push(...shift(av.prims, Math.max(pt(20), (W - av.width) / 2), top));
+      const keys = keyList(spec, pt(40), top + av.height + pt(16), pt(300), pt(9.84));
+      prims.push(...keys.prims);
+      notesY = top + av.height + pt(16) + keys.height + pt(14);
+      notesX = pt(34.02);
+    }
   } else {
     if (!sec) throw new Error("unreachable");
     const sy = pt(52.73) - sec.slabY + titleDrop; // slab top 52.73 pt under the column top (lower under a two-line title)
@@ -156,6 +176,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     prims.push(...n.prims);
     y = n.lastBaseline;
   }
+  y = Math.max(y, viewsBottom);
   const wiring = spec.avLines ? avWiringDiagram(spec) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // SE-011 puts the junction box top on one sheet line, 338 pt under the column

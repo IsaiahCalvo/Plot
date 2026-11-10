@@ -15,7 +15,11 @@ import type { AvLine, PartSpec, Terminal, TypicalSpec } from "./types.ts";
 
 /** Gap between device boxes: room for two enclosure edges, a riser and a code tag. */
 const GAP = pt(58);
+/** Between two units in one rack: no enclosure edge stands between them, only a riser and a tag. */
+const RACK_GAP = pt(40);
 const LANE_GAP = pt(27);
+/** Between jacks whose cords carry no tag here (a switch's ports to units in its own rack): the plugs stand clear and no more. */
+const BARE_LANE_GAP = pt(13);
 /** A jack's lane: the square and its word. */
 export const JACK_W = pt(30);
 /** Speaker boxes keep room under the terminal names for Bogen's transformer and speaker art. */
@@ -82,12 +86,23 @@ function tagRoom(spec: TypicalSpec, cableId: string): number {
   return words ? pt(10.5) + textWidth(words, TEXT.body) + pt(4) : 0;
 }
 
+/** The rack a part sits in (a shared enclosure), or null: a field device has its own Junction Box. */
+function rackOf(spec: TypicalSpec, part: PartSpec): string | null {
+  return part.within && partById(spec, part.within).role === "enclosure" ? part.within : null;
+}
+
 export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
   let x = left;
   const lines = spec.avLines ?? [];
+  // A cord between two units in one rack carries its code tag at its far end only (av-wiring.ts), so its near end needs no tag room.
+  const tagless = (line: AvLine, part: PartSpec): boolean => {
+    const rack = rackOf(spec, part);
+    return !!rack && line.from?.part === part.id && line.drops.length > 0 && line.drops.every((d) => rackOf(spec, partById(spec, d.part)) === rack);
+  };
+  const all = avDevices(spec);
   const outletJacks = new Set(lines.filter((l) => l.outlet).flatMap((l) => l.drops.map((d) => `${d.part}.${d.lands[0]}`)));
-  const devices: AvSlot[] = avDevices(spec).map((part, i) => {
-    if (i > 0) x += GAP;
+  const devices: AvSlot[] = all.map((part, i) => {
+    if (i > 0) x += rackOf(spec, part) && rackOf(spec, part) === rackOf(spec, all[i - 1]!) ? RACK_GAP : GAP;
     const terminals = shown(spec, part);
     const lineOf = (t: string) => lines.findIndex((l) => endsOf(l).some((e) => e.part === part.id && e.lands.includes(t)));
     // Centre offsets: screws a pitch apart, jacks a lane each, a lane gap between lines.
@@ -103,7 +118,8 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
       const between = lineOf(prev.name) !== lineOf(t.name) && lineOf(prev.name) >= 0 && lineOf(t.name) >= 0;
       const apart = between || t.blockStart || !!t.strip;
       // Two lines side by side: room for the right one's code tag ("Audio Pair") to sit left of it, clear of the left one.
-      const gap = between ? Math.max(LANE_GAP, tagRoom(spec, lines[lineOf(t.name)]!.cable)) : LANE_GAP;
+      const bare = between && isJack(t) && isJack(prev) && tagless(lines[lineOf(t.name)]!, part) && tagless(lines[lineOf(prev.name)]!, part);
+      const gap = bare ? BARE_LANE_GAP : between && !tagless(lines[lineOf(t.name)]!, part) ? Math.max(LANE_GAP, tagRoom(spec, lines[lineOf(t.name)]!.cable)) : LANE_GAP;
       offs.push(offs[k - 1]! + (wid(prev) + wid(t)) / 2 + (apart ? gap - SE.pitch : 0));
     });
     const first = terminals[0];
