@@ -335,4 +335,20 @@ describe("nothing feels broken, in the browser", () => {
     expect(await page.locator("[data-desk]:not(.sp-desk) .shape-mark").count()).toBe(0);
     await page.context().close();
   }, 90_000);
+  it("Delete, Cut, Copy and Duplicate on the picked Viewport frame say why they do nothing", async () => {
+    const page = await open();
+    const p = await at(page, 0.5, 0.5);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForSelector("[data-frame-pick-hint]");
+    const before = (await seen(page)).undo;
+    for (const [key, verb] of [["Delete", "delete"], ["Control+d", "duplicate"], ["Control+x", "cut"], ["Control+c", "copy"]] as const) {
+      await page.keyboard.press(key);
+      // Each key did nothing and said nothing.
+      await page.waitForFunction((word) => new RegExp(`can't ${word} the Viewport`).test(document.querySelector(".toast")?.textContent ?? ""), verb);
+    }
+    const after = await seen(page);
+    expect(after.undo).toBe(before);
+    expect(after.dialogs).toBe(0);
+    await page.context().close();
+  }, 90_000);
 });

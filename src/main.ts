@@ -4,7 +4,7 @@ import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
-import { syncFramePick } from "./sheet/frame-pick.ts";
+import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
@@ -5507,6 +5507,7 @@ function pickWords(pick: AwayPick): { what: string; many: boolean } {
 function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   const verb = matchesShortcut(event, "copy") ? "copy" : matchesShortcut(event, "cut") ? "cut" : matchesShortcut(event, "duplicate") ? "duplicate" : null;
   if (!verb || !state.document) return false;
+  if (sayFramePick(verb)) return true;
   const away = awayPick();
   if (!away) return false;
   const sheet = findSheet(state.document, away.home);
@@ -5520,6 +5521,18 @@ function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   } else {
     setStatus(`${what} ${many ? "are" : "is"} on ${number}. Open ${number} to ${verb} ${many ? "them" : "it"}.`, "ok", null, { label: `Open ${number}`, run: () => openSheet(away.home) });
   }
+  render();
+  return true;
+}
+
+/**
+ * The Viewport frame picked in Sheet mode (frame-pick.ts) is part of the Sheet:
+ * Delete, Cut, Copy and Duplicate did nothing to it and said nothing. True when it said why.
+ */
+function sayFramePick(verb: string): boolean {
+  const doc = state.document;
+  if (!doc || !state.selectedSheetId || !framePickedOn(state.selectedSheetId) || doc.selection.kind !== "none") return false;
+  setStatus(`You can't ${verb} the Viewport. Double-click it to work on what is in it.`);
   render();
   return true;
 }
@@ -7027,7 +7040,7 @@ function bindGlobalKeys(): void {
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {
-      if (sayHiddenPick("delete")) {
+      if (sayHiddenPick("delete") || sayFramePick("delete")) {
         event.preventDefault();
         return;
       }
