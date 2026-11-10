@@ -3,7 +3,6 @@ import { buildDiagramModel } from "../document/system-page/diagram-model.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { editHost } from "./edit-spec.ts";
-import { markOpened } from "./page-opened.ts";
 import { openClosetsPane } from "./riser-trace.ts";
 import { systemDiagramOnDesk } from "./system-diagram-sheet-view.ts";
 
@@ -98,8 +97,9 @@ export function bindSystemDiagramOpen(): void {
       const opened = group ? diagramOpenFor(on.document as never, group) : null;
       if (!opened) return;
       event.preventDefault();
-      // The desk still takes the double-click into the Viewport, as on every page (desk.ts).
-      markOpened(event);
+      // It opens a plan or a pane, or says where the thing comes from, and no more: the desk does not also go into
+      // the Viewport (desk.ts, the integrator's check of v298). A double-click on bare paper still does.
+      event.stopPropagation();
       opened.open?.();
       if (!opened.said) editHost.peek()?.say(opened.say);
     },

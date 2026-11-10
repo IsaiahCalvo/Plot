@@ -18,7 +18,6 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
-import { markOpened } from "./page-opened.ts";
 import { editHost } from "./edit-spec.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { riserShapePick, setRiserShapePick, shapePickNode } from "./riser-shape-pick.ts";
@@ -1223,8 +1222,9 @@ export function bindRiserTrace(): void {
     if (!hit || !current) return;
     event.preventDefault();
     if (hit.attr !== "data-riser-group") {
-      // The desk still takes the double-click into the Viewport, as on every page (desk.ts).
-      markOpened(event);
+      // It opens a left pane and no more: going into the Viewport behind the pane was a second effect of one
+      // double-click (desk.ts, the integrator's check of v298).
+      event.stopPropagation();
       openClosetsPane();
       // And the field that sets the words under the pointer: the closet's name or what is inside it, the backbone's cable.
       const words = under instanceof SVGTextElement ? (under.textContent ?? "").trim() : "";
