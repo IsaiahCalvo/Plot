@@ -3,7 +3,7 @@ import { widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks } from "./riser-draw-links.ts";
 import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
-import { line, roundedPath, text, type RiserItem } from "./riser-items.ts";
+import { line, roundedPath, text, type RiserItem, type RiserSegment } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
 import { buildingName, ROW_LANE_U, ROW_TRUNK_U, type RiserPage } from "./riser-pages.ts";
@@ -206,6 +206,7 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const floorMark = (item: RiserItem): boolean => (item.kind === "line" && !item.trace && Math.abs(item.x2 - item.x1) > u.w * 0.8) || (item.kind === "text" && item.italic === true && item.anchor === "end" && !item.trace);
   const reach = Math.max(0, ...out.filter((item) => !floorMark(item)).map((item) => rightOf(item, u))) / u.k;
   const trunkX = Math.min(u.w / u.k - ROW_TRUNK_U / 2, reach + ROW_TRUNK_U / 2);
+  const joins: RiserItem[] = [];
   for (const backbone of between) {
     // From each closet's stub down its lane to the clear room over its floor line, out to the trunk, and along it.
     const ends = [backbone.fromClosetId, backbone.toClosetId].map((id) => {
@@ -237,9 +238,56 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     const points: [number, number][] = direct
       ? [[up.x, up.y], [up.x, up.foot], ...(Math.abs(up.x - down.x) > 0.01 ? [[down.x, up.foot] as [number, number]] : []), [down.x, down.y]]
       : [[a.x, a.y], [a.x, a.foot], [trunkX, a.foot], [trunkX, b.foot], [b.x, b.foot], [b.x, b.y]];
-    out.push(roundedPath(points.map(([x, y]) => [u.x(x), u.x(y)] as const), u.x(U.bend), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
+    const run = roundedPath(points.map(([x, y]) => [u.x(x), u.x(y)] as const), u.x(U.bend), u.pt(U.lineW), { kind: "backbone", id: backbone.id });
+    // A straight join runs up past the lower closet's own runs out to its Devices: it hops each one it crosses,
+    // so the two lines never read as joined (Sample School C01: the backbone crossed the card readers' run).
+    joins.push(direct ? hopped(run, out.filter((item) => !floorMark(item)), u.x(HOP_U)) : run);
   }
-  return out;
+  return [...out, ...joins];
+}
+
+/** A hop's radius where a backbone crosses another run (u). */
+const HOP_U = 3.4;
+
+/** The flat stretches a run draws: [left, right, y], Sheet inches. */
+function flats(item: RiserItem): [number, number, number][] {
+  if (item.kind === "line") return Math.abs(item.y1 - item.y2) < 1e-6 ? [[Math.min(item.x1, item.x2), Math.max(item.x1, item.x2), item.y1]] : [];
+  if (item.kind !== "path") return [];
+  const found: [number, number, number][] = [];
+  let at = { x: item.x, y: item.y };
+  for (const seg of item.segments) {
+    if (seg.kind === "L" && Math.abs(seg.y - at.y) < 1e-6) found.push([Math.min(at.x, seg.x), Math.max(at.x, seg.x), seg.y]);
+    at = { x: seg.x, y: seg.y };
+  }
+  return found;
+}
+
+/** The path with a half-round hop over each flat run its upright stretches cross. */
+export function hopped(run: RiserItem, others: readonly RiserItem[], r: number): RiserItem {
+  if (run.kind !== "path") return run;
+  const lines = others.flatMap(flats);
+  const segments: RiserSegment[] = [];
+  let at = { x: run.x, y: run.y };
+  for (const seg of run.segments) {
+    if (seg.kind === "L" && Math.abs(seg.x - at.x) < 1e-6 && Math.abs(seg.y - at.y) > 4 * r) {
+      const x = seg.x;
+      const dir = Math.sign(seg.y - at.y);
+      const lo = Math.min(at.y, seg.y) + 2 * r;
+      const hi = Math.max(at.y, seg.y) - 2 * r;
+      const ys = [...new Set(lines.filter(([left, right, y]) => left < x - r && right > x + r && y > lo && y < hi).map(([, , y]) => Math.round(y * 1e4) / 1e4))].sort((a, b) => (a - b) * dir);
+      let last = Number.NaN;
+      for (const y of ys) {
+        // Two runs closer than a hop share one.
+        if (Math.abs(y - last) < 2.5 * r) continue;
+        last = y;
+        segments.push({ kind: "L", x, y: y - dir * r });
+        segments.push({ kind: "C", x1: x + 1.33 * r, y1: y - dir * r, x2: x + 1.33 * r, y2: y + dir * r, x, y: y + dir * r });
+      }
+    }
+    segments.push(seg);
+    at = { x: seg.x, y: seg.y };
+  }
+  return { ...run, segments };
 }
 
 /** An item's right edge, Sheet inches. */
