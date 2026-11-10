@@ -10,6 +10,8 @@ import { PAGE_PAD_IN } from "../set-schedules/layout.ts";
 import { isScheduleAlone } from "../schedule-placement.ts";
 import type { DetailItem } from "../detail-layout.ts";
 import { contentHash } from "../typical-drawing.ts";
+import { artGeneration } from "../typical-gen/art.ts";
+import { jobKey, sameJob } from "../job-key.ts";
 import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { boardRideColumn, boardRideOf, panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
@@ -18,7 +20,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
-import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, patchingSettling, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -268,6 +270,23 @@ function wallPagesOf(host: WallHost): WallEntry[][] {
 
 /** Section G's pages by what they show: the Enclosure Schedule, then one page per closet ("wall:<closet id>"). */
 export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
+  // Asked inside the ride's own question the answer is another (`wallRide`), so only the plain answer is kept.
+  if (askingRide || wallReserveAsking() || patchingSettling()) return wallFieldWantsNow(host);
+  const key = [artGeneration(), ...jobKey(host)];
+  if (wantsKept && sameJob(wantsKept.key, key)) return wantsKept.wants;
+  const wants = wallFieldWantsNow(host);
+  wantsKept = { key, wants };
+  return wants;
+}
+
+/**
+ * Section G's pages for the job as it stands (job-key.ts). Each paint of a wall page asks which page it is, and
+ * the answer read the Enclosure Schedule and every panel page: 80 ms of each arrow nudge of a box on Cape May
+ * PD's G02 (hand walk 2026-11-10). Where a box sits changes no page, and the job key leaves that out.
+ */
+let wantsKept: { key: readonly unknown[]; wants: PageWant[] } | null = null;
+
+function wallFieldWantsNow(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
   const groups = wallPagesOf(host);
   const withSchedule = hasSchedule(host) && wallFieldPlan(host).entries.length > 0;
   const count = groups.length + (withSchedule ? 1 : 0);

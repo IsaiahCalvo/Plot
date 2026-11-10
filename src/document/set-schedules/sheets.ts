@@ -292,6 +292,11 @@ export function settlingPatching<T>(key: string | null, lay: () => T): T {
   }
 }
 
+/** True inside `settlingPatching`: the Sheets are being laid out for a ride the job does not show yet, so an answer is not one to keep. */
+export function patchingSettling(): boolean {
+  return settled !== null;
+}
+
 /** The Sheet that carries the Patching Schedule, for the code that names and marks Sheets. */
 export function patchingHostKey(host: ShareHost): string | null {
   return settled ? settled.key : patchingMarkedKey(host.sections);
