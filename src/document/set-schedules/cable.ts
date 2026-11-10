@@ -42,7 +42,7 @@ import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { planScaleOf } from "../pathways.ts";
 import { loopLinks, type LoopLink } from "./paging-loop.ts";
 import { typicalCode } from "../typicals.ts";
@@ -310,11 +310,14 @@ const square = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }
 
 /**
  * A zone or bus run that ends on a board out in the field: "BE-1-03, Corridor 104", measured square
- * across to it on the plan. One that ends on the panel goes home to the panel's closet as before.
+ * across to it on the plan. One that ends on the panel, or on an expander in a closet, goes home to that closet.
  */
 function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<IntrusionPoint["from"]>): Where | null {
   const head = hop.device;
-  if (hop.panel) {
+  // An expander that hangs in a closet is closet gear, as the panel is: the row names its closet, not its tag
+  // (Davion: BE-1-02's bus run read "BE-1-01" where BE-1-01 hangs in the IDF).
+  const headCloset = hop.panel ? null : homeClosetOf(host, head);
+  if (hop.panel || (headCloset && expanderInCloset(head, headCloset))) {
     const route = runRoute(host, device, null, homeClosetOf(host, head));
     const closet = homeClosetOf(host, head);
     return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
