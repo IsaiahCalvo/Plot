@@ -53,6 +53,11 @@ function watchDock(): void {
   if (typeof ResizeObserver === "function") {
     sizes = new ResizeObserver(queueFit);
     sizes.observe(dock);
+    // The dock is as wide as its groups, so once folded its own box no longer changes when the canvas
+    // widens: a left panel closed and the dock stayed folded until the window was resized (second-path
+    // walk, 2026-11-10). The desk's region shares its grid area and tells of the room coming back.
+    const room = document.querySelector(".region-desk");
+    if (room) sizes.observe(room);
     for (const group of dock.children) sizes.observe(group);
   }
   queueFit();

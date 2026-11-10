@@ -77,7 +77,7 @@ export const showTitleField = createSlot<(sheetId: string, field: string) => voi
 export const pickDevicesNow = createSlot<(sheetId: string, deviceIds: readonly string[]) => void>("pickDevicesNow");
 
 /** main.ts fills this: close Issue, open that Sheet. */
-export const showIssueSheet = createSlot<(sheetId: string, pick?: PickItem) => void>("showIssueSheet");
+export const showIssueSheet = createSlot<(sheetId: string, pick?: PickItem, hint?: string) => void>("showIssueSheet");
 
 /** main.ts fills this: close Issue, open the Patching Schedule on that Device's row. */
 export const showPatchingRow = createSlot<(deviceId: string) => void>("showPatchingRow");
@@ -291,6 +291,8 @@ function tbdHtml(prompt: PrintPrompt): string {
 
 /** What Show me picks on the Sheet it opens: the home run, or the closet's tag, so its fields are in the panel (bughunt 36). */
 function pickAttr(item: SetWarning): string {
+  // A scale warning has nothing on the Sheet to pick: Show me says where the fix is (second-path walk, 2026-11-10).
+  if (item.kind === "noScale" || item.kind === "scaleOffPlan") return ` data-print-hint="scale"`;
   const pick = item.kind === "runNoCloset" ? `pathway:${item.pathwayId}` : item.kind === "closetTagAway" ? `shape:${item.away.shapeId}` : "";
   return pick ? ` data-print-pick="${escapeAttr(pick)}"` : "";
 }
@@ -609,7 +611,7 @@ export function bindPrintDialog(input: {
     button.addEventListener("click", () => {
       input.onCancel();
       // A home run's warning picks the run too, so its To field is in the panel (bughunt 36).
-      showIssueSheet.peek()?.(button.dataset.printSheet ?? "", pickOf(button.dataset.printPick));
+      showIssueSheet.peek()?.(button.dataset.printSheet ?? "", pickOf(button.dataset.printPick), button.dataset.printHint);
     }),
   );
   dialog.querySelectorAll<HTMLElement>("[data-print-network]").forEach((button) =>

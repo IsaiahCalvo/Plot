@@ -7486,10 +7486,16 @@ function provideSlots(): void {
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, sets: setWarnings(state.document) };
     render();
   });
-  showIssueSheet.provide((sheetId, pick) => {
+  showIssueSheet.provide((sheetId, pick, hint) => {
     openSheet(sheetId);
     // A home run's or a closet tag's warning picks it, so its fields are in the panel (bughunt 36).
     if (pick && state.selectedSheetId === sheetId) void selectItems([pick]);
+    // A scale warning left him on the plan with no word of what to press.
+    if (hint === "scale" && state.selectedSheetId === sheetId) {
+      dropPlanPick();
+      setStatus(`The ruler beside Scale sets ${drawingNumber(sheetId)}'s Drawing Scale from two points on the plan`);
+      render();
+    }
   });
   printDraftNow.provide((sheetId) => {
     void printDraft(sheetId);
