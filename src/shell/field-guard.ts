@@ -69,15 +69,20 @@ function tipNode(): HTMLElement {
   return tip;
 }
 
+/** The showing tip outlives its field losing the keyboard (sayAtField). */
+let tipStays = false;
+
 export function hideFieldTip(): void {
   window.clearTimeout(tipTimer);
   tipTimer = undefined;
   tipFor = null;
+  tipStays = false;
   if (tip) tip.hidden = true;
 }
 
 function say(field: Field, words: string): void {
   if (!words) return;
+  tipStays = false;
   const node = tipNode();
   const anchor = field.closest<HTMLElement>(".pp-input, .p-field, .arg-pill, .cp-field, .menu-field") ?? field;
   // The same tip for the same field stays put: a held key does not make it blink.
@@ -170,6 +175,17 @@ function settle(target: EventTarget | null): void {
 }
 
 /**
+ * The tip under a field for a value its own check refused on Enter or Tab: the
+ * same chip a refused key shows, so every refusal reads alike.
+ */
+export function sayAtField(field: HTMLElement, words: string): void {
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field.isContentEditable)) return;
+  say(field as Field, words);
+  // A value refused as the field is left (Tab, a click away) is said after the leaving: the tip runs out its time.
+  tipStays = true;
+}
+
+/**
  * Text a field's own paste code is about to put in (the title block inserts
  * its paste itself, which the browser does not announce): cut down to what
  * the field's kind holds, with the tip when some of it is dropped. Null:
@@ -209,7 +225,7 @@ function onFocusIn(event: FocusEvent): void {
 }
 
 function onFocusOut(event: FocusEvent): void {
-  if (tipFor && event.target === tipFor) hideFieldTip();
+  if (tipFor && event.target === tipFor && !tipStays) hideFieldTip();
   settle(event.target);
 }
 

@@ -1,3 +1,4 @@
+import { sayAtField } from "../shell/field-guard.ts";
 import type { Point } from "../document/geom.ts";
 import {
   DEFAULT_CONDUIT_SIZE,
@@ -118,9 +119,11 @@ export function pathwayModesHtml(tool: DeskTool): string {
   return `<div class="seg" role="group" aria-label="Pathway shape">${shapes}</div><div class="seg" role="group" aria-label="Pathway kind">${items}</div>`;
 }
 
-function refuse(field: HTMLInputElement): void {
-  field.classList.add("is-refused");
+/** A refused value goes back to the old one, picked, with the reason under the pill (field rules). */
+function refuse(field: HTMLInputElement, why: string): void {
+  field.value = field.dataset.was ?? "";
   field.select();
+  sayAtField(field, why);
 }
 
 function readField(field: HTMLInputElement): void {
@@ -130,17 +133,16 @@ function readField(field: HTMLInputElement): void {
     // Blank goes back to each Device's home closet.
     pathwayDraft.closet = text;
   } else if (field.dataset.pathwaySize !== undefined) {
-    if (!text) return refuse(field);
+    if (!text) return refuse(field, "A pathway needs a size, like 3/4 in");
     if (pathwayDraft.kind === "tray") pathwayDraft.traySize = text;
     else pathwayDraft.conduitSize = text;
   } else if (field.dataset.pathwaySpacing !== undefined) {
     const feet = Number(text.replace(/\s*(ft|')\s*$/i, ""));
-    if (!Number.isFinite(feet) || feet < 1 || feet > 100) return refuse(field);
+    if (!Number.isFinite(feet) || feet < 1 || feet > 100) return refuse(field, "Type a spacing from 1 to 100 ft");
     pathwayDraft.spacingFt = feet;
   } else {
     return;
   }
-  field.classList.remove("is-refused");
   field.dataset.was = field.value;
   repaintApp.peek()?.();
 }

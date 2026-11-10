@@ -99,6 +99,7 @@ Full table, sources and the list of every field: repo `docs/ui/field-kinds.md`. 
 | Min, max, empty | Checked when you commit, with a sentence that names the range. Blank means what the placeholder says. | Excel Data Validation stops on commit |
 | Formatting | On leaving the field, never while typing. Money: `$1,234.50` at rest, bare number while edited. Dates: 01/02/26. Phones: ten bare digits become 201-555-0100, a typed style is kept. | Excel's cell format against its edit line |
 | Old odd values | Load as they are. A field holding one takes any key until the value is good again. | Plot rule |
+| A value refused on Enter or Tab | The old value comes back, picked, with the reason under the field; the next Tab moves on. Never left in the field in red. | WCAG 2.1.2 No Keyboard Trap; repo docs/ui/field-kinds.md |
 | Schedule cells | Excel's way: type anything, a bad value is refused on Enter with the reason. A column that holds only a number (Qty, Mount Height, Tap, Data rate, FPS, Motion %, Days) refuses a letter as typed, with the tip; Tap takes the letters of W, watts and V. Port and IP mix numbers and words and keep the Enter rule. | Section 3 |
 | New fields | Every `<input>` names a `data-kind`; a test fails without it. No browser number boxes. | `test/field-kinds.test.ts` |
 
