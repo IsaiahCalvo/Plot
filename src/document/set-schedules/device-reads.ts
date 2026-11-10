@@ -110,10 +110,19 @@ export function probe<Host extends object, T>(key: string, host: Host, ask: (hos
 }
 
 function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Read, unknown>>, on: () => boolean): T[] {
+  // The item read last keeps its own list at hand: a schedule reads a Device's parts in a run, and looking
+  // the list up by id on every read was a third of a Cable Schedule's time on Watchung's 537 Devices.
+  let lastItem: Item | null = null;
+  let lastMine: Map<Read, unknown> | null = null;
   const note = (item: Item, read: Read): void => {
     if (!on()) return;
-    let mine = seen.get(item.id);
-    if (!mine) seen.set(item.id, (mine = new Map()));
+    let mine = item === lastItem ? lastMine : null;
+    if (!mine) {
+      mine = seen.get(item.id) ?? null;
+      if (!mine) seen.set(item.id, (mine = new Map()));
+      lastItem = item;
+      lastMine = mine;
+    }
     if (!mine.has(read)) mine.set(read, valueOf(item, read));
   };
   const fieldProxies = new Map<object, object>();

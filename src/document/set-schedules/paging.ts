@@ -121,6 +121,18 @@ export function stationScheduleDevices(host: SetScheduleHost): Device[] {
 
 /** Each station's NQ-E7030 bridge and port: typed in its Panel field ("Bridge 2 Port 5"), else the next port in tag order. */
 export function stationPorts(host: SetScheduleHost): Map<string, { bridge: string; port: string }> {
+  // The Cable Schedule asks once or twice per Device, and each answer reads every Device: 40 ms of an
+  // edit's page settle on Watchung's 537. One answer per job, as zonesOf keeps the zones (cable.ts).
+  const hit = stationPortsCache.get(host.devices);
+  if (hit && hit.typicals === host.typicals && hit.stencil === host.stencil) return hit.ports;
+  const ports = stationPortsNow(host);
+  stationPortsCache.set(host.devices, { typicals: host.typicals, stencil: host.stencil, ports });
+  return ports;
+}
+
+const stationPortsCache = new WeakMap<readonly Device[], { typicals: unknown; stencil: unknown; ports: Map<string, { bridge: string; port: string }> }>();
+
+function stationPortsNow(host: SetScheduleHost): Map<string, { bridge: string; port: string }> {
   const next = new Map<string, number>();
   const out = new Map<string, { bridge: string; port: string }>();
   for (const d of stationScheduleDevices(host).sort(byFloorThenTag)) {
