@@ -58,9 +58,16 @@ export function existingPanelOf(job: PanelJob, doorOrDeviceId: string): Existing
   return job.existing.find((item) => item.doors.some((door) => door.id === doorOrDeviceId || door.members.some((member) => member.id === doorOrDeviceId))) ?? null;
 }
 
-/** Same family, enclosure, boards, supplies and batteries: same Panel Type. */
+/**
+ * Same family, enclosure, boards, supplies and batteries: same Panel Type. A one-door controller's page is
+ * its one door's wiring, so two of them share a Type only when their doors share a Typical: a strike door and
+ * a maglock door on two AC12s printed one "Typical for ACP-1-01, ACP-1-02" page with the strike's terminations
+ * (St Leos H01, look pass 12). A panel of several doors keeps its Type by parts, as before.
+ */
 export function partsSignature(build: PanelBuild): string {
+  const oneDoor = build.landings.length === 1 && build.boards.length <= 1 ? (build.landings[0]!.door.typical?.id ?? "") : "";
   return [
+    oneDoor,
     build.family,
     build.enclosure?.model ?? "",
     build.boards.map((b) => `${b.product.model}@${b.where}`).join(","),
