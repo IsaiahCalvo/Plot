@@ -24,6 +24,8 @@ Isaiah's comment on the big title block: "i want to be able to zoom into the tit
 - The floor is the fit: the whole title block already shows. The ceiling is the Viewport's 3.2 times, or the paper at 400% when the fit is small.
 - An edge of the card may come in from the room's edge by half the room's short side, the desk's rule for the Sheet (`overscrollMargin`), so a zoom about the pointer keeps its spot at every corner. A zoom out that ends at the fit off the middle eases back to it.
 - Tab to a field off the canvas pans it in, and typing keeps the caret in view.
+- Space held and a drag pans, as on the desk (`space-pan.ts`), when no field has the keys. In a field Space types a space.
+- Safari on a Mac sends a trackpad pinch as its own `gesturestart` / `gesturechange` / `gestureend` events, not as Ctrl + wheel. `safari-pinch.ts` turns them into the wheel pinch's steps for the big title block, the Sheet and a Viewport alike. The desk had no such handler before, so a pinch in Safari zoomed the whole page. Checked with made-up gesture events in Chromium; not yet on a real Safari.
 
 **Job number.** Decision 7 stands: it prints under the address only when the job has one. In Title block mode the number is now a field. With none, the big copy shows the line in gray, "Job Number: None. Does not print."; it takes no room. Type a number and it prints on every Sheet and the cover; clear it and the line goes. The Title block panel has the same field under the address. A number too long for its one line is refused where it is typed: the old one stays and a tip says why (`jobNumberProblem`, also checked by `plot front set`).
 

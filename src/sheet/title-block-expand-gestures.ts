@@ -1,6 +1,8 @@
 import { camera as cameraReading, type ZoomChoice } from "../shell/contracts.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { createPanGlide, createPanVelocityTracker, panEventTime } from "./pan-momentum.ts";
+import { bindSafariPinch } from "./safari-pinch.ts";
+import { registerDeskPan, type PanSession } from "./space-pan.ts";
 import { cardCamOf, hostFrame, setCardCam, type HostFrame } from "./title-block-expand-view.ts";
 import { FIT_CAM, clampCardZoom, isFitCam, panCard, revealInCard, stepCardZoom, zoomCardAbout, type CardCam } from "./title-block-expand-zoom.ts";
 import { WHEEL_SETTLE_MS, createWheelRegimeLock, wheelIntent } from "./wheel.ts";
@@ -17,8 +19,11 @@ import { ZOOM_GLIDE_MS, ZOOM_RETURN_MS, createZoomGlide, prefersReducedMotion, r
  *   the fingers, a mouse notch gliding to its rung (wheel.ts, zoom-glide.ts);
  * - Ctrl/Cmd + and - step the desk's ladder with the same glide, Ctrl/Cmd 0
  *   and 1 go back to the fit, and the zoom buttons and menu do the same;
- * - a middle-button drag pans and coasts when let go (pan-momentum.ts);
- * - two fingers on a touch screen pinch and pan.
+ * - a middle-button drag pans and coasts when let go (pan-momentum.ts), and
+ *   so does a drag with Space held while no field has the keys (space-pan.ts);
+ * - two fingers on a touch screen pinch and pan;
+ * - Safari's own trackpad pinch does what the Ctrl + wheel pinch does
+ *   (safari-pinch.ts).
  *
  * The zoom readout shows the card's zoom while it is up (100% is the fit).
  */
@@ -225,39 +230,53 @@ export function bindCardCamera(host: HTMLElement): CardCamera {
     { passive: false },
   );
 
-  // A middle-button drag pans, and coasts when let go.
-  let drag: { id: number; x0: number; y0: number; from: CardCam; velocity: ReturnType<typeof createPanVelocityTracker> } | null = null;
-  on("pointerdown", (event) => {
-    if (event.pointerType === "touch" || event.button !== 1) return;
-    event.preventDefault();
+  // One pan under the pointer, which coasts when let go: the middle button's and Space's.
+  const beginPan = (event: PointerEvent): PanSession => {
     panGlide.cancel();
     stopGlide();
     stopMove();
     const velocity = createPanVelocityTracker();
     velocity.start(event.clientX, event.clientY, panEventTime(event));
-    drag = { id: event.pointerId, x0: event.clientX, y0: event.clientY, from: cam(), velocity };
-    host.setPointerCapture?.(event.pointerId);
+    const start = { x: event.clientX, y: event.clientY, from: cam() };
     host.classList.add("is-panning");
+    return {
+      move(moved) {
+        const f = frame();
+        if (!f) return;
+        velocity.move(moved.clientX, moved.clientY, panEventTime(moved));
+        put(panCard(start.from, f, moved.clientX - start.x, moved.clientY - start.y));
+      },
+      end(released) {
+        host.classList.remove("is-panning");
+        if (!released) return;
+        const v = velocity.release(panEventTime(released));
+        panGlide.start(v.vx, v.vy);
+      },
+    };
+  };
+
+  // A middle-button drag pans.
+  let drag: { id: number; pan: PanSession } | null = null;
+  on("pointerdown", (event) => {
+    if (event.pointerType === "touch" || event.button !== 1 || drag) return;
+    event.preventDefault();
+    drag = { id: event.pointerId, pan: beginPan(event) };
+    host.setPointerCapture?.(event.pointerId);
   });
   on("pointermove", (event) => {
-    if (!drag || drag.id !== event.pointerId) return;
-    const f = frame();
-    if (!f) return;
-    drag.velocity.move(event.clientX, event.clientY, panEventTime(event));
-    put(panCard(drag.from, f, event.clientX - drag.x0, event.clientY - drag.y0));
+    if (drag && drag.id === event.pointerId) drag.pan.move(event);
   });
   const endDrag = (event: PointerEvent, released: boolean): void => {
     if (!drag || drag.id !== event.pointerId) return;
     const d = drag;
     drag = null;
-    host.classList.remove("is-panning");
     if (host.hasPointerCapture?.(event.pointerId)) host.releasePointerCapture(event.pointerId);
-    if (!released) return;
-    const v = d.velocity.release(panEventTime(event));
-    panGlide.start(v.vx, v.vy);
+    d.pan.end(released ? event : null);
   };
   on("pointerup", (event) => endDrag(event, true));
   on("pointercancel", (event) => endDrag(event, false));
+  // Space held and a drag pans too, as on the desk. Space in a field still types (space-pan.ts).
+  registerDeskPan(host, (event) => (drag ? null : beginPan(event)));
   // A middle click otherwise starts the browser's autoscroll, or pastes into the field under it.
   on("auxclick", (event) => {
     if (event.button === 1) event.preventDefault();
@@ -305,6 +324,20 @@ export function bindCardCamera(host: HTMLElement): CardCamera {
   };
   on("pointerup", endFinger);
   on("pointercancel", endFinger);
+
+  // Safari's trackpad pinch: the same 1:1 zoom about the pointer as the Ctrl + wheel pinch above.
+  off.push(
+    bindSafariPinch(host, {
+      busy: () => fingers.size > 0,
+      zoom(factor, at) {
+        panGlide.cancel();
+        stopGlide();
+        zoomAbout(cam().k * factor, atOf(at));
+        settleSoon();
+      },
+      end: settleSoon,
+    }),
+  );
 
   // Typing keeps the caret in the room, as a text box scrolls to its caret.
   on("input", () => {

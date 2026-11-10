@@ -1,4 +1,5 @@
 import type { TagDropPreview } from "./device-drag.ts";
+import { bindSafariPinch } from "./safari-pinch.ts";
 import { registerDeskPan, spacePanHeld, type PanSession } from "./space-pan.ts";
 import { createPanGlide, createPanVelocityTracker, panEventTime } from "./pan-momentum.ts";
 import { parseFloor } from "../document/floor-label.ts";
@@ -2310,6 +2311,15 @@ export function bindDesk(input: {
   };
   desk.addEventListener("wheel", onDeskWheel, { passive: false });
   deskWheel = { desk, run: onDeskWheel };
+  // Safari's trackpad pinch takes the wheel pinch's own steps (safari-pinch.ts).
+  bindSafariPinch(desk, {
+    busy: () => pinch.size > 0,
+    zoom(factor, at) {
+      stopGlide();
+      if (input.focus === "viewport") asGesture(() => zoomPlanAbout(vpCam.zoom * factor, at));
+      else asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * factor), at) : pinchSheet(factor, at)));
+    },
+  });
 
   // §7.5 — pinch zooms about the pinch center.
   const pinch = new Map<number, { x: number; y: number }>();

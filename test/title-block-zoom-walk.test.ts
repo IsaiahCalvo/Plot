@@ -286,6 +286,111 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
     await page.context().close();
   }, 120_000);
 
+  /**
+   * Safari sends a trackpad pinch as its own gesture events, not as wheel
+   * events. Chromium has no such event, so these are made up in Safari's
+   * shape: `scale` counts from 1 at the start of each pinch.
+   */
+  const gesture = (page: Page, selector: string, type: "gesturestart" | "gesturechange" | "gestureend", scale: number, at: { x: number; y: number }): Promise<boolean> =>
+    page.evaluate(
+      ({ selector, type, scale, at }) => {
+        const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { scale, clientX: at.x, clientY: at.y });
+        document.elementFromPoint(at.x, at.y)!.closest(selector)!.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { selector, type, scale, at },
+    );
+
+  it("zooms with Safari's own pinch, and pans with Space held and a drag", async () => {
+    const { page, errors } = await open();
+    const fit = await facts(page);
+    const at = { x: Math.round(spot(fit.name).x), y: Math.round(spot(fit.name).y) };
+
+    // A pinch out to 1.8 times in small steps, about the pointer.
+    expect(await gesture(page, ".tb-expand", "gesturestart", 1, at)).toBe(true);
+    for (let i = 1; i <= 16; i += 1) expect(await gesture(page, ".tb-expand", "gesturechange", 1 + i * 0.05, at)).toBe(true);
+    expect(await gesture(page, ".tb-expand", "gestureend", 1.8, at)).toBe(true);
+    const inAt = await facts(page);
+    expect(inAt.scale / fit.scale).toBeCloseTo(1.8, 6);
+    expect(drift(fit.name, inAt.name, at)).toBeLessThan(1);
+    expect(inAt.percent).toBe("180%");
+    expect(inAt.pageZoom).toBe(1);
+
+    // A second pinch starts from 1 again and builds on the first.
+    await gesture(page, ".tb-expand", "gesturestart", 1, at);
+    await gesture(page, ".tb-expand", "gesturechange", 1.25, at);
+    await gesture(page, ".tb-expand", "gestureend", 1.25, at);
+    const more = await facts(page);
+    expect(more.scale / fit.scale).toBeCloseTo(2.25, 6);
+
+    // Space in a field types a space and pans nothing.
+    expect(more.active).not.toBeNull();
+    const typedBefore = await page.evaluate(() => (document.activeElement as HTMLElement).textContent ?? "");
+    await page.keyboard.press("End");
+    await page.keyboard.down("Space");
+    expect(await page.evaluate(() => document.querySelector(".tb-expand")!.classList.contains("space-pan"))).toBe(false);
+    await page.keyboard.up("Space");
+    expect(await page.evaluate(() => ((document.activeElement as HTMLElement).textContent ?? "").replace(/\u00a0/g, " "))).toBe(`${typedBefore} `);
+    await page.keyboard.press("Backspace");
+    expect((await facts(page)).card).toEqual(more.card);
+
+    // With no field holding the keys, Space shows the open hand and a drag pans, 1:1 with the pointer.
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    const from = { x: more.room.left + more.room.width / 2, y: more.room.top + more.room.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.keyboard.down("Space");
+    const hand = (): Promise<string> => page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, from);
+    expect(await hand()).toBe("grab");
+    await page.mouse.down();
+    expect(await hand()).toBe("grabbing");
+    await page.mouse.move(from.x - 30, from.y - 10, { steps: 4 });
+    await page.mouse.move(from.x - 60, from.y - 20, { steps: 4 });
+    const mid = await facts(page);
+    expect(mid.card.left - more.card.left).toBeCloseTo(-60, 0);
+    expect(mid.card.top - more.card.top).toBeCloseTo(-20, 0);
+    expect(mid.scale).toBeCloseTo(more.scale, 9);
+    // Held still before the release, so nothing coasts.
+    await page.waitForTimeout(250);
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+    await page.waitForTimeout(120);
+    const after = await facts(page);
+    expect(after.card.left - more.card.left).toBeCloseTo(-60, 0);
+    expect(await hand()).not.toBe("grab");
+    // The drag was a pan: no field took the caret, and the title block is still up.
+    expect(after.active).toBeNull();
+    expect(await page.locator(".tb-expand").count()).toBe(1);
+
+    // A drag with no Space is a plain press: it pans nothing.
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 10, { steps: 3 });
+    const plain = await facts(page);
+    await page.mouse.up();
+    expect(plain.card.left).toBeCloseTo(after.card.left, 1);
+
+    // The Sheet under it takes Safari's pinch the same way once the title block is put away.
+    await page.keyboard.press("Escape");
+    await finishAll(page);
+    await page.keyboard.press("Escape");
+    await finishAll(page);
+    expect(await page.locator(".tb-expand").count()).toBe(0);
+    const deskZoom = (): Promise<number> => page.evaluate(() => Number(document.querySelector<HTMLElement>("[data-desk]")!.style.getPropertyValue("--desk-zoom")));
+    const deskAt = await page.evaluate(() => {
+      const r = document.querySelector(".paper")!.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    });
+    const z0 = await deskZoom();
+    await gesture(page, "[data-desk]", "gesturestart", 1, deskAt);
+    for (let i = 1; i <= 10; i += 1) expect(await gesture(page, "[data-desk]", "gesturechange", 1 + i * 0.05, deskAt)).toBe(true);
+    await gesture(page, "[data-desk]", "gestureend", 1.5, deskAt);
+    await page.waitForTimeout(400);
+    expect((await deskZoom()) / z0).toBeCloseTo(1.5, 2);
+
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 180_000);
+
   it("shows a place for the job number, prints it once typed, refuses one too long, and drops it when cleared", async () => {
     const { page, errors } = await open();
     const lines = () =>
