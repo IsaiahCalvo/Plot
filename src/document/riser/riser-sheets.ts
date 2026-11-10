@@ -10,7 +10,7 @@ import { buildRiserModel, wantsRiser, type RiserHost, type RiserModel } from "./
 import { riserPages, type RiserPage } from "./riser-pages.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
-import { riserClosetOrders, riserLabelOffsets, riserLabelWords } from "../overrides.ts";
+import { riserClosetOrders, riserClosetPlaces, riserLabelOffsets, riserLabelWords } from "../overrides.ts";
 import { sameBuilding } from "../closets.ts";
 
 /**
@@ -34,6 +34,20 @@ const VIEW = viewportBoxInches({ template: { paper: PAPER } } as Sheet);
 
 /** The riser's pages for this job. Empty when the job has one Closet or none. */
 export function riserLayout(host: RiserHost): { model: RiserModel; pages: RiserPage[] } {
+  // Where he dragged a label or a closet changes only how the pages draw, never what is on them: a drag redraws
+  // the riser every frame, and laying Kent Place out again each time took 100 to 400 ms a frame.
+  const own = host as unknown as Record<string, unknown>;
+  const parts = [own.devices, own.closets, own.closetFloorRules, own.riser, own.sections, own.cableTypes, own.typicals, own.stencil];
+  const hand = JSON.stringify(Object.entries((own.overrides ?? {}) as Record<string, { value?: unknown }>).filter(([key]) => !/^riser\/(closet\/.*\/at|group\/.*\/offset)$/.test(key)).map(([key, item]) => [key, item.value]));
+  if (laidOut && laidOut.hand === hand && laidOut.parts.every((part, index) => part === parts[index])) return laidOut.layout;
+  const layout = layRiserOut(host);
+  laidOut = { parts, hand, layout };
+  return layout;
+}
+
+let laidOut: { parts: readonly unknown[]; hand: string; layout: { model: RiserModel; pages: RiserPage[] } } | null = null;
+
+function layRiserOut(host: RiserHost): { model: RiserModel; pages: RiserPage[] } {
   const built = buildRiserModel(host);
   // Labels he retyped on the page (Visio: double-click edits a shape's text) draw his words.
   const words = riserLabelWords(host);
@@ -188,7 +202,7 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const numbers = (section?.sheets.filter(isRiserSheet) ?? []).map((one) => drawingNumber(one.id));
   const box = viewportBoxInches(sheet);
   const page = pages[pageIndex];
-  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.zoom ?? 1), offsets: riserLabelOffsets(host) };
+  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h, page?.zoom ?? 1), offsets: riserLabelOffsets(host), closetOffsets: riserClosetPlaces(host) };
   const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   cache.set(sheet, { key, items });
   return items;

@@ -111,7 +111,8 @@ describe("dragging a riser label", () => {
     expect(labelAt(act(moved, { type: "resetRiserLabels" })).x).toBeCloseTo(before.x);
   });
 
-  it("refuses a move past a foot", () => {
-    expect(() => act(doc, { type: "moveRiserLabel", key, dxIn: 40, dyIn: 0 })).toThrow("Move a riser label less than a foot");
+  it("refuses only a typed slip, far past any Sheet", () => {
+    expect(() => act(doc, { type: "moveRiserLabel", key, dxIn: 40, dyIn: 0 })).not.toThrow();
+    expect(() => act(doc, { type: "moveRiserLabel", key, dxIn: 400, dyIn: 0 })).toThrow("Move a riser label less than 100 in");
   });
 });

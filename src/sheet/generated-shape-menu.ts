@@ -1,6 +1,7 @@
 import { byActions, GearError, hideActions, offsetActions } from "../document/wall-fields/gear-actions.ts";
 import { fixedBox } from "../document/wall-fields/gear-edit.ts";
 import type { PlotAction } from "../document/model.ts";
+import { riserClosetPlaces } from "../document/overrides.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { keyText } from "../shell/keymap.ts";
 import { openClosetCard } from "./closet-card.ts";
@@ -108,7 +109,14 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
     panelAction.peek()?.({ type: "clearSelection" }, "");
     // Visio picks the shape a right-click lands on.
     setRiserShapePick({ kind: "closet", id: closet });
-    return [item("riser-closet", "Closet settings…", () => openClosetCard(closet, at))];
+    const rows: Row[] = [item("riser-closet", "Closet settings…", () => openClosetCard(closet, at))];
+    const doc = sheetHost.peek()?.document();
+    // A closet he dragged goes back where Plot draws it, as a dragged label does.
+    if (doc && closet in riserClosetPlaces(doc)) {
+      rows.push(rule);
+      rows.push(item("riser-closet-home", "Put the closet back", () => panelAction.peek()?.({ type: "placeRiserCloset", closetId: closet, dxIn: 0, dyIn: 0 }, "Moved the closet back"), { off: riserPageLocked() }));
+    }
+    return rows;
   }
   const backbone = el.closest("[data-riser-backbone]")?.getAttribute("data-riser-backbone");
   if (backbone) {

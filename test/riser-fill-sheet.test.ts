@@ -6,7 +6,7 @@ import { act, riserSheets, schoolJob, withClosets } from "./riser-helpers.ts";
 
 /**
  * Risers fill their Sheets, as every SE-011 riser Sheet does (Nov 9 look pass, gaps 7 and S2): the floors share
- * the whole height, a small riser is drawn bigger, and more closets on one floor than stand abreast go in rows.
+ * the whole height, a small riser is drawn bigger, and only more closets on one floor than fit abreast go in rows.
  */
 
 const texts = (items: readonly RiserItem[]) => items.flatMap((item) => (item.kind === "text" ? [item] : []));
@@ -120,53 +120,24 @@ describe("three closets on one floor", () => {
   doc = act(doc, { type: "addBackbone", id: "b2", fromClosetId: "idf2", toClosetId: "mdf" });
   doc = act(doc, { type: "addBackbone", id: "b3", fromClosetId: "idf3", toClosetId: "mdf" });
 
-  it("go in rows on one Sheet so the words draw bigger than Schneider's 5 pt, columns no tighter than abreast", () => {
+  it("stand side by side on one Sheet, never in rows (Isaiah, Nov 10)", () => {
     const pages = riserLayout(doc).pages;
     expect(pages.length).toBe(1);
     const page = pages[0]!;
     if (page.kind !== "building") throw new Error("no building page");
-    expect(page.zoom).toBeGreaterThan(1.2);
-    expect(page.strips!.length).toBeGreaterThan(1);
-    for (const strip of page.strips!) expect(strip.columns[0]!.f).toBeGreaterThanOrEqual(0.6);
+    expect(page.strips).toBeUndefined();
+    expect(page.zoom).toBeGreaterThanOrEqual(1);
     const sheet = riserSheets(doc)[0]!;
     const box = viewportBoxInches(sheet);
     const items = riserItemsForSheet(doc, sheet);
-    expect(items.filter((item) => item.kind === "box" && item.dash).length).toBe(3);
+    const closets = items.flatMap((item) => (item.kind === "box" && item.dash ? [item] : []));
+    expect(closets.length).toBe(3);
+    for (const item of closets) expect(item.y).toBeCloseTo(closets[0]!.y, 3);
     for (const item of items) {
       if (item.kind === "box") expect(item.y + item.h).toBeLessThan(box.h);
+      if (item.kind === "box") expect(item.x + item.w).toBeLessThan(box.w);
       if (item.kind === "text") expect(item.y).toBeLessThan(box.h);
     }
-  });
-
-  it("joins rows next to each other straight, with no loop out to a trunk", () => {
-    const items = riserItemsForSheet(doc, riserSheets(doc)[0]!);
-    const runs = items.flatMap((item) => (item.kind === "path" && item.trace?.kind === "backbone" ? [item] : []));
-    // Straight runs that lie flat: a join by the trunk has two (out and back), a straight join one at most.
-    const flat = runs.map((run) => {
-      let at = { x: run.x, y: run.y };
-      let count = 0;
-      for (const seg of run.segments) {
-        if (seg.kind !== "C" && Math.abs(seg.y - at.y) < 0.001 && Math.abs(seg.x - at.x) > 0.05) count += 1;
-        at = { x: seg.x, y: seg.y };
-      }
-      return count;
-    });
-    expect(Math.min(...flat)).toBeLessThanOrEqual(1);
-  });
-
-  it("stands the trunk between rows next to the drawing, not out at the Sheet's edge", () => {
-    const sheet = riserSheets(doc)[0]!;
-    const box = viewportBoxInches(sheet);
-    const items = riserItemsForSheet(doc, sheet);
-    const boxes = items.flatMap((item) => (item.kind === "box" ? [item.x + item.w] : []));
-    const runs = items.flatMap((item) => (item.kind === "path" && item.trace?.kind === "backbone" ? [Math.max(item.x, ...item.segments.map((seg) => seg.x))] : []));
-    expect(runs.length).toBeGreaterThan(0);
-    const trunk = Math.max(...runs);
-    // Right of every box, and no farther than a short step past the words (South Amboy C02's empty loop).
-    expect(trunk).toBeGreaterThan(Math.max(...boxes));
-    expect(trunk).toBeLessThan(box.w);
-    const words = Math.max(...texts(items).filter((item) => !item.italic).map((item) => item.x));
-    expect(trunk - Math.max(words, ...boxes)).toBeLessThan(box.w * 0.25);
   });
 });
 

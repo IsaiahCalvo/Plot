@@ -343,6 +343,17 @@
   fill-opacity: 0.35;
 }
 
+/* The inside of a Viewport is an endless canvas (Isaiah, Nov 10: "why is there an invisible border on this").
+   A page's SVG is one Viewport wide, and an SVG crops at its own box by default: a label or closet dragged past
+   that box vanished at an edge nobody could see once the Viewport was zoomed out. The Viewport's frame
+   (.viewport-hit) is the only crop, on the desk and in print. */
+.viewport-world > svg.riser-sheet,
+.viewport-world > svg.detail-sheet,
+.viewport-world > svg.front-sheet,
+.viewport-world > svg.patching-sheet-table {
+  overflow: visible;
+}
+
 /* A riser Sheet (riser-sheet-view.ts): the generated riser in paper ink.
    Lines and labels that stand for cables take the pointer: hover lights the
    whole run, a click selects its Devices. */

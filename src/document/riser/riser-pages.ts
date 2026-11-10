@@ -222,8 +222,8 @@ function wordLines(layout: BuildingLayout): number {
 
 /**
  * How a building's riser fills its Sheet: the biggest zoom at which it still prints on one Sheet, and the rows its
- * closets stand in. A single column grows until it is as wide as the Sheet. Closets abreast (Davion's three) left
- * the words at Schneider's 5 pt with half the Sheet's height spare: they go in rows too when that draws them bigger.
+ * closets stand in. A single column grows until it is as wide as the Sheet; closets abreast grow while their
+ * labels keep their lines.
  */
 function fillPlan(model: RiserModel, building: string, units: Units, plain: BuildingLayout): { zoom: number; parts: (ClosetPart | undefined)[] } {
   const W = units.w / units.k;
@@ -240,24 +240,15 @@ function fillPlan(model: RiserModel, building: string, units: Units, plain: Buil
   for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) steps.push(Math.round(zoom * 100) / 100);
   // Abreast and bigger: the columns as wide as they were, or tighter (never under half of C01's) while every
   // group's words still take the lines they took. Two closets with a few short labels grow to fill the Sheet;
-  // Davion's door labels would wrap a word a line, so its closets go in rows below.
+  // Davion's door labels would wrap a word a line, so its closets stay near C01's sizes.
   const abreast = steps.find((z) => {
     const layout = buildingLayout(model, building, W / z);
     const roomy = layout.f >= keep - 1e-6 || (layout.f >= COLUMN_F_MIN - 1e-6 && wordLines(layout) <= wordLines(plain) && layout.columns.every((col, i) => col.boxW * z >= plain.columns[i]!.boxW - 0.5) && rightRoom(layout));
     return roomy && fits(layout, z);
   }) ?? 1;
-  // Two closets abreast stay as SE-011 C01 draws its own two, unless long labels hold them near his sizes
-  // while most of the Sheet stands empty (the Sample School): then they too go one over the other.
-  const rowsFrom = plain.columns.length >= 3 ? abreast : plain.columns.length === 2 && abreast < PAIR_ABREAST_MIN ? Math.max(abreast, PAIR_ROWS_MIN - 0.01) : Infinity;
-  for (const z of steps) {
-    if (z <= rowsFrom + 1e-6) break;
-    // Rows, every one on this Sheet.
-    const rowPer = perAt(W / z - ROW_TRUNK_U, Math.max(COLUMN_F_MIN, Math.min(keep, ROW_F)));
-    if (rowPer >= plain.columns.length) continue;
-    const parts = closetParts(plain, rowPer);
-    const rows = stripPages(parts.map((part) => buildingLayout(model, building, W / z - ROW_TRUNK_U, part)), H / z);
-    if (rows?.length === 1) return { zoom: z, parts };
-  }
+  // Closets on one floor stay side by side, however much of the Sheet that leaves bare (Isaiah, Nov 10: "IDF/MDF
+  // closets that were on the same floor should be side by side not stacked"; SE-011 and the Galaxy fit-out
+  // risers draw them so). Rows are only for a floor with more closets than fit abreast (the cut above).
   return { zoom: abreast, parts: [undefined] };
 }
 
@@ -265,13 +256,6 @@ function fillPlan(model: RiserModel, building: string, units: Units, plain: Buil
 export const ROW_LANE_U = 14;
 /** Room at the Sheet's right edge for the trunk that ties the rows' backbones (u). */
 export const ROW_TRUNK_U = 26;
-
-/** Two closets abreast that cannot grow this much go in rows, when rows draw them at PAIR_ROWS_MIN or more. */
-const PAIR_ABREAST_MIN = 1.3;
-const PAIR_ROWS_MIN = 1.6;
-
-/** Closets put in rows to draw them bigger keep columns at least this wide (of C01's). */
-const ROW_F = 0.6;
 
 /** The biggest zoom at which one Sheet's floors still fit it with their columns as wide as at zoom 1; null when none over 1 does. */
 function pageZoom(model: RiserModel, building: string, units: Units, plain: BuildingLayout, bands: readonly Band[]): { zoom: number; layout: BuildingLayout; bands: Band[] } | null {

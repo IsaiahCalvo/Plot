@@ -58,6 +58,8 @@ function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly top?: number; rea
   const floorWords = band.bottom - U.floorText - 5;
   // Halfway down the room that is left, but never far under the words: on a floor that fills a Sheet the run
   // dropped a quarter of the Sheet below its closets.
+  // A closet he dragged may stand anywhere, under its floor line too: its run still crosses just under its words.
+  if (pa.moved || pb.moved) return floorWords - words >= 3 ? Math.min((words + floorWords) / 2, words + FOOT_DROP_MAX) : words + 3;
   return floorWords - words >= 3 ? Math.min((words + floorWords) / 2, words + FOOT_DROP_MAX) : null;
 }
 
@@ -117,7 +119,10 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
   const laneOf = (col: number, twin = 0): Lane => {
     const geom = page.columns[col]!;
     const key = col + twin * 1000;
-    const lane = lanes.get(key) ?? { x: geom.boxX + geom.boxW + LANE_GAP + twin * TWIN_LANE, ys: [], top: [], bottom: [], ids: new Set() };
+    // A column's lane goes with its dragged closet; with closets on other floors too, it clears the one farthest right.
+    const moved = [...placed.boxes.values()].filter((box) => box.col === col).map((box) => box.dx ?? 0);
+    const over = moved.length === 0 ? 0 : moved.every((dx) => dx === moved[0]) ? moved[0]! : Math.max(0, ...moved);
+    const lane = lanes.get(key) ?? { x: geom.boxX + over + geom.boxW + LANE_GAP + twin * TWIN_LANE, ys: [], top: [], bottom: [], ids: new Set() };
     lanes.set(key, lane);
     return lane;
   };
@@ -268,10 +273,22 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
   }
   for (const [pa, pb, backbone, first, band, ends, twin] of joined) {
     const extra = Math.max(...ends.map((id) => extraLines.get(id) ?? 0));
-    const lowest = band ? band.bottom - U.floorText - 5 : Infinity;
+    const lowest = band && !pa.moved && !pb.moved ? band.bottom - U.floorText - 5 : Infinity;
     // A twin's run crosses a little lower than the first's, never into the floor's name.
     const foot = Math.min(((extra > 0 ? footed(pa, pb, band, extra, placed.rows) : null) ?? first) + twin * 2.5, lowest);
     const trace: RiserTrace = { kind: "backbone", id: backbone.id };
+    // He dragged one closet clear over the other: the run crosses between them, not down through the lower
+    // box to a foot under both.
+    const [up, down] = pa.y <= pb.y ? [pa, pb] : [pb, pa];
+    const under = up.y + up.h + U.closetLabel + U.linePitch * (1 + extra) + 2;
+    if ((pa.moved || pb.moved) && down.y - under >= 6) {
+      const mid = (under + down.y) / 2;
+      const [ux, dx] = [laneOf(up.col, twin).x, laneOf(down.col, twin).x];
+      out.push(line(u.x(ux), u.x(up.y + up.h - 8 - twin * TWIN_STEP), u.x(ux), u.x(mid), u.pt(U.lineW), trace));
+      if (Math.abs(ux - dx) > 0.01) out.push(line(u.x(Math.min(ux, dx)), u.x(mid), u.x(Math.max(ux, dx)), u.x(mid), u.pt(U.lineW), trace));
+      out.push(line(u.x(dx), u.x(mid), u.x(dx), u.x(down.y + down.h - 8 - twin * TWIN_STEP), u.pt(U.lineW), trace));
+      continue;
+    }
     const xs = [pa, pb].map((box) => {
       const x = laneOf(box.col, twin).x;
       out.push(line(u.x(x), u.x(box.y + box.h - 8 - twin * TWIN_STEP), u.x(x), u.x(foot), u.pt(U.lineW), trace));
