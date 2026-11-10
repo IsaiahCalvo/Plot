@@ -102,6 +102,14 @@ describe("bughunt 6: the parts list and the Land all button", () => {
     expect(bomText(doc)).not.toContain("Switches, no Typical yet");
   });
 
+  it("names a LENS cabinet with no Typical by what it is (look pass 9: CPC and Calvary read 'LENS, no Typical yet')", () => {
+    const doc = act(newProjectDocument({ name: "Lens" }), drop("block-exp", 3), drop("block-exp", 5), drop("block-lens-2", 7));
+    const text = bomText(doc);
+    expect(text).toContain("EXP|LENS|LENS Expansion: Altronix AL1012ULXB and ACM8 in a BC400 Box|Eastern DataComm|LENSEXP-2|2|");
+    expect(text).toContain("LENS-2 Controller Cabinet");
+    expect(text).not.toContain("LENS, no Typical yet");
+  });
+
   it("says Land 1 cable, never Land all 1 cable", () => {
     const doc = act(newProjectDocument({ name: "One" }), drop("block-vk-cd43", 3), drop("block-vk-cd43", 4), { type: "addCloset", closet: { buildingFloor: 1, name: "MDF", room: "120" } } as PlotAction);
     const plan = landAllPlans(doc)[0]!;
