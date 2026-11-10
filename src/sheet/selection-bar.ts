@@ -174,7 +174,7 @@ function whereOf(want: Want): Where | null {
   if (!host) return null;
   const view = boxOf(want.d.desk);
   const marks = want.mode === "plan"
-    ? [...want.d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-layer] > .handle-layer, [data-resize-layer] .kit-rotate")]
+    ? [...want.d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-handles] > .handle-layer, [data-resize-layer] .kit-rotate")]
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
   const words = want.mode === "page" ? () => pageWords(want.d.desk, marks, view) : undefined;
   return { host, floating: false, view, box: anchorBox(marks, view), ...(words ? { words } : {}) };

@@ -1012,15 +1012,25 @@ export function renderShapeLayerHtml(input: {
       ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
       : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false);
   const marks = shown.map(markOf).join("");
-  // Each handle layer also carries its Shape's id (`data-shape-id`), so every
-  // "did the press land on a Shape" test still says yes for a handle.
-  const handles = single
-    ? shown
-        .filter((shape) => selected.has(shape.id))
-        .map((shape) => svgForHandles(shape, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(shape.id)}"`))
-        .join("")
-    : "";
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}${handles}</svg>`;
+  // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+}
+
+/**
+ * The picked Shape's handles, in a layer of their own above every Shape, Device and tag. Inside
+ * the Shape layer they sat under the Device layer: a tag bubble over a side handle took the press
+ * and the tag moved, not the handle (2026-11-10). In Visio and AutoCAD the grips of the pick are
+ * drawn last and always take the press; Survey draws them in one overlay above all marks.
+ * Each handle layer carries its Shape's id (`data-shape-id`), so every "did the press land on a
+ * Shape" test still says yes for a handle.
+ */
+export function renderShapeHandlesHtml(input: { sheet: Sheet; selection: PlotSelection; pxPerIn: number; zoom?: number }): string {
+  const items = selectionItems(input.selection);
+  const view = viewportBoxInches(input.sheet);
+  const zoom = input.zoom ?? 1;
+  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId)) : undefined;
+  const handles = picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
+  return `<svg class="shape-layer shape-handles" data-shape-handles viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${handles}</svg>`;
 }
 
 /**
