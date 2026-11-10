@@ -15,6 +15,9 @@ import { drawingNumber, setSheets, type PlotLike } from "./sheet.ts";
 
 /** Height of the triangle on paper: about Schneider's on a 30 x 42 plan. */
 export const CLOUD_DELTA_IN = 0.3;
+/** For a revision of three or four characters, so the number keeps its height. */
+export const CLOUD_DELTA_LONG_IN = 0.44;
+export const CLOUD_DELTA_TEXT_PT = 10;
 export const CLOUD_DELTA_STROKE_IN = 0.012;
 export const CLOUD_DELTA_FILL = "#ffffff";
 
@@ -39,7 +42,9 @@ export function cloudDelta(shape: Shape): CloudDelta | null {
   if (!frame || frame.points.length === 0) return null;
   // The corner farthest down and right; a turned or reshaped cloud still has one.
   const corner = frame.points.reduce((best, p) => (p.xIn + p.yIn > best.xIn + best.yIn ? p : best));
-  const size = CLOUD_DELTA_IN;
+  // The number prints at 10 pt, 4.6 pt on 11x17: it was 9 and 7, under the 4.5 pt floor for
+  // the drawing field (LANL CSM200 212.1D; set check, 2026-11-10). A long one ("12A") takes a larger triangle.
+  const size = label.length > 2 ? CLOUD_DELTA_LONG_IN : CLOUD_DELTA_IN;
   const half = size / Math.sqrt(3);
   // The triangle's middle sits just past the corner, so it reads as tagging the cloud.
   const cx = corner.xIn + size * 0.2;
@@ -49,8 +54,7 @@ export function cloudDelta(shape: Shape): CloudDelta | null {
     { xIn: cx + half, yIn: bottom },
     { xIn: cx - half, yIn: bottom },
   ];
-  const sizePt = label.length > 2 ? 7 : 9;
-  return { points, label, textAt: { xIn: cx, yIn: bottom - size * 0.16 }, sizePt };
+  return { points, label, textAt: { xIn: cx, yIn: bottom - size * 0.16 }, sizePt: CLOUD_DELTA_TEXT_PT };
 }
 
 /**
