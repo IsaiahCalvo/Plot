@@ -8073,6 +8073,9 @@ function provideSlots(): void {
         state.selectedSheetId = neighborSheet(before, state.document, state.selectedSheetId);
         syncSelectedSheet();
       }
+      // A panel step can move the pick (a closet tag set down comes picked): the Device picked before it
+      // stayed drawn as picked beside the tag, though no key reached it.
+      syncSelectedDevice();
       void persistOpen(done);
       // A moved closet tag says which Devices it took: they run to the nearest closet.
       const rehomed = action.type === "placeClosetSpot" ? rehomedWords(before, state.document) : "";
