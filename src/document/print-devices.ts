@@ -611,6 +611,16 @@ const CROWDED_SHARE = 0.15;
 /** Fewer led bubbles than this never make a plan crowded: three tags round one door are not a crowd. */
 const CROWDED_LEAST = 4;
 const crowdCache = new Map<string, { key: string; crowded: boolean }>();
+/**
+ * The ring size held through a frame of a drag or a nudge, as it stood at the press. Counting the
+ * crowd lays every bubble out a second time (4 ms of each frame with 79 Devices on a plan), and a
+ * ring that changed size under the hand would jump every tag on the Sheet. The paint at the
+ * release or the rest counts again.
+ */
+let heldFit: TagFit | null = null;
+export function holdTagFit(fit: TagFit | null): void {
+  heldFit = fit;
+}
 const fitCache = new WeakMap<readonly Device[], { key: unknown[]; fit: TagFit }>();
 
 /**
@@ -627,6 +637,7 @@ const fitCache = new WeakMap<readonly Device[], { key: unknown[]; fit: TagFit }>
 export function tagFitOf(document: TagDocument): TagFit {
   if (document.tagFit && document.tagFit !== "auto") return document.tagFit;
   if (!document.sections || !bubblesOn(document)) return "regular";
+  if (heldFit) return heldFit;
   const key = [document.sections, document.tagSizePt, document.tagStyle, document.typicals, document.cableTypes, document.stencil];
   const cached = fitCache.get(document.devices);
   if (cached && cached.key.every((item, index) => item === key[index])) return cached.fit;
@@ -666,11 +677,22 @@ function planLegendBox(document: TagDocument, sheet: Sheet): PlanTextBox[] {
 }
 
 /**
+ * One Sheet's tag layout held through the frames of a nudge. A tag's spot is kept from its symbol,
+ * so a held layout rides with the Devices as the marks of a drag do; laying every bubble out again
+ * was 5 ms of each press with 79 Devices on a plan. The paint at the rest lays them out afresh.
+ */
+let heldTags: { sheetId: string; tags: ReadonlyMap<string, PaperTag> } | null = null;
+export function holdPaperTags(held: { sheetId: string; tags: ReadonlyMap<string, PaperTag> } | null): void {
+  heldTags = held;
+}
+
+/**
  * The desk's tag layout: the same paper-inch answer the PDF prints, keyed by
  * Device id. Worked out once per change to the Sheet or the Devices, never per
  * zoom or selection, so a tag never jumps sides while he works.
  */
 export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: readonly PlanTextBox[]): ReadonlyMap<string, PaperTag> {
+  if (heldTags && heldTags.sheetId === sheet.id) return heldTags.tags;
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
   // The plan's words land a moment after the Sheet opens; then the tags lay out again.

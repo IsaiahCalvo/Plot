@@ -124,8 +124,9 @@ import {
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
-import { installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
-import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
+import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
+import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
+import { setOutlinePagesShown } from "./shell/show-on.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
@@ -147,7 +148,7 @@ import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
 import { liveExtraViewport } from "./sheet/live-viewport.ts";
-import { paperTagsFor, tagDropFor, tagSpotsToKeep } from "./document/print-devices.ts";
+import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
@@ -433,6 +434,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   }
   dxIn = hold.dxIn;
   dyIn = hold.dyIn;
+  const before = state.document;
   try {
     // Picked routes ride the last write, so the Devices they serve do not bend them a second time.
     const routes = pathwayIds.length ? { pathwayIds } : {};
@@ -454,9 +456,39 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
       render();
     }
   }, 600);
-  render();
+  // A nudge paints as a frame of a drag does: the plan's own layers in place, and the rest (the
+  // card's X and Y, the bars) once the key rests. A full paint was 39 ms of script a press on a
+  // job of 143 Devices, so a held arrow ran at under 30 steps a second (paint audit, 2026-11-10).
+  if (!hold.held && state.document !== before && state.statusKind !== "error" && nudgeFrame(before, sheet)) {
+    nudgePaintOwed = true;
+    window.clearTimeout(nudgePaintTimer);
+    nudgePaintTimer = window.setTimeout(() => {
+      if (nudgePaintOwed) render();
+    }, NUDGE_REST_MS);
+  } else {
+    render();
+  }
   saveSoon("Saved");
 }
+
+/** A nudge's paint in place, the tags riding with their Devices as they stood (print-devices.ts `holdPaperTags`). */
+function nudgeFrame(before: PlotDocument, was: NonNullable<ReturnType<typeof selectedSheet>>): boolean {
+  // Read once, at the first press of a run: the frames after it hold what that press saw.
+  if (nudgeRun?.sheetId !== was.id) nudgeRun = { sheetId: was.id, fit: tagFitOf(before), tags: paperTagsFor(before, was, planTextNow(was)) };
+  holdPaperTags(nudgeRun);
+  try {
+    return paintTransformFrame(before, was.id, nudgeRun.fit);
+  } finally {
+    holdPaperTags(null);
+  }
+}
+/** The ring size and tag layout a run of nudges holds; the next whole paint drops it. */
+let nudgeRun: { sheetId: string; fit: ReturnType<typeof tagFitOf>; tags: ReturnType<typeof paperTagsFor> } | null = null;
+
+/** How long after the last nudge the whole app paints: past a key's repeat (33 ms), short of a second look. */
+const NUDGE_REST_MS = 100;
+let nudgePaintOwed = false;
+let nudgePaintTimer = 0;
 
 /**
  * A frame of the pick box's scale or turn, painted in place: the plan's own layers and the pick's
@@ -464,7 +496,16 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
  * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
  * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
  */
-function paintTransformFrame(base: PlotDocument, sheetId: string): boolean {
+function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base)): boolean {
+  holdTagFit(fit);
+  try {
+    return paintFrameInPlace(base, sheetId);
+  } finally {
+    holdTagFit(null);
+  }
+}
+
+function paintFrameInPlace(base: PlotDocument, sheetId: string): boolean {
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
@@ -706,7 +747,7 @@ let pagesOwed = false;
 let pagesLate = false;
 
 /** Device edits on a plan Sheet that paint first and lay the schedules out a moment later. */
-const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "setDeviceRotation", "setDeviceTag", "editVerb"]);
+const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb"]);
 
 /** The jobs a quick edit left with pages unworked: an undo step that holds one lays it out before it shows. */
 const lateDocs = new WeakMap<PlotDocument, PlotDocument>();
@@ -821,7 +862,10 @@ function applyTracked(input: {
     pagesLate = true;
     pagesOwed = false;
   }
-  const next = frame || quick ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
+  // A pick made while pages are owed holds them too: the step it rides in would lay the Board
+  // Schedule's ride out again from the moved Devices, 100 ms of a drag's release on a job of 143.
+  const held = frame || quick || (passive && pagesLate && input.document === state.document);
+  const next = held ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
   if (quick || (passive && pagesLate)) lateDocs.set(next, lateFrom ?? from);
   if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
   const plain = input.label ?? historyLabel(input.action);
@@ -1371,6 +1415,8 @@ function render(): void {
   syncSplitView();
   // So does the whole set view's board (whole-set.ts).
   syncWholeSet();
+  nudgePaintOwed = false;
+  nudgeRun = null;
   // Off the plan, or with the Issue box up, the pages a quick edit owes are read: lay them out first.
   if (pagesLate && (state.printPrompt || selectedSheet()?.kind !== "plan")) settleLatePages();
   // A dropped riser closet's move is written before anything paints the job without it.
@@ -7065,6 +7111,8 @@ function provideSlots(): void {
     showDevice: (deviceId) => showDevice(deviceId),
     armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
   });
+  // The pick's outline is worn by risers, detail pages and schedules: on a lone plan it can wait (show-on.ts).
+  setOutlinePagesShown(() => selectedSheet()?.kind !== "plan" || currentLayout().mode !== "single" || wholeSetShown());
   installSplitView({
     document: () => state.document,
     jobPath: () => state.openPath,

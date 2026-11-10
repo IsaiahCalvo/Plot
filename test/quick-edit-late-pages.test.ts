@@ -24,6 +24,8 @@ const edits: [string, PlotAction, PlotDocument][] = [
   ["a drop", { type: "dropDevice", sheetId, blockId: device.blockId, xIn: 9, yIn: 9 }, school],
   ["a Location edit", { type: "setDevicesField", deviceIds: [device.id], field: "location", value: "Room 999" } as PlotAction, school],
   ["a delete", { type: "deleteSelection" }, picked],
+  ["the card's Location", { type: "editScheduleField", deviceId: device.id, field: "location", value: "Room 999" }, school],
+  ["the card's Model", { type: "editScheduleField", deviceId: device.id, field: "model", value: "CD63" }, school],
 ];
 
 describe("a quick edit on the plan, settled a moment later", () => {
@@ -52,6 +54,17 @@ describe("a quick edit on the plan, settled a moment later", () => {
     expect(late.issues).toEqual(full.issues);
     expect(plain(late)).toBe(plain(full));
   }, 60000);
+
+  it("a pick made while the pages are owed holds them too, and the settle is still the full job", () => {
+    // A drag's release is a move and then a pick (main.ts moveDevices). The pick worked in full
+    // laid the Board Schedule's ride out from the moved Devices: 100 ms of the release on Hillsdale.
+    const move: PlotAction = { type: "moveDevices", sheetId, deviceIds: [device.id], dxIn: 6, dyIn: 3 };
+    const pick: PlotAction = { type: "selectItems", sheetId, items: [{ kind: "device", id: device.id }] };
+    const full = applyAction({ document: applyAction({ document: school, action: move, now }), action: pick, now });
+    const held = applyActionHoldingPages({ document: applyActionHoldingPages({ document: school, action: move, now }), action: pick, now });
+    expect(allSheets(held).map((sheet) => sheet.id)).toEqual(allSheets(school).map((sheet) => sheet.id));
+    expect(plain(settleDragPages(held, school))).toBe(plain(full));
+  });
 
   it("a settled job settles to itself", () => {
     const late = settleDragPages(applyActionHoldingPages({ document: school, action: edits[2]![1], now }));

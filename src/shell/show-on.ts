@@ -167,7 +167,33 @@ function pickedRowsCss(deviceIds: readonly string[]): string {
   ].join("\n");
 }
 
+/** Whether a page that wears the outline (a riser, a detail page, a schedule) is on screen. True until main says. */
+let pagesShown: () => boolean = () => true;
+export function setOutlinePagesShown(shown: () => boolean): void {
+  pagesShown = shown;
+}
+let lateOutline = 0;
+
 function writeOutline(document: PlotDocument | null, current: PlotSelection | null): void {
+  const ids = pickedDeviceIds(current);
+  if (typeof window !== "undefined") {
+    window.clearTimeout(lateOutline);
+    lateOutline = 0;
+    // On a plan nothing on screen wears the outline, and working it out builds the riser model:
+    // 6 ms of every nudge and pick on a job of 143 Devices (paint audit, 2026-11-10). It waits
+    // for the hand to rest; a page that wears it asks again as it opens, and gets it at once.
+    if (document && ids.length > 0 && !pagesShown()) {
+      lateOutline = window.setTimeout(() => {
+        lateOutline = 0;
+        writeOutlineNow(document, current);
+      }, 200);
+      return;
+    }
+  }
+  writeOutlineNow(document, current);
+}
+
+function writeOutlineNow(document: PlotDocument | null, current: PlotSelection | null): void {
   const ids = pickedDeviceIds(current);
   const css = document ? [showOnCss(document, ids), pickedRowsCss(ids)].filter(Boolean).join("\n") : "";
   if (css === lastCss) return;
