@@ -171,6 +171,7 @@ import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, s
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
+import { installChoiceKeys } from "./shell/choice-keys.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
@@ -6503,6 +6504,7 @@ function bindNotesList(): void {
 }
 
 function bindGlobalKeys(): void {
+  installChoiceKeys();
   bindNotesList();
   // Leaving a title block field ends its one undo step.
   document.addEventListener("focusout", (event) => {

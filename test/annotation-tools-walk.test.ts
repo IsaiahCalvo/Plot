@@ -166,6 +166,40 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
+  // A double-click on a Dimension puts focus on its Text size list. A list
+  // holds no text, so Delete and Undo there still act on the paper.
+  it("Delete and Undo work with focus on a list in the panel", async () => {
+    const page = await open();
+    // Into the Viewport first, where a double-click on a thing is that thing's.
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await drawDimension(page);
+    const mark = (await page.locator(".dimension-mark").boundingBox())!;
+    // On the dimension line: the mark's top edge is the text, so aim at its hit path.
+    const on = await page.evaluate((r) => {
+      for (let y = r.y; y < r.y + r.height; y += 2) {
+        const x = Math.round(r.x + r.width / 2);
+        if (document.elementFromPoint(x, y)?.closest(".dimension-mark")) return { x, y: y + 2 };
+      }
+      return null;
+    }, mark);
+    await page.mouse.dblclick(on!.x, on!.y);
+    await page.waitForFunction(() => document.activeElement instanceof HTMLSelectElement);
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => document.querySelectorAll(".dimension-mark").length === 0);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelectorAll(".dimension-mark").length === 1);
+
+    // Past the double-click window, or these two presses would count as the third and fourth.
+    await page.waitForTimeout(700);
+    await page.mouse.dblclick(on!.x, on!.y);
+    await page.waitForFunction(() => document.activeElement instanceof HTMLSelectElement);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelectorAll(".dimension-mark").length === 0);
+    await page.context().close();
+  }, 90_000);
+
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();
     await page.click("[data-desk-tool=measure]");
