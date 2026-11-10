@@ -10,7 +10,7 @@ import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators, screened } from "./print-figures.ts";
 import { isFuture } from "./device-status.ts";
-import { drawMovedFrom, drawStatusMark, lookOf } from "./print-device-status.ts";
+import { drawMovedFrom, drawSpotLeader, drawStatusMark, lookOf } from "./print-device-status.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { pageScaleOf, printedScaleOn, scaleOfLabel } from "./scale.ts";
 import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
@@ -730,6 +730,8 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   // A relocated Device's old spot, under everything (print-device-status.ts).
   // Every mark a Device makes prints on its own Layer's PDF layer (pdf-layers.ts).
   for (const device of devices) if (device.movedFrom) page.inLayer(device.layerId, () => drawMovedFrom(page, device, view, drawnSymbol(document, device), !!document.blackSymbols));
+  // A symbol moved off its real spot: the dot on the spot and its leader (`Device.spotAt`).
+  for (const device of devices) if (device.spotAt) page.inLayer(device.layerId, () => drawSpotLeader(page, device, view));
   for (const device of devices) {
     const drawn = drawnSymbol(document, device);
     const p = device.placement;

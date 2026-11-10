@@ -5,7 +5,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
+import { spotPlacement, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -332,8 +332,8 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   }
   const location = deviceField(head, "location").trim();
   const closet = location ? `${head.name}, ${location}` : head.name;
-  const a = device.placement;
-  const b = head.placement;
+  const a = spotPlacement(device);
+  const b = spotPlacement(head);
   const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
@@ -375,8 +375,9 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const location = deviceField(panel, "location").trim();
   const closet = location ? `${panel.name}, ${location}` : panel.name;
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
-  const a = device.placement;
-  const b = panel.placement;
+  const a = spotPlacement(device);
+  const b = spotPlacement(panel);
+  if (a.kind !== "placed" || b.kind !== "placed") return null;
   const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }

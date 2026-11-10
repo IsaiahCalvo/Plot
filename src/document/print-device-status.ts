@@ -57,6 +57,30 @@ export function drawMovedFrom(page: PdfPageBuilder, device: Placed, view: { x: n
   ], "f");
 }
 
+/** The real spot's dot, on paper. */
+export const SPOT_DOT_IN = 0.035;
+
+/**
+ * A symbol moved off its Device's real spot (`Device.spotAt`): a dot on the spot and a thin leader from it to
+ * the symbol, as a tag's leader runs to its Device. Drawn under the Devices.
+ */
+export function drawSpotLeader(page: PdfPageBuilder, device: Placed, view: { x: number; y: number }): void {
+  const at = device.spotAt;
+  if (!at) return;
+  const p = device.placement;
+  const cx = view.x + p.xIn;
+  const cy = view.y + p.yIn;
+  const sx = cx + at.dxIn;
+  const sy = cy + at.dyIn;
+  const length = Math.hypot(at.dxIn, at.dyIn);
+  const reach = Math.max(p.widthIn, p.heightIn) * 0.5;
+  page.fillRgb(MARK_INK).circleIn(sx, sy, SPOT_DOT_IN / 2, "f");
+  if (length <= reach) return;
+  const ux = -at.dxIn / length;
+  const uy = -at.dyIn / length;
+  page.strokeRgb(MARK_INK).lineWidthIn(LINE_IN).dashIn([]).lineIn(sx, sy, sx + ux * (length - reach), sy + uy * (length - reach));
+}
+
 /** The status mark at the symbol's top right, and a demolition X through the symbol: drawn over the Devices. */
 export function drawStatusMark(page: PdfPageBuilder, device: Placed, view: { x: number; y: number }): void {
   const status = statusOf(device);

@@ -269,6 +269,7 @@ const LABELS: Record<string, string | null> = {
   setSheetBuildingFloor: "Change building floor",
   setSheetOwnSite: "Change site and address",
   setSheetNotToScale: "Mark plan not to scale",
+  offsetDeviceSymbol: "Move symbol off its spot",
   setSheetInSet: "Put Sheet in or out of the set",
   setNorthArrow: "Turn north arrow",
   placeClosetSpot: "Show closet on plan",
