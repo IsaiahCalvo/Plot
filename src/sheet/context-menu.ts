@@ -126,7 +126,8 @@ function vertexRows(vertex: VertexAt): Row[] {
   const rows: Row[] = [];
   if (vertex.kind === "point") {
     const few = spec.points.length <= spec.min;
-    rows.push(item("delete-point", "Delete point", edit({ op: "remove", index: vertex.index }, "Point deleted"), { key: keyText("delete"), off: locked || few }));
+    // A Line, Arrow, Match line or Divider is its two ends: the row could never be on, so it is left out.
+    if (!(few && spec.points.length <= 2)) rows.push(item("delete-point", "Delete point", edit({ op: "remove", index: vertex.index }, "Point deleted"), { key: keyText("delete"), off: locked || few }));
   } else if (spec.canInsert) {
     rows.push(item("add-point", "Add point", edit({ op: "insert", after: vertex.after, point: vertex.point }, "Point added"), { off: locked }));
   }
