@@ -639,11 +639,32 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
 /** One write a moment after the last small edit, so a burst of edits is one save. */
 function saveSoon(okPrefix: string): void {
   if (saveState.get() === "saved") saveState.set("unsaved");
-  window.clearTimeout(fieldSaveTimer);
-  fieldSaveTimer = window.setTimeout(() => {
-    fieldSaveTimer = undefined;
-    void persistOpen(okPrefix);
-  }, 280);
+  const asked = performance.now();
+  const arm = (afterMs: number): void => {
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      // Pages a quick edit owes are laid out with this write, one task of 100 to 170 ms on a job of
+      // 143 Devices. A hand still moving is about to press: the write waits for it to rest, a
+      // second at most, so that task does not land under the next press (2026-11-10).
+      if (pagesLate && performance.now() - handAt < HAND_REST_MS && performance.now() - asked < SAVE_WAIT_MAX_MS) {
+        arm(HAND_REST_MS);
+        return;
+      }
+      fieldSaveTimer = undefined;
+      void persistOpen(okPrefix);
+    }, afterMs);
+  };
+  arm(280);
+}
+/** When the pointer last moved or a key or button last went down. */
+let handAt = 0;
+const HAND_REST_MS = 150;
+const SAVE_WAIT_MAX_MS = 1200;
+if (typeof window !== "undefined") {
+  const seen = (): void => {
+    handAt = performance.now();
+  };
+  for (const kind of ["pointermove", "pointerdown", "keydown", "wheel"] as const) window.addEventListener(kind, seen, { capture: true, passive: true });
 }
 
 // Critique 6, finding 5: a reload inside those 280 ms asked "Leave site?" and,
