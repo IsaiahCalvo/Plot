@@ -2,7 +2,7 @@ import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { ScheduleItem } from "../document/set-schedules/layout.ts";
 import { setScheduleKindOfSheet, setScheduleSheetItems } from "../document/set-schedules/sheets.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
-import { scheduleRowHits } from "../document/page-sources.ts";
+import { scheduleRowHits, scheduleTableHits } from "../document/page-sources.ts";
 import { showsAttr } from "./detail-sheet-view.ts";
 import { roundingOf } from "../document/pathways.ts";
 
@@ -65,7 +65,11 @@ export function itemsSvg(items: readonly ScheduleItem[]): string {
 
 /** A hit per printed row: a double-click opens the table with that row picked (desk.ts). */
 export function scheduleRowHitsSvg(document: PlotDocument, sheet: Sheet): string {
-  return scheduleRowHits(document, sheet)
+  // The whole table first, so a row's own hit lies over it.
+  const tables = scheduleTableHits(document, sheet)
+    .map((hit) => `<rect class="ds-hit" stroke-width="0" data-open-row="#table" data-row-schedule="${hit.kind}" x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open the table`)}</title></rect>`)
+    .join("");
+  return tables + scheduleRowHits(document, sheet)
     .map((hit) => `<rect class="ds-hit" stroke-width="0" data-open-row="${esc(hit.deviceId)}" data-row-schedule="${hit.kind}" data-row-n="${hit.row}"${showsAttr(hit.deviceIds)} x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`)
     .join("");
 }
