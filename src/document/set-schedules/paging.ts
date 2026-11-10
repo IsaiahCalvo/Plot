@@ -3,7 +3,7 @@ import { deviceField, type Device } from "../device.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
-import { byFloorThenTag, locationOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The paging schedules (docs/reference/paging-design.md 5b to 5d): one row
@@ -105,6 +105,8 @@ function ampPowerText(host: SetScheduleHost, amp: Device): string {
 const STATION_COLUMNS: readonly SetColumn[] = [
   col("bridge", "Bridge", 0.5), col("port", "Port", 0.5), { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
   { key: "room", header: "Room", weight: 1.3, edit: { kind: "field", field: "location" } }, col("tap", "Tap (25 V)", 0.7), col("call", "Call Switch", 0.8), col("watts", "W", 0.4), col("cable", "Cable", 0.5),
+  // Each row names its detail and its plan Sheet (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
+  { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" }, col("sheet", "Sheet", 0.5),
 ];
 
 export function stationScheduleDevices(host: SetScheduleHost): Device[] {
@@ -131,7 +133,7 @@ export function stationSchedule(host: SetScheduleHost): SetTable {
   const rows = list.map((d) => {
     const { bridge, port } = ports.get(d.id)!;
     const tap = speakerTap(host, d);
-    return { deviceIds: [d.id], cells: [bridge, port, d.name, locationOf(d, host), `${fmt(tap.watts, 2)} W`, "Analog (CA15C)", fmt(tap.watts, 2), "U5"] };
+    return { deviceIds: [d.id], cells: [bridge, port, d.name, locationOf(d, host), `${fmt(tap.watts, 2)} W`, "Analog (CA15C)", fmt(tap.watts, 2), "U5", typicalText(host, d), sheetOf(d)] };
   });
   return { title: "Station Schedule", columns: STATION_COLUMNS, groups: [{ heading: "", rows }] };
 }

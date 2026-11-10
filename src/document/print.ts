@@ -33,7 +33,7 @@ import {
   linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
-import { patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
+import { PATCHING_FILL_IN_PT, patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
@@ -369,7 +369,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   // What the blank columns are for, at the table's right edge on the title's line (patching-print.ts).
   const fillIn = patchingFillInNote(lines.flatMap((line) => (line.kind === "row" ? [line.row] : [])), printed, document);
   if (fillIn) {
-    const sizePt = Math.min(layout.typePt, 10);
+    const sizePt = PATCHING_FILL_IN_PT;
     page.textIn({ xIn: x + width - regularWidthIn(fillIn, sizePt) * 0.82, yIn: box.y + pad + 0.3, text: fillIn, sizePt, font: "ArialNarrow", color: "#111111" });
   }
 

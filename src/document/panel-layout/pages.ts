@@ -12,6 +12,7 @@ import { drawAmag } from "./draw-amag.ts";
 import { drawWiring, wiringHeight, wiringWidth } from "./draw-wiring.ts";
 import { FAMILY_WORDS, panelTypeOf, type PanelJob, type PanelType } from "./index.ts";
 import { panelNotes } from "./notes.ts";
+import { standbyTable } from "./standby.ts";
 
 /**
  * Section H as pages: the Board Schedule first (every door on every panel,
@@ -226,6 +227,7 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
   const paraEnd = ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${typicalFor(type.builds.map((b) => b.panel)).join(", ")}.`, w * 0.9, PT.body);
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
+  const standby = build.family === "lens" ? null : standbyTable(build);
   // Lines the list still wraps to push the page down: three lines printed over the Enclosure label
   // and the Termination Schedule's head (look pass, Nov 9: Cape May PD H02).
   const top = Math.max(0.6, paraEnd + 0.04);
@@ -243,37 +245,59 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const words = drawKeyNotes(trial, trialKey, build, firstY, leftW) - firstY;
   const key = new Key();
   const y = drawViews(ink, build, key, { x: LEFT, y: top, w: leftW, h: Math.max(h * 0.4, h - top - words - 0.8) });
-  drawKeyNotes(ink, key, build, y, leftW);
+  const notesEnd = drawKeyNotes(ink, key, build, y, leftW);
   const rx = LEFT + leftW + 0.6;
   const rw = w - rx - MARGIN;
   let ry = top;
   for (const table of tables) {
     ry = drawTable(ink, rx, ry, table, columnWidths(table)) + 0.35;
   }
-  const left: string[] = [];
-  // A door type with no room for its diagram is named, not left out (bughunt 26): I01 lists every door's terminations.
-  const typeName = (landing: Landing): string => `${landing.door.gateway ? "Gateway" : "Door"} Type ${landing.door.typical!.family}${landing.door.typical!.number} (${landing.door.name})`;
-  if (narrow) {
-    // Too many door types for one column: a second column to its right, as Schneider runs a long table on (bughunt 27).
-    const startY = ry;
-    let column = 0;
-    let end = ry;
-    for (const landing of kinds) {
-      if (left.length === 0 && ry + wiringHeight(landing, true) > h - 0.3 && column === 0) [column, end, ry] = [1, ry, startY];
-      if (left.length > 0 || ry + wiringHeight(landing, true) > h - 0.3) left.push(typeName(landing));
-      else ry = drawWiring(ink, landing, rx + column * (narrow + GAP), ry, NARROW_W, true) + 0.3;
+  // The door types' diagrams, from `from` down; returns where they end and whether any was left out for room.
+  const doorTypesInto = (into: Ink, from: number): { end: number; short: boolean } => {
+    let ry = from;
+    const left: string[] = [];
+    // A door type with no room for its diagram is named, not left out (bughunt 26): I01 lists every door's terminations.
+    const typeName = (landing: Landing): string => `${landing.door.gateway ? "Gateway" : "Door"} Type ${landing.door.typical!.family}${landing.door.typical!.number} (${landing.door.name})`;
+    if (narrow) {
+      // Too many door types for one column: a second column to its right, as Schneider runs a long table on (bughunt 27).
+      const startY = ry;
+      let column = 0;
+      let end = ry;
+      for (const landing of kinds) {
+        if (left.length === 0 && ry + wiringHeight(landing, true) > h - 0.3 && column === 0) [column, end, ry] = [1, ry, startY];
+        if (left.length > 0 || ry + wiringHeight(landing, true) > h - 0.3) left.push(typeName(landing));
+        else ry = drawWiring(into, landing, rx + column * (narrow + GAP), ry, NARROW_W, true) + 0.3;
+      }
+      ry = Math.max(ry, end);
+    } else {
+      for (const landing of kinds) {
+        if (left.length > 0 || ry + wiringHeight(landing) > h - 0.3) left.push(typeName(landing));
+        else ry = drawWiring(into, landing, rx, ry, rw) + 0.3;
+      }
     }
-    ry = Math.max(ry, end);
-  } else {
-    for (const landing of kinds) {
-      if (left.length > 0 || ry + wiringHeight(landing) > h - 0.3) left.push(typeName(landing));
-      else ry = drawWiring(ink, landing, rx, ry, rw) + 0.3;
+    for (const name of left) {
+      if (ry + 0.2 > h - 0.1) break;
+      into.text(rx, ry + 0.1, `${name} has no room here. The Access Control Point Schedule lists its terminations.`, PT.small, { italic: true });
+      ry += 0.2;
     }
+    return { end: ry, short: left.length > 0 };
+  };
+  if (!standby) {
+    doorTypesInto(ink, ry);
+    return;
   }
-  for (const name of left) {
-    if (ry + 0.2 > h - 0.1) break;
-    ink.text(rx, ry + 0.1, `${name} has no room here. The Access Control Point Schedule lists its terminations.`, PT.small, { italic: true });
-    ry += 0.2;
+  // Battery Standby goes where it costs no diagram its room: under the door types, else under the Notes,
+  // else ahead of the door types (a diagram with no room is named and I01 lists its terminations).
+  const standbyW = columnWidths(standby);
+  const standbyH = drawTable(new Ink(), 0, 0, standby, standbyW) + 0.1;
+  const trialTypes = doorTypesInto(new Ink(), ry);
+  if (!trialTypes.short && trialTypes.end + standbyH <= h - 0.1) {
+    drawTable(ink, rx, doorTypesInto(ink, ry).end + 0.05, standby, standbyW);
+  } else if (notesEnd + 0.3 + standbyH <= h - 0.1 && standbyW.reduce((sum, v) => sum + v, 0) <= leftW) {
+    doorTypesInto(ink, ry);
+    drawTable(ink, LEFT, notesEnd + 0.3, standby, standbyW);
+  } else {
+    doorTypesInto(ink, drawTable(ink, rx, ry, standby, standbyW) + 0.35);
   }
 }
 

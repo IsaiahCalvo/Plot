@@ -13,7 +13,7 @@ import { BAND_FILL } from "../document/set-schedules/layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { autoRoomsFor, withAutoLocations } from "../document/auto-location.ts";
 import { derivedRooms } from "./derived-rooms.ts";
-import { patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
+import { PATCHING_FILL_IN_PT, patchingCellText, patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
 
 function esc(value: string): string {
   return value
@@ -56,7 +56,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
 
   // What the blank columns are for, as Issue prints it (print.ts): right-set on the title's line, Arial squeezed to 82 %.
   const fillIn = patchingFillInNote(lines.flatMap((line) => (line.kind === "row" ? [line.row] : [])), printed, input.document);
-  const fillInSize = Math.min(layout.typePt, 10) / 72;
+  const fillInSize = PATCHING_FILL_IN_PT / 72;
   const fillInSvg = fillIn
     ? `
       <text data-patching-fill-in x="0" y="0" transform="translate(${x + width} ${pad + 0.3}) scale(0.82 1)" text-anchor="end" font-size="${fillInSize}" font-family="Arial, Helvetica, sans-serif" fill="#111">${esc(fillIn)}</text>`

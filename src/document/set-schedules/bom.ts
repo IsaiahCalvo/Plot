@@ -1,6 +1,6 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
-import { isFuture, isWork, statusOf } from "../device-status.ts";
+import { isExisting, isFuture, isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
@@ -734,6 +734,20 @@ function futureGroups(host: SetScheduleHost, riding: ReadonlySet<string>): SetGr
   ];
 }
 
+/**
+ * What the Total leaves out, in words beside it: the Legend counts every symbol on the plans, and the Total only
+ * the Devices this contract installs, so the two read 30 against 26 with nothing to say why (look pass six, Nov 10:
+ * Hazlet's four existing head ends, Hillsdale's 20 future locks). Blank when the two agree.
+ */
+function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): string {
+  const rest = host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && !riding.has(device.id) && device.placement.kind === "placed");
+  const existing = rest.filter((device) => isExisting(device) && !isWork(device)).length;
+  const future = rest.filter(isFuture).length;
+  const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : ""].filter(Boolean);
+  return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
+}
+
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
   const riding = doorHardwareIds(host);
@@ -746,6 +760,6 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(own.length > 0 ? { total: ["Total", "", "Devices", "", "", String(own.length), ""] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "", "Devices", "", "", String(own.length), leftOutWords(host, riding)] } : {}),
   };
 }

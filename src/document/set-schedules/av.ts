@@ -6,7 +6,7 @@ import type { PartKind } from "../typical-gen/types.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { cableRunsOf } from "./cable.ts";
 import { switchPortText } from "./camera.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, sheetOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { closetText, homeClosetOf } from "./where.ts";
 import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
@@ -41,11 +41,16 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "line", header: "Cable Tag", weight: 1.1, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
+  // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
+  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
 ];
+
+const INTERCOM_CATEGORIES: ReadonlySet<string> = new Set(["intercoms", "desk-stations"]);
 
 export function isAvDevice(host: SetScheduleHost, device: Device): boolean {
   const kind = typicalOf(host, device)?.kind;
-  return kind === "av" || kind === "intercom" || categoryIdOf(host, device) === "intercoms";
+  // A desk station is the intercom's answering point: on the plan, so on this schedule (St Leos' DS-1-01 to 04 were in none, look pass six).
+  return kind === "av" || kind === "intercom" || INTERCOM_CATEGORIES.has(categoryIdOf(host, device) ?? "");
 }
 
 export function avDevices(host: SetScheduleHost): Device[] {
@@ -56,7 +61,7 @@ export function avDevices(host: SetScheduleHost): Device[] {
 export const INTERCOM_SCHEDULE_TITLE = "Intercom Schedule";
 
 function isIntercom(host: SetScheduleHost, device: Device): boolean {
-  return typicalOf(host, device)?.kind === "intercom" || categoryIdOf(host, device) === "intercoms" || mainPart(host, device)?.kind === "intercom";
+  return typicalOf(host, device)?.kind === "intercom" || INTERCOM_CATEGORIES.has(categoryIdOf(host, device) ?? "") || mainPart(host, device)?.kind === "intercom";
 }
 
 /**
@@ -147,6 +152,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
         own.map((run) => run.tag).filter(Boolean).join(", "),
         device.patch.ip,
         device.description && what.device !== device.description ? what.device : "",
+        sheetOf(device),
       ],
     };
   });
