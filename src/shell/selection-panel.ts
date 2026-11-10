@@ -541,6 +541,10 @@ function shapeWord(shape: Shape): string {
   if (shape.geom.kind === "polyline" && shape.geom.closed) {
     return "Polygon";
   }
+  // The tool's own name, as the Selection bar and the Markups list say it (the panel said "Curve").
+  if (shape.geom.kind === "curve") {
+    return shape.geom.spline ? "Spline" : "Freehand";
+  }
   const kind = shape.geom.kind as string;
   return SHAPE_WORD[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
 }
