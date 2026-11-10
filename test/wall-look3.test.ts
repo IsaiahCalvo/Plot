@@ -62,3 +62,9 @@ describe("the Current table", () => {
     expect(all).not.toContain("0.00 A");
   });
 });
+
+describe("look pass 5: walls", () => {
+  it("an existing wall joins a Sheet of light one-column closets (Englewood G03)", () => {
+    expect(ids(wallPageGroups([entry("a:existing"), entry("b:enclosure", 2), entry("c:existing")]))).toEqual(["a:existing + b:enclosure + c:existing"]);
+  });
+});

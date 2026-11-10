@@ -25,6 +25,11 @@ export type WallColumn = {
   readonly kind: WallColumnKind;
   readonly title: string;
   readonly column: GeneratedColumn;
+  /**
+   * The same drawing with its key and tables beside it, not under it (an unsurveyed wall: across the Sheet).
+   * The Sheet prints whichever lets the words print larger (layout.ts, `laidColumns`).
+   */
+  readonly beside?: GeneratedColumn;
 };
 
 export type WallFieldSet = { readonly gear: readonly ClosetGear[]; readonly columns: readonly WallColumn[] };
@@ -38,7 +43,11 @@ const BLOCK_GAP = pt(12);
 const PAIR_TOP = pt(10);
 const PAIR_BLOCK_GAP = pt(9);
 
-type Make = (y: number, w: number) => Block | null;
+type Make = ((y: number, w: number) => Block | null) & {
+  /** A long table's rows, and the table cut in two after row `at`: the second part says "(continued)". */
+  readonly rows?: number;
+  readonly cut?: (at: number) => [Make, Make];
+};
 
 /** Blocks one under the other from y, at x; returns the height used. */
 function flow(out: Prim[], makes: readonly Make[], x: number, y0: number, w: number, gap = BLOCK_GAP): number {
@@ -69,32 +78,141 @@ function stack(drawing: Prim[], blocks: Make[]): Prim[] {
     flow(out, blocks, box.x, top, w);
     return out;
   }
-  const heights = present.map((make) => make(0, half)!.h + PAIR_BLOCK_GAP);
-  const sum = (from: number, to: number) => heights.slice(from, to).reduce((s, h) => s + h, 0);
-  let split = 1;
-  for (let k = 2; k < present.length; k += 1) if (Math.max(sum(0, k), sum(k, present.length)) < Math.max(sum(0, split), sum(split, present.length))) split = k;
+  // Three across under a wall wide enough for three tables.
+  const third = (w - PAIR_GAP * 2) / 3;
+  const pair = columnsOf(present, half, 2);
+  const three = third >= PAIR_MIN_W ? columnsOf(present, third, 3) : null;
+  const best = three && three.groups.length === 3 && three.tall < pair.tall * CUT_GAIN ? { ...three, w: third } : { ...pair, w: half };
   const pairTop = box.y + box.h + PAIR_TOP;
-  flow(out, present.slice(0, split), box.x, pairTop, half, PAIR_BLOCK_GAP);
-  flow(out, present.slice(split), box.x + half + PAIR_GAP, pairTop, half, PAIR_BLOCK_GAP);
+  best.groups.forEach((group, k) => flow(out, group, box.x + k * (best.w + PAIR_GAP), pairTop, best.w, PAIR_BLOCK_GAP));
   return out;
 }
 
-function column(id: string, closet: Closet, kind: WallColumnKind, title: string, prims: Prim[]): WallColumn {
+/** Blocks in `count` columns, in order, cut where the tallest column is shortest; `tall` is that column's height. */
+function columnsOf(blocks: readonly Make[], w: number, count: number): { groups: Make[][]; tall: number } {
+  const split = (list: readonly Make[]): { groups: Make[][]; tall: number } => {
+    const heights = list.map((make) => make(0, w)!.h + PAIR_BLOCK_GAP);
+    const sum = (from: number, to: number) => heights.slice(from, to).reduce((s, h) => s + h, 0);
+    let best: { ends: number[]; tall: number } = { ends: [0, list.length], tall: sum(0, list.length) };
+    const cuts: number[][] = [];
+    for (let a = 1; a < list.length; a += 1) {
+      cuts.push([a]);
+      if (count === 3) for (let b = a + 1; b < list.length; b += 1) cuts.push([a, b]);
+    }
+    for (const cut of cuts) {
+      const ends = [0, ...cut, list.length];
+      const tall = Math.max(...ends.slice(1).map((end, k) => sum(ends[k]!, end)));
+      // The first found wins a tie: the earliest split, as before.
+      if (tall < best.tall) best = { ends, tall };
+    }
+    return { groups: best.ends.slice(1).map((end, k) => list.slice(best.ends[k]!, end)), tall: best.tall };
+  };
+  let best = split(blocks);
+  // A table far longer than the rest carries on at the head of the next column: Cape May PD's 24 termination
+  // rows stood beside a key and a short table half their height, and the wall above them printed 5 pt.
+  blocks.forEach((make, index) => {
+    if (!make.cut || !make.rows || make.rows < CUT_MIN_ROWS * 2) return;
+    for (let at = CUT_MIN_ROWS; at <= make.rows - CUT_MIN_ROWS; at += 1) {
+      const got = split([...blocks.slice(0, index), ...make.cut(at), ...blocks.slice(index + 1)]);
+      if (got.tall < best.tall * CUT_GAIN) best = got;
+    }
+  });
+  return best;
+}
+
+/** Neither part of a cut table is shorter than this many rows. */
+const CUT_MIN_ROWS = 4;
+/** A cut must shorten the columns by a tenth: a table in two parts reads worse than one. */
+const CUT_GAIN = 0.9;
+
+/** Clear paper between a drawing and the tables beside it. */
+const BESIDE_GAP = pt(22);
+
+/**
+ * The drawing with its key and tables in columns to its right, each as tall as the drawing allows. Under a
+ * narrow wall they made the column half again as tall as the wall, and the Sheet shrank the whole column to
+ * fit: Avon's and South Amboy's walls printed 5.2 pt beside a 6 pt rack with half the Sheet's width clear
+ * (look pass 5). Schneider's labels print one size whatever the drawing's scale.
+ */
+function stackBeside(drawing: Prim[], blocks: Make[]): Prim[] | null {
+  const box = inkBox(drawing, "arial");
+  const present = blocks.filter((make) => make(0, TABLE_W) !== null);
+  if (present.length === 0 || box.h <= 0) return null;
+  const out = [...drawing];
+  let x = box.x + box.w + BESIDE_GAP;
+  let y = box.y;
+  for (const make of present) {
+    const h = make(0, TABLE_W)!.h;
+    if (y > box.y && y + h > box.y + box.h) {
+      x += TABLE_W + PAIR_GAP;
+      y = box.y;
+    }
+    out.push(...shift(make(y, TABLE_W)!.prims, x, 0));
+    y += h + BLOCK_GAP;
+  }
+  return out;
+}
+
+/** An unsurveyed wall's words, then its tables in up to three columns across: alone on a Sheet it was one narrow strip (River Edge G02, Calvary G02). */
+function stackAcross(words: Prim[], blocks: Make[]): Prim[] | null {
+  const box = inkBox(words, "arial");
+  const present = blocks.filter((make) => make(0, TABLE_W) !== null);
+  if (present.length < 2) return null;
+  const heights = present.map((make) => make(0, TABLE_W)!.h + BLOCK_GAP);
+  const count = Math.min(3, present.length);
+  // Cut where the tallest column is shortest; the blocks keep their order.
+  let best: number[] = [];
+  let bestTall = Infinity;
+  const cuts = count === 2 ? present.slice(1).map((_, k) => [k + 1]) : present.slice(1).flatMap((_, a) => present.slice(a + 2).map((__, b) => [a + 1, a + 2 + b]));
+  for (const cut of cuts) {
+    const ends = [0, ...cut, present.length];
+    const tall = Math.max(...ends.slice(1).map((end, k) => heights.slice(ends[k]!, end).reduce((sum, h) => sum + h, 0)));
+    if (tall < bestTall) {
+      bestTall = tall;
+      best = ends;
+    }
+  }
+  const out = [...words];
+  const top = box.y + box.h + pt(14);
+  best.slice(1).forEach((end, k) => flow(out, present.slice(best[k]!, end), box.x + k * (TABLE_W + PAIR_GAP), top, TABLE_W));
+  return out;
+}
+
+function generated(prims: Prim[]): GeneratedColumn {
   const drawing = { width: 0, height: 0, prims, face: "arial" as const };
   // The hash is worked out when it is first read. A wall box drag builds every closet's columns on
   // each frame and draws one Sheet's: hashing them all was a third of the frame (drag audit, 2026-11-10).
   let hash: string | null = null;
   return {
+    drawing,
+    box: inkBox(prims, "arial"),
+    get hash(): string {
+      return (hash ??= contentHash(JSON.stringify(prims)));
+    },
+  };
+}
+
+/** `beside` is drawn when first read, for the same reason the hash waits: only the Sheet on show asks. */
+function column(id: string, closet: Closet, kind: WallColumnKind, title: string, drawn: Drawn): WallColumn {
+  let beside: GeneratedColumn | null | undefined;
+  return {
     id,
     closetKey: closet.key,
     kind,
     title,
-    column: {
-      drawing,
-      box: inkBox(prims, "arial"),
-      get hash(): string {
-        return (hash ??= contentHash(JSON.stringify(prims)));
-      },
+    column: generated(drawn.prims),
+    get beside(): GeneratedColumn | undefined {
+      if (beside === undefined) {
+        // Words are measured in the face they print in.
+        const prev = setBodyFace("arial");
+        try {
+          const prims = drawn.beside();
+          beside = prims ? generated(prims) : null;
+        } finally {
+          setBodyFace(prev);
+        }
+      }
+      return beside ?? undefined;
     },
   };
 }
@@ -109,16 +227,24 @@ const keyBlock = (items: readonly GearItem[], keys: Map<string, number>) => (y: 
 const noChannelRows = (gear: ClosetGear): [string, string][] =>
   gear.noChannel?.length ? [[`No amplifier channel: ${tagRanges(gear.noChannel.map((s) => s.tag))}`, String(gear.noChannel.length)]] : [];
 
-const termBlock = (items: readonly GearItem[], extra: [string, string][] = []) => (y: number, w: number) => {
+const termBlock = (items: readonly GearItem[], extra: [string, string][] = []): Make => {
   const rows = [...terminationRows(items), ...extra];
-  return rows.length ? table("Terminations", ["Box: Devices that land on it", "Runs"], rows, null, 0, y, w) : null;
+  const part = (title: string, some: readonly [string, string][]): Make => (y, w) => (some.length ? table(title, ["Box: Devices that land on it", "Runs"], some, null, 0, y, w) : null);
+  return Object.assign(part("Terminations", rows), { rows: rows.length, cut: (at: number): [Make, Make] => [part("Terminations", rows.slice(0, at)), part("Terminations (continued)", rows.slice(at))] });
 };
 
-function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
+type Drawn = { prims: Prim[]; beside: () => Prim[] | null };
+
+/** Both arrangements of one drawing and its blocks. */
+function both(drawing: Prim[], blocks: Make[], across = false): Drawn {
+  return { prims: stack(drawing, blocks), beside: () => (across ? stackAcross(drawing, blocks) : stackBeside(drawing, blocks)) };
+}
+
+function wallColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const keyOf = (g: GearItem) => keys.get(g.id);
   const { rows, total } = currentRows(gear);
   const onUps = injectorsOnUps(gear);
-  return stack(wallPrims(gear, keyOf), [
+  return both(wallPrims(gear, keyOf), [
     keyBlock(gear.wall, keys),
     (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
     // Injectors on the UPS print in the rack's tables with the cameras they feed; their camera cables land on the patch panel.
@@ -126,14 +252,14 @@ function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   ]);
 }
 
-function rackColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] | null {
+function rackColumn(gear: ClosetGear, keys: Map<string, number>): Drawn | null {
   const drawn = rackPrims(gear, (g) => keys.get(g.id));
   if (!drawn || !gear.rack) return null;
   const powered = gear.rack.items.filter((g) => g.kind !== "ups" && (g.amps !== undefined || g.power));
   const injectors = injectorPowerRows(injectorsOnUps(gear));
   const total = powered.reduce((s, g) => s + (g.amps ?? 0), 0) + injectors.reduce((s, i) => s + i.amps, 0);
   const rows: [string, string][] = [...powered.map((g): [string, string] => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ...injectors.map((i) => i.row)];
-  return stack(drawn.prims, [
+  return both(drawn.prims, [
     keyBlock([gear.rack.frame, ...gear.rack.items], keys),
     (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total on the UPS", amps(total)], 0, y, w) : null),
     termBlock(gear.rack.items),
@@ -141,9 +267,9 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] | null 
 }
 
 /** A pole or outdoor enclosure: its elevation, its key, what each cable lands on, and its 120 VAC by the electrician. */
-function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
+function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const { rows, total } = currentRows(gear);
-  return stack(enclosurePrims(gear, (g) => keys.get(g.id)), [
+  return both(enclosurePrims(gear, (g) => keys.get(g.id)), [
     keyBlock(gear.wall, keys),
     // A NetWay publishes no current here: no total of nothing.
     (y, w) => (rows.length ? table("Current (120 VAC, by the electrician)", ["Equipment", "Max. Amps"], rows, rows.some((r) => / A$/.test(r[1])) ? ["Total of published currents", amps(total)] : null, 0, y, w) : null),
@@ -165,7 +291,7 @@ function existingLists(gear: ClosetGear): boolean {
   return gear.wall.length > 0 || (gear.rack?.items.length ?? 0) > 0 || currentRows(gear).rows.length > 0 || noChannelRows(gear).length > 0;
 }
 
-function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
+function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const w = TABLE_W;
   // A customer reads this sheet: no tool's name on it, no note to ourselves, and no empty box where a drawing
   // would go (look pass 2, Nov 9, item 6: eight sets printed a dashed blank with "This wall or rack was not
@@ -188,12 +314,12 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
     ...space(rackItems.filter((g) => g.byOthers), true),
   ];
   const { rows, total } = currentRows(gear);
-  return stack(box, [
+  return both(box, [
     (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
     keyBlock([...gear.wall, ...rackItems], keys),
     termBlock([...gear.wall, ...rackItems], noChannelRows(gear)),
-  ]);
+  ], true);
 }
 
 let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
@@ -270,8 +396,8 @@ function buildSet(host: WallFieldHost): WallFieldSet {
   const { gear, entries } = wallFieldPlan(host);
   const columns = entries.map((e) => {
     const keys = columnKeys(e);
-    const prims = e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? [];
-    return column(e.id, e.gear.closet, e.kind, e.title, prims);
+    const drawn = e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
+    return column(e.id, e.gear.closet, e.kind, e.title, drawn);
   });
   return { gear, columns };
 }
