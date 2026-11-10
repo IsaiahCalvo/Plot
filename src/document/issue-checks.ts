@@ -33,6 +33,7 @@ import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedu
 import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
+import { geomBox } from "./shapes.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor } from "./panel-at-door.ts";
@@ -74,6 +75,8 @@ export type SetWarning =
   | { readonly kind: "notesOverPicture"; readonly sheetId: string; readonly number: string; readonly squareIn: number; readonly room: boolean }
   /** Devices under the Notes' words: the notes print over them, on white when a plan runs under them (Davion gap 9). */
   | { readonly kind: "devicesUnderNotes"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
+  /** A Device's symbol under a Text box: the words and the symbol print through each other (Davion B01's closet label over its ACP, print read 2026-11-10). */
+  | { readonly kind: "devicesUnderText"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly words: string; readonly deviceId: string }
   /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
@@ -218,6 +221,7 @@ export function setWarnings(host: Host): SetWarning[] {
     if (over?.room) out.push({ kind: "notesOverPicture", sheetId: sheet.id, number: drawingNumber(sheet.id), ...over });
     const under = devicesUnderNotes(printed, sheet);
     if (under.length) out.push({ kind: "devicesUnderNotes", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: under.map((device) => device.name), deviceId: under[0]!.id });
+    for (const hit of devicesUnderText(printed, sheet)) out.push({ kind: "devicesUnderText", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: hit.devices.map((device) => device.name), words: hit.words, deviceId: hit.devices[0]!.id });
   }
   const inSet = new Set(sheets.map((sheet) => sheet.id));
   const everySheet = host.sections.flatMap((section) => section.sheets);
@@ -556,6 +560,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "devicesUnderNotes":
       return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
+    case "devicesUnderText":
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the words "${warning.words}" on ${warning.number}, so the symbol and the words print through each other. Move the Text box off the Device${warning.tags.length === 1 ? "" : "s"}.`;
     case "doorPanelNoCable":
       return `${warning.tag} is an AC12 at its door, but no cable takes it home: give it its CAT6, plot device set <job> ${warning.tag} --cable A1, and land it on the closet's switch.`;
     case "notesOverPicture":
@@ -731,6 +737,27 @@ function devicesUnderNotes(devices: readonly Device[], sheet: Sheet): Device[] {
       return p.xIn + p.widthIn / 2 > x0 && p.xIn - p.widthIn / 2 < x0 + words.widthIn && p.yIn + p.heightIn / 2 > y0 && p.yIn - p.heightIn / 2 < y0 + words.heightIn;
     })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+/** Text boxes on a plan with the Devices whose symbol's middle they cover, in tag order: one entry a box. */
+function devicesUnderText(devices: readonly Device[], sheet: Sheet): { words: string; devices: Device[] }[] {
+  if (sheet.kind !== "plan") return [];
+  const here = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId));
+  if (here.length === 0) return [];
+  const out: { words: string; devices: Device[] }[] = [];
+  for (const shape of sheet.shapes) {
+    // Words turned up a wire (a detached page's labels) are not boxes on a plan.
+    if (shape.geom.kind !== "text" || !shape.geom.text.trim() || shape.geom.rotDeg || shape.turnDeg || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
+    const box = geomBox(shape.geom);
+    const under = here
+      .filter((device) => {
+        const p = device.placement as Extract<Device["placement"], { kind: "placed" }>;
+        return p.xIn > box.xIn && p.xIn < box.xIn + box.widthIn && p.yIn > box.yIn && p.yIn < box.yIn + box.heightIn;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (under.length > 0) out.push({ words: shape.geom.text.trim().replace(/\s+/g, " ").slice(0, 40), devices: under });
+  }
+  return out;
 }
 
 /** Whether a match line's leg passes through the Notes frame, in Viewport inches. */
