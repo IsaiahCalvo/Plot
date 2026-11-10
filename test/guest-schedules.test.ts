@@ -73,4 +73,22 @@ describe("a Section's short schedules ride Section G's schedule Sheet", () => {
     expect(own(doc, "camera")).toEqual(["N1"]);
     expect(sheet(doc, "G1").titleBlock.drawingTitle).toBe("Cables and Parts");
   });
+
+  it("moves a Section's last short schedule when it sits alone on a second Sheet, and names a long schedule's last page for what rides it (look pass 8)", () => {
+    // Kent Place: a nine-row Amplifier Schedule alone on K03 while G01 had room; Watchung and Saddle River:
+    // a table under "Cable Schedule 2 of 2" that the Drawing List named nowhere.
+    let doc = drop(job(), "block-amp", 7);
+    for (let n = 0; n < 4; n += 1) {
+      doc = drop(doc, "block-spk", 2 + n, 1);
+      doc = step(doc, { type: "editScheduleField", deviceId: doc.devices.at(-1)!.id, field: "zone", value: String(n + 1) });
+    }
+    const named = (now: PlotDocument) => allSheets(now).filter((one) => /^[GK]/.test(one.id) && one.kind === "schedule").map((one) => `${one.id} ${one.titleBlock.drawingTitle}`);
+    for (let n = 0; n < 46; n += 1) doc = drop(doc, "block-ic", 2 + (n % 25), 2 + Math.floor(n / 25));
+    // The Intercom Schedule fills K1 with the zones under it; the amplifiers would open K2 for a few rows.
+    expect(setScheduleKindsOnSheet(sheet(doc, "G1"))).toContain("amps");
+    expect(named(doc).filter((one) => one.startsWith("K"))).toEqual(["K1 Intercom and Paging Schedules"]);
+    for (let n = 46; n < 68; n += 1) doc = drop(doc, "block-ic", 2 + (n % 25), 2 + Math.floor(n / 25));
+    expect(named(doc)).toEqual(["G1 Cable Schedule 1 of 2", "G2 Cable Schedule 2 of 2, Device Count and Bill of Materials", "K1 Intercom Schedule 1 of 2", "K2 Intercom Schedule 2 of 2 and other Schedules"]);
+  }, 60000);
 });
+

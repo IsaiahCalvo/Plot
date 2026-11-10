@@ -210,10 +210,11 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
 }
 
 /**
- * A last page under this share of the Sheet's rows is a few rows alone. A fifth: Englewood's parts list left
- * eight rows and a total on G06, 12.2 % of the Sheet, just over the first line drawn at 12 % (look pass 5).
+ * A last page under this share of the Sheet's rows is a few rows alone. It was a fifth: Englewood's parts list
+ * left eight rows and a total on G06, 12.2 % of the Sheet, just over the first line drawn at 12 % (look pass 5).
+ * Now a third: Kent Place's point schedule left four tall rows on I02, 30 % of the Sheet (look pass 8).
  */
-const ORPHAN_SHARE = 0.2;
+const ORPHAN_SHARE = 0.35;
 /** How far the line pitch may close up to take those rows back onto the page before. */
 const TIGHTER_PITCHES = [0.02, 0.04, 0.06, 0.08] as const;
 
