@@ -126,7 +126,7 @@ import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
-import { setOutlinePagesShown } from "./shell/show-on.ts";
+import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
@@ -408,6 +408,10 @@ function closeFieldSession(): void {
 function nudgeSelection(dxIn: number, dyIn: number): void {
   const sheet = selectedSheet();
   if (!state.document || !sheet) {
+    return;
+  }
+  // A pick on another Sheet is not this Sheet's to move (desk-tools.ts `selected`).
+  if (state.document.selection.kind !== "none" && state.document.selection.sheetId !== sheet.id) {
     return;
   }
   const items = selectionItems(state.document.selection);
@@ -5317,6 +5321,9 @@ function hiddenPick(): { home: string; deviceIds: string[]; count: number } | nu
   if (home === state.selectedSheetId) return null;
   const found = outlineSelectors(doc, deviceIds).filter((selector) => !selector.startsWith("[data-open-typical"));
   if (found.length > 0 && document.querySelector(`[data-desk] :is(${found.join(", ")})`) !== null) return null;
+  // Rows he picked himself on a schedule or the Patching Schedule wear their own outline (show-on.ts).
+  const rows = pickedRowSelector(deviceIds);
+  if (rows && document.querySelector(`[data-desk] :is(${rows})`) !== null) return null;
   return { home, deviceIds, count };
 }
 

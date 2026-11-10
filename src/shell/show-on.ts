@@ -119,7 +119,8 @@ export function showOnCss(document: PlotDocument, deviceIds: readonly string[]):
   if (found.length === 0) return "";
   const all = `:is(${found.join(", ")})`;
   return [
-    `.detail-sheet .ds-hit${all} { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    // The Patching Schedule is its own drawing, not a detail page: a row picked there showed nothing (broken-feel audit, 2026-11-10).
+    `:is(.detail-sheet, .patching-sheet-table) .ds-hit${all} { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
     `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
     // Color only: a heavier weight would widen the words and shift them on every pick (Visio keeps a picked shape's text as it is).
     `.riser-sheet text${all} { fill: var(--accent); stroke: none; }`,
@@ -150,6 +151,12 @@ export function showOnStyleSheet(): CSSStyleSheet | null {
 let pickedRows: { rows: readonly { schedule: string; n: string }[]; ids: readonly string[] } | null = null;
 
 const sameIds = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id) => b.includes(id));
+
+/** The rows he picked himself, as one selector, while the pick is still these Devices. Blank when none. */
+export function pickedRowSelector(deviceIds: readonly string[]): string {
+  if (!pickedRows || !sameIds(pickedRows.ids, deviceIds)) return "";
+  return pickedRows.rows.map((row) => `[data-row-schedule="${CSS.escape(row.schedule)}"][data-row-n="${CSS.escape(row.n)}"]`).join(", ");
+}
 
 /** Only the picked rows wear the outline on a schedule page, while the pick is still theirs. */
 function pickedRowsCss(deviceIds: readonly string[]): string {
