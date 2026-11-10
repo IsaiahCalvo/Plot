@@ -74,7 +74,7 @@ export function nextStep(host: NextStepHost): NextStep | null {
   // card went on to Issue, which said "7 facts missing" in one folded line.
   if (host.noTypical && host.noTypical.deviceIds.length > 0) {
     const n = host.noTypical.deviceIds.length;
-    return { kind: "typical", label: `Pick a Typical for ${n === 1 ? `the ${host.noTypical.kindWord}` : `${n} ${host.noTypical.kindWord}s`}`, why: "It gives them their parts, cable and detail. Plot picks them; choose in the Typical row.", sheetId: host.noTypical.sheetId };
+    return { kind: "typical", label: `Pick a Typical for ${n === 1 ? `the ${host.noTypical.kindWord}` : `${n} ${host.noTypical.kindWord}s`}`, why: `A Typical gives ${n === 1 ? "it its" : "them their"} parts, cable and detail. Press here, then choose one in the Typical row.`, sheetId: host.noTypical.sheetId };
   }
   if (host.closetCount === 0) {
     return { kind: "closet", label: "Add the main closet", why: "Cables run to it, and Plot draws the riser from it." };

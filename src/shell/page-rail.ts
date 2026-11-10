@@ -180,7 +180,7 @@ function lastIssueOf(document: PlotDocument): { lastIssue?: { number: string; ch
  * The job's one next step, on top of the rail while nothing is picked. It
  * presses the control that does the step; on another Sheet it names the Sheet.
  */
-function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
+export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const sheets = allSheets(document);
   const hasAddress = sheets.some((item) => Boolean(item.titleBlock.address?.trim() || item.titleBlock.site?.trim()));
   // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.

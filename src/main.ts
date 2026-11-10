@@ -3596,7 +3596,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
-    setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
+    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId ?? "")}` : "Drawing Scale set");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
@@ -7491,10 +7491,21 @@ function provideSlots(): void {
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);
+    // What was picked is let go, so the panel shows the title block's own rows and not the picked thing's.
+    dropPlanPick();
     state.focus = "titleBlock";
     render();
     window.requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`.title-strip [data-field="${CSS.escape(field)}"]`);
+      // With the whole Sheet in view the field on the paper is a sliver a few pixels wide: the words go
+      // in the panel's own row for it, where they can be read (first-use walk on the test site, 2026-11-10).
+      const box = el?.getBoundingClientRect();
+      const row = box && Math.min(box.width, box.height) < 14 ? document.querySelector<HTMLInputElement>(`[data-tbp-field="${CSS.escape(field)}"]`) : null;
+      if (row && !row.disabled && !row.readOnly) {
+        row.focus({ preventScroll: true });
+        row.select();
+        return;
+      }
       el?.focus({ preventScroll: true });
       if (el?.isContentEditable) window.getSelection()?.selectAllChildren(el);
     });

@@ -55,7 +55,8 @@ import { oneKindPick } from "../sheet/rail-typical.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } from "../sheet/range-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
-import { pageRailHtml } from "./page-rail.ts";
+import { nextStepHtml, pageRailHtml } from "./page-rail.ts";
+import { closetSpotsOf } from "../document/links/types.ts";
 import { devicePinPos, pinPosEdit, PIN_POS, shapePinPos, shapeTurns } from "../sheet/pin-pos.ts";
 import { installRailMore, moreHtml } from "./rail-more.ts";
 import { installRailFit } from "./rail-fit.ts";
@@ -608,8 +609,13 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const styleRows = `${styleRowsHtml([shape])}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
+  // A closet's tag stays picked once it is set down, to be dragged into its room. The panel called it a
+  // "Text box" and the Next card went away mid-path (first-use walk on the test site, 2026-11-10): it is
+  // named for what it is, and the card stays over it.
+  const closetTag = (document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.shapeId === shape.id));
   return `
-    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(shapeWord(shape))}</span>`)}
+    ${closetTag ? nextStepHtml(document, sheet) : ""}
+    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${section("style", "Style", styleRows)}
     ${props}

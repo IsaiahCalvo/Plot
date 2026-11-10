@@ -49,7 +49,7 @@ function coverRows(document: PlotDocument): string {
     row("Job no.", input({ edit: "front-jobNumber", value: front.jobNumber, label: "Job number. Prints as Project Number only when you type one", placeholder: "None" })),
     row("Submittal", input({ edit: "front-submittalNumber", value: front.submittalNumber, label: "Submittal number, like SE-011. Blank does not print", placeholder: "None" })),
     row("Reflects", input({ edit: "front-basisLine", value: front.basisLine, label: "What the set reflects, like Up to Bulletin 8", placeholder: "Up to Bulletin 8" })),
-    row("More addresses", input({ edit: "front-addresses", value: (front.addresses ?? []).join("; "), label: "More site addresses for a campus, split with ; . Each prints on the cover under the title block's address", placeholder: "None" })),
+    row("More sites", input({ edit: "front-addresses", value: (front.addresses ?? []).join("; "), label: "More site addresses for a campus, split with ; . Each prints on the cover under the title block's address", placeholder: "None" })),
     row("Status", status),
     front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: `Status word, up to ${STAMP_MAX} letters so it fits the strip`, placeholder: "For Review", data: `maxlength="${STAMP_MAX}"` })) : "",
     coverPictureHtml(document),
