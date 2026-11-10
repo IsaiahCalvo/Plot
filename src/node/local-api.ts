@@ -49,6 +49,7 @@ import { emptyNotesLibrary, NOTES_LIBRARY_FILE, parseNotesLibrary, type NotesLib
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
 import { readRevision } from "../document/plot-store.ts";
+import { settlePatchingRooms } from "../agent/patching-rooms.ts";
 
 /** The open job's revision, read again only when the file's time or size moves (the desk asks every few seconds). */
 const revisionCache = new Map<string, { key: string; revision: string | null }>();
@@ -341,6 +342,8 @@ export function plotLocalApi(): Plugin {
             // A lean save (the desk's autosave) keeps the document it sent.
             const reply = { path: path.relative(root, filePath), revision: saved.revision, modifiedAt: saved.modifiedAt, ...(saved.patchingExcelKept ? { patchingExcelKept: true } : {}) };
             sendJson(res, 200, body.lean === true ? reply : { ...reply, document });
+            // After the reply, so a save never waits on a PDF: the job's Excel gets the rooms its plans show.
+            void settlePatchingRooms();
             return;
           }
 

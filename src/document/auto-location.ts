@@ -1,4 +1,5 @@
 import { deviceField, type Device } from "./device.ts";
+import type { PlotDocument } from "./model.ts";
 import { zoneNameAt } from "./zones.ts";
 
 /**
@@ -65,4 +66,53 @@ export function excelLocation(excel: string, deviceId: string, rooms: AutoRooms 
 export function autoLocationOf(device: Device, rooms: AutoRooms | undefined): { autoLocation?: string } {
   const room = rooms?.[device.id];
   return room && !deviceField(device, "location") ? { autoLocation: room } : {};
+}
+
+/**
+ * Rooms read off a PDF plan's words, kept beside the job's Excel so a save can write them without
+ * reading the plan again (hand-off walk, Nov 10: the job's Excel had blank Locations where the printed
+ * Patching Schedule showed the room). Each is good only while its Device sits where it sat on the same
+ * plan: `at` says where. A room of "" is a spot the plan names no room for.
+ */
+export type PlanRoomEntries = Readonly<Record<string, { readonly at: string; readonly room: string }>>;
+
+type PlanHost = Pick<PlotDocument, "devices" | "sections">;
+
+/** Each Device a plan read can name a room for (placed on a PDF plan, no typed Location, in no Zone), with where it sits. */
+export function planRoomSpots(document: PlanHost): Map<string, string> {
+  const out = new Map<string, string>();
+  const sheets = new Map(document.sections.flatMap((section) => section.sheets).map((sheet) => [sheet.id, sheet]));
+  const planKeys = new Map<string, string | null>();
+  for (const device of document.devices) {
+    if (device.placement.kind !== "placed" || deviceField(device, "location")) continue;
+    const sheet = sheets.get(device.placement.sheetId);
+    if (!sheet) continue;
+    let plan = planKeys.get(sheet.id);
+    if (plan === undefined) {
+      const underlay = sheet.viewport.underlay;
+      plan = underlay && underlay.source.kind === "pdf" ? JSON.stringify([underlay.source.fileName, underlay.source.bytesBase64.length, underlay.source.page, underlay.placement, underlay.clip ?? null]) : null;
+      planKeys.set(sheet.id, plan);
+    }
+    if (plan === null) continue;
+    const at = { xIn: device.placement.xIn, yIn: device.placement.yIn };
+    if (zoneNameAt(sheet.shapes, at)) continue;
+    out.set(device.id, `${sheet.id}|${at.xIn}|${at.yIn}|${plan}`);
+  }
+  return out;
+}
+
+/** The kept entries that still hold for this document. */
+export function planRoomsStillTrue(document: PlanHost, kept: PlanRoomEntries | null | undefined): Record<string, { at: string; room: string }> {
+  const out: Record<string, { at: string; room: string }> = {};
+  if (!kept) return out;
+  for (const [id, at] of planRoomSpots(document)) {
+    const entry = kept[id];
+    if (entry && entry.at === at && typeof entry.room === "string") out[id] = { at, room: entry.room };
+  }
+  return out;
+}
+
+/** The entries as rooms by Device id, the blanks left out. */
+export function roomsOfEntries(entries: PlanRoomEntries): Record<string, string> {
+  return Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.room ? [[id, entry.room]] : [])));
 }

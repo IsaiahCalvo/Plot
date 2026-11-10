@@ -27,6 +27,7 @@ import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
 import type { Command } from "./command-types.ts";
+import { settlePatchingRooms } from "./patching-rooms.ts";
 
 /**
  * The Plot command layer: one table of commands, run the same way from the
@@ -133,6 +134,8 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   }
   try {
     const result = await command.run({ root }, args);
+    // The job's Excel gets the rooms a new or moved Device's plan shows (patching-rooms.ts).
+    await settlePatchingRooms();
     return { ok: true, command: command.name, result };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

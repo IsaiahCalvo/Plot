@@ -1,4 +1,5 @@
 import { importSummary, type ImportReport } from "../document/excel-import.ts";
+import { autoRoomsFor, type AutoRooms } from "../document/auto-location.ts";
 import type { PlotAction } from "../document/model.ts";
 import { applyPatchingExcelOn, parsePatchingTable, PatchingClashError, PATCHING_FIELD_LABEL, isPatchingField } from "../document/patching.ts";
 import { applyScheduleExcelOn, parseScheduleTable, ScheduleClashError } from "../document/schedule.ts";
@@ -18,35 +19,36 @@ const label = (field: string) => (isPatchingField(field) ? PATCHING_FIELD_LABEL[
 
 type Attempt = { report: ImportReport; action: PlotAction };
 
-function attempt(job: OpenJob, id: TableId, rows: readonly (readonly string[])[], keep: "mine" | "excel" | undefined): Attempt {
+function attempt(job: OpenJob, id: TableId, rows: readonly (readonly string[])[], keep: "mine" | "excel" | undefined, planRooms: AutoRooms): Attempt {
+  const rooms = autoRoomsFor(job.document, planRooms);
   const choice = keep === "mine" ? ("keep-mine" as const) : ("take-excel" as const);
   if (id === "patching") {
     const parsed = parsePatchingTable(rows);
     try {
-      return { report: applyPatchingExcelOn({ document: job.document, rows: parsed }).report, action: { type: "applyPatchingExcel", rows: parsed } };
+      return { report: applyPatchingExcelOn({ document: job.document, rows: parsed, rooms }).report, action: { type: "applyPatchingExcel", rows: parsed, rooms: planRooms } };
     } catch (error) {
       if (!(error instanceof PatchingClashError)) throw error;
       if (!keep) throw new AgentError(clashText(error.clashes.map((c) => ({ ...c, field: label(c.field) }))));
       const resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice }));
-      return { report: applyPatchingExcelOn({ document: job.document, rows: parsed, resolutions }).report, action: { type: "applyPatchingExcel", rows: parsed, resolutions } };
+      return { report: applyPatchingExcelOn({ document: job.document, rows: parsed, resolutions, rooms }).report, action: { type: "applyPatchingExcel", rows: parsed, resolutions, rooms: planRooms } };
     }
   }
   const kind = id === "door" ? "door" : "camera";
   const parsed = parseScheduleTable(rows);
   try {
-    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed }).report, action: { type: "applyScheduleExcel", kind, rows: parsed } };
+    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, rooms }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, rooms: planRooms } };
   } catch (error) {
     if (!(error instanceof ScheduleClashError)) throw error;
     if (!keep) throw new AgentError(clashText(error.clashes.map((c) => ({ ...c, field: label(c.field) }))));
     const resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice }));
-    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, resolutions }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, resolutions } };
+    return { report: applyScheduleExcelOn({ document: job.document, kind, rows: parsed, resolutions, rooms }).report, action: { type: "applyScheduleExcel", kind, rows: parsed, resolutions, rooms: planRooms } };
   }
 }
 
-export function importDeviceTable(job: OpenJob, id: TableId, rows: readonly (readonly string[])[], keep: "mine" | "excel" | undefined, args: Args) {
+export function importDeviceTable(job: OpenJob, id: TableId, rows: readonly (readonly string[])[], keep: "mine" | "excel" | undefined, args: Args, planRooms: AutoRooms = {}) {
   let tried: Attempt;
   try {
-    tried = attempt(job, id, rows, keep);
+    tried = attempt(job, id, rows, keep, planRooms);
   } catch (error) {
     if (error instanceof AgentError) throw error;
     throw new AgentError(error instanceof Error ? error.message : String(error));
