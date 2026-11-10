@@ -47,3 +47,33 @@ describe("a backbone turns its corners on a bend, as Schneider's riser trunks do
     expect(roundTurns(items, 0.1)).toEqual(items);
   });
 });
+
+describe("backbones on a riser page draw whole (lead's look pass ten, Nov 10)", async () => {
+  const { riserSheets, schoolJob, withClosets } = await import("./riser-helpers.ts");
+  const { riserItemsForSheet } = await import("../src/document/riser/riser-sheets.ts");
+  // The MDF on the 1st floor; two IDFs side by side on the 2nd, the second in the next column.
+  const doc = withClosets(schoolJob(2, { cameras: 4, doors: 0 }), [{ id: "c0", name: "MDF", floor: 1 }, { id: "c1", name: "IDF 1", floor: 2 }, { id: "c2", name: "IDF 2", floor: 2 }]);
+  const items = riserItemsForSheet(doc as never, riserSheets(doc)[0]!);
+  const back = items.filter((item) => item.trace?.kind === "backbone");
+  const ids = [...new Set(back.map((item) => (item.trace?.kind === "backbone" ? item.trace.id : "")))];
+
+  it("the job has a backbone from each IDF to the MDF", () => {
+    expect(ids).toHaveLength(2);
+  });
+
+  it("a run between two columns on two floors ends at no break mark (Watchung's IDF 10)", () => {
+    const slashes = back.filter((item) => item.kind === "line" && Math.abs(item.x1 - item.x2) > 1e-6 && Math.abs(item.y1 - item.y2) > 1e-6);
+    expect(slashes).toEqual([]);
+  });
+
+  it("each backbone that shares the MDF's stub leaves it on a bend of its own (Davion's stray tick)", () => {
+    const mdf = items.find((item) => item.kind === "box" && item.dash && item.trace?.kind === "closet" && item.trace.id === "c0");
+    expect(mdf?.kind).toBe("box");
+    if (mdf?.kind !== "box") return;
+    for (const id of ids) {
+      const mine = back.filter((item) => item.kind === "path" && item.trace?.kind === "backbone" && item.trace.id === id);
+      const fromMdf = mine.some((item) => item.kind === "path" && [item.segments[0]!, item.segments.at(-1)!].some((seg) => Math.abs(seg.x - (mdf.x + mdf.w)) < 1e-6) && item.segments.some((seg) => seg.kind === "C"));
+      expect(fromMdf).toBe(true);
+    }
+  });
+});
