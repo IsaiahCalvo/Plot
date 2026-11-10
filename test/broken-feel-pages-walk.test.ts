@@ -391,6 +391,34 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("with the keys alone: Add closet lands on the new closet's name, and Enter sets its tag on the plan", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="closets"]').click();
+    const add = page.locator(".left-panel:visible [data-cl-add]");
+    await add.waitFor();
+    const cards = await page.locator(".left-panel:visible .clo-card").count();
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll(".left-panel .clo-card").length > n, cards);
+    // The keys went to the plan, a dozen Tabs from the closet just made.
+    await page.waitForFunction(() => document.activeElement?.matches('[data-closets-pane] input[data-cl-field="name"]') ?? false, undefined, { timeout: 5000 });
+    const show = page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last();
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-closet-insert-hint]");
+    expect(await page.locator("[data-closet-insert-hint]").innerText()).toMatch(/press Enter/);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    // Enter did nothing: only a click could set the tag down.
+    await page.mouse.move(2, 2);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Show closet on plan|closet tag/i.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    expect(await page.locator("[data-closet-insert-hint]").count()).toBe(0);
+    // The tag is picked, so the arrows nudge it into its room.
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected, [data-desk]:not(.sp-desk) .is-selected").length > 0, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
   it("a closet tag set down with a Device picked leaves only the tag drawn as picked", async () => {
     const page = await open();
     await openSheet(page, "B1");

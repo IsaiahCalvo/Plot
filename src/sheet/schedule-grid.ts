@@ -1,4 +1,5 @@
 import { bindGridZoom } from "./grid-zoom.ts";
+import { armed } from "../shell/armed.ts";
 import jspreadsheet from "jspreadsheet-ce";
 import { wordMeasurer } from "./grid-measure.ts";
 import { fitColumnWidth } from "./grid-fit.ts";
@@ -2770,6 +2771,7 @@ export function focusScheduleGrid(): boolean {
   state.sink.focus({ preventScroll: true });
   return true;
 }
+armed.focusGrid = focusScheduleGrid;
 
 /**
  * A double-click on a row of a printed table opens the grid with that row

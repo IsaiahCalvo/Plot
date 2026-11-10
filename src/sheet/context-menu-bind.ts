@@ -21,8 +21,7 @@ import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { modalShown } from "../shell/modal-trap.ts";
-import { isPlacing } from "../shell/place-bar.ts";
-import { closetInsertArmed } from "./closet-insert.ts";
+import { armed } from "../shell/armed.ts";
 import { generatedShapeRows, pickedShapeMenu } from "./generated-shape-menu.ts";
 import { handClipKey } from "./hand-gear-pick.ts";
 import { planCopied } from "./hand-gear-clip.ts";
@@ -282,7 +281,7 @@ function onContextMenu(event: MouseEvent): void {
   // A Stencil tile, a symbol or a closet tag rides the pointer: the right-click stops it, as Esc and
   // Done do (AutoCAD ends a command the same way). It opened the menu of the Device dropped last, and
   // the click that closed that menu dropped one more (broken-feel audit, fault 39).
-  if (isPlacing() || closetInsertArmed()) {
+  if (armed.placing() || armed.closetTag()) {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     return;
   }
