@@ -272,7 +272,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
  * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -288,6 +288,21 @@ export function reachValue(text: string): Reach | "" {
 
 export function reachProblem(text: string): string | null {
   return text.trim() === "" || reachValue(text) !== "" ? null : "Reaches the network by takes Cable or Cell (blank follows the model)";
+}
+
+/**
+ * A cable length typed by hand, in whole feet: "85", "85 ft" or "85'". Null when blank or not a length.
+ * A pole camera job has no plan to measure, so its Sheet has no scale and its cables printed no length
+ * unless the Sheet carried a made-up scale (Camden, look pass 5, 2026-11-10).
+ */
+export function typedCableFeet(text: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|')?$/i.exec(text.trim());
+  const feet = match ? Math.round(Number(match[1])) : Number.NaN;
+  return Number.isFinite(feet) && feet > 0 && feet <= 100000 ? feet : null;
+}
+
+export function cableLengthProblem(text: string): string | null {
+  return text.trim() === "" || typedCableFeet(text) !== null ? null : "Cable length takes feet, like 85 (blank lets Plot measure)";
 }
 
 export function isDeviceFieldKey(value: unknown): value is DeviceFieldKey {

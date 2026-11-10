@@ -99,9 +99,18 @@ export function setTokens(texts: Iterable<string>): Set<string> {
   return tokens;
 }
 
+/**
+ * Capitals that are not the master list's codes: "AC/DC" is a power tap, not a Door Contact; "512 GB" is
+ * storage, not a Glass Break Detector; "CR Camera" is Verkada's CR line, not a Card Reader. All three
+ * listed on Cape May Public Works, a one-camera job (look pass 5).
+ */
+function notCodes(text: string): string {
+  return text.replace(/\bAC\/DC\b/g, " ").replace(/(\d\s?)(?:GB|TB|MB)\b/g, "$1").replace(/\bCR(?=\d{2}|\s+(?:Series\s+)?Camera)/g, " ");
+}
+
 /** "CAT 6A" reads CAT6A; "PoE" reads POE, the one code written in mixed case. */
 function joinCodes(text: string): string {
-  return text.replace(/\bCAT ?(5E|6A?)\b/gi, (_, kind: string) => `CAT${kind.toUpperCase()}`).replace(/\bPoE\b/g, "POE");
+  return notCodes(text).replace(/\bCAT ?(5E|6A?)\b/gi, (_, kind: string) => `CAT${kind.toUpperCase()}`).replace(/\bPoE\b/g, "POE");
 }
 
 /**

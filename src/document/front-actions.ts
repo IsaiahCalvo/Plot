@@ -1,6 +1,6 @@
 import { cableTagSnapshot } from "./cable-tag-changes.ts";
 import { deviceMarksOf } from "./new-device-clouds.ts";
-import { legendRows, legendSymbolRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
+import { legendCounts, legendRows, legendSymbolRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
 import { cleanLegendWords, legendLineWordsKey, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
 import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { withCombinedFront, withFrontSheets, withListSheet } from "./front-sheets.ts";
@@ -68,7 +68,7 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
     case "editFront": {
       if (action.edit.field === "legendRow") {
         // Plot shows a row once its symbol is placed; a different choice is his, kept in the overrides store.
-        const placed = (placedCounts(document).get(action.edit.blockId) ?? 0) > 0;
+        const placed = (legendCounts(document).get(action.edit.blockId) ?? 0) > 0;
         const hidden = action.edit.shown === placed ? undefined : !action.edit.shown;
         const after = withOverride(document, legendRowKey(action.edit.blockId), hidden, action.edit.by ?? "desk", now);
         return after.overrides === document.overrides ? {} : { overrides: after.overrides };

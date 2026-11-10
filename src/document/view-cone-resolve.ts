@@ -19,7 +19,7 @@ export type CameraOptics =
   | { readonly kind: "none" }
   /** A camera Plot has no lens figures for. */
   | { readonly kind: "noLens"; readonly product: string }
-  | { readonly kind: "lens"; readonly product: string; readonly lens: CameraLens; readonly heightM: number | null };
+  | { readonly kind: "lens"; readonly product: string; readonly lens: CameraLens; readonly heightM: number | null; /** No model known: the stand-in lens (aimOptics). */ readonly assumed?: true };
 
 type Doc = {
   readonly typicals?: readonly Typical[];
@@ -87,6 +87,25 @@ export function cameraOptics(document: Doc, device: Device): CameraOptics {
   return lens ? { kind: "lens", product: camera.product, lens, heightM } : { kind: "noLens", product: camera.product };
 }
 
+/** What an aimed camera with no model draws its cone with: a common fixed dome, 90° across at 1080p. */
+export const ASSUMED_LENS: CameraLens = { hfovDeg: 90, hPixels: 1920, layout: "single" };
+export const ASSUMED_CAMERA = "Camera with no model (90° lens assumed)";
+
+/**
+ * The optics a cone is drawn and aimed with. An existing camera the job does
+ * not buy has no Typical, so no lens, and its aim could not be drawn at all
+ * (Calvary Old Bridge B01: nine old cameras, look pass 5). A Device of a
+ * camera Block with no camera part takes a stand-in lens, so its heading can
+ * be typed and shown. The schedules keep to cameraOptics: they print no
+ * figures for a lens nobody chose.
+ */
+export function aimOptics(document: Doc, device: Device): CameraOptics {
+  const optics = cameraOptics(document, device);
+  if (optics.kind !== "none") return optics;
+  const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+  return block?.categoryId === "cameras" ? { kind: "lens", product: ASSUMED_CAMERA, lens: ASSUMED_LENS, heightM: null, assumed: true } : optics;
+}
+
 /** The Sheet's plan scale (paper inches per real inch), or null when it has none. */
 export function sheetPlanScale(sheet: Sheet): number | null {
   const underlay = sheet.viewport.underlay;
@@ -112,8 +131,10 @@ export function coneDrawnShort(wallCount: number, view: Device["view"]): boolean
 /** A placed Device's cone on its Sheet, or null (no lens, no scale, out of reach, not placed). */
 export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): ViewCone | null {
   if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return null;
-  const optics = cameraOptics(document, device);
+  const optics = aimOptics(document, device);
   if (optics.kind !== "lens") return null;
+  // A stand-in lens draws only once he aims it: an old camera nobody aimed shows no cone.
+  if (optics.assumed && device.view === undefined) return null;
   const walls = planWalls(sheet);
   return viewCone({
     lens: optics.lens,

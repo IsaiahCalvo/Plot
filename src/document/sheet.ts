@@ -240,8 +240,11 @@ export function withSetWideTitle(fresh: TitleBlock, from: TitleBlock | undefined
   if (!from) return fresh;
   const copied: Partial<Record<TitleBlockTextField, string>> = {};
   for (const field of SET_WIDE_TITLE_FIELDS) copied[field] = from[field];
+  // The project name he typed in the title block is the set's too. A Sheet added later took the job's
+  // file name instead, so Davion's set read "Davion Inc." on 18 Sheets and "Davion" on 12 (look pass 6, 2026-11-10).
+  const projectName = from.projectName.trim() ? { projectName: from.projectName } : {};
   // The status stamp is the set's too, so a new Sheet stamps like the rest.
-  return { ...fresh, ...copied, forRecord: from.forRecord, ...(from.stamp ? { stamp: from.stamp } : {}) };
+  return { ...fresh, ...copied, ...projectName, forRecord: from.forRecord, ...(from.stamp ? { stamp: from.stamp } : {}) };
 }
 
 /** The status word the strip prints in red beside REVISION; "" when the stamp is off. */

@@ -1,3 +1,4 @@
+import { planScaleOf } from "../document/pathways.ts";
 import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
 import { kindWord } from "./kind-word.ts";
@@ -358,6 +359,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
       : stat(STATUS_WORDS[statusOf(device)]))}
     ${exitSupplyRow(document, device)}
     ${lockModelRow(document, device)}
+    ${cableLengthRow(document, device)}
     ${pagingRows(document, [device])}
     ${row("Description", area({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }), "data-tall")}
     ${place}`;
@@ -457,6 +459,18 @@ function pagingRows(document: PlotDocument, devices: readonly Device[]): string 
  * gap S30-15): one door type then covers doors whose strikes differ, and the
  * BOM buys the typed model. Shown only on a Device whose door Typical has a lock.
  */
+/**
+ * A cable length typed by hand, where Plot has nothing to measure: the Device's Sheet has no Drawing
+ * Scale (a pole camera job with no plan, Camden, look pass 5). Shown too wherever one is already typed.
+ */
+function cableLengthRow(document: PlotDocument, device: Device): string {
+  const typed = deviceField(device, "cableLength");
+  const placement = device.placement;
+  const sheet = placement.kind === "placed" ? document.sections.flatMap((section) => section.sheets).find((item) => item.id === placement.sheetId) : undefined;
+  if (!typed && (!sheet || planScaleOf(sheet) !== null)) return "";
+  return row("Cable length", input({ edit: "device-cable-length", value: typed, label: "Cable length", placeholder: "Plot can't measure here", numeric: true, unit: "ft", data: `data-device-id="${esc(device.id)}"` }));
+}
+
 function lockModelRow(document: PlotDocument, device: Device): string {
   const link = device.typical;
   const typical = link?.kind === "ref" ? document.typicals.find((t) => t.id === link.typicalId) : undefined;
@@ -1151,6 +1165,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "device-old-tag":
       // The tag on the drawings he rebuilt from (Davion gap 21): kept for Find, printed nowhere.
       return { action: { type: "editScheduleField", deviceId, field: "oldTag", value: field.value.trim() }, done: field.value.trim() ? "Old tag saved" : "Old tag cleared" };
+    case "device-cable-length":
+      return { action: { type: "editScheduleField", deviceId, field: "cableLength", value: field.value.trim() }, done: field.value.trim() ? "Cable length saved" : "Plot measures the cable again" };
     case "device-lock-model":
       return { action: { type: "editScheduleField", deviceId, field: "lockModel", value: field.value.trim() }, done: field.value.trim() ? "This door's lock saved" : "The lock follows its Typical" };
     case "devices-zone":

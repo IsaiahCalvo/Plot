@@ -5,7 +5,7 @@ import { allSheets } from "../document/sheet.ts";
 import { lensRange, lensZooms } from "../document/typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg } from "../document/view-cone.ts";
 import { floorReachM } from "../document/view-cone-geometry.ts";
-import { cameraOptics, deviceViewCone, sheetPlanScale } from "../document/view-cone-resolve.ts";
+import { aimOptics, deviceViewCone, sheetPlanScale } from "../document/view-cone-resolve.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 
 /**
@@ -26,7 +26,7 @@ function isCameraBlock(document: PlotDocument, device: Device): boolean {
 
 export function viewConeSection(document: PlotDocument, device: Device): string {
   const { esc, row, section, selectBox, input, stat, canEdit, num } = ppKit;
-  const optics = cameraOptics(document, device);
+  const optics = aimOptics(document, device);
   if (optics.kind === "none") {
     return isCameraBlock(document, device) ? section("view", "View", note("Give this camera a Typical to see its view.")) : "";
   }

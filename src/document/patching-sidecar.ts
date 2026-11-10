@@ -32,7 +32,7 @@ export function workbookRows(onDisk: Uint8Array): string[][] | null {
 }
 
 /** True when the Excel on disk holds edits the job does not have, so Plot must not write over it. */
-export function excelHoldsEdits(onDisk: Uint8Array, lastWritten: readonly (readonly string[])[] | null, next: readonly (readonly string[])[]): boolean {
+export function excelHoldsEdits(onDisk: Uint8Array, lastWritten: readonly (readonly string[])[] | null, next: readonly (readonly string[])[], typed?: readonly (readonly string[])[]): boolean {
   if (!lastWritten) return false;
   let rows: string[][];
   try {
@@ -44,6 +44,8 @@ export function excelHoldsEdits(onDisk: Uint8Array, lastWritten: readonly (reado
   const disk = rowKeys(rows);
   const last = rowKeys(lastWritten);
   if (disk.length === last.length && disk.every((key, i) => key === last[i])) return false;
-  const have = new Set(rowKeys(next));
+  // `typed` is the job with nothing filled in for him (no Block name for a blank Description, no room for a
+  // blank Location): a row he added and left those blank is in the job once applied.
+  const have = new Set([...rowKeys(next), ...rowKeys(typed ?? [])]);
   return !disk.every((key) => have.has(key));
 }

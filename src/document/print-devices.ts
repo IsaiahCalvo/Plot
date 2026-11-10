@@ -554,7 +554,24 @@ export function ownBubblesIn(document: TagDocument, devices: readonly Device[], 
 /** The Devices that print a tag: a door's contact and REX and closet gear print as bare symbols (tagsOnPlan). */
 export function taggedDevices<T extends Device>(document: TagDocument, devices: readonly T[]): T[] {
   const bubbles = bubblesOn(document);
-  return devices.filter((device) => tagsOnPlan(document, device, bubbles));
+  const tagged = devices.filter((device) => tagsOnPlan(document, device, bubbles));
+  if (!("stencil" in document)) return tagged;
+  // Like gear stacked at one closet prints one run of tags under its one symbol, not a bubble each (head-end-stack.ts).
+  const placed = devices.filter((device): device is T & Placed => device.placement.kind === "placed");
+  const stacked = new Set(headEndStacks(document as Parameters<typeof headEndStacks>[0], placed).flatMap((stack) => [stack.lead.id, ...stack.rest.map((device) => device.id)]));
+  return stacked.size > 0 ? tagged.filter((device) => !stacked.has(device.id)) : tagged;
+}
+
+/** A stack's run of tags under its symbol (head-end-stack.ts): bubbles keep off it too. */
+function stackLabelBoxes(document: TagDocument, shown: readonly Placed[]): PlanTextBox[] {
+  if (!("stencil" in document)) return [];
+  const sizePt = tagSizePt(document.tagSizePt) * STACK_LABEL_SHARE;
+  return headEndStacks(document as Parameters<typeof headEndStacks>[0], shown).map((stack) => {
+    const p = stack.lead.placement;
+    const half = widthOf(stack.label, sizePt, false) / 2;
+    const top = p.yIn + p.heightIn / 2;
+    return { text: stack.label, own: true, x0: p.xIn - half, y0: top, x1: p.xIn + half, y1: top + (sizePt / 72) * 1.3 };
+  });
 }
 
 /** The symbols that print with no tag: a bubble keeps off them as it keeps off Plot's own words. */
@@ -663,7 +680,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = taggedDevices(document, shown);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(shown, devices)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(shown, devices), ...stackLabelBoxes(document, shown)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn: tag.box.right - tag.box.left } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -704,9 +721,10 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     const wide = widthOf(stack.label, sizePt, false);
     page.inLayer(stack.lead.layerId, () => page.haloTextIn({ xIn: view.x + p.xIn - wide / 2, yIn: view.y + p.yIn + p.heightIn / 2 + (sizePt / 72) * 0.95, text: stack.label, sizePt, color: tagInk(stack.lead), halo: TAG_HALO, font: TAG_FONT }));
   }
-  const tagged = taggedDevices(document, devices);
+  // From every Device, so a stack's lead is seen with its stack and prints no bubble of its own.
+  const tagged = taggedDevices(document, every);
   const bubbleIn = sheetBubbleIn(document, tagged);
-  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
+  const tags = printedTags(tagged, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(devices, tagged), ...stackLabelBoxes(document, every)], symbolHostOf(document), ownBubblesIn(document, tagged, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     const wordPt = sheetBubbleWordPt(document, tagged, bubbleIn);

@@ -726,16 +726,17 @@ function isHeadingRow(cells: readonly string[], tagAt: number): boolean {
  * Excel's rows: the header, then each closet's heading on a row of its own
  * (under Tag) and its rows. The columns follow the job's print order, the
  * ones that do not print after them, and Sheet just before Location; the
- * rows follow "Print in this order" (patching-print.ts).
+ * rows follow "Print in this order" (patching-print.ts). "typed" leaves a blank Description blank, where
+ * "shown" (what Excel gets) writes the Block's name.
  */
-export function patchingTableOf(document: PatchingRowsHost): string[][] {
+export function patchingTableOf(document: PatchingRowsHost, cells: "shown" | "typed" = "shown"): string[][] {
   const keys: (PatchingPrintKey | "sheet")[] = patchingExcelKeys(document).flatMap((key) => (key === "location" ? ["sheet" as const, key] : [key]));
   const headers = keys.map((key) => PATCHING_XLSX_HEADERS[XLSX_KEYS.indexOf(key)]!);
   const tagAt = keys.indexOf("tag");
   return [
     headers,
     ...sortPatchingLines(patchingLinesOf(document), document).map((line) =>
-      line.kind === "band" ? keys.map((_key, at) => (at === tagAt ? line.heading : "")) : keys.map((key) => xlsxCell(line.row, key)),
+      line.kind === "band" ? keys.map((_key, at) => (at === tagAt ? line.heading : "")) : keys.map((key) => (cells === "typed" && key === "description" ? line.row.description : xlsxCell(line.row, key))),
     ),
   ];
 }
@@ -743,9 +744,20 @@ export function patchingTableOf(document: PatchingRowsHost): string[][] {
 /** PATCHING_XLSX_HEADERS' keys, in its order. */
 const XLSX_KEYS = ["tag", "description", "sheet", "location", "switch", "switchPort", "patchPanelPort", "vlan", "ip", "subnetMask", "gateway", "mac"] as const;
 
-/** Excel's Location is the room only (blank when none), so a blank never comes back as a Sheet number. */
+/**
+ * Excel's Location is the room only (blank when none), so a blank never comes back as a Sheet number.
+ * A blank Description is the Block's name, as the printed schedule shows it (hand-off walk, Nov 10);
+ * an import reads that name back as nothing typed (blockNameAsBlank), so a round trip changes nothing.
+ */
 function xlsxCell(row: PatchingRowView, key: PatchingPrintKey | "sheet"): string {
+  if (key === "description" && !row.description.trim()) return row.blockName ?? "";
   return key === "location" ? row.room : row[key];
+}
+
+/** An Excel Description that is only the Device's Block name is the one Plot wrote for a blank: nothing typed. */
+function blockNameAsBlank<R extends { description: string }>(row: R, device: Device, document: PatchingRowsHost): R {
+  const words = row.description.trim();
+  return words && words === rowViewOf(device, "", document).blockName ? { ...row, description: "" } : row;
 }
 
 export function serializePatchingTsv(document: PatchingRowsHost): string {
@@ -959,8 +971,9 @@ export function applyPatchingExcelOn(input: {
   const created: Device[] = [];
   const added: { tag: string; block: string }[] = [];
 
-  for (const row of unique.rows) {
-    const existing = byTag.get(row.tag);
+  for (const excelRow of unique.rows) {
+    const existing = byTag.get(excelRow.tag);
+    const row = existing ? blockNameAsBlank(excelRow, existing, input.document) : excelRow;
     if (!existing) {
       const picked = input.blocks?.[row.tag];
       const block = picked

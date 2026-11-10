@@ -1,3 +1,4 @@
+import { canvasPt } from "../paper-tokens.ts";
 import type { PdfFont, PdfPageBuilder } from "../pdf-write.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import { textWidth, type RiserItem } from "./riser-items.ts";
@@ -13,6 +14,13 @@ const INK = "#111111";
 /** Schneider sets "th" at 3.24 pt against 5.04 pt, raised about a third of the size. */
 export const SUP_SCALE = 3.24 / 5.04;
 export const SUP_RISE = 0.33;
+/**
+ * No riser text prints under 4.5 pt on 11x17 (look pass six: the raised "st" and "nd" measured 4.2 pt on Cape May
+ * PD C01 and 3.88 pt on CPC C02). The raised letters keep Schneider's share of the line where that is big
+ * enough, and never draw bigger than the line itself.
+ */
+export const SUP_MIN_PT = canvasPt(4.6);
+const supSize = (sizePt: number): number => Math.min(sizePt, Math.max(sizePt * SUP_SCALE, SUP_MIN_PT));
 
 type Run = { readonly text: string; readonly sizePt: number; readonly rise: number };
 
@@ -22,7 +30,7 @@ export function textRuns(item: Extract<RiserItem, { kind: "text" }>): Run[] {
   const [from, to] = item.sup;
   return [
     { text: item.text.slice(0, from), sizePt: item.sizePt, rise: 0 },
-    { text: item.text.slice(from, to), sizePt: item.sizePt * SUP_SCALE, rise: item.sizePt * SUP_RISE },
+    { text: item.text.slice(from, to), sizePt: supSize(item.sizePt), rise: item.sizePt * SUP_RISE },
     { text: item.text.slice(to), sizePt: item.sizePt, rise: 0 },
   ].filter((run) => run.text.length > 0);
 }

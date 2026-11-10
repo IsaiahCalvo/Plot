@@ -10,7 +10,7 @@ import { read, write, type Command } from "./command-types.ts";
 import { openJob } from "./session.ts";
 import { MAX_UNDERLAY_LEVELS, MAX_UNDERLAY_WEIGHT_PT, isUnderlayTone, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { underlayMeasure } from "./plan-tone.ts";
-import { cameraOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
+import { aimOptics, deviceViewCone } from "../document/view-cone-resolve.ts";
 import { DORI_PURPOSES, headHeadingsDeg, isViewPurpose, purposeOf, viewAngleDeg, type DeviceViewPatch } from "../document/view-cone.ts";
 
 /**
@@ -73,7 +73,7 @@ function layerList(document: PlotDocument, sheet: Sheet) {
 /** A camera's view, as the Device card's View section shows it. */
 function cameraView(document: PlotDocument, ref: string) {
   const device = findDeviceRef(document, ref);
-  const optics = cameraOptics(document, device);
+  const optics = aimOptics(document, device);
   if (optics.kind === "none") throw new ArgsError(`${device.name} has no camera in its Typical.`);
   if (optics.kind === "noLens") return { device: device.name, camera: optics.product, cone: null, note: "Plot has no lens figures for this camera yet." };
   const sheet = device.placement.kind === "placed" ? allSheets(document).find((s) => s.id === (device.placement.kind === "placed" ? device.placement.sheetId : "")) : undefined;
@@ -112,7 +112,7 @@ export const RANGE_COMMANDS: Command[] = [
         if (/^\s*even\s*$/i.test(heads)) patch.headsDeg = null;
         else {
           const document = openJob(ctx.root, arg(args, 0, "the job")).document;
-          const optics = cameraOptics(document, findDeviceRef(document, ref));
+          const optics = aimOptics(document, findDeviceRef(document, ref));
           const count = optics.kind === "lens" && optics.lens.layout === "heads" ? (optics.lens.sensors ?? 1) : 1;
           if (count < 2) throw new ArgsError(`${ref} has one lens: turn it with --heading.`);
           const list = heads.split(",").map((part) => Number(part.replace(/°\s*$/, "").trim()));
