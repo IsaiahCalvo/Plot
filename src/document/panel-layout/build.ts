@@ -332,6 +332,24 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
 }
 
 /**
+ * The box each of a panel's batteries sits in, in the order of `batteries`: the supply's own box
+ * (LPS-1-01) for the pair an outside supply charges, else the panel. The pairs sit at the list's end,
+ * one per supply, as `batteries` lays them out.
+ */
+export function batteryBoxes(build: Pick<PanelBuild, "panel" | "supplies" | "batteries">): string[] {
+  const boxes = build.batteries.map(() => build.panel.tag);
+  let end = boxes.length;
+  for (const supply of [...build.supplies].reverse()) {
+    if (supply.inKit) continue;
+    const n = supply.product.maker === "AMAG" ? 1 : 2;
+    if (end - n < 0 || build.batteries.slice(end - n, end).some((b) => b !== BATTERY_7AH)) break;
+    if (supply.enclosureTag) for (let i = end - n; i < end; i += 1) boxes[i] = supply.enclosureTag;
+    end -= n;
+  }
+  return boxes;
+}
+
+/**
  * The board whose Door 1 (the AC12's Reader 1) takes the job's PIM400-485s: the first AC12 or AC42.
  * Verkada, "Schlage AD Series Wireless Lock Setup", read 2026-10-03:
  * https://help.verkada.com/access-control/installation/wiring-best-practices-for-third-party-wireless-locks/ad-series-wireless-lock-setup

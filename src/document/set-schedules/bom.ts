@@ -10,6 +10,7 @@ import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { batteryBoxes } from "../panel-layout/build.ts";
 import { BATTERY_7AH, type Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
@@ -371,10 +372,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing) continue;
-      const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${part.description}`.toLowerCase();
+      // "Junction Box (See Note 2)" points at a note on the detail Sheet; on this Sheet there is no Note 2 (look pass 11).
+      const words = part.description.replace(/\s*\(see note \d+[a-z]?\)/gi, "");
+      const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${words}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
-      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
+      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
       // A row that counts more than one per Device (two panel pairs on a pole) buys that many each (Camden gap 4).
       entry.qty += users.length * partQty(part);
       entry.codes.add(typicalCode(typical));
@@ -612,8 +615,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
-    for (const supply of build.supplies) if (!supply.inKit) add("Supply", mark(supply.product), tag, id);
-    for (const battery of build.batteries) add("Battery", mark(battery), tag, id);
+    // A supply in its own box beside the panel, and the batteries it charges, are in that box: LPS-1-01, not ACP-1-01 (look pass 11).
+    for (const supply of build.supplies) if (!supply.inKit) add("Supply", mark(supply.product), supply.enclosureTag ?? tag, id);
+    const boxes = batteryBoxes(build);
+    build.batteries.forEach((battery, at) => add("Battery", mark(battery), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
   // A pole or outdoor enclosure's own gear: the NetWay or the NEMA box, its switch and supply, a surge protector per camera.
