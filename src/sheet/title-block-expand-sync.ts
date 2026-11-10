@@ -1,5 +1,6 @@
 import { armFields } from "./title-block-fields.ts";
 import { copyOf, floatStrip, innerOf } from "./title-block-expand-view.ts";
+import { JOB_NUMBER, ensureJobLine, markJobLine } from "./title-block-job-line.ts";
 
 /**
  * After a paint, the big copy shows what the Sheet's title block says. The
@@ -15,6 +16,9 @@ export function mirrorFromSheet(strip: HTMLElement, host: HTMLElement): void {
   const sheetInner = innerOf(strip);
   const floatInner = innerOf(float);
   if (!float || !sheetInner || !floatInner) return;
+  // A paint draws the Sheet's strip with no job number line when the job has none; both keep the place to type one.
+  ensureJobLine(sheetInner);
+  ensureJobLine(floatInner);
   const from = [...sheetInner.querySelectorAll<HTMLElement>("[data-field]")];
   const to = [...floatInner.querySelectorAll<HTMLElement>("[data-field]")];
   const same = from.length === to.length && from.every((el, i) => el.dataset.field === to[i]?.dataset.field);
@@ -36,5 +40,6 @@ export function mirrorFromSheet(strip: HTMLElement, host: HTMLElement): void {
       else target.setAttribute("style", style);
     }
     target.classList.toggle("is-cut", source.classList.contains("is-cut"));
+    if (target.dataset.field === JOB_NUMBER) markJobLine(target);
   });
 }

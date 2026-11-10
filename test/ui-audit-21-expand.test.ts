@@ -24,7 +24,8 @@ describe("the expanded title block fits between the rails", () => {
 
   it("never scrolls sideways inside its card, and stays one strip", () => {
     const css = src("src/styles/title-block-expand.css");
-    expect(css).toMatch(/\.tb-expand-card \{[^}]*overflow: hidden;/);
+    // Clip, not hidden: nothing in the card scrolls. Zoomed in, its camera pans it (title-block-expand-gestures.ts).
+    expect(css).toMatch(/\.tb-expand-card \{[^}]*overflow: clip;/);
     expect(css).not.toContain("data-flow");
     expect(src("src/sheet/title-block-expand.ts")).not.toContain("scrollLeft");
   });

@@ -34,6 +34,7 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { WHEEL_SETTLE_MS, createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
@@ -1830,14 +1831,29 @@ export function bindDesk(input: {
     ready: () => started,
     placePaper,
     setZoom(zoom, about) {
+      // The big title block is up: the zoom buttons and menu work its camera (title-block-expand-gestures.ts).
+      const card = liveCardCamera();
+      if (card) {
+        card.setZoom(zoom, about);
+        return;
+      }
       if (input.focus === "viewport") {
         zoomPlanAbout(zoom * viewportZoomBase(), about);
         return;
       }
       zoomAbout(zoom, about);
     },
-    zoomToClientBox,
+    zoomToClientBox(box, how) {
+      // The Sheet does not move under the big title block.
+      if (liveCardCamera()) return;
+      zoomToClientBox(box, how);
+    },
     step(direction) {
+      const card = liveCardCamera();
+      if (card) {
+        card.step(direction);
+        return;
+      }
       // Survey's buttons and Ctrl +/- glide to the next rung; a quick second
       // press carries on from where the glide is headed.
       if (input.focus === "viewport") {
@@ -1847,6 +1863,11 @@ export function bindDesk(input: {
       glideTo(floored(stepZoom(glideTarget(), direction)), undefined, "tween");
     },
     apply(choice: ZoomChoice) {
+      const card = liveCardCamera();
+      if (card) {
+        card.apply(choice);
+        return;
+      }
       if (choice === "fit-sheet") {
         if (input.focus === "viewport") {
           // An added view's Fit is its own printed framing.
@@ -1917,6 +1938,7 @@ export function bindDesk(input: {
     },
     reveal,
     extents() {
+      if (liveCardCamera()) return false;
       // AutoCAD's ZOOM Extents: "Zooms to display the maximum extents of all objects." On the paper
       // the objects are the Sheet and its title block, so it is Fit sheet.
       if (input.focus !== "viewport" || !viewportEl) {
@@ -1937,6 +1959,7 @@ export function bindDesk(input: {
       return true;
     },
     previous() {
+      if (liveCardCamera()) return false;
       settleView();
       const key = viewKey();
       const back = viewBack.get(key) ?? [];

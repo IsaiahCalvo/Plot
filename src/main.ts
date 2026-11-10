@@ -1,3 +1,4 @@
+import { frontOf } from "./document/front-matter.ts";
 import { rehomedWords } from "./document/closet-homes.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
@@ -3282,6 +3283,22 @@ function isTextField(field: string): field is TitleBlockTextField {
 }
 
 async function editField(field: string, value: string): Promise<void> {
+  if (field === "jobNumber" && state.document) {
+    // The job number is the set's: typed in any Sheet's title block, it changes every Sheet and the cover.
+    if (frontOf(state.document).jobNumber === value.trim()) return;
+    try {
+      typeIntoField("field:jobNumber", { type: "editFront", edit: { field: "jobNumber", value } }, "Change the job number");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "That job number could not be used", "error");
+      return;
+    }
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      fieldSaveTimer = undefined;
+      void persistOpen("Saved title block");
+    }, 280);
+    return;
+  }
   if (!state.selectedSheetId || !isTextField(field)) {
     return;
   }

@@ -30,6 +30,17 @@
   --tb-gutter: var(--sp-4);
   position: fixed;
   z-index: 4;
+  /* Zoomed in, the card is bigger than the canvas and runs under the floating
+     chrome, as the Sheet does. Clip, not hidden: nothing here scrolls, so a
+     caret out of view cannot scroll the host under the camera. */
+  overflow: clip;
+  /* A pinch or a two-finger scroll is the camera's (title-block-expand-gestures.ts). */
+  touch-action: none;
+}
+
+.tb-expand.is-panning,
+.tb-expand.is-panning * {
+  cursor: grabbing;
 }
 
 .tb-expand-scrim {
@@ -57,20 +68,18 @@
   right: var(--tb-gutter);
   bottom: calc(var(--tb-room-bottom, 0px) + var(--sp-3));
   left: var(--tb-gutter);
-  display: grid;
-  place-items: center;
   pointer-events: none;
 }
 
-/* The copy is scaled to fit across the canvas (placeHost), so the card never
-   scrolls sideways. */
+/* The copy is scaled to fit across the canvas (placeHost). The camera
+   (setCardCam) sizes it and sets `translate`, so the card sits in the room's
+   middle at the fit and follows a zoom or a pan from there. */
 .tb-expand-card {
-  max-width: 100%;
-  max-height: 100%;
-  min-width: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
   padding: var(--sp-3);
-  overflow: hidden;
-  overscroll-behavior: contain;
+  overflow: clip;
   border-radius: var(--r-panel);
   background: var(--paper);
   box-shadow: var(--shadow-float);

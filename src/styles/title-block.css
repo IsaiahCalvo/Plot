@@ -234,6 +234,36 @@
   margin-top: 0.04in;
 }
 
+/* Title block mode, a job with no number (title-block-job-line.ts): the line
+   is a place to type one. It takes no room, so the lines above sit where they
+   print, and its gray says it is not on the paper. Typed in, it is the
+   printed line above. */
+.proj-job.is-empty {
+  position: relative;
+  top: 0.04in;
+  height: 0;
+  margin-top: 0;
+  white-space: nowrap;
+  color: var(--ink-faint);
+}
+
+.proj-job.is-empty [data-field] {
+  display: inline-block;
+  min-width: 1ch;
+}
+
+.proj-job.is-empty [data-field]::after {
+  content: "None. Does not print.";
+}
+
+/* On the Sheet the gray line shows only while he types in it; the big copy
+   (title-block-expand.css) always shows it. Transparent, not hidden: Tab must
+   still land on it, and opacity would make a layer (see .tb-commit). */
+.title-strip:not(.tb-float-strip) .proj-job.is-empty:not(:focus-within) {
+  color: transparent;
+  pointer-events: none;
+}
+
 /* The title keeps its 0.7in box whatever its length (BUGHUNT-3, finding 6). */
 .proj-title {
   flex: 0 0 0.7in;

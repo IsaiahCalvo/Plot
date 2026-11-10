@@ -11,7 +11,8 @@ import {
 import { drawingNumber, stampWord, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
-import { jobNumberLine } from "../document/front-matter.ts";
+import { frontOf, jobNumberLine } from "../document/front-matter.ts";
+import { JOB_LINE_LEAD } from "./title-block-job-line.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { sheetRevisionRows } from "../document/revisions.ts";
 import { titleBlockLinesSvg } from "./title-block-lines.ts";
@@ -73,10 +74,16 @@ function revisionRows(sheet: Sheet, document: PlotDocument): string {
     .join("");
 }
 
-/** The job number under the address, only when one is typed (decision 7): no empty label otherwise. */
+/**
+ * The job number under the address, only when one is typed (decision 7): no
+ * empty label otherwise. The number is a field (Isaiah, 2026-11-10); the
+ * words before it are the line's own. Title block mode adds the empty line
+ * itself, to type a first number in (title-block-job-line.ts).
+ */
 function jobLine(document: PlotDocument): string {
   const line = jobNumberLine(document);
-  return line ? `\n            <div class="proj-job">${esc(line)}</div>` : "";
+  if (!line) return "";
+  return `\n            <div class="proj-job">${JOB_LINE_LEAD}<span${field("jobNumber")}>${esc(line.slice(JOB_LINE_LEAD.length))}</span></div>`;
 }
 
 export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }): string {
@@ -194,8 +201,10 @@ export function titleBlockEditFields(input: { sheet: Sheet; document: PlotDocume
       ),
     )
     .join("");
+  // The job number is the set's, not the Sheet's: one more commit input, always there so a first number can be typed.
+  const job = `<input class="tb-commit" data-tb-field="jobNumber" value="${esc(frontOf(input.document).jobNumber)}" tabindex="-1" aria-hidden="true" autocomplete="off" />`;
   const forRecord = `<button type="button" class="tb-commit" data-tb-for-record="true" tabindex="-1" aria-hidden="true"></button>`;
-  return `${values}${revisions}${forRecord}`;
+  return `${values}${job}${revisions}${forRecord}`;
 }
 
 export { viewportBoxInches } from "../document/sheet.ts";
