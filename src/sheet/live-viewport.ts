@@ -1,6 +1,8 @@
 import { findViewport, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
 import { drawingScaleLabel, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet } from "../document/scale.ts";
+import { sheetSeenBy } from "../document/print-enlarged.ts";
+import type { PlotDocument } from "../document/model.ts";
 
 /**
  * Which view Viewport mode works in (docs/ui/viewports/DESIGN.md): null is
@@ -41,4 +43,23 @@ export function liveCamFor(): string | null {
 
 export function noteLiveCam(id: string | null): void {
   camFor = id;
+}
+
+/**
+ * The Sheet and job the live layers draw from: inside an added view, the Sheet as that view sees
+ * it (its hidden Layers stay hidden); in the main view, the Sheet and job as they are.
+ */
+export function liveLayersOf(sheet: Sheet, document: PlotDocument): { sheet: Sheet; document: PlotDocument } {
+  const live = liveExtraViewport(sheet);
+  const seen = live ? sheetSeenBy(sheet, live) : sheet;
+  if (seen === sheet) return { sheet, document };
+  return {
+    sheet: seen,
+    document: {
+      ...document,
+      sections: document.sections.map((section) =>
+        section.sheets.some((item) => item.id === sheet.id) ? { ...section, sheets: section.sheets.map((item) => (item.id === sheet.id ? seen : item)) } : section,
+      ),
+    },
+  };
 }
