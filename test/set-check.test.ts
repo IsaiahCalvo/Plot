@@ -1,4 +1,9 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { checkIssuedSet, MIN_TEXT_PT } from "../src/document/set-check.ts";
@@ -22,6 +27,7 @@ describe("job check reads an issued set", () => {
     expect(found.camerasWithoutCone).toEqual([]);
     expect(found.cables).toEqual({ rows: 0, noLength: [], noEnd: [] });
     expect(found.notInLegend).toEqual([]);
+    expect(found.counts).toEqual({ onPlans: 0, counted: 0, countedNotOnPlan: [], onPlanNotCounted: [] });
     expect(found.tags).toEqual({ devices: 0, notOnPlan: [], onNoOtherPage: [] });
   });
 
@@ -38,5 +44,24 @@ describe("job check reads an issued set", () => {
   it("keeps a cloud's revision number at the floor on 11x17", () => {
     expect(CLOUD_DELTA_TEXT_PT * halfSizeTransform().scale).toBeGreaterThanOrEqual(MIN_TEXT_PT);
     expect(cloudDelta).toBeTypeOf("function");
+  });
+
+  it("names a Device the job buys that no plan of the set shows", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-set-check-"));
+    try {
+      for (const argv of [["job", "new", "Counts", "--name", "Counts"], ["device", "add", "Counts", "--block", "C", "--sheet", "B01", "--at", "12,12"], ["device", "add", "Counts", "--block", "C", "--sheet", "B01", "--at", "20,12"]]) {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(reply.error);
+      }
+      const base = parsePlot(readFileSync(path.join(root, "Counts", "Counts.plt"), "utf8"));
+      const agree = await checkIssuedSet(await renderIssuePdf(base, { kind: "range", from: 1, to: 1 }), base);
+      expect(agree.counts).toEqual({ onPlans: 2, counted: 2, countedNotOnPlan: [], onPlanNotCounted: [] });
+      // The second camera sits on a Sheet the set does not hold: bought, but on no plan a reader sees.
+      const lost = { ...base, devices: base.devices.map((device, at) => (at === 1 && device.placement.kind === "placed" ? { ...device, placement: { ...device.placement, sheetId: "gone" } } : device)) };
+      const found = await checkIssuedSet(await renderIssuePdf(base, { kind: "range", from: 1, to: 1 }), lost);
+      expect(found.counts.countedNotOnPlan).toEqual(["C-1-02"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
