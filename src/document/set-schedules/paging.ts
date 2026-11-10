@@ -51,6 +51,12 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
     };
   });
   const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + Number(r.cells[5]), 0)), fmt(rows.reduce((s, r) => s + Number(r.cells[6]), 0)), "", "", "", "", "", ""];
+  // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
+  // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
+  if (rows.length > 0 && rows.every((row) => !row.cells[0])) {
+    const keep = (_: unknown, index: number) => index !== 0;
+    return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], total: total.filter(keep) };
+  }
   return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS, groups: [{ heading: "", rows }], ...(rows.length ? { total } : {}) };
 }
 

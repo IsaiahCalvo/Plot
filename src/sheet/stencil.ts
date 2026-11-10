@@ -253,6 +253,8 @@ export function renderDeleteDialogHtml(input: {
   mode: DeviceDeleteMode;
   /** Who loses its landing: "CR-1-01 and CR-1-02 land on it. …" (bughunt 14). */
   landed?: string;
+  /** The last revision that went out. Its tags are in the installer's hands, so the box says so and leads with Leave a gap. */
+  issued?: string;
 }): string {
   return `
     <div class="dialog-backdrop" data-delete-dialog>
@@ -263,6 +265,7 @@ export function renderDeleteDialogHtml(input: {
         </div>
         ${input.landed ? `<p class="dialog-sub" data-delete-landed>${escapeAttr(input.landed)}</p>` : ""}
         <p class="dialog-sub">Renumber the tags after ${/^\d+ Devices$/.test(input.name) ? "them" : "it"}, or leave a gap in the numbers. Plot remembers your choice.</p>
+        ${input.issued ? `<p class="dialog-sub" data-delete-issued>Revision ${escapeAttr(input.issued)} is out with these tags. Renumber changes tags the installer already has.</p>` : ""}
         <div class="dialog-actions">
           <button type="button" class="secondary" data-delete-cancel>Cancel</button>
           <button type="button" class="${input.mode === "gap" ? "" : "secondary"}" data-delete-mode="gap" aria-pressed="${input.mode === "gap" ? "true" : "false"}">Leave a gap</button>

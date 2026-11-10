@@ -65,6 +65,17 @@ describe("paging zones and checks", () => {
     return zoneAll(doc, "SPK", "1 Halls");
   };
 
+  it("leaves the Zone number column out when the zones are named by letters (look pass 10, Hazlet K01)", () => {
+    const numbered = setScheduleOf(school(), "zones");
+    expect(numbered.columns[0]!.header).toBe("Zone");
+    const lettered = setScheduleOf(zoneAll(school(), "SPK", "MR"), "zones");
+    expect(lettered.columns.map((column) => column.header)).not.toContain("Zone");
+    expect(lettered.columns[0]!.header).toBe("Name");
+    expect(lettered.groups[0]!.rows[0]!.cells).toHaveLength(lettered.columns.length);
+    expect(lettered.total).toHaveLength(lettered.columns.length);
+    expect(lettered.total![0]).toBe("All zones");
+  });
+
   it("new speakers take V11, the PA the Nyquist head end V17 and the AMP V18", () => {
     const doc = school();
     expect(doc.typicals.map((t) => `${t.family}${t.number}`).sort()).toEqual(["V11", "V17", "V18"]);
