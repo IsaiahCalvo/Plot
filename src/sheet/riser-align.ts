@@ -1,7 +1,7 @@
 import type { AlignTo } from "../document/edit-arrange.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { LabelOffset } from "../document/overrides.ts";
-import { riserLabelOffsets } from "../document/overrides.ts";
+import { RISER_MOVE_MAX_IN, riserLabelOffsets } from "../document/overrides.ts";
 import { riserItemsForSheet } from "../document/riser/riser-sheets.ts";
 import { labelBoxes, type LabelBox } from "./riser-sheet-view.ts";
 
@@ -17,8 +17,8 @@ import { labelBoxes, type LabelBox } from "./riser-sheet-view.ts";
  * On a riser the movable part of a group is its label, so these move labels.
  */
 
-/** Plot keeps a label within a foot of home (closet-apply.ts). */
-export const MAX_LABEL_IN = 12;
+/** A typed-slip guard far past any Sheet, not a fence (closet-apply.ts). */
+export const MAX_LABEL_IN = RISER_MOVE_MAX_IN;
 
 export type LabelMove = { readonly key: string; readonly dxIn: number; readonly dyIn: number };
 

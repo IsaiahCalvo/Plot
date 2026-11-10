@@ -12,6 +12,7 @@
 | Main closet, closet contents ("PP (C6)", "SW (by others)") | `riser.mainClosetId`, closet `contents`, the closet card's network choice | Closets pane; `plot riser main`, `closet edit --contents`, `closet wall --network` |
 | Systems shown | `riser.hiddenSystems` | Closets pane "Riser shows"; `plot riser systems` |
 | Label positions | `riser.labelOffsets` keyed by group | Drag on C01; reset in the Closets pane; `act moveRiserLabel|resetRiserLabels` |
+| Closet positions | Overrides `riser/closet/<id>/at` (a free move, inches off Plot's place) and `/order` (its place among the closets on its floor). Closets on one floor draw side by side, floors stacked (Isaiah, Nov 10). | Drag a closet on C01: it stays where you drop it, with its runs, and its backbone follows; dragged past another closet on its floor, the two trade places. Right-click, "Put the closet back". `act placeRiserCloset|moveRiserCloset` |
 | Sheet count and titles | `riser-pages.ts`, `riser-sheets.ts` (`withRiserSheets`) | Automatic; a typed title stays |
 | Hand Shapes and Notes | `sheet.shapes`, `sheet.notes` on C01 | Bottom dock tools |
 | LENS, paging, clock risers and the system diagram | Starter Sheets (`system-diagram.ts`, `addSystemDiagram`) | Hand arranged after Add Sheet → "Start with"; `plot sheet diagram` |

@@ -116,7 +116,9 @@ function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
     used[k]!.push({ lo: trunk.lo, hi: trunk.hi });
     lanes.set(key, used);
     const geom = page.columns[trunk.col]!;
-    trunk.x = trunk.side === "left" ? geom.trunkLeft + (k % 4) * U.col.trunkStep : geom.trunkRight - (k % 4) * U.col.trunkStep;
+    // A dragged closet's trunks go with it; the runs of other floors reach out to them.
+    const over = placed.boxes.get(trunk.closetId)?.dx ?? 0;
+    trunk.x = (trunk.side === "left" ? geom.trunkLeft + (k % 4) * U.col.trunkStep : geom.trunkRight - (k % 4) * U.col.trunkStep) + over;
   }
   return out;
 }
@@ -129,8 +131,9 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   const dx = (off?.dxIn ?? 0) / u.k;
   const dy = (off?.dyIn ?? 0) / u.k;
   const left = row.side === "left";
-  const tickX = left ? geom.tickLeft : geom.tickRight;
-  const start = left ? Math.min(geom.labelRight + U.col.slash + dx, tickX - 10) : Math.max(geom.labelLeft - 4.2 + dx, tickX + 10);
+  const over = row.dx ?? 0;
+  const tickX = (left ? geom.tickLeft : geom.tickRight) + over;
+  const start = left ? Math.min(geom.labelRight + over + U.col.slash + dx, tickX - 10) : Math.max(geom.labelLeft + over - 4.2 + dx, tickX + 10);
   const target = trunk.feed ?? trunk.ends[0]!;
   const bend = Math.abs(target - row.y) > 0.5 ? Math.sign(target - row.y) * U.bend : 0;
   const points: [number, number][] = [[u.x(start), u.x(row.y)], [u.x(trunk.x), u.x(row.y)]];

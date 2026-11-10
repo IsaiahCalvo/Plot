@@ -42,10 +42,12 @@ export type ClosetAction =
   | { readonly type: "setRiserLabelWords"; readonly key: string; readonly words: string; readonly by?: "desk" | "cli" }
   /** Put a closet at this place (0 = left) among the closets on its floor, as Visio reorders a list by drag. */
   | { readonly type: "moveRiserCloset"; readonly closetId: string; readonly toIndex: number; readonly by?: "desk" | "cli" }
+  /** Put a closet's box, with its runs, this far off where Plot draws it on the riser (in); 0, 0 puts it back. */
+  | { readonly type: "placeRiserCloset"; readonly closetId: string; readonly dxIn: number; readonly dyIn: number; readonly by?: "desk" | "cli" }
   /** Put every dragged riser label back where Plot puts it. */
   | { readonly type: "resetRiserLabels" };
 
-const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSeparateSites", "setSheetBuilding", "moveRiserLabel", "moveRiserLabels", "setRiserLabelWords", "moveRiserCloset", "resetRiserLabels"]);
+const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSeparateSites", "setSheetBuilding", "moveRiserLabel", "moveRiserLabels", "setRiserLabelWords", "moveRiserCloset", "placeRiserCloset", "resetRiserLabels"]);
 
 export function isClosetAction(action: { readonly type: string }): action is ClosetAction {
   return TYPES.has(action.type);
