@@ -782,6 +782,11 @@ function bindRoot(el: HTMLElement): void {
     } else if (target.closest("[data-split-close]")) {
       const ctx = context();
       if (ctx) setLayout(withoutPane(layout, index, ctx));
+      // The button went with its pane and the keys were on nothing: the desk takes them.
+      requestAnimationFrame(() => {
+        const active = window.document.activeElement;
+        if (!active || active === window.document.body || !active.isConnected) focusDeskForKeys(window.document.querySelector<HTMLElement>("[data-desk]"));
+      });
     }
   });
   el.addEventListener("dblclick", (event) => {

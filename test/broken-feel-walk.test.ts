@@ -221,6 +221,18 @@ describe("nothing feels broken, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  it("closing a split pane gives the desk the keys", async () => {
+    const page = await open();
+    await page.locator("[data-split-menu]").click();
+    await page.locator('[data-canvas-item="split-columns"]').click();
+    await page.waitForSelector("[data-split-pane]:not(.is-active) [data-split-body]");
+    await page.locator("[data-split-pane]:not(.is-active) [data-split-close]").click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-split-pane]:not(.is-active)").length === 0);
+    // The Close button went with its pane, and the keys were left on nothing.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 90_000);
+
   it("Undo says what it did when the open page does not show the step", async () => {
     const page = await open();
     const home = (await seen(page)).sheet;
