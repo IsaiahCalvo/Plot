@@ -21,6 +21,7 @@ import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
+import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
 import { deskScaleLabel } from "./sheet/live-viewport.ts";
@@ -6631,6 +6632,7 @@ async function undoStep(): Promise<void> {
   syncSelectedDevice();
   render();
   // The save's own status would take the words away a moment later: it keeps them.
+  showSavedInFieldAtRest();
   const said = sayUnseenStep("Undid", step.label, shown);
   await persistStep(before, said ?? `Undo ${step.label}`);
   render();
@@ -6657,6 +6659,7 @@ async function redoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
+  showSavedInFieldAtRest();
   const said = sayUnseenStep("Redid", step.label, shown);
   await persistStep(before, said ?? `Redo ${step.label}`);
   render();
@@ -6985,7 +6988,8 @@ function bindGlobalKeys(): void {
       return;
     }
     // Inside a field, Ctrl+Z is the browser's text undo until he leaves it. §8.
-    if (!isTextEntryTarget(event.target)) {
+    // A field with nothing typed in it has no text to undo (field-rest.ts).
+    if (!isTextEntryTarget(event.target) || fieldAtRest(event.target)) {
       if (isUndoKeyEvent(event)) {
         event.preventDefault();
         void undoStep();
@@ -8228,6 +8232,7 @@ bindRiserTrace();
 bindSystemDiagramOpen();
 installReadOnlyFields();
 installTabStart();
+installFieldRest();
 installRevisionList();
 installManage();
 void boot();
