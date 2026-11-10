@@ -1715,3 +1715,48 @@ html.is-copy-drag * {
 .plan-changes-chip u {
   color: var(--ink);
 }
+
+/* The degree box at the turn handle (turn-pill.ts): Survey's 60 by 28 px box, in Plot's own chrome. */
+.turn-pill {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 60px;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  cursor: text;
+}
+
+.turn-pill:focus-within {
+  border-color: var(--select);
+  box-shadow: var(--shadow-float), var(--focus-ring);
+}
+
+.turn-pill input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.turn-pill span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
