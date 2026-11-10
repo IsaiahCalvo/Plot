@@ -104,8 +104,14 @@ export function snapSuggestion(session: CalibrateSession, sheet?: Sheet): Standa
     if (near && fits(near)) return near;
     // Without the Sheet there is no page to fit: only the near one is offered, as before.
     if (!sheet) return near;
-    const smaller = all.filter((scale) => scale.paperInPerWorldIn < measured && fits(scale)).sort((x, y) => y.paperInPerWorldIn - x.paperInPerWorldIn)[0];
-    return smaller ?? null;
+    // Architectural first; a plan too big for the smallest of them takes an engineer's scale, as Place Floor Plan does.
+    for (const kind of ["architectural", "engineering"] as const) {
+      const list = standardScales(kind, calibratePaper.paper);
+      if (list.some((scale) => Math.abs(scale.paperInPerWorldIn / measured - 1) < 1e-4)) return null;
+      const smaller = list.filter((scale) => scale.paperInPerWorldIn < measured && fits(scale)).sort((x, y) => y.paperInPerWorldIn - x.paperInPerWorldIn)[0];
+      if (smaller) return smaller;
+    }
+    return null;
   } catch {
     return null;
   }

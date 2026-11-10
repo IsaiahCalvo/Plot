@@ -167,7 +167,10 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
       });
       const snap = exactNext ? null : snapSuggestion(session, input.sheet);
       exactNext = false;
-      const payload = { a: session.a, b: session.b, length: session.length, apply, ...(snap ? { snapTo: snap.paperInPerWorldIn } : {}) };
+      // A snap resizes the plan about its own middle: a plan centred in its Viewport stays centred.
+      const at = underlay.placement;
+      const about = { xIn: at.xIn + at.widthIn / 2, yIn: at.yIn + at.heightIn / 2 };
+      const payload = { a: session.a, b: session.b, length: session.length, apply, ...(snap ? { snapTo: snap.paperInPerWorldIn, snapAbout: about } : {}) };
       clearCalibrate(input.sheet.id);
       input.onCalibrate?.(payload);
     } catch (error) {
@@ -332,6 +335,11 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
   el.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
 }
 
+/** The plan itself, whatever its size and place: its layer, file and page. */
+function underlaySourceKey(underlay: Underlay): string {
+  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}` : "";
+}
+
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
   applyHostClip(host, underlay);
   if (!underlay) {
@@ -350,7 +358,26 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     host.replaceChildren(kept);
     return;
   }
-  host.replaceChildren();
+  // The same plan at a new size (a scale snap, a resize): the drawn one stays up, stretched to the new
+  // place, until the new raster is ready. Clearing it first left the Viewport blank for a tenth of a second.
+  const source = underlaySourceKey(underlay);
+  const drawn = (el: HTMLElement | null | undefined): el is HTMLCanvasElement => el instanceof HTMLCanvasElement && el.dataset.painted === "1" && source !== "" && el.dataset.underlaySource === source;
+  // A full repaint put the old one in the stash under its old key.
+  const stashed = drawn(existing) ? null : [...stashedUnderlays.entries()].reverse().find(([, el]) => drawn(el));
+  if (stashed) stashedUnderlays.delete(stashed[0]);
+  const held = drawn(existing) ? existing : ((stashed?.[1] as HTMLCanvasElement | undefined) ?? null);
+  if (held) {
+    if (held.parentElement !== host) host.replaceChildren(held);
+    host.querySelectorAll("canvas.underlay-detail").forEach((detail) => detail.remove());
+    held.dataset.underlayKey = `${key}|held`;
+    // Its place only: its pixels are toned already, and toning them again costs 50 ms and more.
+    held.style.left = `${underlay.placement.xIn * PX_PER_IN}px`;
+    held.style.top = `${underlay.placement.yIn * PX_PER_IN}px`;
+    held.style.width = `${underlay.placement.widthIn * PX_PER_IN}px`;
+    held.style.height = `${underlay.placement.heightIn * PX_PER_IN}px`;
+  } else {
+    host.replaceChildren();
+  }
   const width = underlay.placement.widthIn * PX_PER_IN;
   const height = underlay.placement.heightIn * PX_PER_IN;
   if (underlay.source.kind === "image") {
@@ -369,8 +396,11 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
   canvas.className = "underlay-graphic";
   canvas.dataset.underlay = "pdf";
   canvas.dataset.underlayKey = key;
-  applyUnderlayPlacement(canvas, underlay);
-  host.append(canvas);
+  canvas.dataset.underlaySource = source;
+  if (!held) {
+    applyUnderlayPlacement(canvas, underlay);
+    host.append(canvas);
+  }
   try {
     await rasterPdfUnderlay({
       underlay,
@@ -381,6 +411,12 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
       levels: underlayLevelsOf(underlayDisplayOf(underlay)),
       weightPt: underlayWeightOf(underlay),
     });
+    if (held) {
+      // A later paint took the host: this raster is stale.
+      if (held.parentElement !== host || held.dataset.underlayKey !== `${key}|held`) return;
+      held.replaceWith(canvas);
+      applyUnderlayPlacement(canvas, underlay);
+    }
     // Drawn: what reads the plan's ink (notes-settle.ts) may measure it now.
     canvas.dataset.painted = "1";
     // Notes waiting on the plan take their corner in this same frame (main.ts).
@@ -388,7 +424,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     // The desk it sits on draws the part on screen at the pixels it shows (underlay-detail.ts): at fit zoom too.
     canvas.dispatchEvent(new Event("plot-underlay-drawn", { bubbles: true }));
   } catch (error) {
-    canvas.replaceWith(Object.assign(document.createElement("p"), {
+    (held?.parentElement === host ? held : canvas).replaceWith(Object.assign(document.createElement("p"), {
       className: "underlay-error",
       textContent: error instanceof Error ? plainLoadWords(error.message) : "Plot can't draw that PDF",
     }));

@@ -101,7 +101,9 @@ describe("bughunt 11: the sample school's first look", () => {
       const onSheets = sheets.some((sheet) => (sheet as { schedule?: { kind?: string } }).schedule?.kind === kind || JSON.stringify(sheet).includes(`"setSchedule":"${kind}"`));
       if (rowCount(setScheduleOf(doc, kind)) === 0) expect(onSheets, kind).toBe(false);
     }
-    expect(sheets.filter((sheet) => sheet.id.startsWith("K")).map((sheet) => sheet.id)).toEqual(["K1"]);
+    // Its one short K schedule rides a Section G schedule Sheet (the last page of a long table takes it, look pass 5): no K Sheet.
+    expect(sheets.filter((sheet) => sheet.id.startsWith("K")).map((sheet) => sheet.id)).toEqual([]);
+    expect(sheets.filter((sheet) => (sheet.alsoSchedules ?? []).includes("av")).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cable Schedule 2 of 2"]);
     expect(landAllPlans(doc)).toEqual([]);
   }, 60000);
 });

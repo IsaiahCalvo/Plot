@@ -25,7 +25,17 @@ export type CalibrateDrawingScaleInput = {
    * reads exactly at that scale, the way a real set is drawn.
    */
   readonly snapTo?: number;
+  /**
+   * Where a snap resizes the plan about, when not the middle of the picked points. The desk gives the
+   * plan's own middle, so a plan centred in its Viewport stays centred (hard walk 2026-11-10).
+   */
+  readonly snapAbout?: ScalePoint;
 };
+
+/** The point a snap resizes the plan about. */
+export function snapPivot(input: Pick<CalibrateDrawingScaleInput, "a" | "b" | "snapAbout">): ScalePoint {
+  return input.snapAbout ?? { xIn: (input.a.xIn + input.b.xIn) / 2, yIn: (input.a.yIn + input.b.yIn) / 2 };
+}
 
 export type CalibratedScale = {
   readonly label: string;
@@ -67,8 +77,16 @@ export function scaleLabelOnPaper(paperInPerWorldIn: number, paper: "half" | "ar
   return formatPrintedScale(printedScaleOn(paperInPerWorldIn, paper), SCALE_MATCH);
 }
 
+/**
+ * The scales Plot offers for a plan. Floor plans: 1/16, 3/32, 1/8, 3/16, 1/4 and 3/8 in to the foot
+ * (LANL CAD Standards Manual CSM200 R5.2, 207.2; the faces of an architect's rule), and the detail scales
+ * above them. 3/64" stays: it is 3/32" at half size, and Schneider prints it on 11x17 (Project Galaxy,
+ * 48 plan titles). 1/32" is in no source and no Schneider set, so it is named for an old job but never
+ * offered: a plan that small takes an engineer's scale, 1" = 30'-0" or 1" = 40'-0" (2026-11-10).
+ */
+const NAMED_ONLY_SCALES: { readonly label: string; readonly printed: number }[] = [{ label: `1/32" = 1'-0"`, printed: 1 / 32 / 12 }];
+
 const PRINTED_ARCH_SCALES: { readonly label: string; readonly printed: number }[] = [
-  { label: `1/32" = 1'-0"`, printed: 1 / 32 / 12 },
   { label: `3/64" = 1'-0"`, printed: 3 / 64 / 12 },
   { label: `1/16" = 1'-0"`, printed: 1 / 16 / 12 },
   { label: `3/32" = 1'-0"`, printed: 3 / 32 / 12 },
@@ -275,7 +293,7 @@ export function formatScaleExact(paperInPerWorldIn: number): string {
 
 /** Words for a printed scale (printed inches per real inch): a standard one by name, else 1" = 17'-5". */
 function formatPrintedScale(ratio: number, match = SCALE_MATCH): string {
-  for (const scale of PRINTED_ARCH_SCALES) {
+  for (const scale of [...NAMED_ONLY_SCALES, ...PRINTED_ARCH_SCALES]) {
     if (relativeClose(ratio, scale.printed, match)) {
       return scale.label;
     }
@@ -437,7 +455,7 @@ export function applyCalibrationToUnderlay(underlay: Underlay, input: CalibrateD
 function snapPlacement(underlay: Underlay, input: CalibrateDrawingScaleInput, target: number): Underlay {
   const measured = paperDistanceInches(input.a, input.b) / parseWorldInches(input.length);
   const k = target / measured;
-  const pivot = { xIn: (input.a.xIn + input.b.xIn) / 2, yIn: (input.a.yIn + input.b.yIn) / 2 };
+  const pivot = snapPivot(input);
   const p = underlay.placement;
   return {
     ...underlay,

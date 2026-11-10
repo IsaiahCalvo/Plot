@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes } from "../src/document/index.ts";
-import { nearestStandardScale, pageScaleOf, paperDistanceInches, underlayToViewport } from "../src/document/scale.ts";
+import { nearestStandardScale, pageScaleOf, paperDistanceInches, scaleLabelOnPaper, scaleOfLabel, standardScales, underlayToViewport } from "../src/document/scale.ts";
 import { makePng } from "./underlay-fixtures.ts";
 import { snapSuggestion, type CalibrateSession } from "../src/sheet/calibrate-ui.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
@@ -69,6 +69,19 @@ describe("calibrate with snapTo", () => {
     expect(underlay.placement.widthIn / before.widthIn).toBeCloseTo((target * 320) / 5, 6);
   });
 
+  it("resizes about the plan's own middle when the desk asks, so a centred plan stays centred", () => {
+    const document = placed();
+    const before = document.sections.find((section) => section.letter === "B")!.sheets[0]!.viewport.underlay!.placement;
+    const a = { xIn: before.xIn + 1, yIn: before.yIn + 1 };
+    const b = { xIn: before.xIn + 6, yIn: before.yIn + 1 };
+    const snapAbout = { xIn: before.xIn + before.widthIn / 2, yIn: before.yIn + before.heightIn / 2 };
+    const next = applyAction({ document, action: { type: "calibrateDrawingScale", sheetId: "B1", a, b, length: "26'-8\"", apply: { kind: "thisPage" }, snapTo: (3 / 16 / 12) * K, snapAbout } });
+    const after = next.sections.find((section) => section.letter === "B")!.sheets[0]!.viewport.underlay!.placement;
+    expect(after.widthIn).not.toBeCloseTo(before.widthIn, 3);
+    expect(after.xIn + after.widthIn / 2).toBeCloseTo(snapAbout.xIn, 9);
+    expect(after.yIn + after.heightIn / 2).toBeCloseTo(snapAbout.yIn, 9);
+  });
+
   it("leaves the Underlay alone without snapTo", () => {
     const document = placed();
     const before = document.sections.find((section) => section.letter === "B")!.sheets[0]!.viewport.underlay!.placement;
@@ -120,5 +133,25 @@ describe("the standard scale Set goes to", () => {
     // The two picked points are still 508 real inches apart at the scale the title block prints.
     expect(apart / scale.paperInPerWorldIn).toBeCloseTo(508, 4);
     expect(sheetOf(next).viewport.drawingScale).toBe(snap.label);
+  });
+
+  it("goes to an engineer's scale when the plan is too big for the smallest architect's one", () => {
+    const sheet = sheetOf(placed());
+    // 5 canvas inches for 82'-6": 1" = 36'-0" on 11x17, under 3/64" = 1'-0" (1" = 21'-4").
+    const got = snapSuggestion(session(sheet, 5, "82'-6\""), sheet)!;
+    expect(got.label).toBe(`1" = 40'-0"`);
+  });
+});
+
+/** 2026-11-10: only scales from a source are offered (LANL CSM200 207.2; 3/64" from Schneider's 11x17 sets). */
+describe("the scales Plot offers", () => {
+  it("offers no 1/32 in scale, and still names one an old job has", () => {
+    const labels = [...standardScales("architectural"), ...standardScales("engineering")].map((scale) => scale.label);
+    expect(labels).not.toContain(`1/32" = 1'-0"`);
+    expect(labels.slice(0, 7)).toEqual([`3/64" = 1'-0"`, `1/16" = 1'-0"`, `3/32" = 1'-0"`, `1/8" = 1'-0"`, `3/16" = 1'-0"`, `1/4" = 1'-0"`, `3/8" = 1'-0"`]);
+    for (const feet of [10, 20, 30, 40, 50, 60, 100]) expect(labels).toContain(`1" = ${feet}'-0"`);
+    const old = scaleOfLabel(`1/32" = 1'-0"`)!;
+    expect(old).toBeCloseTo((1 / 32 / 12) * K, 12);
+    expect(scaleLabelOnPaper(old, "half")).toBe(`1/32" = 1'-0"`);
   });
 });

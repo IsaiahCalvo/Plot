@@ -64,3 +64,10 @@ Sample School G02, 11 x 17 (Arch D in brackets).
 6. **Wall and rack share one sheet** (left and right halves, no divider rule); Schneider gives racks their own sheet (G04) and separates columns with 0.72 pt rules.
 7. **Plot adds a Terminations table** (which devices land on each box) under the current table. Schneider keeps that on the H sheets.
 8. **Current table** is 380 pt wide (x 154 to 534), rows 7 pt; Schneider's is 127 pt wide, rows 9.5 pt.
+
+## 2026-11-10: where the key and tables go (look pass 5)
+
+- **Beside a narrow wall.** A column prints its key and tables under the drawing, or to its right when that prints the Sheet's smallest words larger (`laidColumns`, wall-fields/layout.ts). Under a one-plywood wall they made the column half again as tall as the wall, and the wall printed 5.2 pt beside a 6 pt rack (Avon, South Amboy). Schneider's labels are one size whatever the drawing's scale.
+- **Under a wide wall.** Two or three columns of tables; a long Terminations table carries on at the head of the next column ("Terminations (continued)") when that shortens the columns by a tenth (Cape May PD, 24 rows).
+- **Unsurveyed walls.** Three share a Sheet; one joins a Sheet of light one-column closets; alone, its tables run across the Sheet in up to three columns (River Edge).
+- **Not done.** A lone unsurveyed wall riding G01 with the schedules; a wall too wide for tables beside it and too tall for 6 pt (Davion G02, 5.6 pt).
