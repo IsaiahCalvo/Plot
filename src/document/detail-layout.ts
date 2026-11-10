@@ -46,6 +46,13 @@ export const SCHNEIDER_BODY_SCALE = PAGE_DRAWING_SCALE;
  */
 export const FLOOR_BODY_SCALE = SCHNEIDER_BODY_SCALE * (4.51 / 5.04);
 
+/**
+ * Details that each stop above this share of their Sheet's height leave it
+ * mostly blank (two wireless door types in the top third of Hillsdale L03,
+ * look pass 8). Such a Sheet grows them to the lone detail's size.
+ */
+const SHORT_SHARE = 0.5;
+
 /** A stack narrower than this share of its Sheet reads as a tall, narrow strip. */
 const NARROW_SHARE = 0.4;
 
@@ -232,6 +239,11 @@ export function detailColumns(input: {
   // Every way to set the columns, each stacked or cut in two side by side (UI audit 21): a tall door
   // detail cut in two and given the width it needs lets L01 print at 5.04 pt beside a narrow one.
   const room = input.w - PAD_IN * 2 * count;
+  // Every detail short: none has wiring to cut beside its views, so the row grows as one, stacked.
+  if (sure.every((fit) => fit.stack.h * MAX_DETAIL_SCALE < tall * SHORT_SHARE)) {
+    const grown = bestWays(sure.map((fit) => [fit.stack]), room, tall, LONE_DETAIL_SCALE);
+    if (grown.scale > MAX_DETAIL_SCALE * 1.02) return { ...waysEdges(grown, input.w, count), stacked: true };
+  }
   const best = bestWays(sure.map((fit) => fit.ways), room, tall);
   // SE-011 stacks every detail, views over the wiring, on all eight L Sheets, sizing its columns to them.
   // A cut detail beside stacked ones reads as another kind of drawing (L01's A2 beside A1, Schneider
@@ -273,13 +285,13 @@ function columnWays(column: GeneratedColumn, fit: ReturnType<typeof fitColumn>):
 }
 
 /** The ways that print every column at the largest one scale, in `room` inches of drawing width. */
-function bestWays(options: readonly (readonly ColumnWay[])[], room: number, tall: number): { scale: number; ways: readonly ColumnWay[] } {
+function bestWays(options: readonly (readonly ColumnWay[])[], room: number, tall: number, most = MAX_DETAIL_SCALE): { scale: number; ways: readonly ColumnWay[] } {
   let best: { scale: number; ways: readonly ColumnWay[] } = { scale: 0, ways: options.map((ways) => ways[0]!) };
   const walk = (index: number, chosen: ColumnWay[]): void => {
     if (index === options.length) {
       const widths = chosen.reduce((sum, way) => sum + way.w, 0);
       const fixed = chosen.reduce((sum, way) => sum + way.fixed, 0);
-      const scale = Math.min((room - fixed) / widths, ...chosen.map((way) => tall / way.h), MAX_DETAIL_SCALE);
+      const scale = Math.min((room - fixed) / widths, ...chosen.map((way) => tall / way.h), most);
       if (scale > best.scale * 1.001) best = { scale, ways: [...chosen] };
       return;
     }

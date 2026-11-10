@@ -48,4 +48,22 @@ describe("a detail alone on its Sheet", () => {
     const scales = detailItems({ typicals: [a6, a6], cableTypes: [], columns: 2, w: 32.25, h: 22.9 }).flatMap((item) => (item.kind === "generated" ? [item.scale] : []));
     expect(Math.max(...scales)).toBeLessThanOrEqual(MAX_DETAIL_SCALE + 1e-9);
   });
+  it("grows two short details that share a Sheet, so they do not sit in its top third (look pass 8, Hillsdale L03)", () => {
+    const c1 = builtinTypicalsLibrary().typicals.find((t) => `${t.family}${t.number}` === "C1")!;
+    const items = detailItems({ typicals: [c1, c1], cableTypes: [], columns: 2, w: 32.25, h: 22.9 }).flatMap((item) => (item.kind === "generated" ? [item] : []));
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      expect(item.scale).toBeGreaterThan(MAX_DETAIL_SCALE * 1.02);
+      expect(item.scale).toBeLessThanOrEqual(LONE_DETAIL_SCALE + 1e-9);
+    }
+    expect(items[0]!.scale).toBeCloseTo(items[1]!.scale, 6);
+    // Each stays inside its own half of the Sheet.
+    expect(items[0]!.x + items[0]!.column.box.w * items[0]!.scale).toBeLessThan(32.25 / 2);
+    expect(items[1]!.x).toBeGreaterThan(32.25 / 2);
+  });
+  it("leaves a short detail beside a tall one at the shared cap", () => {
+    const c1 = builtinTypicalsLibrary().typicals.find((t) => `${t.family}${t.number}` === "C1")!;
+    const scales = detailItems({ typicals: [c1, a6], cableTypes: [], columns: 2, w: 32.25, h: 22.9 }).flatMap((item) => (item.kind === "generated" ? [item.scale] : []));
+    expect(Math.max(...scales)).toBeLessThanOrEqual(MAX_DETAIL_SCALE + 1e-9);
+  });
 });
