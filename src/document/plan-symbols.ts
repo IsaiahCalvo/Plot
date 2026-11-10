@@ -272,7 +272,10 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
     const known = productNamedIn(typed, (product) => product.system === "paging");
     return symbolKey(id, outside || Boolean(known?.outdoor), known?.model ?? typed, cornerMarks(id, said));
   }
-  return symbolKey(id, outside, code || modelOf(typical, id), cornerMarks(id, said));
+  // A camera's typed Model is the camera hung there, as the BOM buys it: 13 CF81-E typed on the CF83-E Block's
+  // Typical printed "360° camera, interior (CF83-E)" (Kent Place, Nov 10 content check). An order SKU reads as its model.
+  const typedCamera = id.startsWith("camera") ? modelOfStorageSku(deviceField(device, "model").trim()) : "";
+  return symbolKey(id, outside, code || typedCamera || modelOf(typical, id), cornerMarks(id, said));
 }
 
 /** A Device whose own sounding part is a horn (SPT15A, BDT30A), not a ceiling or wall speaker: the Legend calls it a horn. */

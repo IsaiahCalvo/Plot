@@ -76,6 +76,8 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   // Verkada accessories catalog (docs.verkada.com/docs/accessories-overview.pdf), read 2026-10-02.
   // Verkada's A&E mechanical drawings (Cameras_Accessories_AutoCad.zip), vector, at the scale each sheet prints (extract-verkada-ae-mounts.py).
   vkPend: mountArt("Verkada ACC-MNT-PEND-1 A&E drawing (1:2): Ø 155 mm, 36.4 mm tall with its male 1.5 in NPT neck", AE_MNT.pend),
+  // No ACC-MNT-8 drawing is published as vectors: it is drawn with its successor's A&E view, the same Ø 155 mm cap (ACC-MNT-8 sheet, read 2026-11-10).
+  vkMnt8: mountArt("Verkada ACC-MNT-8 pendant cap, Ø 155 x 35 mm (ACC-MNT-8 sheet); drawn with the ACC-MNT-PEND-1 A&E view, the same size cap", AE_MNT.pend),
   vkUPend: mountArt("Verkada ACC-MNT-UPEND-1 umbrella pendant cap, A&E drawing (1:2): Ø 171.9 mm, 67.4 mm tall with its male 1.5 in NPT neck", AE_MNT.upend),
   vkYPend: pendantCap("Verkada ACC-MNT-YPEND-1 side view (accessories catalog p.23): 254 x 140 mm, 1.4 in body under a 0.43 in male 1.5 in NPT neck", 10.0, 1.83, 1.9),
   vkArm: wallArm("Verkada ACC-MNT-ARM-1 side view (accessories catalog p.6): 235 mm reach, 128 mm plate, 1.5 in female NPT down at the arm's end", 9.25, 3.2, 5.04),

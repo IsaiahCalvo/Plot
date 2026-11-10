@@ -1,7 +1,8 @@
 import { cloudRing } from "./cloud.ts";
 import type { Point } from "./geom.ts";
 import type { Sheet } from "./sheet.ts";
-import { calloutAnchor, cloudFromRing, type Shape, type ShapeGeom } from "./shapes.ts";
+import type { Cubic } from "./ink.ts";
+import { calloutAnchor, cloudFromRing, isTurnedRectangle, type Shape, type ShapeGeom } from "./shapes.ts";
 
 /**
  * Vertex editing, the model draw.io uses for its waypoints and LibreCAD for its
@@ -61,9 +62,55 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
       const anchor = calloutAnchor(geom);
       return { points: geom.knee ? [geom.tip, geom.knee, anchor] : [geom.tip, anchor], closed: false, min: 2, canInsert: !geom.knee, fixedLast: true };
     }
+    // AutoCAD's fit point grips on a Spline: a grip where each span meets the next. The
+    // count is fixed: a grip moves, with the curve's handles on both sides, so the curve
+    // stays smooth through it. A Freehand stroke has a joint every few pixels, so it has none.
+    case "curve": {
+      if (!geom.spline) return null;
+      const joints = curveJoints(geom.cubics);
+      return joints.points.length >= 2 ? { points: joints.points, closed: joints.closed, min: joints.points.length, canInsert: false } : null;
+    }
     default:
       return null;
   }
+}
+
+const same = (a: Point, b: Point): boolean => Math.abs(a.xIn - b.xIn) < 1e-9 && Math.abs(a.yIn - b.yIn) < 1e-9;
+
+/** Where a curve's spans meet: the start, then each span's end. A closed curve's last end is its start. */
+function curveJoints(cubics: readonly Cubic[]): { points: Point[]; closed: boolean } {
+  if (cubics.length === 0) return { points: [], closed: false };
+  const points = [cubics[0]!.p0, ...cubics.map((c) => c.p1)];
+  const closed = cubics.length >= 2 && same(points[0]!, points[points.length - 1]!);
+  return { points: closed ? points.slice(0, -1) : points, closed };
+}
+
+/** Each moved joint takes the handle on either side with it, as an anchor point does in any pen tool. */
+function curveWithJoints(cubics: readonly Cubic[], next: readonly Point[]): Cubic[] {
+  const { points: old, closed } = curveJoints(cubics);
+  const n = cubics.length;
+  const out = cubics.map((c) => ({ ...c }));
+  const shift = (p: Point, dx: number, dy: number): Point => ({ xIn: p.xIn + dx, yIn: p.yIn + dy });
+  old.forEach((was, j) => {
+    const now = next[j];
+    if (!now || same(was, now)) return;
+    const dx = now.xIn - was.xIn;
+    const dy = now.yIn - was.yIn;
+    // The span that starts at this joint, and the one that ends at it.
+    const starts = j < n ? j : -1;
+    const ends = j > 0 ? j - 1 : closed ? n - 1 : -1;
+    if (starts >= 0) out[starts] = { ...out[starts]!, p0: now, c1: shift(out[starts]!.c1, dx, dy) };
+    if (ends >= 0) out[ends] = { ...out[ends]!, p1: now, c2: shift(out[ends]!.c2, dx, dy) };
+  });
+  return out;
+}
+
+/**
+ * A Shape that shows its box first and its point grips on a double-click: a turned
+ * Rectangle (Survey's), and a curve, whose box is how it has always been sized and turned.
+ */
+export function startsOnBox(shape: Shape): boolean {
+  return isTurnedRectangle(shape) || (shape.geom.kind === "curve" && shape.geom.spline === true);
 }
 
 export function hasVertices(shape: Shape): boolean {
@@ -87,7 +134,7 @@ export function vertexMidpoints(spec: VertexSpec): { after: number; point: Point
 
 /** True when an open run has bends between its ends to clear. */
 export function canClearVertices(spec: VertexSpec): boolean {
-  return !spec.closed && spec.points.length > 2;
+  return !spec.closed && spec.points.length > 2 && spec.min < spec.points.length;
 }
 
 /**
@@ -167,6 +214,8 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
       const { knee: _old, ...rest } = geom;
       return points.length >= 3 ? { ...rest, tip: points[0]!, knee: points[1]! } : { ...rest, tip: points[0]! };
     }
+    case "curve":
+      return { ...geom, cubics: curveWithJoints(geom.cubics, points) };
     default:
       return geom;
   }

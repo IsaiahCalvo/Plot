@@ -358,6 +358,12 @@ describe("annotation tools, in the browser", () => {
     await page.waitForTimeout(200);
     expect(await boxes()).toEqual(slid);
 
+    // The burst is one Undo step.
+    await page.waitForTimeout(800);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((x) => Math.round(document.querySelector("[data-opening-id] .opening-hit")!.getBoundingClientRect().left) === x, start.door);
+    expect((await boxes()).picked).toBe(true);
+
     await page.keyboard.press("Delete");
     await page.waitForFunction(() => document.querySelector("[data-opening-id]") === null);
     expect((await boxes()).walls).toBe(start.walls);
@@ -432,12 +438,16 @@ describe("annotation tools, in the browser", () => {
     await page.waitForFunction(() => document.querySelector("[data-notes-frame].is-picked") !== null);
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowLeft");
-    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move Notes frame");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
     const after = await frame();
     expect(after.x).toBeLessThan(before.x);
     expect(after.y).toBe(before.y);
     expect(await plan()).toBe(planBefore);
     expect(await page.evaluate(() => document.querySelector("[data-notes-frame].is-picked") !== null)).toBe(true);
+    // The burst is one Undo step, as a Device nudge is: it used to be one a press.
+    await page.waitForTimeout(800);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((x) => Math.round(document.querySelector("[data-notes-frame]")!.getBoundingClientRect().left) === x, before.x);
     await page.context().close();
   }, 90_000);
 
@@ -463,6 +473,279 @@ describe("annotation tools, in the browser", () => {
       await page.context().close();
     }, 90_000);
   }
+
+  // A touch pad tap slips a pixel or two between press and release. Snap pulled the two
+  // ends of that slip apart, so a Rectangle, Circle, Match line or Divider left a speck in
+  // the job and put the tool down. A Line took the same tap as its first click; now all do.
+  for (const tool of ["rectangle", "circle", "matchline", "divider", "line"]) {
+    it(`a press that slips 2 px with ${tool} is a first click, not a speck`, async () => {
+      const page = await open();
+      const empty = await at(page, 0.7, 0.06);
+      await page.mouse.dblclick(empty.x, empty.y);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+      const marks = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-shape-layer] .shape-mark").length);
+      const before = await marks();
+      await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), tool);
+      await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+      const slip = async (x: number, y: number): Promise<void> => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 2, y + 1);
+        await page.mouse.up();
+        await page.waitForTimeout(250);
+      };
+      // Near a plan line, where snap takes the press and the release to different points.
+      const a = { x: 300, y: 160 };
+      await slip(a.x, a.y);
+      const first = await seen(page);
+      expect(first.tool).toBe(tool);
+      expect(first.undo).toBe("Nothing to undo");
+      expect(await marks()).toBe(before);
+      // The second tap, 80 px on, ends the span.
+      await slip(a.x + 80, a.y + 40);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
+      expect(await marks()).toBe(before + 1);
+      expect((await seen(page)).picked).toBe(1);
+      await page.context().close();
+    }, 90_000);
+  }
+
+  // Esc keeps a run that stands (AutoCAD's LINE). Ending the command by typing another
+  // tool's name, or by opening another Sheet, threw the same run away.
+  for (const tool of ["polyline", "wall", "pathway"]) {
+    it(`a ${tool} that stands is kept when another tool or Sheet ends it`, async () => {
+      const page = await open();
+      const empty = await at(page, 0.7, 0.06);
+      await page.mouse.dblclick(empty.x, empty.y);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+      const undo = (): Promise<string> => seen(page).then((s) => s.undo);
+      const start = async (): Promise<void> => {
+        await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), tool);
+        await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
+        await page.mouse.click(300, 160);
+        await page.waitForTimeout(200);
+        await page.mouse.click(350, 190);
+        await page.waitForTimeout(200);
+        await page.mouse.move(400, 170);
+      };
+      await start();
+      expect(await undo()).toBe("Nothing to undo");
+      await page.keyboard.type("rectangle");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "rectangle");
+      const kept = await undo();
+      expect(kept).toMatch(/^Undo Draw /);
+      expect((await seen(page)).preview).toBe(0);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Control+z");
+      await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+
+      await start();
+      await page.evaluate(() => document.querySelector<HTMLElement>("[data-sheet-tab=B2]")?.click());
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "B2");
+      expect(await undo()).toBe(kept);
+      await page.context().close();
+    }, 90_000);
+  }
+
+  // A drag on a picked Line's middle grip moves the Line, but the pointer over it was
+  // the "add" one that a Polyline's middle grip shows, where a drag does add a corner.
+  it("the pointer over a Line's middle grip says move, and over a Polyline's says add", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const midCursor = (): Promise<string> =>
+      page.evaluate(() => {
+        const grip = document.querySelector("[data-desk] .handle-ghost[data-handle=m0]")!;
+        return getComputedStyle(grip).cursor;
+      });
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=line]")?.click());
+    await page.mouse.move(300, 330);
+    await page.mouse.down();
+    await page.mouse.move(400, 390, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForSelector("[data-desk] .handle-ghost[data-handle=m0]");
+    expect(await midCursor()).toBe("move");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=polyline]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "polyline");
+    await page.mouse.click(300, 430);
+    await page.waitForTimeout(200);
+    await page.mouse.click(400, 460);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
+    await page.waitForSelector("[data-desk] .handle-ghost[data-handle=m0]");
+    expect(await midCursor()).toBe("copy");
+    await page.context().close();
+  }, 90_000);
+
+  // Erasing every word of a Text box and clicking away put the old words back, as if the
+  // edit had not taken. AutoCAD and Visio drop the empty text; one Undo brings it back.
+  it("a Text box whose words are all erased goes away, and Undo brings it back", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const boxes = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-text-layer] [data-text-shape]").length);
+    const before = await boxes();
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=text]")?.click());
+    await page.mouse.move(300, 330);
+    await page.mouse.down();
+    await page.mouse.move(400, 390, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForSelector("[data-text-editor] textarea");
+    await page.keyboard.type("Hello");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n + 1, before);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-text-editor] textarea");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await page.mouse.click(empty.x + 40, empty.y + 200);
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n, before);
+    expect((await seen(page)).undo).toBe("Undo Delete the selection");
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n + 1, before);
+    expect(await page.evaluate(() => [...document.querySelectorAll("[data-text-layer] [data-text-shape]")].some((n) => n.textContent?.includes("Hello")))).toBe(true);
+    await page.context().close();
+  }, 90_000);
+
+  // Copy a Shape, open another plan Sheet and paste: the copy landed picked, but the desk
+  // stayed in Sheet focus, where a click on the plan picks only the frame. Once he clicked
+  // away, the copy could not be clicked or deleted.
+  it("a Shape pasted on another Sheet can be clicked again", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=rectangle]")?.click());
+    await page.mouse.move(300, 330);
+    await page.mouse.down();
+    await page.mouse.move(400, 390, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    await page.keyboard.press("Control+c");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-sheet-tab=B2]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "B2");
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("sheet");
+    const marks = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-shape-layer] .shape-mark").length);
+    const before = await marks();
+    await page.mouse.move(500, 400);
+    await page.keyboard.press("Control+v");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
+    const box = (await page.locator("[data-shape-layer] .shape-mark.is-selected").boundingBox())!;
+    const away = await at(page, 0.75, 0.08);
+    await page.mouse.click(away.x, away.y);
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 0);
+    await page.mouse.click(Math.round(box.x + box.width / 2), Math.round(box.y + 2));
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    await page.keyboard.press("Delete");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-shape-layer] .shape-mark").length === n, before);
+    await page.context().close();
+  }, 90_000);
+
+  // AutoCAD gives a Spline a grip on each fit point. Plot's had only its box. A double-click
+  // on a picked Spline swaps the box for the grips, as it does for a Polygon.
+  it("a Spline's fit points can be dragged, one Undo step each", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=spline]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "spline");
+    for (const [x, y] of [[300, 330], [360, 390], [430, 340], [500, 400]] as const) {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(200);
+    }
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".pp-kind:not(.num)")].some((n) => n.textContent === "Spline"))).toBe(true);
+    const grips = (): Promise<string[]> => page.evaluate(() => [...new Set([...document.querySelectorAll<HTMLElement>("[data-desk] .handle[data-handle]")].map((n) => n.dataset.handle!))]);
+    expect(await grips()).toContain("mtr");
+    const d = (): Promise<string> => page.evaluate(() => document.querySelector("[data-shape-layer] .shape-mark.is-selected path.shape-stroke")?.getAttribute("d") ?? "");
+    const before = await d();
+    await page.waitForTimeout(800);
+    // A spot on the curve itself, clear of the box's own handles and of anything drawn over it.
+    const on = await page.evaluate(() => {
+      const path = document.querySelector<SVGPathElement>("[data-shape-layer] .shape-mark.is-selected path.shape-stroke")!;
+      const m = path.getScreenCTM()!;
+      const mark = path.closest(".shape-mark");
+      for (const share of [0.3, 0.4, 0.6, 0.7, 0.2, 0.8]) {
+        const at = path.getPointAtLength(path.getTotalLength() * share).matrixTransform(m);
+        if (document.elementFromPoint(at.x, at.y)?.closest(".shape-mark") === mark) return { x: at.x, y: at.y };
+      }
+      return null;
+    });
+    expect(on).not.toBeNull();
+    await page.mouse.dblclick(on!.x, on!.y);
+    await page.waitForFunction(() => document.querySelector("[data-desk] .handle-vertex[data-handle=v1]") !== null);
+    expect(await grips()).toEqual(["v0", "v1", "v2", "v3"]);
+    const grip = (await page.locator("[data-desk] .handle-vertex[data-handle=v1]").boundingBox())!;
+    const gx = grip.x + grip.width / 2;
+    const gy = grip.y + grip.height / 2;
+    await page.mouse.move(gx, gy);
+    await page.mouse.down();
+    await page.mouse.move(gx + 20, gy - 25, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Edit a point");
+    expect(await d()).not.toBe(before);
+    expect((await seen(page)).picked).toBe(1);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Draw Spline");
+    expect(await d()).toBe(before);
+    await page.context().close();
+  }, 90_000);
+
+  // In the Viewport a drag with the wheel button panned from a Device but not
+  // from the plan itself, which is most of what is under the pointer. AutoCAD
+  // pans from anywhere, and in the middle of a command too.
+  it("a wheel-button drag pans from the plan, idle and in the middle of a Polyline", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const world = (): Promise<{ x: number; y: number }> =>
+      page.evaluate(() => {
+        const r = document.querySelector("[data-viewport-world]")!.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top) };
+      });
+    const wheelDrag = async (): Promise<void> => {
+      const from = await at(page, 0.5, 0.5);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down({ button: "middle" });
+      for (let i = 1; i <= 10; i += 1) {
+        await page.mouse.move(from.x - 4 * i, from.y - 2 * i);
+        await page.waitForTimeout(30);
+      }
+      // Rest before the release, so the pan does not glide on.
+      await page.waitForTimeout(300);
+      await page.mouse.up({ button: "middle" });
+      await page.waitForTimeout(500);
+    };
+    const start = await world();
+    await wheelDrag();
+    const idle = await world();
+    expect({ x: idle.x - start.x, y: idle.y - start.y }).toEqual({ x: -40, y: -20 });
+
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=polyline]")?.click());
+    const a = await at(page, 0.3, 0.3);
+    const b = await at(page, 0.4, 0.35);
+    await page.mouse.click(a.x, a.y);
+    await page.mouse.click(b.x, b.y);
+    await wheelDrag();
+    const mid = await world();
+    expect({ x: mid.x - idle.x, y: mid.y - idle.y }).toEqual({ x: -40, y: -20 });
+    // The pan placed no point: one more click and Enter make a three-point Polyline.
+    const c = await at(page, 0.45, 0.25);
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    const d = await page.evaluate(() => document.querySelector("[data-shape-layer] .shape-mark.is-selected path")?.getAttribute("d") ?? "");
+    expect(d.match(/[ML]/g)?.length).toBe(3);
+    await page.context().close();
+  }, 90_000);
 
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();

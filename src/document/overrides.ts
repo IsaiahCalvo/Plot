@@ -27,6 +27,38 @@ export const riserClosetPlaceKey = (closetId: string): string => `${RISER_CLOSET
 export const riserClosetOrderKey = (closetId: string): string => `${RISER_CLOSET}${closetId}/order`;
 export const legendRowKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/hidden`;
 
+/**
+ * Is this hand value only where a thing sits on its page: a riser label or closet he dragged, a box he moved on
+ * a wall layout? Such a value changes that one drawing and no table, page count or Sheet name.
+ */
+export const isPlaceKey = (key: string): boolean => (key.startsWith("wall/") && key.endsWith("/offset")) || (key.startsWith(RISER_LABEL) && key.endsWith("/offset")) || (key.startsWith(RISER_CLOSET) && key.endsWith("/at"));
+
+const placeFree = new WeakMap<object, Overrides | undefined>();
+let lastFree: Overrides | undefined;
+
+/**
+ * The hand values less the ones that only place a thing (`isPlaceKey`), or undefined when none are left. Two
+ * lists that differ in places alone give the very same object, so a cache keyed on it holds through a drag or
+ * an arrow nudge: each nudge of a wall box laid the Enclosure Schedule and every panel page out again, 280 ms a
+ * press on a 44 box wall (Cape May PD G02, hand walk 2026-11-10).
+ */
+export function placeFreeOverrides(overrides: Overrides | undefined): Overrides | undefined {
+  if (!overrides) return undefined;
+  if (placeFree.has(overrides)) return placeFree.get(overrides);
+  const names = Object.keys(overrides).filter((name) => !isPlaceKey(name));
+  const was = lastFree;
+  let free: Overrides | undefined;
+  if (names.length === 0) free = undefined;
+  else if (was && Object.keys(was).length === names.length && names.every((name) => was[name] === overrides[name])) free = was;
+  else free = Object.fromEntries(names.map((name) => [name, overrides[name]!]));
+  if (free) lastFree = free;
+  placeFree.set(overrides, free);
+  return free;
+}
+
+/** Do two lists of hand values differ only in where things sit? */
+export const sameButPlaces = (a: Overrides | undefined, b: Overrides | undefined): boolean => a === b || placeFreeOverrides(a) === placeFreeOverrides(b);
+
 /** A key's three parts. The item key sits between the first and last slash, so it may hold slashes itself. */
 export function overrideParts(key: string): { recipe: string; kind: string; item: string; prop: string } | null {
   const first = key.indexOf("/");

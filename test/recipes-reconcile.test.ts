@@ -65,6 +65,8 @@ beforeEach(async () => {
   // These walks are about numbering whole Sheets, so the Cable Schedule keeps its own Sheet instead of sharing G01.
   await ok("schedule", "sheets", JOB, "cable", "--own-sheet");
   for (const name of ["MDF", "IDF 1", "IDF 2"]) await ok("closet", "add", JOB, "--floor", "1", "--name", name);
+  // A box on each wall beside its rack: two closets that are a rack on a bare wall share one Sheet (wall-page-share.test.ts), and these walks are about a Sheet per closet.
+  for (const name of ["MDF", "IDF 1", "IDF 2"]) await ok("gear", "add", JOB, name, "AL600");
   let x = 4;
   for (const name of ["MDF", "IDF 1", "IDF 2"]) {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", `${x},6`, "--closet", name);

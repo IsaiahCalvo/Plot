@@ -6,6 +6,7 @@ import {
   movedFarEnough,
   nudgeDelta,
   rotationDeg,
+  CLICK_VS_DRAG_PX,
 } from "../document/drawing-geometry.ts";
 import { tagUnderPad } from "./device-drag.ts";
 import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
@@ -39,6 +40,7 @@ import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
 import { KIT_MIN_IN, pinFrom, pinPoint, resizeAbout, resizeAnchorFor, snapTurn, type Pin } from "./handle-kit.ts";
+import { bindTurnPill } from "./turn-pill.ts";
 import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin, shapePin } from "./pin-state.ts";
 import { bindPinShow, holdPin } from "./pin-show.ts";
 import { PIN_MOVED_EVENT } from "./pin-pos.ts";
@@ -53,7 +55,7 @@ import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
 import { startGripModes } from "./edit-command.ts";
 import { holdBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
-import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
+import { startsOnBox, vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -1100,6 +1102,8 @@ export function bindDrawGestures(input: {
     return () => {};
   }
   let active: number | null = null;
+  /** Where the first press of a span landed on screen; null when the press was the second point. */
+  let pressed: { x: number; y: number } | null = null;
 
   const arm = (): void => {
     ensureDrawSession({
@@ -1146,7 +1150,13 @@ export function bindDrawGestures(input: {
     const pointerId = active;
     active = null;
     detach();
-    const commit = commitDragOut({ pointerId, point: resolve(event), zoom: input.zoom() });
+    // A press that slips a pixel or two (a touch pad tap) is a click, not a drag. Snap could pull
+    // the two ends of so small a slip well apart and leave a speck of a Rectangle, so the screen
+    // travel decides, and a click sets the first point as it does for a Line.
+    const slip = pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <= CLICK_VS_DRAG_PX;
+    const start = slip ? currentDragOut()?.start : undefined;
+    pressed = null;
+    const commit = commitDragOut({ pointerId, point: start ?? resolve(event), zoom: input.zoom() });
     // A single snap (END, MID...) armed for the second click was used by this release.
     spendSnapOverride();
     if (commit && commit.type === "drawText" && !commit.text) {
@@ -1246,6 +1256,7 @@ export function bindDrawGestures(input: {
     }
     // This press set the first point; with a point already waiting, the release sets the second.
     if (!waiting) spendSnapOverride();
+    pressed = waiting ? null : { x: event.clientX, y: event.clientY };
     active = event.pointerId;
     attach();
     event.preventDefault();
@@ -2246,7 +2257,7 @@ export function bindShapeEditing(input: {
       }
       // Exactly the second press, as the browser's dblclick fires: a third press must not swap back.
       if (pressCount(event) === 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "divider" && kind !== "matchline" && kind !== "dimension") {
-        toggleBoxMode(bodyId, isTurnedRectangle(shape));
+        toggleBoxMode(bodyId, startsOnBox(shape));
         input.onSelectItems?.(selected());
         event.preventDefault();
         event.stopPropagation();
@@ -2421,12 +2432,55 @@ export function bindShapeEditing(input: {
   input.viewport.addEventListener("pointerdown", onDown, true);
   window.addEventListener("keydown", onKeyDown, true);
   const unbindPinShow = bindPinShow(input.viewport);
+  // Survey's degree box at the turn handle (turn-pill.ts): one Shape or one Device has one angle to type.
+  const unbindTurnPill = bindTurnPill({
+    viewport: input.viewport,
+    targetOf: (handle) => {
+      const items = selected();
+      if (items.length !== 1) return null;
+      const shapeId = handle.getAttribute("data-handle-shape");
+      if (shapeId && items[0]!.kind === "shape" && items[0]!.id === shapeId) {
+        const shape = shapeOf(shapeId);
+        if (!shape || isLayerLocked(input.sheet.layerStates, shape.layerId)) return null;
+        const frame = shapeFrame(shape);
+        return {
+          deg: frame.deg,
+          commit: (deg) => {
+            const now = shapeOf(shapeId);
+            if (!now) return;
+            const at = shapeFrame(now);
+            const center = frameToPaper(at, pinPoint(at.box, shapePin(now)));
+            if (!(keepsTurn(now.geom) || now.geom.kind === "symbol")) holdPinAt(pinKey([{ kind: "shape", id: shapeId }]), center);
+            input.onRotateShape?.(shapeId, deg - at.deg, "normal", center);
+          },
+        };
+      }
+      if (handle.hasAttribute("data-handle-group") && items[0]!.kind === "device") {
+        const device = input.document?.devices.find((entry) => entry.id === items[0]!.id);
+        const box = pickBox();
+        if (!device || !box) return null;
+        return {
+          deg: device.rotationDeg ?? 0,
+          commit: (deg) => {
+            const live = input.document?.devices.find((entry) => entry.id === device.id);
+            const liveBox = pickBox();
+            if (!live || !liveBox) return;
+            const target = pinTargetFor({ items: selected(), sheet: input.sheet, document: input.document, box: liveBox });
+            holdPinAt(target.key, target.center);
+            input.onTransformPick?.({ verb: "rotate", deg: deg - (live.rotationDeg ?? 0), center: target.center, turnDevices: true }, "normal");
+          },
+        };
+      }
+      return null;
+    },
+  });
   // Visio's Pin Pos, picked in the panel (pin-pos.ts): paint the pin in its new spot.
   const onPinMoved = (): void => input.onSelectItems?.(selected());
   window.addEventListener(PIN_MOVED_EVENT, onPinMoved);
   return () => {
     detach();
     unbindPinShow();
+    unbindTurnPill();
     window.removeEventListener(PIN_MOVED_EVENT, onPinMoved);
     input.viewport.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);

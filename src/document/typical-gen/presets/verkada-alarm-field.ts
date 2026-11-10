@@ -155,4 +155,33 @@ export const ALARM_I8: TypicalSpec = {
   ] },
 };
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9];
+/**
+ * EDC's LENSLD2, "Discreet Alarm Wired Push Buttons" (Cape May PD's calculator buys five; Nov 10 content
+ * check). EDC's number is all the sources give: no maker, model, size or terminal names are published, so
+ * the part is named by EDC's number, drawn as a small box under the desk top, and its contact reads C and
+ * NC, the closed loop the zone needs (BP52 guide p. 15), not a maker's printed words.
+ */
+const LENS_LD2: PartSpec = {
+  id: "PB", kind: "pushButton", label: "Duress Button", nameLines: ["Wired Duress Button", "(LENS LD2)"],
+  keyText: "Eastern DataComm, Discreet Alarm Wired Push Button, LENSLD2", productId: "Eastern DataComm LENSLD2",
+  size: { w: 3, h: 1.5, d: 2 }, mount: { heightIn: 27, ref: "floor" }, slot: "wall", face: "both", operable: true,
+  drawMa: 0,
+  terminals: [{ name: "C", role: "relayC", contact: "Push" }, { name: "NC", role: "relayNC", contact: "Push" }],
+};
+
+export const ALARM_I10: TypicalSpec = landed({
+  ...base("I10"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", under: "desk", caption: "Under the Desk or Counter - Section", widthIn: 36 }], cableCallout: ["22/2 Cable (L3)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["BE", "PB"],
+  parts: [be32With(["Z1", "Z1 COM"], true), LENS_LD2],
+  cables: [{ id: "L3", code: "L3", label: "PB-xx-yy", conductors: [wire("Red", { resistor: EOL }), wire("Black")] }],
+  avLines: [{ cable: "L3", from: { part: "BE", lands: ["Z1", "Z1 COM"] }, drops: [{ part: "PB", lands: ["C", "NC"] }] }],
+  operation: { heading: "Wired Duress Button", paragraphs: ["The contact is closed at rest. Pressing the button opens the zone and the panel sends a silent panic alarm; a cut or shorted wire reads as trouble."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Fix the button under the desk or counter top, out of sight, where the seated person's hand reaches it. Confirm each spot with the owner.",
+    `2. 22/2 (L3) to Zn and COM. ${EOL_NOTE("the Red lead")}`,
+    "3. Program the zone Normally Closed in Command (BP52 guide p. 15). Set it so a press sends a panic alarm whether the site is armed or not.",
+  ] },
+});
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10];

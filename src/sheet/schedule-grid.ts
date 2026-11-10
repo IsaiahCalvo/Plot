@@ -13,6 +13,7 @@ import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setSt
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, keptRows, orderedRows, scheduleContextItems } from "./schedule-link.ts";
@@ -1363,6 +1364,18 @@ function onPagePress(event: PointerEvent): void {
   for (const state of [live, ...paneGrids]) {
     const editing = state?.host.isConnected ? editorOf(state) : null;
     if (state && editing) state.sheet.closeEditor(editing, true);
+    // The press gives the keys back to the plan (draw.css says so of the gray pick). The engine never
+    // saw the press, so it kept them: with a Device just clicked on the plan, an arrow moved the active
+    // cell and Delete cleared it (broken-feel audit, 2026-11-10). The cell stays marked, as in Excel.
+    if (state) {
+      if (jspreadsheet.current === state.sheet) jspreadsheet.current = null;
+      state.focused = false;
+    }
+  }
+  const active = window.document.activeElement;
+  if (active instanceof HTMLElement && active.classList.contains("sc-grid-sink")) {
+    active.blur();
+    focusDeskForKeys(event.target.closest<HTMLElement>("[data-desk]"));
   }
 }
 

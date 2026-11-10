@@ -4,7 +4,7 @@ import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
-import { syncFramePick } from "./sheet/frame-pick.ts";
+import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
@@ -83,6 +83,7 @@ import {
   type PickItem,
   type PlotAction,
   type PlotDocument,
+  type PlotSelection,
   type PatchingClashResolution,
   type PatchingExcelRow,
   type PatchingField,
@@ -102,7 +103,7 @@ import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
-import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
+import { SET_SCHEDULE_INFO, warmNextSetSchedule } from "./document/set-schedules/index.ts";
 import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
@@ -150,13 +151,12 @@ import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCa
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
-import { liveExtraViewport } from "./sheet/live-viewport.ts";
 import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
@@ -167,11 +167,12 @@ import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
+import { liveLayersOf } from "./sheet/live-viewport.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -391,7 +392,7 @@ let nudgeTimer: number | undefined;
 
 /** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
 function closesOnPause(key: string): boolean {
-  return key === "nudge" || key.startsWith("wheel:");
+  return key === "nudge" || key.startsWith("nudge:") || key.startsWith("wheel:");
 }
 
 function closeFieldSession(): void {
@@ -424,9 +425,15 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     const shape = sheet.shapes.find((entry) => entry.id === id);
     return shape ? !isLayerLocked(sheet.layerStates, shape.layerId) : false;
   });
-  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id);
+  // Devices on a locked Layer stay too; they used to move (broken-feel audit, 2026-11-10).
+  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id).filter((id) => {
+    const layerId = state.document?.devices.find((entry) => entry.id === id)?.layerId;
+    return !layerId || !isLayerLocked(sheet.layerStates, layerId);
+  });
   const pathwayIds = pickedPathwayIds();
   if (shapeIds.length + deviceIds.length + pathwayIds.length === 0) {
+    // Everything picked is locked: the key says why nothing moved.
+    sayLockedPick("move");
     return;
   }
   const key = "nudge";
@@ -580,16 +587,20 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { documen
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
-  if (!doc || !sheet || !was || state.focus !== "viewport" || liveExtraViewport(sheet) || !updateDeskLive(sheet, doc)) return false;
+  if (!doc || !sheet || !was || state.focus !== "viewport" || !updateDeskLive(sheet, doc)) return false;
   const zoom = layerZoomFor(sheet.id);
-  renderDeviceLayerHtml({ document: doc, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+  // Inside an added view the live layers draw the Sheet as that view sees it, as the whole paint
+  // does (desk.ts `renderPaperHtml`). The still pictures in the other views follow at the whole
+  // paint, as a drag's do: AutoCAD too shows a drag only in the viewport it runs in.
+  const live = liveLayersOf(sheet, doc);
+  renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
   if (!patchDeviceLayer(document)) return false;
   markSlotDirty("devices");
-  repaintShapeLayers(sheet, doc.selection);
-  repaintViewCones({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintRanges({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
-  repaintPickFrame(sheet, doc);
+  repaintShapeLayers(live.sheet, doc.selection);
+  repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
+  repaintPickFrame(live.sheet, live.document);
   return true;
 }
 
@@ -694,13 +705,17 @@ window.addEventListener("beforeunload", () => {
  * the selection across undo). When none of it does, the pick that step saved
  * comes back with it.
  */
-function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument {
+function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: PlotSelection, redone = false): PlotDocument {
   const sheetId = selectionSheetId(before.selection) ?? state.selectedSheetId;
   const sheet = sheetId ? findSheet(after, sheetId) : undefined;
   const was = sheetId ? findSheet(before, sheetId) : undefined;
   if (!sheetId || !sheet) {
     return after;
   }
+  // The step's job comes back with its pages as they were, and a pick changes none of them. Worked
+  // in full, the pick asked afresh where the Board Schedule prints: about 95 ms of each Ctrl+Z on a
+  // job of 143 Devices (2026-11-10).
+  const pick = applyActionHoldingPages;
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   // A door or window the step brought back to a Wall that stood comes back
@@ -711,14 +726,14 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   const back = doors(sheet).filter((door) => !had.has(door.openingId) && was?.shapes.some((shape) => shape.id === door.wallId));
   if (back.length === 1) {
     try {
-      const picked = applyAction({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
+      const picked = pick({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
       setFocusedOpening(back[0]!);
       return picked;
     } catch {
       // Fall through to the usual carry.
     }
   }
-  const keep = selectionItems(before.selection).filter((item) =>
+  const stands = (item: PickItem): boolean =>
     item.kind === "shape"
       ? sheet.shapes.some((shape) => shape.id === item.id)
       : item.kind === "device"
@@ -727,8 +742,8 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
           ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
           : item.kind === "marker"
             ? sheet.markers.some((marker) => marker.id === item.id)
-            : false,
-  );
+            : false;
+  const keep = selectionItems(before.selection).filter(stands);
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
   const revived: PickItem[] = keep.length > 0 ? [] : [
@@ -738,12 +753,28 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
     ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
     ...sheet.markers.filter((marker) => !was?.markers.some((old) => old.id === marker.id)).map((marker) => ({ kind: "marker" as const, id: marker.id })),
   ];
-  const items = keep.length > 0 ? keep : revived;
+  // A step done again leaves picked what it left picked the first time (the copy a Duplicate made).
+  const again = redone && selectionSheetId(after.selection) === sheetId ? selectionItems(after.selection).filter(stands) : [];
+  const items = again.length > 0 ? again : keep.length > 0 ? keep : revived;
   if (items.length === 0) {
-    return keep.length === 0 && selectionItems(before.selection).length > 0 ? applyAction({ document: after, action: { type: "clearSelection" } }) : after;
+    if (keep.length === 0 && selectionItems(before.selection).length > 0) {
+      // The step took away what was picked and brought nothing back (he undid a
+      // Duplicate or a Paste): the pick goes back to what it was before that
+      // step. Word and Visio do the same.
+      const earlier = pickBefore && selectionSheetId(pickBefore) === sheetId ? selectionItems(pickBefore).filter(stands) : [];
+      if (earlier.length > 0) {
+        try {
+          return pick({ document: after, action: { type: "selectItems", sheetId, items: earlier } });
+        } catch {
+          // Fall through to no pick.
+        }
+      }
+      return pick({ document: after, action: { type: "clearSelection" } });
+    }
+    return after;
   }
   try {
-    return applyAction({ document: after, action: { type: "selectItems", sheetId, items } });
+    return pick({ document: after, action: { type: "selectItems", sheetId, items } });
   } catch {
     return after;
   }
@@ -1016,6 +1047,7 @@ function applyTracked(input: {
     label: label ?? input.action.type,
     // An action with no label is not a step: selection, view state, or IO.
     policy: label === null ? "skip" : (input.policy ?? "normal"),
+    pickBefore: input.document.selection,
   });
   return next;
 }
@@ -1233,6 +1265,7 @@ function selectedSheet() {
 
 function openSheet(id: string): void {
   if (id !== state.selectedSheetId) {
+    keepStandingRun();
     clearNoteOrMarkerSelection();
     state.pendingMarkerNoteId = null;
   }
@@ -1698,6 +1731,11 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
     }
     // The Schedules list's grids go first: each idle spell drew a page before them, so none was ready for the click.
     if (nextGridToPrep()) {
+      warmSoon(idle);
+      return;
+    }
+    // Then the schedules, one a turn: the first pick's card asks where its Devices show, which reads them all.
+    if (warmNextSetSchedule(doc)) {
       warmSoon(idle);
       return;
     }
@@ -5482,6 +5520,7 @@ function pickWords(pick: AwayPick): { what: string; many: boolean } {
 function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   const verb = matchesShortcut(event, "copy") ? "copy" : matchesShortcut(event, "cut") ? "cut" : matchesShortcut(event, "duplicate") ? "duplicate" : null;
   if (!verb || !state.document) return false;
+  if (sayFramePick(verb)) return true;
   const away = awayPick();
   if (!away) return false;
   const sheet = findSheet(state.document, away.home);
@@ -5499,6 +5538,18 @@ function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   return true;
 }
 
+/**
+ * The Viewport frame picked in Sheet mode (frame-pick.ts) is part of the Sheet:
+ * Delete, Cut, Copy and Duplicate did nothing to it and said nothing. True when it said why.
+ */
+function sayFramePick(verb: string): boolean {
+  const doc = state.document;
+  if (!doc || !state.selectedSheetId || !framePickedOn(state.selectedSheetId) || doc.selection.kind !== "none") return false;
+  setStatus(`You can't ${verb} the Viewport. Double-click it to work on what is in it.`);
+  render();
+  return true;
+}
+
 /** Say where the pick is, with a button that opens that Sheet. True when the pick is not on this page. */
 function sayHiddenPick(verb: string): boolean {
   const hidden = hiddenPick();
@@ -5510,11 +5561,31 @@ function sayHiddenPick(verb: string): boolean {
   return true;
 }
 
+/**
+ * The picked things on a locked Layer of the open Sheet: Delete used to ask its
+ * question first and refuse after the answer. True when it said so instead.
+ */
+function sayLockedPick(verb: string): boolean {
+  const doc = state.document;
+  const sheet = selectedSheet();
+  if (!doc || !sheet) return false;
+  const items: PickItem[] = doc.selection.kind !== "none" && doc.selection.sheetId === sheet.id ? selectionItems(doc.selection) : [];
+  const layerIds = items.flatMap((item) => {
+    const layerId = item.kind === "device" ? doc.devices.find((device) => device.id === item.id)?.layerId : item.kind === "shape" ? sheet.shapes.find((shape) => shape.id === item.id)?.layerId : undefined;
+    return layerId && isLayerLocked(sheet.layerStates, layerId) ? [layerId] : [];
+  });
+  if (layerIds.length === 0) return false;
+  const names = doc.layers.filter((layer) => layerIds.includes(layer.id)).map((layer) => layer.name);
+  setStatus(names.length === 1 ? `The ${names[0]} Layer is locked on this Sheet. Unlock it in Layers to ${verb} this.` : `These Layers are locked on this Sheet. Unlock them in Layers to ${verb} this.`, "error");
+  render();
+  return true;
+}
+
 function promptDeleteSelection(): void {
   if (!state.document) {
     return;
   }
-  if (sayHiddenPick("delete")) {
+  if (sayHiddenPick("delete") || sayLockedPick("delete")) {
     return;
   }
   closeChromeMenus();
@@ -5873,6 +5944,17 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
     return;
   }
   try {
+    if (text === "") {
+      // Every word erased: the box goes, in one Undo step.
+      const word = findSheet(state.document, state.selectedSheetId)?.shapes.find((shape) => shape.id === shapeId)?.geom.kind === "callout" ? "Callout" : "Text box";
+      state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: shapeId }] } });
+      state.document = applyTracked({ document: state.document, action: { type: "deleteSelection" } });
+      render();
+      await persistOpen("Saved");
+      setStatus(`Deleted the empty ${word}`);
+      render();
+      return;
+    }
     state.document = applyTracked({
       document: state.document,
       action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },
@@ -5893,7 +5975,28 @@ function armDeskTool(tool: DeskTool): void {
 }
 
 /** Arms a tool without painting, for a caller that paints next anyway. */
+/**
+ * A Polyline, Wall, Pathway, Spline or Polygon that already stands goes into the
+ * job when its command is ended by another tool or another Sheet, as it does on
+ * Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
+ */
+function keepStandingRun(): void {
+  const sheetId = state.selectedSheetId;
+  if (!state.document || !sheetId || !isDrawTool(state.tool)) return;
+  const commit = finishStandingRun();
+  if (!commit || commit.type === "matchPoints" || commit.type === "drawView") return;
+  try {
+    const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
+    const action = commit.type === "drawPathway" ? pathwayDrawAction(commit.points, sheetId, pathwayId!) : drawAction(commit, sheetId);
+    state.document = applyTracked({ document: state.document, action });
+    saveSoon(pathwayId ? "Saved pathway" : "Saved Shape");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
+  }
+}
+
 function takeDeskTool(tool: DeskTool): void {
+  if (tool !== state.tool) keepStandingRun();
   state.tool = tool;
   // Each drawing tool draws with the paint it used last (Survey's tools do).
   if (isPaintTool(tool)) {
@@ -6410,6 +6513,8 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
         action: { type: "setSheetLayerLocked", sheetId: state.selectedSheetId, layerId: patch.layerId, locked: patch.locked },
       });
     }
+    // A hidden Layer lets go of its part of the pick (model.ts): the card and the keys follow.
+    syncSelectedDevice();
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
     // The eye and lock act on this Sheet only, so the toast names it (UI audit 35).
     const where = drawingNumber(state.selectedSheetId);
@@ -6472,11 +6577,17 @@ function showStepSheet(before: PlotDocument, after: PlotDocument): void {
   closeChromeMenus();
 }
 
-/** What the open page draws right now, to tell whether a step changed any of it. */
+/** What the open page and the side panels draw right now, to tell whether a step changed any of it. */
 function pageMarkup(): string {
   const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  // The open left panel is a sign too when it shows the step (a Layer's lock in Layers, the list in History).
+  // Of the right panel only the picked thing's card counts: its Next card and Undo buttons change with every step.
+  const panels = [...document.querySelectorAll<HTMLElement>(".left-panel")].filter((panel) => panel.getClientRects().length > 0).map((panel) => panel.innerHTML).join("\n");
+  // The picked thing's card on the right shows its fields: a field put back there is in sight (it said "This page does not show it").
+  const card = document.querySelector<HTMLElement>(".props-panel [data-selection-section]");
+  const picked = card && card.getClientRects().length > 0 ? card.innerHTML : "";
   // `is-settling` only eases tags and the frame for a moment after a paint (device-tags.ts); it is no change to the page.
-  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}`;
+  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}\n${panels}\n${picked}`;
 }
 
 /**
@@ -6505,7 +6616,7 @@ async function undoStep(): Promise<void> {
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), step.pickBefore);
   pagesLate = false;
   lateFrom = null;
   resetDrawSession();
@@ -6530,7 +6641,7 @@ async function redoStep(): Promise<void> {
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), undefined, true);
   pagesLate = false;
   lateFrom = null;
   resetDrawSession();
@@ -6956,7 +7067,7 @@ function bindGlobalKeys(): void {
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {
-      if (sayHiddenPick("delete")) {
+      if (sayHiddenPick("delete") || sayFramePick("delete")) {
         event.preventDefault();
         return;
       }
@@ -7768,13 +7879,19 @@ function provideSlots(): void {
           state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
         }
         syncSelectedDevice();
+        // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
+        // a click on the plan picks only the frame, so once he clicked away the copy could not be
+        // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
+        const madeCopy = action.type === "addMarker" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
+        const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
+        if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save
         // lays the schedule pages out (settleLatePages), 100 ms under the hand right after a paste.
         saveSoon("Saved");
         setStatus(word, "ok", null, step ?? null);
         if (then?.tool) takeDeskTool(then.tool);
         // A paste, a copy, a turn: the plan shows it in this frame, the card and the toast in the next.
-        if (then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
+        if (entered || then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
         return true;
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Plot can't do that", "error");
@@ -7814,6 +7931,33 @@ function provideSlots(): void {
     }
   });
   // The right panel's fields write through here: one action, one undo step.
+  burstAction.provide((key, action, label, done) => {
+    if (!state.document) return;
+    try {
+      dragWrite(key, action, label, "pause");
+      setStatus(done);
+      saveSoon("Saved");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+    }
+    render();
+  });
+  // An arrow on wall layout boxes: the page has drawn the move, so the write alone, and one Undo step a burst.
+  burstQuiet.provide((key, actions, label, done) => {
+    if (!state.document || state.busy || actions.length === 0) return false;
+    const before = state.document;
+    try {
+      for (const action of actions) dragWrite(key, action, label, "pause");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+      render();
+      return false;
+    }
+    if (state.document === before) return false;
+    setStatus(done);
+    saveSoon("Saved");
+    return true;
+  });
   panelAction.provide((action, done, inline) => {
     if (!state.document) {
       return;

@@ -90,6 +90,7 @@ import {
   setMatchMode,
   isDrawTool,
   resetDrawSession,
+  finishStandingRun,
   paintDrawOverlay,
   renderDrawOverlayHtml,
   renderTextLayerHtml,
@@ -108,7 +109,7 @@ import { sheetSeenBy } from "../document/print-enlarged.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
-import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
+import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
@@ -712,6 +713,12 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
               }))}
+              ${slot("shape-handles", renderShapeHandlesHtml({
+                sheet: seen,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
               ${slot("resize", renderResizeHandlesHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -834,10 +841,14 @@ export function viewportInchesFromClient(
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
   const zoom = layerZoomFor(sheet.id);
-  markSlotDirty("shapes", "text", "wipeouts");
+  markSlotDirty("shapes", "shape-handles", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+  }
+  const handles = root.querySelector("[data-shape-handles]");
+  if (handles) {
+    handles.outerHTML = renderShapeHandlesHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
   }
   // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
   const wipeouts = root.querySelector("[data-wipeout-layer]");
@@ -2413,10 +2424,16 @@ export function bindDesk(input: {
     if (event.pointerType === "touch" && pinch.size >= 2) {
       return;
     }
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
+    // AutoCAD and Visio: a drag with the wheel button pans wherever it starts,
+    // over the plan, a Device or a Shape. It used to pan only from bare paper,
+    // so over a plan (most of the Viewport) the wheel button did nothing.
+    const wheelButton = event.button === 1 && event.pointerType === "mouse";
+    const onDrawing = wheelButton && event.target instanceof Element && event.target.closest("[data-viewport], [data-notes-frame], [data-sheet-table]") !== null && event.target.closest(`[data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, input, textarea, select, ${CHROME_SURFACES}`) === null;
+    if (!onDrawing && (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement)) {
       return;
     }
     if (
+      !onDrawing &&
       event.target instanceof Element &&
       event.target.closest(
         // A finger on a Device pans (critique 4, finding 4) unless Move armed
@@ -2750,15 +2767,11 @@ export function bindDesk(input: {
       // remains"). So a run with enough points to stand is kept, as Enter keeps
       // it, and the command ends; one Undo takes it away. Less than that (one
       // point, an Arc's two of three) has nothing to keep and is thrown away.
-      const live = isDrawTool(input.tool ?? "select") ? currentDrawSession() : null;
-      const liveTool: string = live?.tool ?? "";
-      const least = liveTool === "polygon" ? 3 : liveTool === "polyline" || liveTool === "wall" || liveTool === "pathway" || liveTool === "spline" ? 2 : Infinity;
-      const enough = live && !live.drag && !isMatchMode() && !streamsNow(liveTool) && live.points.length >= least;
-      if (enough) {
+      const kept = isDrawTool(input.tool ?? "select") ? finishStandingRun() : null;
+      if (kept) {
         event.preventDefault();
         event.stopPropagation();
-        const commit = finishDraw();
-        if (commit) input.onDraw?.(commit);
+        input.onDraw?.(kept);
         input.onReleaseTool?.();
         return;
       }

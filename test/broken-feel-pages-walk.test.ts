@@ -154,9 +154,9 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const picked = await bar();
     expect(picked).toMatch(/^Selecting /);
 
-    // Visio keeps a shape picked through a nudge. The bar and the outlines used to go at the first arrow.
+    // Visio keeps a shape picked through a nudge. The bar and the outlines used to go at the first arrow. PR #304 names a burst of arrows Nudge, as on the plan.
     await page.keyboard.press("ArrowRight");
-    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move a box");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
     await page.waitForTimeout(500);
     expect(await bar()).toBe(picked);
     await page.keyboard.press("Control+z");
@@ -184,6 +184,56 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.querySelector(".jss_worksheet td.editor") === null);
     await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="3"][data-y="2"]')?.textContent?.trim() === "Hall 9");
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
+    await page.context().close();
+  }, 120_000);
+  it("a click on a Device on the plan takes the keys from the schedule under it", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator("[data-open-schedule]").first().click();
+    const cell = page.locator('.jss_worksheet td[data-x="3"][data-y="2"]');
+    await cell.waitFor();
+    await cell.click();
+    const words = (await cell.textContent()) ?? "";
+    await page.waitForFunction(() => document.activeElement?.classList.contains("sc-grid-sink"));
+
+    // Marks in sight: the schedule strip and the tabs cover part of the plan.
+    const seenMarks = (): Promise<{ x: number; y: number }[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-layer .device-mark")].map((mark) => {
+      const box = mark.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2, mark };
+    }).filter((at) => at.mark.contains(document.elementFromPoint(at.x, at.y))).map(({ x, y }) => ({ x, y })));
+    // A bare spot of the plan in sight, to double-click into the Viewport.
+    const spot = await page.evaluate(() => {
+      const box = document.querySelector("[data-desk]:not(.sp-desk) [data-viewport]")!.getBoundingClientRect();
+      for (let y = Math.max(box.top, 0) + 12; y < box.bottom; y += 12) {
+        for (let x = Math.max(box.left, 0) + 12; x < box.right; x += 12) {
+          const top = document.elementFromPoint(x, y);
+          if (top?.closest("[data-desk] [data-viewport]") && !top.closest(".device-mark, [data-shape-id], [data-notes-frame], [data-marker-id]")) return { x, y };
+        }
+      }
+      return null;
+    });
+    await page.mouse.dblclick(spot!.x, spot!.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    // The camera eases into the plan: wait for the marks to stand still.
+    await page.waitForTimeout(700);
+    const mark = (await seenMarks())[0]!;
+    await page.mouse.click(mark.x, mark.y);
+    await page.waitForSelector("[data-desk]:not(.sp-desk) .device-mark.is-selected");
+
+    // The grid kept the keys: the arrow moved its active cell and Delete cleared it, with a Device picked on the plan.
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].some((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")));
+    await page.keyboard.press("Escape");
+    expect(await cell.textContent()).toBe(words);
+
+    // A click in the grid gives it the keys back.
+    await cell.click();
+    await page.keyboard.type("Hall 4");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="3"][data-y="2"]')?.textContent?.trim() === "Hall 4");
     await page.context().close();
   }, 120_000);
 });

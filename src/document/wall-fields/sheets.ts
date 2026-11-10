@@ -10,6 +10,8 @@ import { PAGE_PAD_IN } from "../set-schedules/layout.ts";
 import { isScheduleAlone } from "../schedule-placement.ts";
 import type { DetailItem } from "../detail-layout.ts";
 import { contentHash } from "../typical-drawing.ts";
+import { artGeneration } from "../typical-gen/art.ts";
+import { jobKey, sameJob } from "../job-key.ts";
 import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { boardRideColumn, boardRideOf, panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
@@ -18,7 +20,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
-import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, patchingSettling, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -41,6 +43,15 @@ export const EXISTING_WALL_COLUMNS = 3;
 /** Most boxes on a wall that still shares its Sheet with another closet's wall. */
 export const LIGHT_WALL_ITEMS = 4;
 
+/**
+ * Columns on a G Sheet two bare closets share: each one's wall layout and rack elevation. Watchung Hills
+ * printed ten Sheets of one rack on a bare wall, each half blank (print read 2026-11-10), where SE-011 sets
+ * two or three walls to a sheet. Four such columns print their labels at 4.9 pt, by Schneider's 5.04 pt body.
+ */
+export const LIGHT_PAIR_COLUMNS = 4;
+/** Most boxes on the wall of a closet that shares so: the rack alone. A wall of two to four boxes is wider, and four columns took its words to 4.4 pt. */
+export const LIGHT_PAIR_WALL_ITEMS = 1;
+
 type Groupable = { readonly id: string; readonly gear?: { readonly wall: readonly unknown[] } };
 
 const closetOf = (id: string): string => id.slice(0, id.lastIndexOf(":"));
@@ -61,17 +72,22 @@ export function wallPageGroups<T extends Groupable>(entries: readonly T[]): T[][
   const pages: T[][] = [];
   let last = "";
   let sharing = false;
+  // A closet that is a rack on a bare wall, and its elevation, fills half a Sheet: the next such closet sets beside it.
+  const lightPair = (e: T): boolean => count.get(closetOf(e.id)) === 2 && e.gear !== undefined && e.gear.wall.length <= LIGHT_PAIR_WALL_ITEMS && !existing(e);
+  let pairs = false;
   for (const e of entries) {
     const closet = closetOf(e.id);
     const page = pages.at(-1);
     // It joins a Sheet of light one-column closets too (a pole enclosure beside an existing wall), not a full wall or a wall and its rack:
     // Englewood's second existing wall printed alone on G03 beside a G02 with room.
     if (page && existing(e) && page.every((one) => existing(one) || light(one)) && page.length < EXISTING_WALL_COLUMNS) page.push(e);
-    else if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
+    else if (page && closet === last && page.length < (pairs ? LIGHT_PAIR_COLUMNS : WALL_FIELD_COLUMNS)) page.push(e);
+    else if (page && pairs && lightPair(e) && page.length + 2 <= LIGHT_PAIR_COLUMNS) page.push(e);
     else if (page && sharing && light(e) && page.length < WALL_FIELD_COLUMNS) page.push(e);
     else {
       pages.push([e]);
       sharing = light(e);
+      pairs = lightPair(e);
     }
     last = closet;
   }
@@ -268,6 +284,23 @@ function wallPagesOf(host: WallHost): WallEntry[][] {
 
 /** Section G's pages by what they show: the Enclosure Schedule, then one page per closet ("wall:<closet id>"). */
 export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
+  // Asked inside the ride's own question the answer is another (`wallRide`), so only the plain answer is kept.
+  if (askingRide || wallReserveAsking() || patchingSettling()) return wallFieldWantsNow(host);
+  const key = [artGeneration(), ...jobKey(host)];
+  if (wantsKept && sameJob(wantsKept.key, key)) return wantsKept.wants;
+  const wants = wallFieldWantsNow(host);
+  wantsKept = { key, wants };
+  return wants;
+}
+
+/**
+ * Section G's pages for the job as it stands (job-key.ts). Each paint of a wall page asks which page it is, and
+ * the answer read the Enclosure Schedule and every panel page: 80 ms of each arrow nudge of a box on Cape May
+ * PD's G02 (hand walk 2026-11-10). Where a box sits changes no page, and the job key leaves that out.
+ */
+let wantsKept: { key: readonly unknown[]; wants: PageWant[] } | null = null;
+
+function wallFieldWantsNow(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
   const groups = wallPagesOf(host);
   const withSchedule = hasSchedule(host) && wallFieldPlan(host).entries.length > 0;
   const count = groups.length + (withSchedule ? 1 : 0);
@@ -312,6 +345,16 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
  * does not shift the pages after it; an old page with no mark by its place.
  * -1 for the Enclosure Schedule or a page Plot no longer wants.
  */
+/**
+ * The key of the G page that draws a closet ("wall:<closet id>"), or null when none does. A closet that shares
+ * another's Sheet (a light wall, a rack on a bare wall) has no page under its own key: a note's
+ * {sheet:wall:<closet>} then points at the Sheet it prints on.
+ */
+export function wallPageKeyOf(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, closetId: string): string | null {
+  const at = wallPagesOf(host).findIndex((group) => group.some((entry) => closetOf(entry.id) === closetId));
+  return at < 0 ? null : (wallFieldWants(host).filter((want) => want.recipe === "wallLayout")[at]?.key ?? null);
+}
+
 /** A page index held for the frames of a box drag (wallPageHeld). */
 let heldPage: { sheetId: string; index: number } | null = null;
 

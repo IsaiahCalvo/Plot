@@ -83,6 +83,20 @@ import { showOnBehindMore, showOnSectionHtml, syncShowOn } from "./show-on.ts";
 
 /** One slot for every edit the grid makes. `done` is the status word on success. */
 /** A string back means the edit was refused, and says why. */
+/**
+ * A key that writes on every press and is one Undo step for the burst, as a
+ * Device nudge is (main.ts `dragWrite`, "pause"): arrows on a door, a Marker,
+ * a Notes frame, a schedule or a View.
+ */
+export const burstAction: Slot<(key: string, action: PlotAction, label: string, done: string) => void> = createSlot("burstAction");
+
+/**
+ * One press of such a burst that takes several writes (three wall boxes nudged together), with no paint: the
+ * caller has drawn the move itself, and the paint that follows the burst's pause settles the rest. False when
+ * nothing was written.
+ */
+export const burstQuiet: Slot<(key: string, actions: readonly PlotAction[], label: string, done: string) => boolean> = createSlot("burstQuiet");
+
 export const panelAction: Slot<(action: PlotAction, done: string, inline?: boolean) => string | void> = createSlot("panelAction");
 
 function esc(value: string): string {
@@ -527,6 +541,10 @@ function shapeWord(shape: Shape): string {
   if (shape.geom.kind === "polyline" && shape.geom.closed) {
     return "Polygon";
   }
+  // The tool's own name, as the Selection bar and the Markups list say it (the panel said "Curve").
+  if (shape.geom.kind === "curve") {
+    return shape.geom.spline ? "Spline" : "Freehand";
+  }
   const kind = shape.geom.kind as string;
   return SHAPE_WORD[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
 }
@@ -631,6 +649,12 @@ function alignRowsHtml(movable: number, attr = "data-align-pick"): string {
   return row("Align", `<div class="seg pp-align">${buttons.slice(0, at)}</div>`) + spread;
 }
 
+/** How many riser groups are picked on this riser page: those of the picked Devices, and those of other floors picked beside them (riser-also-pick.ts). */
+function riserGroupsPicked(document: PlotDocument, sheet: Sheet, items: readonly { kind: string; id: string }[]): number {
+  if (!isRiserSheet(sheet)) return 0;
+  return new Set([...pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)), ...alsoPickedGroups(selection.get() ?? document.selection)]).size;
+}
+
 function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind: string; id: string }[]): string {
   const devices = items.filter((item) => item.kind === "device").length;
   const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id);
@@ -667,8 +691,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const movable = here + shapeIds.length;
   // On a riser a group's label is the part that moves: Align and Distribute line the labels up,
   // to the group picked first, as Visio aligns to the primary shape (riser-align.ts).
-  // Groups on other floors picked beside the pick count too (riser-also-pick.ts).
-  const riserGroups = movable < 2 ? new Set([...pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)), ...(isRiserSheet(sheet) ? alsoPickedGroups(document.selection) : [])]).size : 0;
+  const riserGroups = movable < 2 ? riserGroupsPicked(document, sheet, items) : 0;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : riserGroups >= 2 ? section("modify", "Modify", alignRowsHtml(riserGroups, "data-riser-align")) : "";
   // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
   const sameKind = sameKindEarly;
@@ -1374,6 +1397,9 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     // the job is still being set up the card stays over the Device; once the step is Issue it rests.
     const card = sheet.kind === "plan" ? nextStepHtml(input.document, sheet) : "";
     body = (/data-next-step="(issue|devices)"/.test(card) ? "" : card) + deviceBody(input.document, items[0]!.id, sheet);
+    // A one-Device riser group with a group of another floor picked beside it: the labels still line up.
+    const groups = riserGroupsPicked(input.document, sheet, items);
+    if (groups >= 2) body += section("modify", "Modify", alignRowsHtml(groups, "data-riser-align"));
   } else if (items.length === 1 && items[0]!.kind === "shape") {
     body =
       symbolPanelBody(input.document, sheet, items) ??

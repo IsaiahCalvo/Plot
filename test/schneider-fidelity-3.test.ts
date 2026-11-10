@@ -22,6 +22,25 @@ describe("a detail alone on its Sheet stands its halves side by side", () => {
     expect(splitColumn(column([rect(0, 9), rect(9.6, 0.4)]))).toBeNull();
   });
 
+  const words = (x: number, y: number, s: string, rot?: number) => ({ t: "text" as const, x, y, s, size: 7, ...(rot ? { rot } : {}) });
+
+  it("keeps a heading and its notes in one half, though the widest gap lies between two notes", () => {
+    // Saint James O1 (print read 2026-11-10): notes 2 and 3 printed beside the wiring, away from "Note:" and note 1.
+    const prims = [rect(0, 3), words(0.5, 3.12, "Note:"), words(0.5, 3.29, "1. One."), words(0.5, 3.57, "2. Two."), rect(4.05, 5)];
+    const halves = splitColumn(column(prims))!;
+    expect(halves[0].drawing.prims).toHaveLength(4);
+    expect(halves[1].drawing.prims).toEqual([prims[4]]);
+  });
+
+  it("sends wiring words that start beside the last note with the wiring they touch", () => {
+    // The lifted camera wiring stands where Schneider drew it; a note Plot adds reaches down beside its top label.
+    const label = words(1, 4.02, "To Surge", -90);
+    const prims = [rect(0, 3), words(0.5, 3.12, "Note:"), words(0.5, 3.29, "1. One."), words(0.5, 3.57, "2. Two."), label, rect(4.06, 5)];
+    const halves = splitColumn(column(prims))!;
+    expect(halves[0].drawing.prims).toHaveLength(4);
+    expect(halves[1].drawing.prims).toEqual([label, prims[5]]);
+  });
+
   it("puts V18's cabinet beside its wiring on a Sheet of its own, and keeps the stack in a column", () => {
     const v18 = typicalByCode(builtinTypicalsLibrary().typicals, "V18")!;
     const alone = detailItems({ typicals: [v18], cableTypes: [], columns: 1, w: 32.6, h: 21.4 }).filter((i) => i.kind === "generated");

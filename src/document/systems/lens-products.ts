@@ -18,6 +18,7 @@ export const LENS_PRODUCTS: readonly SystemProduct[] = [
   { id: "rect16", system: "lens", maker: "Tomar", model: "RECT-16", edcPart: "LENSRECT16B", description: "LED Strobe, Blue (Small Halls)", steadyA: 0.76, source: "Tomar RECT-16: 0.76 A steady burn at 12 VDC" },
   { id: "ldb-ip", system: "lens", maker: "CyberData", model: "011049", edcPart: "LENSLD1", description: "SIP/PoE Lockdown Button under an STI Stopper Cover", poeW: 15.4, source: "lens-design.md 0.8" },
   { id: "ldb-wired", system: "lens", maker: "STI", model: "SS2400LD-EN", edcPart: "LENSLD1", description: "Stopper Lockdown Station, Blue, Key Reset, LED", steadyA: 0.03, estimate: "Stopper LED 0.03 A is a family typical", source: "lens-design.md 8" },
+  { id: "duress-desk", system: "lens", maker: "Eastern DataComm", model: "LENSLD2", edcPart: "LENSLD2", description: "Discreet Alarm Wired Push Button (Under Desk)", source: "EDC access control calculator, Cape May PD (2026): LENSLD2, Discreet Alarm Wired Push Buttons; maker and model not published" },
   { id: "bb2", system: "lens", maker: "Saginaw", model: "SCE-8N604LP", description: "Button Box, 2 Buttons (Strobes On, Reset)", source: "lens-demo-wall.md 1.5" },
   { id: "bb4", system: "lens", maker: "Saginaw", model: "SCE-10N804LP", edcPart: "LENSBE3", description: "Button Box, 4 Buttons (Evacuate, Shelter, Strobes On, Reset)", source: "lens-design.md 5.1" },
   { id: "rss", system: "lens", maker: "", model: "", description: "Remote Status and Reset Station (Green Lamp, Red Lamp, Reset Key)", source: "lens-design.md 3" },

@@ -55,6 +55,8 @@ function forTerm(license: License, years: LicenseYears): License {
 export function partLicense(partNumber: string): License | null {
   const part = partNumber.trim().toUpperCase();
   if (/^CY\d/.test(part)) return LIC.two;
+  // A CH52-E too: Verkada's CH52-E datasheet lists LIC-CAM-MLT4 for it (docs.verkada.com, read 2026-11-10). The LIC-CH52-5Y
+  // on Kent Place's old order is the SKU Verkada sold before and no longer does (B&H lists it "no longer available").
   if (/^CH\d/.test(part)) return LIC.four;
   // CR63-E: the remote LTE camera on its solar pole (Q9) takes the single-sensor license (Nov 9 audit A-4).
   if (/^C[BDFMPR]\d/.test(part)) return LIC.camera;

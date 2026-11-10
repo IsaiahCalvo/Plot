@@ -4,7 +4,7 @@ import type { PlotAction } from "../document/model.ts";
 import { offCanvas, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { armTool, selectItems } from "../shell/contracts.ts";
 import { chromeState } from "../shell/chrome-state.ts";
-import { panelAction } from "../shell/selection-panel.ts";
+import { burstAction, panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, setOpeningSwingNext, wallDraft } from "./wall-focus.ts";
@@ -244,7 +244,8 @@ function onKey(event: KeyboardEvent): void {
     const by = length > 0 ? (along.dx * (found.geom.b.xIn - found.geom.a.xIn) + along.dy * (found.geom.b.yIn - found.geom.a.yIn)) / length : 0;
     if (Math.abs(by) < 1e-9) return;
     const edit = { op: "moveOpening" as const, shapeId: focus.wallId, openingId: focus.openingId, toShapeId: focus.wallId, offsetIn: found.opening.offsetIn + by };
-    send({ type: "editWalls", sheetId: c.sheet.id, edit }, "Moved the opening");
+    // One Undo step for a burst of presses, as a Device nudge is.
+    burstAction.peek()?.(`nudge:opening:${focus.openingId}`, { type: "editWalls", sheetId: c.sheet.id, edit }, "Nudge", "Moved the opening");
     return;
   }
   if (c.tool === "select" && focus && (event.key === "Delete" || event.key === "Backspace")) {

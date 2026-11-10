@@ -1,13 +1,13 @@
 import { encodeUnderlayBytes } from "../document/underlay.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { registerCommand } from "../shell/command-registry.ts";
-import { editDesk, say, send } from "./edit-command.ts";
+import { editDesk, say, send, setPicks } from "./edit-command.ts";
 
 /**
  * The desk's Place Picture (document/draw.ts drawPictureOn), AutoCAD's
  * IMAGEATTACH and Visio's Insert Picture: a JPEG or PNG goes on the Sheet in
  * the middle of the Viewport, a third of its width, in its own shape. It then
- * moves and sizes like any Shape. For a photo key (Englewood 14), call out the
+ * comes picked, and moves and sizes like any Shape. For a photo key (Englewood 14), call out the
  * camera's tag on it with a Callout.
  */
 
@@ -57,7 +57,10 @@ export async function placePicture(file?: File | null): Promise<void> {
   const width = (h * size.width) / size.height;
   const a = { xIn: (view.w - width) / 2, yIn: (view.h - h) / 2 };
   const bytesBase64 = encodeUnderlayBytes(new Uint8Array(await picked.arrayBuffer()));
-  send({ type: "drawPicture", sheetId: d.sheet.id, a, b: { xIn: a.xIn + width, yIn: a.yIn + h }, mimeType, bytesBase64, widthPx: size.width, heightPx: size.height }, "Picture", true);
+  const id = crypto.randomUUID();
+  const placed = send({ type: "drawPicture", sheetId: d.sheet.id, a, b: { xIn: a.xIn + width, yIn: a.yIn + h }, mimeType, bytesBase64, widthPx: size.width, heightPx: size.height, id }, "Picture", true);
+  // It lands over the plan, so it comes picked, as Visio and Rayon leave an inserted picture: drag it, size it or Delete it at once.
+  if (placed) setPicks([{ kind: "shape", id }]);
 }
 
 let installed = false;

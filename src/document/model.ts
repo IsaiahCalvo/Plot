@@ -134,6 +134,7 @@ import { moveSheetTable, parseSheetTable, placeSheetTable } from "./sheet-table.
 import { addSheetView, moveSheetView, parseSheetViews, setSheetViewZoom } from "./sheet-view.ts";
 import {
   defaultLayers,
+  isLayerHidden,
   isLayerLocked,
   parseLayers,
   parseSheetLayerStates,
@@ -294,7 +295,7 @@ import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
-import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, type OverrideAction, type Overrides } from "./overrides.ts";
+import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
 import type { RiserData } from "./closets.ts";
@@ -1664,12 +1665,31 @@ function setSheetLayerOn(input: {
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
   wrapSelectError(() => requireLayer(input.document.layers, input.layerId));
-  return updateSheet(
+  const next = updateSheet(
     input.document,
     input.sheetId,
     { ...sheet, layerStates: setLayerStateOn(sheet.layerStates, input.layerId, input) },
     input.now,
   );
+  return input.hidden === true ? dropHiddenPicks(next, input.now) : next;
+}
+
+/**
+ * A Layer that is hidden lets go of what was picked on it, as AutoCAD does when a layer is frozen.
+ * The pick used to stay: the arrows still moved a Device he could no longer see, and Delete still
+ * asked about it (broken-feel audit, 2026-11-10). A locked Layer keeps its pick: its things can
+ * still be picked to read their card, and the edits themselves refuse (assertUnlocked).
+ */
+function dropHiddenPicks(document: PlotDocument, now?: Date): PlotDocument {
+  const selection = document.selection;
+  const sheet = selection.kind === "none" ? undefined : findSheet(document, selection.sheetId);
+  if (selection.kind === "none" || !sheet) return document;
+  const items = selectionItems(selection);
+  const kept = items.filter((item) => {
+    const layerId = layerIdOfItem(document, sheet, item);
+    return !layerId || !isLayerHidden(sheet.layerStates, layerId);
+  });
+  return kept.length === items.length ? document : withSelection(document, selectionOfItems(sheet.id, kept), now);
 }
 
 function withSheetSelection(
@@ -2290,7 +2310,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
  * what the detail pass watches (a closet gets its enclosure) lays G, H and the set schedules out again.
  */
 function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before) return after;
+  if (pagesHeld > 0 || after === before || onlyPlacesMoved(before, after)) return after;
   const generated = (letter: string, recipe: string): boolean => after.sections.some((section) => section.letter === letter && section.sheets.some((sheet) => sheet.generated?.recipe === recipe));
   const own = generated(PANEL_SECTION, "boardSchedule");
   if (!own && !generated(PANEL_SECTION, "panelType")) return after;
@@ -2304,7 +2324,7 @@ function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
  * it rides, lays D, G and the set schedules out again, so each Sheet's name says what it carries.
  */
 function patchingRideInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before) return after;
+  if (pagesHeld > 0 || after === before || onlyPlacesMoved(before, after)) return after;
   return patchingRideSettled(after);
 }
 
@@ -2323,7 +2343,7 @@ function patchingRideSettled(after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides))) return after;
   return ridingAhead(after, () => {
     const walled = withWallFieldSheets(after);
     if (walled === after.sections) return after;
@@ -2416,6 +2436,14 @@ function samePagesFor(before: PlotDocument, after: PlotDocument): boolean {
   return after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections);
 }
 
+/**
+ * True when the step only moved a thing on its page (overrides.ts `isPlaceKey`), or changed what is on screen.
+ * No Sheet comes, goes or changes its name for that, so the steps that ask which Sheet carries which table rest.
+ */
+function onlyPlacesMoved(before: PlotDocument, after: PlotDocument): boolean {
+  return sameExcept(before, after, "overrides", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "project") && sameExcept(before.project, after.project, "updatedAt") && sameButPlaces(before.overrides, after.overrides);
+}
+
 /** Every own field but the skipped ones is the same object. */
 function sameExcept<T extends object>(a: T, b: T, ...skip: (keyof T)[]): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
@@ -2435,7 +2463,7 @@ function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): Plot
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides) && after.bomItems === before.bomItems)) return after;
   return ridingAhead(after, () => {
     const sections = withSetScheduleSheets(after);
     return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
@@ -2493,7 +2521,7 @@ function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
 function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.overrides === before.overrides)) return after;
+  if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && sameButPlaces(after.overrides, before.overrides))) return after;
   const sections = withDetailSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -3133,6 +3161,12 @@ function applyActionCore(input: {
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
     case "moveDevices": {
       const sheet = requireSheet(document, action.sheetId);
+      // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already
+      // said so, while the arrow keys still nudged it (broken-feel audit, 2026-11-10).
+      for (const id of action.deviceIds) {
+        const layerId = document.devices.find((device) => device.id === id)?.layerId;
+        if (layerId) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId, verb: "move" }));
+      }
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
       );
@@ -3728,7 +3762,8 @@ function applyActionCore(input: {
     case "unisolateLayers":
     case "moveItemsToLayer": {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
-      const next = { ...document, ...changed } as PlotDocument;
+      // Isolate from the Layers panel, or a move to a hidden Layer, can hide what is picked: the pick goes with it.
+      const next = dropHiddenPicks({ ...document, ...changed } as PlotDocument, input.now);
       return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
     }
     case "addSystemDiagram": {

@@ -53,6 +53,7 @@ import { kitFrame } from "./handle-kit.ts";
 import { shapePin } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
+import { startsOnBox } from "../document/vertex-edit.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
@@ -868,7 +869,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const box = shapeTurn.box;
   const turn = shapeTurn.deg ? { deg: shapeTurn.deg, ...frameMiddle(shapeTurn) } : null;
   const pin = shapePin(shape);
-  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id, isTurnedRectangle(shape)), pin });
+  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id, startsOnBox(shape)), pin });
   const picked = pickedVertex();
   const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
   const padPx = gripPadPx(handles, zoom);
@@ -878,7 +879,9 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
   const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${kitMarks}${marks}</g>`;
+  // A Line's or Arrow's middle grip moves it (Alt bends it), so its pointer says move, not add.
+  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : "";
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}"${midMoves}>${kitMarks}${marks}</g>`;
 }
 
 const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);
@@ -1012,15 +1015,25 @@ export function renderShapeLayerHtml(input: {
       ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
       : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false);
   const marks = shown.map(markOf).join("");
-  // Each handle layer also carries its Shape's id (`data-shape-id`), so every
-  // "did the press land on a Shape" test still says yes for a handle.
-  const handles = single
-    ? shown
-        .filter((shape) => selected.has(shape.id))
-        .map((shape) => svgForHandles(shape, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(shape.id)}"`))
-        .join("")
-    : "";
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}${handles}</svg>`;
+  // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+}
+
+/**
+ * The picked Shape's handles, in a layer of their own above every Shape, Device and tag. Inside
+ * the Shape layer they sat under the Device layer: a tag bubble over a side handle took the press
+ * and the tag moved, not the handle (2026-11-10). In Visio and AutoCAD the grips of the pick are
+ * drawn last and always take the press; Survey draws them in one overlay above all marks.
+ * Each handle layer carries its Shape's id (`data-shape-id`), so every "did the press land on a
+ * Shape" test still says yes for a handle.
+ */
+export function renderShapeHandlesHtml(input: { sheet: Sheet; selection: PlotSelection; pxPerIn: number; zoom?: number }): string {
+  const items = selectionItems(input.selection);
+  const view = viewportBoxInches(input.sheet);
+  const zoom = input.zoom ?? 1;
+  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId)) : undefined;
+  const handles = picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
+  return `<svg class="shape-layer shape-handles" data-shape-handles viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${handles}</svg>`;
 }
 
 /**
@@ -1841,6 +1854,22 @@ export function commitDragOut(input: { pointerId: number; point: Point; zoom: nu
   const first = live.tangentStart ? (live.points[0] ?? drag.start) : drag.start;
   live.points = [first, input.point];
   live.cursor = input.point;
+  return finishDraw();
+}
+
+/**
+ * A run tool's draft with enough points to stand alone (a Polyline's two, a
+ * Polygon's three), finished as Enter would finish it. AutoCAD keeps what LINE
+ * or PLINE has placed when the command ends by any road, so Esc, a change of
+ * tool and a change of Sheet all call this. Null when nothing stands yet.
+ */
+export function finishStandingRun(): DrawCommit | null {
+  const live = session;
+  const tool: string = live?.tool ?? "";
+  const least = tool === "polygon" ? 3 : tool === "polyline" || tool === "wall" || tool === "pathway" || tool === "spline" ? 2 : Infinity;
+  if (!live || live.drag || isMatchMode() || streamsNow(tool) || live.points.length < least) {
+    return null;
+  }
   return finishDraw();
 }
 
