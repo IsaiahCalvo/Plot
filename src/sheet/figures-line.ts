@@ -141,8 +141,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       // A 16:9 monitor on its foot and the small square VX52 beside it.
       return `${box(PEN, 2.5, 4, 19, 10.7, body)}${box({ ink: LINE_INK, w: 0.6 }, 3.8, 5.3, 16.4, 8.1, LINE_OPEN)}${line(PEN, "M12 14.7 V17.6 M8.5 17.6 H15.5", 1.4)}${box(PEN, 17, 16.4, 4.2, 4.2, LINE_FILL)}`;
     case "gateway":
-      // Schneider's wireless lock gateway: Wi-Fi in a ring.
-      return `${ring(PEN, 12, 12, 7.8, body)}${waves(PEN, 12, 12.6, 5)}${ring(PEN, 12, 15.4, 1.3, LINE_OPEN, 1)}`;
+      // Schneider's wireless lock gateway: Wi-Fi in a ring. The ring stays white and the arcs heavy: at print
+      // size three thin arcs on the grey body ran into a faint blob (Manchester, look pass 4).
+      return `${ring({ ink: LINE_INK, w: 1.6 }, 12, 12, 8.4, LINE_OPEN)}${line({ ink: LINE_INK, w: 1.4 }, `${arcPath(12, 16, 3.4, -45, 45)} ${arcPath(12, 16, 6.6, -45, 45)}`)}${dot(12, 16, 1.4, LINE_INK)}`;
     // Head-end boxes as Schneider letters them.
     case "acp":
       return boxed("ACP", LINE_OPEN);
