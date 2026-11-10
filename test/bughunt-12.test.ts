@@ -93,7 +93,7 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     const words = readFileSync("src/sheet/sheet-delete.ts", "utf8");
     // The question opens only after the refusal check.
     expect(words.indexOf("sheetDeleteRefusal(sheet)")).toBeGreaterThan(0);
-    expect(words.indexOf("sheetDeleteRefusal(sheet)")).toBeLessThan(words.indexOf("Ctrl Z brings it all back."));
+    expect(words.indexOf("sheetDeleteRefusal(sheet)")).toBeLessThan(words.indexOf("brings it all back."));
     const sheet = (kind: string) => ({ ...doc().sections[1]!.sheets[0]!, kind }) as never;
     expect(sheetDeleteRefusal(sheet("riser"))).toMatch(/^Plot draws the riser from your closets/);
     expect(sheetDeleteRefusal(sheet("detail"))).toMatch(/^Plot lays out Detail Sheets/);

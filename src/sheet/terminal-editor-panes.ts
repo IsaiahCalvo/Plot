@@ -1,4 +1,5 @@
 import { icon } from "../shell/icons.ts";
+import { MOD_TEXT } from "../shell/keymap.ts";
 import { esc, input, select, type EditorView } from "./terminal-editor-view.ts";
 import { devicePreviewSvg, wiringPreviewSvg } from "./terminal-preview.ts";
 import { traceBarHtml } from "./terminal-trace.ts";
@@ -36,7 +37,7 @@ export function previewPaneHtml(v: EditorView): string {
         ${zoomBar()}
       </div>
       ${v.wholeOpen ? traceBarHtml(v.spec, v.trace ?? null) : ""}
-      <p class="ty-hint te-hint">${esc(hint)} <span class="te-keys">Ctrl+scroll or pinch zooms, dragging the paper pans, a double-click fits.</span></p>
+      <p class="ty-hint te-hint">${esc(hint)} <span class="te-keys">${MOD_TEXT} scroll or pinch zooms, dragging the paper pans, a double-click fits.</span></p>
     </div>`;
 }
 

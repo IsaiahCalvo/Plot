@@ -6,6 +6,7 @@ import { isPhone } from "./device-card.ts";
 import { bindManageDrags } from "./manage-drag.ts";
 import { floatBeside } from "../shell/float.ts";
 import { keyText } from "../shell/keymap.ts";
+import { openRailWindow } from "../shell/rail-more.ts";
 import { deleteView, viewMenuRows } from "./enlarged-plan-menu.ts";
 import { pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 
@@ -120,6 +121,14 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
     // The rows are read from the set's issues (slice 14): a row from the set takes this Sheet out of that revision.
     return [{ label: `Take revision row ${row + 1} off this Sheet`, run: () => send({ type: "deleteSheetRevision", sheetId: sheet, slot: row }, "Took the revision off this Sheet; the rows below moved up") }];
   }
+  // The title block had no menu at all. AutoCAD's menu on a title block offers its attribute
+  // editor and Visio's offers Edit Text: here that is Title block mode, the double-click's own act.
+  const block = target.closest<HTMLElement>("[data-title-block]");
+  if (block && !isTextEntryTarget(target)) {
+    const editing = editDesk()?.desk.dataset.focus === "titleBlock";
+    const edit: MenuRow[] = editing ? [] : [{ label: "Edit the title block", key: "Double-click", run: () => target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })) }, "rule"];
+    return [...edit, { label: "Project settings…", run: () => openRailWindow("project") }];
+  }
   return null;
 }
 
@@ -216,7 +225,11 @@ function onPointerDown(event: PointerEvent): void {
   if (target?.closest("[data-manage-menu]")) return;
   closeManageMenu();
   if (event.button !== 0 || !target) return;
-  const view = target.closest<HTMLElement>("[data-sheet-view-move]")?.closest<HTMLElement>("[data-sheet-view]");
+  // The whole View takes the press in Sheet mode (sheet-view-ui.ts), so the whole View picks it;
+  // inside a live View only its label does.
+  const frame = target.closest<HTMLElement>("[data-sheet-view]");
+  const whole = frame !== null && !frame.classList.contains("is-live") && frame.closest("[data-focus]")?.getAttribute("data-focus") === "sheet";
+  const view = whole ? frame : target.closest<HTMLElement>("[data-sheet-view-move]")?.closest<HTMLElement>("[data-sheet-view]");
   if (view?.dataset.sheetView) pick({ kind: "view", id: view.dataset.sheetView });
   else if (target.closest("[data-sheet-table-move]")) pick({ kind: "table" });
   else if (target.closest("[data-notes-move]")) pick({ kind: "notes" });

@@ -47,6 +47,7 @@ import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hi
 import { gripIndex, handleAxesOf, type HandleId } from "./handles.ts";
 import { groupStretch } from "./group-stretch.ts";
 import { pressCount } from "./press-count.ts";
+import { focusPanel } from "./page-go.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
 import { startGripModes } from "./edit-command.ts";
@@ -893,7 +894,9 @@ export function bindUnderlay(input: {
     if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
       return;
     }
-    if (!(event.target instanceof Element) || !event.target.closest("[data-device-id], [data-marker-id], [data-underlay]")) {
+    // A finger here may be the start of a pan, and a pan keeps the pick (Survey, Figma):
+    // its still tap clears on release, with the marquee's tap rule below.
+    if (!isTouchPress(event) && (!(event.target instanceof Element) || !event.target.closest("[data-device-id], [data-marker-id], [data-underlay]"))) {
       input.onSelectDevice?.(null);
       input.onSelectMarker?.(null);
     }
@@ -2184,6 +2187,14 @@ export function bindShapeEditing(input: {
       // and a second double-click swaps back. One set at a time, so they never
       // fight for a press.
       const kind = shape?.geom.kind;
+      // AutoCAD: a double-click on a dimension opens its properties. Plot's dimension has no
+      // typed text of its own (it reads the measure), so the keys go to its card's first field.
+      if (pressCount(event) === 2 && already && kind === "dimension") {
+        event.preventDefault();
+        event.stopPropagation();
+        focusPanel('[data-dim-style="textPt"]');
+        return;
+      }
       // Exactly the second press, as the browser's dblclick fires: a third press must not swap back.
       if (pressCount(event) === 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "divider" && kind !== "matchline" && kind !== "dimension") {
         toggleBoxMode(bodyId, isTurnedRectangle(shape));

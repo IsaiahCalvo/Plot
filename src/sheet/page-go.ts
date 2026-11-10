@@ -69,7 +69,7 @@ function markFound(el: HTMLElement): void {
 }
 
 /** After a repaint: the right panel's field, focused and selected, or flashed when it is a row. */
-function focusPanel(selector: string): void {
+export function focusPanel(selector: string): void {
   let tries = 0;
   const go = (): void => {
     // The rail's windows sit beside the panel's body, not in it (rail-more.ts).
