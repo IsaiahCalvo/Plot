@@ -97,9 +97,70 @@ function offRiser(overrides: unknown): unknown {
   return plain;
 }
 
+/**
+ * A Sheet as the schedules read it: all but where its notes list sits. Plot finds the list a clear corner on the
+ * first look at a Sheet (sheet/notes-settle.ts), a moment after the Sheet shows, and no schedule reads that
+ * place. It made every schedule of the job work itself out again after the first edit or pick that opened a
+ * Sheet: 100 ms and more on a job of 537 Devices, in the Schedules list's counts and the open grid (2026-11-10).
+ * Each Sheet stands as the first one seen with its parts; a Sheet that differs only in its notes' place is that one.
+ */
+const sheetStands = new Map<string, { sheet: object; stand: object }>();
+const NOTES_PLACE = new Set(["xIn", "yIn", "placed"]);
+
+function sameButNotesPlace(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const names = Object.keys(a);
+  if (names.length !== Object.keys(b).length) return false;
+  for (const name of names) {
+    if (a[name] === b[name]) continue;
+    if (name !== "notes") return false;
+    const was = a[name] as Record<string, unknown> | null;
+    const now = b[name] as Record<string, unknown> | null;
+    if (!was || !now || typeof was !== "object" || typeof now !== "object") return false;
+    const parts = Object.keys(was);
+    if (parts.length !== Object.keys(now).length || !parts.every((part) => NOTES_PLACE.has(part) || was[part] === now[part])) return false;
+  }
+  return true;
+}
+
+const sectionStands = new WeakMap<object, readonly unknown[]>();
+
+/** The Sections as [letter, title, Sheets...] runs, each Sheet by its stand-in. */
+function sectionsLessNotesPlace(sections: readonly unknown[]): readonly unknown[] {
+  let out = sectionStands.get(sections);
+  if (out) return out;
+  const flat: unknown[] = [];
+  for (const section of sections as readonly Record<string, unknown>[]) {
+    if (!section || typeof section !== "object" || !Array.isArray(section.sheets)) {
+      flat.push(section);
+      continue;
+    }
+    for (const [name, value] of Object.entries(section)) if (name !== "sheets") flat.push(name, value);
+    flat.push(section.sheets.length);
+    for (const sheet of section.sheets as readonly Record<string, unknown>[]) {
+      const id = sheet && typeof sheet === "object" && typeof sheet.id === "string" ? sheet.id : null;
+      if (id === null) {
+        flat.push(sheet);
+        continue;
+      }
+      const known = sheetStands.get(id);
+      if (known && (known.sheet === sheet || sameButNotesPlace(known.sheet as Record<string, unknown>, sheet))) {
+        flat.push(known.stand);
+        if (known.sheet !== sheet) sheetStands.set(id, { sheet, stand: known.stand });
+      } else {
+        sheetStands.set(id, { sheet, stand: sheet });
+        flat.push(sheet);
+      }
+    }
+  }
+  sectionStands.set(sections, (out = flat));
+  return out;
+}
+
 /** The job key with its Devices and Typicals left out. */
 function restKey(host: SetScheduleHost): unknown[] {
   const key = jobKey(host);
+  const pages = key.indexOf("sections");
+  if (pages >= 0 && pages % 2 === 0 && Array.isArray(key[pages + 1])) key[pages + 1] = sectionsLessNotesPlace(key[pages + 1] as readonly unknown[]);
   const hand = key.indexOf("overrides");
   if (hand >= 0 && hand % 2 === 0) {
     const plain = offRiser(key[hand + 1]);
