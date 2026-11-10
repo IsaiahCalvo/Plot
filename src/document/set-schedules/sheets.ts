@@ -496,8 +496,11 @@ function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
   const height = blockHeightIn(layout) + (note ? PATCHING_NOTE_IN : 0);
   // Once it has its own Sheet it comes back only to a Sheet with room to spare: a job whose tables grow and
   // shrink by a row with each edit would else gain and lose D01 on every one (a 16 door build flipped 50 times).
-  const room = shareRoom() - (own.length > 0 ? PATCHING_BACK_ROOM_IN : 0);
-  const sheet = placeGuests(host, setSchedulesInSet(host)).sheets.find((item) => (item.closed === null || item.patching === true) && item.bottom + SHARE_GAP_IN + height <= room);
+  const sheets = placeGuests(host, setSchedulesInSet(host)).sheets;
+  const takes = (room: number) => sheets.find((item) => (item.closed === null || item.patching === true) && item.bottom + SHARE_GAP_IN + height <= room);
+  if (own.length > 0 && !takes(shareRoom() - PATCHING_BACK_ROOM_IN)) return null;
+  // Which Sheet it rides is by plain room, with or without its own Sheet: the job opens to the Sheets it was saved with.
+  const sheet = takes(shareRoom());
   return sheet ? { key: sheet.kind, y: sheet.bottom + SHARE_GAP_IN, layout, note } : null;
 }
 
