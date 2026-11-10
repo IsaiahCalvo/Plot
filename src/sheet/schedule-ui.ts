@@ -17,6 +17,7 @@ import { plainLoadWords } from "../shell/load-failure.ts";
 import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
 import { bindSchedulePrint, forgetPrintOpen, schedulePrintHtml, type PrintHandlers } from "./schedule-print.ts";
 import { slot } from "../shell/paint-slots.ts";
+import { focusScheduleGrid } from "./schedule-grid.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -674,12 +675,20 @@ function bindWide(root: ParentNode): void {
     }
     apply();
     syncScheduleDock({ ease: true });
+    // The keys go to the table, as Excel's do after a ribbon button. Left on this button, the arrows
+    // nudged the Device picked on the plan the table now covers (broken-feel audit, fault 36).
+    focusScheduleGrid();
   };
   button.addEventListener("click", toggle);
   card.querySelector<HTMLElement>(".sc-head")?.addEventListener("dblclick", (event) => {
     if (event.target instanceof Element && event.target.closest("button, input, select, summary, .sc-menu")) return;
     toggle();
   });
+}
+
+/** True while a table fills the canvas and covers the plan. */
+export function scheduleIsFull(): boolean {
+  return full;
 }
 
 /** Closing the table puts it back under the plan for next time. */

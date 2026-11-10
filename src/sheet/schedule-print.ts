@@ -208,7 +208,36 @@ export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers & { 
   fit();
   if (!menu) return;
   const send = (moveUp?: string): void => {
-    if (target) handlers.onPrintView?.(target, viewOfPanel(menu, moveUp));
+    if (!target) return;
+    // The body is painted again, and the control he pressed goes with it. The keys went to the plan
+    // with the menu still open, so Space on the next box needed the whole Tab walk again and the
+    // arrows nudged a Device (broken-feel audit, fault 37). They go back to the same control.
+    const held = document.activeElement instanceof HTMLElement && menu.contains(document.activeElement) ? document.activeElement : null;
+    const want = moveUp
+      ? [`[data-print-up="${CSS.escape(moveUp)}"]`, `[data-print-col="${CSS.escape(moveUp)}"]`]
+      : held?.dataset.printCol
+        ? [`[data-print-col="${CSS.escape(held.dataset.printCol)}"]`]
+        : held?.matches("[data-print-sort]")
+          ? ["[data-print-sort]"]
+          : held?.matches("[data-print-desc]")
+            ? ["[data-print-desc]", "[data-print-sort]"]
+            : [];
+    handlers.onPrintView?.(target, viewOfPanel(menu, moveUp));
+    if (!held && !moveUp) return;
+    const back = (tries: number): void => {
+      if (!details.open || !details.isConnected) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && menu.contains(active) && active.isConnected) return;
+      for (const selector of want) {
+        const next = menu.querySelector<HTMLElement>(`${selector}:not([disabled])`);
+        if (next) {
+          next.focus({ preventScroll: true });
+          return;
+        }
+      }
+      if (tries > 0) requestAnimationFrame(() => back(tries - 1));
+    };
+    requestAnimationFrame(() => requestAnimationFrame(() => back(10)));
   };
   menu.addEventListener("change", (event) => {
     if (event.target instanceof Element && event.target.matches("[data-print-col], [data-print-sort], [data-print-desc]")) send();

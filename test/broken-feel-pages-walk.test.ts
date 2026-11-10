@@ -432,6 +432,69 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("Fill the canvas gives the table the keys, and the arrows no longer nudge the Device it covers", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    // The second row's Device is picked on the plan.
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length > 0, undefined, { timeout: 5000 });
+    const before = await undoLabel(page);
+    await page.locator("[data-schedule] [data-schedule-wide]").click();
+    await page.waitForSelector(".schedule-card.is-full");
+    // The keys stayed on the button, and the arrows moved the Device under the table.
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.getAttribute("data-y") === "2");
+    expect(await undoLabel(page)).toBe(before);
+    // With the keys on a button of the filled table, the arrows still leave the covered plan alone.
+    await page.locator("[data-schedule] [data-open-find]").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(700);
+    expect(await undoLabel(page)).toBe(before);
+    await page.context().close();
+  }, 120_000);
+
+  it("ticking a column in the table's Print menu keeps the keys on that box", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.locator("[data-schedule] .sc-print > summary").click();
+    const box = page.locator('[data-schedule] [data-print-col="floor"]');
+    await box.focus();
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => /prints/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    // The keys went to the plan with the menu still open.
+    await page.waitForFunction(() => document.activeElement?.matches('[data-print-col="floor"]') ?? false, undefined, { timeout: 5000 });
+    expect(await box.isChecked()).toBe(false);
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => (document.querySelector<HTMLInputElement>('[data-schedule] [data-print-col="floor"]')?.checked ?? false) && (document.activeElement?.matches('[data-print-col="floor"]') ?? false), undefined, { timeout: 5000 });
+    // Print earlier keeps the keys on the same column's button.
+    const up = page.locator('[data-schedule] [data-print-up="floor"]');
+    await up.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.matches('[data-print-up="floor"]') ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("closing the table with its Close button gives the plan the keys", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.locator("[data-schedule] [data-close-schedule]").click();
+    await page.waitForFunction(() => !document.querySelector("[data-schedule] [data-schedule-grid]"));
+    // The button went with the table and the keys were left on nothing.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
   it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
