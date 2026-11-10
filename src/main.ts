@@ -7801,13 +7801,19 @@ function provideSlots(): void {
           state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
         }
         syncSelectedDevice();
+        // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
+        // a click on the plan picks only the frame, so once he clicked away the copy could not be
+        // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
+        const madeCopy = action.type === "addMarker" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
+        const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
+        if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save
         // lays the schedule pages out (settleLatePages), 100 ms under the hand right after a paste.
         saveSoon("Saved");
         setStatus(word, "ok", null, step ?? null);
         if (then?.tool) takeDeskTool(then.tool);
         // A paste, a copy, a turn: the plan shows it in this frame, the card and the toast in the next.
-        if (then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
+        if (entered || then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
         return true;
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Plot can't do that", "error");
