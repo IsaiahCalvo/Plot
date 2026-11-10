@@ -1641,7 +1641,7 @@ export function bindShapeEditing(input: {
     markPrehighlight(input.viewport, would.items);
   };
 
-  const paintGuides = (lines: readonly GuideLine[], pills = ""): void => {
+  const paintGuides = (lines: readonly GuideLine[], pills = "", zoom?: number): void => {
     if (!input.overlay) {
       return;
     }
@@ -1651,7 +1651,7 @@ export function bindShapeEditing(input: {
     }
     const view = viewportBoxInches(input.sheet);
     input.overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
-    input.overlay.innerHTML = guidesSvg(lines, screenScale()) + pills;
+    input.overlay.innerHTML = guidesSvg(lines, lines.length === 0 ? 1 : (zoom ?? screenScale())) + pills;
   };
 
   /** Paper inches per world inch, for the move pill's feet and inches. */
@@ -1759,7 +1759,10 @@ export function bindShapeEditing(input: {
         return;
       }
       drag.moved = true;
-      const at = { x: point.xIn * PX_PER_IN + 22 / screenScale(), y: point.yIn * PX_PER_IN - 22 / screenScale() };
+      // Read once, before this frame's write: asked again after it, the scale made the browser lay the whole
+      // plan out a second time in the frame (4 to 5 ms of each on a plan of 96 Devices, 2026-11-10).
+      const zoom = screenScale();
+      const at = { x: point.xIn * PX_PER_IN + 22 / zoom, y: point.yIn * PX_PER_IN - 22 / zoom };
       if (drag.kind === "groupScale") {
         // Survey's pick box (useSVGInteraction group resize): a corner stretches both ways freely, Shift keeps
         // the proportions and follows the bigger move; a side grip stretches one way only.
@@ -1775,14 +1778,14 @@ export function bindShapeEditing(input: {
         drag.flipY = flipY;
         input.onTransformPick?.(groupScaleEdit(drag), "skip");
         const words = Math.abs(sy - sx) > 1e-9 ? `${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%` : `${Math.round(sx * 100)}%`;
-        paintGuides([], pillSvg(at, words, 0, screenScale()));
+        paintGuides([], pillSvg(at, words, 0, zoom), zoom);
       } else {
         // A Device keeps whole degrees (device.ts normalRotation), so the swing round the pin does too.
         const t = turnOf(drag, point, event);
         drag.last = selected().some((item) => item.kind === "device") ? Math.round(t) : t;
         setGroupTurn(drag.last);
         input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center, turnDevices: true }, "skip");
-        paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, screenScale()));
+        paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, zoom), zoom);
       }
       return;
     }
@@ -1875,9 +1878,11 @@ export function bindShapeEditing(input: {
       // The whole turn from the press, snapped as a whole: Shift holds it to
       // 15 degree steps (spec 5.5), and the pill says the angle (feel audit 16).
       const total = turnOf(drag, point, event);
+      // Read before the write, as the pick box's frames do: one layout a frame, not two.
+      const zoom = screenScale();
       input.onRotateShape?.(drag.id, total - drag.applied, "skip", drag.center);
       drag.applied = total;
-      paintGuides([], pillSvg({ x: point.xIn * PX_PER_IN + 22 / screenScale(), y: point.yIn * PX_PER_IN - 22 / screenScale() }, `${Math.round(normalDeg(total))}°`, 0, screenScale()));
+      paintGuides([], pillSvg({ x: point.xIn * PX_PER_IN + 22 / zoom, y: point.yIn * PX_PER_IN - 22 / zoom }, `${Math.round(normalDeg(total))}°`, 0, zoom), zoom);
       return;
     }
     if (drag.kind === "endpoint") {

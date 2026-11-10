@@ -64,7 +64,7 @@ import { installRailFit } from "./rail-fit.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard } from "./page-card.ts";
-import { showOnBehindMore, showOnSectionHtml, syncShowOn } from "./show-on.ts";
+import { showOnBehindMore, syncShowOn } from "./show-on.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -1409,7 +1409,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
     // Several Devices (a riser group's pick): where they show, one link per page (slice 3).
-    if (items.every((item) => item.kind === "device")) body += moreHtml("multi", "Where they show", ["Shows on"], showOnSectionHtml(input.document, items.map((item) => item.id)));
+    if (items.every((item) => item.kind === "device")) body += moreHtml("multi", "Where they show", ["Shows on"], showOnBehindMore("multi", input.document, items.map((item) => item.id)));
   } else if (input.tool === "dimension") {
     body = nextDimensionHtml();
   } else if (input.tool === "matchline") {
