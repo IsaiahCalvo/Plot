@@ -174,7 +174,8 @@ function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
 export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
   const deg = northDegOf(sheet);
   const keys = keyPlanSheets(document, sheet);
-  const scale = isFloorPlanSheet(sheet) ? planScaleOf(sheet) : null;
+  // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).
+  const scale = isFloorPlanSheet(sheet) && !sheet.notToScale ? planScaleOf(sheet) : null;
   if (deg === null && keys.length === 0 && scale === null) return null;
   const view = viewportBoxInches(sheet);
   // Laid out in the lower right corner; for another corner, laid out again moved over so its ink meets that corner's edges.

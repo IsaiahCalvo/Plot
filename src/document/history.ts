@@ -268,6 +268,7 @@ const LABELS: Record<string, string | null> = {
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
   setSheetOwnSite: "Change site and address",
+  setSheetNotToScale: "Mark plan not to scale",
   setSheetInSet: "Put Sheet in or out of the set",
   setNorthArrow: "Turn north arrow",
   placeClosetSpot: "Show closet on plan",

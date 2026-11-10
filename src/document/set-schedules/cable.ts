@@ -684,14 +684,22 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
   return rows;
 }
 
+/** Before a length measured on a plan marked not to scale. */
+export const APPROX_MARK = "±";
+
 export function cableSchedule(host: SetScheduleHost): SetTable {
   const byDevice = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
   const devices = host.devices.filter((device) => byDevice.has(device.id));
+  // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
+  // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure.
+  const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
+  const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && /^(Estimate|Drawn route)/.test(run.pathway) ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.

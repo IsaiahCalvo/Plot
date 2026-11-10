@@ -616,6 +616,8 @@ export type PlotAction =
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
+  /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
+  | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
@@ -2946,6 +2948,13 @@ function applyActionCore(input: {
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
+    case "setSheetNotToScale": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet can be marked not to scale.");
+      if (Boolean(current.notToScale) === action.on) return document;
+      const { notToScale: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
+    }
     case "setSheetInSet":
       return setSheetInSetOn(document, action.sheetId, action.inSet, input.now);
     case "editTitleBlockField":
@@ -4259,6 +4268,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
+    ...(value.notToScale === true ? { notToScale: true as const } : {}),
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
