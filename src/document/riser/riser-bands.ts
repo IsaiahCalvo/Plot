@@ -148,14 +148,29 @@ export const DIRECT_TICK_U = 4;
  * How far into the box the stack starts. A narrow column (closets side by side) still leaves room for a direct
  * run's words between the fork line and its gear: the fork ran through "(8) U1," (look pass nine, Nov 10).
  */
-export function stackLeft(stack: readonly StackItem[], f: number): number {
+export function stackLeft(stack: readonly StackItem[], f: number, info?: Pick<RiserClosetInfo, "feedCodes">): number {
   const wide = directCodeWidth(stack);
-  return Math.max(U.stackX * f, wide ? DIRECT_EDGE_U + DIRECT_CLEAR_U + wide + U.codeGap + DIRECT_TICK_U : 0);
+  return Math.max(U.stackX * f, wide ? DIRECT_EDGE_U + DIRECT_CLEAR_U + wide + U.codeGap + DIRECT_TICK_U : 0, feedCodeRoom(info?.feedCodes));
+}
+
+/** The feed's tick stands this far short of the patch panel, and its words this far inside the box's edge (riser-draw-links.ts). */
+export const FEED_TICK_U = 5;
+export const FEED_EDGE_U = 3;
+
+/**
+ * Room the left feed's count wants between the box's edge and the patch panel: its widest part on a line of its
+ * own ("(24) A1X,"), the gap to the tick and the tick. Closets side by side had less, and the count ran out
+ * across the box's dashed side (Englewood Parks, Snack Shop, Nov 10).
+ */
+export function feedCodeRoom(codes: readonly string[] | undefined): number {
+  if (!codes?.length) return 0;
+  const wide = Math.max(...codes.map((code, k) => widthU(k < codes.length - 1 ? `${code},` : code, true)));
+  return FEED_EDGE_U + wide + U.codeGap + FEED_TICK_U + 1;
 }
 
 /** How far into the box the head-end column starts. */
-export function headOffset(stack: readonly StackItem[], f: number): number {
-  return Math.max(U.headX * f, stackLeft(stack, f) + stackWidth(stack) + 34);
+export function headOffset(stack: readonly StackItem[], f: number, info?: Pick<RiserClosetInfo, "feedCodes">): number {
+  return Math.max(U.headX * f, stackLeft(stack, f, info) + stackWidth(stack) + 34);
 }
 
 /** Where the head-end column starts under the stack, when it drops below it (headsBelow). */
@@ -189,7 +204,7 @@ export function headColumns(count: number): { cols: number; rows: number } {
 export function closetLeastWidth(info: RiserClosetInfo, f: number): number {
   const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
   const headW = info.headEnd.length > 0 ? Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6)) : 0;
-  return stackLeft(stack, f) + Math.max(stackWidth(stack), headW) + 6;
+  return stackLeft(stack, f, info) + Math.max(stackWidth(stack), headW) + 6;
 }
 
 export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity): { w: number; h: number; stack: StackItem[]; headsBelow?: true; headCols?: number } {
@@ -198,7 +213,7 @@ export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity)
   const top = heads > 0 ? U.stackTopHead : U.stackTop;
   const stackH = stackExtent(stack).h;
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
-  const one = heads > 0 ? headOffset(stack, f) + headW + 12 : stackLeft(stack, f) + stackWidth(stack) + 20;
+  const one = heads > 0 ? headOffset(stack, f, info) + headW + 12 : stackLeft(stack, f, info) + stackWidth(stack) + 20;
   const { cols, rows } = headColumns(heads);
   const wide = one + (cols - 1) * (headW + HEAD_COL_GAP);
   // Columns side by side when they fit the closet's column; else one column, as before.
@@ -210,7 +225,7 @@ export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity)
   }
   if (heads > 0 && inner > maxW + 0.01) {
     const h = headsBelowTop(stack) + (heads - 1) * U.headPitch + U.headH + U.closetPad;
-    return { w: stackLeft(stack, f) + Math.max(stackWidth(stack), headW) + 6, h: Math.max(h, U.closetMinH), stack, headsBelow: true };
+    return { w: stackLeft(stack, f, info) + Math.max(stackWidth(stack), headW) + 6, h: Math.max(h, U.closetMinH), stack, headsBelow: true };
   }
   const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;
   return { w: inner, h: Math.max(h, U.closetMinH), stack };
