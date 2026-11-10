@@ -62,6 +62,10 @@ function sameList(reads: ListReads, items: readonly Item[]): boolean {
 /** A kept answer used inside a watch: the watch read what it read. */
 export function noteReads(reads: DeviceReads): void {
   if (!running) return;
+  // Once per watch: a shared answer (the tag numbers) is asked for once per cable, and merging its reads in again
+  // each time was 11 ms of a page settle on a job of 537 Devices (2026-11-10).
+  if (running.noted?.has(reads)) return;
+  (running.noted ??= new Set()).add(reads);
   mergeInto(running, { probes: new Map(reads.probes), host: running.host, paused: 0, devices: reads.devices.seen as Map<string, Map<Read, unknown>>, typicals: reads.typicals.seen as Map<string, Map<Read, unknown>> });
 }
 
@@ -73,7 +77,7 @@ export function sameReads(reads: DeviceReads, host: { readonly devices: readonly
 }
 
 /** The watch running now: its probes and the job as it really is. */
-type Running = { probes: Map<string, Probe>; host: object; watched?: object; paused: number; devices: Map<string, Map<Read, unknown>>; typicals: Map<string, Map<Read, unknown>> };
+type Running = { probes: Map<string, Probe>; host: object; watched?: object; noted?: Set<DeviceReads>; paused: number; devices: Map<string, Map<Read, unknown>>; typicals: Map<string, Map<Read, unknown>> };
 
 let running: Running | null = null;
 

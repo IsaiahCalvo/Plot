@@ -372,4 +372,60 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(box.y).toBeLessThan(900);
     await page.context().close();
   }, 120_000);
+
+  it("Show on plan, pressed with Enter, gives the plan the keys while the closet tag rides the pointer", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator(".left-panel:visible [data-cl-add]").click();
+    const show = page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last();
+    await show.waitFor();
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Placing/.test(document.body.textContent ?? ""));
+    // The keys stayed on the button: Enter pressed it again, and Esc left them on the rail.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !/Placing/.test(document.body.textContent ?? ""));
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+
+  it("a closet tag set down with a Device picked leaves only the tag drawn as picked", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const view = (await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").boundingBox())!;
+    await page.mouse.dblclick(view.x + view.width * 0.5, view.y + view.height * 0.06);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator(".left-panel:visible [data-cl-add]").click();
+    await page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last().click();
+    await page.waitForFunction(() => /Placing/.test(document.body.textContent ?? ""));
+    await page.mouse.move(view.x + view.width * 0.5, view.y + view.height * 0.5, { steps: 4 });
+    await page.mouse.click(view.x + view.width * 0.5, view.y + view.height * 0.5);
+    await page.waitForFunction(() => /closet/i.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "") && document.querySelector("[data-desk]:not(.sp-desk) .shape-mark.is-selected") !== null);
+    // The Device picked before stayed blue beside the tag, so two things looked picked and Delete took one.
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length === 0, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
+    const page = await open();
+    await page.locator(".rail-btn[aria-haspopup]").first().click();
+    await page.locator("[role=menu] [role^=menuitem]", { hasText: "New Project" }).first().click();
+    await page.locator("#job-folder").waitFor();
+    await page.keyboard.type(`Keys Job ${Date.now()}`);
+    await page.keyboard.press("Enter");
+    await page.locator("[data-desk] [data-viewport-empty]").waitFor();
+    // The window gave the keys back to the Menu button, so Enter opened the Menu over the new job.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-viewport-empty] input[type=file]") ?? false);
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await chooser;
+    expect(await page.locator("[role=menu]:visible").count()).toBe(0);
+    await page.context().close();
+  }, 120_000);
 });

@@ -126,6 +126,8 @@ const ALL = [
   "setDevicePhoto", "setDevicePhotoNote",
   // A picture plan made larger with its Devices (Hazlet B02): plot sheet resize-plan.
   "resizePlan",
+  // A plan not drawn to scale keeps its working scale and prints NTS: plot sheet scale --nts.
+  "setSheetNotToScale",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

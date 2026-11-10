@@ -378,6 +378,35 @@ describe("nothing feels broken, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  it("Redo of a Device dropped from the Stencil picks that Device, not the one picked before it", async () => {
+    const page = await open();
+    await enterViewport(page);
+    const picked = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-mark.is-selected")].map((el) => el.dataset.deviceId ?? ""));
+    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
+    const mark = (await first.boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    const [from] = await picked();
+    const all = (await seen(page)).devices;
+    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator(".left-panel [data-block-id]:visible").first().click();
+    const spot = await at(page, 0.5, 0.12);
+    await page.mouse.move(spot.x, spot.y, { steps: 4 });
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForFunction((n) => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark").length === n + 1, all);
+    const [dropped] = await picked();
+    expect(dropped).not.toBe(from);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark").length === n, all);
+    expect(await picked()).toEqual([from]);
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark").length === n + 1, all);
+    // The pick stayed on the Device placed before it, so Delete after a Redo took the wrong one.
+    expect(await picked()).toEqual([dropped]);
+    await page.context().close();
+  }, 90_000);
+
   it("a placed picture comes picked, so the arrows and Delete act on it at once", async () => {
     const page = await open();
     await enterViewport(page);

@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { planScaleOf } from "../document/plan-furniture.ts";
 import { LICENSE_YEARS, licenseYearsOf } from "../document/set-schedules/license-years.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
@@ -171,6 +172,18 @@ export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
 }
 
 /**
+ * A plan that is not drawn to scale (an evacuation plan, a sketch): one box. Checked, the plan keeps its working
+ * scale for cones and cable lengths, the title block prints "NTS", the bar scale goes and the Cable Schedule
+ * marks its lengths approximate (`Sheet.notToScale`). Only on a plan that has a scale: with none it prints NTS already.
+ */
+export function notToScaleHtml(sheet: Sheet): string {
+  if (sheet.kind !== "plan" || (!sheet.notToScale && planScaleOf(sheet) === null)) return "";
+  const tip = "For a plan that was not drawn to scale. Cones and cable lengths still measure at the scale you set; the title block prints NTS, the bar scale is left off and the Cable Schedule marks these lengths approximate (±).";
+  // Its own line, as "In the set" is: the card's Scale row above already shows what prints.
+  return `<label class="p-check pc-check" title="${esc(tip)}"><input type="checkbox" data-pc-nts="${esc(sheet.id)}" ${sheet.notToScale ? "checked" : ""} ${canEdit() ? "" : "disabled"} /><span>Not to scale (prints NTS)</span></label>`;
+}
+
+/**
  * A layout he draws himself, tied to a closet (hand-gear-feed.ts): "This is
  * the wall for: MDF". Tied, its enclosures list under that closet on G01 and
  * its gear shows in that closet's box on the riser.
@@ -200,7 +213,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -217,7 +230,7 @@ export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: 
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
-  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}`;
+  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}`;
   const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
   return {
     heading: page.heading,
@@ -302,6 +315,9 @@ export function installPageCard(): void {
       const cones = layerId === LAYER_VIEW_CONES;
       const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : "Gateway reach";
       panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${layerId === LAYER_PLAN_LEGEND ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
+    } else if (field instanceof HTMLInputElement && field.dataset.pcNts) {
+      const on = field.checked;
+      panelAction.peek()?.({ type: "setSheetNotToScale", sheetId: field.dataset.pcNts, on }, on ? "This plan prints NTS. Its lengths are marked approximate." : "This plan prints its scale again");
     } else if (field instanceof HTMLInputElement && field.hasAttribute("data-pc-wall-share")) {
       const share = field.checked;
       panelAction.peek()?.({ type: "setScheduleAlone", kind: WALL_SHARE, alone: !share }, share ? "The existing walls print on the Enclosure Schedule's Sheet when there is room" : "The existing walls have their own Sheet");

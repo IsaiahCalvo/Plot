@@ -9,7 +9,8 @@ import type { PlotAction, PlotDocument, Sheet } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
-import { closetSpotPt } from "../document/closet-spot.ts";
+import { closetSpotPt, closetSpotSize } from "../document/closet-spot.ts";
+import { closetSpotsOf, closetTagPoint } from "../document/links/types.ts";
 import { setDeskFocus } from "./move-plan.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
@@ -175,11 +176,50 @@ function onChange(event: Event): void {
   }
 }
 
+/**
+ * The Closet tag's Leader button (selection-panel.ts). Add leader: the words ride the cursor and the next click
+ * sets them down, the tip staying on the closet's spot, as AutoCAD's MLEADER asks for the arrowhead and then the
+ * text. Remove leader: the words go back on the spot. Neither moves the point cables measure to.
+ */
+function leaderClick(target: HTMLElement, doc: PlotDocument, what: string, closetId: string): void {
+  const sheet = current?.sheet;
+  const closet = (doc.closets ?? []).find((item) => item.id === closetId);
+  const spot = closet && sheet ? closetSpotsOf(closet).find((one) => one.sheetId === sheet.id) : undefined;
+  const shape = spot && sheet ? sheet.shapes.find((one) => one.id === spot.shapeId) : undefined;
+  if (!closet || !sheet || !shape) return;
+  if (what === "remove") {
+    const tip = closetTagPoint(shape);
+    const size = closetSpotSize(closet, closetSpotPt(doc));
+    if (!tip) return;
+    const refused = send({ type: "placeClosetSpot", closetId, sheetId: sheet.id, at: { xIn: tip.xIn - size.widthIn / 2, yIn: tip.yIn - size.heightIn / 2 } }, "Leader removed");
+    if (refused) showError(target, refused);
+    return;
+  }
+  setDeskFocus.peek()?.("viewport");
+  void import("./closet-insert.ts").then(({ armClosetInsert }) => {
+    armClosetInsert({
+      closet,
+      sheet,
+      sizePt: closetSpotPt(doc),
+      how: "Click where the words go",
+      place: (at) => {
+        const refused = send({ type: "placeClosetSpot", closetId, sheetId: sheet.id, label: at }, "Leader added");
+        if (refused) showError(target, refused);
+      },
+    });
+  });
+}
+
 function onClick(event: MouseEvent): void {
-  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-closets-pane] button") : null;
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-closets-pane] button, button[data-closet-leader]") : null;
   const doc = current?.document;
   if (!target || !doc || (target as HTMLButtonElement).disabled) return;
   const data = target.dataset;
+  if (data.closetLeader) {
+    event.preventDefault();
+    leaderClick(target, doc, data.closetLeader, data.closetId ?? "");
+    return;
+  }
   const plan = closetPlanOf(doc);
   let made: { action: ClosetAction; done: string } | null = null;
   if (target.hasAttribute("data-cl-add")) {
@@ -217,7 +257,12 @@ function onClick(event: MouseEvent): void {
             if (refused) showError(target, refused);
           },
         });
-      if (armed) return;
+      if (armed) {
+        // The next step is on the plan, so the keys go there, as they do when a Stencil tile is armed. Left on
+        // the button, Enter pressed it again, and Esc dropped the keys on the rail when the panel repainted.
+        focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
+        return;
+      }
       const refused = send(fallback.action, fallback.done);
       if (refused) showError(target, refused);
     });

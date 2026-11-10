@@ -16,7 +16,7 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
   host.setAttribute("aria-label", `Issued PDF ${name}`);
   host.innerHTML = `
     <div class="demo-preview-bar">
-      <span class="demo-preview-title">Issued · ${name.replace(/[<>&]/g, "")}</span>
+      <span class="demo-preview-title">${/ Draft\.pdf$/.test(name) ? "Draft" : "Issued"} · ${name.replace(/[<>&]/g, "")}</span>
       <span class="demo-preview-note">Preview only. The installed app saves this PDF to the job folder.</span>
       <button type="button" class="p-btn is-primary" data-demo-close>Close</button>
     </div>
@@ -31,7 +31,10 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
     const gone = (): void => host.remove();
     // The Issue dialog that sent him here is gone: the keys go back to the desk.
     requestAnimationFrame(() => {
-      if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
+      // Close still holds the keys here: the browser takes them off an inert button only after this frame,
+      // and then they were on nothing.
+      const active = document.activeElement;
+      if (!active || active === document.body || host.contains(active)) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
     });
     host.addEventListener("animationend", gone, { once: true });
     window.setTimeout(gone, 400);

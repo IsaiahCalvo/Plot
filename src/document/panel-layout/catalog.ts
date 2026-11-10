@@ -272,10 +272,11 @@ export const ALTRONIX_TROVE: Enclosure = {
  * up to four doors: EDC's calculator buys a Trove1 with an LP1501 and an MR16IN (South Amboy Elementary) and one
  * with two MP1502s (South Amboy MS/HS). Plot picks the kit for a panel with no wired locks (gateways and door
  * monitor points only) and draws its boards in one column beside the kit's supply (a 14.5 in box holds no two side by side).
- * The eFlow4NB's AC input current is not on Altronix's page (120 VAC, 5 A fuse).
+ * The eFlow4NB's AC input current is not on Altronix's page (120 VAC, 5 A fuse). The words sit under "Max. Amps",
+ * so they say only "Not published" (South Amboy G02, look pass 12: "120 VAC (not published)" read as an amps figure).
  */
 export const ALTRONIX_TROVE1_KIT: Enclosure = {
-  maker: "Altronix", description: "Trove1 Enclosure Kit with Mercury Backplate and Power Supply", model: "T1MK1F4", h: 18, w: 14.5, d: 4.62, slots: 2, doorSlots: 0, inputWords: "120 VAC (not published)", check: true,
+  maker: "Altronix", description: "Trove1 Enclosure Kit with Mercury Backplate and Power Supply", model: "T1MK1F4", h: 18, w: 14.5, d: 4.62, slots: 2, doorSlots: 0, inputWords: "Not published", check: true,
 };
 /** i-PRO's Trove1 kit for one board, as the Manchester HS calculator buys it ("Trove 1 w PSU"). */
 export const IPRO_TROVE1_KIT: Enclosure = { ...ALTRONIX_TROVE1_KIT, maker: "i-PRO", model: "MC-T1MK1F4SMC" };

@@ -1,4 +1,5 @@
 import { closetsOf, PATCH_SLOT } from "../links/types.ts";
+import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
@@ -160,8 +161,18 @@ function zonesOf(host: SetScheduleHost): Zone[] {
   return hit.zones;
 }
 
+/** The zone whose 70 V line each speaker rides, by Device id: made once per list of zones. */
+const lineZones = new WeakMap<Zone[], Map<string, Zone>>();
+
 function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
-  const zone = zonesOf(host).find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
+  const zones = zonesOf(host);
+  let byDevice = lineZones.get(zones);
+  if (!byDevice) {
+    byDevice = new Map();
+    for (const z of zones) for (const s of z.speakers) if (!s.ip && !s.station && !byDevice.has(s.device.id)) byDevice.set(s.device.id, z);
+    lineZones.set(zones, byDevice);
+  }
+  const zone = byDevice.get(device.id);
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
 }
 
@@ -194,7 +205,7 @@ function stationHeadOf(host: SetScheduleHost, device: Device): Device | null {
 /** The amplifier a 70 V speaker's zone runs back to, or null. */
 function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
   const name = zoneFeedOf(host, device)?.split(", Ch ")[0];
-  return name ? host.devices.find((item) => item.name === name) ?? null : null;
+  return name ? deviceNamed(host.devices, name) ?? null : null;
 }
 
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
@@ -570,7 +581,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
  */
 export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | "deviceId">): boolean {
   if (run.code !== "U1") return false;
-  const device = host.devices.find((one) => one.id === run.deviceId);
+  const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
   return head === "pa" || head === "amp";
 }
@@ -676,14 +687,22 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
   return rows;
 }
 
+/** Before a length measured on a plan marked not to scale. */
+export const APPROX_MARK = "±";
+
 export function cableSchedule(host: SetScheduleHost): SetTable {
   const byDevice = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
   const devices = host.devices.filter((device) => byDevice.has(device.id));
+  // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
+  // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure.
+  const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
+  const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && /^(Estimate|Drawn route)/.test(run.pathway) ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.

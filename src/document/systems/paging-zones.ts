@@ -289,6 +289,18 @@ function lensLine(host: Pick<SystemHost, "stencil" | "typicals" | "cableTypes" |
  * amplifier's, or not placed, follow by floor and tag. IP speakers and classroom stations ride no line.
  */
 export function zoneLine(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device } }): Device[] {
+  // One zone's line is asked for by its Zone Schedule row, the cable runs' loop and the paging riser, each in the
+  // same page settle: worked out once per zone (22 ms of every edit on a job of 537 Devices, 2026-11-10).
+  const known = lines.get(zone.speakers);
+  if (known && known.amp === zone.amp?.device) return [...known.line];
+  const line = zoneLineNow(zone);
+  lines.set(zone.speakers, { amp: zone.amp?.device, line });
+  return [...line];
+}
+
+const lines = new WeakMap<readonly ZoneSpeaker[], { readonly amp: Device | undefined; readonly line: readonly Device[] }>();
+
+function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device } }): Device[] {
   const byTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
   const all = zone.speakers.filter((s) => !s.ip && !s.station).map((s) => s.device).sort(byTag);
   const start = zone.amp?.device.placement;
@@ -349,6 +361,17 @@ export function loopLegFeet(host: Pick<SystemHost, "sections">, from: Device, to
 }
 
 export function pagingZones(host: SystemHost): Zone[] {
+  // Nothing in a job is changed in place, so one job's zones hold for as long as the job does. A schedule under a
+  // watch (set-schedules/device-reads.ts) is handed its own copy of the job, so its zones are worked out, and their
+  // reads noted, inside that watch.
+  let zones = zonesByHost.get(host);
+  if (!zones) zonesByHost.set(host, (zones = pagingZonesNow(host)));
+  return [...zones];
+}
+
+const zonesByHost = new WeakMap<SystemHost, readonly Zone[]>();
+
+function pagingZonesNow(host: SystemHost): Zone[] {
   const runs = runLengths(host);
   const byKey = new Map<string, { number: string; name: string; speakers: ZoneSpeaker[] }>();
   for (const device of host.devices) {

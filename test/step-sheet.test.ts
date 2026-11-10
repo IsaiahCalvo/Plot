@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parsePlot } from "../src/document/index.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { sheetToShowStep } from "../src/shell/step-sheet.ts";
 
@@ -55,5 +56,15 @@ describe("a Sheet an undo brings back", () => {
     const made = allSheets(doc).find((sheet) => sheet.generated)!;
     const without: PlotDocument = { ...doc, sections: doc.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== made.id) })) };
     expect(sheetToShowStep(without, doc, home)).toBeNull();
+  });
+
+  it("stays on the plan when the step only makes Plot swap one of its own pages for another", () => {
+    const fresh = newProjectDocument({ name: "Keys", systemsDescription: "", jobNumber: "" });
+    const plan = allSheets(fresh).find((sheet) => sheet.kind === "plan")!.id;
+    const placed = act(fresh, { type: "dropDevice", sheetId: plan, blockId: "block-cr", xIn: 5, yIn: 5 });
+    const withCloset = act(placed, { type: "addCloset", closet: { buildingFloor: 1, building: "" } });
+    // The closet turns G01 from the Cable Schedule into the Enclosure Schedule: Undo on the plan opened G01.
+    expect(sheetToShowStep(withCloset, placed, plan)).toBeNull();
+    expect(sheetToShowStep(placed, withCloset, plan)).toBeNull();
   });
 });
