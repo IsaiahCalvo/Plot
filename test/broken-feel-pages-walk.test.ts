@@ -1,0 +1,115 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Browser, Page } from "playwright";
+import { launchChromium } from "./launch-chromium.ts";
+import { preparePlotForSave } from "../src/document/index.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// @ts-expect-error: plain ES module walk helpers
+import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+
+/**
+ * The broken-feel audit (2026-11-10) on the pages Plot draws, with the test
+ * site's Sample School: a row picked on a schedule page picks its Device on a
+ * plan that is not on screen. Keys must not reach that plan, and the row must
+ * show it is picked. Grid: /mnt/project-files/plot-ux/broken-feel-audit.md.
+ */
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => resolve(typeof address === "object" && address ? address.port : 0));
+    });
+  });
+}
+
+const undoLabel = (page: Page): Promise<string> => page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "");
+
+async function openSheet(page: Page, id: string): Promise<void> {
+  await page.locator(`[data-sheet-tab="${id}"]`).click();
+  await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, id);
+}
+
+/** Click the first Device row on the open page; gives back its Device id. */
+async function pickRow(page: Page): Promise<string> {
+  const row = page.locator('[data-desk] rect.ds-hit[data-open-row]:not([data-open-row="#table"])').first();
+  const id = (await row.getAttribute("data-open-row"))!;
+  const box = (await row.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForFunction(() => /Selecting/.test(document.body.textContent ?? ""));
+  return id;
+}
+
+describe("keys on the pages Plot draws, in the browser", () => {
+  let child: ChildProcess | null = null;
+  let browser: Browser;
+  let baseUrl = "";
+  let jobFile = "";
+  let saved = "";
+
+  beforeAll(async () => {
+    const repo = path.resolve(import.meta.dirname, "..");
+    const port = await freePort();
+    baseUrl = `http://127.0.0.1:${port}`;
+    const root = mkdtempSync(path.join(tmpdir(), "plot-broken-feel-pages-"));
+    const doc = sampleSchool(readFileSync(path.join(repo, "scripts/demo/demo-floor-plan.pdf")), readFileSync(path.join(repo, "scripts/demo/demo-aerial.png")));
+    saved = JSON.stringify(preparePlotForSave(doc));
+    jobFile = path.join(root, "Sample School", "Sample School.plt");
+    mkdirSync(path.dirname(jobFile), { recursive: true });
+    child = spawn(process.execPath, [path.join(repo, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+      cwd: repo,
+      env: { ...process.env, PLOT_JOBS_ROOT: root },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    const until = Date.now() + 60_000;
+    while (Date.now() < until) {
+      const up = await fetch(`${baseUrl}/api/jobs-root`).then((r) => r.ok, () => false);
+      if (up) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    browser = await launchChromium();
+  }, 120_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    child?.kill();
+  });
+
+  async function open(): Promise<Page> {
+    writeFileSync(jobFile, saved);
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await openJob(page, baseUrl);
+    return page;
+  }
+
+  it("an arrow key on a schedule page does not move the picked Device on its plan", async () => {
+    const page = await open();
+    await openSheet(page, "N1");
+    await pickRow(page);
+    expect(await undoLabel(page)).toBe("Nothing to undo");
+    for (const key of ["ArrowRight", "ArrowDown", "Shift+ArrowLeft"]) await page.keyboard.press(key);
+    await page.waitForTimeout(900);
+    // It used to read "Undo Nudge": the Device had moved on a plan that was not on screen.
+    expect(await undoLabel(page)).toBe("Nothing to undo");
+    await page.context().close();
+  }, 120_000);
+
+  it("a row picked on the Patching Schedule shows it is picked, and Delete asks about it", async () => {
+    const page = await open();
+    await openSheet(page, "D1");
+    const id = await pickRow(page);
+    const stroke = await page.evaluate((deviceId) => getComputedStyle(document.querySelector(`[data-desk] rect.ds-hit[data-open-row="${deviceId}"]`)!).stroke, id);
+    expect(stroke).not.toBe("none");
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")));
+    await page.context().close();
+  }, 120_000);
+});
