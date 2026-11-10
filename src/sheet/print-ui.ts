@@ -307,7 +307,7 @@ function pickOf(text: string | undefined): PickItem | undefined {
 export function printedHtml(prompt: Pick<PrintPrompt, "printed">, disabled = ""): string {
   const printed = prompt.printed;
   if (!printed || printed.state === "failed") {
-    return `<div class="print-check" data-print-printed><button type="button" class="p-link" data-print-check ${disabled}>Check the printed set</button> <span class="print-check-note">${printed ? "Plot could not draw the set to check it. Try again." : "Draws the pages and reads them back for text too small to read and tags no schedule lists."}</span></div>`;
+    return `<div class="print-check" data-print-printed><button type="button" class="p-btn" data-print-check ${disabled}>Check the printed set</button><span class="print-check-note">${printed ? "Plot could not draw the set to check it. Try again." : "Draws the pages and reads them back for text too small to read and tags no schedule lists."}</span></div>`;
   }
   if (printed.state === "running") return `<div class="print-check" data-print-printed role="status"><span class="print-check-note">Checking the printed set…</span></div>`;
   const rows = [

@@ -2597,6 +2597,16 @@ button.sc-sync:hover > span {
   line-height: 1.4;
 }
 
+/* The button on its own line, its one-line why under it: beside it the words wrapped under the button. */
+.print-check .p-btn {
+  display: block;
+  margin-bottom: var(--sp-1);
+}
+
+.print-check .print-check-note {
+  display: block;
+}
+
 /* Drafts Issue leaves out (slice 19): a fact, not a problem, so plain ink. */
 .print-warn.is-info,
 .print-warn.is-info .p-group {

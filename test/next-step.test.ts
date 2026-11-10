@@ -24,6 +24,12 @@ describe("the next step of a new job", () => {
     expect(nextStep({ sheets, deviceCount: 5, closetCount: 1, barePlanHere: "B1" })?.kind).toBe("issue");
   });
 
+  it("says nothing once the set has gone out, and still names an earlier step", () => {
+    const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
+    expect(nextStep({ sheets, deviceCount: 3, closetCount: 1, hasAddress: true, issueCount: 1 })).toBeNull();
+    expect(nextStep({ sheets, deviceCount: 3, closetCount: 0, hasAddress: true, issueCount: 1 })?.kind).toBe("closet");
+  });
+
   it("asks for the site address before Issue when none is typed", () => {
     const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
     expect(nextStep({ sheets, deviceCount: 3, closetCount: 1, hasAddress: false })?.kind).toBe("address");
