@@ -366,6 +366,19 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
   const stashed = drawn(existing) ? null : [...stashedUnderlays.entries()].reverse().find(([, el]) => drawn(el));
   if (stashed) stashedUnderlays.delete(stashed[0]);
   const held = drawn(existing) ? existing : ((stashed?.[1] as HTMLCanvasElement | undefined) ?? null);
+  const size = `${Math.max(1, Math.round(underlay.placement.widthIn * PX_PER_IN))}x${Math.max(1, Math.round(underlay.placement.heightIn * PX_PER_IN))}`;
+  if (held && held.dataset.rasterSize === size) {
+    // The same plan at the same size in another place: the next Sheet shows another part of one big floor
+    // plan (Watchung Hills: B01, B02 and B04 are one 8,500 px page). Its pixels are these pixels, so it moves
+    // and nothing is drawn. Drawn again, each Sheet switch cost 300 ms and more of pdf.js and canvas work.
+    if (held.parentElement !== host) host.replaceChildren(held);
+    host.querySelectorAll("canvas.underlay-detail").forEach((detail) => detail.remove());
+    held.dataset.underlayKey = key;
+    applyUnderlayPlacement(held, underlay);
+    window.dispatchEvent(new Event("plot:underlay-painted"));
+    held.dispatchEvent(new Event("plot-underlay-drawn", { bubbles: true }));
+    return;
+  }
   if (held) {
     if (held.parentElement !== host) host.replaceChildren(held);
     host.querySelectorAll("canvas.underlay-detail").forEach((detail) => detail.remove());
@@ -419,6 +432,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     }
     // Drawn: what reads the plan's ink (notes-settle.ts) may measure it now.
     canvas.dataset.painted = "1";
+    canvas.dataset.rasterSize = size;
     // Notes waiting on the plan take their corner in this same frame (main.ts).
     window.dispatchEvent(new Event("plot:underlay-painted"));
     // The desk it sits on draws the part on screen at the pixels it shows (underlay-detail.ts): at fit zoom too.
