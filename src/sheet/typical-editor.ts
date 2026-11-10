@@ -5,6 +5,8 @@ import { icon } from "../shell/icons.ts";
 import { landingParts, wiringWarnings } from "../document/typical-wiring-check.ts";
 import { cableDatalistHtml, CABLE_HELP, CABLE_HINT } from "./typical-fields.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
+import { typicalSheetOf } from "../document/detail-sheets.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { typicalMovesHtml } from "./mounting-heights-pane.ts";
 
 /**
@@ -143,6 +145,17 @@ const SUBTITLE_EXAMPLE: Record<Typical["kind"], string> = {
   alarm: "Wired motion sensor on an alarm zone",
 };
 
+/**
+ * The way to the detail Sheet this Typical prints on. The form said "the detail Sheet redraws" while the desk
+ * still showed the plan, and nothing in the pane led to that Sheet (second-path walk, 2026-11-10).
+ */
+function detailLink(document: PlotDocument, typical: Typical): string {
+  const number = typicalSheetOf(document, typical.id);
+  const sheet = number ? allSheets(document).find((item) => drawingNumber(item.id) === number) : undefined;
+  if (!number || !sheet) return "";
+  return row("Detail", `<button type="button" class="pp-btn pp-btn-inline" data-ty-detail="${esc(sheet.id)}" title="Open the Sheet this Typical's detail prints on">Show on ${esc(number)}</button>`);
+}
+
 export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const info = TYPICAL_KIND_INFO[typical.kind];
   const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
@@ -150,6 +163,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
   return `<section class="ty-editor" data-ty-editor="${esc(typical.id)}" aria-label="${esc(`Edit ${typicalCode(typical)}`)}">
       <button type="button" class="ty-back" data-ty-close data-pane-back aria-label="Back to all Typicals">${icon("chevLeft", 14)}All Typicals</button>
       <div class="ty-editor-head"><h3 class="num" tabindex="-1" data-ty-editor-title>${esc(typicalHeading(typical))}</h3></div>
+      ${detailLink(document, typical)}
       ${row("Code", code)}
       ${row("", `<button type="button" class="pp-btn pp-btn-inline" data-ty-renumber="${esc(typical.family)}" ${edit ? "" : "disabled"} title="Number ${esc(typical.family)} Typicals 1, 2, 3 with no gaps">Close gaps in ${esc(typical.family)}</button>`)}
       ${row("Title", field("title", typical.title, "Title", edit, `placeholder="${esc(info.titleWord)}"`))}

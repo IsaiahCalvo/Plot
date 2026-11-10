@@ -2609,6 +2609,12 @@ button.sc-sync:hover > span {
   padding-top: max(var(--sp-4), 8vh);
 }
 
+/* Hung lower, the box must stop shorter: at 900 px tall its Cancel and Issue buttons were under the
+   window's edge with three things to check (first-use walk on the test site, 2026-11-10). */
+.dialog-backdrop[data-print-dialog] > .dialog {
+  max-height: calc(100vh - max(var(--sp-4), 8vh) - var(--sp-4));
+}
+
 /* Asking, checking and "checked, clean" take the same room, so the fields under them hold still. */
 .print-check {
   box-sizing: border-box;

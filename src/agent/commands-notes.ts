@@ -14,7 +14,7 @@ import { liveAskWords, liveMadeWords, makeLivePlan, type LiveFind } from "../doc
  */
 
 const r = (n: number): number => Math.round(n * 1000) / 1000;
-const USAGE = 'plot sheet notes <job> --make-live [--dry-run] | plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y]';
+const USAGE = 'plot sheet notes <job> --make-live [--dry-run] | plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y | --move x,y]';
 
 function noteByNumber(sheet: Sheet, n: number | undefined, what: string) {
   if (n === undefined) throw new ArgsError(`Give ${what} the note's number, like 3`);
@@ -79,7 +79,7 @@ export const NOTES_COMMANDS: Command[] = [
     name: "sheet notes",
     usage: USAGE,
     summary:
-      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF}, {sheet:schedule:cable} (a schedule's first page) or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
+      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan; --move 20.5,1.2 puts the Notes block's top left there, in the Sheet's inches (--list gives the frame's x, y, w and h). Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF}, {sheet:schedule:cable} (a schedule's first page) or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
     run: (ctx, args) => {
       if (bool(args, "make-live")) return makeLive(ctx, args);
       if (bool(args, "list")) return read(ctx, args, (doc) => listNotes(doc, args));
@@ -116,7 +116,15 @@ export const NOTES_COMMANDS: Command[] = [
           const at = parsePairArg(args, "at", "the marker's spot, like 12,8");
           return [{ type: "addMarker", sheetId: sheet.id, noteId: noteByNumber(sheet, num(args, "marker"), "--marker").id, xIn: at.x, yIn: at.y }];
         }
-        if (sheet.notes) throw new ArgsError(`${arg(args, 1, "")} already has Notes. Read them with --list, or use --add, --edit, --delete or --marker.`);
+        // The Notes block's own spot: the desk drags it, and no command could (South Amboy B02's block sat
+        // over the picture's corner, look pass 10). The spot is the block's top left, in the Sheet's
+        // inches, as --list gives it under frame.
+        if (flag(args, "move") !== undefined) {
+          if (!sheet.notes) throw new ArgsError(`${arg(args, 1, "")} has no Notes to move. Run plot sheet notes with no flag to add them.`);
+          const to = parsePairArg(args, "move", "the block's top left in the Sheet's inches, like 20.5,1.2 (--list gives the frame)");
+          return [{ type: "moveNotes", sheetId: sheet.id, xIn: to.x, yIn: to.y }];
+        }
+        if (sheet.notes) throw new ArgsError(`${arg(args, 1, "")} already has Notes. Read them with --list, or use --add, --edit, --delete, --marker or --move.`);
         return [{ type: "addGeneralNotes", sheetId: sheet.id }];
       });
       const told = said as { prints: string; warnings: string[] } | null;

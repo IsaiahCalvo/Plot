@@ -312,7 +312,12 @@ let tapDown: { id: number; x: number; y: number } | null = null;
  * How much of the desk an open rail or drawer is standing on. W1's chrome
  * measures it and fires `plot:desk-inset`; the camera fits to what is left. §2.8.
  */
-let deskInset = { left: 0, right: 0, bottom: 0 };
+let deskInset = { left: 0, right: 0, bottom: 0, down: 0 };
+/**
+ * `down` moves the fitted paper that many pixels down inside the same room, with no change of size: the
+ * strip that drops from the Sheet tabs in Viewport and Title block mode stood on the paper's top edge
+ * (first-use walk on the test site, 2026-11-10), while twice that room lay spare between the paper and the dock.
+ */
 
 /** W3's gesture routers put their move and release handlers on `window`. */
 let gestureTeardowns: (() => void)[] = [];
@@ -1018,6 +1023,13 @@ export function bindDesk(input: {
   currentLive = live;
   const paperSlot = desk.querySelector<HTMLElement>(".paper-slot");
   const paper = desk.querySelector<HTMLElement>("[data-paper]");
+  // The chrome may have published the inset before this desk's first bind (a reload): the event went by
+  // unheard, the first fit took the whole desk, and the tool bar stood on the paper's bottom edge
+  // (walk at 1280x800, 2026-11-10). The frame keeps the last reading, so a new desk starts from it.
+  const published = (input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root).dataset.deskInset?.split(",").map(Number);
+  if (published && published.length >= 3 && published.every(Number.isFinite)) {
+    deskInset = { left: published[0]!, right: published[1]!, bottom: published[2]!, down: published[4] ?? 0 };
+  }
   if (!paperSlot || !paper) {
     return;
   }
@@ -1237,7 +1249,7 @@ export function bindDesk(input: {
   /** The middle of the part of the desk he can see, in desk pixels. */
   const visibleCenter = () => ({
     x: deskInset.left + (desk.clientWidth - deskInset.left - deskInset.right) / 2,
-    y: (desk.clientHeight - deskInset.bottom) / 2,
+    y: (desk.clientHeight - deskInset.bottom) / 2 + deskInset.down,
   });
   const visibleSize = () => `${desk.clientWidth - deskInset.left - deskInset.right}x${desk.clientHeight - deskInset.bottom}`;
   /** Remember which paper point sits in the middle of the view, for `recenter`. */
@@ -1371,7 +1383,7 @@ export function bindDesk(input: {
     const top = at.top - heldShift.y;
     heldShift = {
       x: box.left + deskInset.left + (viewW - contentW * zoom) / 2 - left,
-      y: box.top + (viewH - contentH * zoom) / 2 - top,
+      y: box.top + deskInset.down + (viewH - contentH * zoom) / 2 - top,
     };
     paperSlot.style.transition = "none";
     paperSlot.style.transformOrigin = "0 0";
@@ -1665,7 +1677,7 @@ export function bindDesk(input: {
       viewWidth: viewW,
       viewHeight: viewH,
       originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0) - deskInset.left,
-      originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0),
+      originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - (box || phone ? 0 : deskInset.down),
     });
     // A phone's paper is wider than tall: the fit is by width, and centring it
     // left a gray band above the paper (critique 7). It sits under the Sheet
@@ -2216,13 +2228,13 @@ export function bindDesk(input: {
   // he chose it, and `refit` is the one that knows the difference.
   const frame = input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root;
   frame.addEventListener("plot:desk-inset", (event) => {
-    const detail = (event as CustomEvent<{ left?: number; right?: number; bottom?: number }>).detail ?? {};
+    const detail = (event as CustomEvent<{ left?: number; right?: number; bottom?: number; down?: number }>).detail ?? {};
     const was = deskInset;
-    deskInset = { left: detail.left ?? 0, right: detail.right ?? 0, bottom: detail.bottom ?? 0 };
+    deskInset = { left: detail.left ?? 0, right: detail.right ?? 0, bottom: detail.bottom ?? 0, down: detail.down ?? 0 };
     // Each paint that keeps the frame publishes it once more, unchanged: this desk
     // was fitted to it already, and fitting again laid the whole Sheet out a
     // second time (90 ms of a long schedule's Detach, 2026-10-21).
-    if (was.left === deskInset.left && was.right === deskInset.right && was.bottom === deskInset.bottom) {
+    if (was.left === deskInset.left && was.right === deskInset.right && was.bottom === deskInset.bottom && was.down === deskInset.down) {
       return;
     }
     // A phone drawer stands over the desk and goes again: the plan holds still
@@ -2231,6 +2243,10 @@ export function bindDesk(input: {
     if (phone && was.left === deskInset.left && was.right === deskInset.right) {
       return;
     }
+    // The dock's room came in after the first fit (a reload): that is no table rising under a held
+    // paper, so the hold is let go and the paper is fitted to the room above the tool bar. Held, it
+    // kept the whole desk's fit and the tool bar stood on its bottom edge (walk at 1280x800, 2026-11-10).
+    if (was.bottom !== deskInset.bottom || was.down !== deskInset.down) fitHolds.delete(sheet.id);
     api.refit();
   });
 

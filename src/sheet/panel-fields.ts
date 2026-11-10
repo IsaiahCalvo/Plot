@@ -37,7 +37,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
       ${row("Model", input({ edit: "device-model", value: deviceField(device, "model"), label: "Model", placeholder: `Blank: Plot picks. ${MODEL_HINT}`, data: who }))}
       ${hint ? row("", `<span class="pp-hint" data-panel-model-hint>${esc(hint)}</span>`, "data-override-note") : ""}
       ${what ? row("Builds", stat(what, `What Plot puts in this panel: ${what}`)) : ""}
-      ${row("Doors", stat(`${doors} door${doors === 1 ? "" : "s"} land here`))}
+      ${row("Doors", stat(`${doors} door${doors === 1 ? " lands" : "s land"} here`))}
       ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
       ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}
       ${build ? panelHandRows(document, build) : ""}`;

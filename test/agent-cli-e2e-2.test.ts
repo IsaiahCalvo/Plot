@@ -62,6 +62,16 @@ describe("plot sheet notes", () => {
     expect((await ok("sheet", "notes", JOB, "B01", "--list")).notes).toHaveLength(count);
     expect((await fails("sheet", "notes", JOB, "B01", "--edit", "99", "--text", "x")).error).toContain("B01 has no note 99");
   });
+
+  it("moves the Notes block to a spot, so it covers nothing (look pass 10, South Amboy B02)", async () => {
+    const before = (await ok("sheet", "notes", JOB, "B01", "--list")).frame;
+    const moved = await ok("sheet", "notes", JOB, "B01", "--move", `${before.x - 2},${before.y + 1}`);
+    expect(moved.changed).toBe(true);
+    const after = (await ok("sheet", "notes", JOB, "B01", "--list")).frame;
+    expect(after.x).toBeCloseTo(before.x - 2, 2);
+    expect(after.y).toBeCloseTo(before.y + 1, 2);
+    expect(after.w).toBeCloseTo(before.w, 3);
+  });
 });
 
 describe("plot job issue", () => {

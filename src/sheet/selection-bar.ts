@@ -1,6 +1,7 @@
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
+import { closetSpotsOf } from "../document/links/types.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
 import type { TypicalSlot } from "../document/device-links.ts";
 import { activeTool, camera, saveState, selection } from "../shell/contracts.ts";
@@ -66,7 +67,10 @@ function factsOf(want: Want): SelectionBarFacts {
   const opening = one?.kind === "shape" && door?.wallId === one.id ? openingOf(d.sheet, door.wallId, door.openingId)?.opening : undefined;
   const oneName = opening ? OPENING_WORD[opening.kind] : one?.kind === "device"
     ? d.document.devices.find((x) => x.id === one.id)?.name
-    : one ? shapeWord(d.sheet.shapes.find((s) => s.id === one.id)) : undefined;
+    : one
+      // A closet's tag is named for what it is, as the panel names it; "Text box" told nobody whose it was.
+      ? (d.document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === d.sheet.id && spot.shapeId === one.id)) ? "Closet tag" : shapeWord(d.sheet.shapes.find((s) => s.id === one.id))
+      : undefined;
   return {
     count: pick.length,
     devices: devices.length,
