@@ -4,7 +4,8 @@
  * pressed there alone (UI audit 20: the arrows in the color popover moved the
  * picked shape instead of the swatch). Duck-typed for the node tests.
  */
-const OWNERS = '.fs-pop, [role="menu"], [role="radiogroup"], [role="slider"], [role="listbox"], hex-color-picker';
+// A modal window too: with Issue open and the keys on its words, an arrow moved the Device picked behind it (broken-feel audit, 2026-11-10).
+const OWNERS = '.fs-pop, [role="menu"], [role="radiogroup"], [role="slider"], [role="listbox"], hex-color-picker, [aria-modal="true"]';
 
 export function ownsKeys(target: unknown): boolean {
   const element = target as { closest?: (selector: string) => unknown } | null;
