@@ -13,6 +13,7 @@ import { titleBlockPanelHtml } from "./title-block-panel.ts";
 import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber, setSheets } from "../document/sheet.ts";
 import { deviceMarksOf } from "../document/new-device-clouds.ts";
+import { setMark } from "../document/set-mark.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { landAllPlans } from "../document/land-all.ts";
 import { noLengths } from "../document/issue-checks.ts";
@@ -153,10 +154,17 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
   return made;
 }
 
-/** The last issue and whether the set differs from what it kept: Devices placed, moved, swapped or gone, or Sheets in or out of the set. */
+const setMarkCache = new WeakMap<PlotDocument, string>();
+
+/** The last issue and whether the set differs from what it kept: anything that prints (set-mark.ts), or on an older issue the Devices and the Sheets in the set. */
 function lastIssueOf(document: PlotDocument): { lastIssue?: { number: string; changed?: boolean } } {
   const last = document.issues?.at(-1);
   if (!last) return {};
+  if (last.setMark) {
+    let now = setMarkCache.get(document);
+    if (!now) setMarkCache.set(document, (now = setMark(document)));
+    return { lastIssue: { number: last.number, changed: now !== last.setMark } };
+  }
   if (!last.deviceMarks) return { lastIssue: { number: last.number } };
   const now = deviceMarksOf(document.devices);
   const ids = Object.keys(now);

@@ -264,8 +264,9 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   doc = homeRuns(doc);
   doc = landOnSwitches(addSitePlan(doc, aerial));
   doc = schedulesIn(doc);
-  doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
-  return act(renumbered(systemsEverywhere(coverageShown(doc))), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  // Issued last, as it stands: the issue keeps a mark of the set (set-mark.ts), and the job must open as "Revision 0 is out".
+  doc = act(renumbered(systemsEverywhere(coverageShown(doc))), { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
+  return act(doc, { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
