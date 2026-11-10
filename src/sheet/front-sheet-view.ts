@@ -5,9 +5,13 @@ import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
 import type { FrontItem } from "../document/front-layout-kit.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { EDC_LOGO_SVG } from "../document/print-logo-svg.ts";
-import { viewportBoxInches } from "../document/sheet.ts";
+import { drawingNumber, setSheets, viewportBoxInches } from "../document/sheet.ts";
 import { figureSvg } from "./figures.ts";
 import { coverFieldOf, legendBlockOf, legendLists, type LegendLists } from "../document/page-sources.ts";
+import { cablesInSet } from "../document/front-data.ts";
+import { typicalsInSet } from "../document/detail-sheets.ts";
+import { typicalCode } from "../document/typicals.ts";
+import { sheetRevisions } from "../document/revisions.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 
 /**
@@ -102,6 +106,158 @@ function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[])
     .join("");
 }
 
+type TextItem = Extract<FrontItem, { kind: "text" }>;
+type BoxItem = Extract<FrontItem, { kind: "box" }>;
+type Area = { x: number; y: number; w: number; h: number };
+
+const hitRect = (area: Area, attr: string, tip: string): string =>
+  `<rect class="ds-hit" stroke-width="0" ${attr} x="${r(area.x)}" y="${r(area.y)}" width="${r(area.w)}" height="${r(area.h)}" fill="transparent" pointer-events="all"><title>${esc(tip)}</title></rect>`;
+
+/** The Legend's tables by their headings, each as wide as the heavy rule under its heading. */
+const LEGEND_BLOCKS: Record<string, { attr: string; tip: string }> = {
+  Symbols: { attr: `data-open-field="front-legend"`, tip: "Symbols: double-click for the Legend rows" },
+  Abbreviations: { attr: `data-open-field="front-abbr"`, tip: "Abbreviations: double-click to change the list" },
+  "Cable Types": { attr: `data-open-field="front-cable"`, tip: "Cable Types: double-click for the list" },
+  Typicals: { attr: `data-open-left="typicals"`, tip: "Typicals: double-click for the Typicals" },
+};
+
+/**
+ * The rest of the Legend answers a double-click too (test site walk,
+ * 2026-11-10: only the symbol rows did, and 187 printed lines beside them
+ * dropped into Viewport mode with nothing opened). A table opens its list;
+ * an abbreviation, a cable or a Typical row opens that one. The tables are
+ * found by their headings, so the layout and the print stay as they are.
+ */
+function legendTableHits(doc: PlotDocument, items: readonly FrontItem[], pageH: number): string {
+  const blocks: (Area & { name: string })[] = [];
+  items.forEach((item, at) => {
+    const under = items[at + 1];
+    if (item.kind !== "text" || !item.bold || !LEGEND_BLOCKS[item.text] || under?.kind !== "rule") return;
+    blocks.push({ name: item.text, x: under.x1, y: item.y - item.sizePt / 72, w: under.x2 - under.x1, h: 0 });
+  });
+  for (const block of blocks) {
+    // A table runs down to the next heading in its column, or to the foot of the frame.
+    const next = Math.min(pageH, ...blocks.filter((other) => other !== block && other.y > block.y && Math.abs(other.x - block.x) < 0.05).map((other) => other.y));
+    // Device Labeling sits under a table with no list of its own: the table stops at its heading.
+    const labeling = items.find((item): item is TextItem => item.kind === "text" && item.bold && item.text === "Device Labeling" && item.y > block.y && item.x >= block.x - 0.05 && item.x < block.x + block.w);
+    block.h = Math.min(next, labeling ? labeling.y - labeling.sizePt / 72 : pageH) - block.y - 0.05;
+  }
+  const inside = (item: TextItem, block: Area): boolean => item.x >= block.x - 0.05 && item.x < block.x + block.w && item.y > block.y && item.y < block.y + block.h;
+  const rowArea = (item: TextItem, block: Area): Area => ({ x: block.x, y: item.y - (item.sizePt / 72) * 1.05, w: block.w, h: (item.sizePt / 72) * 1.5 });
+  const out = blocks.filter((block) => block.h > 0).map((block) => hitRect(block, LEGEND_BLOCKS[block.name]!.attr, LEGEND_BLOCKS[block.name]!.tip));
+  const abbr = blocks.find((block) => block.name === "Abbreviations");
+  const cable = blocks.find((block) => block.name === "Cable Types");
+  const typical = blocks.find((block) => block.name === "Typicals");
+  const cables = new Map(cablesInSet(doc).map((type) => [type.code, type.id]));
+  const typicals = new Map(typicalsInSet({ typicals: doc.typicals ?? [], devices: doc.devices }).map((one) => [typicalCode(one), one.id]));
+  const isCode = (item: FrontItem): boolean => item.kind === "text" && /^abbr:.+:code$/.test(item.flip ?? "");
+  // Two lists side by side: each row is as wide as its own list.
+  const twoUp = Boolean(abbr && items.some((item) => isCode(item) && (item as TextItem).x > abbr.x + abbr.w / 2 - 0.05));
+  // A new job's Legend is hints: each names where its rows come from, and opens that place.
+  for (const item of items) {
+    if (item.kind !== "hint") continue;
+    const pane = item.text.startsWith("Place Devices") ? "stencil" : item.text.startsWith("Give a Device a cable") ? "typicals" : "";
+    if (!pane) continue;
+    const size = item.sizePt / 72;
+    out.push(hitRect({ x: item.x, y: item.y - size * 1.05, w: item.text.length * size * 0.5 + 0.2, h: size * 1.5 }, `data-open-left="${pane}"`, pane === "stencil" ? "Double-click for the Stencil" : "Double-click for the Typicals and Cable Types"));
+  }
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (item.kind !== "text" || item.bold) continue;
+    const code = /^abbr:(.+):code$/.exec(item.flip ?? "")?.[1];
+    if (code && abbr) {
+      const area = rowArea(item, abbr);
+      const right = item.x > abbr.x + abbr.w / 2 - 0.05;
+      out.push(hitRect(twoUp ? { ...area, x: right ? abbr.x + abbr.w / 2 : abbr.x, w: abbr.w / 2 } : area, `data-open-field="${esc(`front-abbr:${code}`)}"`, `${code}: double-click to change what it means`));
+      continue;
+    }
+    // A row starts with its code, in the table's first column.
+    const first = (block: Area | undefined): boolean => Boolean(block && inside(item, block) && (item.anchor === "middle" ? item.x < block.x + block.w * 0.2 : Math.abs(item.x - block.x) < 0.05));
+    const words = item.text.trim();
+    if (first(cable) && cables.has(words) && !seen.has(`c:${words}`)) {
+      seen.add(`c:${words}`);
+      out.push(hitRect(rowArea(item, cable!), `data-open-field="${esc(`front-cable:${cables.get(words)}`)}"`, `Cable ${words}: double-click to find it in the Cable Types`));
+    } else if (first(typical) && typicals.has(words) && !seen.has(`t:${words}`)) {
+      seen.add(`t:${words}`);
+      out.push(hitRect(rowArea(item, typical!), `data-open-typical="${esc(typicals.get(words)!)}"`, `Typical ${words}: double-click to open it`));
+    }
+  }
+  return out.join("");
+}
+
+/** The cells that sit side by side with `box` in one table row, as one area. */
+function rowOf(box: BoxItem, boxes: readonly BoxItem[]): Area {
+  const same = boxes.filter((other) => Math.abs(other.y - box.y) < 0.002 && Math.abs(other.h - box.h) < 0.002);
+  let left = box.x;
+  let right = box.x + box.w;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const other of same) {
+      if (Math.abs(other.x + other.w - left) < 0.002) {
+        left = other.x;
+        grew = true;
+      }
+      if (Math.abs(other.x - right) < 0.002) {
+        right = other.x + other.w;
+        grew = true;
+      }
+    }
+  }
+  return { x: left, y: box.y, w: right - left, h: box.h };
+}
+
+/**
+ * The Drawing List: a row opens its Sheet, as a link would; the list's head
+ * opens the Sheets pane, the Revision Log the newest revision row on the
+ * title block, the Pending RFI Log its list in the panel. None of it answered
+ * a double-click before (test site walk, 2026-11-10).
+ */
+function listHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[]): string {
+  const boxes = items.filter((item): item is BoxItem => item.kind === "box");
+  const texts = items.filter((item): item is TextItem => item.kind === "text");
+  const boxAt = (item: TextItem): BoxItem | undefined => boxes.find((box) => item.x > box.x && item.x < box.x + box.w && item.y > box.y && item.y < box.y + box.h + 0.02);
+  const numbers = new Map(setSheets(doc).map((one) => [drawingNumber(one.id), one]));
+  const under: string[] = [];
+  const over: string[] = [];
+  const tables: Area[] = [];
+  for (const item of texts) {
+    const target = item.anchor === "middle" && !item.bold ? numbers.get(item.text.trim()) : undefined;
+    const box = target ? boxAt(item) : undefined;
+    if (!target || !box) continue;
+    const row = rowOf(box, boxes);
+    // Only the number column starts a row.
+    if (Math.abs(row.x - box.x) > 0.002) continue;
+    over.push(hitRect(row, `data-open-page="${esc(target.id)}"`, `${item.text.trim()} ${target.titleBlock.drawingTitle || target.name}: double-click to open the Sheet`));
+    const table = tables.find((one) => Math.abs(one.x - row.x) < 0.002);
+    if (table) {
+      const top = Math.min(table.y, row.y);
+      table.h = Math.max(table.y + table.h, row.y + row.h) - top;
+      table.y = top;
+    } else tables.push({ ...row });
+  }
+  // The head over each table: its caption and its header cells.
+  const HEAD_IN = 1.6;
+  for (const table of tables) under.push(hitRect({ x: table.x, y: Math.max(0, table.y - HEAD_IN), w: table.w, h: Math.min(HEAD_IN, table.y) }, `data-open-left="sheets"`, "Drawing List: double-click for the Sheets"));
+  const caption = (words: string): TextItem | undefined => texts.find((item) => item.bold && item.text === words);
+  const inList = (box: BoxItem): boolean => tables.some((table) => box.x >= table.x - 0.002 && box.x < table.x + table.w && box.y >= table.y - HEAD_IN && box.y < table.y + table.h);
+  const below = (from: TextItem, to: TextItem | undefined): Area | null => {
+    const mine = boxes.filter((box) => box.y > from.y - 0.05 && (!to || box.y < to.y - 0.2) && box.x >= from.x - 0.05 && !inList(box));
+    if (mine.length === 0) return null;
+    const x = Math.min(...mine.map((box) => box.x));
+    const top = from.y - from.sizePt / 72;
+    return { x, y: top, w: Math.max(...mine.map((box) => box.x + box.w)) - x, h: Math.max(...mine.map((box) => box.y + box.h)) - top };
+  };
+  const log = caption("Revision Log");
+  const rfi = caption("Pending RFI Log");
+  const newest = sheetRevisions(sheet, doc.issues).length - 1;
+  const logArea = log ? below(log, rfi) : null;
+  if (logArea && newest >= 0) under.push(hitRect(logArea, `data-open-field="${esc(`tb:revision-${newest}-description`)}"`, "Revision Log: double-click for the newest revision on the title block"));
+  const rfiArea = rfi ? below(rfi, undefined) : null;
+  if (rfiArea) under.push(hitRect(rfiArea, `data-open-field="front-rfi"`, "Pending RFI Log: double-click to add or change an RFI"));
+  return under.join("") + over.join("");
+}
+
 /** Cached per Sheet object and what it shows; the Legend reads every Device. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
@@ -117,6 +273,7 @@ export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Shee
   const svg = `<svg class="front-sheet" data-front-sheet="${esc(input.sheet.kind)}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="fs-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(frontItemSvg).join("")}
+      ${input.sheet.kind === "legend" ? legendTableHits(doc, items, box.h) : ""}${input.sheet.kind === "legend" || input.sheet.kind === "drawingList" ? listHits(doc, input.sheet, items) : ""}
       ${frontHits(doc, input.sheet, items)}
     </svg>`;
   cache.set(input.sheet, { key, svg });

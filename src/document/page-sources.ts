@@ -20,7 +20,8 @@ import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, ro
 import { jobPanels } from "./panel-layout/doors.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { frontOf } from "./front-matter.ts";
-import { addressLines } from "./front-layout-cover.ts";
+import { addressLines, longDate } from "./front-layout-cover.ts";
+import { sheetRevisions } from "./revisions.ts";
 import type { OpenScheduleKind } from "./schedule.ts";
 
 /**
@@ -319,6 +320,15 @@ export function coverFieldOf(doc: PlotDocument, sheet: Sheet, text: string): str
   if (/^Project Number\b/i.test(words)) return "front-jobNumber";
   if (front.basisLine && words.includes(front.basisLine)) return "front-basisLine";
   if (words === front.status || (front.customStatus && words === front.customStatus)) return "front-status";
+  // The date and the revision come from the newest revision row, the firm's lines from the title block
+  // (front-data.ts coverFacts): each opens where it is typed (test site walk, 2026-11-10: they opened nothing).
+  const rows = sheetRevisions(sheet, doc.issues);
+  const newest = rows.at(-1)?.row;
+  if (newest && words === `Revision ${newest.number}`) return `tb:revision-${rows.length - 1}-number`;
+  if (newest?.date.trim() && words === longDate(newest.date)) return `tb:revision-${rows.length - 1}-date`;
+  if (block.companyPhone.trim() === words) return "tb:companyPhone";
+  if (block.companySite.trim() === words) return "tb:companySite";
+  if (words.length > 3 && block.companyAddress.includes(words)) return "tb:companyAddress";
   return null;
 }
 
@@ -348,6 +358,24 @@ export type ScheduleRowHit = { readonly x: number; readonly y: number; readonly 
 /** The rows a schedule Sheet prints, where they sit, and the Device behind each: its own schedule's, then those of the ones that share it. */
 export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit[] {
   return setScheduleBlocks(doc, sheet).flatMap((block) => blockRowHits(doc, block.kind, block.page, block.y));
+}
+
+/** A whole printed schedule, title and column heads included, as one area. */
+export type ScheduleTableHit = { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly kind: SetScheduleKind; readonly label: string };
+
+/**
+ * Each schedule a Sheet prints, as one area under its row hits: a double-click
+ * on its title, a column head, a band or a row with no Device (a backbone, a
+ * rack) opens the table. Those spots opened nothing (test site walk, 2026-11-10).
+ */
+export function scheduleTableHits(doc: PlotDocument, sheet: Sheet): ScheduleTableHit[] {
+  return setScheduleBlocks(doc, sheet).flatMap((block) => {
+    const layout = setScheduleLayout(doc, block.kind);
+    const lines = layout.pages[block.page]?.lines ?? [];
+    if (lines.length === 0) return [];
+    const h = layout.top + layout.header.h + lines.reduce((sum, line) => sum + line.h, 0);
+    return [{ x: PAGE_PAD_IN, y: block.y, w: layout.widths.reduce((sum, one) => sum + one, 0), h, kind: block.kind, label: SET_SCHEDULE_INFO[block.kind].title }];
+  });
 }
 
 function blockRowHits(doc: PlotDocument, kind: SetScheduleKind, page: number, top: number): ScheduleRowHit[] {

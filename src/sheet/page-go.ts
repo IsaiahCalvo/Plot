@@ -25,7 +25,7 @@ import { showTitleField } from "./print-ui.ts";
 type Context = { readonly document: PlotDocument; readonly sheet: Sheet };
 
 /** Everything on a generated page a double-click opens (the views draw these hits). */
-export const PAGE_HIT_SELECTOR = "[data-open-closet], [data-open-typical], [data-open-device], [data-open-row], [data-open-field], [data-open-legend]";
+export const PAGE_HIT_SELECTOR = "[data-open-closet], [data-open-typical], [data-open-device], [data-open-row], [data-open-field], [data-open-legend], [data-open-page], [data-open-left]";
 
 /** The Go a hit on a generated page stands for. */
 export function goOfHit(el: Element): PageGo | null {
@@ -36,6 +36,8 @@ export function goOfHit(el: Element): PageGo | null {
   if (data.openRow && data.rowSchedule && isOpenScheduleKind(data.rowSchedule)) return { kind: "schedule", schedule: data.rowSchedule, deviceId: data.openRow };
   if (data.openField) return { kind: "field", field: data.openField };
   if (data.openLegend) return { kind: "legend", blockId: data.openLegend };
+  if (data.openPage) return { kind: "sheet", sheetId: data.openPage };
+  if (data.openLeft === "sheets" || data.openLeft === "typicals" || data.openLeft === "closets" || data.openLeft === "stencil") return { kind: "pane", pane: data.openLeft };
   return null;
 }
 
@@ -173,9 +175,35 @@ export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Con
         openCoverPictureChooser();
         return;
       }
-      focusPanel(go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? "[data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
+      if (openEmptyList(go.field)) return;
+      focusPanel(panelSelector(go.field));
       return;
   }
+}
+
+/** The rail window each list of the front pages lives in. */
+const LIST_WINDOWS: Record<string, string> = { "front-legend": "front-legend", "front-abbr": "front-abbr", "front-cable": "front-cables", "front-rfi": "front-rfi" };
+
+/** A list with no row to land on yet (a new job's Legend) still opens: its window, where the first row is added. */
+function openEmptyList(field: string): boolean {
+  const key = LIST_WINDOWS[field.split(":")[0] ?? ""];
+  if (!key || !document.querySelector(`[data-rail-window-pop="${CSS.escape(key)}"]`)) return false;
+  const selector = panelSelector(field);
+  if (document.querySelector(`.pp-body ${selector}, [data-rail-window-pop] ${selector}`)) return false;
+  openRailWindow(key);
+  return true;
+}
+
+/** Where a field name lands in the right panel: most are the field's own input, a few are a list or one row of it. */
+function panelSelector(field: string): string {
+  if (field === "front-status") return "[data-front-status]";
+  if (field === "front-legend") return "[data-front-legend]";
+  if (field === "front-abbr") return '[data-pp-edit="front-abbr-edit"]';
+  if (field.startsWith("front-abbr:")) return `[data-pp-edit="front-abbr-edit"][data-code="${CSS.escape(field.slice("front-abbr:".length))}"]`;
+  if (field === "front-cable") return "[data-front-cable]";
+  if (field.startsWith("front-cable:")) return `[data-front-cable="${CSS.escape(field.slice("front-cable:".length))}"]`;
+  if (field === "front-rfi") return '[data-pp-edit="front-rfi-gc"]';
+  return `[data-pp-edit="${CSS.escape(field)}"]`;
 }
 
 // The card's links reach here through its slot: the desk loads this file, the panel does not need to.

@@ -9,7 +9,7 @@
 | Systems Description, project name, site, address | Set-wide: new Sheets copy the first Sheet that has them (`withSetWideTitle`); edits on one Sheet spread (`sheet title` says "set-wide"); a Sheet can keep its own site (`ownSite`) | Title block mode (double-click the strip; HUD pill orange), right panel; `plot sheet title`, `sheet own-site` |
 | Drawing title | Per Sheet; generated Sheets name themselves until typed over | Same |
 | Drawing number, Sheet in Set, Drawing Size, Drawing Scale | Derived (`sheet.ts`, `sheetInSet`, `titleBlockScaleLabel`) | Not typed; scale comes from the plan ("None" on every non-plan Sheet) |
-| Job number | `front.jobNumber`, prints only when typed (front decision 7) | Cover group; `plot front set --jobNumber` |
+| Job number | `front.jobNumber`, prints only when typed (front decision 7) | Cover group; the Title block panel and the title block itself in Title block mode; `plot front set --jobNumber` |
 | Status stamp ("For Review", red) | `front.status` copied to each Sheet's `forRecord` and `stamp` | Cover group; per-Sheet For Record switch in the right panel |
 | Revision rows (5 slots) | `sheet.titleBlock.revisions`, a copy per Sheet. `recordIssue` adds the row to every Sheet in the issue (`front-actions.ts`) | The Issue dialog; the title block panel's revision list (add, delete, reorder per Sheet, `revisions-panel.ts`); `plot front revision` |
 | Company lines, logo | Fixed | Not editable |

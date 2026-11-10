@@ -8,7 +8,10 @@ import { coverLines } from "../src/document/front-layout-cover.ts";
 import { jobNumberLine } from "../src/document/front-matter.ts";
 import { TB_CSS } from "../src/document/print-title-block-css.ts";
 import { titleBlockPrintLayout, type TitleBlockPrintValues } from "../src/document/print-title-block-layout.ts";
-import { titleStripHtml } from "../src/sheet/title-block.ts";
+import { titleBlockEditFields, titleStripHtml } from "../src/sheet/title-block.ts";
+import { jobNumberProblem } from "../src/document/title-block-fit.ts";
+import { fieldSpec, STRIP_FIELD_ORDER } from "../src/sheet/title-block-layout.ts";
+import { titleBlockPanelHtml } from "../src/shell/title-block-panel.ts";
 import { PROJECT_TITLE_HEIGHT_IN, STRIP_HEIGHT_IN } from "../src/sheet/title-block-layout.ts";
 
 /**
@@ -67,7 +70,8 @@ describe("job number on the title block", () => {
 
   it("shows the job number under the address on the desk title block when typed", () => {
     const html = strip(job("EDC-2291"));
-    expect(html).toContain('<div class="proj-job">Job Number: EDC-2291</div>');
+    // The words before the number are the line's own; the number is a field to type in.
+    expect(html).toContain('<div class="proj-job">Job Number: <span data-field="jobNumber">EDC-2291</span></div>');
     expect(html.indexOf("proj-addr")).toBeLessThan(html.indexOf("proj-job"));
   });
 
@@ -80,7 +84,7 @@ describe("job number on the title block", () => {
   });
 
   it("escapes the job number on the desk", () => {
-    expect(strip(job("<b>&1"))).toContain("Job Number: &lt;b&gt;&amp;1");
+    expect(strip(job("<b>&1"))).toContain('Job Number: <span data-field="jobNumber">&lt;b&gt;&amp;1</span>');
   });
 
   it("prints the job number line in the project box when typed, in the site's type", () => {
@@ -126,5 +130,53 @@ describe("job number on the title block", () => {
     expect(coverLines(coverFacts(job("  "))).map((l) => l.value).join(" ")).not.toMatch(/(Job|Project) Number/);
     // The cover words are front-of-set's, after Schneider's covers: "Project Number".
     expect(coverLines(coverFacts(job("EDC-2291"))).map((l) => l.value)).toContain("Project Number: EDC-2291");
+  });
+
+  // Isaiah, 2026-11-10: see the job number when there is one, and a clear way to add or drop it.
+  it("makes the number a field of Title block mode, with its own commit input", () => {
+    expect(fieldSpec("jobNumber")).toMatchObject({ kind: "text", wraps: false, label: "Job Number" });
+    // Not in the list every strip prints: a job with no number prints no such field.
+    expect(STRIP_FIELD_ORDER.some((spec) => spec.name === "jobNumber")).toBe(false);
+    const doc = job("EDC-2291");
+    const edit = titleBlockEditFields({ sheet: doc.sections[1]!.sheets[0]!, document: doc });
+    expect(edit).toContain('data-tb-field="jobNumber" value="EDC-2291"');
+    const none = job();
+    expect(titleBlockEditFields({ sheet: none.sections[1]!.sheets[0]!, document: none })).toContain('data-tb-field="jobNumber" value=""');
+  });
+
+  it("clears the number with an empty edit, and the line is gone again", () => {
+    const cleared = applyAction({ document: job("EDC-2291"), action: { type: "editFront", edit: { field: "jobNumber", value: "" } } });
+    expect(jobNumberLine(cleared)).toBe("");
+    expect(strip(cleared)).not.toContain("proj-job");
+  });
+
+  it("refuses a job number too long for its one line, and keeps the old one", () => {
+    expect(jobNumberProblem("")).toBeNull();
+    expect(jobNumberProblem("   ")).toBeNull();
+    expect(jobNumberProblem("EDC-2291")).toBeNull();
+    expect(jobNumberProblem("24-117 / PO 4500012345")).toBeNull();
+    const long = "24-117 and a purchase order and a bid number and a school code";
+    expect(jobNumberProblem(long)).toMatch(/^Too long to print on one line/);
+    const doc = job("EDC-2291");
+    expect(() => applyAction({ document: doc, action: { type: "editFront", edit: { field: "jobNumber", value: long } } })).toThrow(/Too long to print on one line/);
+    expect(jobNumberLine(doc)).toBe("Job Number: EDC-2291");
+    // What passes prints on one line of the project box.
+    const fits = "24-117 / PO 4500012345";
+    const layout = titleBlockPrintLayout({ ...VALUES, jobNumber: `Job Number: ${fits}` });
+    expect(layout.texts.filter((t) => t.text.includes("24-117") || t.text.includes("4500012345"))).toHaveLength(1);
+  });
+
+  it("lists the job number in the Title block panel, under the address, with what it does", () => {
+    const withNumber = job("EDC-2291");
+    const sheet = withNumber.sections[1]!.sheets[0]!;
+    const html = titleBlockPanelHtml(sheet, [], "EDC-2291");
+    expect(html).toContain('data-pp-edit="front-jobNumber"');
+    expect(html).toContain('value="EDC-2291"');
+    expect(html).toContain("Clear it to leave it off");
+    expect(html.indexOf("data-tbp-own-site")).toBeLessThan(html.indexOf("front-jobNumber"));
+    expect(html.indexOf("front-jobNumber")).toBeLessThan(html.indexOf('data-tbp-field="drawingTitle"'));
+    const none = titleBlockPanelHtml(sheet, [], "");
+    expect(none).toContain('placeholder="None"');
+    expect(none).toContain("No job number, so none prints");
   });
 });

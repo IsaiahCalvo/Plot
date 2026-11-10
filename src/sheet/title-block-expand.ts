@@ -2,8 +2,9 @@ import { deskFocus } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
 import { placeCaret } from "./title-block-fields.ts";
 import { NO_INSET, expandDuration, fly } from "./title-block-expand-motion.ts";
-import { buildHost, cardPose, centerField, copyOf, floatScale, floatStrip, innerOf, placeHost, sheetPose, sheetStrip } from "./title-block-expand-view.ts";
+import { buildHost, cardPose, copyOf, floatScale, floatStrip, innerOf, placeHost, sheetPose, sheetStrip } from "./title-block-expand-view.ts";
 import { mirrorFromSheet } from "./title-block-expand-sync.ts";
+import { bindCardCamera, type CardCamera } from "./title-block-expand-gestures.ts";
 
 /**
  * Title block Expand (Isaiah, 2026-10-07). The title block runs up the Sheet's
@@ -21,6 +22,8 @@ import { mirrorFromSheet } from "./title-block-expand-sync.ts";
 
 let expanded = false;
 let host: HTMLElement | null = null;
+/** The big copy's zoom and pan (title-block-expand-gestures.ts), while it is up. */
+let lens: CardCamera | null = null;
 /** The flight under way; a newer one makes an older one's landing a no-op. */
 let flight = 0;
 
@@ -98,9 +101,9 @@ export function expandTitleBlock(): void {
   const mine = host;
   document.body.append(mine);
   placeHost(mine);
+  lens = bindCardCamera(mine);
   refreshStrip();
-  const field = focusIn(floatStrip(mine), at, true);
-  centerField(mine, field);
+  focusIn(floatStrip(mine), at, true);
   const from = { pose: sheetPose(inner, mine), inset: NO_INSET };
   const to = cardPose(mine);
   const ms = expandDuration();
@@ -125,6 +128,9 @@ export function collapseTitleBlock(toSheet = false): void {
   refreshStrip();
   const mine = host;
   host = null;
+  // The readout goes back to the Sheet; the copy flies home from where the camera left it.
+  lens?.release();
+  lens = null;
   if (!mine) return;
   const at = caretIn(mine);
   const strip = sheetStrip();
@@ -167,6 +173,7 @@ export function syncTitleBlockExpand(): void {
   }
   refreshStrip();
   placeHost(host);
+  lens?.refresh();
   mirrorFromSheet(strip, host);
   giveCaretBack(host);
 }
@@ -203,6 +210,12 @@ function install(): void {
   window.addEventListener(
     "keydown",
     (event) => {
+      // The zoom keys are the card's while it is up, caret in a field or not.
+      if (expanded && !event.defaultPrevented && lens?.key(event)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (event.key !== "Escape" || !expanded || event.defaultPrevented) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -211,7 +224,10 @@ function install(): void {
     true,
   );
   window.addEventListener("resize", () => {
-    if (host && expanded) placeHost(host);
+    if (host && expanded) {
+      placeHost(host);
+      lens?.refresh();
+    }
   });
 }
 

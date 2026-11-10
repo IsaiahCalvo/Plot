@@ -61,7 +61,20 @@ export function ownSiteSelectAction(field: HTMLSelectElement): { action: PlotAct
   };
 }
 
-export function titleBlockPanelHtml(sheet: Sheet, issues: readonly SetIssue[] = []): string {
+/**
+ * The job number, under the address where it prints. It is the set's, so it
+ * goes through the cover's own edit (front-panel.ts `front-jobNumber`): typed
+ * here or on the cover, it is one number.
+ */
+function jobNumberHtml(jobNumber: string): string {
+  const field = ppKit.row("Job no.", ppKit.input({ edit: "front-jobNumber", kind: "name", value: jobNumber, label: "Job number. Prints under the address on every Sheet only when you type one", placeholder: "None" }));
+  const note = jobNumber.trim()
+    ? `<p class="pp-note">Prints under the address on every Sheet. Clear it to leave it off.</p>`
+    : `<p class="pp-note">No job number, so none prints. Type one to print it on every Sheet.</p>`;
+  return field + note;
+}
+
+export function titleBlockPanelHtml(sheet: Sheet, issues: readonly SetIssue[] = [], jobNumber = ""): string {
   const rows = FIELDS.map(({ field, label }) => {
     const value = valueOf(sheet, field);
     const fit = FITTED.has(field) ? titleFieldFit(field as FitField, value) : null;
@@ -71,7 +84,7 @@ export function titleBlockPanelHtml(sheet: Sheet, issues: readonly SetIssue[] = 
         ? `<p class="pp-note">${fit.lines === 2 ? "Two lines" : "Shrunk"} at ${Math.round(fit.scale * 100)}% to fit its box.</p>`
         : "";
     const input = ppKit.row(label, ppKit.input({ edit: "tb-field", kind: field === "companyPhone" ? "phone" : "name", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
-    return field === "address" ? input + ownSiteHtml(sheet) : input;
+    return field === "address" ? input + ownSiteHtml(sheet) + jobNumberHtml(jobNumber) : input;
   }).join("");
   return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet, issues);
 }

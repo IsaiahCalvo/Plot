@@ -1,4 +1,5 @@
 import type { TagDropPreview } from "./device-drag.ts";
+import { bindSafariPinch } from "./safari-pinch.ts";
 import { registerDeskPan, spacePanHeld, type PanSession } from "./space-pan.ts";
 import { createPanGlide, createPanVelocityTracker, panEventTime } from "./pan-momentum.ts";
 import { parseFloor } from "../document/floor-label.ts";
@@ -34,6 +35,7 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { WHEEL_SETTLE_MS, createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
@@ -1830,14 +1832,29 @@ export function bindDesk(input: {
     ready: () => started,
     placePaper,
     setZoom(zoom, about) {
+      // The big title block is up: the zoom buttons and menu work its camera (title-block-expand-gestures.ts).
+      const card = liveCardCamera();
+      if (card) {
+        card.setZoom(zoom, about);
+        return;
+      }
       if (input.focus === "viewport") {
         zoomPlanAbout(zoom * viewportZoomBase(), about);
         return;
       }
       zoomAbout(zoom, about);
     },
-    zoomToClientBox,
+    zoomToClientBox(box, how) {
+      // The Sheet does not move under the big title block.
+      if (liveCardCamera()) return;
+      zoomToClientBox(box, how);
+    },
     step(direction) {
+      const card = liveCardCamera();
+      if (card) {
+        card.step(direction);
+        return;
+      }
       // Survey's buttons and Ctrl +/- glide to the next rung; a quick second
       // press carries on from where the glide is headed.
       if (input.focus === "viewport") {
@@ -1847,6 +1864,11 @@ export function bindDesk(input: {
       glideTo(floored(stepZoom(glideTarget(), direction)), undefined, "tween");
     },
     apply(choice: ZoomChoice) {
+      const card = liveCardCamera();
+      if (card) {
+        card.apply(choice);
+        return;
+      }
       if (choice === "fit-sheet") {
         if (input.focus === "viewport") {
           // An added view's Fit is its own printed framing.
@@ -1917,6 +1939,7 @@ export function bindDesk(input: {
     },
     reveal,
     extents() {
+      if (liveCardCamera()) return false;
       // AutoCAD's ZOOM Extents: "Zooms to display the maximum extents of all objects." On the paper
       // the objects are the Sheet and its title block, so it is Fit sheet.
       if (input.focus !== "viewport" || !viewportEl) {
@@ -1937,6 +1960,7 @@ export function bindDesk(input: {
       return true;
     },
     previous() {
+      if (liveCardCamera()) return false;
       settleView();
       const key = viewKey();
       const back = viewBack.get(key) ?? [];
@@ -2287,6 +2311,15 @@ export function bindDesk(input: {
   };
   desk.addEventListener("wheel", onDeskWheel, { passive: false });
   deskWheel = { desk, run: onDeskWheel };
+  // Safari's trackpad pinch takes the wheel pinch's own steps (safari-pinch.ts).
+  bindSafariPinch(desk, {
+    busy: () => pinch.size > 0,
+    zoom(factor, at) {
+      stopGlide();
+      if (input.focus === "viewport") asGesture(() => zoomPlanAbout(vpCam.zoom * factor, at));
+      else asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * factor), at) : pinchSheet(factor, at)));
+    },
+  });
 
   // §7.5 — pinch zooms about the pinch center.
   const pinch = new Map<number, { x: number; y: number }>();
@@ -2581,7 +2614,11 @@ export function bindDesk(input: {
         // (page-go.ts): going into the Viewport here took the mode straight back.
         // The picture's place opens a file chooser and nothing else: the desk stays as it is under it.
         const opensTitleBlock = hit.kind === "field" && (hit.field.startsWith("tb:") || hit.field === COVER_PICTURE_FIELD);
-        if (inViewport && input.focus !== "viewport" && !opensTitleBlock) input.onFocus("viewport");
+        // A Drawing List row opens another Sheet: that Sheet opens as its tab would, not inside its Viewport.
+        // A hit that opens a list, a panel field or a left pane does that and no more: going into the
+        // Viewport behind the list was a second effect of one double-click (integrator's check of v298).
+        const opensList = hit.kind === "field" || hit.kind === "pane";
+        if (inViewport && input.focus !== "viewport" && !opensTitleBlock && !opensList && hit.kind !== "sheet") input.onFocus("viewport");
         return;
       }
       // A page Plot draws has no Devices to pick and no added views: its Viewport mode is the zoom and pan.

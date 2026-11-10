@@ -103,7 +103,8 @@ describe("bughunt 11: the sample school's first look", () => {
     }
     // Its one short K schedule rides a Section G schedule Sheet (the last page of a long table takes it, look pass 5): no K Sheet.
     expect(sheets.filter((sheet) => sheet.id.startsWith("K")).map((sheet) => sheet.id)).toEqual([]);
-    expect(sheets.filter((sheet) => (sheet.alsoSchedules ?? []).includes("av")).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cable Schedule 2 of 2"]);
+    // The last page of a long schedule is named for what rides it too, so the Drawing List says where that table is (look pass 8).
+    expect(sheets.filter((sheet) => (sheet.alsoSchedules ?? []).includes("av")).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cable Schedule 2 of 2, Intercom Schedule"]);
     expect(landAllPlans(doc)).toEqual([]);
   }, 60000);
 });
