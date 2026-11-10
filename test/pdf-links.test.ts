@@ -39,6 +39,18 @@ describe("text that names another Sheet opens it in the issued PDF", () => {
     expect(sheetLinksOf(text(100, 200, "A6"), labels, 1, new Map([["A6", "Z09"]]))).toEqual([]);
   });
 
+  it("reads a detail's embedded face, sized in inches under a scale, and a line made of several strings", () => {
+    const detail = "q\n72 0 0 -72 0 792 cm\nBT 0 Tr 1 0 0 -1 2 3 Tm /PF0 0.125 Tf (Panel on ) Tj /PF1 0.125 Tf (C01) Tj ET\nQ";
+    const [link] = sheetLinksOf(detail, labels, 0);
+    expect(link!.target).toBe(2);
+    // 2 in from the left, past the words before it; 3 in down from the top.
+    expect(link!.rect[0]).toBeGreaterThan(144 + 30);
+    expect(link!.rect[0]).toBeLessThan(144 + 60);
+    expect(link!.rect[3] - link!.rect[1]).toBeLessThan(14);
+    expect((link!.rect[1] + link!.rect[3]) / 2).toBeCloseTo(792 - 216, -1);
+    expect(sheetLinksOf("BT 1 Tr 1 0 0 1 10 10 Tm /PH0 9 Tf (C01) Tj ET", labels, 0)).toEqual([]);
+  });
+
   it("leaves a set whose pages have only page numbers, or two Sheets of one number, with no links", () => {
     expect(sheetLinksOf(text(10, 10, "2 of 7"), ["1", "2", "7"], 0)).toEqual([]);
     expect(sheetLinksOf(text(10, 10, "C01"), ["A01", "C01", "C01"], 0)).toEqual([]);

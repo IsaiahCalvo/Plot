@@ -106,7 +106,7 @@ function* tokens(source: string): Generator<Token> {
 /** One run of text as the page shows it: its words and the matrix that carries text space to the page. */
 type Run = { readonly text: string; readonly sizePt: number; readonly stretch: number; readonly narrow: boolean; readonly at: Matrix };
 
-/** Every text run in standard encoding, with where it lands. Halo runs (under the ink) and embedded faces are left out. */
+/** Every text run in a one-byte face, with where it lands. Halo runs (under the ink) are left out. */
 function textRuns(operators: string): Run[] {
   const runs: Run[] = [];
   const stack: Matrix[] = [];
@@ -125,8 +125,12 @@ function textRuns(operators: string): Run[] {
   };
   const show = (text: string): void => {
     // Mode 1 is the white halo under a tag, mode 3 draws nothing; H faces are the halo's own.
-    if (!text.trim() || sizePt <= 0 || mode === 1 || mode === 3 || /^(H\d|PF)/.test(font)) return;
-    runs.push({ text, sizePt, stretch, narrow: font === "ArialNarrow", at: join(textMatrix, ctm) });
+    // An embedded face (PF0 and on, the details and panel schedules) holds the same one-byte codes; PH is its halo twin.
+    const run = { text, sizePt, stretch, narrow: font === "ArialNarrow", at: join(textMatrix, ctm) };
+    const shown = text.trim() !== "" && sizePt > 0 && mode !== 1 && mode !== 3 && !/^(H\d|PH)/.test(font);
+    if (shown) runs.push(run);
+    // The next string of the same line starts where this one ends.
+    if (sizePt > 0) textMatrix = join([1, 0, 0, 1, widthPt(run, text), 0], textMatrix);
   };
   for (const token of tokens(operators)) {
     if (token.kind !== "op") {
@@ -232,8 +236,8 @@ export function sheetLinksOf(operators: string, labels: readonly string[], ownIn
     for (const match of found) {
       const x0 = widthPt(run, run.text.slice(0, match.index));
       const x1 = x0 + widthPt(run, match.text);
-      // A point of room each side and the face's rise and fall, so the box is easy to hit.
-      const pad = 1;
+      // A little room each side and the face's rise and fall, so the box is easy to hit. In the run's own units: a detail's text is sized in inches.
+      const pad = 0.1 * run.sizePt;
       const corners = [through(run.at, x0 - pad, -0.25 * run.sizePt), through(run.at, x1 + pad, -0.25 * run.sizePt), through(run.at, x0 - pad, 0.85 * run.sizePt), through(run.at, x1 + pad, 0.85 * run.sizePt)];
       const xs = corners.map((corner) => corner[0]);
       const ys = corners.map((corner) => corner[1]);
