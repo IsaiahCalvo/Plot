@@ -65,6 +65,7 @@ import {
   setSnap,
   statusFacts,
 } from "./shell/contracts.ts";
+import { putCoverPicture } from "./shell/front-picture-panel.ts";
 import {
   applyAction,
   applyActionHoldingPages,
@@ -3261,6 +3262,11 @@ async function placeUnderlay(file: File): Promise<void> {
   if (file.size === 0) {
     setStatus("That file is empty", "error");
     render();
+    return;
+  }
+  // A file dropped on the cover is its site picture: the cover has no floor plan to place.
+  if (findSheet(state.document, state.selectedSheetId)?.kind === "cover") {
+    await putCoverPicture(file);
     return;
   }
   try {

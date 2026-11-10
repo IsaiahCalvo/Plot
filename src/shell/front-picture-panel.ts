@@ -1,6 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { frontOf } from "../document/front-matter.ts";
 import type { TypicalImage } from "../document/typicals.ts";
+import { showStatus } from "./contracts.ts";
 import { icon } from "./icons.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 
@@ -18,6 +19,9 @@ const MAX_SIDE_PX = 2400;
 /** Above this a PNG or JPEG is saved again as a JPEG. */
 const KEEP_BYTES = 1_500_000;
 
+/** The files the chooser offers; the bytes are checked again once picked. */
+const ACCEPT = ".png,.jpg,.jpeg,image/png,image/jpeg";
+
 const edit = (picture: TypicalImage | null, done: string): Edit => ({ action: { type: "editFront", edit: { field: "coverPicture", picture } }, done });
 
 /** The Picture rows: the picker (the button itself, as Attach PDF is) and Remove. */
@@ -26,7 +30,7 @@ export function coverPictureHtml(document: PlotDocument): string {
   const picture = frontOf(document).coverPicture;
   const off = ppKit.canEdit() ? "" : "disabled";
   const words = picture ? "Replace picture" : "Add picture";
-  const pick = `<label class="pp-btn fp-attach-file" data-front-cover-picture tabindex="-1">${icon("image", 14)}${words}<input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-front-cover-file aria-label="${picture ? "Replace the cover's picture" : "Add a site picture or aerial to the cover"}" ${off} /></label>`;
+  const pick = `<label class="pp-btn fp-attach-file" data-front-cover-picture tabindex="-1">${icon("image", 14)}${words}<input type="file" accept="${ACCEPT}" data-front-cover-file aria-label="${picture ? "Replace the cover's picture" : "Add a site picture or aerial to the cover"}" ${off} /></label>`;
   const drop = picture ? `<button type="button" class="icon-btn fp-move" data-front-cover-drop aria-label="Take the picture off the cover" title="Take the picture off the cover" ${off}>${icon("x", 14)}</button>` : "";
   return `${ppKit.row("Picture", `<div class="fp-cover-picture"${picture ? ` title="${ppKit.esc(picture.source)}"` : ""}>${pick}${drop}</div>`)}<p class="pp-note is-warn fp-attach-why" data-cover-why hidden></p>`;
 }
@@ -75,6 +79,58 @@ export async function coverPictureFromFile(file: File): Promise<TypicalImage | s
   return { kind: "image", mimeType: "image/jpeg", bytesBase64: data.slice(data.indexOf(",") + 1), widthPx: canvas.width, heightPx: canvas.height, source };
 }
 
+/** A file he picked or dropped goes on the cover, or `refused` hears why not. */
+export async function putCoverPicture(file: File, refused: (why: string) => void = (why) => showStatus.peek()?.(why, "error")): Promise<void> {
+  const picture = await coverPictureFromFile(file);
+  if (typeof picture === "string") {
+    refused(picture);
+    return;
+  }
+  const done = `${file.name} is on the cover`;
+  panelAction.peek()?.(edit(picture, done).action, done);
+}
+
+/** Take the picture off the cover (the cover's right-click menu). */
+export function dropCoverPicture(): void {
+  const off = edit(null, "The picture is off the cover");
+  panelAction.peek()?.(off.action, off.done);
+}
+
+let chooser: HTMLInputElement | null = null;
+
+/**
+ * Open the picture chooser now. A double-click on the picture's place on the
+ * cover lands here (page-go.ts), and so does the cover's right-click menu.
+ * It used to put the keys on the panel's Add picture button and stop there, so
+ * a double-click looked like it did nothing (Isaiah, 2026-11-10). A browser
+ * opens a file chooser only from inside the press that asks for it, so this is
+ * called straight from the double-click, with a file field of its own: the
+ * panel's may not be drawn yet.
+ */
+export function openCoverPictureChooser(): boolean {
+  if (typeof window === "undefined" || !ppKit.canEdit()) return false;
+  installPictureFiles();
+  if (!chooser?.isConnected) {
+    chooser = window.document.createElement("input");
+    chooser.type = "file";
+    chooser.accept = ACCEPT;
+    chooser.hidden = true;
+    chooser.tabIndex = -1;
+    chooser.dataset.frontCoverFile = "";
+    chooser.dataset.frontCoverChooser = "";
+    chooser.setAttribute("aria-hidden", "true");
+    window.document.body.append(chooser);
+  }
+  chooser.value = "";
+  // showPicker sends no click through the page, which a "click outside" handler would take for his.
+  try {
+    chooser.showPicker();
+  } catch {
+    chooser.click();
+  }
+  return true;
+}
+
 /** Once: a picked picture goes on the cover, or the row says why not. */
 function installPictureFiles(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
@@ -85,23 +141,16 @@ function installPictureFiles(): void {
     if (!(field instanceof HTMLInputElement) || field.dataset.frontCoverFile === undefined) return;
     const picked = field.files?.[0];
     if (!picked) return;
+    // The panel's own row says why not; a pick from the cover itself says it in the status line.
     const why = field.closest(".pp-section, .pp-body, [data-rail-window-pop]")?.querySelector<HTMLElement>("[data-cover-why]");
-    void coverPictureFromFile(picked).then((picture) => {
-      field.value = "";
-      if (typeof picture === "string") {
-        if (why) {
-          why.textContent = picture;
+    const refused = why
+      ? (words: string): void => {
+          why.textContent = words;
           why.hidden = false;
         }
-        return;
-      }
-      const done = `${picked.name} is on the cover`;
-      panelAction.peek()?.(edit(picture, done).action, done);
+      : undefined;
+    void putCoverPicture(picked, refused).then(() => {
+      field.value = "";
     });
-  });
-  // A double-click on the picture's place on the cover lands here (page-go.ts): open the chooser.
-  window.document.addEventListener("focusin", (event) => {
-    const label = event.target;
-    if (label instanceof HTMLElement && label.matches("label[data-front-cover-picture]")) label.querySelector<HTMLInputElement>("input[type=file]")?.focus();
   });
 }

@@ -5,6 +5,8 @@ import { isOpenScheduleKind } from "../document/schedule.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { panelAction } from "../shell/selection-panel.ts";
+import { openCoverPictureChooser } from "../shell/front-picture-panel.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
 import { pageGo } from "../shell/page-card.ts";
 import { openMore, openRailWindow } from "../shell/rail-more.ts";
 import { openClosetCard } from "./closet-card.ts";
@@ -166,7 +168,12 @@ export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Con
         showTitleField.peek()?.(context.sheet.id, go.field.slice(3));
         return;
       }
-      focusPanel(go.field === "front-coverPicture" ? "[data-front-cover-picture]" : go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? "[data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
+      // The picture's place opens the chooser itself, inside this press (front-picture-panel.ts).
+      if (go.field === COVER_PICTURE_FIELD) {
+        openCoverPictureChooser();
+        return;
+      }
+      focusPanel(go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? "[data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
       return;
   }
 }
