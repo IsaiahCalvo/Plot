@@ -271,7 +271,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SPOT_AT_MAX_IN, SPOT_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -706,6 +706,11 @@ export type PlotAction =
   | { readonly type: "setBlockPin"; readonly blockId: string; readonly pin: DevicePin | null }
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
   | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
+  /**
+   * Move a Device's symbol off its real spot, or back (`Device.spotAt`): `by` moves the symbol and leaves the spot
+   * where it is; `reset` puts the symbol back on the spot.
+   */
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -3245,6 +3250,29 @@ function applyActionCore(input: {
       return eraseAtOn({ document, sheetId: action.sheetId, xIn: action.xIn, yIn: action.yIn, now: input.now });
     case "deleteSelection":
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
+    case "offsetDeviceSymbol": {
+      const sheet = requireSheet(document, action.sheetId);
+      const ids = new Set(action.deviceIds);
+      const by = action.by;
+      if (!action.reset && (!by || !Number.isFinite(by.dxIn) || !Number.isFinite(by.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        const place = device.placement;
+        if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
+        const was = device.spotAt ?? { dxIn: 0, dyIn: 0 };
+        // The spot stays: what the symbol gains, the offset back to the spot loses.
+        const move = action.reset ? { dxIn: was.dxIn, dyIn: was.dyIn } : by!;
+        const next = { dxIn: was.dxIn - move.dxIn, dyIn: was.dyIn - move.dyIn };
+        if (Math.abs(next.dxIn) > SPOT_AT_MAX_IN || Math.abs(next.dyIn) > SPOT_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SPOT_AT_MAX_IN} in of its real spot`);
+        if (move.dxIn === 0 && move.dyIn === 0) return device;
+        changed = true;
+        const { spotAt: _was, ...rest } = device;
+        const moved = { ...rest, placement: { ...place, xIn: place.xIn + move.dxIn, yIn: place.yIn + move.dyIn } };
+        return Math.hypot(next.dxIn, next.dyIn) < SPOT_AT_MIN_IN ? moved : { ...moved, spotAt: next };
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
     case "moveDevices": {
       const sheet = requireSheet(document, action.sheetId);
       // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already

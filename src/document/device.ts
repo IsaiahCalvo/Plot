@@ -195,6 +195,13 @@ export type Device = {
    */
   readonly tagAt?: DeviceTagAt;
   /**
+   * The Device's real spot, in paper inches from its symbol's center, when he moved the symbol off it so it
+   * does not cover a room name (Hazlet B02, 2026-11-10). The symbol draws at `placement`; cable lengths and the
+   * room it reads measure from the real spot, and a thin leader ties the two, as an AutoCAD block's attribute
+   * sits apart from its insertion point. Absent: the symbol is on the spot.
+   */
+  readonly spotAt?: DeviceSpotAt;
+  /**
    * Where Plot last set this Device's bubble, and the glyph and bubble sizes it
    * was set for (bubble-place.ts). The next layout keeps it there while the
    * spot is still clear, so an edit moves only the tags it has to (Isaiah,
@@ -226,6 +233,29 @@ export function normalRotation(value: unknown): number | null {
 }
 
 export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
+
+export type DeviceSpotAt = { readonly dxIn: number; readonly dyIn: number };
+
+/** A symbol sits at most this far from its Device's real spot: farther is a typed slip. */
+export const SPOT_AT_MAX_IN = 6;
+
+/** Under this the symbol is on its spot. */
+export const SPOT_AT_MIN_IN = 0.01;
+
+export function parseSpotAt(value: unknown): DeviceSpotAt | undefined {
+  if (!isRecord(value)) return undefined;
+  const { dxIn, dyIn } = value;
+  if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
+  if (Math.hypot(dxIn, dyIn) < SPOT_AT_MIN_IN || Math.abs(dxIn) > SPOT_AT_MAX_IN || Math.abs(dyIn) > SPOT_AT_MAX_IN) return undefined;
+  return { dxIn, dyIn };
+}
+
+/** The placement to measure from: the Device's real spot, which is its symbol's unless the symbol was moved off it (`Device.spotAt`). */
+export function spotPlacement<T extends DevicePlacement>(device: { readonly placement: T; readonly spotAt?: DeviceSpotAt }): T {
+  const place = device.placement;
+  if (place.kind !== "placed" || !device.spotAt) return place;
+  return { ...place, xIn: place.xIn + device.spotAt.dxIn, yIn: place.yIn + device.spotAt.dyIn };
+}
 
 export type DeviceTagKept = { readonly dxIn: number; readonly dyIn: number; readonly wIn: number; readonly hIn: number; readonly rIn: number };
 
@@ -1304,6 +1334,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
+    ...(parseSpotAt(value.spotAt) ? { spotAt: parseSpotAt(value.spotAt)! } : {}),
     ...withParsedTagKept(value.tagKept),
     ...withParsedPin(value.pin),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),

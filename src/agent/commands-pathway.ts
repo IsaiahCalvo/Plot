@@ -182,6 +182,24 @@ export const PATHWAY_COMMANDS: Command[] = [
     },
   },
   {
+    name: "device symbol",
+    usage: "plot device symbol <job> <device...> (--by dx,dy | --back)",
+    summary: "Move a Device's symbol off its real spot so it does not cover a room name (Sheet inches; right and down are plus; within 6 in of the spot), or --back to put it on the spot again. The Device stays where it is: a dot prints on its real spot with a leader to the symbol, and cable lengths and its room still read from the spot. As AutoCAD moves a block's attribute apart from its insertion point. To move the Device itself use device move.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const refs = args.positional.slice(1);
+        if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
+        const by = flag(args, "back") !== undefined ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --back");
+        const devices = refs.map((ref) => findDeviceRef(doc, ref));
+        const bySheet = new Map<string, string[]>();
+        for (const device of devices) {
+          if (device.placement.kind !== "placed") throw new ArgsError(`${device.name} is not on a plan yet`);
+          bySheet.set(device.placement.sheetId, [...(bySheet.get(device.placement.sheetId) ?? []), device.id]);
+        }
+        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(by ? { by: { dxIn: by.x, dyIn: by.y } } : { reset: true as const }) }));
+      }, "Move symbol off its spot"),
+  },
+  {
     name: "matchline add",
     usage: "plot matchline add <job> --sheet B01 --from x,y --to x,y [--target B02]",
     summary: "Draw a match line on a plan Sheet, pointed at the Sheet the plan carries on to.",

@@ -19,6 +19,24 @@ export function statusKey(device: Device, pxPerIn: number): string {
   return `|s:${device.status}${from}`;
 }
 
+/** A symbol moved off its real spot: part of the cached body's key. */
+export function spotKey(device: Device, pxPerIn: number): string {
+  return device.spotAt ? `|o:${Math.round(device.spotAt.dxIn * pxPerIn * 10)},${Math.round(device.spotAt.dyIn * pxPerIn * 10)}` : "";
+}
+
+/** The real spot's dot and its leader to the symbol, as the PDF prints them (print-device-status.ts, `drawSpotLeader`). */
+export function spotMarksHtml(device: Placed, pxPerIn: number): string {
+  const at = device.spotAt;
+  if (!at) return "";
+  const dx = at.dxIn * pxPerIn;
+  const dy = at.dyIn * pxPerIn;
+  const length = Math.hypot(dx, dy);
+  const reach = Math.max(device.placement.widthIn, device.placement.heightIn) * pxPerIn * 0.5;
+  const r = Math.max(1.5, 0.0175 * pxPerIn);
+  const line = length > reach ? `<line x1="${dx.toFixed(1)}" y1="${dy.toFixed(1)}" x2="${((dx * reach) / length).toFixed(1)}" y2="${((dy * reach) / length).toFixed(1)}"/>` : "";
+  return `<svg class="device-spot-leader" aria-hidden="true" width="1" height="1">${line}<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${r.toFixed(1)}"/></svg>`;
+}
+
 export function statusAttr(device: Device): string {
   return device.status ? ` data-status="${device.status}" title="${STATUS_WORDS[statusOf(device)]}"` : "";
 }
