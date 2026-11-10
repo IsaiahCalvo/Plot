@@ -76,7 +76,7 @@ export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevi
 /** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
 /** The Next card's "Pick a Typical for 10 doors": picks those Devices on their Sheet, so the Typical row is in the panel. */
-export const pickDevicesNow = createSlot<(sheetId: string, deviceIds: readonly string[]) => void>("pickDevicesNow");
+export const pickDevicesNow = createSlot<(sheetId: string, deviceIds: readonly string[], row?: "zone") => void>("pickDevicesNow");
 
 /** main.ts fills this: close Issue, open that Sheet. */
 export const showIssueSheet = createSlot<(sheetId: string, pick?: PickItem, hint?: string) => void>("showIssueSheet");

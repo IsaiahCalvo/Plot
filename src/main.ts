@@ -7742,12 +7742,12 @@ function provideSlots(): void {
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
-  pickDevicesNow.provide((sheetId, deviceIds) => {
+  pickDevicesNow.provide((sheetId, deviceIds, row) => {
     if (!state.document || deviceIds.length === 0) return;
     if (sheetId !== state.selectedSheetId) openSheet(sheetId);
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) } });
     syncSelectedDevice();
-    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. Choose in the Typical row.`);
+    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. ${row === "zone" ? "Type the zone in the Zone row" : "Choose in the Typical row"}.`);
     render();
   });
   checkPrintedNow.provide(() => {

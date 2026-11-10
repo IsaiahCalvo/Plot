@@ -170,7 +170,7 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
       <h3 class="cat-head" data-category="${escapeAttr(category.id)}">
         <button type="button" class="cat-fold" data-cat-fold="${escapeAttr(category.id)}" aria-expanded="${open}">
           <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg><span>${escapeAttr(category.name)}</span>
-        </button>${ip}<span class="cat-count num">${blocks.length}</span>
+        </button>${ip}<span class="cat-count num">${stencilQuery.trim() ? hits : blocks.length}</span>
       </h3>
       <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category), !!top && !top.has(block.id), ranked?.indexOf(block.id))).join("")}</div>
       ${more}
@@ -512,6 +512,9 @@ function filterStencil(stencil: Element): void {
       inCat += hit ? 1 : 0;
     });
     cat.hidden = inCat === 0;
+    // The count is of the tiles in view: "Paging 5" over three speakers read as two more hidden somewhere.
+    const count = cat.hasAttribute("data-cat") ? cat.querySelector<HTMLElement>(".cat-head .cat-count") : null;
+    if (count) count.textContent = String(inCat);
     const id = cat.getAttribute("data-cat");
     cat.classList.toggle("is-folded", !query && id !== null && foldedCategories.has(id));
     // A search shows every hit, the long group's extra tiles too.

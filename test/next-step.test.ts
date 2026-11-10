@@ -102,3 +102,33 @@ describe("the Next card leads a door job to its Typical and its panel", () => {
     expect(nextStep({ ...done, doorsWithNoPanel: 0 })?.kind).toBe("address");
   });
 });
+
+describe("the Next card leads a paging job to its zones and its amplifier", () => {
+  const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
+  const done = { sheets, deviceCount: 3, closetCount: 1, hasAddress: false };
+
+  it("asks for a Zone, then an amplifier, before the address", () => {
+    const speakersWithNoZone = { sheetId: "B1", deviceIds: ["a", "b", "c"] };
+    expect(nextStep({ ...done, speakersWithNoZone, speakersWithNoAmp: 3 })).toMatchObject({ kind: "zone", label: "Give 3 speakers a Zone", sheetId: "B1" });
+    expect(nextStep({ ...done, speakersWithNoZone: { sheetId: "B1", deviceIds: ["a"] } })?.label).toBe("Give the speaker a Zone");
+    expect(nextStep({ ...done, speakersWithNoAmp: 3 })).toMatchObject({ kind: "amp", label: "Add an amplifier for 3 speakers" });
+    expect(nextStep({ ...done, speakersWithNoAmp: 1 })?.label).toBe("Add an amplifier for 1 speaker");
+    expect(nextStep({ ...done, speakersWithNoZone: { sheetId: "B1", deviceIds: [] }, speakersWithNoAmp: 0 })?.kind).toBe("address");
+  });
+
+  it("asks for a master clock when clocks have none", () => {
+    expect(nextStep({ ...done, clocksWithNoMaster: 2 })).toMatchObject({ kind: "master", label: "Add a master clock for 2 clocks" });
+    expect(nextStep({ ...done, clocksWithNoMaster: 1 })?.why).toContain("It takes its time");
+    expect(nextStep({ ...done, speakersWithNoAmp: 1, clocksWithNoMaster: 2 })?.kind).toBe("amp");
+  });
+
+  it("asks for a LENS head end when strobes and buttons have none", () => {
+    expect(nextStep({ ...done, lensWithNoHead: 4 })).toMatchObject({ kind: "lens", label: "Add a LENS head end for 4 Devices" });
+    expect(nextStep({ ...done, lensWithNoHead: 1 })?.label).toBe("Add a LENS head end for 1 Device");
+  });
+
+  it("comes after the cables and the access panel", () => {
+    expect(nextStep({ ...done, cablesToLand: 2, speakersWithNoAmp: 3 })?.kind).toBe("land");
+    expect(nextStep({ ...done, doorsWithNoPanel: 2, speakersWithNoAmp: 3 })?.kind).toBe("panel");
+  });
+});

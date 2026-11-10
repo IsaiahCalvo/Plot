@@ -9,7 +9,7 @@ import type { Sheet } from "./sheet.ts";
  * hand-over (System Surveyor, CCTV Design Tool) name the step the same way.
  */
 
-export type NextStepKind = "plan" | "scale" | "devices" | "typical" | "closet" | "spot" | "land" | "panel" | "address" | "issue";
+export type NextStepKind = "plan" | "scale" | "devices" | "typical" | "closet" | "spot" | "land" | "panel" | "zone" | "amp" | "master" | "lens" | "address" | "issue";
 
 export type NextStep = {
   readonly kind: NextStepKind;
@@ -34,6 +34,14 @@ export type NextStepHost = {
   readonly noTypical?: { readonly sheetId: string; readonly deviceIds: readonly string[]; readonly kindWord: string };
   /** Doors that land on an access panel, on a job with no access panel. Left out or 0, the step is skipped. */
   readonly doorsWithNoPanel?: number;
+  /** Paging speakers with no Zone typed, on one Sheet. Left out or empty, the step is skipped. */
+  readonly speakersWithNoZone?: { readonly sheetId: string; readonly deviceIds: readonly string[] };
+  /** Speakers on a 70 V or 25 V line, on a job with no amplifier. Left out or 0, the step is skipped. */
+  readonly speakersWithNoAmp?: number;
+  /** Wireless and wired clocks, on a job with no master clock. Left out or 0, the step is skipped. */
+  readonly clocksWithNoMaster?: number;
+  /** LENS strobes and lockdown buttons, on a job with no LENS head end. Left out or 0, the step is skipped. */
+  readonly lensWithNoHead?: number;
   /** The open Sheet, when it is a plan Sheet with no floor plan and no Device on it (a second floor just added). */
   readonly barePlanHere?: string;
   /** A closet shown on no plan, on a job with no home run drawn: cables have nothing to measure to. Left out, the step is skipped. */
@@ -101,6 +109,25 @@ export function nextStep(host: NextStepHost): NextStep | null {
     const n = host.doorsWithNoPort!;
     return { kind: "panel", label: `Add a panel for ${n} ${n === 1 ? "door" : "doors"}`, why: `${host.fullPanel ? `${host.fullPanel} is full` : "The panel is full"}. Click the plan to drop another Access panel, or use a bigger controller.` };
   }
+  // A paging job (2026-11-10): three speakers dropped on a plan, and the card went to Issue, which then said
+  // "a speaker in no zone hears no page". With zones typed and no amplifier, Issue said to feed each zone.
+  if (host.speakersWithNoZone && host.speakersWithNoZone.deviceIds.length > 0) {
+    const n = host.speakersWithNoZone.deviceIds.length;
+    return { kind: "zone", label: `Give ${n === 1 ? "the speaker" : `${n} speakers`} a Zone`, why: `A speaker in no zone hears no page. Press here, then type the zone in the panel, like "1 Halls".`, sheetId: host.speakersWithNoZone.sheetId };
+  }
+  if ((host.speakersWithNoAmp ?? 0) > 0) {
+    const n = host.speakersWithNoAmp!;
+    return { kind: "amp", label: `Add an amplifier for ${n} ${n === 1 ? "speaker" : "speakers"}`, why: "Click the plan by its closet to drop one, then type its zones in its Zone field." };
+  }
+  // Two wireless clocks on a plan (2026-11-10): Issue said "must fix: add a master clock", the card said Issue.
+  if ((host.clocksWithNoMaster ?? 0) > 0) {
+    const n = host.clocksWithNoMaster!;
+    return { kind: "master", label: `Add a master clock for ${n} ${n === 1 ? "clock" : "clocks"}`, why: `${n === 1 ? "It takes its" : "They take their"} time from one. Click the plan by its closet to drop it.` };
+  }
+  if ((host.lensWithNoHead ?? 0) > 0) {
+    const n = host.lensWithNoHead!;
+    return { kind: "lens", label: `Add a LENS head end for ${n} ${n === 1 ? "Device" : "Devices"}`, why: "Strobes and lockdown buttons land on it. Click the plan by its closet to drop one." };
+  }
   // A second new-job walk (2026-11-09) went from the closet straight to Issue: the cover and
   // every title block printed with no site address, where SE-011's cover leads with it.
   if (host.hasAddress === false) {
@@ -129,6 +156,11 @@ export const NEXT_STEP_TARGET: Readonly<Record<NextStepKind, string>> = {
   spot: '[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot]',
   land: '[data-left-panel="closets"][aria-pressed="false"], [data-link-land-all]',
   panel: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
+  // Pressed through the pick slot, as the Typical step is: the speakers are picked and the Zone row is in the panel.
+  zone: "",
+  amp: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
+  master: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
+  lens: '[data-left-panel="stencil"][aria-pressed="false"], [data-stencil-search]',
   // Pressed through the title block's own field (page-rail.ts `data-next-title-field`).
   address: "",
   issue: "#print-set",
