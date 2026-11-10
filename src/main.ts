@@ -197,7 +197,7 @@ import {
   resetScheduleFull,
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
-import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { installFind } from "./sheet/find-ui.ts";
@@ -216,6 +216,7 @@ import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
+import { createWidthSteps } from "./sheet/column-width-steps.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
@@ -1064,7 +1065,7 @@ export const documentHistory = history;
 // pauses: Undo is lit and names it at once (it read "Nothing to undo" for 600 ms after an arrow key).
 historyFacts.provide({
   ...documentHistory,
-  canUndo: () => fieldSession !== null || documentHistory.canUndo(),
+  canUndo: () => fieldSession !== null || documentHistory.canUndo() || widthSteps.canUndo(state.document?.scheduleView ?? null),
   undoLabel: () => (fieldSession ? (fieldSession.label ?? "Edit the title block") : documentHistory.undoLabel()),
 });
 
@@ -4873,6 +4874,66 @@ async function commitTableActions(actions: readonly GridEditAction[]): Promise<v
   render();
 }
 
+/**
+ * A row reached with a key whose Device is on another plan Sheet: that Sheet opens once the keys
+ * rest. Opening it costs a full paint (0.25 s on Watchung), and paid on each arrow key it left the
+ * cell pick a key behind the hand; Excel's arrows never wait. A click, or a row on the Sheet
+ * already open, shows at once (hand walk 2026-11-10).
+ */
+let rowPickTimer = 0;
+let gridMoveKeyAt = -Infinity;
+const ROW_PICK_REST_MS = 260;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (event) => {
+    if (/^(Arrow|Page)|^(Enter|Tab|Home|End)$/.test(event.key)) gridMoveKeyAt = performance.now();
+  }, true);
+}
+
+function followRowPick(deviceId: string): void {
+  window.clearTimeout(rowPickTimer);
+  if (routeDevicePick(deviceId)) return;
+  const placement = state.document?.devices.find((item) => item.id === deviceId)?.placement;
+  const elsewhere = placement?.kind === "placed" && placement.sheetId !== state.selectedSheetId;
+  if (!elsewhere || performance.now() - gridMoveKeyAt > ROW_PICK_REST_MS) {
+    showDevice(deviceId);
+    return;
+  }
+  const picked = state.document?.selection;
+  const go = (): void => {
+    // He picked something else, or shut the schedule, while the keys rested: that stands.
+    if (!state.document?.scheduleView || state.document.selection !== picked) return;
+    // Typing began first: the paint would shut the cell after one letter. The plan follows when the cell is done.
+    if (document.querySelector("[data-schedule-grid] td.editor")) {
+      rowPickTimer = window.setTimeout(go, ROW_PICK_REST_MS);
+      return;
+    }
+    showDevice(deviceId);
+  };
+  rowPickTimer = window.setTimeout(go, ROW_PICK_REST_MS);
+}
+
+/** Where the job's history stands, for the column width steps that sit beside it (column-width-steps.ts). */
+function stepMark(): { here: string; next: string } {
+  const steps = history.timeline();
+  const name = (offset: number): string => {
+    const step = steps.find((one) => one.offset === offset);
+    return step ? `${step.at}|${step.label}` : "none";
+  };
+  return { here: `${history.depth().past}|${name(0)}`, next: name(1) };
+}
+const widthSteps = createWidthSteps(stepMark);
+
+/** Undo or Redo of a column width, when that is the step in turn. True when it took the key. */
+function widthStep(back: boolean): boolean {
+  const kind = state.document?.scheduleView ?? null;
+  const step = back ? widthSteps.takeUndo(kind) : widthSteps.takeRedo(kind);
+  if (!step || !kind) return false;
+  setScheduleColumnWidths(kind, step.columns, back ? step.from : step.to);
+  setStatus(`${back ? "Undid" : "Redid"} Column Width`);
+  render();
+  return true;
+}
+
 const scheduleGridHandlers: GridHandlers = {
   onTableActions: (_kind, actions) => void commitTableActions(actions),
   onEdits: (kind, edits) => {
@@ -4891,10 +4952,13 @@ const scheduleGridHandlers: GridHandlers = {
   onRedo: () => {
     void redoStep();
   },
-  onRowPick: (_kind, deviceId) => {
-    if (!routeDevicePick(deviceId)) showDevice(deviceId);
+  onColumnWidths: (kind, columns, to, from) => widthSteps.note(kind, columns, to, from),
+  onGridMade: () => widthSteps.clear(),
+  onRowPick: (_kind, deviceId) => followRowPick(deviceId),
+  onRowsPick: (_kind, deviceIds) => {
+    window.clearTimeout(rowPickTimer);
+    pickTableRows(deviceIds);
   },
-  onRowsPick: (_kind, deviceIds) => pickTableRows(deviceIds),
   onShowOnPlan: (deviceId, all) => {
     if (!all || all.length < 2) return showDevice(deviceId, true);
     const before = state.selectedSheetId;
@@ -6613,6 +6677,7 @@ function sayUnseenStep(did: "Undid" | "Redid", label: string, shownBefore: strin
 async function undoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
+  if (widthStep(true)) return;
   const shown = pageMarkup();
   const step = history.undo();
   if (!step || !state.document) {
@@ -6641,6 +6706,7 @@ async function undoStep(): Promise<void> {
 async function redoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
+  if (widthStep(false)) return;
   const shown = pageMarkup();
   const step = history.redo();
   if (!step || !state.document) {

@@ -1,6 +1,6 @@
 import type { PlotHistory } from "../document/history.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
-import { applyAction, applyActionsHoldingSchedules, type PlotDocument } from "../document/model.ts";
+import { applyAction, applyActionHoldingPages, settleDragPages, type PlotDocument } from "../document/model.ts";
 import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 import { actionsForEdits, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 
@@ -36,12 +36,12 @@ export function commitGridEdits(input: {
   if (input.actions.length === 0) {
     return input.document;
   }
-  // A fill or a paste is many cells: the schedule pages are laid out once, after the last, not after
+  // A fill or a paste is many cells: every page Plot draws (schedules, risers, details) is laid out once, after the last, not after
   // each (a fill down over 21 rows of Watchung's 498 took 6 s, each cell working every schedule out again).
   const next =
     input.actions.length === 1
       ? applyAction({ document: input.document, action: input.actions[0]!, now: input.now })
-      : applyActionsHoldingSchedules(input.document, (apply) => input.actions.reduce((current, action) => apply(current, action, input.now), input.document));
+      : settleDragPages(input.actions.reduce((current, action) => applyActionHoldingPages({ document: current, action, now: input.now }), input.document), input.document);
   input.history.checkpoint({ document: next, label: labelFor(input.actions, input.document, next) });
   return next;
 }
