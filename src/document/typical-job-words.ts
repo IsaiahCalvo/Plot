@@ -139,7 +139,28 @@ function withJobTypes(host: Host, typical: Typical): Typical {
 
 /** The Typical with this job's words: paging's wire words, and the Typicals it names as the job numbers them. The same object when nothing changes. */
 export function withJobWords(host: Host, typical: Typical): Typical {
-  return withJobTypes(host, withPagingWords(host, typical));
+  return withSwitchHome(withJobTypes(host, withPagingWords(host, typical)));
+}
+
+const SURGE_HOME = /^To Ditek Surge Protector(?: in IT Room)?$/;
+const switched = new WeakMap<Typical, Typical>();
+
+/**
+ * A camera's home run that says "To Ditek Surge Protector in IT Room" when its own wiring draws no surge
+ * protector. The words came with Rock Center's outdoor details, whose cameras landed on a Ditek in the IT
+ * room; EDC's jobs buy none, so they named a part no wall layout or Bill of Materials has (Noor-Ul-Iman
+ * gap 10 fixed the library's mount Typicals; look pass 11 found the words still on Noor, Saint James and
+ * YMCA, in Typicals saved before that and in the wall arm details). A Typical that draws its Ditek keeps it.
+ */
+function withSwitchHome(typical: Typical): Typical {
+  const wiring = typical.wiring;
+  if (!wiring?.cables.some((cable) => cable.home && SURGE_HOME.test(cable.home))) return typical;
+  if (wiring.parts.some((part) => /ditek|surge/i.test(`${part.productId ?? ""} ${part.label ?? ""}`))) return typical;
+  const was = switched.get(typical);
+  if (was) return was;
+  const out = { ...typical, wiring: { ...wiring, cables: wiring.cables.map((cable) => (cable.home && SURGE_HOME.test(cable.home) ? { ...cable, home: "To PoE Network Switch" } : cable)) } };
+  switched.set(typical, out);
+  return out;
 }
 
 function withPagingWords(host: Host, typical: Typical): Typical {

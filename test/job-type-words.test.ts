@@ -36,3 +36,22 @@ describe("library words name a Typical as the job numbers it", () => {
     expect(withJobWords(withSpeaker, head).operation?.ingress).toBe("Each channel drives one zone (Type V4).");
   });
 });
+
+// Look pass 11 (Noor, Saint James, YMCA): outdoor camera details said "To Ditek Surge Protector in IT Room" on jobs that buy no Ditek.
+describe("a camera's home run names no surge protector its wiring does not draw", () => {
+  const camera = (parts: { id: string; productId?: string; label?: string }[]): Typical =>
+    ({ id: "R1", family: "R", number: 1, kind: "camera", title: "Detail", notes: [], wiring: { parts, cables: [{ id: "A1", code: "A1", home: "To Ditek Surge Protector in IT Room", conductors: [] }, { id: "G1", code: "GND", home: "To Ground", conductors: [] }] } }) as unknown as Typical;
+  const host = { typicals: [] as Typical[], devices: [] };
+
+  it("reads To PoE Network Switch when no Ditek is drawn, and keeps the other cables", () => {
+    const plain = camera([{ id: "CAM", productId: "Verkada CH52-E" }]);
+    const out = withJobWords(host, plain);
+    expect(out.wiring!.cables.map((cable) => cable.home)).toEqual(["To PoE Network Switch", "To Ground"]);
+    expect(withJobWords(host, plain)).toBe(out);
+  });
+
+  it("keeps the words on a Typical that draws its Ditek", () => {
+    const surged = camera([{ id: "CAM", productId: "Axis P3265-LVE" }, { id: "SP", label: "Surge Suppressor (See note 1)" }]);
+    expect(withJobWords(host, surged)).toBe(surged);
+  });
+});
