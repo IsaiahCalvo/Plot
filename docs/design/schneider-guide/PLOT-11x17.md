@@ -81,7 +81,7 @@ Each pair is the same crop box in points on the 11x17 sheet, so the after side a
 - **The title block's look** (no APP column, project lines left aligned, labels, the "Sheet in Set" cell) waits on Isaiah. Its type sizes stay within 0.2 pt of Schneider's, and the status word stays 8.94 pt: the desk and the PDF share one layout measured in Chrome, so changing it needs a new Chrome measurement.
 - **Old jobs keep their Tags size** (9 pt tags print 18 pt bubbles on 11x17). The Project panel's Tags field shows the printed size on the set's paper (follow-ups below); 6.2 pt on 11x17 is Schneider's 27 pt bubble.
 - **Old plans keep their size on the page.** A plan drawn at 1/8" on Arch D now says its true 11x17 scale; Calibrate with Snap offers 1/16" = 1'-0" for it. Old jobs open whole inside the frame (follow-ups below).
-- **Detail body words** in three-column detail Sheets stay at the size each detail's height allows (3.95 to 4.9 pt against 5.04); a lone detail now reaches 5.3 pt (follow-ups below).
+- **Detail body words** in three-column detail Sheets stay at the size each detail's height allows (3.95 to 4.9 pt against 5.04); a lone detail now reaches 5.3 pt (follow-ups below). A Sheet whose details all stop in its top half grows them together, up to the lone detail's 6.9 pt (look pass 8, Hillsdale L03: two wireless door types sat in the top third).
 - **The Patching Schedule** is EDC's, not Schneider's, and keeps its own type controls (5.8 pt rows grown to the page).
 
 ## Follow-ups (2026-10-04)
