@@ -145,6 +145,18 @@ function addStatus(a: StatusCounts | undefined, b: StatusCounts | undefined): St
   return out as StatusCounts;
 }
 
+/**
+ * What the Legend counts, per Block: the Devices on the set's Sheets. A job with nothing placed on a plan keeps
+ * its Devices on the schedules, and the Legend counts those, so its one camera's row prints "1", not a blank
+ * Qty (Cape May Public Works, look pass 6).
+ */
+export function legendCounts(host: FrontHost): Map<string, number> {
+  const counts = placedCounts(host);
+  if (counts.size > 0) return counts;
+  for (const device of host.devices) counts.set(device.blockId, (counts.get(device.blockId) ?? 0) + 1);
+  return counts;
+}
+
 /** Devices on Sheets of the set, per Block. */
 export function placedCounts(host: FrontHost): Map<string, number> {
   const ids = new Set(authoredSheets(host).map((sheet) => sheet.id));
@@ -163,7 +175,7 @@ export function placedCounts(host: FrontHost): Map<string, number> {
  * hand. The panel lists all of them so he can add or hide a row.
  */
 export function legendRows(host: FrontHost): LegendSymbol[] {
-  const counts = placedCounts(host);
+  const counts = legendCounts(host);
   const index = new Map(host.stencil.blocks.map((block, at) => [block.id, at]));
   const rows = host.stencil.blocks.map((block): LegendSymbol => {
     const placed = counts.get(block.id) ?? 0;
@@ -329,7 +341,9 @@ export function blockSymbol(host: FrontHost, block: Stencil["blocks"][number]): 
 function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
   const out: LegendSymbol[] = [];
   for (const row of rows) {
-    const twin = out.findIndex((kept) => kept.figure === row.figure && kept.name === row.name);
+    // A row with nothing counted that says what a counted row says is that row: a camera Block shown by hand beside
+    // the Block the one camera is on printed two "Fixed camera, exterior (CR63-E)" lines, one with no Qty (look pass 6).
+    const twin = out.findIndex((kept) => kept.name === row.name && (kept.figure === row.figure || kept.placed === 0 || row.placed === 0));
     if (twin < 0) {
       // Rows of one symbol sit together, under the first of them: "Fixed camera, interior (CD53)" then "(CM42)",
       // though their Blocks lie apart in the Stencil. A row he moved himself stays where he put it.
@@ -339,7 +353,9 @@ function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
       else out.splice(last + 1, 0, row);
     } else {
       const byStatus = addStatus(out[twin]!.byStatus, row.byStatus);
-      out[twin] = { ...out[twin]!, placed: out[twin]!.placed + row.placed, ...(byStatus ? { byStatus } : {}) };
+      // The counted row's symbol is the one on the drawings.
+      const base = out[twin]!.placed === 0 && row.placed > 0 ? { ...row, ...(out[twin]!.order !== undefined ? { order: out[twin]!.order } : {}) } : out[twin]!;
+      out[twin] = { ...base, placed: out[twin]!.placed + row.placed, ...(byStatus ? { byStatus } : {}) };
     }
   }
   return out;
