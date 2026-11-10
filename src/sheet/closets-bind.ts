@@ -11,6 +11,7 @@ import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { closetSpotPt } from "../document/closet-spot.ts";
 import { setDeskFocus } from "./move-plan.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 /**
  * The Closets panel's wiring, delegated once on the document so a repaint
@@ -254,6 +255,19 @@ export function bindClosetsPanel(): void {
       now?.focus({ preventScroll: false });
       if (now instanceof HTMLInputElement) now.select();
       keepAhead(key, 3);
+      return;
+    }
+    // Esc puts back what the field held and hands the keys to the desk, as a Device's field and a
+    // Typical's do. It used to do nothing: the typed words stayed, to be saved by the next click
+    // (broken-feel audit, 2026-11-10).
+    if (event.key === "Escape" && field instanceof HTMLInputElement && field.closest("[data-closets-pane]") && field.type !== "checkbox") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (field.dataset.was !== undefined) field.value = field.dataset.was;
+      (field.closest(".clo-row, .clo-bb-row, .clo-floor-row") ?? field.parentElement)?.parentElement?.querySelectorAll(".pp-error[data-cl-error]").forEach((note) => note.remove());
+      field.removeAttribute("aria-invalid");
+      field.blur();
+      focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
       return;
     }
     if (event.key === "Enter" && field instanceof HTMLInputElement && field.closest("[data-closets-pane]") && field.type !== "checkbox") {
