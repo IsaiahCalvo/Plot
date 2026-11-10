@@ -1,3 +1,4 @@
+import { scaleAnnotations } from "./pdf-links.ts";
 import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream, PDFRef, type PDFObject } from "pdf-lib";
 import { ARCH_D_HEIGHT_PT, ARCH_D_WIDTH_PT, n, PT_PER_IN } from "./pdf-write.ts";
 
@@ -134,6 +135,7 @@ async function transformPages(bytes: Uint8Array, at: { scale: number; tx: number
     page.setMediaBox(0, 0, widthPt, heightPt);
     if (page.node.get(PDFName.of("CropBox"))) page.node.delete(PDFName.of("CropBox"));
   }
+  scaleAnnotations(doc, at);
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 

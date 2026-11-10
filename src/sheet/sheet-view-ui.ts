@@ -98,9 +98,17 @@ export function bindSheetViews(input: {
     let downY = 0;
     let xIn = view.xIn;
     let yIn = view.yIn;
-    const handle = frame.querySelector("[data-sheet-view-move]");
-    handle?.addEventListener("pointerdown", (event) => {
+    // The whole View takes the press in Sheet mode (draw.css), as a placed schedule and the Notes box
+    // do: its label alone was 28 by 4 px on screen at fit, too small to find (drag audit, 2026-11-09).
+    // While he works inside the View only the label does, and the plan under it takes the rest.
+    const handle = frame;
+    handle.addEventListener("pointerdown", (event) => {
       if (!(event instanceof PointerEvent) || event.button !== 0) {
+        return;
+      }
+      // Inside a live View the press is the plan's; only the label still moves the View.
+      const onLabel = event.target instanceof Element && event.target.closest("[data-sheet-view-move]") !== null;
+      if (!onLabel && (frame.classList.contains("is-live") || frame.closest("[data-focus]")?.getAttribute("data-focus") !== "sheet")) {
         return;
       }
       const now = performance.now();
@@ -124,7 +132,7 @@ export function bindSheetViews(input: {
       event.preventDefault();
       event.stopPropagation();
     });
-    handle?.addEventListener("dblclick", (event) => {
+    handle.addEventListener("dblclick", (event) => {
       event.preventDefault();
       event.stopPropagation();
       input.onEnter(viewId);
@@ -155,6 +163,12 @@ export function bindSheetViews(input: {
     }
     frame.addEventListener("pointermove", (event) => {
       if (!moving) {
+        return;
+      }
+      // A press whose release never came here (the page was painted under it) is over.
+      if ((event.buttons & 1) === 0) {
+        if (moved) putBack();
+        else moving = false;
         return;
       }
       if (Math.hypot(event.clientX - downX, event.clientY - downY) < 4) {

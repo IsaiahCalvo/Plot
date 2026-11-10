@@ -74,13 +74,13 @@ import { drawDiagramSheet } from "./system-page/print-diagram.ts";
 import type { DiagramHost } from "./system-page/diagram-model.ts";
 import { drawSource } from "./recipes/page-state.ts";
 import type { ClosetSource } from "./closets.ts";
-import { isDetailSheet } from "./detail-sheets.ts";
+import { isDetailSheet, typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import { drawFrontSheet } from "./print-front.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import type { FrontHost } from "./front-data.ts";
 import { jobNumberLine, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import type { CableType } from "./cable-types.ts";
-import type { Typical } from "./typicals.ts";
+import { typicalCode, type Typical } from "./typicals.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import {
   attachPdfUnderlays,
@@ -648,7 +648,16 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
   // The file's own Title, as the title blocks read: the job and the last revision recorded.
   const lastIssue = document.issues?.at(-1)?.number.trim();
   const title = `${document.project.name}${lastIssue ? ` Rev ${lastIssue}` : ""}${draft ? " (draft)" : ""}`;
-  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers(), title, author: EDC_COMPANY.name });
+  // A Typical's code in a schedule cell or a bubble opens its detail Sheet. A cable type of the same code ("A1") wins: it is left alone.
+  const cableCodes = new Set((document.cableTypes ?? []).map((type) => type.code.trim()));
+  const codes = new Map<string, string>();
+  const detailHost = { typicals: document.typicals ?? [], devices: document.devices, sections: document.sections as never };
+  for (const typical of typicalsInSet(detailHost)) {
+    const code = typicalCode(typical);
+    const sheetNumber = typicalSheetOf(detailHost, typical.id);
+    if (sheetNumber && !cableCodes.has(code)) codes.set(code, sheetNumber);
+  }
+  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers(), title, author: EDC_COMPANY.name, codes });
   // Half size (11x17) is one transform per page at write time (riser decision 11).
   return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));
 }

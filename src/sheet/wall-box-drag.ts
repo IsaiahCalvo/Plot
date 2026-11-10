@@ -10,7 +10,7 @@ import { primaryShifts } from "./box-align.ts";
 import { boxName, findBox, GearError, hideActions, offsetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { gearKey, type WallOffset } from "../document/wall-fields/gear-overrides.ts";
 import type { ClosetGear } from "../document/wall-fields/gear.ts";
-import { wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
+import { wallColumnsOnSheet, wallPageHeld, wallPageIndexOf, wallSheetItems } from "../document/wall-fields/sheets.ts";
 import { dragStepIn, GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { openClosetCard } from "./closet-card.ts";
@@ -90,6 +90,17 @@ const keyOf = (spot: Spot): string => `${spot.closetKey}/${spot.slot}`;
 function drawnAt(spots: readonly Spot[], offsets: readonly WallOffset[]): Drawn | null {
   const first = spots[0];
   if (!first) return null;
+  // The Sheet's page number among the wall layouts does not move with a box: found once per job.
+  let pages = pageOf.get(first.document);
+  if (!pages) pageOf.set(first.document, (pages = new Map()));
+  let index = pages.get(first.sheet.id);
+  if (index === undefined) pages.set(first.sheet.id, (index = wallPageIndexOf(first.document, first.sheet)));
+  return wallPageHeld(first.sheet, index, () => drawnWith(first, spots, offsets));
+}
+
+const pageOf = new WeakMap<object, Map<string, number>>();
+
+function drawnWith(first: Spot, spots: readonly Spot[], offsets: readonly WallOffset[]): Drawn | null {
   let doc = first.document;
   spots.forEach((spot, at) => {
     doc = withOverride(doc, gearKey(spot.closetKey, spot.slot, "offset"), offsets[at]);
