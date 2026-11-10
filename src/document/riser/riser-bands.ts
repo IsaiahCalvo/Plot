@@ -185,6 +185,13 @@ export function headColumns(count: number): { cols: number; rows: number } {
   return { cols, rows: Math.ceil(count / cols) };
 }
 
+/** The least a closet's box can be and still hold its parts: the stack, with any head-end gear dropped under it. */
+export function closetLeastWidth(info: RiserClosetInfo, f: number): number {
+  const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
+  const headW = info.headEnd.length > 0 ? Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6)) : 0;
+  return stackLeft(stack, f) + Math.max(stackWidth(stack), headW) + 6;
+}
+
 export function closetBoxSize(info: RiserClosetInfo, f: number, maxW = Infinity): { w: number; h: number; stack: StackItem[]; headsBelow?: true; headCols?: number } {
   const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
   const heads = info.headEnd.length;
@@ -291,7 +298,10 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
     // right-side words the room the left side gets (UI audit 2); a box still grows to hold its contents.
     const least = (spans[col] === SPAN_NO_RIGHT ? 127 : U.col.boxW) * Math.min(f, 1);
     const room = colW - (columnGeom(x, colW, spans[col]!, f, 0).boxX - x) - 40;
-    const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least));
+    // Never narrower than its own parts, whatever the column leaves: Englewood's "NETWAYSP8WP PoE+ Switch" stuck out
+    // past its closet's edge (look pass nine). With the gear dropped under the stack that is the least a box can be.
+    const tight = Math.max(0, ...inCol(col).map((info) => closetLeastWidth(info, f)));
+    const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least, tight));
     const geom = columnGeom(x, colW, span, f, boxW);
     x += colW;
     return geom;

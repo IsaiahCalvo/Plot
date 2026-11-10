@@ -86,3 +86,28 @@ describe("a line inside a closet never runs through its own code", () => {
     }
   }
 });
+
+describe("a closet's box holds its own parts in a narrow column", () => {
+  it("is never narrower than a long switch name (Englewood's \"NETWAYSP8WP PoE+ Switch\", look pass nine)", async () => {
+    const { act: run, riserSheets, schoolJob } = await import("./riser-helpers.ts");
+    const { riserItemsForSheet } = await import("../src/document/riser/riser-sheets.ts");
+    let doc = withClosets(schoolJob(1, { cameras: 6, doors: 0 }), Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, name: i === 0 ? "MDF" : `IDF ${i}`, floor: 1 })));
+    for (let i = 0; i < 4; i += 1) doc = run(doc, { type: "editCloset", closetId: `c${i}`, patch: { contents: ["ISP Router (By Others)", "NETWAYSP8WP PoE+ Switch With A Long Name"] } });
+    doc.devices.forEach((device, i) => {
+      doc = run(doc, { type: "setHomeCloset", deviceIds: [device.id], closetId: `c${i % 4}` });
+    });
+    const items = riserItemsForSheet(doc as never, riserSheets(doc)[0]!);
+    const closets = items.filter((it) => it.kind === "box" && it.dash);
+    expect(closets.length).toBe(4);
+    let parts = 0;
+    for (const it of items) {
+      if (it.kind !== "box" || it.dash || it.trace?.kind !== "closet") continue;
+      const home = closets.find((c) => c.trace?.kind === "closet" && it.trace?.kind === "closet" && c.trace.id === it.trace.id);
+      if (!home || home.kind !== "box") continue;
+      parts += 1;
+      expect(it.x).toBeGreaterThanOrEqual(home.x - 1e-6);
+      expect(it.x + it.w).toBeLessThanOrEqual(home.x + home.w + 1e-6);
+    }
+    expect(parts).toBeGreaterThanOrEqual(8);
+  });
+});
