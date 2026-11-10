@@ -449,7 +449,7 @@ function pagingRows(document: PlotDocument, devices: readonly Device[]): string 
   const typed = new Set(devices.map((device) => tapWords(speakerTap(document, { ...device, fields: { ...device.fields, tap: "" } }).watts)));
   const follows = typed.size === 1 && [...typed][0] !== "0" ? `${[...typed][0]} W, as the Typical` : "As the Typical";
   return `${row("Zone", input({ edit: "devices-zone", value: zone ?? "", label: "Zone", placeholder: zone === null ? "Mixed" : "Type the zone", data: `${who} list="pp-zone-names" data-fed-zones="${esc(fed.join("|"))}"` }) + list)}
-    ${row("Tap", input({ edit: "devices-tap", value: tap ?? "", label: "Tap", placeholder: tap === null ? "Mixed" : follows, unit: "W", kind: "name", data: who }))}`;
+    ${row("Tap", input({ edit: "devices-tap", value: tap ?? "", label: "Tap", placeholder: tap === null ? "Mixed" : follows, unit: "W", kind: "tap", data: who }))}`;
 }
 
 /**
@@ -1160,7 +1160,8 @@ function actionFor(field: PanelField): Edit | string | null {
       const key = edit === "devices-zone" ? "zone" : "tap";
       const value = field.value.trim();
       const problem = key === "tap" ? tapProblem(value) : null;
-      if (problem) return problem;
+      // The note under the field ends its own sentence.
+      if (problem) return problem.replace(/\.$/, "");
       const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} speakers`;
       const fed = (field.dataset.fedZones ?? "").split("|").filter(Boolean);
       const unfed = key === "zone" && value && fed.length > 0 && !fed.includes(zoneKey(value)) ? ". No amplifier feeds it yet: add it to an amplifier's Zones" : "";

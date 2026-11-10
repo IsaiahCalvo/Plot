@@ -7,6 +7,7 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./schedule-grid-notes.ts";
+import { REFUSED_KEY } from "../shell/field-guard.ts";
 import { cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
@@ -844,6 +845,17 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         const field = textField(td);
         if (field && kind) field.dataset.kind = kind;
         else if (field) delete field.dataset.kind;
+        if (!field || !kind) return;
+        // Typing over a cell empties it first. When that first key is refused, the old value comes back,
+        // picked: Enter then changes nothing, where an empty editor cleared a Tap or a Qty without a word.
+        const was = String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? "");
+        let typed = false;
+        field.addEventListener("input", () => (typed = true));
+        field.addEventListener(REFUSED_KEY, () => {
+          if (typed || field.value !== "" || was === "") return;
+          field.value = was;
+          field.select();
+        });
       });
       // Each pick column shows its own value: the Typical pick opened blank, its arrow alone (Isaiah, 2026-10-21).
       const own = (worksheets[0]?.options.columns?.[Number(x)] as { source?: unknown } | undefined)?.source;

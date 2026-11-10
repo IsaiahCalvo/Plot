@@ -349,11 +349,11 @@ export type GridEditAction =
 const NUMBER_COLUMNS: Readonly<Record<string, FieldKind>> = { mountHeight: "height", recordKbps: "number", fps: "number", recordDays: "number", motion: "percent" };
 
 /**
- * The kind of a column that holds only a number (a count, a height, a rate):
- * its cell refuses a letter as it is typed, with the tip, like any number
- * field. Null for every other column: those stay Excel's way, any typing
- * taken and a bad value refused on Enter. Tap mixes numbers and words
- * ("5 W", "Off"), a Port may read "Reader 2", an IP may read "DHCP".
+ * The kind of a column that holds only a number (a count, a height, a rate,
+ * a tap in watts): its cell refuses a letter as it is typed, with the tip,
+ * like any number field. Null for every other column: those stay Excel's
+ * way, any typing taken and a bad value refused on Enter. A Port may read
+ * "Reader 2", an IP may read "DHCP".
  */
 export function cellKindOf(view: GridView, index: number): FieldKind | null {
   const column = view.columns[index];
@@ -362,6 +362,7 @@ export function cellKindOf(view: GridView, index: number): FieldKind | null {
   if (how) {
     if (how.kind === "bomItem" && how.field === "qty") return "whole";
     if (how.kind === "field" && how.field === "mountHeight") return "height";
+    if (how.kind === "field" && how.field === "tap") return "tap";
     return null;
   }
   return view.customKeys ? null : (NUMBER_COLUMNS[column.key] ?? null);
