@@ -266,6 +266,58 @@ describe("annotation tools, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  // A Pathway is a drawn thing as a Polyline is: arrows nudge it, a drag by its
+  // body moves it, and Undo and Redo leave it picked. Before, arrows panned the
+  // view, the drag did nothing, and each Undo dropped the pick.
+  it("a picked Pathway nudges, drags and stays picked through Undo", async () => {
+    const page = await open();
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=pathway]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "pathway");
+    const a = await at(page, 0.3, 0.3);
+    const b = await at(page, 0.5, 0.3);
+    const c = await at(page, 0.5, 0.45);
+    for (const p of [a, b, c]) await page.mouse.click(p.x, p.y);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector(".pathway-pick") !== null);
+    const where = (): Promise<{ x: number; y: number; picked: boolean; n: number; undo: string }> =>
+      page.evaluate(() => {
+        const all = document.querySelectorAll("g.pathway[data-pathway]");
+        const r = all[all.length - 1]?.getBoundingClientRect();
+        return { x: Math.round(r?.left ?? -1), y: Math.round(r?.top ?? -1), picked: document.querySelector(".pathway-pick") !== null, n: all.length, undo: document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "" };
+      });
+    const start = await where();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
+    const nudged = await where();
+    expect(nudged.x).toBeGreaterThan(start.x);
+    expect(nudged.y).toBe(start.y);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((x) => Math.round([...document.querySelectorAll("g.pathway[data-pathway]")].at(-1)!.getBoundingClientRect().left) === x, start.x);
+    expect((await where()).picked).toBe(true);
+
+    const mid = { x: (a.x + b.x) / 2, y: a.y };
+    await page.mouse.move(mid.x, mid.y);
+    await page.mouse.down();
+    await page.mouse.move(mid.x + 20, mid.y + 15, { steps: 4 });
+    await page.mouse.move(mid.x + 40, mid.y + 30, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Move pathway");
+    const moved = await where();
+    expect(moved.x - start.x).toBe(40);
+    expect(moved.y - start.y).toBe(30);
+    expect(moved.picked).toBe(true);
+    await page.keyboard.press("Meta+z");
+    await page.waitForFunction((x) => Math.round([...document.querySelectorAll("g.pathway[data-pathway]")].at(-1)!.getBoundingClientRect().left) === x, start.x);
+    expect((await where()).picked).toBe(true);
+
+    await page.keyboard.press("Backspace");
+    await page.waitForFunction(() => document.querySelectorAll("g.pathway[data-pathway]").length === 0);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector(".pathway-pick") !== null);
+    await page.context().close();
+  }, 90_000);
+
   it("Measure leaves nothing painted when it goes back to Select", async () => {
     const page = await open();
     await page.click("[data-desk-tool=measure]");
