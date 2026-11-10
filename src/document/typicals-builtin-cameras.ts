@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
@@ -65,6 +65,9 @@ function cameraTypical(spec: TypicalSpec): Typical {
  */
 const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
 
+/** Older jobs' pendant cap, ACC-MNT-8 (Kent Place): the CD52-E arm and the CH52-E large arm with it. A Device takes one by `--typical`. */
+const OLD_CAP_CAMERAS: readonly TypicalSpec[] = [EDC_N24, EDC_R15];
+
 /**
  * The wall, corner and junction box mounts EDC buys for its outdoor Verkada
  * cameras (Davion plant, 2026-11-02): N16 CD43-E and N18 CD63-E on the L-bracket, R7 CY53-E on
@@ -75,7 +78,7 @@ const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
 
 // A mount Typical a Block also takes (N16 for the CD43-E) ships once, as the mount list has it (its home-run words).
 const blockSpecs = VERKADA_CAMERA_BLOCKS.map((item) => MOUNT_CAMERAS.find((mount) => mount.code === item.spec.code) ?? item.spec);
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS])].map(cameraTypical);
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS, ...OLD_CAP_CAMERAS])].map(cameraTypical);
 
 /**
  * EDC's i-PRO cameras (Sakura Elite Partner), one per i-PRO camera Block, as

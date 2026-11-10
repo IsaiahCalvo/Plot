@@ -34,11 +34,24 @@ export function parseTypicalDrawing(value: unknown): TypicalDrawing {
   return { kind: "none" };
 }
 
+/**
+ * Library V23 once shipped its row as one description, "JBL, 6.5 in In-Wall Speaker, 70/100 V, Control 126WT", with
+ * no maker or part number, so the Device Count printed maker TBD (Saddle River, Nov 10 content check). A job that
+ * copied that row opens with it split, as the library has it now.
+ */
+const WHOLE_KEY_ROW = /^(JBL), (.+), (Control 126WT)$/;
+
+function healedRow(description: string, maker: string, partNumber: string): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+  const hit = !maker.trim() && !partNumber.trim() ? WHOLE_KEY_ROW.exec(description.trim()) : null;
+  return hit ? { maker: hit[1]!, description: hit[2]!, partNumber: hit[3]! } : { description, maker, partNumber };
+}
+
 function parsePart(value: unknown, index: number): TypicalPart {
   if (!isRecord(value)) throw new TypicalError("A part in a Typical is damaged.");
   const key = typeof value.key === "number" && Number.isInteger(value.key) && value.key >= 1 ? value.key : index + 1;
   const qty = typeof value.qty === "number" && Number.isInteger(value.qty) && value.qty >= 2 && value.qty <= 999 ? value.qty : undefined;
-  return { key, description: text(value.description), maker: text(value.maker), partNumber: text(value.partNumber), byOthers: value.byOthers === true, ...(qty ? { qty } : {}), ...(value.existing === true ? { existing: true } : {}) };
+  const row = healedRow(text(value.description), text(value.maker), text(value.partNumber));
+  return { key, ...row, byOthers: value.byOthers === true, ...(qty ? { qty } : {}), ...(value.existing === true ? { existing: true } : {}) };
 }
 
 function parseOperation(value: unknown): TypicalOperation {

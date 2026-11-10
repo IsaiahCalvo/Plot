@@ -164,5 +164,21 @@ export const EDC_R12 = onP3Wall(swapDevices(RC_P3, "R12", "Verkada CH52-E Multis
   { items: [57, 58], by: [0.1575, -0.33] },
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: { heading: RC_P3.notes!.heading, paragraphs: [...RC_P3.notes!.paragraphs, "3. With IR on, the camera needs an 802.3bt (PoE++) port: 27.7 W, 38.7 W in extended temperature."] } });
 
+/**
+ * The same two on the pendant cap Verkada sold before ACC-MNT-PEND-1 (Kent Place, Nov 10 content check): EDC's order
+ * buys 26 ACC-MNT-8, one for each of its 21 CD52-E arms and 5 CH52-E large arms. Verkada's ACC-MNT-8 sheet lists the
+ * dome and fisheye series; the CH52-E on it is EDC's order, not Verkada's sheet.
+ */
+export const EDC_N24 = onP3Wall(swapDevices(RC_P3, "N24", "Verkada CD52-E Outdoor Dome – Wall Arm, ACC-MNT-8 Cap", { CAM: "CD52-E", MK1: "ACC-MNT-8", MK2: "ACC-MNT-ARM-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.45] },
+  { items: [81, 82], by: [0.257, -0.233] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+export const EDC_R15 = onP3Wall(swapDevices(RC_P3, "R15", "Verkada CH52-E Multisensor – Exterior Large Arm, ACC-MNT-8 Cap", { CAM: "CH52-E", MK1: "ACC-MNT-8", MK2: "ACC-MNT-XLARM-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [83, 84], by: [0.044, -0.162] },
+  { items: [81, 82], by: [0.1575, -0.2] },
+  { items: [57, 58], by: [0.1575, -0.33] },
+], [0.85, 0.9807, 0.9625, 0.5837], { notes: EDC_R12.notes });
+
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_N17, EDC_P3, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_N17, EDC_P3, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
