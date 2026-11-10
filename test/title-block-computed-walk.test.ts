@@ -83,7 +83,13 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       const box = node.getBoundingClientRect();
       const dx = Math.max(at.left - box.right, box.left - at.right, 0);
       const dy = Math.max(at.top - box.bottom, box.top - at.bottom, 0);
-      return { words: node.textContent ?? "", gap: Math.hypot(dx, dy), inWindow: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight };
+      // What the double-click opened: the tip must not lie over any of it.
+      const opened = [".zoom-menu:not([hidden])", '[data-rail-window-pop="project"]:not([hidden]) .rw-window', "[data-sheets-list]"].map((item) => document.querySelector(item)).filter((item): item is Element => item !== null);
+      const covers = opened.some((item) => {
+        const other = item.getBoundingClientRect();
+        return other.width > 0 && other.height > 0 && box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
+      });
+      return { words: node.textContent ?? "", covers, gap: Math.hypot(dx, dy), inWindow: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight };
     }, selector);
   const places = (page: Page) =>
     page.evaluate(() => ({
@@ -113,6 +119,7 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       // The tip points at the cell where it ended up, after the panel moved the Sheet over.
       expect(said!.gap).toBeLessThan(8);
       expect(said!.inWindow).toBe(true);
+      expect(said!.covers).toBe(false);
       const now = await places(page);
       if (item.place === "sheets") expect(now.sheets).toBe(true);
       if (item.place === "window") expect(now).toMatchObject({ window: "project", active: "paper" });
@@ -142,7 +149,9 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     await finishAll(page);
     await page.locator('.tb-float-strip [data-field="drawingSize"]').first().dblclick({ force: true });
     await page.waitForTimeout(700);
-    expect((await tip(page, '.tb-float-strip [data-field="drawingSize"]'))?.words).toMatch(/^The paper is set for the whole job/);
+    // On the big copy the window may leave the tip no clear side: then the window stands alone.
+    const big = await tip(page, '.tb-float-strip [data-field="drawingSize"]');
+    if (big) expect(big).toMatchObject({ words: expect.stringMatching(/^The paper is set for the whole job/), covers: false });
     expect((await places(page)).window).toBe("project");
     expect(errors).toEqual([]);
     await page.context().close();
