@@ -81,7 +81,22 @@ function stack(drawing: Prim[], blocks: Make[]): Prim[] {
 
 function column(id: string, closet: Closet, kind: WallColumnKind, title: string, prims: Prim[]): WallColumn {
   const drawing = { width: 0, height: 0, prims, face: "arial" as const };
-  return { id, closetKey: closet.key, kind, title, column: { drawing, box: inkBox(prims, "arial"), hash: contentHash(JSON.stringify(prims)) } };
+  // The hash is worked out when it is first read. A wall box drag builds every closet's columns on
+  // each frame and draws one Sheet's: hashing them all was a third of the frame (drag audit, 2026-11-10).
+  let hash: string | null = null;
+  return {
+    id,
+    closetKey: closet.key,
+    kind,
+    title,
+    column: {
+      drawing,
+      box: inkBox(prims, "arial"),
+      get hash(): string {
+        return (hash ??= contentHash(JSON.stringify(prims)));
+      },
+    },
+  };
 }
 
 const keyBlock = (items: readonly GearItem[], keys: Map<string, number>) => (y: number, w: number) => {
