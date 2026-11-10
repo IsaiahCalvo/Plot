@@ -118,13 +118,23 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
 
 function showRefusal(field: HTMLElement, why: string | void): void {
   if (typeof why !== "string") return;
+  // A refused scale or angle goes back to the old value, with the reason under the row (field rules).
+  const old = field instanceof HTMLInputElement && field.type === "text" ? field.dataset.ppWas : undefined;
+  if (field instanceof HTMLInputElement && old !== undefined) field.value = old;
   field.setAttribute("aria-invalid", "true");
-  field.title = why;
   const row = field.closest(".pp-row");
   row?.parentElement?.querySelector(".fs-error")?.remove();
   row?.insertAdjacentHTML("afterend", `<p class="pp-error fs-error" role="alert"></p>`);
   const note = row?.nextElementSibling;
-  if (note) note.textContent = why;
+  if (note) note.textContent = old ? `${why.replace(/\.$/, "")}, so it is still “${old}”.` : why;
+  const clear = (): void => {
+    window.clearTimeout(timer);
+    field.removeEventListener("input", clear);
+    field.removeAttribute("aria-invalid");
+    note?.remove();
+  };
+  field.addEventListener("input", clear, { once: true });
+  const timer = window.setTimeout(clear, 5000);
 }
 
 function onClick(event: MouseEvent): void {

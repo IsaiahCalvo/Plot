@@ -1,3 +1,4 @@
+import { sayAtField } from "../shell/field-guard.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { SymbolPatch } from "../document/symbol-actions.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -22,7 +23,8 @@ function send(shapeId: string, patch: SymbolPatch, done: string): void {
 function refuse(field: HTMLInputElement, why: string): void {
   field.value = field.dataset.ppWas ?? "";
   field.classList.add("is-invalid");
-  field.title = why;
+  // The reason shows under the field, as a refused key's does; a native title waited a second and showed only on hover.
+  sayAtField(field, why);
   window.setTimeout(() => field.classList.remove("is-invalid"), 2400);
 }
 

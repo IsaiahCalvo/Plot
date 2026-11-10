@@ -75,9 +75,9 @@ function toEighth(paperIn: number, scale: number | null, up: boolean): number {
   return ((up ? Math.ceil(eighths - 1e-6) : Math.floor(eighths + 1e-6)) / 8) * scale;
 }
 
+/** A refused value goes back to the old one, picked, and the reason is said (field rules). */
 function refuse(field: HTMLInputElement, words: string): void {
-  field.classList.add("is-refused");
-  field.setAttribute("aria-invalid", "true");
+  field.value = field.dataset.was ?? field.value;
   field.select();
   const at = field.dataset.wallThickness !== undefined ? "[data-wall-thickness]" : "[data-opening-width]";
   showStatus.peek()?.(words, "error");
