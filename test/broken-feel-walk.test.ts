@@ -263,6 +263,29 @@ describe("nothing feels broken, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  it("a click on the plan takes the keys from a panel button, so Enter does not press it again", async () => {
+    const page = await open();
+    await page.locator('[data-left-panel="stencil"]').click();
+    const add = page.locator(".left-panel button[data-block-new]:visible").first();
+    await add.click();
+    const dialogs = (): Promise<number> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[role=dialog], .dialog")].filter((el) => el.getClientRects().length > 0).length);
+    await expect.poll(dialogs).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect.poll(dialogs).toBe(0);
+
+    // The keys came back to the button. A click on a Device left them there: Enter opened New Block again.
+    await enterViewport(page);
+    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(400);
+    expect(await dialogs()).toBe(0);
+    await page.context().close();
+  }, 90_000);
+
   it("the arrow keys and Delete leave a Device on a locked or hidden Layer alone", async () => {
     const page = await open();
     await page.locator('[data-left-panel="layers"]').click();
