@@ -532,6 +532,7 @@ function pickRows(state: Live, spans: readonly (readonly [number, number])[]): v
  */
 function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.DropdownSourceItem[], value: string): void {
   window.setTimeout(() => {
+    keepListInWindow(td);
     const header = td.querySelector<HTMLInputElement>(".jdropdown-header");
     // A model name is not a word: no red squiggle under it.
     header?.setAttribute("spellcheck", "false");
@@ -542,6 +543,21 @@ function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.
     header.value = String(named.name);
     header.select();
   }, 0);
+}
+
+/**
+ * The kit hangs a list from its cell's left edge, at least 144 px wide: in the
+ * last column that ran 47 px off the window's right edge (menu sweep,
+ * 2026-11-10, Patching Schedule's Typical column at 1440 px). Slide it back
+ * in, right edges in line, as Excel does with a list at the sheet's edge.
+ */
+function keepListInWindow(td: HTMLTableCellElement): void {
+  const list = td.querySelector<HTMLElement>(".jdropdown-container");
+  if (!list) return;
+  list.style.marginLeft = "";
+  const box = list.getBoundingClientRect();
+  const over = box.right - (window.innerWidth - 6);
+  if (box.width > 0 && over > 0) list.style.marginLeft = `${-Math.min(over, Math.max(0, box.left - 6))}px`;
 }
 
 let rulerBox: HTMLDivElement | null = null;

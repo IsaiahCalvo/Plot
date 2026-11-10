@@ -4,11 +4,12 @@ import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { isPhotoSheet } from "./photo-page/photo-sheets.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleRiders } from "./set-schedules/sheets.ts";
 
 /** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
-  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet);
+  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
 /**
@@ -195,6 +196,7 @@ function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
 export function sheetDeleteRefusal(sheet: Sheet): string | null {
   if (isRiserSheet(sheet)) return "Plot draws the riser from your closets and the Devices placed on the plans. It goes only when the job has no closet or no placed Device.";
   if (isSystemDiagramSheet(sheet)) return "Plot draws the System Diagram from the Devices on the job. To leave it out of the set, turn off Sheet in Set. To draw your own, use Detach.";
+  if (isPhotoSheet(sheet)) return "Plot lays out the photo Sheets from the Devices' photos. To drop one, take the photos off its Devices. To leave it out of the set, turn off Sheet in Set.";
   if (isDetailSheet(sheet)) return "Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.";
   return null;
 }
@@ -259,6 +261,7 @@ export function sheetMoveRefusal(sheet: Sheet): string | null {
   if (isPatchingSheet(sheet)) return `Plot numbers the Patching Schedule's Sheets in Section ${PATCHING_SECTION}, after your own Sheets`;
   if (isRiserSheet(sheet)) return "Riser Sheets stay in floor order at the start of Section C";
   if (isSystemDiagramSheet(sheet)) return "The System Diagram stays after the riser Sheets in Section C";
+  if (isPhotoSheet(sheet)) return "Photo Sheets stay in Sheet and tag order in Section P";
   if (isDetailSheet(sheet)) return "Detail Sheets stay in code order at the end of their Section";
   if (isSetScheduleSheet(sheet)) return "A schedule's Sheets stay together in their Section, ahead of the detail Sheets";
   return null;

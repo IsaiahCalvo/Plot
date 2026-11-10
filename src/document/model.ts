@@ -302,6 +302,8 @@ import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { DIAGRAM_RECIPE, withDiagramSheets, withoutDiagramPage } from "./system-page/diagram-sheets.ts";
+import { withPhotoSheets } from "./photo-page/photo-sheets.ts";
+import { cleanNote, parsePhotos, photoFrom, photoOf, withPhoto, type DevicePhoto } from "./photo-page/photos.ts";
 import { keepHandWork } from "./generated-keep.ts";
 import { parseDetachedFrom, parseGenerated } from "./recipes/generated.ts";
 import { applyDetach, isDetachAction, type DetachAction } from "./recipes/detach.ts";
@@ -532,6 +534,8 @@ export type PlotDocument = {
   readonly closetFloorRules?: readonly FloorRule[];
   /** The cover's own facts and his Legend edits (front-matter.ts). Missing reads as the defaults. */
   readonly front?: FrontMatter;
+  /** A site photo per Device, printed on the photo pages (photo-page/photos.ts). Missing reads as none. */
+  readonly photos?: readonly DevicePhoto[];
   /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
   readonly issues?: readonly SetIssue[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
@@ -579,6 +583,9 @@ export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setBlockSymbolStyle"; readonly blockId: string; readonly style: "edc" | "line" | null }
+  /** A Device's site photo: a picture sets or replaces it (the note stays unless one comes with it), null takes it off. */
+  | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string }
+  | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "setLicenseYears"; readonly years: LicenseYears }
@@ -1979,7 +1986,7 @@ export function previewAction(input: { document: PlotDocument; action: PlotActio
 
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
-  const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
+  const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, photosInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held))))))))))))))));
   const kept = titlesFollowSystems(before, keptInStep(before, numberedInStep(before, patchingRideInStep(before, boardInStep(before, synced))), action));
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
@@ -2350,6 +2357,13 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
+/** The photo pages follow the job's photos and the Devices they show (photo-page/photo-sheets.ts). */
+function photosInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (!after.photos?.length && !before.photos?.length) || (after.photos === before.photos && after.devices === before.devices && after.stencil === before.stencil && after.sections === before.sections)) return after;
+  const sections = withPhotoSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
 /** The System Diagram follows the Devices, their Typicals and cables, and the closets' switches (system-page/diagram-sheets.ts). */
 function diagramInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.stencil === before.stencil && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.closets === before.closets)) return after;
@@ -2716,6 +2730,24 @@ function applyActionCore(input: {
         withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
         input.now,
       );
+    }
+    case "setDevicePhoto": {
+      const device = document.devices.find((item) => item.id === action.deviceId);
+      if (!device) throw new PlotDocumentError("That Device is not on this job");
+      const had = photoOf(document, device.id);
+      if (action.image === null && !had) return document;
+      const next = action.image === null ? null : photoFrom(device.id, { kind: "image", ...action.image }, action.note ?? had?.note ?? "");
+      if (action.image !== null && !next) throw new PlotDocumentError("Plot can't read that picture. Use a JPEG or a PNG.");
+      const photos = withPhoto(document.photos, device.id, next);
+      const { photos: _old, ...rest } = document;
+      return { ...rest, ...(photos.length ? { photos } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
+    case "setDevicePhotoNote": {
+      const had = photoOf(document, action.deviceId);
+      if (!had) throw new PlotDocumentError("That Device has no photo yet");
+      const note = cleanNote(action.note);
+      if (note === had.note) return document;
+      return { ...document, photos: withPhoto(document.photos, action.deviceId, { ...had, note }), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setBlockSymbolStyle": {
       if (!document.stencil.blocks.some((block) => block.id === action.blockId)) throw new PlotDocumentError("That symbol is not in this job");
@@ -4245,6 +4277,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseViewportViews(raw.viewportViews),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
+    ...parsePhotos(raw.photos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
@@ -4314,6 +4347,8 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   Object.assign(parsed, { sections: withRiserSheets(parsed) });
   // And its System Diagram (SE-011 SEC-D01): a job saved before Plot drew one gets it on opening, after the risers.
   Object.assign(parsed, { sections: withDiagramSheets(parsed) });
+  // And its photo pages, from the photos saved on the job.
+  if (parsed.photos?.length) Object.assign(parsed, { sections: withPhotoSheets(parsed) });
   // A page today's rules drop (an existing wall's page with nothing to list) leaves no gap in its Section's numbers.
   if (!asLockCopy && parsed.sections !== unpacked.sections) Object.assign(parsed, { sections: numberSections(parsed.sections) });
   // A revision already recorded follows each schedule to the Sheet it shares now, and each page to its new number.

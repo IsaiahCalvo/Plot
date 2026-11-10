@@ -7,6 +7,7 @@ import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows, legendSymbolRows } from "./front-data.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
@@ -51,6 +52,7 @@ export type PageRecipe =
   | "drawingList"
   | "riser"
   | "systemDiagram"
+  | "photos"
   | "wallLayout"
   | "enclosureSchedule"
   | "boardSchedule"
@@ -103,6 +105,7 @@ export function pageRecipe(doc: PlotDocument, sheet: Sheet): PageRecipe {
   if (isFrontSheet(sheet)) return sheet.kind as "cover" | "legend" | "drawingList";
   if (isRiserSheet(sheet)) return "riser";
   if (isSystemDiagramSheet(sheet)) return "systemDiagram";
+  if (isPhotoSheet(sheet)) return "photos";
   if (isPatchingSheet(sheet)) return "patching";
   if (setScheduleKindOfSheet(sheet)) return "schedule";
   if (isDetailSheet(sheet)) {
@@ -286,6 +289,10 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
       return riserSources(doc);
     case "systemDiagram":
       return diagramSources(doc);
+    case "photos":
+      return made("photos", "Plot lays out this page from the photos on the Devices.", [
+        { label: "Photos", words: plural(photoCardsOnSheet(doc, sheet).length, "Device photo") },
+      ], "Double-click a photo to pick its Device. Its photo and note are in the panel on the right.");
     case "wallLayout":
     case "enclosureSchedule":
       return wallSources(doc, sheet, recipe);

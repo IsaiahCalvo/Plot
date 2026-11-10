@@ -70,6 +70,8 @@ import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { isPhotoSheet, type PhotoHost } from "./photo-page/photo-sheets.ts";
+import { drawPhotoSheet } from "./photo-page/print-photos.ts";
 import { drawDiagramSheet } from "./system-page/print-diagram.ts";
 import type { DiagramHost } from "./system-page/diagram-model.ts";
 import { drawSource } from "./recipes/page-state.ts";
@@ -442,6 +444,7 @@ function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: S
   if (isPatchingSheet(drawn)) drawPatchingTable(page, host, drawn, document.patchingTableStyle);
   else if (isDetailSheet(drawn)) drawDetailSheet(page, host, drawn);
   else if (isRiserSheet(drawn)) drawRiserSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] }, drawn);
+  else if (isPhotoSheet(drawn)) drawPhotoSheet(page, host as unknown as PhotoHost, drawn);
   else if (isSystemDiagramSheet(drawn)) drawDiagramSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as DiagramHost, drawn);
   else if (isSetScheduleSheet(drawn)) drawSetScheduleSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as SetScheduleHost, drawn);
   // The cover, Legend and Drawing List lock too (slice 13 leftovers): a locked one draws from its copy.
@@ -488,7 +491,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
       drawShapes(page, sheet);
     });
     drawNotesFrame(page, sheet, false, notesWords(document, sheet));
-  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet)) {
+  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet)) {
     framed(() => {
       drawMadeContent(page, document, sheet);
       drawShapes(page, sheet);
@@ -568,7 +571,7 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
-    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
@@ -640,7 +643,7 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
   const sheets = given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
-  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
+  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   // One Sheet at a time, with a breath between: 45 Sheets drew in one frozen block of 40 seconds
   // with nothing on screen but "Issuing…" (Nov 9 walk).
   const built: ReturnType<typeof renderSheetPage>[] = [];

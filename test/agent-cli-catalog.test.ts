@@ -122,6 +122,8 @@ const ALL = [
   "setDevicesBlock",
   // Zone or Tap typed once for a pick of speakers (the panel's Paging rows). plot act only.
   "setDevicesField",
+  // A Device's site photo and its note: plot device photo.
+  "setDevicePhoto", "setDevicePhotoNote",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
