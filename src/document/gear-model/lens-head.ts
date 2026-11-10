@@ -4,6 +4,7 @@ import type { Equipment } from "../wall-fields/catalog.ts";
 import { EXP_CAB, LENS_CAB, LENS2_CAB } from "../typical-gen/presets/lens-parts.ts";
 import { isHead, lensDevices, type LensDevice } from "../systems/lens-roles.ts";
 import { lensPlan } from "../systems/lens-power.ts";
+import { deviceHome, type HomeHost } from "../closet-homes.ts";
 
 /**
  * LENS on the wall layouts (ruling 2026-10-02): the real cabinets, in one
@@ -12,7 +13,10 @@ import { lensPlan } from "../systems/lens-power.ts";
  * or the LENS-2 cabinet on a LENS-2 job. When the strobes need more than the
  * head end's supply holds at 80%, LENS expansions (EXP: AL1012ULXB and ACM8 in
  * a BC400) hang beside it, as many as lensPlan (lens-power.ts) says. Every strobe home
- * runs to its supply there, so no other closet gets a LENS box.
+ * runs to its supply there, so no other closet gets a LENS box, with one
+ * exception: an expansion he placed on the plan and homed to another closet
+ * hangs in that closet, where the riser and the Cable Schedule already put it
+ * (CPC High Point, EXP-1-02 in IDF HS).
  */
 
 // Each cabinet plugs into the 1500 VA UPS (lens-power.ts); Plot has no input current on file for them, so the column says where they plug in.
@@ -33,7 +37,8 @@ export const LENS_EXP: Equipment = {
 };
 
 export type LensLand = { readonly deviceId: string; readonly tag: string; readonly code: string; readonly at: string };
-export type LensBox = { readonly equipment: Equipment; readonly tag: string; readonly deviceId?: string; readonly lands: readonly LensLand[] };
+/** `closetKey`: the closet whose wall the box hangs on. */
+export type LensBox = { readonly equipment: Equipment; readonly tag: string; readonly deviceId?: string; readonly closetKey: string; readonly lands: readonly LensLand[] };
 export type LensWall = { readonly closetKey: string; readonly boxes: readonly LensBox[] };
 
 type ClosetLike = { readonly key: string; readonly floor: number; readonly field: readonly Device[]; readonly headEnds: readonly Device[] };
@@ -66,7 +71,12 @@ export function lensWall<C extends ClosetLike>(host: Host, closets: readonly C[]
   const lands = (supply: Device): LensLand[] => (power.loads.find((l) => l.supply.device.id === supply.id)?.strobes ?? []).map((s) => ({ deviceId: s.id, tag: s.name, code: "S1", at: "Strobe output" }));
   const real = (d: Device) => (d.id.startsWith("virtual:") ? {} : { deviceId: d.id });
   const wired = list.filter((x) => x.role === "ldbWired" || x.role === "bb2" || x.role === "bb4" || x.role === "rss").map((x) => ({ deviceId: x.device.id, tag: x.device.name, code: "S2", at: "Input" }));
-  const boxes: LensBox[] = [{ equipment: head2 ? LENS_2_HEAD : LENS_IP_HEAD, tag: headDevice.name, ...real(headDevice as Device), lands: [...wired, ...lands(headDevice as Device)] }];
-  for (const x of power.loads.filter((l) => l.supply.role === "exp")) boxes.push({ equipment: LENS_EXP, tag: x.supply.device.name, ...real(x.supply.device), lands: lands(x.supply.device) });
+  // An expansion on the plan hangs in the closet it is homed to; one the power math added hangs beside the head end.
+  const closetOf = (d: Device) => {
+    const home = d.id.startsWith("virtual:") ? undefined : deviceHome(host as unknown as HomeHost, d)?.closet.id;
+    return closets.find((c) => c.key === home)?.key ?? closet.key;
+  };
+  const boxes: LensBox[] = [{ equipment: head2 ? LENS_2_HEAD : LENS_IP_HEAD, tag: headDevice.name, ...real(headDevice as Device), closetKey: closet.key, lands: [...wired, ...lands(headDevice as Device)] }];
+  for (const x of power.loads.filter((l) => l.supply.role === "exp")) boxes.push({ equipment: LENS_EXP, tag: x.supply.device.name, ...real(x.supply.device), closetKey: closetOf(x.supply.device), lands: lands(x.supply.device) });
   return { closetKey: closet.key, boxes };
 }
