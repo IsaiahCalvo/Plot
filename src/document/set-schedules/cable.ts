@@ -2,7 +2,7 @@ import { closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
-import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
+import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -366,7 +366,18 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }
 
+/** Typed by hand in the Device's Cable length field: it wins over what Plot measures or estimates. */
+const TYPED_LENGTH = "Typed length";
+
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
+  const where = whereMeasured(host, device, run);
+  const typed = typedCableFeet(deviceField(device, "cableLength"));
+  if (typed === null) return where;
+  // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
+  return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
+}
+
+function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
   // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
   const onDevice = homeDeviceOf(host, device, run);
