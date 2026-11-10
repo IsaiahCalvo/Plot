@@ -2,6 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { findInProject, type FindHit } from "./find-search.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 /**
  * The Find box. Ctrl+F on the desk, the Find button in a Schedule card, and
@@ -73,8 +74,11 @@ function go(index: number): void {
 }
 
 export function closeFind(): void {
+  // The keys go back to the desk: with Find gone they sat on the page body, and Tab started at the left rail, not at the first Device.
+  const held = pop !== null && document.activeElement instanceof Node && pop.contains(document.activeElement);
   pop?.remove();
   pop = null;
+  if (held) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
 }
 
 export function findOpen(): boolean {

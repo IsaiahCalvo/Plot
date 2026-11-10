@@ -6576,10 +6576,13 @@ function showStepSheet(before: PlotDocument, after: PlotDocument): void {
 function pageMarkup(): string {
   const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
   // The open left panel is a sign too when it shows the step (a Layer's lock in Layers, the list in History).
-  // The right panel is left out: its Next card and Undo buttons change with every step.
+  // Of the right panel only the picked thing's card counts: its Next card and Undo buttons change with every step.
   const panels = [...document.querySelectorAll<HTMLElement>(".left-panel")].filter((panel) => panel.getClientRects().length > 0).map((panel) => panel.innerHTML).join("\n");
+  // The picked thing's card on the right shows its fields: a field put back there is in sight (it said "This page does not show it").
+  const card = document.querySelector<HTMLElement>(".props-panel [data-selection-section]");
+  const picked = card && card.getClientRects().length > 0 ? card.innerHTML : "";
   // `is-settling` only eases tags and the frame for a moment after a paint (device-tags.ts); it is no change to the page.
-  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}\n${panels}`;
+  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}\n${panels}\n${picked}`;
 }
 
 /**

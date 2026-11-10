@@ -210,6 +210,17 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
     await page.waitForTimeout(400);
     expect(await toast()).not.toMatch(/does not show it/);
+
+    // A field of the picked Device, put back in its card on the right: the card is the sign (it said "This page does not show it").
+    await page.locator('.props-panel [data-selection-section] input[aria-label="Old tag"]').click();
+    await page.keyboard.type("T-9");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Old tag/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+    await page.waitForTimeout(400);
+    expect(await page.locator('.props-panel [data-selection-section] input[aria-label="Old tag"]').inputValue()).toBe("");
+    expect(await toast()).not.toMatch(/does not show it/);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
@@ -349,6 +360,18 @@ describe("nothing feels broken, in the browser", () => {
     const after = await seen(page);
     expect(after.undo).toBe(before);
     expect(after.dialogs).toBe(0);
+    await page.context().close();
+  }, 90_000);
+  it("Esc out of Find gives the keys back to the desk", async () => {
+    const page = await open();
+    await enterViewport(page);
+    await page.keyboard.press("Control+f");
+    await page.waitForSelector(".find-pop [data-find-input]");
+    await page.keyboard.type("zz");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector(".find-pop") === null);
+    // The keys sat on the page body, so Tab went to the left rail instead of the first Device.
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
     await page.context().close();
   }, 90_000);
 });
