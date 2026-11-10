@@ -33,7 +33,21 @@ export function liveAnnotate(): Live | null {
 }
 
 export function setLiveAnnotate(next: Live | null): void {
+  // Leaving Dimension or Measure: a paint that keeps the desk's nodes keeps the
+  // overlay too, so what the command last drew there has to go with it.
+  if (!next) {
+    clearAnnotateOverlay();
+  }
   live = next;
+}
+
+/**
+ * Empty the overlay now. The placed Dimension's draft sat on top of the real
+ * one after the command went back to Select, so Delete and Undo looked as if
+ * they did nothing (Isaiah, 2026-11-10).
+ */
+export function clearAnnotateOverlay(): void {
+  live?.overlay?.replaceChildren();
 }
 
 export type { Live as LiveAnnotate };
@@ -130,6 +144,7 @@ export function commitDimension(geom: DimensionGeom): void {
   if (annotateModes.chain !== "chained" && chromeState().drawRepeat === "once" && host) {
     // Placed, picked and back on Select in one paint: three paints took 640 ms on B01.
     resetAnnotate(l.sheet.id);
+    clearAnnotateOverlay();
     host.run(draw, "Dimension placed", undefined, { pick: [{ kind: "shape", id }], tool: "select" });
     return;
   }
