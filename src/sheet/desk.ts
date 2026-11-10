@@ -79,6 +79,8 @@ import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, renderViewportEmpt
 import { bindLayersPanel } from "./layers-panel.ts";
 import {
   cancelDraw,
+  isMatchMode,
+  streamsNow,
   commitTypedSpan,
   placeTypedPoint,
   currentDrawSession,
@@ -2726,6 +2728,23 @@ export function bindDesk(input: {
 
   desk.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      // AutoCAD: Esc ends LINE or PLINE and what is already placed stays ("the
+      // LINE command is terminated but the single segment you just created
+      // remains"). So a run with enough points to stand is kept, as Enter keeps
+      // it, and the command ends; one Undo takes it away. Less than that (one
+      // point, an Arc's two of three) has nothing to keep and is thrown away.
+      const live = isDrawTool(input.tool ?? "select") ? currentDrawSession() : null;
+      const liveTool: string = live?.tool ?? "";
+      const least = liveTool === "polygon" ? 3 : liveTool === "polyline" || liveTool === "wall" || liveTool === "pathway" || liveTool === "spline" ? 2 : Infinity;
+      const enough = live && !live.drag && !isMatchMode() && !streamsNow(liveTool) && live.points.length >= least;
+      if (enough) {
+        event.preventDefault();
+        event.stopPropagation();
+        const commit = finishDraw();
+        if (commit) input.onDraw?.(commit);
+        input.onReleaseTool?.();
+        return;
+      }
       if (cancelDraw()) {
         event.preventDefault();
         // One Esc, one step back, for every tool: this press threw the points
