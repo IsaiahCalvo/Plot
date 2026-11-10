@@ -53,3 +53,13 @@ describe("a hidden Layer lets go of its pick; a locked Layer does not move", () 
     expect(act(picked, { type: "setSheetLayerHidden", sheetId: elsewhere.id, layerId: first.layerId, hidden: true }).selection).toEqual(picked.selection);
   });
 });
+
+describe("other ways a picked thing ends up on a hidden Layer", () => {
+  it("a Device moved to a hidden Layer is let go", () => {
+    if (!other) return;
+    const hidden = act(doc, { type: "setSheetLayerHidden", sheetId: home, layerId: other.layerId, hidden: true });
+    const picked = act(hidden, { type: "selectItems", sheetId: home, items: [{ kind: "device", id: first.id }] });
+    const moved = act(picked, { type: "moveItemsToLayer", sheetId: home, items: [{ kind: "device", id: first.id }], layerId: other.layerId });
+    expect(moved.selection.kind).toBe("none");
+  });
+});
