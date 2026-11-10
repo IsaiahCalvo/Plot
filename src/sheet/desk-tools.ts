@@ -2383,7 +2383,7 @@ export function bindShapeEditing(input: {
     // In a turned view an arrow moves along the plan axis nearest it on screen.
     const along = step ? arrowToPlanAxis(step.dxIn, step.dyIn) : null;
     const delta = along ? { dxIn: along.dx, dyIn: along.dy } : null;
-    if (delta && !event.altKey && selected().some((item) => item.kind === "shape" || item.kind === "device")) {
+    if (delta && !event.altKey && selected().some((item) => item.kind === "shape" || item.kind === "device" || item.kind === "pathway")) {
       event.preventDefault();
       event.stopPropagation();
       if (input.onNudge) {

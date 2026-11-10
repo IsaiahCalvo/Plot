@@ -679,13 +679,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   const keep = selectionItems(before.selection).filter((item) =>
-    item.kind === "shape" ? sheet.shapes.some((shape) => shape.id === item.id) : item.kind === "device" ? onSheet(after, item.id) : false,
+    item.kind === "shape"
+      ? sheet.shapes.some((shape) => shape.id === item.id)
+      : item.kind === "device"
+        ? onSheet(after, item.id)
+        : item.kind === "pathway"
+          ? Boolean(sheet.pathways?.some((route) => route.id === item.id))
+          : false,
   );
   // Nothing he had picked is left (he undid its drawing, or redid a delete):
   // pick what the step brought back instead, as draw.io does.
   const revived: PickItem[] = keep.length > 0 ? [] : [
     ...sheet.shapes.filter((shape) => !was?.shapes.some((old) => old.id === shape.id)).map((shape) => ({ kind: "shape" as const, id: shape.id })),
     ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
+    // A Pathway comes back picked too, as a Line does (annotation tools audit).
+    ...(sheet.pathways ?? []).filter((route) => !was?.pathways?.some((old) => old.id === route.id)).map((route) => ({ kind: "pathway" as const, id: route.id })),
   ];
   const items = keep.length > 0 ? keep : revived;
   if (items.length === 0) {
@@ -798,7 +806,11 @@ function commitPathwayDrag(): void {
     const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
     if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
       const before = state.document;
-      state.document = applyTracked({ document: before, action: live.action, label: "Move pathway point" });
+      const was = sheet.pathways?.find((item) => item.id === live.action.pathwayId)?.points ?? [];
+      const now = live.action.patch.points ?? was;
+      // Every point moved by the same step: the drag was by the body, not by a grip.
+      const whole = was.length > 1 && was.length === now.length && was.every((p, i) => Math.abs(now[i]!.xIn - p.xIn - (now[0]!.xIn - was[0]!.xIn)) < 1e-6 && Math.abs(now[i]!.yIn - p.yIn - (now[0]!.yIn - was[0]!.yIn)) < 1e-6);
+      state.document = applyTracked({ document: before, action: live.action, label: whole ? "Move pathway" : "Move pathway point" });
       saveSoon("Saved pathway");
       // A quick edit, as a Shape's release is: the plan now, the whole app in the next task.
       if (paintPlanFirst(before, live.action.sheetId)) return;
