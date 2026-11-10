@@ -29,7 +29,7 @@ const MOUNTING = "Refer to camera mounting instructions for additional informati
  * NetWaySP4BTWPX (N13). A short copper pole keeps outdoor CAT6 into a NEMA
  * box with a surge protector (N12, Q3, S1).
  */
-export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 into the NEMA box with its surge protector. Fiber, or a longer run, gets the NetWay pole switch (N13).";
+export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 into the NEMA box with its surge protector. Fiber, or a longer run, gets the NetWay pole switch (Type N13).";
 const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
 /** Pole switch (Isaiah, 2026-10-02): hardened outdoor PoE switch with an SFP uplink, on its pole mount kit. */
 // Maker, what, part number: the Bill of Materials reads it in that order (bughunt 15).

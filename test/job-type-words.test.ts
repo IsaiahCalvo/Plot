@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { jobTypeWords, withJobWords } from "../src/document/typical-job-words.ts";
 import type { Typical } from "../src/document/typicals.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 
 // Look pass 11 (Saddle River, Watchung): the job's head end is V2 and its speakers V1, yet the wall key
 // said "(Type V17)" and the head end's detail "(Type V15)" and "(Type V11)", Typicals the job does not hold.
@@ -53,5 +55,26 @@ describe("a camera's home run names no surge protector its wiring does not draw"
   it("keeps the words on a Typical that draws its Ditek", () => {
     const surged = camera([{ id: "CAM", productId: "Axis P3265-LVE" }, { id: "SP", label: "Surge Suppressor (See note 1)" }]);
     expect(withJobWords(host, surged)).toBe(surged);
+  });
+});
+
+// Look pass 11, second round: other ways the library's words named what the job does not hold.
+describe("older library words read as this job's", () => {
+  const pole = typical("N", 5, "lib-camera-n16", { kind: "camera", notes: ["2. Fiber, or a longer run, gets the NetWay pole switch (N13)."] });
+  const tie = typical("X", 6, "lib-lens-x6", { kind: "lens", notes: ["3. A LENS relay closes an NQ-E7010 input (Paging Type V15)."] });
+  const radio = typical("M", 1, "lib-misc-m8", { kind: "misc", notes: ["4. This detail names no radio. Type the maker's radio, its mount and its PoE injector, and its beam and reach on the Device."] });
+
+  it("drops a bare pole switch code and a Paging Type the job does not hold, and keeps one it does", () => {
+    const host = { typicals: [pole, tie, radio], devices: [] };
+    expect(withJobWords(host, pole).notes).toEqual(["2. Fiber, or a longer run, gets the NetWay pole switch."]);
+    expect(withJobWords(host, tie).notes).toEqual(["3. A LENS relay closes an NQ-E7010 input."]);
+    const withSwitch = { typicals: [pole, typical("N", 6, builtinTypicalsLibrary().typicals.find((one) => typicalCode(one) === "N13")!.id, { kind: "camera" }), typical("V", 4, "lib-av-v15")], devices: [] };
+    expect(withJobWords(withSwitch, pole).notes).toEqual(["2. Fiber, or a longer run, gets the NetWay pole switch (Type N6)."]);
+    expect(jobTypeWords(withSwitch, "closes an NQ-E7010 input (Paging Type V15).", "library codes")).toBe("closes an NQ-E7010 input (Paging Type V4).");
+  });
+
+  it("prints the radio note for the installer, not the words that told the designer what to type", () => {
+    const out = withJobWords({ typicals: [radio], devices: [] }, radio).notes[0]!;
+    expect(out).toBe("4. Radio, mount and PoE injector by the radio's maker. Aim and align each end by the maker's sheet.");
   });
 });

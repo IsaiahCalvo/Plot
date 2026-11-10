@@ -66,7 +66,7 @@ export function coverLines(facts: CoverFacts): Line[] {
     { value: facts.jobNumber ? `Project Number: ${facts.jobNumber}` : "", sizePt: BIG, pitchIn: 1.5 },
     { value: facts.revision ? `Revision ${facts.revision}` : "", sizePt: BIG, pitchIn: 2.6 },
     // SE-011's short basis ("(Up to Bulletin 8)") prints in title type; a long one ran three title lines (Camden gap 13).
-    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG, pitchIn: 1.1, fitOne: true },
+    { value: facts.basis ? (/[()]/.test(facts.basis) ? facts.basis : `(${facts.basis})`) : "", sizePt: BIG, pitchIn: 1.1, fitOne: true },
   ];
   return lines.filter((line) => line.value.trim());
 }

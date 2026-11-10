@@ -4,6 +4,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical } from "./typicals.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { libraryCodeOf } from "./typical-numbers.ts";
+import { RADIO_NOTE } from "./typical-gen/presets/radio-note.ts";
 
 /**
  * Paging Typicals' words as this job prints them (bughunt 28, made by Claude, Isaiah may overrule).
@@ -81,7 +82,13 @@ function wiringWords(spec: TypicalSpec, library: string, job: { head: boolean; e
 const seen = new WeakMap<Typical, { key: string; out: Typical }>();
 
 /** "(Type V15)" with the space before it: how the library's words name another Typical in passing. */
-const TYPE_IN_PARENS = / ?\((Type|Typical) ([A-Z]{1,3}\d{1,3})\)/g;
+const TYPE_IN_PARENS = / ?\(((?:[A-Z][a-z]+ )?(?:Type|Typical)) ([A-Z]{1,3}\d{1,3})\)/g;
+/** The same test, for words that may name none. "(Paging Type V15)" counts (lens-2.ts, X6 note 3). */
+const NAMES_A_TYPE = /\((?:[A-Z][a-z]+ )?Typ/;
+/** Library words written before the rule that a named Typical reads "(Type N13)": the bare code is one too (look pass 11, Englewood O03). */
+const OLD_BARE = /NetWay pole switch \((N\d{1,3})\)/g;
+const OLD_RADIO_NOTE = "This detail names no radio. Type the maker's radio, its mount and its PoE injector, and its beam and reach on the Device.";
+
 
 type CodeBook = { readonly codes: ReadonlySet<string>; readonly byLibrary: ReadonlyMap<string, string>; readonly key: string };
 const books = new WeakMap<readonly Typical[], CodeBook>();
@@ -111,7 +118,9 @@ function codeBook(typicals: readonly Typical[]): CodeBook {
  * `withTypeRefs`), so only a code no Typical of the job has is the library's own.
  */
 export function jobTypeWords(host: { readonly typicals?: readonly Typical[] }, text: string, trust: "job codes" | "library codes"): string {
-  if (!host.typicals || !text.includes("(Typ")) return text;
+  if (!host.typicals) return text;
+  if (trust === "job codes") text = text.replace(OLD_BARE, "NetWay pole switch (Type $1)").replace(OLD_RADIO_NOTE, RADIO_NOTE);
+  if (!NAMES_A_TYPE.test(text)) return text;
   const book = codeBook(host.typicals);
   return text.replace(TYPE_IN_PARENS, (whole: string, word: string, code: string) => {
     if (trust === "job codes" && book.codes.has(code)) return whole;
@@ -127,7 +136,7 @@ function withJobTypes(host: Host, typical: Typical): Typical {
   if (!typical.library || !host.typicals) return typical;
   const { title, subtitle, notes, operation, wiring } = typical;
   const before = JSON.stringify({ title, subtitle, notes, operation, wiring });
-  if (!before.includes("(Typ")) return typical;
+  if (!NAMES_A_TYPE.test(before) && !before.includes("pole switch (N") && !before.includes(OLD_RADIO_NOTE)) return typical;
   const key = codeBook(host.typicals).key;
   const was = typed.get(typical);
   if (was?.key === key) return was.out;
