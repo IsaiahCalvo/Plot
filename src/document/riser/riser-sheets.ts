@@ -87,7 +87,11 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
   const sheets = reconcilePages(byWhatTheyShowed(section, wants), {
     wants,
     owns: isRiserSheet,
-    make: (want, id, existing) => withBuildingSite(host.sections, buildingOf(want), existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeRiserSheet(id, want.title, host.project.name, titleFrom), generated: want }),
+    make: (want, id, existing) => {
+      const sheet = existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeRiserSheet(id, want.title, host.project.name, titleFrom), generated: want };
+      const building = buildingOf(want);
+      return building === undefined ? withSetSite(host.sections, sheet, titleFrom) : withBuildingSite(host.sections, building, sheet);
+    },
   });
   if (!sheets) return host.sections;
   return host.sections.map((item) => (item === section ? ({ ...item, sheets } as S) : item));
@@ -142,6 +146,20 @@ function withBuildingSite(sections: readonly SectionLike[], building: string | u
   const { site, address } = plan.titleBlock;
   if (sheet.ownSite && sheet.titleBlock.site === site && sheet.titleBlock.address === address) return sheet;
   return { ...sheet, ownSite: true, titleBlock: { ...sheet.titleBlock, site, address } };
+}
+
+/**
+ * A riser page that is no one building's (several buildings share it, or the campus) prints the set's site
+ * again where it still carries a building's own from when it was that building's page: Mountainside's shared
+ * riser of two schools named Beechwood School alone (fifth look pass). A site he typed himself is left.
+ */
+function withSetSite(sections: readonly SectionLike[], sheet: Sheet, from: Sheet["titleBlock"] | undefined): Sheet {
+  if (!sheet.ownSite || !from) return sheet;
+  const { site, address } = sheet.titleBlock;
+  const copied = sections.flatMap((section) => section.sheets).some((one) => /^B\d+$/.test(one.id) && one.ownSite && one.titleBlock.site === site && one.titleBlock.address === address);
+  if (!copied) return sheet;
+  const { ownSite: _was, ...rest } = sheet;
+  return { ...rest, titleBlock: { ...sheet.titleBlock, site: from.site, address: from.address } };
 }
 
 /** Which page a riser Sheet shows, by its place among Section C's riser Sheets. */
