@@ -711,6 +711,10 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   if (!sheetId || !sheet) {
     return after;
   }
+  // The step's job comes back with its pages as they were, and a pick changes none of them. Worked
+  // in full, the pick asked afresh where the Board Schedule prints: about 95 ms of each Ctrl+Z on a
+  // job of 143 Devices (2026-11-10).
+  const pick = applyActionHoldingPages;
   const onSheet = (doc: PlotDocument, id: string): boolean =>
     doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   // A door or window the step brought back to a Wall that stood comes back
@@ -721,7 +725,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   const back = doors(sheet).filter((door) => !had.has(door.openingId) && was?.shapes.some((shape) => shape.id === door.wallId));
   if (back.length === 1) {
     try {
-      const picked = applyAction({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
+      const picked = pick({ document: after, action: { type: "selectItems", sheetId, items: [{ kind: "shape", id: back[0]!.wallId }] } });
       setFocusedOpening(back[0]!);
       return picked;
     } catch {
@@ -750,10 +754,10 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   ];
   const items = keep.length > 0 ? keep : revived;
   if (items.length === 0) {
-    return keep.length === 0 && selectionItems(before.selection).length > 0 ? applyAction({ document: after, action: { type: "clearSelection" } }) : after;
+    return keep.length === 0 && selectionItems(before.selection).length > 0 ? pick({ document: after, action: { type: "clearSelection" } }) : after;
   }
   try {
-    return applyAction({ document: after, action: { type: "selectItems", sheetId, items } });
+    return pick({ document: after, action: { type: "selectItems", sheetId, items } });
   } catch {
     return after;
   }
