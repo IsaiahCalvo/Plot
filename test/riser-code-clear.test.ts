@@ -213,3 +213,20 @@ describe("gear nearly level with the switch takes a straight run (Avon's SW to A
     }
   });
 });
+
+describe("a door-side network cable lands on gear (River Edge's intercom, look pass thirteen)", () => {
+  it("with no head-end gear the feed's end is the patch panel's right side, not the box's edge", () => {
+    const model = buildRiserModel(school());
+    const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+    const u = unitsFor(17, 11);
+    const bare = { ...mdf, headEnd: [], direct: undefined, patchedRight: undefined };
+    const net = { ...bare, patchedRight: mdf.bundles.left.slice(0, 1) };
+    expect(net.patchedRight.length).toBe(1);
+    const a = drawClosetBox(u, { info: bare, ...closetBoxSize(bare, 1) }, 100, 100, 1, "A1");
+    const b = drawClosetBox(u, { info: net, ...closetBoxSize(net, 1) }, 100, 100, 1, "A1");
+    const size = closetBoxSize(net, 1);
+    expect(a.anchors.right.x).toBeCloseTo(100 + closetBoxSize(bare, 1).w, 6);
+    expect(b.anchors.right.x).toBeLessThan(100 + size.w - 10);
+    expect(b.anchors.right.y).toBe(b.anchors.left.y);
+  });
+});

@@ -128,7 +128,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
   });
   const hx = x + headOffset(box.stack, f, box.info);
-  let right = { x: x + box.w, y: ppY };
+  // With no head-end gear, a door-side network cable (an intercom's) lands on the patch panel: the feed ran in
+  // from the box's edge and stopped there, on nothing (River Edge, South Amboy IDF 1, look pass thirteen).
+  let right = { x: heads.length === 0 && box.info.patchedRight?.length && centers.length > 0 ? pp.x + pp.w : x + box.w, y: ppY };
   if (below) {
     // Too narrow for the column beside the stack: the gear stands under the switch, inside the box, each fed off the
     // feed before the patch panel as the direct runs are, its code stacked over the hook.
