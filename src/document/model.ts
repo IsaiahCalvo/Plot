@@ -294,7 +294,7 @@ import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
-import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, type OverrideAction, type Overrides } from "./overrides.ts";
+import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
 import type { RiserData } from "./closets.ts";
@@ -2290,7 +2290,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
  * what the detail pass watches (a closet gets its enclosure) lays G, H and the set schedules out again.
  */
 function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before) return after;
+  if (pagesHeld > 0 || after === before || onlyPlacesMoved(before, after)) return after;
   const generated = (letter: string, recipe: string): boolean => after.sections.some((section) => section.letter === letter && section.sheets.some((sheet) => sheet.generated?.recipe === recipe));
   const own = generated(PANEL_SECTION, "boardSchedule");
   if (!own && !generated(PANEL_SECTION, "panelType")) return after;
@@ -2304,7 +2304,7 @@ function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
  * it rides, lays D, G and the set schedules out again, so each Sheet's name says what it carries.
  */
 function patchingRideInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before) return after;
+  if (pagesHeld > 0 || after === before || onlyPlacesMoved(before, after)) return after;
   return patchingRideSettled(after);
 }
 
@@ -2323,7 +2323,7 @@ function patchingRideSettled(after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides))) return after;
   return ridingAhead(after, () => {
     const walled = withWallFieldSheets(after);
     if (walled === after.sections) return after;
@@ -2416,6 +2416,14 @@ function samePagesFor(before: PlotDocument, after: PlotDocument): boolean {
   return after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections);
 }
 
+/**
+ * True when the step only moved a thing on its page (overrides.ts `isPlaceKey`), or changed what is on screen.
+ * No Sheet comes, goes or changes its name for that, so the steps that ask which Sheet carries which table rest.
+ */
+function onlyPlacesMoved(before: PlotDocument, after: PlotDocument): boolean {
+  return sameExcept(before, after, "overrides", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "project") && sameExcept(before.project, after.project, "updatedAt") && sameButPlaces(before.overrides, after.overrides);
+}
+
 /** Every own field but the skipped ones is the same object. */
 function sameExcept<T extends object>(a: T, b: T, ...skip: (keyof T)[]): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
@@ -2435,7 +2443,7 @@ function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): Plot
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides) && after.bomItems === before.bomItems)) return after;
   return ridingAhead(after, () => {
     const sections = withSetScheduleSheets(after);
     return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
@@ -2493,7 +2501,7 @@ function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
 function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.overrides === before.overrides)) return after;
+  if (drawnHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && sameButPlaces(after.overrides, before.overrides))) return after;
   const sections = withDetailSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
