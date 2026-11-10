@@ -70,4 +70,4 @@ SE-011 fails 1, 2, 3, 6, 7 and 9.
 
 ## The machine check
 
-`plot job check <job>` (src/document/set-check.ts) runs checks 1, 2, 3, 6, 7, 8 and 9 on the set as Issue would print it and writes nothing. Check 4 (search a tag) and check 5 (counts agree) are still read by eye.
+`plot job check <job>` (src/document/set-check.ts) runs checks 1 to 4 and 6 to 9 on the set as Issue would print it and writes nothing. Check 5 (counts agree) is still read by eye. For check 4 a head-end box with no bubble (ACP, by the Nov 3 tag ruling) is named as not on its plan; that one is by design.

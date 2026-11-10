@@ -120,7 +120,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job check",
     usage: "plot job check <job> [--all]",
-    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, and a length and far end on every cable. Writes nothing. --all lists every small text, not the first 20.",
+    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, a length and far end on every cable, and every placed tag found on its plan and on one other page. Writes nothing. --all lists every small text, not the first 20.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
@@ -139,6 +139,13 @@ export const JOB_COMMANDS: Command[] = [
           rows: found.cables.rows,
           ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
+        },
+        // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
+        tags: {
+          ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
+          devices: found.tags.devices,
+          ...(found.tags.notOnPlan.length ? { notOnPlan: found.tags.notOnPlan.length, firstNotOnPlan: found.tags.notOnPlan.slice(0, 10) } : {}),
+          ...(found.tags.onNoOtherPage.length ? { onNoOtherPage: found.tags.onNoOtherPage.length, firstOnNoOtherPage: found.tags.onNoOtherPage.slice(0, 10) } : {}),
         },
       };
       return { pages: found.pages, ok: Object.values(checks).every((check) => check.ok), checks };
