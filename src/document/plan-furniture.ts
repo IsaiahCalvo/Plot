@@ -74,8 +74,9 @@ function planScaleOf(sheet: Sheet): number | null {
   return scale && scale > 0 && Number.isFinite(scale) ? scale : null;
 }
 
-const BAR_FEET = [1, 2, 4, 5, 8, 10, 16, 20, 40, 50, 80, 100, 200, 400, 500, 1000];
-const BAR_TARGET_IN = 1.1;
+// Units whose half is a whole foot (past 1), so no label reads 2.5'.
+const BAR_FEET = [1, 2, 4, 8, 10, 16, 20, 40, 80, 100, 200, 400, 1000];
+const BAR_TARGET_IN = 1;
 const BAR_HEIGHT_IN = 0.07;
 
 /**
@@ -92,7 +93,7 @@ export function barScale(right: number, bottom: number, canvasInPerWorldIn: numb
   if (!(w * 2 >= 0.5 && w * 2 <= 5)) return [];
   const x0 = right - w * 2;
   const y = bottom - 0.2 - BAR_HEIGHT_IN;
-  const feet = (value: number): string => `${Number.isInteger(value) ? value : value.toFixed(1)}'`;
+  const feet = (value: number): string => (Number.isInteger(value) ? `${value}'` : `${Math.round(value * 12)}"`);
   const label = (x: number, s: string): Prim => ({ t: "text", x, y: bottom, s, size: 10, anchor: "middle", font: "arial", tag: "barLabel" });
   return [
     { t: "rect", x: x0, y, w: w / 2, h: BAR_HEIGHT_IN, sw: 0.6, fill: "#000000", tag: "barFill" },
