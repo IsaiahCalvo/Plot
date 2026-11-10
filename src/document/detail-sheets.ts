@@ -10,7 +10,7 @@ import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
 import { artGeneration, artReady } from "./typical-gen/art.ts";
-import { detailSheetScale, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
+import { detailSheetScale, FLOOR_BODY_SCALE, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -75,6 +75,13 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
       pages.push(page);
       page = [];
     }
+    // No Sheet's words print under 4.5 pt on 11x17: a detail that would take a readable Sheet under that
+    // starts the next one. Two tall door details side by side printed at 4.08 pt (Davion and Kent Place
+    // L01, Nov 10 text audit); each on its own Sheet stands its views beside its wiring, well over the floor.
+    if (page.length >= 1 && pullsUnderFloor(page, typical, columns)) {
+      pages.push(page);
+      page = [];
+    }
     page.push(typical);
     if (page.length === columns) {
       pages.push(page);
@@ -111,6 +118,15 @@ function pullsUnder(page: readonly Typical[], next: Typical, columns: number): b
   if (now < body) return true;
   const after = [...page, next];
   return detailSheetScale(after, Math.min(columns, after.length), view.w, view.h) < body;
+}
+
+/** True when `page` prints at or over the 4.5 pt floor and adding `next` would take it under. */
+function pullsUnderFloor(page: readonly Typical[], next: Typical, columns: number): boolean {
+  const view = (detailView ??= viewportBoxInches(makeDetailSheet("L1", "", "")));
+  const floor = FLOOR_BODY_SCALE * 0.999;
+  if (detailSheetScale(page, Math.min(columns, page.length), view.w, view.h) < floor) return false;
+  const after = [...page, next];
+  return detailSheetScale(after, Math.min(columns, after.length), view.w, view.h) < floor;
 }
 
 /** Below this share of the size it would print across the whole Sheet, a column is too narrow for a drawing. */

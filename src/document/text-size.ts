@@ -7,8 +7,8 @@ import { SHAPE_TEXT_PT, shapeTextHeightIn } from "./print-text.ts";
  * A Text box or Callout's type size (UI audit 21). A new one from the Text or
  * Callout tool prints at Schneider's plan note, 6.29 pt on 11x17 (canvas
  * points here: `sizePt` is in the Sheet's own 36 x 24 in units). One saved
- * with no size keeps the old 9.75 canvas pt (4.47 pt on 11x17), so old jobs
- * print as they did.
+ * with no size prints at 9.82 canvas pt (4.5 pt on 11x17, the floor; it was
+ * 9.75), so old jobs print as they did, a hair larger.
  *
  * Centering is its own setting (`align`). A closet's tag ("MDF (120)") was the
  * first box with a size, and it prints centered; a box saved with a size and

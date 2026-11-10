@@ -1,3 +1,4 @@
+import { MIN_TAG_PT } from "./device.ts";
 import { drawTextOn } from "./draw.ts";
 import type { Point } from "./geom.ts";
 import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
@@ -23,7 +24,7 @@ type SpotHost = { readonly closets?: readonly Closet[]; readonly sections: reado
 
 /** The closet tag's type: half again the job's tag size (9 pt tags, 13.5 pt closet tag). */
 export function closetSpotPt(host: { readonly tagSizePt?: number }): number {
-  return Math.round(Math.max(6.75, host.tagSizePt ?? 9) * 1.5 * 100) / 100;
+  return Math.round(Math.max(MIN_TAG_PT, host.tagSizePt ?? MIN_TAG_PT) * 1.5 * 100) / 100;
 }
 
 /** "MDF (120)", or "MDF" while the room is blank. */

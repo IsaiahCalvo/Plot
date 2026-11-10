@@ -36,5 +36,5 @@ export function canvasTagPt(document: Paper, printedPt: number): number {
 /** The smallest and largest printed size the Tags field takes on the set's paper, to 0.01 pt. */
 export function printedTagRange(document: Paper): { min: number; max: number } {
   const f = tagPrintFactor(document);
-  return { min: Math.ceil(MIN_TAG_PT * f * 100 - 1e-6) / 100, max: Math.floor(MAX_TAG_PT * f * 100 + 1e-6) / 100 };
+  return { min: Math.round(MIN_TAG_PT * f * 100) / 100, max: Math.floor(MAX_TAG_PT * f * 100 + 1e-6) / 100 };
 }

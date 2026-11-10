@@ -4,6 +4,7 @@ import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
 import { baselineInLine, noteLines, NOTES_LAYOUT, notesContentHeightIn } from "./notes-layout.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
+import { MARKER_OVAL_IN, drawKeyedOval } from "./print-markers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { VIEWPORT_EDGE_IN } from "./viewport-frame.ts";
 
@@ -68,23 +69,31 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = fal
       ],
       "W n",
     );
-    const laid = notesLayout(frame, words);
+    const laid = notesLayout(frame, words, new Set((sheet.markers ?? []).filter((marker) => !isLayerHidden(sheet.layerStates, marker.layerId)).map((marker) => marker.noteId)));
     const runs = laid.runs;
     const box = insideFrameLine(laid.box, sheet.template ? viewportBoxInches(sheet) : undefined);
     if (backing) page.fillRgb("#ffffff").rectIn(box.xIn, box.yIn, box.widthIn, box.heightIn, "f");
-    for (const run of runs) page.textIn({ ...run, sizePt: textPt, font: "F1", color: L.color });
+    for (const run of runs) {
+      // A note a Marker points to carries the Marker's oval in the list, so the mark on the plan and its note pair by shape (print-markers.ts).
+      if (run.keyed !== undefined) drawKeyedOval(page, run.xIn + KEYED_LIST_OVAL_IN.cx, run.yIn - (textPt / 72) * 0.36, run.keyed, KEYED_LIST_SCALE);
+      else page.textIn({ xIn: run.xIn, yIn: run.yIn, text: run.text, sizePt: textPt, font: "F1", color: L.color });
+    }
     page.restore();
   });
 }
 
-type NoteRun = { xIn: number; yIn: number; text: string };
+type NoteRun = { xIn: number; yIn: number; text: string; keyed?: string };
+
+/** The list's oval: the plan's own size (its number is 4.6 pt on 11x17, the smallest that prints), set in the hanging indent. */
+const KEYED_LIST_SCALE = 1;
+const KEYED_LIST_OVAL_IN = { cx: MARKER_OVAL_IN.rx - 0.03 } as const;
 
 /**
  * Where each line of the notes prints, and the white box a backing fills: the
  * column's full width and the words' height, plus NOTES_BACKING_PAD_IN round
  * them. The desk draws the same box (notesBackingBox), so paper matches screen.
  */
-function notesLayout(frame: NotesFrame, words: (text: string) => string): { runs: NoteRun[]; box: { xIn: number; yIn: number; widthIn: number; heightIn: number } } {
+function notesLayout(frame: NotesFrame, words: (text: string) => string, keyed?: ReadonlySet<string>): { runs: NoteRun[]; box: { xIn: number; yIn: number; widthIn: number; heightIn: number } } {
   const L = NOTES_LAYOUT;
   const { xIn: x, yIn: y, widthIn: w } = frame;
   const textPt = L.textPt;
@@ -94,12 +103,12 @@ function notesLayout(frame: NotesFrame, words: (text: string) => string): { runs
   const runs: NoteRun[] = [];
   const top = y + L.padIn;
   runs.push({ xIn: left, yIn: top + baselineInLine(), text: NOTES_HEADING });
-  // A note left blank does not print; the rest count 1, 2, 3 on paper, and every SEE NOTE reads the same numbers.
+  // A note left blank does not print; the rest count 1, 2, 3 on paper, and every Marker's oval reads the same numbers.
   const numbers = printedNoteNumbers(frame);
   const written = frame.notes.filter((note) => numbers.has(note.id)).sort((a, b) => numbers.get(a.id)! - numbers.get(b.id)!);
   let baseline = top + baselineInLine() + L.headPitchIn;
   for (const note of written) {
-    runs.push({ xIn: left + L.numberIndentIn, yIn: baseline, text: `${numbers.get(note.id)}.` });
+    runs.push({ xIn: left + L.numberIndentIn, yIn: baseline, text: `${numbers.get(note.id)}.`, ...(keyed?.has(note.id) ? { keyed: String(numbers.get(note.id)) } : {}) });
     // A live reference ({sheet:riser}) prints the page's number as it is now.
     const lines = noteLines(words(note.text), w);
     lines.forEach((line, index) => {

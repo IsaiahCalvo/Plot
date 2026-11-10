@@ -129,11 +129,12 @@ describe("a long cable list keeps the bubbles their normal size (finding 14)", (
 describe("V17 gets a Sheet of its own, the full width (finding 15)", () => {
   const typicals = builtinTypicalsLibrary().typicals;
   const byId = (id: string) => typicals.find((t) => t.id === id)!;
-  it("cuts V17 onto its own page and keeps narrow paging details two to a Sheet", () => {
+  it("cuts V17 onto its own page, and narrow paging details share a Sheet only while their words hold 4.5 pt", () => {
     const [v10, v11, v17] = [byId("lib-av-v10"), byId("lib-av-v11"), byId("lib-av-v17")];
     expect(needsFullSheet(v17, 2)).toBe(true);
     expect(needsFullSheet(v10, 2)).toBe(false);
-    expect(detailPages([v10, v11, v17], 2).map((page) => page.map((t) => t.id))).toEqual([["lib-av-v10", "lib-av-v11"], ["lib-av-v17"]]);
+    // V10 and V11 side by side printed 4.36 pt body words on 11x17, under the 4.5 pt floor: each takes a Sheet (Nov 10).
+    expect(detailPages([v10, v11, v17], 2).map((page) => page.map((t) => t.id))).toEqual([["lib-av-v10"], ["lib-av-v11"], ["lib-av-v17"]]);
   });
   it("prints V17 across the whole Sheet at the size other details print", () => {
     const scale = (id: string, columns: number) => detailItems({ typicals: [byId(id)], cableTypes: [], columns, w: 33, h: 21 }).find((i) => i.kind === "generated")!;

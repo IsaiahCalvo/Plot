@@ -1,6 +1,6 @@
 /**
  * Line breaking for printed Text boxes and Callouts. The screen sets them in
- * bold 13 paper px (9.75 pt) Arial, which has Helvetica's widths, with
+ * bold 9.82 pt (13.09 paper px) Arial, which has Helvetica's widths, with
  * pre-wrap and overflow-wrap:anywhere (src/styles/draw.css `.shape-text`), so
  * explicit line breaks stay, lines wrap at spaces, and a word longer than the
  * box breaks mid-word. The PDF uses Helvetica-Bold (Helvetica for a plan note
@@ -19,9 +19,12 @@ const HELVETICA_BOLD_WIDTHS = [
 /** The few Latin-1 signs the title block prints, the same in both weights. */
 const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278, 0x2014: 1000 };
 
-/** 13 CSS px at 96 px per inch, in points. */
-export const SHAPE_TEXT_PT = 13 * 0.75;
-export const SHAPE_TEXT_LINE_IN = (13 * 1.25) / 96;
+/**
+ * A Text box saved with no size, canvas points: 4.5 pt on 11x17, the floor for text on a drawing (CSM200 212.1D).
+ * It was 13 CSS px (9.75 pt, 4.47 pt on 11x17) until 2026-11-10; draw.css `.shape-text` sets the same size.
+ */
+export const SHAPE_TEXT_PT = 9.82;
+export const SHAPE_TEXT_LINE_IN = (SHAPE_TEXT_PT * 1.25) / 72;
 export const SHAPE_TEXT_PAD_X_IN = 5 / 96;
 export const SHAPE_TEXT_PAD_Y_IN = 4 / 96;
 export const SHAPE_TEXT_COLOR = "#16324f";

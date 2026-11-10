@@ -42,9 +42,12 @@ function board(b: Board, x: number, y: number, keys: Map<string, number>): Prim[
   const k = b.part ? keys.get(b.part.id) : undefined;
   const r = k ? BUBBLE_R * keyBubbleScale(k) : 0;
   const room = w - (k ? 2 * r + pt(4) : 0);
-  let size = fs;
-  while (size > 3.5 && textWidth(b.words, size, { font: "arial", italic: !b.part }) > room - pt(3)) size -= 0.25;
-  out.push({ t: "text", x: x + room / 2, y: y + h / 2 + pt(size) * 0.35, s: b.words, size, anchor: "middle", italic: !b.part, tag: `board:${b.part?.id ?? b.words}` });
+  // The words stay at the body size: a smaller size printed under 4.5 pt on 11x17 ("TDR1" at 3.71 pt, CPC High Point
+  // X03). A board too narrow for them and tall enough reads up its long side, as a terminal's name does.
+  const wide = textWidth(b.words, fs, { font: "arial", italic: !b.part });
+  const turned = wide > room - pt(3) && wide <= h - pt(3) && !k;
+  if (turned) out.push({ t: "text", x: x + w / 2 + pt(fs) * 0.35, y: y + h / 2, s: b.words, size: fs, rot: -90, anchor: "middle", font: "arial", italic: !b.part, tag: `board:${b.part?.id ?? b.words}` });
+  else out.push({ t: "text", x: x + room / 2, y: y + h / 2 + pt(fs) * 0.35, s: b.words, size: fs, anchor: "middle", italic: !b.part, tag: `board:${b.part?.id ?? b.words}` });
   if (k) out.push(...keyAt(x + w - r - pt(2), y + h / 2, k));
   return out;
 }

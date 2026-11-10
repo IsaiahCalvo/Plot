@@ -98,6 +98,8 @@ import {
   DEFAULT_TAG_PT,
   requireSymbolSize,
   requireTagSize,
+  savedTagSize,
+  MIN_TAG_PT,
   withProjectSymbolSize,
   withTagCounters,
   type Device,
@@ -559,9 +561,9 @@ export function projectSymbolSizeIn(document: Pick<PlotDocument, "symbolSizeIn">
   return document.symbolSizeIn ?? DEFAULT_SYMBOL_SIZE_IN;
 }
 
-/** The Project's printed tag size in points, never under 3/32 in. */
+/** The Project's tag size in canvas points, never under the floor (4.5 pt on 11x17). */
 export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number {
-  return Math.max(6.75, document.tagSizePt ?? DEFAULT_TAG_PT);
+  return Math.max(MIN_TAG_PT, document.tagSizePt ?? DEFAULT_TAG_PT);
 }
 
 export type PlotAction =
@@ -4303,14 +4305,14 @@ function parseSymbolStyle(
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
-  // A PLT from before the Tags size had 9 pt tags; only a new Project starts at DEFAULT_TAG_PT (11x17 sizes, 2026-10-04).
-  let tagSizePt = 9;
+  // A PLT from before the Tags size had 9 pt tags, now the floor; only a new Project starts at DEFAULT_TAG_PT (11x17 sizes, 2026-10-04).
+  let tagSizePt = MIN_TAG_PT;
   try {
     if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
     // The old default printed a symbol's ink at 1.5 to 2 mm, under Schneider's 2.8 mm (SE-011). A job saved
     // at it takes the new default once; a size he chose himself, then or since, stays.
     if (raw.symbolSizeEdition !== 2 && symbolSizeIn === OLD_DEFAULT_SYMBOL_SIZE_IN) symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
-    if (tag !== undefined) tagSizePt = requireTagSize(tag as number);
+    if (tag !== undefined) tagSizePt = savedTagSize(tag as number);
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }

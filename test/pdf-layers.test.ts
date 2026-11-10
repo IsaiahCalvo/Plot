@@ -111,7 +111,10 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
     expect(layerOf(read, 0, "Library 103")).toEqual(["Zones"]);
     expect(layerOf(read, 0, "IDF-1")).toEqual(["Pathways"]);
     expect(layerOf(read, 0, "Verify mounting height.")).toEqual(["Notes"]);
-    expect(layerOf(read, 0, "SEE NOTE").every((layer) => layer === "Markers")).toBe(true);
+    // A keyed note: its number in the Marker's oval on the plan, and again beside the note in the list.
+    const numbers = read.words[0]!.filter((word) => /^\d+$/.test(word.text.trim())).map((word) => word.layer);
+    expect(numbers).toContain("Markers");
+    expect(numbers).toContain("Notes");
     // The title block and frame stay on whatever a reader switches off.
     expect(layerOf(read, 0, "Layers").length).toBeGreaterThan(0);
     expect(layerOf(read, 0, "Layers").every((layer) => layer === "")).toBe(true);

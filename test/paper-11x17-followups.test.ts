@@ -76,8 +76,9 @@ describe("the Tags field shows the printed size", () => {
     expect(printedTagPt({ printPaper: "ansiB" }, 13.5)).toBeCloseTo(6.1875, 4);
     expect(printedTagPt({}, 9)).toBeCloseTo(8.25, 6);
     expect(canvasTagPt({ printPaper: "ansiB" }, 6.2)).toBeCloseTo(13.527, 3);
-    expect(printedTagRange({ printPaper: "ansiB" })).toEqual({ min: 3.1, max: 11 });
-    expect(printedTagRange({})).toEqual({ min: 6.19, max: 22 });
+    // The floor: 4.5 pt on 11x17, 1/8 in on Arch D.
+    expect(printedTagRange({ printPaper: "ansiB" })).toEqual({ min: 4.5, max: 11 });
+    expect(printedTagRange({})).toEqual({ min: 9, max: 22 });
   });
 });
 
