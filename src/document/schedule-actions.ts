@@ -87,13 +87,12 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
 }
 
 /**
- * The Patching Schedule's ride moved from the Sheet `was` names to the one `now` names (null: its own Sheets):
- * only the Sheets that carried or carry it are named and marked again, the Enclosure Schedule's by Section G,
- * a set schedule's by the set schedules. A 16 door build moves it forty times; laying G, H and every schedule
- * out again each time doubled the build's time.
+ * The Patching Schedule's ride moved between the Sheets `hosts` name (null: its own Sheets): only the Sheets
+ * that carried or carry it are named and marked again, the Enclosure Schedule's by Section G, a set schedule's
+ * by the set schedules.
  */
-export function withPatchingHost(document: PlotDocument, was: string | null, now: string | null): PlotDocument {
-  const keys = [was, now].filter((key): key is string => key !== null);
+export function withPatchingHost(document: PlotDocument, hosts: readonly (string | null)[]): PlotDocument {
+  const keys = hosts.filter((key): key is string => key !== null);
   let next = document;
   const lays = [...(keys.includes(ENCLOSURE_LEAD) ? [withWallFieldSheets] : []), ...(keys.some((key) => key !== ENCLOSURE_LEAD) ? [withSetScheduleSheets] : [])];
   for (const lay of lays) {

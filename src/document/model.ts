@@ -314,7 +314,7 @@ import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
-import { carriesPatching, isSetScheduleSheet, patchingMarkedKey, patchingMayRide, patchingRide, settlingPatching, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { carriesPatching, isSetScheduleSheet, patchingMarkedKeys, patchingMayRide, patchingRide, settlingPatching, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
 import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
 import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
@@ -2282,22 +2282,35 @@ function patchingRideSettled(after: PlotDocument): PlotDocument {
   const ride = patchingRide(after);
   const own = hasPatchingSheets(after);
   const now = ride?.key ?? null;
-  const was = patchingMarkedKey(after.sections);
+  const marked = patchingMarkedKeys(after.sections);
   const moves = (ride !== null) === own && (own || patchingInSet(after));
-  if (!moves && now === was) return after;
+  const named = marked.length === (now === null ? 0 : 1) && (marked[0] ?? null) === now;
+  if (!moves && named) return after;
+  const next = moves ? { ...after, sections: patchingSectionsOf(after, ride === null) } : after;
   // The Sheet marked as carrying it is not the one it rides now: each Sheet's name and mark follow.
-  return settlingPatching(now, () => withPatchingHost(moves ? { ...after, sections: patchingSectionsOf(after, ride === null) } : after, was, now));
+  return named ? next : settlingPatching(now, () => withPatchingHost(next, [...marked, now]));
 }
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
-  const walled = withWallFieldSheets(after);
-  if (walled === after.sections) return after;
-  // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
-  const next = { ...after, sections: walled as PlotDocument["sections"] };
-  const sections = withSetScheduleSheets(next);
-  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+  return ridingAhead(after, () => {
+    const walled = withWallFieldSheets(after);
+    if (walled === after.sections) return after;
+    // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
+    const next = { ...after, sections: walled as PlotDocument["sections"] };
+    const sections = withSetScheduleSheets(next);
+    return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+  });
+}
+
+/**
+ * Section G or the set schedules laid out with the Patching Schedule on the Sheet it will ride (`patchingRide`),
+ * so the Sheet is named and marked in the pass that lays it out anyway. Laying them out a second time at the
+ * end of the step, after every move, built each schedule's table over (a 16 door build moved it forty times).
+ */
+function ridingAhead(after: PlotDocument, lay: () => PlotDocument): PlotDocument {
+  return settlingPatching(patchingRide(after)?.key ?? null, lay);
 }
 
 /**
@@ -2386,8 +2399,10 @@ function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): Plot
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
-  const sections = withSetScheduleSheets(after);
-  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  return ridingAhead(after, () => {
+    const sections = withSetScheduleSheets(after);
+    return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  });
 }
 
 /**

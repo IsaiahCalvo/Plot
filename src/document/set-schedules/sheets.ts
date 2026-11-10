@@ -253,8 +253,8 @@ let settled: { readonly key: string | null } | null = null;
 
 /**
  * Lay Sheets out with the Patching Schedule riding the Sheet `key` names (null: none). Outside this, the
- * reconcilers read the Sheet already marked as carrying it: the ride is settled once, at the end of a step
- * (model.ts, `patchingRideInStep`), not asked again by each of them on a half-laid job.
+ * reconcilers read the Sheet already marked as carrying it. A step asks once as Section G and the set
+ * schedules lay out (model.ts, `ridingAhead`), and checks the answer at its end (`patchingRideInStep`).
  */
 export function settlingPatching<T>(key: string | null, lay: () => T): T {
   const was = settled;
@@ -273,12 +273,16 @@ export function patchingHostKey(host: ShareHost): string | null {
 
 /** The Sheet marked as carrying the Patching Schedule, by its first table; null when none is. */
 export function patchingMarkedKey(sections: readonly SectionLike[]): string | null {
-  for (const section of sections) {
-    for (const sheet of section.sheets) {
-      if (marksPatching(sheet)) return sheet.generated?.recipe === "enclosureSchedule" ? ENCLOSURE_LEAD : (setScheduleKindOfSheet(sheet) ?? null);
-    }
-  }
-  return null;
+  return patchingMarkedKeys(sections)[0] ?? null;
+}
+
+/** Every Sheet marked as carrying the Patching Schedule: one, but for a step caught half way (model.ts, `patchingRideSettled`). */
+export function patchingMarkedKeys(sections: readonly SectionLike[]): string[] {
+  return sections.flatMap((section) => section.sheets.flatMap((sheet) => {
+    if (!marksPatching(sheet)) return [];
+    const key = sheet.generated?.recipe === "enclosureSchedule" ? ENCLOSURE_LEAD : setScheduleKindOfSheet(sheet);
+    return key ? [key] : [];
+  }));
 }
 
 /** One Section's schedules packed in its own order: who rides under whom, and every Sheet that takes schedules. */
