@@ -231,11 +231,20 @@ function devicesToPick(document: PlotDocument, ids: readonly string[], openSheet
  * on no Sheet yet is picked on the open Sheet.
  */
 export function pickDevices(document: PlotDocument, ids: readonly string[], openSheetId: string, quiet = false): void {
-  const { sheetId, on } = devicesToPick(document, ids, openSheetId);
-  if (on.length === 0) return;
-  const words = quiet ? "" : on.length === 1 ? `${on[0]!.name} on ${drawingNumber(sheetId)}` : `${on.length} Devices on ${drawingNumber(sheetId)}`;
-  panelAction.peek()?.({ type: "selectItems", sheetId, items: on.map((device) => ({ kind: "device" as const, id: device.id })) }, words);
+  const action = pickSent(document, ids, openSheetId);
+  if (!action) return;
+  const words = quiet ? "" : action.items.length === 1 ? `${document.devices.find((device) => device.id === action.items[0]!.id)?.name ?? ""} on ${drawingNumber(action.sheetId)}` : `${action.items.length} Devices on ${drawingNumber(action.sheetId)}`;
+  panelAction.peek()?.(action, words);
 }
+
+/** The pick `pickDevices` sends for these Devices; null when it sends none. */
+export function pickSent(document: PlotDocument, ids: readonly string[], openSheetId: string): PickSent | null {
+  const { sheetId, on } = devicesToPick(document, ids, openSheetId);
+  return on.length === 0 ? null : { type: "selectItems", sheetId, items: on.map((device) => ({ kind: "device" as const, id: device.id })) };
+}
+
+/** The pick `pickDevices` asks for. */
+export type PickSent = { readonly type: "selectItems"; readonly sheetId: string; readonly items: readonly { readonly kind: "device"; readonly id: string }[] };
 
 /**
  * Shift, Ctrl or Cmd on a click adds to the pick, as on the plan (slice 16):
