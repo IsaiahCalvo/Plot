@@ -18,6 +18,7 @@ import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
+import { jobTypeWords } from "../typical-job-words.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetsOf as linkClosetsOf } from "../links/types.ts";
@@ -232,7 +233,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1") runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
   }
   // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
-  for (const box of heads) wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
+  // A box's words name its Typical as this job numbers it ("(Type V17)" on a job whose head end is V2, look pass 11).
+  const typedHere = <E extends { readonly description?: string }>(equipment: E): E => {
+    const words = equipment.description ? jobTypeWords(host, equipment.description, "library codes") : equipment.description;
+    return words === equipment.description ? equipment : { ...equipment, description: words };
+  };
+  for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
   const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
@@ -244,7 +250,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const points = alarmBoxes.length ? intrusionPoints(host as never) : [];
   // An expander chained off another lands on that one's RS-485 OUT, not on the panel (Mountainside gap 16).
   const landsOn = (tag: string) => points.filter((p) => p.board === tag && (!p.from || p.from.device.name === tag)).map((p) => ({ deviceId: p.device.id, tag: p.device.name, code: homeRunsOf(host, p.device).find((r) => !CAT6.test(r.code))?.code ?? "", at: p.input }));
-  alarmBoxes.forEach((box) => wall.push(item(box.equipment, `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
+  alarmBoxes.forEach((box) => wall.push(item(typedHere(box.equipment), `alarm:${box.tag}`, box.tag, false, landsOn(box.tag), box.deviceId)));
   if (!alarmBoxes.length && alarm.length > 0 && !jobHasAlarmPanel(host)) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, busLands));
   // An 802.3bt camera's injector hangs beside the rack: its cable lands on it, then the switch (poe-injectors.ts).
   injectedCameras(host, closet).forEach((d, n) => {

@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { jobTypeWords, withJobWords } from "../src/document/typical-job-words.ts";
+import type { Typical } from "../src/document/typicals.ts";
+
+// Look pass 11 (Saddle River, Watchung): the job's head end is V2 and its speakers V1, yet the wall key
+// said "(Type V17)" and the head end's detail "(Type V15)" and "(Type V11)", Typicals the job does not hold.
+const typical = (family: string, number: number, library: string, more: Partial<Typical> = {}): Typical =>
+  ({ id: `${family}${number}`, family, number, kind: "av", title: "Detail", notes: [], library: { id: library, version: 1 }, ...more }) as unknown as Typical;
+
+describe("library words name a Typical as the job numbers it", () => {
+  const head = typical("V", 2, "lib-av-v17", {
+    notes: ["4. LENS lands on NQ-E7010 input 1 as an emergency all-call routine (Type V15).", "2. Amplifiers hang beside it (Type V3)."],
+    operation: { heading: "Paging Head End", paragraphs: ["Each channel drives one zone (Type V11)."] },
+  } as Partial<Typical>);
+  const host = { typicals: [typical("V", 1, "lib-av-v2"), head, typical("V", 3, "lib-av-v18")], devices: [] };
+
+  it("moves a library number to the job's code, and drops a Typical the job does not hold", () => {
+    expect(jobTypeWords(host, "10U Wall Cabinet with the Bogen Nyquist Paging Head End (Type V17)", "library codes")).toBe("10U Wall Cabinet with the Bogen Nyquist Paging Head End (Type V2)");
+    expect(jobTypeWords(host, "Master Clock, 900 MHz Transmitter, 4 Relays (Type Z1)", "library codes")).toBe("Master Clock, 900 MHz Transmitter, 4 Relays");
+    expect(jobTypeWords({ typicals: [] }, "Head End (Type V17), with amplifier", "library codes")).toBe("Head End, with amplifier");
+  });
+
+  it("keeps a code the job has in a job Typical's words, and drops one it has not", () => {
+    const out = withJobWords(host, head);
+    expect(out.notes).toEqual(["4. LENS lands on NQ-E7010 input 1 as an emergency all-call routine.", "2. Amplifiers hang beside it (Type V3)."]);
+    expect(out.operation?.paragraphs).toEqual(["Each channel drives one zone."]);
+    // The same words give the same object, so the drawing's cache holds.
+    expect(withJobWords(host, head)).toBe(out);
+    // Words he typed on his own Typical print as typed.
+    const own = { ...typical("X", 1, ""), library: undefined, notes: ["See the head end (Type V15)."] } as unknown as Typical;
+    expect(withJobWords({ ...host, typicals: [...host.typicals, own] }, own)).toBe(own);
+  });
+
+  it("names the library's speaker by the job's code once the job holds it", () => {
+    const withSpeaker = { ...host, typicals: [...host.typicals, typical("V", 4, "lib-av-v11")] };
+    expect(withJobWords(withSpeaker, head).operation?.paragraphs).toEqual(["Each channel drives one zone (Type V4)."]);
+  });
+});
