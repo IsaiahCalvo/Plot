@@ -27,10 +27,11 @@ export type EnclosureRow = {
 
 export const ENCLOSURE_HEAD: readonly (readonly string[])[] = [["Floor"], ["Location"], ["Enclosure", "Name"], ["Description"], ["Enclosure Part Number"], ["Panel", "Type"], ["Panel Layout", "Drawing"], ["Notes"]];
 
-const ACCESS = new Set(["controller", "unified", "lockPower", "alarmPanel", "lensHead"]);
+/** The gear kinds the Enclosure Schedule lists. */
+export const ENCLOSURE_KINDS: ReadonlySet<string> = new Set(["controller", "unified", "lockPower", "alarmPanel", "lensHead"]);
 
 /** Schneider's words for the box, then the maker's. */
-function describe(g: GearItem): string {
+export function describeEnclosure(g: Pick<GearItem, "kind" | "label" | "maker" | "description" | "typed">): string {
   // A part he typed over the box is his words, not the slot's (River Edge gap 23: a ButterflyMX adapter on an AL600 slot).
   if (g.typed) return [g.typed.maker, g.typed.description].filter(Boolean).join(" ") || g.typed.partNumber;
   if (g.kind === "lockPower") return g.label === "Board Power" ? "Device Power Enclosure" : "Lock Power Enclosure";
@@ -61,7 +62,7 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
       continue;
     }
     const existing = g.closet.setting.wall === "existing";
-    for (const item of g.wall.filter((x) => ACCESS.has(x.kind))) {
+    for (const item of g.wall.filter((x) => ENCLOSURE_KINDS.has(x.kind))) {
       const type = item.panelTag ? typeOf(item.panelTag) : null;
       // His changes on the wall layout (gear-overrides.ts) read the same here: a box by others. A box he added
       // prints like any other: "Added by hand" told the customer how the drawing was made (2026-11-09).
@@ -70,7 +71,7 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
       const kept = panel ? isExisting(panel) : false;
       const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel; new doors land on it" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
       rows.push({
-        floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describe(item), partNumber: item.partNumber,
+        floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describeEnclosure(item), partNumber: item.partNumber,
         panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,
       });
     }
