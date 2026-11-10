@@ -258,7 +258,9 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
     const top = y0 + extent.y0 * R, bottom = y0 + extent.y1 * R, left = x0 + extent.x0 * R, right = x0 + extent.x1 * R;
     out.push(...tickDim({ x: x0 - pt(10), y: top }, { x: x0 - pt(10), y: bottom }, extent.y1 - extent.y0, [x0 + extent.topLeft * R, x0 + extent.bottomLeft * R], "equipmentHeight"));
     const over = y0 + (MARGIN + TROUGH + 3) * R;
-    out.push(...tickDim({ x: left, y: over }, { x: right, y: over }, extent.x1 - extent.x0, [extent.leftTop * R + y0, extent.rightTop * R + y0], "equipmentWidth"));
+    // The nipples that run up through the width's line: its figure is written clear of them.
+    const through = out.flatMap((p) => (p.t === "line" && p.tag === "nipple" && Math.abs(p.x1 - p.x2) < 1e-9 && Math.min(p.y1, p.y2) < over && Math.max(p.y1, p.y2) > over - pt(8) ? [p.x1] : []));
+    out.push(...tickDim({ x: left, y: over }, { x: right, y: over }, extent.x1 - extent.x0, [extent.leftTop * R + y0, extent.rightTop * R + y0], "equipmentWidth", through));
   }
   out.push(...floorDim(extent ? x0 - pt(10) - dimRoom(extent.y1 - extent.y0) : x0 - pt(10), x0, y0, floorY, PLY_H + PLY_AFF));
   out.push({ t: "text", x: x0 + plyW / 2, y: floorY + pt(7), s: `${sheets * 4}'-0" wide, bottom 6" above floor`, size: TEXT.body, anchor: "middle", tag: "widthWords" });
@@ -306,7 +308,7 @@ const dimRoom = (inches: number): number => textWidth(feetInches(inches), TEXT.b
  * beside a vertical line and over a level one. `reach`: where the extension
  * lines end, x for a vertical dimension, y for a level one.
  */
-function tickDim(a: { x: number; y: number }, b: { x: number; y: number }, inches: number, reach: readonly [number, number], tag: string): Prim[] {
+function tickDim(a: { x: number; y: number }, b: { x: number; y: number }, inches: number, reach: readonly [number, number], tag: string, avoid: readonly number[] = []): Prim[] {
   const tick = pt(2.2);
   const level = Math.abs(b.y - a.y) < 1e-9;
   const out: Prim[] = [{ t: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, w: WEIGHT.thin, tag }];
@@ -317,7 +319,27 @@ function tickDim(a: { x: number; y: number }, b: { x: number; y: number }, inche
   }
   const words = feetInches(inches);
   out.push(level
-    ? { t: "text", x: (a.x + b.x) / 2, y: a.y - pt(2), s: words, size: TEXT.body, anchor: "middle", tag: "dimension" }
+    ? levelFigure(avoid, (a.x + b.x) / 2, Math.min(a.x, b.x), Math.max(a.x, b.x), a.y - pt(2), words)
     : { t: "text", x: a.x - pt(2.5), y: (a.y + b.y) / 2 + pt(1.8), s: words, size: TEXT.body, anchor: "end", tag: "dimension" });
   return out;
+}
+
+/**
+ * A level dimension's figure along its line: in the middle, or at the nearest spot to it between the
+ * ticks where no line in `avoid` runs through the words. A nipple pair to the trough ran through a lone
+ * rack's width, "1'-11 3/8"" (look pass 10: Somerset G02, Saddle River G01, Watchung G02). On a wall with
+ * no clear spot (a row of boxes, a nipple pair every few inches) it stays in the middle on a halo, as a
+ * typical's mounting height does over its wires.
+ */
+function levelFigure(avoid: readonly number[], mid: number, from: number, to: number, y: number, words: string): Prim {
+  const half = textWidth(words, TEXT.body) / 2 + pt(1.5);
+  const clear = (x: number): boolean => avoid.every((v) => v < x - half || v > x + half);
+  const figure = (x: number, halo: boolean): Prim => ({ t: "text", x, y, s: words, size: TEXT.body, anchor: "middle", ...(halo ? { halo: true } : {}), tag: "dimension" });
+  if (clear(mid)) return figure(mid, false);
+  const step = pt(1);
+  for (let d = step; mid - d - half >= from || mid + d + half <= to; d += step) {
+    if (mid - d - half >= from && clear(mid - d)) return figure(mid - d, false);
+    if (mid + d + half <= to && clear(mid + d)) return figure(mid + d, false);
+  }
+  return figure(mid, true);
 }

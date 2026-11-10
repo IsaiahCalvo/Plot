@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { feetInches } from "../src/document/wall-fields/draw-wall.ts";
-import { wallFieldSet } from "../src/document/wall-fields/columns.ts";
+import { feetInches, onShelf, wallPrims } from "../src/document/wall-fields/draw-wall.ts";
+import { wallFieldPlan, wallFieldSet } from "../src/document/wall-fields/columns.ts";
+import { pt, textWidth } from "../src/document/typical-gen/geometry.ts";
+import { schoolJob } from "./wall-fields-job.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { readFileSync } from "node:fs";
 
@@ -31,5 +33,19 @@ describe("wall layout dimensions", () => {
       expect(words.filter((word) => /^\d+'-\d/.test(word ?? "")).length).toBeGreaterThanOrEqual(2);
       if (c.closetKey === "closet-mdf") expect(words).toContain("4'-11 3/4\"");
     }
+  });
+  it("writes the width figure clear of the nipples that run up to the trough (look pass 10)", () => {
+    // One box alone on the plywood: its nipple pair runs up through the middle of its own width.
+    const gear = wallFieldPlan(schoolJob({ doors: 8, cameras: 20, aps: 6 })).gear.find((item) => item.wall.some((g) => !onShelf(g)))!;
+    const lone = { ...gear, wall: [gear.wall.find((g) => !onShelf(g))!] };
+    const prims = wallPrims(lone, () => undefined);
+    const line = prims.flatMap((p) => (p.t === "line" && p.tag === "equipmentWidth" && Math.abs(p.y1 - p.y2) < 1e-9 && Math.abs(p.x1 - p.x2) > pt(10) ? [p] : []))[0]!;
+    const figure = prims.flatMap((p) => (p.t === "text" && p.tag === "dimension" && Math.abs(p.y - line.y1) < pt(4) ? [p] : []))[0]!;
+    const half = textWidth(figure.s, figure.size) / 2;
+    const nipples = prims.flatMap((p) => (p.t === "line" && p.tag === "nipple" && Math.abs(p.x1 - p.x2) < 1e-9 && Math.min(p.y1, p.y2) < line.y1 && Math.max(p.y1, p.y2) >= line.y1 ? [p.x1] : []));
+    expect(nipples.length).toBe(2);
+    for (const x of nipples) expect(Math.abs(x - figure.x)).toBeGreaterThan(half);
+    expect(figure.x - half).toBeGreaterThanOrEqual(Math.min(line.x1, line.x2));
+    expect(figure.x + half).toBeLessThanOrEqual(Math.max(line.x1, line.x2));
   });
 });
