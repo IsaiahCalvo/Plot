@@ -212,6 +212,9 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
 /**
  * A last page under this share of the Sheet's rows is a few rows alone. A fifth: Englewood's parts list left
  * eight rows and a total on G06, 12.2 % of the Sheet, just over the first line drawn at 12 % (look pass 5).
+ * Not more: at 35 % Watchung's Cable Schedule evened its two pages and the last had no room left for the
+ * Bill of Materials that rides it, which cost a Sheet (look pass 8). A third of a page with room for the
+ * short schedules after it is worth more than two even pages.
  */
 const ORPHAN_SHARE = 0.2;
 /** How far the line pitch may close up to take those rows back onto the page before. */

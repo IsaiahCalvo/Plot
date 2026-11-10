@@ -90,3 +90,18 @@ on site. So the Sheet stays a worksheet with room to write, and now says so: whe
 is blank on every row, "Blank columns are filled in on site as the network is set up." prints at
 the right of the title line, on screen and on paper. A column nobody wants on paper comes off in
 Print.
+
+## 2026-11-10: look pass 8, short tables alone
+
+- **A long schedule's last page names its riders.** "Cable Schedule 2 of 2, Patching Schedule"; with two or
+  more tables under it, "Cable Schedule 2 of 2 and other Schedules" (`setScheduleWants`). The Drawing List
+  named the table nowhere (Watchung G13, Saddle River G03).
+- **A Section's leftover short schedule rides G.** When a Section's last schedule Sheet holds only short
+  tables and is under two fifths full, they ride a G Sheet with room (`TAIL_GUEST_SHARE`, `placeGuestsWith`).
+  Kent Place's nine-row Amplifier Schedule sat alone on K03.
+- **A last page of a fifth to a half of a Sheet stays as it is** (`ORPHAN_SHARE`, layout.ts, a fifth). Tried at 35 % for
+  Kent Place I02 (four tall rows): Watchung's Cable Schedule then evened its pages and had no room for the
+  Bill of Materials that rides its last page, which cost a Sheet.
+- **The Patching Schedule comes back from D01 with one inch to spare**, not three (`PATCHING_BACK_ROOM_IN`):
+  a job saved with D01 kept it though the table fit (Noor, Noor Add-on). Where no G Sheet has the room it
+  keeps D01 (Fort Lee, YMCA, Cape May Community Center, St Leos).
