@@ -14,6 +14,9 @@ describe("set mark", () => {
     expect(setMark(opened)).toBe(setMark(job));
     expect(setMark({ b: 1, a: [1, { d: 2, c: 3 }] })).toBe(setMark({ a: [1, { c: 3, d: 2 }], b: 1 }));
     expect(setMark({ ...job, selection: { kind: "none" }, lastOpenSheetId: "C1" })).toBe(setMark(job));
+    // The desk remembers where it set each bubble, outside undo: not a change to the set.
+    const kept = { ...job, devices: job.devices.map((device) => ({ ...device, tagKept: { dxIn: 0, dyIn: 0.63, wIn: 0.375, hIn: 0.375, rIn: 0.417 } })) };
+    expect(setMark(kept)).toBe(setMark(job));
     const started = Date.now();
     setMark(job);
     expect(Date.now() - started).toBeLessThan(200);

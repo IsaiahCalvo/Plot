@@ -5,7 +5,8 @@
  */
 
 /** Left out: the issues themselves and what an issue writes, and working state that prints nothing. */
-const SKIP = new Set(["issues", "revisions", "revisionsFrom", "basisLine", "selection", "lastOpenSheetId", "scheduleView", "project", "views", "tagCounters", "updatedAt"]);
+/** Also `tagKept`: the desk's own memory of where it last set a bubble, written outside undo (a rename and its undo left 37 of them behind on Sample School). */
+const SKIP = new Set(["issues", "revisions", "revisionsFrom", "basisLine", "selection", "lastOpenSheetId", "scheduleView", "project", "views", "tagCounters", "updatedAt", "tagKept"]);
 
 /** A plan's own bytes: the picture does not change under a job, and hashing megabytes per edit is slow. */
 const LONG = 4000;
