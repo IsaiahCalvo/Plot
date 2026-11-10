@@ -200,12 +200,36 @@ export function shortReason(why: string): string {
  * alike, and floating, so no row under the field moves (the note that used
  * to sit under the row pushed the rows below it down, seven lines for a floor).
  */
-export function sayAtField(field: HTMLElement, words: string): void {
+export function sayAtField(field: HTMLElement, words: string, clearOf?: () => Element | null): void {
   say(field, shortReason(words), REASON_MS, true);
+  if (clearOf) void keepClear(field, clearOf);
   // The reason leaves with the first key of the fix.
   field.addEventListener("input", () => tipFor === field && hideFieldTip(), { once: true });
   // A value refused as the field is left (Tab, a click away) is said after the leaving: the tip runs out its time.
   tipStays = true;
+}
+
+/**
+ * A tip that comes with something it opened (a menu, a window, a panel) must
+ * not cover it. Under the field is tried first, as every tip sits; then
+ * above, left and right of it. With no clear side the tip goes: what opened
+ * says more than the tip does.
+ */
+async function keepClear(field: HTMLElement, clearOf: () => Element | null): Promise<void> {
+  const node = tipNode();
+  const covers = (): boolean => {
+    const other = clearOf();
+    if (!other || node.hidden) return false;
+    const a = node.getBoundingClientRect();
+    const b = other.getBoundingClientRect();
+    return b.width > 0 && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  };
+  for (const placement of ["bottom-start", "top-start", "left-start", "right-start"] as const) {
+    if (tipFor !== field || node.hidden) return;
+    await placeFloating(node, field, { placement, gap: 4, margin: 4 });
+    if (!covers()) return;
+  }
+  if (tipFor === field) hideFieldTip();
 }
 
 /**

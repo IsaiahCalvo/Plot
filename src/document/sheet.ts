@@ -28,6 +28,8 @@ export const AUTHORED_SHEET_KINDS = [
   "riser",
   // The System Diagram Plot draws from the job (system-page/diagram-sheets.ts), SE-011's SEC-D01.
   "diagram",
+  // The Device photo pages Plot lays out from the job's photos (photo-page/photo-sheets.ts).
+  "photos",
 ] as const;
 
 export const EXCLUDED_SHEET_KINDS = ["transmittal", "cutSheet", "attachment"] as const;
@@ -289,6 +291,20 @@ export function viewportBoxInches(sheet: Sheet): { x: number; y: number; w: numb
   };
 }
 
+/**
+ * The inside of a Viewport is an endless canvas (Isaiah, Nov 10: "these should be infinite canvases within the
+ * viewports of every page"): a Device, Shape, Pathway, Marker or Dimension may sit anywhere, and the Viewport's
+ * frame is the only crop, on the desk and in print. This far past the Viewport's own box (in) a point is a typed
+ * slip, not a place: `--to 999,999` once put a Device where nobody could find it (bughunt 15).
+ */
+export const CANVAS_REACH_IN = 500;
+
+/** True when a point is past the canvas's reach (or not a point at all). */
+export function offCanvas(sheet: Sheet, xIn: number, yIn: number): boolean {
+  const box = viewportBoxInches(sheet);
+  return !(xIn >= -CANVAS_REACH_IN && yIn >= -CANVAS_REACH_IN && xIn <= box.w + CANVAS_REACH_IN && yIn <= box.h + CANVAS_REACH_IN);
+}
+
 export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): SheetTemplate {
   return { id: template.id, paper: template.paper };
 }
@@ -330,7 +346,7 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
   // A layout he draws himself is to scale (slice 18): its scale, true on the paper it prints on.
   if (sheet.handLayout) return scaleLabelOnPaper(scaleOf(sheet.handLayout.scale), paper);
   const front = sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList";
-  if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
+  if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "photos" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
     return "None";
   }
   const label = drawingScaleLabel(sheet, paper);
@@ -345,7 +361,7 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
  * `titleBlockScaleLabel` prints it (UI audit 3, item 5).
  */
 export function scaleHint(sheet: Sheet): string {
-  const fixed = sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "typical";
+  const fixed = sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "photos" || sheet.kind === "typical";
   if (fixed) return "This page has no scale, so it prints None.";
   const unscaled = /^B\d+$/.test(sheet.id) ? "NTS" : "None";
   if (sheet.viewport.underlay) return `Calibrate sets this from two points on the Underlay. With no scale it prints ${unscaled}.`;

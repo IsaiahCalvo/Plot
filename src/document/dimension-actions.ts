@@ -9,7 +9,7 @@ import {
 } from "./dimension.ts";
 import { distance, requireFinite, requirePoint, type Point } from "./geom.ts";
 import { isLayerLocked, LAYER_DIMENSIONS } from "./layers.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet, offCanvas } from "./sheet.ts";
 import { defaultStroke, type Shape } from "./shapes.ts";
 
 /**
@@ -58,9 +58,7 @@ function cleanStyle(style: Partial<DimensionStyle> | undefined, base: DimensionS
 
 function inView(sheet: Sheet, point: Point, label: string): Point {
   const checked = requirePoint(point, label);
-  const view = viewportBoxInches(sheet);
-  const slack = 0.01;
-  if (checked.xIn < -slack || checked.yIn < -slack || checked.xIn > view.w + slack || checked.yIn > view.h + slack) {
+  if (offCanvas(sheet, checked.xIn, checked.yIn)) {
     throw new Error("Place a Dimension inside the Viewport");
   }
   return checked;

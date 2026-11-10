@@ -1,6 +1,6 @@
 import { dropSizeInches, requireBlock, requireViewportPoint } from "./device.ts";
 import type { Device, Stencil } from "./device.ts";
-import { viewportBoxInches, emptyRevisionRow, REVISION_ROW_COUNT, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, emptyRevisionRow, REVISION_ROW_COUNT, type Sheet, CANVAS_REACH_IN } from "./sheet.ts";
 
 /**
  * The removals and moves the first build left out (completeness pass,
@@ -84,10 +84,11 @@ export function applyManageSheetAction(sheet: Sheet, action: Exclude<ManageActio
   }
 }
 
-/** A Marker dragged past the Viewport edge stops at it, as a Device does. */
+/** A Marker goes wherever he drags it, as a Device does: only a point past the canvas's reach is pulled back. */
 function inViewport(sheet: Sheet, xIn: number, yIn: number): { xIn: number; yIn: number } {
   const box = viewportBoxInches(sheet);
-  return { xIn: Math.min(Math.max(xIn, 0), box.w), yIn: Math.min(Math.max(yIn, 0), box.h) };
+  const far = CANVAS_REACH_IN;
+  return { xIn: Math.min(Math.max(xIn, -far), box.w + far), yIn: Math.min(Math.max(yIn, -far), box.h + far) };
 }
 
 /** The Unplaced Device lands where he let go, at the Project's symbol size. Its tag stays its identity. */

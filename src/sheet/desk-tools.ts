@@ -1,3 +1,4 @@
+import { offCanvas } from "../document/sheet.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
 import { midActive, overrideRefuses, spendSnapOverride, throughMid } from "./snap-override.ts";
 import {
@@ -33,7 +34,7 @@ function turnBy(x: number, y: number, deg: number): { x: number; y: number } {
 function uprightOf(shape: Shape, frame: ShapeFrame): Shape {
   return rotateShapeAbout(shape, -frame.deg, frameMiddle(frame));
 }
-import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
+import { reachOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
@@ -676,7 +677,7 @@ export function bindUnderlay(input: {
     if (streamsNow(tool) && !calibrate.session && !input.pendingBlockId && !input.pendingMarkerNoteId) {
       const raw = pointFromEvent(event);
       const view = viewportBoxInches(input.sheet);
-      if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
+      if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -729,7 +730,7 @@ export function bindUnderlay(input: {
       }
       const raw = pointFromEvent(event);
       const view = viewportBoxInches(input.sheet);
-      if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
+      if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
         event.preventDefault();
         event.stopPropagation();
         const hint = input.root.querySelector(".desk-hint");
@@ -1215,7 +1216,7 @@ export function bindDrawGestures(input: {
     }
     const raw = pointFrom(event);
     const view = viewportBoxInches(input.sheet);
-    if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
+    if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
       return;
     }
     arm();
@@ -1798,7 +1799,7 @@ export function bindShapeEditing(input: {
         lines = guide.lines;
       }
       // The pick stops at the Viewport's edge, whole (frame-hold.ts).
-      const hold = holdDelta(drag.paints, dx, dy, frameOf(input.sheet));
+      const hold = holdDelta(drag.paints, dx, dy, reachOf(input.sheet));
       drag.held = hold.held;
       dx = hold.dxIn;
       dy = hold.dyIn;

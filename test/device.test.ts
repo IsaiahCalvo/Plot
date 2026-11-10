@@ -213,20 +213,14 @@ describe("drop Device", () => {
     expect(document.devices.map((device) => device.name)).toEqual(["D-1-01", "D-1-02"]);
   });
 
-  it("rejects a drop off the Viewport", () => {
+  it("takes a drop past the Viewport's own box (an endless canvas), and refuses only a typed slip far off it", () => {
     const document = projectOnFloor(1);
-    expect(() =>
-      applyAction({
-        document,
-        action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: -1, yIn: 2 },
-      }),
-    ).toThrow(/Viewport/);
-    expect(() =>
-      applyAction({
-        document,
-        action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 40, yIn: 2 },
-      }),
-    ).toThrow(/Viewport/);
+    for (const xIn of [-1, 40]) {
+      const dropped = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn, yIn: 2 } });
+      expect(dropped.devices.at(-1)!.placement).toMatchObject({ kind: "placed", xIn, yIn: 2 });
+    }
+    expect(() => applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 999, yIn: 2 } })).toThrow(/Viewport/);
+    expect(() => applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 2, yIn: -600 } })).toThrow(/Viewport/);
   });
 
   it("keeps a symbol one paper size whatever the Drawing Scale", () => {

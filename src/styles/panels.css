@@ -3840,6 +3840,18 @@ button.sc-sync:hover > span {
   box-shadow: var(--focus-ring);
 }
 
+/* A Device's site photo under its Photo row: the whole picture, small. */
+.dp-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 180px;
+  object-fit: contain;
+  margin: var(--sp-05) 0;
+  border-radius: var(--r-small);
+  background: var(--fill);
+}
+
 /* A custom table's Columns control (slice 17): names to type over, in the Print panel's look. */
 .ct-cols .ct-col {
   gap: var(--sp-05);

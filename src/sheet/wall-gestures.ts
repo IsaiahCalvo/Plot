@@ -1,7 +1,7 @@
 import type { Point } from "../document/geom.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import type { PlotAction } from "../document/model.ts";
-import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { offCanvas, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { armTool, selectItems } from "../shell/contracts.ts";
 import { chromeState } from "../shell/chrome-state.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -101,7 +101,7 @@ function onToolDown(event: PointerEvent): void {
   }
   const view = viewportBoxInches(c.sheet);
   const point = c.pointFrom(event);
-  if (point.xIn < 0 || point.yIn < 0 || point.xIn > view.w || point.yIn > view.h) {
+  if (offCanvas(c.sheet, point.xIn, point.yIn)) {
     return;
   }
   event.preventDefault();

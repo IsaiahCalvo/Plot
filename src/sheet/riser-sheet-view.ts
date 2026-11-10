@@ -36,10 +36,11 @@ function textSvg(item: Extract<RiserItem, { kind: "text" }>, attrs: string): str
   const size = r(item.sizePt / 72);
   const cls = `rs-text${item.bold ? " is-bold" : ""}${item.italic ? " is-italic" : ""}`;
   const label = item.label ? ` data-riser-label="${esc(item.label)}"` : "";
+  const floor = item.floor ? ` data-riser-floor="${esc(item.floor)}"` : "";
   const body = textRuns(item)
     .map((run) => (run.rise > 0 ? `<tspan font-size="${r(run.sizePt / 72)}" dy="${r(-run.rise / 72)}">${esc(run.text)}</tspan><tspan dy="${r(run.rise / 72)}"></tspan>` : esc(run.text)))
     .join("");
-  return `<text class="${cls}"${attrs}${label} x="${r(item.x)}" y="${r(item.y)}" font-size="${size}" text-anchor="${item.anchor}">${body}</text>`;
+  return `<text class="${cls}"${attrs}${label}${floor} x="${r(item.x)}" y="${r(item.y)}" font-size="${size}" text-anchor="${item.anchor}">${body}</text>`;
 }
 
 /**

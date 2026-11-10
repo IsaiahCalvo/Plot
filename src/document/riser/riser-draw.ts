@@ -48,7 +48,7 @@ export type Placed = {
 /** "4th Floor" with its "th" raised, flush right over the floor line. */
 export function floorText(u: Units, x: number, baseline: number, floor: number, names?: FloorNames, building = ""): RiserItem {
   const name = floorNameIn(names, building, floor);
-  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: supOf(name) });
+  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: supOf(name), floor: `${building}|${floor}` });
 }
 
 /** Branch y for each row, bottom up: the last row 15.8 u over the floor line, the rest spread over the band. */

@@ -10,7 +10,7 @@ import {
   type Pathway,
   type PathwayKind,
 } from "./pathways.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet, offCanvas, CANVAS_REACH_IN } from "./sheet.ts";
 
 /**
  * The edits a Pathway takes, each one undo step: draw one, and change one
@@ -62,14 +62,12 @@ function refuseLocked(sheet: Sheet): void {
   }
 }
 
-/** Two or more points inside the Viewport, with repeats dropped, and some length to them. */
+/** Two or more points on the canvas, with repeats dropped, and some length to them. */
 function cleanPoints(sheet: Sheet, points: readonly Point[]): Point[] {
-  const view = viewportBoxInches(sheet);
-  const slack = 0.01;
   const out: Point[] = [];
   for (const raw of points) {
     const point = requirePoint(raw, "Pathway point");
-    if (point.xIn < -slack || point.yIn < -slack || point.xIn > view.w + slack || point.yIn > view.h + slack) {
+    if (offCanvas(sheet, point.xIn, point.yIn)) {
       throw new Error("Draw a pathway inside the Viewport");
     }
     if (!out.length || !samePoint(out[out.length - 1]!, point)) out.push(point);
@@ -180,7 +178,7 @@ export function carryPathwaysOn(sheet: Sheet, pathwayIds: readonly string[], to:
   if (wanted.size === 0 || !sheet.pathways?.some((item) => wanted.has(item.id))) return sheet;
   refuseLocked(sheet);
   const view = viewportBoxInches(sheet);
-  const keep = (point: Point): Point => ({ xIn: Math.min(view.w, Math.max(0, point.xIn)), yIn: Math.min(view.h, Math.max(0, point.yIn)) });
+  const keep = (point: Point): Point => ({ xIn: Math.min(view.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)), yIn: Math.min(view.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)) });
   return { ...sheet, pathways: sheet.pathways.map((item) => (wanted.has(item.id) ? { ...item, points: item.points.map((point) => keep(to(point))) } : item)) };
 }
 
@@ -194,7 +192,7 @@ export function copyPathwaysOn(sheet: Sheet, pathways: readonly Pathway[], to: (
   if (pathways.length === 0) return { sheet, made: [] };
   refuseLocked(sheet);
   const view = viewportBoxInches(sheet);
-  const keep = (point: Point): Point => ({ xIn: Math.min(view.w, Math.max(0, point.xIn)), yIn: Math.min(view.h, Math.max(0, point.yIn)) });
+  const keep = (point: Point): Point => ({ xIn: Math.min(view.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)), yIn: Math.min(view.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)) });
   const made = pathways.map((pathway) => ({
     ...structuredClone(pathway),
     id: crypto.randomUUID(),

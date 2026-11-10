@@ -100,7 +100,8 @@ describe("two MP1502s share one Trove1 (South Amboy MS/HS)", () => {
     expect(build.supplies.map((s) => s.product.model)).toEqual(["eFlow4NB"]);
     const texts = panelJob(gweJob("MonitorCast MP1502", 16) as never).findings.map((f) => f.text).join("\n");
     expect(texts).not.toMatch(/Too many gateways|Too many boards/);
-  });
+    // Two full panel builds: over the 5 s default when the whole suite loads the machine, well under it alone.
+  }, 30_000);
 
   it("16 GWE take 24 VDC (100 mA each) from the kit's one supply; 8 stay on 12 VDC", () => {
     const big = panelJob(gweJob("MonitorCast MP1502", 16) as never);

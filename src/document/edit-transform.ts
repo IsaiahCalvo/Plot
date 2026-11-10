@@ -1,7 +1,7 @@
 import { dropDeviceOn, normalRotation, type Device, type Stencil } from "./device.ts";
 import type { Point } from "./geom.ts";
 import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, stretchShapeAbout, translateShape, type Shape } from "./shapes.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet, CANVAS_REACH_IN } from "./sheet.ts";
 import { newShapeId, type EditPicks } from "./edit-shared.ts";
 import { carryPathwaysOn, copyPathwaysOn } from "./pathway-actions.ts";
 
@@ -106,8 +106,10 @@ export function reflection(a: Point, b: Point): Placement {
 }
 
 function clampToViewport(sheet: Sheet, point: Point): Point {
+  // The canvas is endless (sheet.ts CANVAS_REACH_IN): only a point past its reach is pulled back.
   const box = viewportBoxInches(sheet);
-  return { xIn: Math.min(box.w, Math.max(0, point.xIn)), yIn: Math.min(box.h, Math.max(0, point.yIn)) };
+  const far = CANVAS_REACH_IN;
+  return { xIn: Math.min(box.w + far, Math.max(-far, point.xIn)), yIn: Math.min(box.h + far, Math.max(-far, point.yIn)) };
 }
 
 function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point, turn = 0): Device {

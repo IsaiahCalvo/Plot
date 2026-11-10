@@ -70,6 +70,8 @@ import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { isPhotoSheet, type PhotoHost } from "./photo-page/photo-sheets.ts";
+import { drawPhotoSheet } from "./photo-page/print-photos.ts";
 import { drawDiagramSheet } from "./system-page/print-diagram.ts";
 import type { DiagramHost } from "./system-page/diagram-model.ts";
 import { drawSource } from "./recipes/page-state.ts";
@@ -442,6 +444,7 @@ function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: S
   if (isPatchingSheet(drawn)) drawPatchingTable(page, host, drawn, document.patchingTableStyle);
   else if (isDetailSheet(drawn)) drawDetailSheet(page, host, drawn);
   else if (isRiserSheet(drawn)) drawRiserSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] }, drawn);
+  else if (isPhotoSheet(drawn)) drawPhotoSheet(page, host as unknown as PhotoHost, drawn);
   else if (isSystemDiagramSheet(drawn)) drawDiagramSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as DiagramHost, drawn);
   else if (isSetScheduleSheet(drawn)) drawSetScheduleSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as SetScheduleHost, drawn);
   // The cover, Legend and Drawing List lock too (slice 13 leftovers): a locked one draws from its copy.
@@ -464,36 +467,45 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
   const page = new PdfPageBuilder();
   let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet, draft);
+  // On every page the Viewport's frame is the only crop: what he drew or dragged past it never prints over the
+  // title block (the canvas inside is endless, sheet.ts CANVAS_REACH_IN).
+  const framed = (draw: () => void): void => {
+    page.save();
+    clipToViewport(page, sheet);
+    draw();
+    page.restore();
+    drawViewportEdge(page, sheet);
+  };
   if (isPatchingSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawMadeContent(page, document, sheet);
+      drawShapes(page, sheet);
+    });
   } else if (isDetailSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => drawMadeContent(page, document, sheet));
   } else if (isFrontSheet(sheet)) {
     // The cover, Legend and Drawing List draw themselves from the job; the
     // cover's numbered Notes print over the empty bottom of its frame.
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawMadeContent(page, document, sheet);
+      drawShapes(page, sheet);
+    });
     drawNotesFrame(page, sheet, false, notesWords(document, sheet));
-  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
-  } else if (isSetScheduleSheet(sheet)) {
-    drawMadeContent(page, document, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+  } else if (isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet)) {
+    framed(() => {
+      drawMadeContent(page, document, sheet);
+      drawShapes(page, sheet);
+    });
   } else if (isHandLayoutSheet(sheet)) {
-    drawHandLayoutSheet(page, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawHandLayoutSheet(page, sheet);
+      drawShapes(page, sheet);
+    });
   } else if (isCustomTableSheet(sheet)) {
-    drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
-    drawShapes(page, sheet);
-    drawViewportEdge(page, sheet);
+    framed(() => {
+      drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
+      drawShapes(page, sheet);
+    });
   } else {
     // Everything in the Viewport is cut at the border's inner edge, as the
     // desk cuts it, and the border prints on top.
@@ -559,7 +571,7 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
-    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
@@ -631,7 +643,7 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
   const sheets = given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
-  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
+  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   // One Sheet at a time, with a breath between: 45 Sheets drew in one frozen block of 40 seconds
   // with nothing on screen but "Issuing…" (Nov 9 walk).
   const built: ReturnType<typeof renderSheetPage>[] = [];
