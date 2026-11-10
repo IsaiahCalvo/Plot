@@ -793,6 +793,12 @@
   cursor: copy;
 }
 
+/* A Line's or Arrow's middle grip moves the Line; only a Polyline's adds a corner. */
+[data-mid-moves] .handle-ghost,
+[data-mid-moves] .handle-pad[data-handle^="m"] {
+  cursor: move;
+}
+
 .select-ticks {
   fill: none;
   stroke: var(--select);

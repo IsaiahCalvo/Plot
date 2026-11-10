@@ -878,7 +878,9 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
   const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${kitMarks}${marks}</g>`;
+  // A Line's or Arrow's middle grip moves it (Alt bends it), so its pointer says move, not add.
+  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : "";
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}"${midMoves}>${kitMarks}${marks}</g>`;
 }
 
 const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);

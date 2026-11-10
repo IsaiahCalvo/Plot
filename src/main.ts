@@ -5874,6 +5874,17 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
     return;
   }
   try {
+    if (text === "") {
+      // Every word erased: the box goes, in one Undo step.
+      const word = findSheet(state.document, state.selectedSheetId)?.shapes.find((shape) => shape.id === shapeId)?.geom.kind === "callout" ? "Callout" : "Text box";
+      state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: shapeId }] } });
+      state.document = applyTracked({ document: state.document, action: { type: "deleteSelection" } });
+      render();
+      await persistOpen("Saved");
+      setStatus(`Deleted the empty ${word}`);
+      render();
+      return;
+    }
     state.document = applyTracked({
       document: state.document,
       action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },

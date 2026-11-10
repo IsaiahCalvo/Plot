@@ -548,6 +548,69 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
+  // A drag on a picked Line's middle grip moves the Line, but the pointer over it was
+  // the "add" one that a Polyline's middle grip shows, where a drag does add a corner.
+  it("the pointer over a Line's middle grip says move, and over a Polyline's says add", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const midCursor = (): Promise<string> =>
+      page.evaluate(() => {
+        const grip = document.querySelector("[data-desk] .handle-ghost[data-handle=m0]")!;
+        return getComputedStyle(grip).cursor;
+      });
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=line]")?.click());
+    await page.mouse.move(300, 330);
+    await page.mouse.down();
+    await page.mouse.move(400, 390, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForSelector("[data-desk] .handle-ghost[data-handle=m0]");
+    expect(await midCursor()).toBe("move");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=polyline]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "polyline");
+    await page.mouse.click(300, 430);
+    await page.waitForTimeout(200);
+    await page.mouse.click(400, 460);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
+    await page.waitForSelector("[data-desk] .handle-ghost[data-handle=m0]");
+    expect(await midCursor()).toBe("copy");
+    await page.context().close();
+  }, 90_000);
+
+  // Erasing every word of a Text box and clicking away put the old words back, as if the
+  // edit had not taken. AutoCAD and Visio drop the empty text; one Undo brings it back.
+  it("a Text box whose words are all erased goes away, and Undo brings it back", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    const boxes = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-text-layer] [data-text-shape]").length);
+    const before = await boxes();
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=text]")?.click());
+    await page.mouse.move(300, 330);
+    await page.mouse.down();
+    await page.mouse.move(400, 390, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForSelector("[data-text-editor] textarea");
+    await page.keyboard.type("Hello");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n + 1, before);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-text-editor] textarea");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await page.mouse.click(empty.x + 40, empty.y + 200);
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n, before);
+    expect((await seen(page)).undo).toBe("Undo Delete the selection");
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n + 1, before);
+    expect(await page.evaluate(() => [...document.querySelectorAll("[data-text-layer] [data-text-shape]")].some((n) => n.textContent?.includes("Hello")))).toBe(true);
+    await page.context().close();
+  }, 90_000);
+
   // In the Viewport a drag with the wheel button panned from a Device but not
   // from the plan itself, which is most of what is under the pointer. AutoCAD
   // pans from anywhere, and in the middle of a command too.
