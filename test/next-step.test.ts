@@ -116,6 +116,17 @@ describe("the Next card leads a paging job to its zones and its amplifier", () =
     expect(nextStep({ ...done, speakersWithNoZone: { sheetId: "B1", deviceIds: [] }, speakersWithNoAmp: 0 })?.kind).toBe("address");
   });
 
+  it("asks for a master clock when clocks have none", () => {
+    expect(nextStep({ ...done, clocksWithNoMaster: 2 })).toMatchObject({ kind: "master", label: "Add a master clock for 2 clocks" });
+    expect(nextStep({ ...done, clocksWithNoMaster: 1 })?.why).toContain("It takes its time");
+    expect(nextStep({ ...done, speakersWithNoAmp: 1, clocksWithNoMaster: 2 })?.kind).toBe("amp");
+  });
+
+  it("asks for a LENS head end when strobes and buttons have none", () => {
+    expect(nextStep({ ...done, lensWithNoHead: 4 })).toMatchObject({ kind: "lens", label: "Add a LENS head end for 4 Devices" });
+    expect(nextStep({ ...done, lensWithNoHead: 1 })?.label).toBe("Add a LENS head end for 1 Device");
+  });
+
   it("comes after the cables and the access panel", () => {
     expect(nextStep({ ...done, cablesToLand: 2, speakersWithNoAmp: 3 })?.kind).toBe("land");
     expect(nextStep({ ...done, doorsWithNoPanel: 2, speakersWithNoAmp: 3 })?.kind).toBe("panel");
