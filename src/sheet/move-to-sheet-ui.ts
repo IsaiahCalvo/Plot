@@ -16,22 +16,24 @@ function pickedDeviceIds(pick: readonly PickItem[] = currentItems()): string[] {
   return pick.filter((item) => item.kind === "device").map((item) => item.id);
 }
 
-/** One row per floor plan Sheet; the open one is off. Empty when nothing movable is picked. */
+/**
+ * One row per floor plan Sheet the Devices can go to. The Sheet they are on is left out: it was listed with a
+ * check and greyed, which read as an offer (hard walk 2026-11-10). Empty when nothing movable is picked or
+ * the job has no other plan Sheet.
+ */
 export function moveToSheetRows(pick: readonly PickItem[] = currentItems(), fromSheetId?: string): Row[] {
   const d = editDesk();
   const ids = pickedDeviceIds(pick);
   if (!d || ids.length === 0) return [];
   return allSheets(d.document)
-    .filter(holdsDevices)
+    .filter((sheet) => holdsDevices(sheet) && sheet.id !== (fromSheetId ?? d.sheet.id))
     .map((sheet) => {
       const number = drawingNumber(sheet.id);
       const title = sheet.name && sheet.name !== number ? ` · ${sheet.name}` : "";
-      const here = sheet.id === (fromSheetId ?? d.sheet.id);
       return {
         kind: "item" as const,
         id: `to-sheet:${sheet.id}`,
         label: `${number}${title}`,
-        ...(here ? { icon: "check" as const, off: true } : {}),
         run: () => moveDevicesToSheet(ids, sheet.id),
       };
     });

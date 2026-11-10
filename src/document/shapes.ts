@@ -1100,7 +1100,8 @@ function geomCenter(geom: ShapeGeom): Point {
  * Rotate about the Shape's own center. The model has no angle field, so a
  * Rectangle becomes the closed Polyline of its rotated corners rather than
  * pretending an axis-aligned box turned. A Text box and a Callout box stay
- * axis-aligned in printed space and are left alone.
+ * axis-aligned in printed space: about their own middle they are left alone,
+ * and about another point they ride round it, still level.
  */
 export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Shape {
   requireFinite(deg, "Rotation");
@@ -1118,7 +1119,14 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
     yIn: about.yIn + (point.xIn - about.xIn) * sin + (point.yIn - about.yIn) * cos,
   });
   if (shape.geom.kind === "text" || shape.geom.kind === "callout" || shape.geom.kind === "image") {
-    return shape;
+    // Its words stay level, but in a pick that turns about another point it rides round with the rest
+    // (PowerPoint and Survey keep each thing's place in the turned frame); left behind, the pick came apart.
+    const box = geomBox(shape.geom);
+    const middle = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+    const to = turn(middle);
+    const dx = to.xIn - middle.xIn;
+    const dy = to.yIn - middle.yIn;
+    return Math.hypot(dx, dy) < 1e-9 ? shape : translateShape(shape, dx, dy);
   }
   if (shape.geom.kind === "rectangle") {
     return turnedBy({ ...shape, geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map(turn), closed: true } }, shape, deg);

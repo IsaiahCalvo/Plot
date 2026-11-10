@@ -48,7 +48,7 @@ export function phoneBarInset(): number {
   return Math.max(0, window.innerHeight - bar.getBoundingClientRect().top);
 }
 
-function middleware(options: FloatOptions) {
+function middleware(options: FloatOptions, point = false) {
   const margin = options.margin ?? 8;
   const padding = { top: margin, left: margin, right: margin, bottom: margin + phoneBarInset() };
   const room = options.room?.();
@@ -63,7 +63,13 @@ function middleware(options: FloatOptions) {
           size({
             ...bounds,
             apply({ availableHeight, elements }) {
-              elements.floating.style.maxHeight = `${Math.max(options.minHeight ?? 120, Math.floor(availableHeight))}px`;
+              // A menu at the pointer, or beside its row, may cover its anchor, as a desktop's right-click menu
+              // does: it takes the whole window's height and shift slides it up into view. Capped to the room
+              // under the click, a 20-row menu opened low on a 900 px window showed half its rows and looked
+              // cut off by the window's edge (hard walk 2026-11-10).
+              const tall = (room ? room.height : window.innerHeight) - padding.top - padding.bottom;
+              const fit = point || /^(left|right)/.test(options.placement ?? "") ? tall : availableHeight;
+              elements.floating.style.maxHeight = `${Math.max(options.minHeight ?? 120, Math.floor(fit))}px`;
             },
           }),
         ]
@@ -82,7 +88,7 @@ export async function placeFloating(floating: HTMLElement, anchor: FloatAnchor, 
   const at = await computePosition(reference, floating, {
     strategy: "fixed",
     placement: options.placement ?? "bottom-start",
-    middleware: middleware(options),
+    middleware: middleware(options, !(anchor instanceof Element)),
   });
   floating.style.left = `${Math.round(at.x)}px`;
   floating.style.top = `${Math.round(at.y)}px`;

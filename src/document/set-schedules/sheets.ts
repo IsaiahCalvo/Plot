@@ -330,9 +330,11 @@ function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetS
     const rides = !isScheduleAlone(host, kind) && !detached.has(kind) && layout.pages.length === 1 && rowCount(tableOf(table, kind)) > 0;
     if (!rides) {
       open = null;
-      // A long schedule's last page takes the short ones that follow, unless he holds it or gave it its own Sheets.
-      if (layout.pages.length > 1 && !held && !isScheduleAlone(host, kind) && !detached.has(kind)) {
-        open = { kind, bottom: pageHeightIn(layout, hostPageOf(layout)), closed: null, patching: own.some(marksPatching) };
+      // A long schedule's last page takes the short ones that follow, unless he gave it its own Sheets. One he holds
+      // (his notes or a lock) takes no new schedule and keeps the ones it has: locking the pages that went out
+      // must not send a rider back to a Sheet of its own.
+      if (layout.pages.length > 1 && !isScheduleAlone(host, kind) && !detached.has(kind)) {
+        open = { kind, bottom: pageHeightIn(layout, hostPageOf(layout)), closed: held ? own.flatMap((sheet) => setScheduleRiders(sheet)) : null, patching: own.some(marksPatching) };
         sheets.push(open);
       }
       continue;

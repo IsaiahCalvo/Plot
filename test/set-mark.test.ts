@@ -17,6 +17,12 @@ describe("set mark", () => {
     // The desk remembers where it set each bubble, outside undo: not a change to the set.
     const kept = { ...job, devices: job.devices.map((device) => ({ ...device, tagKept: { dxIn: 0, dyIn: 0.63, wIn: 0.375, hIn: 0.375, rIn: 0.417 } })) };
     expect(setMark(kept)).toBe(setMark(job));
+    // Issue locks the pages that went out after it records the issue: the same set (hard walk 2026-11-10).
+    const drawn = job.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated).map((sheet) => sheet.id);
+    expect(drawn.length).toBeGreaterThan(0);
+    const locked = applyAction({ document: job, action: { type: "lockPages", sheetIds: drawn, revision: "0" } as never });
+    expect(locked).not.toBe(job);
+    expect(setMark(locked)).toBe(setMark(job));
     const started = Date.now();
     setMark(job);
     expect(Date.now() - started).toBeLessThan(200);
@@ -32,4 +38,13 @@ describe("set mark", () => {
     expect(issued.issues?.at(-1)?.setMark).toBe(setMark(issued));
     expect(issued.issues?.[0]?.setMark).toBeUndefined();
   }, 30000);
+
+  it("holds on a job's first issue, which makes its front matter", async () => {
+    const { createProject } = await import("../src/document/index.ts");
+    let job = applyAction({ document: createProject({ name: "First issue" }), action: { type: "createSheet", section: "B" } });
+    expect(job.front).toBeUndefined();
+    job = applyAction({ document: job, action: { type: "recordIssue", issue: { number: "0", date: "11/10/26", description: "Submittal", basis: "", by: "" } } as never });
+    expect(job.issues?.at(-1)?.setMark).toBe(setMark(job));
+    expect(setMark(parsePlot(serializePlot(job)))).toBe(setMark(job));
+  });
 });
