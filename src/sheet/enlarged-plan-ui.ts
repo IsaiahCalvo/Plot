@@ -1,3 +1,4 @@
+import { slot } from "../shell/paint-slots.ts";
 import "../styles/enlarged-plans.css";
 import { kitHandlesHtml } from "./kit-html.ts";
 import { findBlock, type Device, type Stencil } from "../document/device.ts";
@@ -197,21 +198,25 @@ export function renderEnlargedPlansHtml(input: {
   // With an added view live, the main view is the picture, so the edit shows there at once.
   const mainPicture = input.liveId
     ? `<div class="viewport-picture" data-viewport-picture="main" aria-hidden="true" style="left:${main.frame.xIn * px}px;top:${main.frame.yIn * px}px;width:${main.frame.widthIn * px}px;height:${main.frame.heightIn * px}px">${
-        input.mainDevicesHtml !== undefined
+        // Each still picture is its own paint slot: an edit that shows in a view swaps that picture
+        // alone. Left in the page's frame, every such edit built and bound the whole desk again:
+        // 92 ms after each release inside an added view on a job of 143 Devices (2026-11-10).
+        slot("view-still-main", input.mainDevicesHtml !== undefined
           ? viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px) + input.mainDevicesHtml, size)
-          : `${viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px), size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`
+          : `${viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px), size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`)
       }</div>`
     : "";
   const added = views
     .slice(1)
-    .filter((vp) => vp.id !== input.liveId)
-    .map((vp) => {
+    .map((vp, index) => ({ vp, index }))
+    .filter(({ vp }) => vp.id !== input.liveId)
+    .map(({ vp, index }) => {
       const picked = vp.id === pickedId;
       const shaped = vp.clip.kind === "polygon";
       return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}${shaped ? " is-shaped" : ""}" data-enlarged-plan="${esc(vp.id)}" data-kit-box style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px${shaped ? `;--view-clip:${shapeClipCss(vp)}` : ""}">
         ${shaped ? `<div class="enlarged-plan-hitshape"></div>` : ""}
-        <div class="enlarged-plan-clip">${viewBoxHtml(input.sheet, vp, px, planHtml, size)}</div>
-        <div class="enlarged-plan-devices">${input.viewDevicesHtml ? input.viewDevicesHtml(vp) : devicesHtml(input.host, input.sheet, vp, px)}</div>
+        <div class="enlarged-plan-clip">${slot(`view-still-${index}`, viewBoxHtml(input.sheet, vp, px, planHtml, size))}</div>
+        <div class="enlarged-plan-devices">${slot(`view-still-devices-${index}`, input.viewDevicesHtml ? input.viewDevicesHtml(vp) : devicesHtml(input.host, input.sheet, vp, px))}</div>
         ${shapeHtml(vp, px, picked)}
         ${titleHtml(vp, input.sheet, px)}
         ${vp.locked ? "" : kitHandlesHtml((handle) => `data-enlarged-resize="${handle}"`, "enlarged-kit-handle")}
