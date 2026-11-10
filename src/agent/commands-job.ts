@@ -129,7 +129,8 @@ export const JOB_COMMANDS: Command[] = [
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
-        textHeight: { ok: found.smallText.length === 0, minPt: MIN_TEXT_PT, ...(found.smallText.length ? { under: found.smallText.length, smallest: small } : {}) },
+        // Height is the glyph's height, so a word pressed narrower still reads its full size. Pressed words are listed for the eye, never a fault.
+        textHeight: { ok: found.smallText.length === 0, minPt: MIN_TEXT_PT, ...(found.smallText.length ? { under: found.smallText.length, smallest: small } : {}), ...(found.pressedText.length ? { pressedUnder80Percent: found.pressedText.length, narrowest: found.pressedText.slice(0, 5) } : {}) },
         templateWords: { ok: found.templateWords.length === 0, ...(found.templateWords.length ? { found: found.templateWords } : {}) },
         titleBlock: { ok: found.titleLines.length === 0, ...(found.titleLines.length ? { differ: found.titleLines } : {}) },
         plans: { ok: found.plans.length === 0, ...(found.plans.length ? { missing: found.plans } : {}) },

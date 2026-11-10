@@ -639,7 +639,7 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noFarEnd": {
       const one = warning.tags.length === 1;
-      return `${one ? "1 cable prints" : `${warning.tags.length} cables print`} a blank To on the Cable Schedule: ${listed(warning.tags)}. Land ${one ? "it" : "them"} on a switch or panel, or give the Typical's cable a home.`;
+      return `${one ? "1 cable prints" : `${warning.tags.length} cables print`} no far end on the Cable Schedule, To and Closet both blank: ${listed(warning.tags)}. Land ${one ? "it" : "them"} on a switch or panel, or give the Typical's cable a home.`;
     }
     case "offPlan": {
       const one = warning.tags.length === 1;

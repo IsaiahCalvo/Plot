@@ -70,11 +70,17 @@ SE-011 fails 1, 2, 3, 6, 7 and 9.
 
 ## The machine check
 
-`plot job check <job>` (src/document/set-check.ts) runs all nine checks on the set as Issue would print it and writes nothing. For check 5 it names a symbol on the plans that the Legend leaves out, a Device the job buys that no plan of the set shows, and a new Device on a plan that the Device Count misses. Existing Devices are on the Legend only, by design, so the two totals may differ by them. For check 4 a head-end box with no bubble (ACP, by the Nov 3 tag ruling) is named as not on its plan; that one is by design.
+`plot job check <job>` (src/document/set-check.ts) runs all nine checks on the set as Issue would print it and writes nothing. For check 5 it names a symbol on the plans that the Legend leaves out, a Device the job buys that no plan of the set shows, and a new Device on a plan that the Device Count misses. Existing Devices are on the Legend only, by design, so the two totals may differ by them. Rules: head-end gear (ACP, switch, NVR) is a labelled box with no bubble by the Nov 3 tag ruling, so check 4 does not look for its tag on the plan; a cable has a far end when its To or its Closet is filled (a switch by others leaves To blank); a plan Sheet with no plan under it (a pole Sheet) is left out of the north arrow, bar scale and cone checks; a Sheet with its own site (`plot sheet own-site`) is left out of the Site and Address check.
 
 ## In the Issue dialog
 
 Issue lists the same faults before the PDF goes out, each with Show me, and none stops the issue (the pattern of Revit's warnings list and of Preflight in Acrobat and Bluebeam: a list, a way to each fault, no block).
 
-- Live, read off the job when the dialog opens (src/document/issue-better.ts): a title block line that reads two ways across the set, a camera that shows no view, a cable with a blank To. Plans with no scale and cables with no length were there already.
+- Live, read off the job when the dialog opens (src/document/issue-better.ts): a title block line that reads two ways across the set, a camera that shows no view, a cable with no far end (To and Closet both blank). Plans with no scale and cables with no length were there already.
 - On demand, "Check the printed set": Plot draws the pages and reads them back (src/document/set-check.ts) for drawing text under 4.5 pt on 11x17 and for Devices on a plan that no schedule lists.
+
+## How text height is measured
+
+Height is the glyph's height: the font size through the page's vertical scale (`pageTexts` in src/document/pdf-links.ts). A word pressed narrower keeps its height, so a 4.5 pt tag pressed to 80% reads 4.5 pt here and in pdf.js. PyMuPDF's span size follows the pressed width and reads lower (4.2 to 4.4 pt); do not use it for this rule. Any read-back test should call `pageTexts` so the two never disagree.
+
+How far a word may be pressed: no drawing standard we found gives a number. Plot's floor is 0.8 (`SQUEEZE_MIN` in tag-bubble.ts, `PRESS_FLOOR` in set-check.ts): the usual CAD floor for a text style's width factor, and near Arial Narrow's 82%. `plot job check` lists words pressed further for the eye; it is not a fault.
