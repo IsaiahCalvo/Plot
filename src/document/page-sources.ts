@@ -14,7 +14,7 @@ import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } fro
 import { closetsOf } from "./wall-fields/closets.ts";
 import { boardRideOf, PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
-import { setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
+import { carriesPatching, setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
 import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, rowsOnPatchingSheet } from "./patching.ts";
 import { jobPanels } from "./panel-layout/doors.ts";
@@ -174,6 +174,11 @@ function diagramSources(doc: PlotDocument): PageSources {
   ], "To move the symbols yourself, use Detach: the page becomes Shapes you can drag.");
 }
 
+/** The Patching Schedule's table to open, on the Sheet it rides (set-schedules/sheets.ts, `patchingRide`). */
+function patchingLink(doc: PlotDocument, sheet: Sheet): PageLink[] {
+  return carriesPatching(doc, sheet) ? [{ label: "Table", words: "Patching Schedule", go: { kind: "schedule", schedule: "patching" } }] : [];
+}
+
 function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "enclosureSchedule"): PageSources {
   if (recipe === "enclosureSchedule") {
     const section = sectionOf(doc, sheet);
@@ -181,7 +186,7 @@ function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "en
     // The Board Schedule's tables print under it when both fit (panel-sheets.ts); the card's box splits them (page-card.ts).
     const how = boardRideOf(doc) ? "Plot lists every box from the wall layouts, and every board and supply under them." : "Plot lists every box from the wall layouts.";
     // The short schedules that print under it open their own tables, as on any shared schedule Sheet.
-    const riders: PageLink[] = setScheduleRiders(sheet).map((rider) => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } }));
+    const riders: PageLink[] = [...setScheduleRiders(sheet).map((rider): PageLink => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } })), ...patchingLink(doc, sheet)];
     return made(recipe, how, [...walls.map((one): PageLink => ({ label: drawingNumber(one.id), words: one.titleBlock.drawingTitle || one.name, go: { kind: "sheet", sheetId: one.id } })), ...riders], "");
   }
   const keys = wallClosetKeysOnSheet(doc, sheet);
@@ -229,7 +234,7 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
   const total = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Device");
   const words = pages < 2 ? total : `${here} of ${total}`;
   // The short schedules that share this Sheet (set-schedules/sheets.ts), each with its own table to open.
-  const riders: PageLink[] = setScheduleRiders(sheet).map((rider) => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } }));
+  const riders: PageLink[] = [...setScheduleRiders(sheet).map((rider): PageLink => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } })), ...patchingLink(doc, sheet)];
   return made(recipe, riders.length > 0 ? "Plot fills these tables from your Devices. Short ones share a Sheet." : "Plot fills the table from your Devices.", [
     { label: "Rows", words },
     { label: "Table", words: title, go: { kind: "schedule", schedule } },

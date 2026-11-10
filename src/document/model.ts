@@ -309,7 +309,7 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
 import { frontOf } from "./front-matter.ts";
-import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages } from "./schedule-actions.ts";
+import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
@@ -317,7 +317,7 @@ import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
-import { isSetScheduleSheet, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { carriesPatching, isSetScheduleSheet, patchingMarkedKeys, patchingMayRide, patchingRide, settlingPatching, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
 import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
 import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
@@ -1301,9 +1301,23 @@ function hasPatchingSheets(document: PlotDocument): boolean {
  * on Sheets. Looking at the schedule never adds a Sheet; only
  * `buildPatchingSchedule` (Put on Sheets) does.
  */
+function patchingSectionsOf(document: PlotDocument, on: boolean): PlotDocument["sections"] {
+  return buildPatchingScheduleOn({
+    sections: document.sections,
+    devices: document.devices,
+    stencil: document.stencil,
+    projectName: document.project.name,
+    closets: document.closets,
+    closetFloorRules: document.closetFloorRules,
+    riser: document.riser,
+  }, on) as PlotDocument["sections"];
+}
+
 function withPatchingSheets(document: PlotDocument): PlotDocument {
   // Slice 12: the Patching Schedule is automatic, in Section D once it has a row, until he takes it off the set.
-  const on = patchingInSet(document);
+  // Short, it prints on a Section G schedule Sheet and has no page of its own (set-schedules/sheets.ts, `patchingRide`).
+  // Whether it does is settled once, at the end of the step (`patchingRideInStep`): here a short one that has no Sheet yet waits for that.
+  const on = patchingInSet(document) && (hasPatchingSheets(document) || !patchingMayRide(document));
   if (!on && !hasPatchingSheets(document)) {
     return document;
   }
@@ -1965,7 +1979,7 @@ export function previewAction(input: { document: PlotDocument; action: PlotActio
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
 function syncStep(before: PlotDocument, held: PlotDocument, action: PlotAction): PlotDocument {
   const synced = customPagesInStep(before, closetSpotsStep(before, pathwaysInStep(before, diagramInStep(before, risersInStep(before, wallsInStep(before, detailsInStep(before, setSchedulesInStep(before, runsInStep(before, linksInStep(before, countersInStep(before, patchingInStep(before, relinkDimensions(before, reglueLines(before, followWalls(before, held)))))))))))))));
-  const kept = titlesFollowSystems(before, keptInStep(before, numberedInStep(before, boardInStep(before, synced)), action));
+  const kept = titlesFollowSystems(before, keptInStep(before, numberedInStep(before, patchingRideInStep(before, boardInStep(before, synced))), action));
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   if (action.type === "moveSheet" || action.type === "renumberSheets") return kept;
   const paged = newRiserPagesInIssue(before.sections, issuesFollowPages(before, kept));
@@ -2093,8 +2107,13 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
     const key = keyOf(sheet);
     return key ? [key, ...setScheduleRiders(sheet).map((kind) => `schedule|schedule:${kind}:1`)] : [];
   };
+  // The Patching Schedule on a G schedule Sheet (`patchingRide`): its revisions are that Sheet's.
+  const PATCHING_PAGE = "schedule|schedule:patching:1";
   const now = new Map<string, string>();
-  for (const sheet of allSheets(after)) for (const key of keysOf(sheet)) now.set(key, sheet.id);
+  for (const sheet of allSheets(after)) {
+    for (const key of keysOf(sheet)) now.set(key, sheet.id);
+    if (carriesPatching(after, sheet)) now.set(PATCHING_PAGE, sheet.id);
+  }
   // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its revisions are that Sheet's now.
   const lead = boardRideOf(after) ? allSheets(after).find((sheet) => sheet.generated?.recipe === "enclosureSchedule") : undefined;
   if (lead) now.set("boardSchedule|boardSchedule:1", lead.id);
@@ -2106,7 +2125,7 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
   let moved = false;
   const leadBefore = boardRideOf(before) ? allSheets(before).find((sheet) => sheet.generated?.recipe === "enclosureSchedule")?.id : undefined;
   for (const sheet of allSheets(before)) {
-    const keys = sheet.id === leadBefore ? [...keysOf(sheet), "boardSchedule|boardSchedule:1"] : keysOf(sheet);
+    const keys = [...keysOf(sheet), ...(sheet.id === leadBefore ? ["boardSchedule|boardSchedule:1"] : []), ...(carriesPatching(before, sheet) ? [PATCHING_PAGE] : [])];
     if (keys.length === 0) continue;
     const to = [...new Set(keys.flatMap((key) => now.get(key) ?? []))];
     const ways: (readonly [string | null, string])[] = keys.flatMap((key) => (now.has(key) ? [[key, now.get(key)!] as const] : []));
@@ -2252,15 +2271,49 @@ function boardInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   return rides === own ? withBoardPages(after) : after;
 }
 
+/**
+ * The Patching Schedule prints on a Section G schedule Sheet or on its own D Sheet, never both and
+ * never neither (set-schedules/sheets.ts, `patchingRide`). A step that changes which, or which Sheet
+ * it rides, lays D, G and the set schedules out again, so each Sheet's name says what it carries.
+ */
+function patchingRideInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (pagesHeld > 0 || after === before) return after;
+  return patchingRideSettled(after);
+}
+
+function patchingRideSettled(after: PlotDocument): PlotDocument {
+  const ride = patchingRide(after);
+  const own = hasPatchingSheets(after);
+  const now = ride?.key ?? null;
+  const marked = patchingMarkedKeys(after.sections);
+  const moves = (ride !== null) === own && (own || patchingInSet(after));
+  const named = marked.length === (now === null ? 0 : 1) && (marked[0] ?? null) === now;
+  if (!moves && named) return after;
+  const next = moves ? { ...after, sections: patchingSectionsOf(after, ride === null) } : after;
+  // The Sheet marked as carrying it is not the one it rides now: each Sheet's name and mark follow.
+  return named ? next : settlingPatching(now, () => withPatchingHost(next, [...marked, now]));
+}
+
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
-  const walled = withWallFieldSheets(after);
-  if (walled === after.sections) return after;
-  // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
-  const next = { ...after, sections: walled as PlotDocument["sections"] };
-  const sections = withSetScheduleSheets(next);
-  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+  return ridingAhead(after, () => {
+    const walled = withWallFieldSheets(after);
+    if (walled === after.sections) return after;
+    // The Enclosure Schedule leads the short G schedules (set-schedules/sheets.ts): when it comes or goes, they follow in the same step.
+    const next = { ...after, sections: walled as PlotDocument["sections"] };
+    const sections = withSetScheduleSheets(next);
+    return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+  });
+}
+
+/**
+ * Section G or the set schedules laid out with the Patching Schedule on the Sheet it will ride (`patchingRide`),
+ * so the Sheet is named and marked in the pass that lays it out anyway. Laying them out a second time at the
+ * end of the step, after every move, built each schedule's table over (a 16 door build moved it forty times).
+ */
+function ridingAhead(after: PlotDocument, lay: () => PlotDocument): PlotDocument {
+  return settlingPatching(patchingRide(after)?.key ?? null, lay);
 }
 
 /**
@@ -2349,8 +2402,10 @@ function withCellNotes(document: PlotDocument, notes: readonly CellNote[]): Plot
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && (after.sections === before.sections || onlyDrawingShapesDiffer(before.sections, after.sections)) && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides && after.bomItems === before.bomItems)) return after;
-  const sections = withSetScheduleSheets(after);
-  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  return ridingAhead(after, () => {
+    const sections = withSetScheduleSheets(after);
+    return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  });
 }
 
 /**
@@ -3433,7 +3488,7 @@ function applyActionCore(input: {
       };
     case "buildPatchingSchedule":
       return {
-        ...buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now),
+        ...patchingRideSettled(buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now)),
         scheduleView: "patching",
       };
     case "setScheduleInSet":
@@ -3948,6 +4003,11 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
   };
 }
 
+/** What a Sheet's `alsoSchedules` may name: a set schedule, or the Patching Schedule that rides it (`patchingRide`). */
+function isRiderMark(value: unknown): value is string {
+  return isSetScheduleKind(value) || value === "patching";
+}
+
 function parseMarker(value: unknown): Marker {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.noteId !== "string") {
     throw new PlotDocumentError("A Marker is damaged.");
@@ -4033,7 +4093,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
-    ...(Array.isArray(value.alsoSchedules) && value.alsoSchedules.some(isSetScheduleKind) ? { alsoSchedules: [...new Set(value.alsoSchedules.filter(isSetScheduleKind))] } : {}),
+    ...(Array.isArray(value.alsoSchedules) && value.alsoSchedules.some(isRiderMark) ? { alsoSchedules: [...new Set(value.alsoSchedules.filter(isRiderMark))] } : {}),
     views: parseSheetViews(value.views),
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
@@ -4224,6 +4284,8 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     Object.assign(parsed, { sections: withSetScheduleSheets(parsed) });
     // G's Enclosure Schedule leads them, so its Sheet takes its new title and the schedules under it.
     Object.assign(parsed, { sections: withWallFieldSheets(parsed) });
+    // A short Patching Schedule rides one of those Sheets and gives up D01 (`patchingRide`).
+    Object.assign(parsed, { sections: patchingRideSettled({ ...parsed }).sections });
   }
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });

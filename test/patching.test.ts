@@ -108,6 +108,8 @@ describe("Patching Schedule membership", () => {
     expect(ipDevicesOf(document)).toHaveLength(3);
     // Looking at the schedule never adds a Sheet; Put on Sheets does.
     expect(document.sections.flatMap((section) => section.sheets).some((sheet) => isPatchingSheet(sheet))).toBe(false);
+    // (A short one rides G's Schedules Sheet, patching-ride.test.ts: this job gives it its own.)
+    document = applyAction({ document, action: { type: "setScheduleAlone", kind: "patching", alone: true } });
     document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     expect(document.sections.find((section) => section.letter === "D")?.title).toBe("Schedules");
     expect(document.sections.find((section) => section.letter === "D")?.sheets.some((sheet) => isPatchingSheet(sheet))).toBe(true);

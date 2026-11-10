@@ -6,7 +6,7 @@ import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-
 import { withDetailSheets } from "./detail-sheets.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { BOARD_SHARE } from "./panel-sheets.ts";
-import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, patchingRide, settlingPatching, setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
 import type { Sheet } from "./sheet.ts";
 import { customIdOf, customSpec, customTableOf, isCustomKind } from "./tables/custom.ts";
@@ -72,10 +72,34 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
     const marked: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
     return withBoardPages(marked);
   }
+  if (kind === "patching") {
+    // The Patching Schedule rides a Section G schedule Sheet or keeps D01 (set-schedules/sheets.ts, `patchingRide`).
+    if (isScheduleAlone(document, kind) === alone) return document;
+    const marked: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
+    const ride = patchingRide(marked);
+    const on = !isScheduleOff(marked, kind) && ride === null && (patchingLinesOf(marked).length > 0 || marked.sections.some((section) => section.sheets.some(isPatchingSheet)));
+    return settlingPatching(ride?.key ?? null, () => withBoardPages({ ...marked, sections: patchingSections(marked, on) }));
+  }
   if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule or the Board Schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}.`);
   if (isScheduleAlone(document, kind) === alone) return document;
   // A schedule that rode Section G's Sheet from another Section changes that Sheet's name too (wall-fields/sheets.ts).
   return withBoardPages({ ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) });
+}
+
+/**
+ * The Patching Schedule's ride moved between the Sheets `hosts` name (null: its own Sheets): only the Sheets
+ * that carried or carry it are named and marked again, the Enclosure Schedule's by Section G, a set schedule's
+ * by the set schedules.
+ */
+export function withPatchingHost(document: PlotDocument, hosts: readonly (string | null)[]): PlotDocument {
+  const keys = hosts.filter((key): key is string => key !== null);
+  let next = document;
+  const lays = [...(keys.includes(ENCLOSURE_LEAD) ? [withWallFieldSheets] : []), ...(keys.some((key) => key !== ENCLOSURE_LEAD) ? [withSetScheduleSheets] : [])];
+  for (const lay of lays) {
+    const sections = (lay as (host: PlotDocument) => readonly unknown[])(next);
+    if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
+  }
+  return next;
 }
 
 /** Sections G and H and the set schedules laid out again, after the Board Schedule moved between G's Sheet and its own. */
