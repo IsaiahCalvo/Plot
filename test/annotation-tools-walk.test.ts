@@ -611,6 +611,41 @@ describe("annotation tools, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  // Copy a Shape, open another plan Sheet and paste: the copy landed picked, but the desk
+  // stayed in Sheet focus, where a click on the plan picks only the frame. Once he clicked
+  // away, the copy could not be clicked or deleted.
+  it("a Shape pasted on another Sheet can be clicked again", async () => {
+    const page = await open();
+    const empty = await at(page, 0.7, 0.06);
+    await page.mouse.dblclick(empty.x, empty.y);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=rectangle]")?.click());
+    await page.mouse.move(300, 330);
+    await page.mouse.down();
+    await page.mouse.move(400, 390, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    await page.keyboard.press("Control+c");
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-sheet-tab=B2]")?.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "B2");
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("sheet");
+    const marks = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-shape-layer] .shape-mark").length);
+    const before = await marks();
+    await page.mouse.move(500, 400);
+    await page.keyboard.press("Control+v");
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
+    const box = (await page.locator("[data-shape-layer] .shape-mark.is-selected").boundingBox())!;
+    const away = await at(page, 0.75, 0.08);
+    await page.mouse.click(away.x, away.y);
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 0);
+    await page.mouse.click(Math.round(box.x + box.width / 2), Math.round(box.y + 2));
+    await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
+    await page.keyboard.press("Delete");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-shape-layer] .shape-mark").length === n, before);
+    await page.context().close();
+  }, 90_000);
+
   // In the Viewport a drag with the wheel button panned from a Device but not
   // from the plan itself, which is most of what is under the pointer. AutoCAD
   // pans from anywhere, and in the middle of a command too.
