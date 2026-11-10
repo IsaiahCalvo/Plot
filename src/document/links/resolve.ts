@@ -3,6 +3,7 @@ import { isSwitchPort } from "../switch-port.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import { cableTypeByCode, findCableType, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
+import { deviceById } from "../device-index.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
@@ -175,9 +176,28 @@ function isZoneAmp(device: Device): boolean {
  * reads 1, as it always did.
  */
 export function ampNumber(devices: readonly Device[], amp: Device): number {
-  const amps = devices.filter(isZoneAmp).sort((a, b) => a.buildingFloor - b.buildingFloor || a.name.localeCompare(b.name, undefined, { numeric: true }));
-  const at = amps.findIndex((d) => d.id === amp.id);
-  return at >= 0 ? at + 1 : amp.sequence;
+  const at = zoneAmpsOf(devices).place.get(amp.id);
+  return at ?? amp.sequence;
+}
+
+/**
+ * A job's zone amplifiers, found once per list: every zone cable's tag asked for them again, and each ask read
+ * every Device's name and Zone (14 ms of a page settle on a job of 537 Devices, 2026-11-10).
+ */
+const zoneAmps = new WeakMap<readonly Device[], { readonly inList: readonly Device[]; readonly place: ReadonlyMap<string, number> }>();
+
+function zoneAmpsOf(devices: readonly Device[]): { readonly inList: readonly Device[]; readonly place: ReadonlyMap<string, number> } {
+  let known = zoneAmps.get(devices);
+  if (!known) {
+    const inList = devices.filter(isZoneAmp);
+    const place = new Map<string, number>();
+    [...inList].sort((a, b) => a.buildingFloor - b.buildingFloor || a.name.localeCompare(b.name, undefined, { numeric: true })).forEach((device, at) => {
+      if (!place.has(device.id)) place.set(device.id, at + 1);
+    });
+    known = { inList, place };
+    zoneAmps.set(devices, known);
+  }
+  return known;
 }
 
 /**
@@ -189,7 +209,7 @@ function zoneAmp(devices: readonly Device[], words: string): { amp: Device; chan
   const key = words.trim().toLowerCase().replace(/\s+/g, " ");
   if (!key) return null;
   const first = key.split(" ")[0]!;
-  const amps = devices.filter(isZoneAmp);
+  const amps = zoneAmpsOf(devices).inList;
   for (const match of [(z: string) => z === key, (z: string) => z.split(" ")[0] === first]) {
     for (const amp of amps) {
       const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
@@ -240,7 +260,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code ?? "" : "";
   if (run.a.kind !== "device") return code;
   const deviceId = run.a.deviceId;
-  const device = host.devices.find((item) => item.id === deviceId);
+  const device = deviceById(host.devices, deviceId);
   if (!device) return code;
   const typical = deviceTypical(host, device);
   const own = zoneChannelLabel(device, wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim());
@@ -328,7 +348,7 @@ export function endText(doc: LinkLists, end: RunEnd): string {
 
 /** Every cable of one Device, resolved. */
 export function deviceCables(host: ResolveHost, deviceId: string): DeviceCable[] {
-  const device = host.devices.find((item) => item.id === deviceId);
+  const device = deviceById(host.devices, deviceId);
   const typical = device ? deviceTypical(host, device) : null;
   return runsOfDevice(host, deviceId).map((run) => {
     const equipmentId = run.b.kind === "port" || run.b.kind === "equipment" ? run.b.equipmentId : null;

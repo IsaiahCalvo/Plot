@@ -1,6 +1,7 @@
 import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
+import { devicesNamedLoosely } from "./device-index.ts";
 import { findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
@@ -58,11 +59,24 @@ function mainFirst(plan: ClosetPlan, a: Closet, b: Closet): number {
 export function typedHomeDevice(host: { readonly devices: readonly Device[]; readonly stencil: Stencil; readonly closets?: readonly LinkCloset[]; readonly equipment?: readonly { readonly deviceId?: string; readonly closetId: string | null }[] }, device: Device): Device | null {
   const typed = device.patch.switch.trim().toLowerCase();
   if (!typed) return null;
-  const named = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === typed);
+  const named = devicesNamedLoosely(host.devices, typed).find((item) => item.id !== device.id);
   // Closet gear (a switch, a panel, the paging head end) and what it feeds stay on the closet: only field gear out on the plan is a home.
   if (!named || isHeadEnd(host, named) || isHeadEnd(host, device)) return null;
   const inCloset = (host.equipment ?? []).some((item) => item.deviceId === named.id && (host.closets ?? []).some((closet) => closet.id === item.closetId));
   return inCloset ? null : named;
+}
+
+/** A plan's typed homes by Device, made once per list: each Device's cable asked, and walked the list. */
+const homesById = new WeakMap<ClosetPlan["homes"], Map<string, ClosetPlan["homes"][number]>>();
+
+function homeOf(homes: ClosetPlan["homes"], deviceId: string): ClosetPlan["homes"][number] | undefined {
+  let known = homesById.get(homes);
+  if (!known) {
+    known = new Map();
+    for (const home of homes) if (!known.has(home.deviceId)) known.set(home.deviceId, home);
+    homesById.set(homes, known);
+  }
+  return known.get(deviceId);
 }
 
 /** The Closet a Device runs to, and why. Null when the job has no Closets. */
@@ -72,7 +86,7 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   // Its cable ends at a Device out on the plan (a pole's solar unit), never in a closet: no riser group, no patch panel port.
   if (typedHomeDevice(host as Parameters<typeof typedHomeDevice>[0], device)) return null;
   const plan = closetPlanOf(host);
-  const own = plan.homes.find((home) => home.deviceId === device.id);
+  const own = homeOf(plan.homes, device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
   if (overridden) return { closet: overridden, reason: "override" };
   return placedFloorHome(host, plan, device);
@@ -199,7 +213,7 @@ function nearestShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, firs
 function panelCloset(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: ReadonlySet<string>): Closet | null {
   const text = (device.fields?.panel ?? "").trim().toLowerCase();
   if (!text || !host.devices || !device.id || seen.has(device.id)) return null;
-  const panel = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === text);
+  const panel = devicesNamedLoosely(host.devices, text).find((item) => item.id !== device.id);
   if (!panel || panel.homeClosetId === NO_HOME_CLOSET) return null;
   const own = panel.homeClosetId ? plan.closets.find((closet) => closet.id === panel.homeClosetId) : undefined;
   if (own) return own;

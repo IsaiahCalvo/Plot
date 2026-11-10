@@ -1,4 +1,5 @@
 import { closetsOf, PATCH_SLOT } from "../links/types.ts";
+import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
@@ -160,8 +161,18 @@ function zonesOf(host: SetScheduleHost): Zone[] {
   return hit.zones;
 }
 
+/** The zone whose 70 V line each speaker rides, by Device id: made once per list of zones. */
+const lineZones = new WeakMap<Zone[], Map<string, Zone>>();
+
 function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
-  const zone = zonesOf(host).find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
+  const zones = zonesOf(host);
+  let byDevice = lineZones.get(zones);
+  if (!byDevice) {
+    byDevice = new Map();
+    for (const z of zones) for (const s of z.speakers) if (!s.ip && !s.station && !byDevice.has(s.device.id)) byDevice.set(s.device.id, z);
+    lineZones.set(zones, byDevice);
+  }
+  const zone = byDevice.get(device.id);
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
 }
 
@@ -194,7 +205,7 @@ function stationHeadOf(host: SetScheduleHost, device: Device): Device | null {
 /** The amplifier a 70 V speaker's zone runs back to, or null. */
 function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
   const name = zoneFeedOf(host, device)?.split(", Ch ")[0];
-  return name ? host.devices.find((item) => item.name === name) ?? null : null;
+  return name ? deviceNamed(host.devices, name) ?? null : null;
 }
 
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
@@ -567,7 +578,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
  */
 export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | "deviceId">): boolean {
   if (run.code !== "U1") return false;
-  const device = host.devices.find((one) => one.id === run.deviceId);
+  const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
   return head === "pa" || head === "amp";
 }
