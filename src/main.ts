@@ -602,12 +602,20 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
       if (fieldSession) closeFieldSession();
       state.document = previewAction({ document: base, action });
     } else {
+      // The frames were previews of the job at the press. The release is written from that job, as the
+      // open one, so it is a quick edit: its pages come with the save. Worked in full it was 115 ms
+      // of a pick box's release on a job of 143 Devices (2026-11-10).
+      state.document = base;
       state.document = applyTracked({ document: base, action, policy });
     }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change the pick", "error");
   }
   if (policy === "skip" && paintTransformFrame(base, sheetId)) return;
+  if (policy !== "skip" && paintPlanFirst(base, sheetId)) {
+    saveSoon("Saved");
+    return;
+  }
   // A frame's paint reads the too-long runs from the job as it stood at the press, not the whole
   // Cable Schedule again (a third of each frame on a real job); the release reads them fresh.
   const heldSheet = policy === "skip" ? findSheet(base, sheetId) : undefined;
@@ -753,6 +761,9 @@ function settleLightDrag(): void {
       setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
     }
   }
+  // The release shows on the plan now and the whole app in the next task. A Device corner's release
+  // was 249 ms on a job of 143 Devices, pages and whole paint together (2026-11-10).
+  if (moved && state.selectedSheetId && paintPlanFirst(live.base, state.selectedSheetId)) return;
   render();
 }
 
@@ -776,8 +787,11 @@ function commitPathwayDrag(): void {
   try {
     const of = (from: typeof sheet): string => JSON.stringify(from.pathways?.find((item) => item.id === live.action.pathwayId));
     if (of(editPathwayOn(sheet, state.document.devices, live.action)) !== of(sheet)) {
-      state.document = applyTracked({ document: state.document, action: live.action, label: "Move pathway point" });
+      const before = state.document;
+      state.document = applyTracked({ document: before, action: live.action, label: "Move pathway point" });
       saveSoon("Saved pathway");
+      // A quick edit, as a Shape's release is: the plan now, the whole app in the next task.
+      if (paintPlanFirst(before, live.action.sheetId)) return;
     }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
@@ -804,7 +818,7 @@ let pagesOwed = false;
 let pagesLate = false;
 
 /** Device edits on a plan Sheet that paint first and lay the schedules out a moment later. */
-const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb"]);
+const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb", "moveShapes", "resizeShape", "rotateShape", "setShapeEnd", "editShapeVertex", "resizeDevice", "setDeviceView", "setDeviceRange", "editPathway"]);
 
 /** The jobs a quick edit left with pages unworked: an undo step that holds one lays it out before it shows. */
 /** Actions that only change what is picked. */
@@ -2777,7 +2791,14 @@ function bind(): void {
       onEditEnd: () => {
         gestureLive = false;
         // A drag that ended with no last write still owes the schedule pages their layout.
-        if (pagesOwed && state.document) {
+        if (pagesOwed && state.document && !state.printPrompt && selectedSheet()?.kind === "plan") {
+          // On a plan the pages a drag's frames owe come with the save, as a quick edit's do. The
+          // release's own write follows this call: laid out here, the pages were 97 ms of a Shape's
+          // release on a job of 143 Devices (2026-11-10).
+          pagesOwed = false;
+          if (!pagesLate) lateFrom = gestureStart;
+          pagesLate = true;
+        } else if (pagesOwed && state.document) {
           pagesOwed = false;
           state.document = settleDragPages(state.document, (pagesLate && lateFrom) || undefined);
           pagesLate = false;
@@ -6074,17 +6095,17 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
   }
   const sheetId = state.selectedSheetId;
   try {
-    state.document = applyTracked({ document: state.document, action, policy });
+    const before = state.document;
+    state.document = applyTracked({ document: before, action, policy });
     const sheet = sheetId ? findSheet(state.document, sheetId) : null;
     if (policy === "skip" && sheet) {
       repaintShapeLayers(sheet, state.document.selection);
-    } else {
+    } else if (!(policy !== "skip" && sheetId && paintPlanFirst(before, sheetId))) {
+      // A handle's release shows on the plan now and the whole app in the next task; its pages come
+      // with the save. Worked in full it was 206 to 269 ms on a job of 143 Devices (2026-11-10).
       render();
     }
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Shape");
-    }, 280);
+    saveSoon("Saved Shape");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change that Shape", "error");
     render();

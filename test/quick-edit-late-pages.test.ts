@@ -28,6 +28,34 @@ const edits: [string, PlotAction, PlotDocument][] = [
   ["the card's Model", { type: "editScheduleField", deviceId: device.id, field: "model", value: "CD63" }, school],
 ];
 
+// A handle's release on a Shape, a pick box or a Device's corner is a quick edit too: its pages
+// were 100 to 250 ms of the release on Hillsdale (2026-11-10).
+const shapesOn = (document: PlotDocument): { id: string }[] => (allSheets(document).find((sheet) => sheet.id === sheetId) as unknown as { shapes: { id: string }[] }).shapes;
+let drawn = applyAction({ document: school, action: { type: "drawRectangle", sheetId, a: { xIn: 4, yIn: 19 }, b: { xIn: 7, yIn: 21 } }, now });
+const box = shapesOn(drawn).at(-1)!.id;
+drawn = applyAction({ document: drawn, action: { type: "drawLine", sheetId, a: { xIn: 8, yIn: 19 }, b: { xIn: 10, yIn: 21 } }, now });
+const line = shapesOn(drawn).at(-1)!.id;
+drawn = applyAction({ document: drawn, action: { type: "drawPolyline", sheetId, points: [{ xIn: 11, yIn: 19 }, { xIn: 12, yIn: 21 }, { xIn: 13, yIn: 19 }] }, now });
+const run = shapesOn(drawn).at(-1)!.id;
+drawn = applyAction({ document: drawn, action: { type: "drawWall", sheetId, a: { xIn: 4, yIn: 22.5 }, b: { xIn: 10, yIn: 22.5 } }, now });
+const wall = shapesOn(drawn).at(-1)!.id;
+drawn = applyAction({ document: drawn, action: { type: "drawPathway", sheetId, id: "late-route", kind: "conduit", points: [{ xIn: 20, yIn: 13 }, { xIn: 23, yIn: 13 }, { xIn: 23, yIn: 16 }] }, now });
+const both = [{ kind: "shape" as const, id: box }, { kind: "device" as const, id: device.id }];
+const camera = school.devices.find((item) => item.placement.kind === "placed" && item.placement.sheetId === sheetId && "view" in item && item.view) ?? device;
+edits.push(
+  ["a moved Shape", { type: "moveShapes", sheetId, shapeIds: [box], dxIn: 1, dyIn: 0.5 }, drawn],
+  ["a moved wall", { type: "moveShapes", sheetId, shapeIds: [wall], dxIn: 1, dyIn: -3 }, drawn],
+  ["a resized Shape", { type: "resizeShape", sheetId, shapeId: box, box: { xIn: 4, yIn: 19, widthIn: 5, heightIn: 3 } } as PlotAction, drawn],
+  ["a turned Shape", { type: "rotateShape", sheetId, shapeId: box, deg: 30 }, drawn],
+  ["a line's end", { type: "setShapeEnd", sheetId, shapeId: line, end: "b", point: { xIn: 10.5, yIn: 20 } }, drawn],
+  ["a run's point", { type: "editShapeVertex", sheetId, shapeId: run, op: { op: "move", index: 1, point: { xIn: 12, yIn: 22 } } }, drawn],
+  ["a pick box scaled", { type: "editVerb", sheetId, edit: { verb: "scale", items: both, ratio: 1.4, origin: { xIn: 4, yIn: 19 } } }, drawn],
+  ["a pick box turned", { type: "editVerb", sheetId, edit: { verb: "rotate", items: both, deg: 20, center: { xIn: 6, yIn: 12 }, turnDevices: true } }, drawn],
+  ["a route's point", { type: "editPathway", sheetId, pathwayId: "late-route", patch: { points: [{ xIn: 20, yIn: 13 }, { xIn: 24, yIn: 12 }, { xIn: 23, yIn: 16 }] } }, drawn],
+  ["a Device's corner", { type: "resizeDevice", deviceId: device.id, widthIn: 0.6, heightIn: 0.6 }, school],
+  ["a camera's turn", { type: "setDeviceView", deviceId: camera.id, view: { headingDeg: 135 } }, school],
+);
+
 describe("a quick edit on the plan, settled a moment later", () => {
   for (const [name, action, document] of edits) {
     it(`${name} gives the same job as the full edit`, () => {
