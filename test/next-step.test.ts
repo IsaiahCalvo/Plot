@@ -24,10 +24,15 @@ describe("the next step of a new job", () => {
     expect(nextStep({ sheets, deviceCount: 5, closetCount: 1, barePlanHere: "B1" })?.kind).toBe("issue");
   });
 
-  it("says nothing once the set has gone out, and still names an earlier step", () => {
+  it("says the set is out while nothing has changed, and names the next issue once something has", () => {
     const sheets = [plan("B1", true, '1/8" = 1\'-0"')];
-    expect(nextStep({ sheets, deviceCount: 3, closetCount: 1, hasAddress: true, issueCount: 1 })).toBeNull();
-    expect(nextStep({ sheets, deviceCount: 3, closetCount: 0, hasAddress: true, issueCount: 1 })?.kind).toBe("closet");
+    const base = { sheets, deviceCount: 3, closetCount: 1, hasAddress: true };
+    expect(nextStep({ ...base, lastIssue: { number: "0", changed: false } })).toMatchObject({ kind: "issue", word: "Issued", label: "Revision 0 is out" });
+    expect(nextStep({ ...base, lastIssue: { number: "0", changed: true } })).toMatchObject({ kind: "issue", label: "Issue the changes" });
+    expect(nextStep({ ...base, lastIssue: { number: "0", changed: true } })?.word).toBeUndefined();
+    // An older job file kept no record to tell by.
+    expect(nextStep({ ...base, lastIssue: { number: "2" } })?.label).toBe("Issue the set");
+    expect(nextStep({ ...base, closetCount: 0, lastIssue: { number: "0", changed: false } })?.kind).toBe("closet");
   });
 
   it("asks for the site address before Issue when none is typed", () => {
