@@ -200,6 +200,30 @@ export function headColumns(count: number): { cols: number; rows: number } {
   return { cols, rows: Math.ceil(count / cols) };
 }
 
+/**
+ * How far a closet drops in the Sheet's top band so its door-side count, stacked a part a line over the feed
+ * ("(1) L1," ... "(1) E1"), stays under the notes at the Sheet's top edge ("To IDF 1 (Boiler Room) ... (See C02)"):
+ * the two met on St Leos' School Building once the riser drew bigger (look pass twelve, Nov 10).
+ */
+export function countDrop(info: RiserClosetInfo, geom: Pick<ColumnGeom, "boxX" | "boxW" | "trunkRight">): number {
+  const codes = info.rightCodes ?? [];
+  if (codes.length < 2 || !info.headEnd.some((head) => !head.system)) return 0;
+  // The room riser-draw-links.ts rightFeedLabel has before the trunk; the same greedy fill of lines.
+  const room = geom.trunkRight - (geom.boxX + geom.boxW + 24 + U.codeGap) - 3;
+  if (widthU(codes.join(", "), true) <= room) return 0;
+  let lines = 0;
+  let last = "";
+  for (const part of codes) {
+    if (lines > 0 && widthU(`${last}, ${part}`, true) <= room) last = `${last}, ${part}`;
+    else {
+      lines += 1;
+      last = part;
+    }
+  }
+  const rise = 5.1 + (lines - 1) * U.linePitch + 5;
+  return Math.max(0, 26 + rise - (U.headTop + U.headH / 2) - U.closetTop);
+}
+
 /** The least a closet's box can be and still hold its parts: the stack, with any head-end gear dropped under it. */
 export function closetLeastWidth(info: RiserClosetInfo, f: number): number {
   const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
@@ -257,8 +281,16 @@ export function closetColumns(model: RiserModel, building: string, only?: Closet
 /** A column with access groups spans C01's full 700 u; one without stops after its box. */
 const SPAN_NO_RIGHT = 470;
 
-function columnGeom(x: number, colW: number, span: number, f: number, boxW: number): ColumnGeom {
-  const x0 = x + (colW - span * f) / 2;
+/**
+ * A column with no field runs on its left gives that room up, all but this much before its box: South Amboy's
+ * access riser (two closets, doors only) kept 194 u of blank paper left of each closet and drew at 0.7 of the
+ * size the Sheet had room for (look pass twelve, Nov 10).
+ */
+const NO_LEFT_PAD = 40;
+const NO_LEFT_CUT = U.col.boxX - NO_LEFT_PAD;
+
+function columnGeom(x: number, colW: number, span: number, f: number, boxW: number, cut = 0): ColumnGeom {
+  const x0 = x + (colW - span * f) / 2 - cut * f;
   const c = U.col;
   const boxX = x0 + c.boxX * f;
   // Room past the box for the backbone lane (12 u) and the access feed's tick and count before the trunk.
@@ -298,11 +330,19 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   // A part draws its own closets' groups; the first part also takes a group whose closet is not in the job.
   const mine = (closetId: string): boolean => !only || only.ids.has(closetId) || (only.first && !known.has(closetId));
   const inCol = (col: number) => here.filter((info) => (columnOf.get(info.closet.id) ?? 0) === col);
-  const spans = Array.from({ length: count }, (_, col) => {
+  const wide = Array.from({ length: count }, (_, col) => {
     const ids = new Set(inCol(col).map((info) => info.closet.id));
     const right = model.groups.some((group) => group.side === "right" && ids.has(group.closetId)) || inCol(col).some((info) => info.headEnd.length > 0);
     return right || count === 1 ? U.col.span : SPAN_NO_RIGHT;
   });
+  const narrow = wide.map((span) => span === SPAN_NO_RIGHT);
+  const cuts = wide.map((_, col) => {
+    const ids = new Set(inCol(col).map((info) => info.closet.id));
+    const left = model.groups.some((group) => group.side === "left" && sameBuilding(group.building, building) && mine(group.closetId) && (ids.has(group.closetId) || (col === 0 && !columnOf.has(group.closetId))));
+    // One closet a floor already draws as wide as the Sheet lets it; the cut is for closets side by side.
+    return left || count === 1 ? 0 : NO_LEFT_CUT;
+  });
+  const spans = wide.map((span, col) => span - cuts[col]!);
   const total = spans.reduce((sum, span) => sum + span, 0);
   const f = Math.min(widthUnits / total, 1.35);
   let x = 0;
@@ -311,17 +351,17 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
     // A column with no access side takes C01's narrower second closet (127 u), and always stops 40 u short of its edge.
     // The least width shrinks with the column, as every other part of it does, so two closets abreast leave the
     // right-side words the room the left side gets (UI audit 2); a box still grows to hold its contents.
-    const least = (spans[col] === SPAN_NO_RIGHT ? 127 : U.col.boxW) * Math.min(f, 1);
-    const room = colW - (columnGeom(x, colW, spans[col]!, f, 0).boxX - x) - 40;
+    const least = (narrow[col] ? 127 : U.col.boxW) * Math.min(f, 1);
+    const room = colW - (columnGeom(x, colW, spans[col]!, f, 0, cuts[col]).boxX - x) - 40;
     // Never narrower than its own parts, whatever the column leaves: Englewood's "NETWAYSP8WP PoE+ Switch" stuck out
     // past its closet's edge (look pass nine). With the gear dropped under the stack that is the least a box can be.
     const tight = Math.max(0, ...inCol(col).map((info) => closetLeastWidth(info, f)));
     const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least, tight));
-    const geom = columnGeom(x, colW, span, f, boxW);
+    const geom = columnGeom(x, colW, span, f, boxW, cuts[col]);
     x += colW;
     return geom;
   });
-  const bands = entry.floors.map((floor): Band => {
+  const bands = entry.floors.map((floor, level): Band => {
     const cols = columns.map((geom, col): BandColumn => {
       const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor && mine(group.closetId) && (columnOf.get(group.closetId) ?? 0) === col);
       const info = here.find((one) => one.closet.buildingFloor === floor && (columnOf.get(one.closet.id) ?? 0) === col);
@@ -332,11 +372,12 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
         box: info && size ? { info, stack: size.stack, w: geom.boxW, h: size.h, ...(size.headsBelow ? { headsBelow: true as const } : {}), ...(size.headCols ? { headCols: size.headCols } : {}) } : null,
       };
     });
-    const need = cols.map((col) =>
+    const need = cols.map((col, index) =>
       Math.max(
         U.rowHead + col.left.reduce((sum, row) => sum + row.h, 0) + U.rowFoot,
         U.rowHead + col.right.reduce((sum, row) => sum + row.h, 0) + U.rowFoot,
-        col.box ? U.closetTop + col.box.h + 27 : 0,
+        // Only the Sheet's top band has edge notes over it (countDrop).
+        col.box ? U.closetTop + (level === 0 ? countDrop(col.box.info, columns[index]!) : 0) + col.box.h + 27 : 0,
       ),
     );
     return { building, floor, cols, h: Math.max(U.bandMin, ...need) };

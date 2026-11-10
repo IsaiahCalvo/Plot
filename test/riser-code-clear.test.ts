@@ -170,3 +170,29 @@ describe("a closet draws only the cables it has (look pass ten, Nov 10)", () => 
     expect(stub.anchors.left.x).toBeGreaterThan(100);
   });
 });
+
+describe("closets side by side with no camera side give up the blank room left of them (look pass twelve, Nov 10)", () => {
+  it("two door-only closets draw bigger than two with cameras, and a single closet is as it was", async () => {
+    const { act: run, schoolJob } = await import("./riser-helpers.ts");
+    const { buildingLayout } = await import("../src/document/riser/riser-bands.ts");
+    const two = [{ id: "c0", name: "MDF", floor: 1 }, { id: "c1", name: "IDF 1", floor: 1 }];
+    const home = (doc: PlotDocument): PlotDocument => {
+      let out = doc;
+      doc.devices.forEach((device, i) => (out = run(out, { type: "setHomeCloset", deviceIds: [device.id], closetId: `c${i % 2}` })));
+      return out;
+    };
+    const doors = buildRiserModel(home(withClosets(schoolJob(1, { cameras: 0, doors: 6 }), two)));
+    const mixed = buildRiserModel(home(withClosets(schoolJob(1, { cameras: 6, doors: 6 }), two)));
+    expect(doors.groups.some((group) => group.side === "left")).toBe(false);
+    const W = 1000;
+    const a = buildingLayout(doors, doors.buildings[0]!.name, W);
+    const b = buildingLayout(mixed, mixed.buildings[0]!.name, W);
+    expect(a.columns).toHaveLength(2);
+    expect(a.f).toBeGreaterThan(b.f * 1.2);
+    // Each box still starts inside its own column, the cut room's pad before it.
+    a.columns.forEach((col, i) => expect(col.boxX).toBeGreaterThanOrEqual((i * W) / 2 + 39 * a.f));
+    const one = buildRiserModel(withClosets(schoolJob(1, { cameras: 0, doors: 6 }), [two[0]!]));
+    const single = buildingLayout(one, one.buildings[0]!.name, W);
+    expect(single.spans).toEqual([700]);
+  });
+});
