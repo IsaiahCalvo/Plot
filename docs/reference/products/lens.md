@@ -93,3 +93,6 @@ Searched subjects, bodies and file names for LENS, lockdown, lockdown notificati
 
 EDC's own number. EDC's Cape May PD access control calculator (2026) lists `LENSLD2`, "Discreet Alarm Wired Push Buttons", beside `LENSLD1`, "Alarm Button Wall Mount Duress". Maker, model, size and terminal names: **not published** (a ClickUp search for LENSLD2 on 2026-11-10 found nothing more). Plot names the part by EDC's number, draws it as a small box under a desk top, and gives it one closed contact, C and NC. Library Typical I10 puts it on a Verkada alarm zone.
 
+## LENSSPKR8 angled metal wall speaker
+
+EDC's own stock number. EDC's LENS Paging Calculator (Specialty Steel quote, sheets "Speakers & Horns" and "Database") lists `LENSSPKR8`, "Angled Metal Wall Speaker with Volume Control (EDC Preferred Speaker)". Maker, model, taps and size: **not on the calculator**. Plot names EDC as its maker on the Bill of Materials (paging product `lensspkr8`); the Device keeps the wall baffle Typical it is drawn with.

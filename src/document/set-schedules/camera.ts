@@ -131,7 +131,8 @@ function formWords(words: string): string {
 
 /** SE-011's Installation: Surface, Recessed, Pendant or Wall, read off the mount. */
 function installationWord(words: string): string {
-  if (/recess|flush|in-?ceiling/i.test(words)) return "Recessed";
+  // i-PRO calls its in-ceiling bracket "Embedded" (WV-QEM500-W): Calvary's fisheye on one read "Wall" off the word bracket.
+  if (/recess|flush|in-?ceiling|embedded/i.test(words)) return "Recessed";
   if (/pendant|pendent/i.test(words)) return "Pendant";
   if (/pole/i.test(words)) return "Pole";
   if (/wall|arm|bracket|corner/i.test(words)) return "Wall";

@@ -21,6 +21,8 @@ export interface Product {
   readonly maker: string;
   readonly description: string;
   readonly model: string;
+  /** The code it is bought by, where that is longer than the name it goes by on the drawings ("MC-MR52-S3B"). */
+  readonly orderAs?: string;
   /** Real size, inches. */
   readonly h: number;
   readonly w: number;
@@ -202,7 +204,8 @@ export const MERCURY_MP1502: Board = {
 /** i-PRO sells the same Mercury boards under MonitorCast part numbers. */
 export const IPRO_LP1502: Board = { ...MERCURY_LP1502, maker: "i-PRO", model: "MC-LP1502" };
 export const IPRO_MP1502: Board = { ...MERCURY_MP1502, maker: "i-PRO", model: "MC-MP1502" };
-export const IPRO_MR52: Board = { ...MERCURY_MR52, maker: "i-PRO", model: "MC-MR52" };
+/** EDC's South Amboy calculators (ms-hs-ac-calc, es-sensors-calc, Hardware+ BOM) order the Series 3 boards as MC-MR52-S3B and MC-MR16IN-S3. */
+export const IPRO_MR52: Board = { ...MERCURY_MR52, maker: "i-PRO", model: "MC-MR52", orderAs: "MC-MR52-S3B" };
 /**
  * LP1501, Mercury's one-door PoE controller (EP1501/LP1501 data sheet, knowledge.blub0x.com, read 2026-11-03):
  * 5.5 x 2.75 x 0.96 in bare; PoE 802.3af (12.95 W) or 12 VDC 900 mA; 12 VDC 650 mA out shared by the reader
@@ -225,7 +228,7 @@ export const MERCURY_MR16IN: Board = {
   doors: 0, portWord: "Input", port: [], shared: [], readerMa: 0, selfMa: 300,
 };
 export const IPRO_LP1501: Board = { ...MERCURY_LP1501, maker: "i-PRO", model: "MC-LP1501" };
-export const IPRO_MR16IN: Board = { ...MERCURY_MR16IN, maker: "i-PRO", model: "MC-MR16IN" };
+export const IPRO_MR16IN: Board = { ...MERCURY_MR16IN, maker: "i-PRO", model: "MC-MR16IN", orderAs: "MC-MR16IN-S3" };
 /** A Mercury controller, the board that runs the panel (not an MR52 reader module). */
 export const MERCURY_CONTROLLER = /[LM]P1502/;
 
@@ -291,7 +294,7 @@ export const TROVE1_SUPPLY: Supply = {
 };
 /**
  * Trove2 kit for a Mercury panel, as i-PRO sells it for MonitorCast (EDC's South Amboy calculator buys
- * T2MK7F8MC and T1MK1F4SQMC Troves, not LifeSafety Power). Altronix T2MK7F8 page (altronix.com, read
+ * MC-T2MK7F8MC and MC-T1MK1F4SQMC Troves, not LifeSafety Power). Altronix T2MK7F8 page (altronix.com, read
  * 2026-11-03): Trove2 enclosure 27.25 x 21.75 x 6.5 in on a TM2 backplane (the Trove2M2's), an eFlow104NB
  * 24 VDC 10 A supply, a VR6 regulator (12 VDC 6 A), an ACM8 (eight fused Form C lock outputs, 2.5 A) and a
  * PDS8 (eight fused outputs, 3 A); "Mercury boards for up to eight (8) doors"; two 12 V 12 Ah batteries fit;
@@ -300,7 +303,7 @@ export const TROVE1_SUPPLY: Supply = {
 export const ALTRONIX_TROVE2_KIT: Enclosure = {
   ...ALTRONIX_TROVE, description: "Trove2 Enclosure Kit with Mercury Backplate and Power", model: "T2MK7F8", inputWords: undefined,
 };
-export const IPRO_TROVE2_KIT: Enclosure = { ...ALTRONIX_TROVE2_KIT, maker: "i-PRO", model: "T2MK7F8MC" };
+export const IPRO_TROVE2_KIT: Enclosure = { ...ALTRONIX_TROVE2_KIT, maker: "i-PRO", model: "MC-T2MK7F8MC" };
 /** The Trove2 kit's lock power: the eFlow104NB through its ACM8, 24 VDC. Bought with the kit. Board size not on Altronix's page. */
 export const TROVE2_LOCK_SUPPLY: Supply = {
   maker: "Altronix", description: "Lock Power, in the Trove2 Kit (eFlow104NB, ACM8)", model: "eFlow104NB", h: 7, w: 5, d: 2,
