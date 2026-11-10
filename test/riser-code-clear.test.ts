@@ -141,3 +141,32 @@ describe("the feed's count stays inside its closet's box", () => {
     });
   }
 });
+
+describe("a closet draws only the cables it has (look pass ten, Nov 10)", () => {
+  const model = buildRiserModel(school());
+  const mdf = model.closets.find((c) => c.closet.name === "MDF")!;
+  const u = unitsFor(31, 21);
+  const heads = [{ id: "a", name: "ACP-1-01", codes: "" }, { id: "b", name: "ACP-1-02", codes: "" }];
+
+  it("gear with no cable code gets a run but no bare tick (Hillsdale's panels on the owner's switch)", () => {
+    const info = { ...mdf, headEnd: heads, direct: undefined };
+    const bare = drawClosetBox(u, { info, ...closetBoxSize(info, 1) }, 100, 100, 1, "");
+    const said = drawClosetBox(u, { info, ...closetBoxSize(info, 1) }, 100, 100, 1, "A1");
+    const ticks = (items: readonly RiserItem[]) => items.filter((it) => it.kind === "tick").length;
+    expect(ticks(said.items) - ticks(bare.items)).toBe(heads.length);
+    // The runs stay; only each code's hook goes with its tick.
+    expect(bare.items.filter((it) => it.kind === "path").length).toBe(said.items.filter((it) => it.kind === "path").length - heads.length);
+  });
+
+  it("the feed ends at the fork when no data cable goes on to the patch panel (Mountainside's alarm riser)", () => {
+    const direct = mdf.direct!.map((run) => (run.code.trim() ? { ...run, code: "(7) D3, (1) L3" } : run));
+    const alarm = { ...mdf, headEnd: [], direct, feedCodes: undefined };
+    const data = { ...alarm, feedCodes: ["(4) A1"] };
+    const stub = drawClosetBox(u, { info: alarm, ...closetBoxSize(alarm, 1) }, 100, 100, 1, "");
+    const full = drawClosetBox(u, { info: data, ...closetBoxSize(data, 1) }, 100, 100, 1, "A1");
+    const pp = full.items.find((it) => it.kind === "box" && !it.dash)!;
+    expect(pp.kind === "box" && Math.abs(u.x(full.anchors.left.x) - pp.x) < 1e-6).toBe(true);
+    expect(stub.anchors.left.x).toBeLessThan(full.anchors.left.x - 5);
+    expect(stub.anchors.left.x).toBeGreaterThan(100);
+  });
+});
