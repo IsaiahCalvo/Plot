@@ -1,5 +1,5 @@
-import { RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../closets.ts";
-import { buildingLayout, type Band, type BuildingLayout, type ClosetPart, type ColumnGeom } from "./riser-bands.ts";
+import { closetLabel, RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../closets.ts";
+import { buildingLayout, widthU, type Band, type BuildingLayout, type ClosetPart, type ColumnGeom } from "./riser-bands.ts";
 import type { Units } from "./riser-geom.ts";
 import type { RiserModel } from "./riser-model.ts";
 
@@ -288,7 +288,17 @@ function pageZoom(model: RiserModel, building: string, units: Units, plain: Buil
 }
 
 /** The campus Sheet's sizes (u), shared with riser-campus.ts, which draws by them. */
-export const CAMPUS = { boxH: 30, boxGap: 16, gap: 60, top: 60, colMax: 300, colMin: 220, busPitch: 7 };
+export const CAMPUS = { boxH: 30, boxGap: 16, gap: 60, top: 60, colMax: 300, colMin: 220, colLeast: 150, side: 70, busPitch: 7 };
+
+/**
+ * The narrowest a campus building may draw (u): its widest closet name inside its box, with the room right of
+ * the box for the backbone lanes and words, and its own name under it. Short names let the Sheet draw bigger.
+ */
+export function campusColMin(model: RiserModel): number {
+  const closet = Math.max(0, ...model.closets.map((info) => widthU(`${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, true))) + 8 + CAMPUS.side;
+  const name = Math.max(0, ...model.buildings.map((building) => widthU(`${buildingName(building.name)} (See C00)`, true)));
+  return Math.min(CAMPUS.colMin, Math.max(CAMPUS.colLeast, closet, name));
+}
 
 /** How far down the campus Sheet its drawing reaches at this Sheet width (u), and its buildings' width. */
 export function campusExtent(model: RiserModel, widthUnits: number): { colW: number; bottom: number } {
@@ -304,10 +314,11 @@ function campusZoom(model: RiserModel, units: Units): number {
   const W = units.w / units.k;
   const H = units.h / units.k;
   const plain = campusExtent(model, W);
+  const least = campusColMin(model);
   for (let zoom = ZOOM_MAX; zoom > 1.001; zoom -= 0.05) {
     const z = Math.round(zoom * 100) / 100;
     const at = campusExtent(model, W / z);
-    if (at.colW >= Math.min(plain.colW, CAMPUS.colMin) - 1e-6 && at.bottom <= H / z - FOOT_U) return z;
+    if (at.colW >= Math.min(plain.colW, least) - 1e-6 && at.bottom <= H / z - FOOT_U) return z;
   }
   return 1;
 }

@@ -223,3 +223,12 @@ describe("floor names from the plans", () => {
     expect(words.filter((item) => item.text === "1st Floor")).toHaveLength(1);
   });
 });
+
+describe("the campus Sheet", () => {
+  it("lets short closet names draw narrower buildings, never under the least width", async () => {
+    const { CAMPUS, campusColMin } = await import("../src/document/riser/riser-pages.ts");
+    const model = (name: string) => ({ buildings: [{ name: "A", floors: [1] }], closets: [{ closet: { id: "c", name, floor: 1, building: "A", buildingFloor: 1 }, main: false }], backbones: [] }) as never;
+    expect(campusColMin(model("MDF"))).toBe(CAMPUS.colLeast);
+    expect(campusColMin(model("Main Distribution Frame in the Administration Building Basement"))).toBe(CAMPUS.colMin);
+  });
+});
