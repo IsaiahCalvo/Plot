@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { shortReason } from "../src/shell/field-guard.ts";
+import { FLOOR_HINT, FLOOR_SHORT } from "../src/document/floor-label.ts";
 import { cellKindOf, type GridView } from "../src/sheet/schedule-grid-map.ts";
 import { atRest, clean, fits, formatMoney, formatPhone, formatDate, offer, rawMoney, FIELD_KINDS } from "../src/shell/field-kinds.ts";
 
@@ -199,5 +201,15 @@ describe("the tap kind: letters that spell no watts are refused as typed", () =>
     expect(offer("tap", "", "l", "")).toEqual({ insert: null, refused: true });
     expect(offer("tap", "8 ", "o", "")).toEqual({ insert: null, refused: true });
     expect(offer("tap", "", "5 loud", "")).toEqual({ insert: "5", refused: true });
+  });
+});
+
+describe("a refused value's reason fits the tip under the field", () => {
+  it("keeps the first sentence and says the floor rules in one line", () => {
+    expect(shortReason("Type the tap in watts, like 1 or 1/2. Clear the cell to follow the speaker's Typical.")).toBe("Type the tap in watts, like 1 or 1/2");
+    expect(shortReason(FLOOR_HINT)).toBe(FLOOR_SHORT);
+    expect(shortReason("Type a floor from 1 to 200, P1 for the first level below grade, M1 for a mezzanine or R for the roof")).toBe("Type a floor from 1 to 200, or P1, M1 or R");
+    expect(shortReason("Type a symbol size from 0.08 to 2 in")).toBe("Type a symbol size from 0.08 to 2 in");
+    expect(FLOOR_SHORT.length).toBeLessThan(45);
   });
 });

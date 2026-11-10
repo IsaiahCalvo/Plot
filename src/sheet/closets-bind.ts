@@ -1,3 +1,4 @@
+import { REASON_MS, sayAtField } from "../shell/field-guard.ts";
 import { parseFloor } from "../document/floor-label.ts";
 import type { ClosetAction as RiserAction } from "../document/closet-actions.ts";
 import type { LinkAction } from "../document/links/actions.ts";
@@ -38,12 +39,14 @@ function showError(field: HTMLElement, said: string): void {
   const holder = field.closest(".clo-row, .clo-bb-row, .clo-floor-row") ?? field.parentElement;
   holder?.parentElement?.querySelectorAll(".pp-error[data-cl-error]").forEach((node) => node.remove());
   const note = document.createElement("p");
-  note.className = "pp-error";
+  // Heard, not seen: the words show in the tip under the field, so no row moves (field-guard.ts).
+  note.className = "pp-error is-heard";
   note.dataset.clError = "";
   note.setAttribute("role", "alert");
   note.textContent = why.endsWith(".") ? why : `${why}.`;
   holder?.after(note);
   field.setAttribute("aria-invalid", "true");
+  sayAtField(field, said);
   const clear = (): void => {
     window.clearTimeout(timer);
     field.removeEventListener("input", clear);
@@ -52,7 +55,7 @@ function showError(field: HTMLElement, said: string): void {
   };
   field.addEventListener("input", clear, { once: true });
   // No red ring left on a field that holds a good value again.
-  const timer = window.setTimeout(clear, 5000);
+  const timer = window.setTimeout(clear, REASON_MS);
 }
 
 /** A refused value typed in place: the old one comes back, picked, and the note says it is still there. */

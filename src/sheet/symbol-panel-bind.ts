@@ -1,4 +1,4 @@
-import { sayAtField } from "../shell/field-guard.ts";
+import { REASON_MS, sayAtField } from "../shell/field-guard.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { SymbolPatch } from "../document/symbol-actions.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -25,7 +25,7 @@ function refuse(field: HTMLInputElement, why: string): void {
   field.classList.add("is-invalid");
   // The reason shows under the field, as a refused key's does; a native title waited a second and showed only on hover.
   sayAtField(field, why);
-  window.setTimeout(() => field.classList.remove("is-invalid"), 2400);
+  window.setTimeout(() => field.classList.remove("is-invalid"), REASON_MS);
 }
 
 function number(text: string): number | null {

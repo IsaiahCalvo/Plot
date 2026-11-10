@@ -109,6 +109,19 @@
   overflow-wrap: anywhere;
 }
 
+/* A refused field's reason shows in the tip under the field (.field-tip.is-reason);
+   this note carries the whole reason for a screen reader and takes no room, so the
+   rows under the field never move. */
+.pp-error.is-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .pp-label {
   overflow: hidden;
   color: var(--ink-muted);

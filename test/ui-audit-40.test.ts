@@ -64,8 +64,9 @@ describe("the Cable Types table (UI audit 40)", () => {
     expect(refusal(school, solo.id)).toMatch(new RegExp(`^1 (Device|Typical) uses cable ${solo.code}\\. Give it another cable first$`));
   });
 
-  it("an error scrolls into view, and Esc puts back the saved value", () => {
-    expect(readFileSync("src/sheet/typicals-bind.ts", "utf8")).toContain('note.scrollIntoView?.({ block: "nearest" })');
+  it("an error shows in the tip under its field, never below the fold, and Esc puts back the saved value", () => {
+    // The note under the row is gone from view (it pushed the rows down); the floating tip stays on screen with the field.
+    expect(readFileSync("src/sheet/typicals-bind.ts", "utf8")).toContain("sayAtField(field, said);");
     const events = readFileSync("src/sheet/typicals-bind-events.ts", "utf8");
     expect(events).toContain('field.value = field.dataset.saved ?? field.dataset.was ?? "";');
   });
