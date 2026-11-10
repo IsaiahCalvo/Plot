@@ -54,13 +54,25 @@ describe("short schedules of one Section share a Sheet", () => {
     expect(hits.filter((hit) => hit.kind === "cable").every((hit) => hit.y < bomTop)).toBe(true);
   });
 
-  it("keeps a schedule too long for one page on its own Sheets", () => {
+  it("keeps a schedule too long for one page on its own Sheets; only its last page takes a short one that follows", () => {
     let doc = job();
     for (let n = 0; n < 170; n += 1) doc = drop(doc, "block-c", 2 + (n % 20), 2 + Math.floor(n / 20) * 2);
     const cable = allSheets(doc).filter((one) => setScheduleKindOfSheet(one) === "cable");
     expect(cable.length).toBeGreaterThan(1);
-    expect(cable.every((one) => setScheduleRiders(one).length === 0)).toBe(true);
+    // Look pass 5: a long table's last page stood part empty while a short one took a Sheet (Davion K01).
+    expect(cable.slice(0, -1).every((one) => setScheduleRiders(one).length === 0)).toBe(true);
     expect(cable[0]!.titleBlock.drawingTitle).toMatch(/^Cable Schedule 1 of /);
+    expect(cable.at(-1)!.titleBlock.drawingTitle).toMatch(/^Cable Schedule \d+ of /);
+    const riders = setScheduleRiders(cable.at(-1)!);
+    const blocks = setScheduleBlocks(doc, cable.at(-1)!);
+    expect(blocks.map((block) => block.kind)).toEqual(["cable", ...riders]);
+    expect(blocks[0]!.page).toBe(cable.length - 1);
+    // Whatever rides starts under the last page's rows, and nothing rides twice.
+    for (const [index, block] of blocks.entries()) if (index > 0) expect(block.y).toBeGreaterThan(blocks[index - 1]!.y);
+    for (const kind of riders) expect(allSheets(doc).filter((one) => setScheduleKindOfSheet(one) === kind)).toEqual([]);
+    // Given its own Sheets, it takes none.
+    const alone = step(doc, { type: "setScheduleAlone", kind: "cable", alone: true });
+    expect(allSheets(alone).filter((one) => setScheduleKindOfSheet(one) === "cable").every((one) => setScheduleRiders(one).length === 0)).toBe(true);
   }, 60_000);
 });
 

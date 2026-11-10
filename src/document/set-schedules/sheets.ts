@@ -199,7 +199,22 @@ export const SHARE_GAP_IN = sheetIn(9);
 
 /** How far down its Sheet a one-page schedule reaches, title and all. */
 function blockHeightIn(layout: ScheduleLayout): number {
-  return layout.top + layout.header.h + (layout.pages[0]?.lines ?? []).reduce((sum, line) => sum + line.h, 0);
+  return pageHeightIn(layout, 0);
+}
+
+/** How far down its Sheet one page of a schedule reaches. */
+function pageHeightIn(layout: ScheduleLayout, page: number): number {
+  return layout.top + layout.header.h + (layout.pages[page]?.lines ?? []).reduce((sum, line) => sum + line.h, 0);
+}
+
+/**
+ * The page of a schedule that takes the short schedules under it, from 0: its only page, or the last page of
+ * a long one. A parts list's second page stood a third full while a one-row Intercom Schedule took K01 and
+ * the Patching Schedule D01 (look pass 5: Davion, Fort Lee, Cape May Community Center). Schneider's stacked
+ * schedules follow the table above wherever it ends (Columbia SEC-I02).
+ */
+function hostPageOf(layout: ScheduleLayout): number {
+  return Math.max(0, layout.pages.length - 1);
 }
 
 /** One schedule a Sheet prints: which page of it, and how far down the Viewport it starts. */
@@ -214,8 +229,8 @@ export function setScheduleBlocks(host: SetScheduleHost, sheet: Sheet): Schedule
     const layout = setScheduleLayout(host, kind);
     const page = Math.max(0, setSchedulePageOf(host.sections as readonly SectionLike[], sheet));
     blocks.push({ kind, page, y: 0, layout });
-    if (page !== 0) return blocks;
-    bottom = blockHeightIn(layout);
+    if (page !== hostPageOf(layout)) return blocks;
+    bottom = pageHeightIn(layout, page);
   } else {
     // G's Enclosure Schedule leads its Sheet (wall-fields/sheets.ts); the short G schedules sit under it.
     if (setScheduleRiders(sheet).length === 0) return blocks;
@@ -311,6 +326,11 @@ function packSection(host: ShareHost, section: SectionLike, kinds: readonly SetS
     const rides = !isScheduleAlone(host, kind) && !detached.has(kind) && layout.pages.length === 1 && rowCount(tableOf(table, kind)) > 0;
     if (!rides) {
       open = null;
+      // A long schedule's last page takes the short ones that follow, unless he holds it or gave it its own Sheets.
+      if (layout.pages.length > 1 && !held && !isScheduleAlone(host, kind) && !detached.has(kind)) {
+        open = { kind, bottom: pageHeightIn(layout, hostPageOf(layout)), closed: null, patching: own.some(marksPatching) };
+        sheets.push(open);
+      }
       continue;
     }
     const y: number = open ? open.bottom + SHARE_GAP_IN : 0;
@@ -518,7 +538,7 @@ const PATCHING_NOTE_IN = sheetIn(11);
 function shareKeyOf(host: SetScheduleHost, sheet: Sheet): ShareKey | null {
   if (sheet.generated?.recipe === "enclosureSchedule") return ENCLOSURE_LEAD;
   const kind = setScheduleKindOfSheet(sheet);
-  return kind && setSchedulePageOf(host.sections as readonly SectionLike[], sheet) === 0 ? kind : null;
+  return kind && setSchedulePageOf(host.sections as readonly SectionLike[], sheet) === hostPageOf(setScheduleLayout(host, kind)) ? kind : null;
 }
 
 /** True when this Sheet carries the riding Patching Schedule. */
@@ -610,8 +630,9 @@ export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetSched
   return kinds.flatMap((kind) => {
     // A schedule that shares another's Sheet has no page of its own; the Sheet they share is named for them all.
     if (riding.has(kind)) return [];
-    if (shared.has(kind) || patching === kind) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
     const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
+    // A long schedule keeps its own name on every page; the short ones under its last page are named on the page card.
+    if (count === 1 && (shared.has(kind) || patching === kind)) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
     return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: titleOf(host, kind, index, count) }));
   });
 }
@@ -644,7 +665,8 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
       make: (want, id, existing) => {
         const kind = want.key.split(":")[1] as SetScheduleKind;
         const page = !existing || setScheduleKindOfSheet(existing) !== kind ? { ...makeSheet(kind, id, want.title, host.project.name, titleFrom), generated: want } : refreshPage(existing, id, want, (title) => plotTitled(kind, title));
-        return withRiders(page, want.key.endsWith(":1") ? (shared.get(kind) ?? []) : [], want.key.endsWith(":1") && patching === kind);
+        const hosts = want.key.endsWith(`:${hostPageOf(setScheduleLayout(host, kind)) + 1}`);
+        return withRiders(page, hosts ? (shared.get(kind) ?? []) : [], hosts && patching === kind);
       },
     });
     // The Enclosure Schedule's Sheet carries the schedules under it, and says so in its title (wall-fields/sheets.ts).
