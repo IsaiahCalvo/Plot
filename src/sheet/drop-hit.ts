@@ -1,3 +1,4 @@
+import { CANVAS_REACH_IN } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 
 export type ClientRect = {
@@ -84,9 +85,10 @@ export function clientToViewportInches(
 }
 
 export function clampViewportInches(point: ViewportInches, box: ViewportBox): ViewportInches {
+  // The canvas inside a Viewport is endless (document/sheet.ts CANVAS_REACH_IN): a point stops only at its reach.
   return {
-    xIn: Math.min(box.w, Math.max(0, point.xIn)),
-    yIn: Math.min(box.h, Math.max(0, point.yIn)),
+    xIn: Math.min(box.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)),
+    yIn: Math.min(box.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)),
   };
 }
 

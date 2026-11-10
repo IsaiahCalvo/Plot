@@ -1,7 +1,7 @@
 import type { Device } from "./device.ts";
 import type { Marker } from "./notes.ts";
 import { deviceBox, geomBox, translateShape, type Box, type Shape } from "./shapes.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { CANVAS_REACH_IN, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { viewportContentClip, type ViewBox } from "./viewport-frame.ts";
 
 /**
@@ -30,6 +30,17 @@ const EPS = 1e-9;
 export function frameOf(sheet: Sheet): Frame {
   const view = viewportBoxInches(sheet);
   return viewportContentClip({ x: 0, y: 0, w: view.w, h: view.h });
+}
+
+/**
+ * How far an edit may carry a thing: the canvas's reach (sheet.ts CANVAS_REACH_IN), not the frame. The inside of a
+ * Viewport is an endless canvas and its frame is only a crop (Isaiah, Nov 10 2026); a drag used to stop at the
+ * Viewport's own box, an edge nobody could see once the Viewport was zoomed out. `frameOf` stays for the crop and
+ * for "Pull inside the Viewport".
+ */
+export function reachOf(sheet: Sheet): Frame {
+  const view = viewportBoxInches(sheet);
+  return { x: -CANVAS_REACH_IN, y: -CANVAS_REACH_IN, w: view.w + CANVAS_REACH_IN * 2, h: view.h + CANVAS_REACH_IN * 2, r: 0 };
 }
 
 export function markerBox(marker: Pick<Marker, "xIn" | "yIn">): Box {

@@ -1,6 +1,6 @@
 import { layerIdForCategory, LAYER_SHAPES } from "./layers.ts";
 import { pageScaleOf } from "./scale.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet, offCanvas } from "./sheet.ts";
 import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
 import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 import { parseDeviceRange, type DeviceRange } from "./range.ts";
@@ -916,8 +916,7 @@ export function requireViewportPoint(sheet: Sheet, xIn: number, yIn: number): { 
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
     throw new Error("Drop the Device in the Viewport");
   }
-  const box = viewportBoxInches(sheet);
-  if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {
+  if (offCanvas(sheet, xIn, yIn)) {
     throw new Error("Drop the Device in the Viewport");
   }
   return { xIn, yIn };

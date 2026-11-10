@@ -289,6 +289,20 @@ export function viewportBoxInches(sheet: Sheet): { x: number; y: number; w: numb
   };
 }
 
+/**
+ * The inside of a Viewport is an endless canvas (Isaiah, Nov 10: "these should be infinite canvases within the
+ * viewports of every page"): a Device, Shape, Pathway, Marker or Dimension may sit anywhere, and the Viewport's
+ * frame is the only crop, on the desk and in print. This far past the Viewport's own box (in) a point is a typed
+ * slip, not a place: `--to 999,999` once put a Device where nobody could find it (bughunt 15).
+ */
+export const CANVAS_REACH_IN = 500;
+
+/** True when a point is past the canvas's reach (or not a point at all). */
+export function offCanvas(sheet: Sheet, xIn: number, yIn: number): boolean {
+  const box = viewportBoxInches(sheet);
+  return !(xIn >= -CANVAS_REACH_IN && yIn >= -CANVAS_REACH_IN && xIn <= box.w + CANVAS_REACH_IN && yIn <= box.h + CANVAS_REACH_IN);
+}
+
 export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): SheetTemplate {
   return { id: template.id, paper: template.paper };
 }

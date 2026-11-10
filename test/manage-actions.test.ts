@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type PlotDocument } from "../src/document/index.ts";
 import { createHistory, historyLabel } from "../src/document/history.ts";
-import { boxInside, frameOf, markerBox } from "../src/document/frame-hold.ts";
+import { boxInside, markerBox, reachOf } from "../src/document/frame-hold.ts";
 import { makePng } from "./underlay-fixtures.ts";
 import { DROP_DEFAULT_NOTES } from "./bare-sheet.ts";
 
@@ -64,17 +64,18 @@ describe("completeness: things come back off a Sheet in one undo step", () => {
 });
 
 describe("completeness: Markers move and duplicate", () => {
-  it("moves one Marker by a delta, held whole inside the Viewport", () => {
+  it("moves one Marker by a delta, past the frame too, held only at the canvas's reach", () => {
     let doc = run(planSheet(), DROP_DEFAULT_NOTES(), { type: "addNotes", sheetId: "B1" });
     const noteId = sheet(doc).notes!.notes[0]!.id;
     doc = run(doc, { type: "addMarker", sheetId: "B1", noteId, xIn: 3, yIn: 3, puff: true });
     const markerId = sheet(doc).markers[0]!.id;
     const moved = run(doc, { type: "moveMarker", sheetId: "B1", markerId, dxIn: 1.5, dyIn: -0.5 });
     expect(sheet(moved).markers[0]).toMatchObject({ xIn: 4.5, yIn: 2.5, puff: true, noteId });
-    const far = run(doc, { type: "moveMarker", sheetId: "B1", markerId, dxIn: -99, dyIn: -99 });
-    // The whole triangle stays inside the frame's clip, not only its point.
-    expect(boxInside(markerBox(sheet(far).markers[0]!), frameOf(sheet(far)))).toBe(true);
-    expect(sheet(far).markers[0]!.xIn).toBeGreaterThan(0.2);
+    // Past the frame is still the canvas (Nov 10 2026): the frame crops it, nothing holds it.
+    const past = run(doc, { type: "moveMarker", sheetId: "B1", markerId, dxIn: -9, dyIn: -9 });
+    expect(sheet(past).markers[0]).toMatchObject({ xIn: -6, yIn: -6 });
+    const far = run(doc, { type: "moveMarker", sheetId: "B1", markerId, dxIn: -99999, dyIn: -99999 });
+    expect(boxInside(markerBox(sheet(far).markers[0]!), reachOf(sheet(far)))).toBe(true);
     const copied = run(doc, { type: "duplicateMarker", sheetId: "B1", markerId, dxIn: 0.25, dyIn: 0.25, id: "copy" });
     expect(sheet(copied).markers).toHaveLength(2);
     expect(sheet(copied).markers[1]).toMatchObject({ id: "copy", noteId, puff: true, xIn: 3.25, yIn: 3.25 });

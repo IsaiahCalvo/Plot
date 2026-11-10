@@ -83,12 +83,12 @@ describe("the Viewport owns the plan, in the browser", () => {
 
   const failed = (lines: Line[]): string[] => lines.filter((line) => !line.ok).map((line) => line.check);
 
-  it("holds a Device dragged onto the title block, or past any edge, whole inside the frame", async () => {
+  it("lets a Device go past the frame toward the title block or any edge, cropped by the frame, with no unseen edge", async () => {
     const lines = await walk(1440, 900, async (ctx, page, file) => {
       await checkTitleBlockDrag(ctx, page, file);
       await checkEdgesAndCorners(ctx, page, file);
     });
-    expect(lines.map((line) => line.check)).toEqual(["title-block-drag-held", "title-block-drag-undo-redo", "edges-and-corners-held"]);
+    expect(lines.map((line) => line.check)).toEqual(["title-block-drag-free", "title-block-drag-undo-redo", "edges-and-corners-free"]);
     expect(failed(lines)).toEqual([]);
   }, 120_000);
 

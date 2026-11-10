@@ -6,7 +6,7 @@ import { arrowToPlanAxis, paintedScale } from "./viewport-camera.ts";
 import type { PlotAction } from "../document/model.ts";
 import { renderDeviceGhostHtml } from "./stencil.ts";
 import { duplicateMarker } from "./manage-ui.ts";
-import { frameOf, holdDelta, markerBox } from "../document/frame-hold.ts";
+import { reachOf, holdDelta, markerBox } from "../document/frame-hold.ts";
 
 /**
  * Two drags the first build left out. A Marker drags like a Device (press,
@@ -32,7 +32,7 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
   // Review 8: the Marker stops at the frame's edge while he drags, as a
   // Device does and as the drop will (frame-hold.ts), not only on the drop.
   const marker = desk.sheet.markers.find((item) => item.id === markerId);
-  const frame = frameOf(desk.sheet);
+  const frame = reachOf(desk.sheet);
   const held = (next: PointerEvent): { dxIn: number; dyIn: number } => {
     const at = editDesk()?.pointFromEvent(next) ?? start.at;
     const free = { dxIn: at.xIn - start.at.xIn, dyIn: at.yIn - start.at.yIn };

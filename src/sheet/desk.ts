@@ -16,7 +16,7 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
-import { frameOf, holdDelta, placedDeviceBox } from "../document/frame-hold.ts";
+import { reachOf, holdDelta, placedDeviceBox } from "../document/frame-hold.ts";
 import type { VertexOp } from "../document/vertex-edit.ts";
 import {
   MAX_ZOOM,
@@ -2887,7 +2887,7 @@ export function bindDesk(input: {
         // The marks stop at the frame's edge while he drags, as the drop will (frame-hold.ts).
         hold: (ids, dxIn, dyIn) => {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);
-          return holdDelta(boxes ?? [], dxIn, dyIn, frameOf(sheet));
+          return holdDelta(boxes ?? [], dxIn, dyIn, reachOf(sheet));
         },
         onDragFrame: (ids, dxIn, dyIn) => {
           const doc = live.document ?? input.document;

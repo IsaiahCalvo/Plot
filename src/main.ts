@@ -32,7 +32,7 @@ import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
-import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
+import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
 import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
@@ -424,7 +424,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     ...sheet.shapes.filter((shape) => shapeIds.includes(shape.id)).map(shapePaintBox),
     ...state.document.devices.filter((device) => deviceIds.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []),
   ];
-  const hold = holdDelta(boxes, dxIn, dyIn, frameOf(sheet));
+  const hold = holdDelta(boxes, dxIn, dyIn, reachOf(sheet));
   if (hold.held && Math.hypot(hold.dxIn, hold.dyIn) < 1e-6) {
     setStatus(HELD_WORDS);
     render();
