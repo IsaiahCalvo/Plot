@@ -89,6 +89,11 @@ export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
   return /^(SPK|HS|WSP|IPS)$/i.test(seriesPrefix(host, device));
 }
 
+/** A speaker on the network (its Typical says IP, or it runs on a data cable): no amplifier channel feeds it. */
+export function isIpSpeaker(host: SystemHost, device: Device): boolean {
+  return /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
+}
+
 export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
   if (/^AMP$/i.test(seriesPrefix(host, device)) || productNamedIn(deviceField(device, "model"), isAmpProduct)) return true;
   // The school's own PA head end, kept (Hazlet 1): new speakers tie into its zones, so it feeds the zones its Zone field lists.
@@ -352,7 +357,7 @@ export function pagingZones(host: SystemHost): Zone[] {
     const entry = byKey.get(key) ?? { number, name, speakers: [] };
     if (!entry.name && name) entry.name = name;
     const tap = speakerTap(host, device);
-    const ip = /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
+    const ip = isIpSpeaker(host, device);
     entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip, ...(isStationSpeaker(host, device) ? { station: true } : {}) });
     byKey.set(key, entry);
   }

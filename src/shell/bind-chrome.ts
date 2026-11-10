@@ -111,7 +111,7 @@ function onChromeClick(event: MouseEvent): void {
   const nextPick = hit("[data-next-pick]");
   if (nextPick && !(nextPick as HTMLButtonElement).disabled) {
     event.preventDefault();
-    pickDevicesNow.peek()?.(nextPick.dataset.sheetId ?? "", (nextPick.dataset.nextPick ?? "").split(",").filter(Boolean));
+    pickDevicesNow.peek()?.(nextPick.dataset.sheetId ?? "", (nextPick.dataset.nextPick ?? "").split(",").filter(Boolean), nextPick.dataset.nextRow === "zone" ? "zone" : undefined);
     return;
   }
 

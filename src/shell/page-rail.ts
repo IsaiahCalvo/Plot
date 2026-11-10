@@ -25,6 +25,8 @@ import { closetSpotsOf } from "../document/links/types.ts";
 import { blockLabel } from "../sheet/stencil.ts";
 import type { Block } from "../document/model.ts";
 import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
+import { deviceField } from "../document/device.ts";
+import { isAmplifier, isIpSpeaker, isPagingSpeaker, isStationSpeaker } from "../document/systems/paging-zones.ts";
 
 /**
  * The rail with nothing picked (right-rail redesign, 2026-10-07): this page,
@@ -125,6 +127,30 @@ export function devicesWithNoTypical(document: PlotDocument, sheetId: string): {
   return all[0] ?? null;
 }
 
+const pagingStepCache = new WeakMap<PlotDocument, { noZone: Map<string, string[]>; noAmp: number }>();
+
+/**
+ * The paging steps the card names, by the paging check's own rules (systems/paging-check.ts): speakers with no
+ * Zone, by Sheet, and line speakers on a job with no amplifier. Read once a document.
+ */
+export function pagingSteps(document: PlotDocument, sheetId: string): { speakersWithNoZone?: { sheetId: string; deviceIds: string[] }; speakersWithNoAmp?: number } {
+  let made = pagingStepCache.get(document);
+  if (!made) {
+    made = { noZone: new Map(), noAmp: 0 };
+    const speakers = document.devices.filter((device) => isWork(device) && isPagingSpeaker(document, device) && !isStationSpeaker(document, device));
+    for (const device of speakers) {
+      if (deviceField(device, "zone").trim() || device.placement.kind !== "placed") continue;
+      made.noZone.set(device.placement.sheetId, [...(made.noZone.get(device.placement.sheetId) ?? []), device.id]);
+    }
+    if (speakers.length > 0 && !document.devices.some((device) => isAmplifier(document, device))) {
+      made.noAmp = speakers.filter((device) => !isIpSpeaker(document, device)).length;
+    }
+    pagingStepCache.set(document, made);
+  }
+  const first = [...made.noZone.entries()].sort((a, b) => Number(b[0] === sheetId) - Number(a[0] === sheetId) || b[1].length - a[1].length)[0];
+  return { ...(first ? { speakersWithNoZone: { sheetId: first[0], deviceIds: first[1] } } : {}), ...(made.noAmp > 0 ? { speakersWithNoAmp: made.noAmp } : {}) };
+}
+
 type ClosetSteps = { closetOffPlan?: string; closetOffPlanId?: string; closetOffSheet?: { closet: string; closetId: string; sheetId: string; number: string }; cablesToLand?: number; landOn?: string };
 
 /** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
@@ -189,13 +215,18 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const noTypical = devicesWithNoTypical(document, sheet.id);
   const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
-  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets) });
+  const paging = pagingSteps(document, sheet.id);
+  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
   const off = ppKit.canEdit() && !where ? "" : "disabled";
   if (step.kind === "typical" && noTypical) {
     return `<div class="pp-next" data-next-step="typical"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-pick="${ppKit.esc(noTypical.deviceIds.join(","))}" data-sheet-id="${ppKit.esc(noTypical.sheetId)}" ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  }
+  if (step.kind === "zone" && paging.speakersWithNoZone) {
+    const group = paging.speakersWithNoZone;
+    return `<div class="pp-next" data-next-step="zone"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-row="zone" data-next-pick="${ppKit.esc(group.deviceIds.join(","))}" data-sheet-id="${ppKit.esc(group.sheetId)}" ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
   }
   const lost = step.kind === "spot" ? closetSteps(document, sheets).closetOffSheet : undefined;
   if (lost) {
@@ -206,7 +237,7 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   // open the Stencil and leave him to find the tile (hard walk, 2026-11-10).
   // The closet the card names, not the first one in the panel: "Show IDF 9 on the plan" armed the MDF (hard walk, 2026-11-10).
   const offPlan = step.kind === "spot" ? closetSteps(document, sheets).closetOffPlanId : undefined;
-  const panelBlock = step.kind === "panel" ? document.stencil.blocks.find((block) => block.figure === "acp") : undefined;
+  const panelBlock = step.kind === "panel" ? document.stencil.blocks.find((block) => block.figure === "acp") : step.kind === "amp" ? document.stencil.blocks.find((block) => block.id === "block-amp") : undefined;
   const forward = panelBlock ? `.tile[data-block-id="${ppKit.esc(panelBlock.id)}"][aria-pressed="false"]` : offPlan ? `[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot="${ppKit.esc(offPlan)}"]` : NEXT_STEP_TARGET[step.kind];
   const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${forward}'`;
   return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">${ppKit.esc(step.word ?? "Next")}</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
