@@ -58,6 +58,10 @@ export function sheetToShowStep(before: PlotDocument, after: PlotDocument, openI
       continue;
     }
     if (old === sheet) continue;
+    // A page Plot draws that the step swapped for another under the same number is a new page too: a closet
+    // added turns G01 from the Cable Schedule into the Enclosure Schedule, and Undo of it, pressed on the
+    // plan, opened G01 (second round walk, 2026-11-10).
+    if (old.generated && sheet.generated && old.generated.key !== sheet.generated.key) continue;
     if (OWN.some((key) => !same(ownPart(old, key), ownPart(sheet, key)))) add(drawn, sheet.id);
   }
 

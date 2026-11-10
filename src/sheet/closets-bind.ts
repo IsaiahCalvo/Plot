@@ -257,7 +257,12 @@ function onClick(event: MouseEvent): void {
             if (refused) showError(target, refused);
           },
         });
-      if (armed) return;
+      if (armed) {
+        // The next step is on the plan, so the keys go there, as they do when a Stencil tile is armed. Left on
+        // the button, Enter pressed it again, and Esc dropped the keys on the rail when the panel repainted.
+        focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
+        return;
+      }
       const refused = send(fallback.action, fallback.done);
       if (refused) showError(target, refused);
     });
