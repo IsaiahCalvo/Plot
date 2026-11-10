@@ -2,6 +2,7 @@ import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { writeSheetLinks } from "./pdf-links.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
 import { paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
@@ -833,6 +834,8 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
   }
   writeOptionalContent(doc, marked, meta.layers ?? []);
   if (meta.pages) writeSheetNavigation(doc, meta.pages);
+  // Text that names another Sheet opens it (pdf-links.ts). Nothing is drawn.
+  if (meta.pages) writeSheetLinks(doc, pages.map((page) => page.operators), meta.pages.map((page) => page.label));
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 
