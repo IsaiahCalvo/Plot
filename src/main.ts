@@ -156,7 +156,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { keepPanelFocus, burstAction, panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
@@ -7933,6 +7933,22 @@ function provideSlots(): void {
       setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
     }
     render();
+  });
+  // An arrow on wall layout boxes: the page has drawn the move, so the write alone, and one Undo step a burst.
+  burstQuiet.provide((key, actions, label, done) => {
+    if (!state.document || state.busy || actions.length === 0) return false;
+    const before = state.document;
+    try {
+      for (const action of actions) dragWrite(key, action, label, "pause");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't make that change", "error");
+      render();
+      return false;
+    }
+    if (state.document === before) return false;
+    setStatus(done);
+    saveSoon("Saved");
+    return true;
   });
   panelAction.provide((action, done, inline) => {
     if (!state.document) {

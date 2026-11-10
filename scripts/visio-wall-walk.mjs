@@ -108,6 +108,21 @@ try {
   await wait(700);
   check(JSON.stringify(await offset()) === JSON.stringify(off2), "Ctrl+Z puts it back");
 
+  // 5b. A burst of arrows is one Undo, as a Device nudge is; an Undo before the burst's pause too, and the box is drawn back.
+  for (let i = 0; i < 3; i += 1) { await page.keyboard.press("ArrowDown"); await wait(100); }
+  const drawn = await hitBox(KEY);
+  check(drawn.y > b.y + 2, "each press draws the box where it lands");
+  await wait(900);
+  const off4 = await offset();
+  check(off4.dyIn === off2.dyIn + 6 && off4.dxIn === off2.dxIn, `three arrows nudge it 6 in (${JSON.stringify(off4)})`);
+  await page.keyboard.press("Control+z");
+  await wait(700);
+  check(JSON.stringify(await offset()) === JSON.stringify(off2), "one Ctrl+Z puts the whole burst back");
+  for (let i = 0; i < 2; i += 1) { await page.keyboard.press("ArrowDown"); await wait(100); }
+  await page.keyboard.press("Control+z");
+  await wait(700);
+  check(JSON.stringify(await offset()) === JSON.stringify(off2) && Math.abs((await hitBox(KEY)).y - b.y) < 0.6, "Ctrl+Z right after the last press puts it back, and draws it there");
+
   // 6. It cannot leave the plywood: a long drag left stops at the edge, and the saved move is the one drawn.
   b = await hitBox(KEY);
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
