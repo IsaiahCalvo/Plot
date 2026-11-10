@@ -78,7 +78,9 @@ describe("bughunt 28: bughunt 27's left list", () => {
   it("counts an amplifier's zone line once, on the wall layout and the Bill of Materials (Left 3)", async () => {
     const doc = await paging("Count", false);
     const closets = closetsOf(doc as never);
-    expect(closetGear(doc as never, closets[0]!, closets.length, closets).runs.find((r) => r.code === "U1")?.count).toBe(4);
+    // One line comes into the closet for the zone, as the Bill of Materials below and the riser count it (look pass 11,
+    // Fort Lee G01). It read 5 before bughunt 28 (the amplifier's own line counted too), then 4, one per speaker.
+    expect(closetGear(doc as never, closets[0]!, closets.length, closets).runs.find((r) => r.code === "U1")?.count).toBe(1);
     const rows = cableSchedule(doc as never).groups.flatMap((g) => g.rows).map((r) => r.cells);
     // The amplifier's row stays, naming its zone and sharing its speakers' tag (bughunt 7).
     expect(rows.filter((cells) => cells.includes("U1")).map((cells) => `${cells[0]} ${cells[3]}`)).toEqual(["ZN-01-01 AMP-1-01", "ZN-01-01 SPK-1-01", "ZN-01-01 SPK-1-02", "ZN-01-01 SPK-1-03", "ZN-01-01 SPK-1-04"]);
