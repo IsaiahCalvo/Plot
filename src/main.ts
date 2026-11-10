@@ -3244,7 +3244,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     closeChromeMenus();
     jobExcelEdits = saved.excelKept === true;
     writeSession();
-    const renamed = `${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
+    const renamed = `${/^(Undo|Undid)/.test(okPrefix) ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
     // The job's Excel moved with the file; edits he has not applied stay and the notice offers Apply.
     setStatus(saved.notice ? `${renamed}. ${saved.notice}` : renamed, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
     await refreshAllPlots({ quiet: true });
@@ -6435,9 +6435,31 @@ function showStepSheet(before: PlotDocument, after: PlotDocument): void {
   closeChromeMenus();
 }
 
+/** What the open page draws right now, to tell whether a step changed any of it. */
+function pageMarkup(): string {
+  const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  // `is-settling` only eases tags and the frame for a moment after a paint (device-tags.ts); it is no change to the page.
+  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}`;
+}
+
+/**
+ * Undo or Redo of a step that this page does not draw (a Device deleted on a
+ * plan, undone from a schedule that never listed it; a Sheet's name, undone
+ * from another page): the job changed and the screen stayed as it was, with no
+ * word. Say what the key did (broken-feel audit, 2026-11-10).
+ */
+function sayUnseenStep(did: "Undid" | "Redid", label: string, shownBefore: string): string | null {
+  if (pageMarkup() !== shownBefore) return null;
+  const words = `${did} ${label}. This page does not show it.`;
+  setStatus(words);
+  render();
+  return words;
+}
+
 async function undoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
+  const shown = pageMarkup();
   const step = history.undo();
   if (!step || !state.document) {
     return;
@@ -6453,13 +6475,16 @@ async function undoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistStep(before, `Undo ${step.label}`);
+  // The save's own status would take the words away a moment later: it keeps them.
+  const said = sayUnseenStep("Undid", step.label, shown);
+  await persistStep(before, said ?? `Undo ${step.label}`);
   render();
 }
 
 async function redoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
+  const shown = pageMarkup();
   const step = history.redo();
   if (!step || !state.document) {
     return;
@@ -6475,7 +6500,8 @@ async function redoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistStep(before, `Redo ${step.label}`);
+  const said = sayUnseenStep("Redid", step.label, shown);
+  await persistStep(before, said ?? `Redo ${step.label}`);
   render();
 }
 
@@ -7863,9 +7889,11 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
     const left = allSheets(next);
     follow = left[Math.min(Math.max(at, 0), left.length - 1)]?.id ?? null;
   }
-  // A pick on another Sheet does not follow him to this one.
+  // A pick on another Sheet does not follow him to a Sheet this edit opens. While he stays on the page it is
+  // the pick he sees (a wall box, a schedule row picks its Device on the plan), and an edit here keeps it:
+  // an arrow on a picked wall box took the selection bar and the row outlines away (broken-feel audit, 2026-11-10).
   const picked = selectionSheetId(next.selection);
-  state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
+  state.document = picked && picked !== follow && follow !== state.selectedSheetId ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
   // An edit on the open Sheet (a wall box moved in Viewport mode) keeps the mode he is in; another Sheet opens in Sheet mode.
   if (follow !== state.selectedSheetId || open) state.focus = "sheet";
   state.selectedSheetId = follow;

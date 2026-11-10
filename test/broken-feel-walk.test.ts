@@ -192,4 +192,37 @@ describe("nothing feels broken, in the browser", () => {
     expect(await panes()).toEqual(before);
     await page.context().close();
   }, 90_000);
+
+  it("Undo says what it did when the open page does not show the step", async () => {
+    const page = await open();
+    const home = (await seen(page)).sheet;
+    const toast = (): Promise<string> => page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
+
+    // A step the page draws needs no words: the screen changes.
+    await enterViewport(page);
+    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+    await page.waitForTimeout(400);
+    expect(await toast()).not.toMatch(/does not show it/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+
+    // The Sheet's name, changed here and undone from another Sheet: nothing there shows it.
+    await page.keyboard.press("F2");
+    await page.waitForSelector("input.sheet-tab-rename");
+    await page.keyboard.type("Renamed here");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
+    await openOtherSheet(page, home);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => /^Undid .*This page does not show it\.$/.test(document.querySelector(".toast")?.textContent?.trim() ?? ""));
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction(() => /^Redid .*This page does not show it\.$/.test(document.querySelector(".toast")?.textContent?.trim() ?? ""));
+    await page.context().close();
+  }, 90_000);
 });
