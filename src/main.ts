@@ -3945,6 +3945,9 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device", id: created.id }] },
       });
+      // The step keeps the Device picked, as the desk shows it: Redo of the drop left the pick on
+      // the Device placed before it, so Delete after a Redo took the wrong one.
+      history.amendCurrent(state.document);
       state.selectedDeviceId = created.id;
     }
     const sheet = selectedSheet();
