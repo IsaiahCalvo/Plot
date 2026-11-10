@@ -94,7 +94,7 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
     add("Parts", true);
     for (const part of typical.parts) {
       const product = [part.maker, part.partNumber].filter(Boolean).join(", ");
-      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers ? " (by others)" : ""}`);
+      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}`);
     }
   }
   const op = typical.operation;
@@ -196,6 +196,10 @@ export function fitColumn(column: GeneratedColumn, inner: number, tall: number, 
 /** Equal-column scales this far apart (largest over smallest) make a Sheet read as two type sizes. */
 const SCALE_SPREAD = 1.1;
 
+/** A stacked row over the 4.5 pt floor by less than this is cut when cutting prints it this much larger. */
+const NEAR_FLOOR = 1.03;
+const FLOOR_SPREAD = 1.05;
+
 export type DetailColumns = {
   /** Each column's left and right edge, in Viewport inches. */
   readonly edges: readonly (readonly [number, number])[];
@@ -251,7 +255,12 @@ export function detailColumns(input: {
   const cuts = best.ways.some((way) => way.fixed > 0) || sure.some((fit) => fit.ways[0]!.fixed > 0);
   if (cuts) {
     const stacked = bestWays(sure.map((fit) => [fit.stack]), room, tall);
-    if (stacked.scale * SCALE_SPREAD >= best.scale) return { ...waysEdges(stacked, input.w, count), stacked: true };
+    // A stacked row just over the 4.5 pt floor gives way sooner: Davion's two door contact details printed
+    // 4.55 pt down two thin strips where cutting the tall one prints 4.86 pt across the Sheet (look pass 11).
+    // A row under the floor keeps the tenth, so its details still take a Sheet each (detail-sheets.ts).
+    const nearFloor = stacked.scale >= FLOOR_BODY_SCALE * 0.999 && stacked.scale < FLOOR_BODY_SCALE * NEAR_FLOOR;
+    const spread = nearFloor ? FLOOR_SPREAD : SCALE_SPREAD;
+    if (stacked.scale * spread >= best.scale) return { ...waysEdges(stacked, input.w, count), stacked: true };
   }
   if (Math.max(...owns) / least < SCALE_SPREAD && best.scale <= least * 1.02) return equal;
   // The shared scale is the smallest column's own (a tall detail sets it): equal columns hold every

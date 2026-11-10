@@ -150,6 +150,14 @@ export function keyBubbleScale(n: number): number {
 }
 
 /**
+ * The words with "(by others)" after them, once: a part he named "Junction Box (by others)" and marked
+ * By others printed "(by others) (by others)" in its key (St Leos L01 to L06, look pass 11).
+ */
+export function withByOthers(text: string, byOthers: boolean | undefined): string {
+  return byOthers && !/\(by others\)\s*$/i.test(text) ? `${text} (by others)` : text;
+}
+
+/**
  * The keyed list: Schneider's circled number, words 6.77 pt right of its
  * centre, wrapped at 78 pt; rows 7.875 pt apart plus 5.625 pt per extra line.
  * (x, y) is the first circle's centre.
@@ -163,7 +171,7 @@ export function keyList(spec: TypicalSpec, x: number, y: number, width = pt(78),
     ...(spec.keyExtras ?? []).map((e) => ({ n: e.key, text: e.text, byOthers: e.byOthers })),
   ];
   for (const { n, text, byOthers } of rows) {
-    const words = [text, byOthers ? "(by others)" : ""].filter(Boolean).join(" ");
+    const words = withByOthers(text, byOthers);
     // A "\n" in the words is a break the drawing makes on purpose (Galaxy B3: "...REX Switch" / "(by others)").
     const lines = words.includes("\n") ? words.split("\n").flatMap((w) => wrap(w.trim(), TEXT.body, width)) : wrap(words, TEXT.body, width);
     out.push(...placeSymbol("keyBubble", x, cy, { tag: "keyList", scale: keyBubbleScale(n) }));
