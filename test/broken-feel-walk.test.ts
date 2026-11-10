@@ -153,6 +153,8 @@ describe("nothing feels broken, in the browser", () => {
       await page.keyboard.press(undo);
       await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, home);
       expect(await left()).toBe(start);
+      // What the step moved back is picked there, so he can tell what changed.
+      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-mark.is-selected")].map((el) => el.dataset.deviceId))).toEqual([id]);
 
       await openOtherSheet(page, home);
       await page.keyboard.press(redo);

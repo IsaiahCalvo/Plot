@@ -387,7 +387,8 @@ let fieldSaveTimer: number | undefined;
  * recorded once, when he leaves the field, moves to another, or anything else
  * is written. The `skip` then `normal` pattern the drags already use.
  */
-let fieldSession: { key: string; label?: string } | null = null;
+/** `pick` is what was picked when the run of writes began: Undo of the step gives it back (history.ts). */
+let fieldSession: { key: string; label?: string; pick?: PlotSelection } | null = null;
 let nudgeTimer: number | undefined;
 
 /** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
@@ -401,7 +402,7 @@ function closeFieldSession(): void {
   window.clearTimeout(nudgeTimer);
   if (open && state.document) {
     if (pagesLate) lateDocs.set(state.document, lateFrom ?? state.document);
-    history.checkpoint({ document: state.document, label: open.label ?? historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
+    history.checkpoint({ document: state.document, label: open.label ?? historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block", pickBefore: open.pick });
   }
 }
 
@@ -468,7 +469,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't nudge that", "error");
   }
-  fieldSession = { key, label: shapeIds.length + deviceIds.length + pathwayIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length + pathwayIds.length}` };
+  fieldSession = { key, label: shapeIds.length + deviceIds.length + pathwayIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length + pathwayIds.length}`, pick: fieldSession?.pick ?? before.selection };
   window.clearTimeout(nudgeTimer);
   nudgeTimer = window.setTimeout(() => {
     if (fieldSession?.key === key) {
@@ -705,8 +706,9 @@ window.addEventListener("beforeunload", () => {
  * the selection across undo). When none of it does, the pick that step saved
  * comes back with it.
  */
-function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: PlotSelection, redone = false): PlotDocument {
-  const sheetId = selectionSheetId(before.selection) ?? state.selectedSheetId;
+function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: PlotSelection, redone = false, shown?: string): PlotDocument {
+  // A step that took him to its own Sheet shows its pick there: what he had picked on the Sheet he left is not in sight.
+  const sheetId = shown ?? selectionSheetId(before.selection) ?? state.selectedSheetId;
   const sheet = sheetId ? findSheet(after, sheetId) : undefined;
   const was = sheetId ? findSheet(before, sheetId) : undefined;
   if (!sheetId || !sheet) {
@@ -757,10 +759,13 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
   const again = redone && selectionSheetId(after.selection) === sheetId ? selectionItems(after.selection).filter(stands) : [];
   const items = again.length > 0 ? again : keep.length > 0 ? keep : revived;
   if (items.length === 0) {
-    if (keep.length === 0 && selectionItems(before.selection).length > 0) {
+    const lost = keep.length === 0 && selectionItems(before.selection).length > 0;
+    if (lost || shown) {
       // The step took away what was picked and brought nothing back (he undid a
       // Duplicate or a Paste): the pick goes back to what it was before that
-      // step. Word and Visio do the same.
+      // step. Word and Visio do the same. So does a step undone from another
+      // Sheet: the thing it moved back comes up picked, or he cannot tell what
+      // changed on the Sheet he was just taken to (broken-feel audit, 2026-11-10).
       const earlier = pickBefore && selectionSheetId(pickBefore) === sheetId ? selectionItems(pickBefore).filter(stands) : [];
       if (earlier.length > 0) {
         try {
@@ -769,7 +774,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
           // Fall through to no pick.
         }
       }
-      return pick({ document: after, action: { type: "clearSelection" } });
+      if (lost) return pick({ document: after, action: { type: "clearSelection" } });
     }
     return after;
   }
@@ -790,7 +795,7 @@ function typeIntoField(key: string, action: PlotAction, label?: string): void {
   const before = state.document;
   state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
   const plain = label ?? historyLabel(action);
-  fieldSession = { key, label: plain ? nameTheStep(plain, action, before, state.document) : undefined };
+  fieldSession = { key, label: plain ? nameTheStep(plain, action, before, state.document) : undefined, pick: fieldSession?.pick ?? before.selection };
 }
 
 /**
@@ -6614,9 +6619,11 @@ async function undoStep(): Promise<void> {
   }
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  const from = state.selectedSheetId;
   showStepSheet(before, step.document);
+  const shownSheet = state.selectedSheetId && state.selectedSheetId !== from ? state.selectedSheetId : undefined;
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), step.pickBefore);
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), step.pickBefore, false, shownSheet);
   pagesLate = false;
   lateFrom = null;
   resetDrawSession();
@@ -6639,9 +6646,11 @@ async function redoStep(): Promise<void> {
   }
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  const from = state.selectedSheetId;
   showStepSheet(before, step.document);
+  const shownSheet = state.selectedSheetId && state.selectedSheetId !== from ? state.selectedSheetId : undefined;
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), undefined, true);
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), undefined, true, shownSheet);
   pagesLate = false;
   lateFrom = null;
   resetDrawSession();
