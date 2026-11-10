@@ -4,13 +4,17 @@ import type { PlotDocument } from "./model.ts";
 import { pageTexts, readSheetLinks } from "./pdf-links.ts";
 import { ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { halfSizeTransform } from "./print-paper.ts";
-import { allSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
+import { isFloorPlanSheet, northDegOf, planScaleOf } from "./plan-furniture.ts";
+import { cableRunsOf } from "./set-schedules/cable.ts";
+import { allSheets, drawingNumber, setSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
+import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
 
 /**
  * The checks of an issued set a machine can run, from the "better than SE-011" list
  * (docs/reference/beat-schneider.md): links, bookmarks, text height, stray template
- * words, and title block lines that agree on every Sheet. The rest (north arrow,
- * cones, counts) are read by eye or by the Issue warnings.
+ * words, and title block lines that agree on every Sheet; and, with the job in hand,
+ * plans with no north arrow or bar scale, cameras with no cone, and cables with no
+ * length or far end. Counts (check 5) are still read by eye.
  */
 
 /** The smallest text a drawing field may hold on 11x17: 1/8 in on Arch D (LANL CSM200 212.1D). */
@@ -33,7 +37,35 @@ export type SetCheck = {
   readonly templateWords: readonly { readonly page: string; readonly text: string }[];
   /** Check 9: set-wide title block lines that read more than one way. */
   readonly titleLines: readonly { readonly field: string; readonly values: readonly string[] }[];
+  /** Check 3: plan Sheets in the set that print no north arrow or no bar scale. */
+  readonly plans: readonly { readonly sheet: string; readonly missing: readonly ("north arrow" | "bar scale")[] }[];
+  /** Check 6: placed cameras that show no cone. */
+  readonly camerasWithoutCone: readonly string[];
+  /** Check 7: cables with no length, or no far end. */
+  readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[] };
 };
+
+/** What the job itself says about checks 3, 6 and 7. */
+function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWithoutCone" | "cables"> {
+  const sheets = setSheets(document);
+  const plans = sheets.filter(isFloorPlanSheet).flatMap((sheet) => {
+    const missing = [...(northDegOf(sheet) === null ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null ? (["bar scale"] as const) : [])];
+    return missing.length ? [{ sheet: drawingNumber(sheet.id), missing }] : [];
+  });
+  const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
+  const camerasWithoutCone = document.devices.flatMap((device) => {
+    const sheet = device.placement.kind === "placed" ? byId.get(device.placement.sheetId) : undefined;
+    if (!sheet || aimOptics(document, device).kind !== "lens") return [];
+    return deviceViewCone(document, sheet, device) ? [] : [device.name];
+  });
+  const runs = cableRunsOf(document).filter((run) => !run.byOthers && !run.part);
+  const name = (run: (typeof runs)[number]): string => run.tag || `${run.device} ${run.code}`;
+  return {
+    plans,
+    camerasWithoutCone,
+    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null).map(name), noEnd: runs.filter((run) => !run.to.trim()).map(name) },
+  };
+}
 
 function latin1(bytes: Uint8Array): string {
   let out = "";
@@ -114,5 +146,6 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
     smallText,
     templateWords,
     titleLines,
+    ...(document ? jobChecks(document) : { plans: [], camerasWithoutCone: [], cables: { rows: 0, noLength: [], noEnd: [] } }),
   };
 }

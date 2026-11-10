@@ -66,7 +66,7 @@ function northArrow(cx: number, cy: number, deg: number): Prim[] {
 }
 
 /** Canvas inches per real inch on a plan Sheet, or null when it has no scale set. */
-function planScaleOf(sheet: Sheet): number | null {
+export function planScaleOf(sheet: Sheet): number | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return null;
   const own = pageScaleOf(underlay)?.paperInPerWorldIn;

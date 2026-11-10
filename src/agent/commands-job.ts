@@ -120,7 +120,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job check",
     usage: "plot job check <job> [--all]",
-    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, and title block lines that agree on every Sheet. Writes nothing. --all lists every small text, not the first 20.",
+    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, and a length and far end on every cable. Writes nothing. --all lists every small text, not the first 20.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
@@ -132,6 +132,14 @@ export const JOB_COMMANDS: Command[] = [
         textHeight: { ok: found.smallText.length === 0, minPt: MIN_TEXT_PT, ...(found.smallText.length ? { under: found.smallText.length, smallest: small } : {}) },
         templateWords: { ok: found.templateWords.length === 0, ...(found.templateWords.length ? { found: found.templateWords } : {}) },
         titleBlock: { ok: found.titleLines.length === 0, ...(found.titleLines.length ? { differ: found.titleLines } : {}) },
+        plans: { ok: found.plans.length === 0, ...(found.plans.length ? { missing: found.plans } : {}) },
+        cones: { ok: found.camerasWithoutCone.length === 0, ...(found.camerasWithoutCone.length ? { camerasWithout: found.camerasWithoutCone } : {}) },
+        cables: {
+          ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
+          rows: found.cables.rows,
+          ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
+          ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
+        },
       };
       return { pages: found.pages, ok: Object.values(checks).every((check) => check.ok), checks };
     },

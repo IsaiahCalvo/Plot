@@ -70,4 +70,4 @@ SE-011 fails 1, 2, 3, 6, 7 and 9.
 
 ## The machine check
 
-`plot job check <job>` (src/document/set-check.ts) runs checks 1, 2, 8 and 9 on the set as Issue would print it and writes nothing. Checks 3 to 7 are read by eye or by Issue's own warnings.
+`plot job check <job>` (src/document/set-check.ts) runs checks 1, 2, 3, 6, 7, 8 and 9 on the set as Issue would print it and writes nothing. Check 4 (search a tag) and check 5 (counts agree) are still read by eye.

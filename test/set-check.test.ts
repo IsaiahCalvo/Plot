@@ -17,6 +17,10 @@ describe("job check reads an issued set", () => {
     expect(found.smallText).toEqual([]);
     expect(found.templateWords).toEqual([]);
     expect(found.titleLines).toEqual([]);
+    // No plan placed yet, so no scale to draw a bar from; nothing placed, so no cones or cables to miss.
+    expect(found.plans.every((plan) => plan.missing.includes("bar scale"))).toBe(true);
+    expect(found.camerasWithoutCone).toEqual([]);
+    expect(found.cables).toEqual({ rows: 0, noLength: [], noEnd: [] });
   });
 
   it("names a title block line that reads two ways", async () => {
