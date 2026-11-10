@@ -1367,7 +1367,11 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (items.length === 1 && items[0]!.kind === "pathway") {
     body = pathwayPanelBody(input.document, sheet, items) ?? sheetSettingsBody(input.document, sheet);
   } else if (items.length === 1 && items[0]!.kind === "device") {
-    body = deviceBody(input.document, items[0]!.id, sheet);
+    // A Device dropped from the Stencil stays picked, and the Next card went away with the Sheet's panel:
+    // a first job lost its thread after the first drop (first-use walk on the test site, 2026-11-10). While
+    // the job is still being set up the card stays over the Device; once the step is Issue it rests.
+    const card = sheet.kind === "plan" ? nextStepHtml(input.document, sheet) : "";
+    body = (/data-next-step="(issue|devices)"/.test(card) ? "" : card) + deviceBody(input.document, items[0]!.id, sheet);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
     body =
       symbolPanelBody(input.document, sheet, items) ??

@@ -23,4 +23,13 @@ describe("a closet's tag, once set down on the plan", () => {
     expect(html).toContain(">Closet tag<");
     expect(html).toContain('class="pp-next"');
   });
+
+  it("the Next card stays over a picked Device while the job is being set up", () => {
+    let doc = act(newProjectDocument({ name: "Maple" }), { type: "dropDevice", sheetId: "B1", blockId: "block-vk-cd43", xIn: 3, yIn: 5 } as PlotAction);
+    doc = act(doc, { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: doc.devices[0]!.id }] } as PlotAction);
+    const sheet = allSheets(doc).find((item) => item.id === "B1")!;
+    const html = renderSelectionSectionHtml({ document: doc, sheet, tool: "select" });
+    expect(html).toContain('class="pp-next"');
+    expect(html.indexOf('class="pp-next"')).toBeLessThan(html.indexOf(">Device<"));
+  });
 });
