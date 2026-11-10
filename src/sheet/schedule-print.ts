@@ -37,6 +37,8 @@ export function printedSheetIds(document: PlotDocument, target: string): string[
     return allSheets(document).filter((sheet) => sheet.customTable?.id === id || sheet.customPage?.table === id).map((sheet) => sheet.id);
   }
   const sheets = allSheets(document);
+  // A short Patching Schedule prints on a Section G schedule Sheet (set-schedules/sheets.ts, `patchingRide`).
+  if (target === "patching" && !sheets.some(isPatchingSheet)) return sheets.filter((sheet) => carriesPatching(document, sheet)).map((sheet) => sheet.id);
   return (target === "patching" ? sheets.filter(isPatchingSheet) : isSetScheduleKind(target) ? setScheduleSheetsOf(sheets, target) : []).map((sheet) => sheet.id);
 }
 

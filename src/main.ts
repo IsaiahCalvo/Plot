@@ -3718,11 +3718,15 @@ async function showPatchingSheet(): Promise<void> {
     render();
     await persistOpen("Saved");
     const where = "in Section D, Schedules. They print with the set.";
+    // Short, it prints on a Section G schedule Sheet and has no Sheet of its own (set-schedules/sheets.ts, `patchingRide`).
+    const shared = after.length === 0 ? printedSheetIds(state.document, "patching") : [];
     const message =
-      added.length === 0
+      shared.length > 0
+        ? `The Patching Schedule prints on ${shared.map(drawingNumber).join(", ")}, under the other short schedules.`
+        : added.length === 0
         ? `Patching Sheet${after.length === 1 ? "" : "s"} ${after.map(drawingNumber).join(", ")} updated`
         : `Added Sheet${added.length === 1 ? "" : "s"} ${added.map(drawingNumber).join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
-    setStatus(message, "ok", after[0] ?? null);
+    setStatus(message, "ok", after[0] ?? shared[0] ?? null);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't open that Patching Schedule Sheet", "error");
   }

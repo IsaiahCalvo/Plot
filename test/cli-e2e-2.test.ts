@@ -60,9 +60,11 @@ describe("naming a Verkada camera Block by its model", () => {
 });
 
 describe("the Patching Schedule", () => {
-  it("prints by itself on D01, goes off the set with --off and back with schedule sheets patching", async () => {
+  it("prints by itself, on D01 once it has its own Sheet, goes off the set with --off and back with schedule sheets patching", async () => {
     const added = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5", "--ip", "10.20.1.11");
-    expect(added.changes.added).toContain("Sheet D01");
+    // One row rides G's Schedules Sheet (patching-ride.test.ts); --own-sheet gives it D01.
+    expect(added.changes.added).not.toContain("Sheet D01");
+    expect((await ok("schedule", "sheets", JOB, "patching", "--own-sheet")).changes.added).toEqual(["Sheet D01"]);
     const off = await ok("schedule", "sheets", JOB, "patching", "--off");
     expect(off.label).toBe("Take Patching Schedule off the set");
     expect(off.changes.removed).toEqual(["Sheet D01"]);

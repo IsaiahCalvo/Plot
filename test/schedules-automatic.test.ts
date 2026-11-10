@@ -33,10 +33,12 @@ describe("a schedule the job needs appears by itself", () => {
     const n = cameraSheets(doc);
     expect(n.map((sheet) => sheet.id)).toEqual(["N1"]);
     expect(n[0]!.generated).toMatchObject({ recipe: "schedule", key: "schedule:camera:1" });
-    const d = patchingSheets(doc);
+    // One row rides G's Schedules Sheet (patching-ride.test.ts); with its own Sheet it is D01.
+    expect(patchingSheets(doc)).toHaveLength(0);
+    const d = patchingSheets(step(doc, { type: "setScheduleAlone", kind: "patching", alone: true }));
     expect(d.map((sheet) => sheet.id)).toEqual(["D1"]);
     expect(d[0]!.generated?.key).toBe("schedule:patching:1");
-    expect(rowsOnPatchingSheet(doc, patchingPageIndex(d[0]!)).map((row) => row.tag)).toEqual(["C-1-01"]);
+    expect(rowsOnPatchingSheet(step(doc, { type: "setScheduleAlone", kind: "patching", alone: true }), patchingPageIndex(d[0]!)).map((row) => row.tag)).toEqual(["C-1-01"]);
   });
 
   it("takes a schedule off the set and keeps it off until he puts it back", () => {
@@ -52,7 +54,7 @@ describe("a schedule the job needs appears by itself", () => {
   });
 
   it("takes the Patching Schedule off with --off and back on", () => {
-    let doc = drop(job(), "block-c", 4);
+    let doc = step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "patching", alone: true });
     doc = step(doc, { type: "setScheduleInSet", kind: "patching", on: false });
     expect(patchingSheets(doc)).toHaveLength(0);
     doc = drop(doc, "block-c", 8);
@@ -71,7 +73,7 @@ describe("a schedule the job needs appears by itself", () => {
 
   it("numbers Patching pages after his own Sheets in Section D", () => {
     let doc = step(job(), { type: "createSheet", section: "D", buildingFloor: 1 });
-    doc = drop(doc, "block-c", 4);
+    doc = step(drop(doc, "block-c", 4), { type: "setScheduleAlone", kind: "patching", alone: true });
     expect(patchingSheets(doc).map((sheet) => sheet.id)).toEqual(["D2"]);
   });
 });

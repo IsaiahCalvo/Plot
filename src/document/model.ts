@@ -314,7 +314,7 @@ import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
-import { carriesPatching, isSetScheduleSheet, patchingRide, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { carriesPatching, isSetScheduleSheet, patchingMayRide, patchingRide, setScheduleRiders, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
 import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
 import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
@@ -1298,10 +1298,23 @@ function hasPatchingSheets(document: PlotDocument): boolean {
  * on Sheets. Looking at the schedule never adds a Sheet; only
  * `buildPatchingSchedule` (Put on Sheets) does.
  */
+function patchingSectionsOf(document: PlotDocument, on: boolean): PlotDocument["sections"] {
+  return buildPatchingScheduleOn({
+    sections: document.sections,
+    devices: document.devices,
+    stencil: document.stencil,
+    projectName: document.project.name,
+    closets: document.closets,
+    closetFloorRules: document.closetFloorRules,
+    riser: document.riser,
+  }, on) as PlotDocument["sections"];
+}
+
 function withPatchingSheets(document: PlotDocument): PlotDocument {
   // Slice 12: the Patching Schedule is automatic, in Section D once it has a row, until he takes it off the set.
   // Short, it prints on a Section G schedule Sheet and has no page of its own (set-schedules/sheets.ts, `patchingRide`).
-  const on = patchingInSet(document) && patchingRide(document) === null;
+  // Whether it does is settled once, at the end of the step (`patchingRideInStep`): here a short one that has no Sheet yet waits for that.
+  const on = patchingInSet(document) && (hasPatchingSheets(document) || !patchingMayRide(document));
   if (!on && !hasPatchingSheets(document)) {
     return document;
   }
@@ -2268,7 +2281,7 @@ function patchingRideInStep(before: PlotDocument, after: PlotDocument): PlotDocu
 function patchingRideSettled(after: PlotDocument, was: string | null | undefined): PlotDocument {
   const ride = patchingRide(after);
   const own = hasPatchingSheets(after);
-  if ((ride !== null) === own && (own || patchingInSet(after))) return withBoardPages(withPatchingSheets(after));
+  if ((ride !== null) === own && (own || patchingInSet(after))) return withBoardPages({ ...after, sections: patchingSectionsOf(after, ride === null) });
   return was !== undefined && (ride?.key ?? null) !== was ? withBoardPages(after) : after;
 }
 
@@ -3453,7 +3466,7 @@ function applyActionCore(input: {
       };
     case "buildPatchingSchedule":
       return {
-        ...buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now),
+        ...patchingRideSettled(buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now), undefined),
         scheduleView: "patching",
       };
     case "setScheduleInSet":
@@ -3962,6 +3975,11 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
   };
 }
 
+/** What a Sheet's `alsoSchedules` may name: a set schedule, or the Patching Schedule that rides it (`patchingRide`). */
+function isRiderMark(value: unknown): value is string {
+  return isSetScheduleKind(value) || value === "patching";
+}
+
 function parseMarker(value: unknown): Marker {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.noteId !== "string") {
     throw new PlotDocumentError("A Marker is damaged.");
@@ -4047,7 +4065,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
-    ...(Array.isArray(value.alsoSchedules) && value.alsoSchedules.some(isSetScheduleKind) ? { alsoSchedules: [...new Set(value.alsoSchedules.filter(isSetScheduleKind))] } : {}),
+    ...(Array.isArray(value.alsoSchedules) && value.alsoSchedules.some(isRiderMark) ? { alsoSchedules: [...new Set(value.alsoSchedules.filter(isRiderMark))] } : {}),
     views: parseSheetViews(value.views),
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),

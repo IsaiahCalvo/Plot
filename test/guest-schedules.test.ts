@@ -23,7 +23,7 @@ describe("a Section's short schedules ride Section G's schedule Sheet", () => {
   it("prints a one-camera job's Camera Schedule under the Cable Schedule and the parts list on G01, with no N01", () => {
     const doc = drop(job(), "block-c", 4);
     expect(setScheduleKindsOnSheet(sheet(doc, "G1"))).toEqual(["cable", "bom", "camera"]);
-    expect(titles(doc, "G1")).toEqual(["Cable Schedule", "Device Count and Bill of Materials", "Camera Schedule"]);
+    expect(titles(doc, "G1")).toEqual(["Cable Schedule", "Device Count and Bill of Materials", "Camera Schedule", "Patching Schedule"]);
     expect(sheet(doc, "G1").titleBlock.drawingTitle).toBe("Schedules");
     expect(own(doc, "camera")).toEqual([]);
     expect(setScheduleSheetsOf(allSheets(doc), "camera").map((one) => one.id)).toEqual(["G1"]);

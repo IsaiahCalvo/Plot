@@ -186,7 +186,7 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
       owns: isWallFieldSheet,
       make: (want, id, existing) => {
         const page = existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want };
-        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost)) : page;
+        return want.recipe === "enclosureSchedule" ? withRiders(page, enclosureRiders(host as unknown as RiderHost), patchingRide(host as unknown as RiderHost)?.key === ENCLOSURE_LEAD) : page;
       },
     });
     if (!sheets) return section;

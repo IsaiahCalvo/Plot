@@ -159,8 +159,8 @@ describe("each page is labelled with its sheet number", () => {
   it("labels and bookmarks every Sheet page", async () => {
     const doc = apply(richPlan(), { type: "createSheet", section: "B", buildingFloor: 2 });
     const read = await readPdf(await renderIssuePdf(doc));
-    // The Device schedules the Cameras bring follow the floor plans.
-    expect(read.labels!.slice(0, 3)).toEqual(["B01", "B02", "D01"]);
+    // The schedules the Cameras bring follow the floor plans (the short Patching Schedule rides G01, so no D01).
+    expect(read.labels!.slice(0, 3)).toEqual(["B01", "B02", "G01"]);
     expect(read.outline).toHaveLength(read.labels!.length);
     expect(read.outline[0]).toMatch(/^B01 \S/);
     expect(read.outline[1]).toMatch(/^B02 \S/);

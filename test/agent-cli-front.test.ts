@@ -44,8 +44,8 @@ describe("plot front", () => {
     const front = await ok("front", "show", JOB);
     expect(front.issues.map((i: any) => [i.revision, i.description, i.sheets])).toEqual([
       // The camera takes its default typical, N1, so its detail Sheet O01 is in the set too.
-      // Its schedules print by themselves (slice 12): Patching D01, Cable, parts list and Camera Schedule sharing G01.
-      ["0", "Issued for Submittal", ["A01", "A02", "A03", "B01", "B02", "D01", "G01", "O01"]],
+      // Its schedules print by themselves (slice 12): Cable, parts list, Camera Schedule and the one-row Patching Schedule sharing G01.
+      ["0", "Issued for Submittal", ["A01", "A02", "A03", "B01", "B02", "G01", "O01"]],
       ["1", "Revised per comments", ["B01"]],
     ]);
     expect(front.drawingList.rows.find((r: any) => r.sheet === "B01").issued).toEqual(["0", "1"]);

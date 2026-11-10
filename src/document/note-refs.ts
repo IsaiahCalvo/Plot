@@ -1,5 +1,4 @@
 import { typicalSheetOf } from "./detail-sheets.ts";
-import { carriesPatching } from "./set-schedules/sheets.ts";
 import type { Device } from "./device.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
@@ -142,8 +141,6 @@ function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | und
   const riding = /^schedule:([a-z]+):1$/i.exec(first);
   if (riding) {
     const kind = riding[1]!.toLowerCase();
-    // The Patching Schedule on a G schedule Sheet (set-schedules/sheets.ts, `patchingRide`).
-    if (kind === "patching") return bySetOrder(host, (sheet) => carriesPatching(host as unknown as Parameters<typeof carriesPatching>[0], sheet as Parameters<typeof carriesPatching>[1]));
     return bySetOrder(host, (sheet) => (sheet.alsoSchedules ?? []).some((one) => one.toLowerCase() === kind));
   }
   // The Board Schedule under the Enclosure Schedule (panel-sheets.ts): its page is that Sheet.
