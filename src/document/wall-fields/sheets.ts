@@ -202,7 +202,31 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
  * does not shift the pages after it; an old page with no mark by its place.
  * -1 for the Enclosure Schedule or a page Plot no longer wants.
  */
+/** A page index held for the frames of a box drag (wallPageHeld). */
+let heldPage: { sheetId: string; index: number } | null = null;
+
+/**
+ * Which wall page a Sheet is, worked out once and held while `run` draws it again and again. A box
+ * dragged on a wall layout changes no page's number, and asking on each frame read every schedule
+ * in the set: 27 ms a frame with 46 Devices (drag audit, 2026-11-09).
+ */
+export function wallPageHeld<T>(sheet: Sheet, index: number, run: () => T): T {
+  const was = heldPage;
+  heldPage = { sheetId: sheet.id, index };
+  try {
+    return run();
+  } finally {
+    heldPage = was;
+  }
+}
+
+/** Which of the wall layout pages a Sheet is, from 0; -1 when it is none. */
+export function wallPageIndexOf(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): number {
+  return wallPageIndex(host, sheet);
+}
+
 function wallPageIndex(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): number {
+  if (heldPage?.sheetId === sheet.id) return heldPage.index;
   if (!isWallFieldSheet(sheet)) return -1;
   if (sheet.generated) {
     if (sheet.generated.recipe !== "wallLayout") return -1;

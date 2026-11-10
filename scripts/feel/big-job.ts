@@ -21,6 +21,8 @@ document = applyAction({ document, action: { type: "drawText", sheetId, origin: 
 document = applyAction({ document, action: { type: "drawCallout", sheetId, tip: { xIn: 18.5, yIn: 21.5 }, origin: { xIn: 19, yIn: 19 }, widthIn: 3, heightIn: 1, text: "A callout" } });
 document = applyAction({ document, action: { type: "drawDimension", sheetId, a: { xIn: 23, yIn: 20 }, b: { xIn: 27, yIn: 20 }, angleRad: 0, offsetIn: 0.6 } });
 document = applyAction({ document, action: { type: "drawWall", sheetId, a: { xIn: 4, yIn: 22.5 }, b: { xIn: 10, yIn: 22.5 } } });
+// An added view of the plan's left wing, set in the clear strip to the right.
+document = applyAction({ document, action: { type: "drawView", sheetId, a: { xIn: 4, yIn: 8 }, b: { xIn: 10, yIn: 12 } } });
 const sheet = document.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
 if (sheet && !("sheetTable" in sheet && sheet.sheetTable)) document = applyAction({ document, action: { type: "placeSheetTable", sheetId, kind: "camera" } });
 const file = savePlot({ document, path: path.join(root, "Big", "Big.plt") });

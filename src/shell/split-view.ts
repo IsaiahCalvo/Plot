@@ -234,7 +234,9 @@ function buildGrid(mode: Exclude<SplitMode, "single">): void {
     snapOffset: 0,
     onDragStart: () => {
       dragging = true;
+      dragCalledOff = false;
       root?.classList.add("is-resizing");
+      window.addEventListener("keydown", escEndsDrag, true);
     },
     onDrag: () => {
       if (!frame) frame = requestAnimationFrame(() => {
@@ -245,12 +247,28 @@ function buildGrid(mode: Exclude<SplitMode, "single">): void {
     onDragEnd: () => {
       dragging = false;
       root?.classList.remove("is-resizing");
-      readRatios();
-      save();
+      window.removeEventListener("keydown", escEndsDrag, true);
+      // Esc: the divider goes back to where the press found it, and nothing is kept.
+      if (dragCalledOff) place();
+      else {
+        readRatios();
+        save();
+      }
       syncSplitView();
     },
   });
   builtMode = mode;
+}
+
+/** Esc in a divider drag calls it off, as in every other handle drag (interaction-rules section 7). */
+let dragCalledOff = false;
+function escEndsDrag(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !dragging) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dragCalledOff = true;
+  // The library ends its drag on the mouse coming up; this is that, with no mouse.
+  window.dispatchEvent(new MouseEvent("mouseup"));
 }
 
 function trackPx(template: string): number[] {
