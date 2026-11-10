@@ -291,4 +291,45 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction((was) => document.querySelector<HTMLInputElement>('.left-panel input[aria-label="Part 2 description"]')?.value === was, before[1]);
     await page.context().close();
   }, 120_000);
+
+  for (const [name, undo, redo] of [["Windows keys", "Control+z", "Control+y"], ["Mac keys", "Meta+z", "Meta+Shift+z"]] as const) {
+    it(`Undo in a panel field with nothing typed in it steps the job back (${name})`, async () => {
+      const page = await open();
+      await openSheet(page, "B1");
+      const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
+
+      // Enter saves a Typical's part and the keys stay in it: Undo there did nothing and said nothing.
+      await page.locator('[data-left-panel="typicals"]').click();
+      await page.locator("[data-ty-open]").first().click();
+      const part = page.locator('.left-panel input[aria-label="Part 2 description"]');
+      await part.waitFor();
+      const was = await part.inputValue();
+      await part.click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" two");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
+      await page.waitForTimeout(300);
+      expect(await active()).toBe("Part 2 description");
+      await page.keyboard.press(undo);
+      await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Nothing to undo");
+      // The field with the keys shows what the job now holds.
+      expect(await part.inputValue()).toBe(was);
+      await page.keyboard.press(redo);
+      await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
+      expect(await part.inputValue()).toBe(`${was} two`);
+
+      // A tick box holds no text: Undo right after a tick takes the tick back.
+      const tick = page.locator('.left-panel label:has(input[type="checkbox"]):visible').first();
+      const box = tick.locator('input[type="checkbox"]');
+      const ticked = await box.isChecked();
+      await tick.click();
+      await expect.poll(() => box.isChecked()).toBe(!ticked);
+      await page.waitForTimeout(400);
+      expect(await page.evaluate(() => document.activeElement?.matches("input[type=checkbox]") ?? false)).toBe(true);
+      await page.keyboard.press(undo);
+      await expect.poll(() => box.isChecked()).toBe(ticked);
+      await page.context().close();
+    }, 120_000);
+  }
 });
