@@ -4,7 +4,7 @@ import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
 import { roundedPath, text, type RiserItem } from "./riser-items.ts";
-import { buildingName, CAMPUS } from "./riser-pages.ts";
+import { buildingName, CAMPUS, campusExtent } from "./riser-pages.ts";
 import { floorNameIn, supOf } from "./riser-words.ts";
 
 /**
@@ -17,6 +17,8 @@ import { floorNameIn, supOf } from "./riser-words.ts";
 const BOX_H = CAMPUS.boxH;
 const BOX_GAP = CAMPUS.boxGap;
 const GAP = CAMPUS.gap;
+/** The heading stands this far over the buildings (u). */
+const HEADING_U = 30;
 
 export function drawCampusPage(input: DrawInput): RiserItem[] {
   const { model, u } = input;
@@ -30,7 +32,10 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
   const startX = (W - (n * colW + (n - 1) * GAP)) / 2;
   const spots = new Map<string, { x: number; y: number; w: number; building: number }>();
   let bottom = 0;
-  const top = CAMPUS.top;
+  // The drawing stands in the middle of the Sheet's height, its heading over it: a campus of a few closets is a
+  // wide strip, and at the top it left the Sheet reading blank (CPC C01, fourth look pass).
+  const tall = campusExtent(model, W).bottom - CAMPUS.top;
+  const top = Math.max(CAMPUS.top, (u.h / u.k - tall - HEADING_U) / 2 + HEADING_U);
   buildings.forEach((building, index) => {
     const x = startX + index * (colW + GAP);
     const closets = model.closets.filter((info) => sameBuilding(info.closet.building, building.name)).sort((a, b) => b.closet.buildingFloor - a.closet.buildingFloor);
@@ -40,7 +45,7 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     out.push(text(u.x(x), u.x(top + h + U.closetLabel), `${buildingName(building.name)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`, { bold: true, size }));
     closets.forEach((info, row) => {
       const y = top + 16 + row * (BOX_H + BOX_GAP);
-      const w = colW - 70;
+      const w = colW - CAMPUS.side;
       const trace = { kind: "closet", id: info.closet.id } as const;
       out.push({ kind: "box", x: u.x(x + 8), y: u.x(y), w: u.x(w), h: u.x(BOX_H), widthPt: u.pt(U.boxW), trace });
       out.push(text(u.x(x + 12), u.x(y + 12), `${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size, trace }));
@@ -80,6 +85,6 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     if (!backbone.existing || backbone.cables.length > 0) out.push(text(u.x(tx + 3), u.x(ya - 5.1), words, { size, trace }));
     if (backbone.existing) out.push(text(u.x(backbone.cables.length > 0 ? la + 3 : tx + 3), u.x(backbone.cables.length > 0 ? ya + 9 : ya - 5.1), EXISTING_WORDS, { size, trace, italic: true }));
   });
-  out.push(text(u.x(U.floorInset), u.x(30), "Backbone cables between closets", { bold: true, size }));
+  out.push(text(u.x(U.floorInset), u.x(top - HEADING_U), "Backbone cables between closets", { bold: true, size }));
   return out;
 }

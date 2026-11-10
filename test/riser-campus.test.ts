@@ -6,6 +6,7 @@ import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
 import { act, riserSheets, schoolJob, withClosets } from "./riser-helpers.ts";
 
 /** A campus: the main school on B1..B2, the gym on B3 (its own floor 1), linked by single-mode fiber. */
@@ -31,6 +32,22 @@ describe("a campus linked by fiber", () => {
     const plan = closetPlanOf(doc);
     const gymRun = plan.backbones.find((item) => item.fromClosetId === "gym")!;
     expect(doc.cableTypes.find((type) => type.id === gymRun.cables[0]!.cableTypeId)?.code).toBe("N2");
+  });
+
+  it("stands the campus drawing in the middle of the Sheet's height, its heading over it", () => {
+    const doc = campus();
+    const sheet = riserSheets(doc)[0]!;
+    const box = viewportBoxInches(sheet);
+    const items = riserItemsForSheet(doc, sheet);
+    const boxes = items.flatMap((item) => (item.kind === "box" && item.dash ? [item] : []));
+    const heading = items.find((item) => item.kind === "text" && item.text === "Backbone cables between closets")!;
+    if (heading.kind !== "text") throw new Error("no heading");
+    const top = Math.min(...boxes.map((item) => item.y));
+    const low = Math.max(...items.map((item) => (item.kind === "box" ? item.y + item.h : item.kind === "text" ? item.y : item.kind === "path" ? Math.max(item.y, ...item.segments.map((seg) => seg.y)) : 0)));
+    // As much Sheet over the heading as under the lowest line, give or take a little.
+    expect(Math.abs(heading.y - (box.h - low))).toBeLessThan(box.h * 0.08);
+    expect(heading.y).toBeLessThan(top);
+    expect(heading.y).toBeGreaterThan(top - box.h * 0.12);
   });
 
   it("draws a campus Sheet first, then one riser per building", () => {

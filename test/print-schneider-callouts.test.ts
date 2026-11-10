@@ -116,8 +116,8 @@ describe("pathways print quiet", () => {
     const doc = apply(demo, { type: "drawPathway", sheetId: "B1", id: "hr", kind: "homeRun", toLabel: "IDF-1", points: route });
     const stream = ops((page) => drawPathways(page, doc, findSheet(doc, "B1")!));
     expect(stream).toContain("0.267 0.267 0.267 RG");
-    // 0.02 in on the desk, 0.504 pt on paper: lighter than the 1.15 pt bubble ring.
-    expect(stream).toContain("0.504 w");
+    // 0.02 in on the desk, 1.08 pt on paper: under the 1.15 pt bubble ring, and no hairline on 11x17 (0.5 pt).
+    expect(stream).toContain("1.08 w");
     expect(stream).not.toContain("0.918 0.345 0.047");
     expect(stream).not.toMatch(/\/F2 [\d.]+ Tf/);
   });

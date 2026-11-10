@@ -10,10 +10,13 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 export const PATHWAY_PRINT_COLOR = "#444444";
 /**
  * Schneider's floor plans carry no pathways, so on paper a route stays
- * quiet: every stroke at this share of the desk's weight (a home run near
- * 0.5 pt, conduit near 0.9 pt), never heavier than a bubble ring.
+ * quiet, yet it has to read: every stroke at this share of the desk's weight,
+ * a home run at 1.08 pt on the canvas (0.5 pt on the 11x17 print), just under
+ * the 1.15 pt bubble ring. The share was 0.35, which printed a home run at
+ * 0.23 pt on 11x17: a hairline, the faintest mark on the plan (Manchester HS
+ * B01, fourth look pass).
  */
-export const PATHWAY_PRINT_SHARE = 0.35;
+export const PATHWAY_PRINT_SHARE = 0.75;
 /** A home run on a photo prints at the desk's full weight on its white edge: at the quiet share it reads as paint on the lot. */
 const printWeight = (weightIn: number, drawing: { readonly haloIn?: number }): number => (drawing.haloIn ? weightIn : weightIn * PATHWAY_PRINT_SHARE);
 /** A route's words print no smaller than this. */
