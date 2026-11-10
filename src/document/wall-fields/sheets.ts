@@ -16,7 +16,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
-import { enclosureRiders, setScheduleSheetItems, withRiders } from "../set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, enclosureRiders, patchingRide, setScheduleSheetItems, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -170,7 +170,7 @@ export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonl
   });
   if (!withSchedule) return walls;
   // With the Cable Schedule and the other short G schedules under it, the Sheet is named for them all.
-  const shared = enclosureRiders(host as unknown as RiderHost).length > 0 || boardRideOf(host as unknown as PanelSheetHost) !== null;
+  const shared = enclosureRiders(host as unknown as RiderHost).length > 0 || boardRideOf(host as unknown as PanelSheetHost) !== null || patchingRide(host as unknown as RiderHost)?.key === ENCLOSURE_LEAD;
   return [{ recipe: "enclosureSchedule", key: "enclosure", title: shared ? SHARED_G_TITLE : ENCLOSURE_TITLE }, ...walls];
 }
 

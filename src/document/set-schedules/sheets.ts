@@ -12,6 +12,8 @@ import type { SetScheduleHost, SetTable } from "./table.ts";
 import { boardRideOf, type PanelSheetHost } from "../panel-sheets.ts";
 import { many } from "../tables/spec.ts";
 import { avScheduleTitle, INTERCOM_SCHEDULE_TITLE } from "./av.ts";
+import { isPatchingSheet, patchingInSet, patchingLinesOf, PATCHING_TITLE, type PatchingRowsHost } from "../patching.ts";
+import { patchingFillInNote, patchingPrintCell, patchingPrintedColumns } from "../patching-print.ts";
 
 /**
  * The set's schedule Sheets (Schneider's I point schedules, N camera
@@ -214,7 +216,7 @@ export function setScheduleBlocks(host: SetScheduleHost, sheet: Sheet): Schedule
 
 /** Everything a schedule Sheet prints, in Viewport inches: each of its schedules under the one above. */
 export function setScheduleSheetItems(host: SetScheduleHost, sheet: Sheet): ScheduleItem[] {
-  return setScheduleBlocks(host, sheet).flatMap((block) => shiftItems(schedulePageItems(block.layout, block.page), block.y));
+  return [...setScheduleBlocks(host, sheet).flatMap((block) => shiftItems(schedulePageItems(block.layout, block.page), block.y)), ...patchingRideItems(host, sheet)];
 }
 
 type ShareHost = ScheduleSheetHost & { readonly sections: readonly SectionLike[] };
@@ -280,9 +282,14 @@ function kindsOf(on: ReadonlySet<SetScheduleKind>, letter: string): SetScheduleK
  * By the G Sheet each rides. A guest that fits nowhere keeps its own Sheet: it never opens a new one in G.
  */
 export function guestSchedules(host: ShareHost, on: ReadonlySet<SetScheduleKind> = setSchedulesInSet(host)): Map<ShareKey, SetScheduleKind[]> {
+  return placeGuests(host, on).guests;
+}
+
+/** The guests by the G Sheet each rides, and Section G's schedule Sheets as full as the guests leave them. */
+function placeGuests(host: ShareHost, on: ReadonlySet<SetScheduleKind>): { guests: Map<ShareKey, SetScheduleKind[]>; sheets: ShareSheet[] } {
   const guests = new Map<ShareKey, SetScheduleKind[]>();
   const home = host.sections.find((section) => section.letter === WALL_FIELD_SECTION);
-  if (!home) return guests;
+  if (!home) return { guests, sheets: [] };
   // Each group is one Section's whole Sheet of schedules, kept together and in order.
   const groups = host.sections.flatMap((section): SetScheduleKind[][] => {
     if (section.letter === WALL_FIELD_SECTION) return [];
@@ -295,8 +302,10 @@ export function guestSchedules(host: ShareHost, on: ReadonlySet<SetScheduleKind>
     const group = [only.kind as SetScheduleKind, ...(packed.shared.get(only.kind) ?? [])];
     return group.length === kinds.length ? [group] : [];
   });
-  if (groups.length === 0) return guests;
-  const sheets = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true).sheets;
+  const packed = packSection(host, home, kindsOf(on, WALL_FIELD_SECTION), true);
+  const sheets = packed.sheets;
+  // Each Sheet as full as its own riders leave it.
+  if (groups.length === 0) return { guests, sheets };
   const room = shareRoom();
   const table = host as unknown as SetScheduleHost;
   for (const group of groups) {
@@ -306,7 +315,97 @@ export function guestSchedules(host: ShareHost, on: ReadonlySet<SetScheduleKind>
     guests.set(sheet.kind, [...(guests.get(sheet.kind) ?? []), ...group]);
     sheet.bottom += height;
   }
-  return guests;
+  return { guests, sheets };
+}
+
+/** The Patching Schedule's own-Sheet mark (schedule-placement.ts, `isScheduleAlone`). */
+export const PATCHING_SHARE = "patching";
+
+/** The Patching Schedule on a Section G schedule Sheet: which Sheet (by its first table), how far down it starts, and its table. */
+export type PatchingRide = { readonly key: ShareKey; readonly y: number; readonly layout: ScheduleLayout; readonly note: string | null };
+
+/** Most printed lines of a Patching Schedule that rides: past this it is a worksheet with a Sheet of its own. */
+const PATCHING_RIDE_LINES = 14;
+
+type PatchingRideHost = ShareHost & PatchingRowsHost;
+
+/** The Patching Schedule as a set schedule's table: the columns the job prints, a heading per closet. */
+function patchingRideTable(host: PatchingRideHost): { table: SetTable; note: string | null } {
+  const lines = patchingLinesOf(host);
+  const printed = patchingPrintedColumns(host);
+  const groups: { heading: string; rows: { deviceIds: string[]; cells: string[] }[] }[] = [];
+  for (const line of lines) {
+    if (line.kind === "band" || groups.length === 0) groups.push({ heading: line.kind === "band" ? line.heading : "", rows: [] });
+    if (line.kind === "row") groups.at(-1)!.rows.push({ deviceIds: [line.row.deviceId], cells: printed.map((column) => patchingPrintCell(line.row, column.key, host)) });
+  }
+  const rows = lines.flatMap((line) => (line.kind === "row" ? [line.row] : []));
+  return {
+    table: { title: PATCHING_TITLE, columns: printed.map((column) => ({ key: column.key, header: column.header, weight: column.weight })), groups },
+    note: patchingFillInNote(rows, printed, host),
+  };
+}
+
+/** Kept by the Sections it was worked out for, while nothing else it reads has changed. */
+const rideCache = new WeakMap<object, { reads: readonly unknown[]; ride: PatchingRide | null }>();
+
+/**
+ * Does the Patching Schedule print on a Section G schedule Sheet in place of D01? A ten door job's
+ * Patching Schedule was one row alone on a Sheet (Elm Street walk and look pass 4, Nov 9: nine jobs),
+ * where Schneider's small packages gather their short tables on one sheet (Galaxy fitout P1,
+ * "ACS Schedules"). It rides when it is short (`PATCHING_RIDE_LINES`), fits under the tables of a G
+ * schedule Sheet that takes more, and he has not asked for its own Sheet
+ * (`plot schedule sheets <job> patching --own-sheet`). A Patching Sheet with his notes, a typed
+ * title or a lock stays. It is filled in from the Schedules pane either way.
+ */
+export function patchingRide(host: ShareHost): PatchingRide | null {
+  const all = host as unknown as Record<string, unknown>;
+  const reads = ["devices", "stencil", "schedulesOff", "tableViews", "closets", "closetFloorRules", "riser", "typicals", "equipment", "cableTypes", "cableRuns", "overrides", "bomItems"].map((key) => all[key]);
+  const hit = rideCache.get(host.sections);
+  if (hit && hit.reads.every((value, index) => value === reads[index])) return hit.ride;
+  const ride = patchingRideNow(host as PatchingRideHost);
+  rideCache.set(host.sections, { reads, ride });
+  return ride;
+}
+
+function patchingRideNow(host: PatchingRideHost): PatchingRide | null {
+  if (isScheduleAlone(host, PATCHING_SHARE) || !patchingInSet(host as Parameters<typeof patchingInSet>[0])) return null;
+  const own = host.sections.flatMap((section) => section.sheets.filter(isPatchingSheet));
+  if (own.some((sheet) => handWorkOf(sheet) !== null || sheet.generated?.state === "locked")) return null;
+  if (host.sections.some((section) => section.sheets.some((sheet) => sheet.detachedFrom?.key.startsWith("schedule:patching:")))) return null;
+  const count = patchingLinesOf(host).length;
+  if (count === 0 || count > PATCHING_RIDE_LINES) return null;
+  const { table, note } = patchingRideTable(host);
+  const layout = layoutSchedule(table, pageBox());
+  if (layout.pages.length !== 1) return null;
+  const height = blockHeightIn(layout) + (note ? PATCHING_NOTE_IN : 0);
+  const room = shareRoom();
+  const sheet = placeGuests(host, setSchedulesInSet(host)).sheets.find((item) => item.closed === null && item.bottom + SHARE_GAP_IN + height <= room);
+  return sheet ? { key: sheet.kind, y: sheet.bottom + SHARE_GAP_IN, layout, note } : null;
+}
+
+/** Room the fill-in line takes under the riding Patching Schedule. */
+const PATCHING_NOTE_IN = sheetIn(11);
+
+/** The Sheet's place among the Sheets that take schedules: its own schedule's first page, or G's Enclosure Schedule. */
+function shareKeyOf(host: SetScheduleHost, sheet: Sheet): ShareKey | null {
+  if (sheet.generated?.recipe === "enclosureSchedule") return ENCLOSURE_LEAD;
+  const kind = setScheduleKindOfSheet(sheet);
+  return kind && setSchedulePageOf(host.sections as readonly SectionLike[], sheet) === 0 ? kind : null;
+}
+
+/** True when this Sheet carries the riding Patching Schedule. */
+export function carriesPatching(host: SetScheduleHost, sheet: Sheet): boolean {
+  const ride = patchingRide(host as unknown as ShareHost);
+  return ride !== null && shareKeyOf(host, sheet) === ride.key;
+}
+
+function patchingRideItems(host: SetScheduleHost, sheet: Sheet): ScheduleItem[] {
+  if (!carriesPatching(host, sheet)) return [];
+  const ride = patchingRide(host as unknown as ShareHost)!;
+  const items = shiftItems(schedulePageItems(ride.layout, 0), ride.y);
+  if (!ride.note) return items;
+  const foot = ride.y + blockHeightIn(ride.layout);
+  return [...items, { kind: "text", x: PAGE_PAD_IN, y: foot + PATCHING_NOTE_IN * 0.8, text: ride.note, sizePt: ride.layout.typePt, bold: false }];
 }
 
 /**
@@ -377,10 +476,12 @@ export function withRiders(sheet: Sheet, riders: readonly SetScheduleKind[]): Sh
 /** The schedule pages these kinds want, by what they show: "schedule:cable:2" is the Cable Schedule's second page. */
 export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetScheduleKind[], shared: ReadonlyMap<string, readonly SetScheduleKind[]> = new Map()): PageWant[] {
   const riding = new Set([...shared.values()].flat());
+  // The Sheet the Patching Schedule rides is named for both tables too.
+  const patching = patchingRide(host as unknown as ShareHost)?.key;
   return kinds.flatMap((kind) => {
     // A schedule that shares another's Sheet has no page of its own; the Sheet they share is named for them all.
     if (riding.has(kind)) return [];
-    if (shared.has(kind)) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
+    if (shared.has(kind) || patching === kind) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
     const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
     return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: titleOf(host, kind, index, count) }));
   });

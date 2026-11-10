@@ -6,7 +6,7 @@ import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-
 import { withDetailSheets } from "./detail-sheets.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { BOARD_SHARE } from "./panel-sheets.ts";
-import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { patchingRide, setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
 import type { Sheet } from "./sheet.ts";
 import { customIdOf, customSpec, customTableOf, isCustomKind } from "./tables/custom.ts";
@@ -71,6 +71,13 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
     if (isScheduleAlone(document, kind) === alone) return document;
     const marked: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
     return withBoardPages(marked);
+  }
+  if (kind === "patching") {
+    // The Patching Schedule rides a Section G schedule Sheet or keeps D01 (set-schedules/sheets.ts, `patchingRide`).
+    if (isScheduleAlone(document, kind) === alone) return document;
+    const marked: PlotDocument = { ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) };
+    const on = !isScheduleOff(marked, kind) && patchingRide(marked) === null && (patchingLinesOf(marked).length > 0 || marked.sections.some((section) => section.sheets.some(isPatchingSheet)));
+    return withBoardPages({ ...marked, sections: patchingSections(marked, on) });
   }
   if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule or the Board Schedule shares a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}.`);
   if (isScheduleAlone(document, kind) === alone) return document;
