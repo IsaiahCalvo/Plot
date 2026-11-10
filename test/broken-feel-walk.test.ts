@@ -213,6 +213,9 @@ describe("nothing feels broken, in the browser", () => {
     await page.keyboard.press("Escape");
 
     // The Sheet's name, changed here and undone from another Sheet: nothing there shows it.
+    // (The Sheets list would: with it open the list itself is the sign, and Plot adds no words.)
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-left-close]")?.click());
+    await page.waitForFunction(() => document.querySelector(".left-panel") === null || document.querySelector(".left-panel")!.getClientRects().length === 0);
     await page.keyboard.press("F2");
     await page.waitForSelector("input.sheet-tab-rename");
     await page.keyboard.type("Renamed here");
@@ -243,6 +246,53 @@ describe("nothing feels broken, in the browser", () => {
     await page.keyboard.press("Backspace");
     await page.waitForTimeout(300);
     expect(await page.locator(".props-panel input[data-pp-edit]").first().inputValue()).toBe(typed);
+    await page.context().close();
+  }, 90_000);
+
+  it("the arrow keys and Delete leave a Device on a locked or hidden Layer alone", async () => {
+    const page = await open();
+    await page.locator('[data-left-panel="layers"]').click();
+    await page.waitForSelector(".left-panel [data-layer-lock]", { state: "attached" });
+    await enterViewport(page);
+    const first = page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first();
+    const mark = (await first.boundingBox())!;
+    const marks = (): Promise<number> => page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").count();
+    const all = await marks();
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+
+    // Lock every Layer: the Device stays picked, and an arrow says why it does not move.
+    const press = (what: "layerLock" | "layerHide"): Promise<void> => page.evaluate(async (key) => {
+      const buttons = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".left-panel button")].filter((button) => button.dataset[key] !== undefined);
+      for (const id of buttons().map((button) => button.dataset[key]!)) {
+        const button = buttons().find((one) => one.dataset[key] === id);
+        if (!button || button.getAttribute("aria-pressed") === "true") continue;
+        button.click();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }, what);
+    await press("layerLock");
+    const locked = (await seen(page)).undo;
+    expect(locked).toMatch(/^Undo Lock /);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => /Layer is locked on this Sheet/.test(document.querySelector(".toast")?.textContent ?? ""));
+    expect((await seen(page)).undo).toBe(locked);
+    // Delete says the same before it asks anything.
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => /Unlock it in Layers to delete this/.test(document.querySelector(".toast")?.textContent ?? ""));
+    expect((await seen(page)).dialogs).toBe(0);
+
+    // Hide every Layer: the pick goes with the Device, so the keys have nothing to act on.
+    await press("layerHide");
+    await page.waitForFunction((n) => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark").length < n, all);
+    const hidden = await seen(page);
+    expect(hidden.picked).toBe(0);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Delete");
+    await page.waitForTimeout(500);
+    const after = await seen(page);
+    expect(after.undo).toBe(hidden.undo);
+    expect(after.dialogs).toBe(0);
     await page.context().close();
   }, 90_000);
 });

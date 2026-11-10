@@ -134,6 +134,7 @@ import { moveSheetTable, parseSheetTable, placeSheetTable } from "./sheet-table.
 import { addSheetView, moveSheetView, parseSheetViews, setSheetViewZoom } from "./sheet-view.ts";
 import {
   defaultLayers,
+  isLayerHidden,
   isLayerLocked,
   parseLayers,
   parseSheetLayerStates,
@@ -1664,12 +1665,31 @@ function setSheetLayerOn(input: {
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
   wrapSelectError(() => requireLayer(input.document.layers, input.layerId));
-  return updateSheet(
+  const next = updateSheet(
     input.document,
     input.sheetId,
     { ...sheet, layerStates: setLayerStateOn(sheet.layerStates, input.layerId, input) },
     input.now,
   );
+  return input.hidden === true ? dropHiddenPicks(next, input.now) : next;
+}
+
+/**
+ * A Layer that is hidden lets go of what was picked on it, as AutoCAD does when a layer is frozen.
+ * The pick used to stay: the arrows still moved a Device he could no longer see, and Delete still
+ * asked about it (broken-feel audit, 2026-11-10). A locked Layer keeps its pick: its things can
+ * still be picked to read their card, and the edits themselves refuse (assertUnlocked).
+ */
+function dropHiddenPicks(document: PlotDocument, now?: Date): PlotDocument {
+  const selection = document.selection;
+  const sheet = selection.kind === "none" ? undefined : findSheet(document, selection.sheetId);
+  if (selection.kind === "none" || !sheet) return document;
+  const items = selectionItems(selection);
+  const kept = items.filter((item) => {
+    const layerId = layerIdOfItem(document, sheet, item);
+    return !layerId || !isLayerHidden(sheet.layerStates, layerId);
+  });
+  return kept.length === items.length ? document : withSelection(document, selectionOfItems(sheet.id, kept), now);
 }
 
 function withSheetSelection(
@@ -3133,6 +3153,12 @@ function applyActionCore(input: {
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
     case "moveDevices": {
       const sheet = requireSheet(document, action.sheetId);
+      // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already
+      // said so, while the arrow keys still nudged it (broken-feel audit, 2026-11-10).
+      for (const id of action.deviceIds) {
+        const layerId = document.devices.find((device) => device.id === id)?.layerId;
+        if (layerId) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId, verb: "move" }));
+      }
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
       );
@@ -3728,7 +3754,8 @@ function applyActionCore(input: {
     case "unisolateLayers":
     case "moveItemsToLayer": {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
-      const next = { ...document, ...changed } as PlotDocument;
+      // Isolate from the Layers panel, or a move to a hidden Layer, can hide what is picked: the pick goes with it.
+      const next = dropHiddenPicks({ ...document, ...changed } as PlotDocument, input.now);
       return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
     }
     case "addSystemDiagram": {
