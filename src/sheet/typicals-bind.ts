@@ -95,8 +95,29 @@ function send(action: PlotAction, done: string): string | null {
   return typeof refused === "string" ? refused : null;
 }
 
+/**
+ * Where he pressed to leave the field whose commit is running: another field's
+ * key, or null for anywhere else. Undefined while a key (Enter, Tab) commits.
+ */
+let pressedTo: string | null | undefined;
+
+/**
+ * A commit made by pressing somewhere else. The keys go where he pressed: the
+ * commit used to pull them back into the field he had left a frame later, so
+ * what he typed next in Part 2 went into Part 1 (broken-feel audit, 2026-11-10).
+ */
+function commitOnLeave(field: HTMLInputElement | HTMLTextAreaElement, to: string | null): void {
+  pressedTo = to;
+  try {
+    commitField(field);
+  } finally {
+    pressedTo = undefined;
+  }
+}
+
 function sendFrom(field: HTMLElement, action: PlotAction, done: string, step = 0): void {
   const key = field.dataset.tyKey ?? null;
+  const to = pressedTo;
   const refused = send(action, done);
   if (refused) {
     const again = document.querySelector<HTMLElement>(`[data-typicals-pane] [data-ty-key="${CSS.escape(key ?? "")}"]`) ?? field;
@@ -107,7 +128,11 @@ function sendFrom(field: HTMLElement, action: PlotAction, done: string, step = 0
     if (again instanceof HTMLInputElement && again.type === "text") again.select();
     return;
   }
-  requestAnimationFrame(() => focusKey(key, step));
+  requestAnimationFrame(() => {
+    if (to === undefined) focusKey(key, step);
+    // The repaint took the field he pressed with it: it gets the keys back. A press anywhere else keeps them.
+    else if (to !== null && (document.activeElement as HTMLElement | null)?.dataset?.tyKey !== to) focusKey(to);
+  });
 }
 
 function editTypical(field: HTMLElement, patch: Parameters<typeof editPatch>[0], done: string, step = 0): void {
@@ -232,7 +257,7 @@ function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: stri
   }
 }
 
-export { commitField };
+export { commitField, commitOnLeave };
 
 /** A mounting height typed in the Mounting heights fold: one undo step, or the reason in words. */
 function commitHeight(field: HTMLInputElement | HTMLTextAreaElement, was: string, step: number): void {

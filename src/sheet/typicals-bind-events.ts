@@ -6,6 +6,7 @@ import { showIssueSheet } from "./print-ui.ts";
 import {
   canEdit,
   commitField,
+  commitOnLeave,
   currentLibrary,
   editTypical,
   focusKey,
@@ -224,7 +225,22 @@ function onChange(event: Event): void {
       .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't read that file"));
     return;
   }
-  if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.tyKey && canEdit()) commitField(field);
+  if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.tyKey && canEdit()) {
+    // A press since the last key in a field: he left it by clicking, so the keys stay where he clicked.
+    if (pressAt > keyAt) commitOnLeave(field, pressedKey);
+    else commitField(field);
+  }
+}
+
+/** When he last pressed and last typed in a field of the pane, and the field he pressed (null: not one). */
+let pressAt = 0;
+let keyAt = 0;
+let pressedKey: string | null = null;
+
+function onPress(event: PointerEvent): void {
+  pressAt = performance.now();
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-ty-key]") : null;
+  pressedKey = target && inPane(target) ? target.dataset.tyKey ?? null : null;
 }
 
 /** The library's Search field filters as you type; Esc clears it, then leaves it. */
@@ -254,6 +270,7 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !inPane(field) || !field.dataset.tyKey) return;
+  keyAt = performance.now();
   if (field instanceof HTMLInputElement && field.type === "file") return;
   if (event.key === "Escape") {
     if (field.type === "checkbox") return;
@@ -281,6 +298,8 @@ export function bindTypicalsEvents(): void {
   bindTerminalEditorEvents();
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
+  // On the window, so it runs before any press handler that blurs the field (tab-start.ts leaveField).
+  window.addEventListener("pointerdown", onPress, true);
   document.addEventListener("input", onLibrarySearch);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("toggle", (event) => {

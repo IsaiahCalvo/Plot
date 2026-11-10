@@ -236,4 +236,59 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="3"][data-y="2"]')?.textContent?.trim() === "Hall 4");
     await page.context().close();
   }, 120_000);
+  it("a click from one panel field to the next keeps the keys in the field clicked", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
+
+    // The Sheet's card: the name commits on the way out, and the paint gave the keys to the desk mid click.
+    const name = page.locator('.props-panel input[aria-label="Sheet name"]');
+    const floor = page.locator('.props-panel input[aria-label="Building floor"]');
+    await name.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" East");
+    await floor.click();
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
+    await page.waitForTimeout(300);
+    expect(await active()).toBe("Building floor");
+    // What he types next goes in the field he clicked, not to the plan (letters arm tools there).
+    await page.keyboard.type("2");
+    expect(await floor.inputValue()).toMatch(/2$/);
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool)).toBe("select");
+
+    // A Typical's parts: the commit pulled the keys back into the part he had left, so "Part 2" was typed into Part 1.
+    await page.locator('[data-left-panel="typicals"]').click();
+    await page.locator("[data-ty-open]").first().click();
+    const part1 = page.locator('.left-panel input[aria-label="Part 1 description"]');
+    const part2 = page.locator('.left-panel input[aria-label="Part 2 description"]');
+    await part1.waitFor();
+    const before = [await part1.inputValue(), await part2.inputValue()];
+    await part1.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" one");
+    await part2.click();
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("Part 2 description");
+    await page.keyboard.press("End");
+    await page.keyboard.type(" two");
+    expect(await part1.inputValue()).toBe(`${before[0]} one`);
+    expect(await part2.inputValue()).toBe(`${before[1]} two`);
+
+    // A click on the plan takes the keys out of the part, and Undo then steps the job back.
+    const plan = await page.evaluate(() => {
+      const box = document.querySelector("[data-desk]:not(.sp-desk) [data-viewport]")!.getBoundingClientRect();
+      for (let y = Math.max(box.top, 0) + 12; y < box.bottom; y += 12) {
+        for (let x = Math.max(box.left, 0) + 12; x < box.right; x += 12) {
+          if (document.elementFromPoint(x, y)?.closest("[data-desk] [data-viewport]")) return { x, y };
+        }
+      }
+      return null;
+    });
+    await page.mouse.click(plan!.x, plan!.y);
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((was) => document.querySelector<HTMLInputElement>('.left-panel input[aria-label="Part 2 description"]')?.value === was, before[1]);
+    await page.context().close();
+  }, 120_000);
 });

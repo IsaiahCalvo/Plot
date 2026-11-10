@@ -25,6 +25,10 @@ let quiet = false;
 /** Focus the desk for its keys, without making it where Tab starts. */
 export function focusDeskForKeys(desk: HTMLElement | null): void {
   if (!desk) return;
+  // He is mid press on a field: the browser is moving the keys there. A paint in between (the field
+  // he left commits on the way out) used to see them on nothing and hand them to the desk, and the
+  // browser then gave up on the field: Old tag typed, Location clicked, and the next keys went to the plan.
+  if (pressing?.isConnected && !desk.contains(pressing)) return;
   quiet = true;
   desk.focus({ preventScroll: true });
   quiet = false;
@@ -94,6 +98,60 @@ function clear(event: Event): void {
   }
 }
 
+/**
+ * A field he pressed in a side panel keeps the keys. With a change still open
+ * in another field, the press commits that change first and the paint that
+ * follows swaps the pressed field for a new one mid click. The browser then
+ * has nothing to focus, so the keys fell to the desk: he typed in Old tag,
+ * clicked Location, and what he typed next armed tools on the plan
+ * (broken-feel audit, 2026-11-10). The pressed field is found again by its
+ * hooks and its place among its like in the panel.
+ */
+const PANELS = ".props-panel, .left-panel";
+const VALUE_HOOKS = new Set(["data-was", "data-saved", "data-tip", "data-tip-key", "data-tip-side"]);
+type Pressed = { el: HTMLElement; panel: string; selector: string; index: number };
+let pressed: Pressed | null = null;
+
+function fieldsLike(panel: string, selector: string): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(panel)].filter((one) => one.getClientRects().length > 0).flatMap((one) => [...one.querySelectorAll<HTMLElement>(selector)]);
+}
+
+/** The field under a press that is still down. */
+let pressing: HTMLElement | null = null;
+
+function notePressedField(event: PointerEvent): void {
+  pressed = null;
+  const field = event.target instanceof Element ? event.target.closest<HTMLElement>("input, textarea, select") : null;
+  pressing = field;
+  const panel = field?.closest(".props-panel") ? ".props-panel" : field?.closest(".left-panel") ? ".left-panel" : null;
+  if (!field || !panel || field === document.activeElement || (field instanceof HTMLInputElement && /^(checkbox|radio|file|range)$/.test(field.type))) return;
+  const hooks = [...field.attributes].filter((attr) => !VALUE_HOOKS.has(attr.name) && (attr.name === "name" || attr.name === "type" || attr.name === "aria-label" || attr.name.startsWith("data-")));
+  const selector = field.localName + hooks.map((attr) => `[${attr.name}="${CSS.escape(attr.value)}"]`).join("");
+  pressed = { el: field, panel, selector, index: fieldsLike(panel, selector).indexOf(field) };
+}
+
+function keepPressedField(): void {
+  const held = pressed;
+  pressed = null;
+  window.setTimeout(() => (pressing = null), 0);
+  // Only when the paint took the field he pressed: a field that still stands has the keys from the browser.
+  if (!held || held.index < 0 || held.el.isConnected) return;
+  window.setTimeout(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && active.closest(PANELS) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+    const again = fieldsLike(held.panel, held.selector)[held.index];
+    if (!again) return;
+    again.focus({ preventScroll: true });
+    if ((again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && typeof again.selectionStart === "number") {
+      try {
+        again.setSelectionRange(again.value.length, again.value.length);
+      } catch {
+        // A number field has no caret to set.
+      }
+    }
+  }, 0);
+}
+
 /** Once per page. */
 export function installTabStart(): void {
   const marks = window as unknown as Record<string, boolean>;
@@ -101,6 +159,10 @@ export function installTabStart(): void {
   marks.__plotTabStart = true;
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", clear, true);
+  // On the window: before the press blurs the field with the open change.
+  window.addEventListener("pointerdown", notePressedField, true);
+  window.addEventListener("pointerup", keepPressedField, true);
+  window.addEventListener("pointercancel", keepPressedField, true);
   document.addEventListener("focusout", clear, true);
   document.addEventListener("focusin", clear, true);
 }
