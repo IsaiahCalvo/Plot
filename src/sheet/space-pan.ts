@@ -18,6 +18,9 @@ const PRESSABLE = "button, a[href], summary, select, input, [role='button'], [ro
 /** Inside the desk but not the plan: these keep their own presses even with Space held. */
 const OWN_PRESS = `.schedule-dock, [data-scroll-rails], .scroll-thumb, .calibrate-form, .canvas-menu, ${CHROME_SURFACES}`;
 
+/** The big title block pans the same way while it is up (title-block-expand-gestures.ts). */
+const CARD = ".tb-expand";
+
 /** One pan in flight, as the desk runs it. */
 export type PanSession = {
   move: (event: PointerEvent) => void;
@@ -46,17 +49,18 @@ function setHeld(next: boolean): void {
   if (next) document.documentElement.dataset.spacePan = "";
   else delete document.documentElement.dataset.spacePan;
   // The class other tools read to stand aside (desk-tools.ts, area-select.ts, whole-set.ts).
-  for (const desk of document.querySelectorAll<HTMLElement>(".desk")) desk.classList.toggle("space-pan", next);
+  for (const desk of document.querySelectorAll<HTMLElement>(`.desk, ${CARD}`)) desk.classList.toggle("space-pan", next);
 }
 
 /** The desk a press starts a pan on, or null when the press belongs to something else. */
 function panDeskFor(event: PointerEvent): HTMLElement | null {
   if (!(event.target instanceof Element)) return null;
-  const desk = event.target.closest<HTMLElement>(".desk");
+  const desk = event.target.closest<HTMLElement>(`.desk, ${CARD}`);
   if (!desk || !starters.has(desk)) return null;
   // Pan arms on the left button; the middle button and a finger pan in the desk's own handler.
   if (event.button !== 0 || event.pointerType === "touch") return null;
-  if (!held && desk.dataset.tool !== "pan") return null;
+  // The Pan tool is the desk's. On the big title block a plain drag selects text, so only Space pans.
+  if (!held && (desk.matches(CARD) || desk.dataset.tool !== "pan")) return null;
   if (event.target.closest(OWN_PRESS)) return null;
   return desk;
 }
@@ -68,6 +72,7 @@ function panDeskFor(event: PointerEvent): HTMLElement | null {
 export function registerDeskPan(desk: HTMLElement, start: (event: PointerEvent) => PanSession | null): void {
   install();
   starters.set(desk, start);
+  desk.classList.toggle("space-pan", held);
 }
 
 function install(): void {

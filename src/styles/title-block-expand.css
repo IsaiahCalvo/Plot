@@ -38,9 +38,15 @@
   touch-action: none;
 }
 
+/* The desk's hand (desk.css): open while Space is held, closed while it drags. */
+.tb-expand.space-pan,
+.tb-expand.space-pan * {
+  cursor: grab !important;
+}
+
 .tb-expand.is-panning,
 .tb-expand.is-panning * {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 .tb-expand-scrim {
