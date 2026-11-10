@@ -129,3 +129,7 @@ What Plot took: i-PRO's density formula (checked to the millimeter) and its "pic
 - **Phone card.** The phone's Device card does not show the View fields yet.
 
 Added 2026-11-09 (look pass 2, item 5). **Cone colors.** EDC's System Surveyor surveys (YMCA Camp Mason `layout.pdf`, Maria Varisco `cameras-233-243-woodside-18-heller.pdf`) color a cone by its camera model and give each sensor of a multi-lens camera its own color (green, blue, yellow, purple), so overlapping views tell apart. Plot does the same while the View cones Layer keeps its own color (`view-cone-colors.ts`): the job's first model, by name, draws in the Layer's color, each further model takes the next of six, and a multi-head camera's heads take the four head colors. Once he picks a color for the Layer, every cone is that color. Cones stop at the Viewport frame on the desk and in the Issue.
+
+## A camera with no model
+
+An existing camera the job does not buy has no Typical, so no lens. A Device of a camera Block with no camera part can still be aimed: `plot device view <job> C-1-12 --heading 210 --reach 10`, or the Device card's View section. Its cone draws with a stand-in lens, 90° across, and only once it is aimed. The Camera Schedule and storage tables print no lens figures for it (`aimOptics` in `src/document/view-cone-resolve.ts`).

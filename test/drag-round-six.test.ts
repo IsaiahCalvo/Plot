@@ -25,6 +25,15 @@ describe("the split divider drag", () => {
     expect(view).toMatch(/if \(dragCalledOff\) place\(\);\s*else \{\s*readRatios\(\);\s*save\(\);/);
   });
 
+  it("holds the desk's fit while it moves: a transform on each frame, one real fit on release", () => {
+    const view = src("src/shell/split-view.ts");
+    expect(view).toMatch(/onDragStart: \(\) => \{[\s\S]{0,160}holdDeskFits\(true\);/);
+    expect(view).toMatch(/placeDesk\(\);\s*holdDeskFits\(false\);/);
+    const desk = src("src/sheet/desk.ts");
+    expect(desk).toMatch(/if \(fitsHeld && camera\.fitted && [^\n]*heldFitFrame\(\)\) return;/);
+    expect(desk).toMatch(/fitHolds\.delete\(sheet\.id\);\s*api\.refit\(\);/);
+  });
+
   it("has a grab pad wider than its 5 px strip", () => {
     expect(css("split-view.css")).toMatch(/\.split-gutter::after \{[^}]*inset: 0 -4px;/);
   });

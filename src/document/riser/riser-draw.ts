@@ -175,7 +175,12 @@ function patchCode(input: DrawInput, info: RiserClosetInfo): string {
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const page = input.pages[input.pageIndex];
   if (!page || page.kind !== "building") return [];
-  if (!page.strips) return drawStrip(input, page).items;
+  if (!page.strips) {
+    const items = drawStrip(input, page).items;
+    // Measured as drawn before he moved any label, so dragging a label never slides the whole riser.
+    const moved = Object.keys(input.offsets).length > 0;
+    return centeredInBand(items, moved ? drawStrip({ ...input, offsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u);
+  }
   const { u, model } = input;
   if (page.shared) {
     // Each building is a riser of its own in its cell, under its name.
@@ -203,7 +208,7 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const out = strips.flatMap((strip, index) => drawn[index]!.items.map((item) => movedDown(item, u.x(strip.top))));
   // The trunk stands just right of everything the rows draw, not out at the Sheet's edge: two short rows made
   // an empty loop across half the Sheet (South Amboy C02).
-  const floorMark = (item: RiserItem): boolean => (item.kind === "line" && !item.trace && Math.abs(item.x2 - item.x1) > u.w * 0.8) || (item.kind === "text" && item.italic === true && item.anchor === "end" && !item.trace);
+  const floorMark = floorMarkOf(u);
   const reach = Math.max(0, ...out.filter((item) => !floorMark(item)).map((item) => rightOf(item, u))) / u.k;
   const trunkX = Math.min(u.w / u.k - ROW_TRUNK_U / 2, reach + ROW_TRUNK_U / 2);
   const joins: RiserItem[] = [];
@@ -244,6 +249,57 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     joins.push(direct ? hopped(run, out.filter((item) => !floorMark(item)), u.x(HOP_U)) : run);
   }
   return [...out, ...joins];
+}
+
+/** A floor's line across the Sheet, or its name at the line's right end. */
+function floorMarkOf(u: Units): (item: RiserItem) => boolean {
+  return (item) => (item.kind === "line" && !item.trace && Math.abs(item.x2 - item.x1) > u.w * 0.8) || (item.kind === "text" && item.italic === true && item.anchor === "end" && !item.trace);
+}
+
+/**
+ * A riser of one row on one floor stands in the middle of the room over its floor line. Its closet and runs sat
+ * at the top with the rest of the Sheet blank under them (River Edge, Saint James, look pass 5). Schneider's own
+ * small risers (Galaxy fit-out packages) sit low at C01's sizes and leave the top half blank; this draws twice
+ * their size and balances the blank above and below.
+ */
+function centeredInBand(items: RiserItem[], plain: readonly RiserItem[], bands: number, columns: number, u: Units): RiserItem[] {
+  if (bands !== 1 && columns !== 1) return items;
+  const floorMark = floorMarkOf(u);
+  const floor = plain.find((item) => item.kind === "line" && floorMark(item));
+  const drawn = plain.filter((item) => !floorMark(item));
+  if (!floor || floor.kind !== "line" || drawn.length === 0) return items;
+  const spans = drawn.map(spanY);
+  const top = Math.min(...spans.map(([a]) => a));
+  const bottom = Math.max(...spans.map(([, b]) => b));
+  const dy = bands === 1 ? Math.max(0, (floor.y1 - (bottom - top)) / 2 - top) : 0;
+  // One closet with runs on one side only stood left or right of the middle: it centres across the Sheet too.
+  const left = Math.min(...drawn.map((item) => leftOf(item, u)));
+  const right = Math.max(...drawn.map((item) => rightOf(item, u)));
+  const dx = columns === 1 ? (u.w - (right - left)) / 2 - left : 0;
+  const fits = left + dx >= 0 && right + dx <= u.w;
+  return items.map((item) => (floorMark(item) ? item : movedRight(movedDown(item, dy), fits ? dx : 0)));
+}
+
+/** An item's left edge, Sheet inches. */
+function leftOf(item: RiserItem, u: Units): number {
+  if (item.kind === "line") return Math.min(item.x1, item.x2);
+  if (item.kind === "tick") return item.cx - item.rx;
+  if (item.kind === "path") return Math.min(item.x, ...item.segments.map((seg) => seg.x));
+  if (item.kind === "box") return item.x;
+  const w = widthU(item.text, item.bold === true) * (item.sizePt / u.pt(U.textPt)) * u.k;
+  return item.x - (item.anchor === "end" ? w : item.anchor === "middle" ? w / 2 : 0);
+}
+
+/** An item's top and bottom, Sheet inches. */
+function spanY(item: RiserItem): [number, number] {
+  if (item.kind === "line") return [Math.min(item.y1, item.y2), Math.max(item.y1, item.y2)];
+  if (item.kind === "tick") return [item.cy - item.ry, item.cy + item.ry];
+  if (item.kind === "path") {
+    const ys = [item.y, ...item.segments.map((seg) => seg.y)];
+    return [Math.min(...ys), Math.max(...ys)];
+  }
+  if (item.kind === "box") return [item.y, item.y + item.h];
+  return [item.y - item.sizePt / 72, item.y + item.sizePt / 72 / 4];
 }
 
 /** A hop's radius where a backbone crosses another run (u). */

@@ -12,7 +12,8 @@ import { drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS,
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, floorFlag, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
-import { draftPdfName, renderDraftPdf, setPaper } from "../document/print.ts";
+import { draftPdfName, renderDraftPdf, renderIssuePdf, setPaper } from "../document/print.ts";
+import { checkIssuedSet, MIN_TEXT_PT } from "../document/set-check.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { canDetach } from "../document/recipes/detach.ts";
@@ -114,6 +115,40 @@ export const JOB_COMMANDS: Command[] = [
       // Read off the set as it prints: notes settled into their blank corner no longer sit over Devices.
       const warnings = issueWarnings(settled);
       return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
+    },
+  },
+  {
+    name: "job check",
+    usage: "plot job check <job> [--all]",
+    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, a length and far end on every cable, and every placed tag found on its plan and on one other page. Writes nothing. --all lists every small text, not the first 20.",
+    run: async (ctx, args) => {
+      const job = openJob(ctx.root, jobArg(args));
+      const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
+      const found = await checkIssuedSet(await renderIssuePdf(settled, { kind: "all" }), settled);
+      const small = bool(args, "all") ? found.smallText : found.smallText.slice(0, 20);
+      const checks = {
+        links: { ok: found.links > 0, count: found.links },
+        bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
+        textHeight: { ok: found.smallText.length === 0, minPt: MIN_TEXT_PT, ...(found.smallText.length ? { under: found.smallText.length, smallest: small } : {}) },
+        templateWords: { ok: found.templateWords.length === 0, ...(found.templateWords.length ? { found: found.templateWords } : {}) },
+        titleBlock: { ok: found.titleLines.length === 0, ...(found.titleLines.length ? { differ: found.titleLines } : {}) },
+        plans: { ok: found.plans.length === 0, ...(found.plans.length ? { missing: found.plans } : {}) },
+        cones: { ok: found.camerasWithoutCone.length === 0, ...(found.camerasWithoutCone.length ? { camerasWithout: found.camerasWithoutCone } : {}) },
+        cables: {
+          ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
+          rows: found.cables.rows,
+          ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
+          ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
+        },
+        // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
+        tags: {
+          ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
+          devices: found.tags.devices,
+          ...(found.tags.notOnPlan.length ? { notOnPlan: found.tags.notOnPlan.length, firstNotOnPlan: found.tags.notOnPlan.slice(0, 10) } : {}),
+          ...(found.tags.onNoOtherPage.length ? { onNoOtherPage: found.tags.onNoOtherPage.length, firstOnNoOtherPage: found.tags.onNoOtherPage.slice(0, 10) } : {}),
+        },
+      };
+      return { pages: found.pages, ok: Object.values(checks).every((check) => check.ok), checks };
     },
   },
   { name: "undo", usage: "plot undo <job> [--dry-run]", summary: "Take back the last command-line step on this job. --dry-run shows what it would take back.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args)), { dryRun: bool(args, "dry-run") }) },

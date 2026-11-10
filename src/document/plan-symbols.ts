@@ -2,7 +2,7 @@ import { deviceField, FIGURE_IDS, type Block, type Device, type FigureId } from 
 import { productNamedIn } from "./systems/products.ts";
 import type { Typical } from "./typicals.ts";
 import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
-import { lensForProduct } from "./typical-gen/camera-lens.ts";
+import { lensForProduct, modelOfStorageSku } from "./typical-gen/camera-lens.ts";
 import { CAMERAS, type CameraForm } from "./typical-gen/camera-catalog.ts";
 
 /**
@@ -230,7 +230,8 @@ const GENERIC_PRODUCT = /[,()]|\be\.g\./i;
 function modelOf(typical: Typical | null, id: PlanSymbolId): string {
   if (!typical) return "";
   const camera = id.startsWith("camera") ? typicalCamera(typical) : null;
-  if (camera) return camera.product.split(" ").slice(1).join(" ") || camera.product;
+  // The model, not the order SKU: "CR63-512E-HW" (512 GB on board) is a CR63-E, as the lens table reads it.
+  if (camera) { const product = modelOfStorageSku(camera.product); return product.split(" ").slice(1).join(" ") || product; }
   const kinds: Partial<Record<PlanSymbolId, readonly string[]>> = { cardReader: ["cardReader"], keypad: ["cardReader"], speaker: ["speaker", "horn"], horn: ["speaker", "horn"], airSensor: ["other"] };
   const want = kinds[id];
   const part = want ? typical.wiring?.parts.find((item) => want.includes(item.kind)) : undefined;

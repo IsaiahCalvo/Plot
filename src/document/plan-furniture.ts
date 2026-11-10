@@ -66,7 +66,7 @@ function northArrow(cx: number, cy: number, deg: number): Prim[] {
 }
 
 /** Canvas inches per real inch on a plan Sheet, or null when it has no scale set. */
-function planScaleOf(sheet: Sheet): number | null {
+export function planScaleOf(sheet: Sheet): number | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) return null;
   const own = pageScaleOf(underlay)?.paperInPerWorldIn;
@@ -94,7 +94,7 @@ export function barScale(right: number, bottom: number, canvasInPerWorldIn: numb
   const x0 = right - w * 2;
   const y = bottom - 0.2 - BAR_HEIGHT_IN;
   const feet = (value: number): string => (Number.isInteger(value) ? `${value}'` : `${Math.round(value * 12)}"`);
-  const label = (x: number, s: string): Prim => ({ t: "text", x, y: bottom, s, size: 10, anchor: "middle", font: "arial", tag: "barLabel" });
+  const label = (x: number, s: string): Prim => ({ t: "text", x, y: bottom, s, size: 11, anchor: "middle", font: "arial", tag: "barLabel" });
   return [
     // White under it, as under the key plan's number: a plan that runs to the frame would cross the labels.
     { t: "rect", x: x0 - 0.12, y: y - 0.06, w: w * 2 + 0.3, h: bottom - y + 0.1, sw: 0, fill: "#ffffff", tag: "barBack" },
@@ -124,7 +124,7 @@ function keyPlan(right: number, bottom: number, sheets: readonly Sheet[], here: 
       out.push({ t: "rect", x: x + KEY_BOX.w / 2 - 0.26, y: y0 + KEY_BOX.h / 2 - 0.1, w: 0.52, h: 0.18, sw: 0, fill: "#ffffff", tag: "keyLabelBack" });
     }
     out.push({ t: "rect", x, y: y0, w: KEY_BOX.w, h: KEY_BOX.h, sw: sheet.id === here ? 1.2 : 0.6, tag: "keyBox" });
-    out.push({ t: "text", x: x + KEY_BOX.w / 2, y: y0 + KEY_BOX.h / 2 + 0.05, s: drawingNumber(sheet.id), size: 9, bold: sheet.id === here, anchor: "middle", font: "arial", tag: "keyNumber" });
+    out.push({ t: "text", x: x + KEY_BOX.w / 2, y: y0 + KEY_BOX.h / 2 + 0.05, s: drawingNumber(sheet.id), size: 10, bold: sheet.id === here, anchor: "middle", font: "arial", tag: "keyNumber" });
   });
   out.push({ t: "text", x: x0, y: bottom, s: "KEY PLAN", size: 10, bold: true, font: "arial", tag: "keyTitle" });
   return out;
@@ -163,7 +163,7 @@ function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
     if (area.here) out.push(...hatch(r.x, r.y, r.w, r.h, 0.08, "keyHatch"));
     out.push({ t: "rect", x: r.x, y: r.y, w: r.w, h: r.h, sw: area.here ? 1.2 : 0.6, tag: "keyBox" });
     if (area.here) out.push({ t: "rect", x: r.x + r.w / 2 - 0.22, y: r.y + r.h / 2 - 0.09, w: 0.44, h: 0.16, sw: 0, fill: "#ffffff", tag: "keyLabelBack" });
-    out.push({ t: "text", x: r.x + r.w / 2, y: r.y + r.h / 2 + 0.045, s: area.number, size: 8, bold: area.here, anchor: "middle", font: "arial", tag: "keyNumber" });
+    out.push({ t: "text", x: r.x + r.w / 2, y: r.y + r.h / 2 + 0.045, s: area.number, size: 10, bold: area.here, anchor: "middle", font: "arial", tag: "keyNumber" });
   }
   out.push({ t: "rect", x: fx, y: fy, w: f.widthIn, h: f.heightIn, sw: 0.6, tag: "keyFrame" });
   out.push({ t: "text", x: fx, y: fy + f.heightIn + 0.22, s: "KEY PLAN", size: 10, bold: true, font: "arial", tag: "keyTitle" });

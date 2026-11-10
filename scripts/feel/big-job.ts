@@ -25,5 +25,11 @@ document = applyAction({ document, action: { type: "drawWall", sheetId, a: { xIn
 document = applyAction({ document, action: { type: "drawView", sheetId, a: { xIn: 4, yIn: 8 }, b: { xIn: 10, yIn: 12 } } });
 const sheet = document.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
 if (sheet && !("sheetTable" in sheet && sheet.sheetTable)) document = applyAction({ document, action: { type: "placeSheetTable", sheetId, kind: "camera" } });
+// A wall layout he draws himself, for the hand box drags.
+document = applyAction({ document, action: { type: "addHandLayout", section: "G", kind: "wall", title: "Hand wall" } });
+const handId = document.sections.flatMap((section) => section.sheets).find((item) => "handLayout" in item && item.handLayout)?.id ?? "";
+document = applyAction({ document, action: { type: "addHandBox", sheetId: handId, part: { id: "PLY" }, xIn: 0, yIn: 0 } });
+document = applyAction({ document, action: { type: "addHandBox", sheetId: handId, part: { id: "AC41" }, xIn: 6, yIn: 10, tag: "ACP-1" } });
+document = applyAction({ document, action: { type: "addHandBox", sheetId: handId, part: { id: "AC12" }, xIn: 28, yIn: 40, tag: "ACP-2" } });
 const file = savePlot({ document, path: path.join(root, "Big", "Big.plt") });
-console.log(file, sheetId);
+console.log(file, sheetId, handId);

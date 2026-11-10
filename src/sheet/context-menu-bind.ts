@@ -213,12 +213,25 @@ export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean
   });
 }
 
-/** The menu for what is picked, at the middle of the plan: the keys have no pointer to aim with. */
+/**
+ * The menu for what is picked, beside the pick, as Windows opens Shift+F10 at the selected item.
+ * It used to open at the middle of the plan, far from a Device at the plan's edge. With nothing
+ * picked, or the pick out of view, the middle of the plan still serves.
+ */
 function showForKeys(d: NonNullable<ReturnType<typeof editDesk>>): void {
   close();
   const box = d.viewport.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
+  let x = box.left + box.width / 2;
+  let y = box.top + box.height / 2;
+  for (const el of d.viewport.querySelectorAll<Element>(".device-mark.is-selected, .handle-layer")) {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (r.width <= 0 || cx < box.left || cx > box.right || cy < box.top || cy > box.bottom) continue;
+    x = Math.min(box.right, r.right + 4);
+    y = cy;
+    break;
+  }
   const at = d.pointFromEvent(new PointerEvent("pointermove", { clientX: x, clientY: y }));
   const pick = currentItems();
   const device = pick.length === 1 && pick[0]!.kind === "device" ? pick[0]!.id : null;

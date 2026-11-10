@@ -3,6 +3,7 @@ import Split, { type SplitInstance } from "../../vendor/split-grid/split-grid.js
 import type { OpenScheduleKind, PickItem, PlotDocument } from "../document/model.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { SheetPane, type PaperBox } from "../sheet/split-pane.ts";
+import { holdDeskFits } from "../sheet/desk.ts";
 import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
 import { CARD_KINDS } from "../sheet/schedule-ui.ts";
 import { tableSpec, tableSpecsOf } from "../document/tables/index.ts";
@@ -235,6 +236,7 @@ function buildGrid(mode: Exclude<SplitMode, "single">): void {
     onDragStart: () => {
       dragging = true;
       dragCalledOff = false;
+      holdDeskFits(true);
       root?.classList.add("is-resizing");
       window.addEventListener("keydown", escEndsDrag, true);
     },
@@ -255,6 +257,9 @@ function buildGrid(mode: Exclude<SplitMode, "single">): void {
         save();
       }
       syncSplitView();
+      // The desk was moved and scaled by a transform while the divider moved; now it is fitted.
+      placeDesk();
+      holdDeskFits(false);
     },
   });
   builtMode = mode;

@@ -277,6 +277,22 @@ export type DeskPin = {
 };
 let deskPin: DeskPin | null = null;
 
+/**
+ * A split divider is being dragged: the desk changes size on every frame. A
+ * real Fit sheet on each one laid the whole Sheet out again (61 slow frames of
+ * 60 on a school job). While held, a fitted paper is moved and scaled to where
+ * the fit would put it, with a transform alone; the release fits it for real.
+ */
+let fitsHeld = false;
+let endHeldFit: (() => void) | null = null;
+export function holdDeskFits(on: boolean): void {
+  fitsHeld = on;
+  if (on) return;
+  const end = endHeldFit;
+  endHeldFit = null;
+  end?.();
+}
+
 export function setDeskPin(pin: DeskPin | null): void {
   deskPin = pin;
 }
@@ -1327,6 +1343,42 @@ export function bindDesk(input: {
     return true;
   };
 
+  /** One frame of a held fit (holdDeskFits): the paper goes where Fit sheet would put it, by a transform. */
+  let heldShift = { x: 0, y: 0 };
+  const heldFitFrame = (): boolean => {
+    if (!paperSlot || !desk.isConnected) return false;
+    const viewW = desk.clientWidth - deskInset.left - deskInset.right;
+    const viewH = desk.clientHeight - deskInset.bottom;
+    if (viewW <= 0 || viewH <= 0) return false;
+    const contentW = sheet.template.paper.widthIn * PX_PER_IN;
+    const contentH = sheet.template.paper.heightIn * PX_PER_IN;
+    const zoom = sheetFitZoom(contentW, contentH, viewW, viewH, 48);
+    const box = desk.getBoundingClientRect();
+    const at = paperSlot.getBoundingClientRect();
+    if (!endHeldFit) heldShift = { x: 0, y: 0 };
+    // Where the paper stands with no transform: the last frame's shift taken back off.
+    const left = at.left - heldShift.x;
+    const top = at.top - heldShift.y;
+    heldShift = {
+      x: box.left + deskInset.left + (viewW - contentW * zoom) / 2 - left,
+      y: box.top + (viewH - contentH * zoom) / 2 - top,
+    };
+    paperSlot.style.transition = "none";
+    paperSlot.style.transformOrigin = "0 0";
+    paperSlot.style.transform = `translate(${heldShift.x}px, ${heldShift.y}px) scale(${zoom / camera.zoom})`;
+    endHeldFit = () => {
+      paperSlot.style.transform = "";
+      paperSlot.style.transformOrigin = "";
+      paperSlot.style.transition = "";
+      heldShift = { x: 0, y: 0 };
+      if (!desk.isConnected) return;
+      // No hold or glide from the old fit: the desk is a new size, and the paper is fitted to it.
+      fitHolds.delete(sheet.id);
+      api.refit();
+    };
+    return true;
+  };
+
   let easeFrame = 0;
   const easePaperFrom = (from: { left: number; top: number; width: number }): void => {
     if (!paperSlot || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1838,6 +1890,7 @@ export function bindDesk(input: {
       // at the center of what he can see (Rayon, feel audit 13).
       // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
       // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
+      if (fitsHeld && camera.fitted && !layoutMoved(sheet.id) && input.focus !== "titleBlock" && heldFitFrame()) return;
       quietBars = true;
       bars?.hush();
       try {
@@ -2485,6 +2538,14 @@ export function bindDesk(input: {
         return;
       }
       if (target.closest("[data-sheet-view]")) {
+        return;
+      }
+      // A schedule placed on the Sheet opens its grid (interaction-rules section 3). It used to
+      // fall through to the Viewport under it and enter Viewport mode.
+      if (target.closest("[data-sheet-table]") && sheet.sheetTable && live.document && !target.closest("[data-sheet-table-handle]")) {
+        event.preventDefault();
+        event.stopPropagation();
+        runPageGo({ kind: "schedule", schedule: sheet.sheetTable.kind }, { x: event.clientX, y: event.clientY }, { document: live.document, sheet });
         return;
       }
       if (target.closest("[data-title-block]")) {

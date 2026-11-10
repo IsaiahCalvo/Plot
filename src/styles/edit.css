@@ -361,6 +361,16 @@ body:has(> .dialog-backdrop) .selection-bar {
   top: 174px;
 }
 
+/* Viewport mode adds its blue bar under the tabs, with Done at its right end: the minimap
+   steps down once more, or it sat on Done. */
+.region-canvas-top:has(.mode-strip) > .minimap {
+  top: 76px;
+}
+
+.region-canvas-top.has-minimap:has(.mode-strip) > .canvas-readout {
+  top: 204px;
+}
+
 /* The Align row in the right panel: six 24px icon toggles fit the 152px value column. */
 .pp-align {
   gap: 0;

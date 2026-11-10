@@ -2,16 +2,19 @@ import type { Device, Stencil } from "./device.ts";
 import { isHeadEnd } from "./closet-homes.ts";
 import { isWork } from "./device-status.ts";
 import { drawnSymbol, type SymbolHost } from "./plan-symbols.ts";
-import { tagsOnPlan, type BubbleHost } from "./tag-bubble.ts";
+import type { BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Many like panels at one closet. Head-end gear prints as a bare boxed symbol
  * (tagsOnPlan), so 23 access panels placed side by side at an MDF printed as
  * a solid block of "ACP" with no tag (Cape May PD B01, Hillsdale; look pass
- * 4). Schneider draws one box for each kind of gear at a closet, whatever the
+ * 4). Tagged gear did no better: Kent Place's seven amplifiers printed seven
+ * boxes in a strip and seven bubbles on crossing leaders (look pass 5), so a
+ * stack takes tagged gear too and its run of tags stands in for the bubbles
+ * (taggedDevices leaves a stack's Devices out). Schneider draws one box for each kind of gear at a closet, whatever the
  * count (SE-011 SEC-B06: one ACP, one RACK, one NVR), and leaves the count to
  * the riser and the wall layout. Plot does the same and adds what the block
- * lacked, a tag: three or more like, untagged head-end symbols that touch draw
+ * lacked, a tag: three or more like head-end symbols that touch draw
  * as one symbol, the one nearest the middle, with "ACP-1-01 to ACP-1-23"
  * under it. Only the drawing changes. Each Device keeps its own point, and on
  * the desk the stack opens while one of its Devices is picked.
@@ -46,7 +49,7 @@ export function stackLabel(names: readonly string[]): string {
 }
 
 export function headEndStacks(host: StackHost, shown: readonly Placed[]): HeadEndStack[] {
-  const bare = shown.filter((device) => isWork(device) && isHeadEnd(host, device) && !tagsOnPlan(host, device));
+  const bare = shown.filter((device) => isWork(device) && isHeadEnd(host, device));
   if (bare.length < STACK_FROM) return [];
   const keyOf = new Map(bare.map((device) => [device.id, drawnSymbol(host, device)?.key ?? ""]));
   const parent = bare.map((_, index) => index);
