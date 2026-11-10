@@ -109,7 +109,7 @@ describe("PoE++ injectors and the Camera Schedule", () => {
       // where it hangs. The Bill of Materials counts it once, from the Typical.
       const keyed = doc();
       const dome = keyed.devices.find((d) => d.name === "C-1-02")!;
-      const typicalId = dome.typical.kind === "ref" ? dome.typical.typicalId : "";
+      const typicalId = dome.typical?.kind === "ref" ? dome.typical.typicalId : "";
       const own = { ...keyed, typicals: keyed.typicals.map((t) => (t.id === typicalId ? { ...t, parts: [...t.parts, { key: t.parts.length + 1, description: "60 W PoE++ Injector", maker: "Verkada", partNumber: "ACC-POE-60W", byOthers: false }] } : t)) };
       const closets = closetsOf(own as never);
       const hung = closetGear(own as never, closets[0]!, closets.length, closets).wall.filter((g) => g.kind === "poeInjector" && g.lands[0]?.tag === "C-1-02");
