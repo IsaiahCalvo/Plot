@@ -29,7 +29,11 @@ export type Closet = {
   readonly building?: string;
   /** Risers: what the riser prints inside the box, "PP (C6)". Absent: the riser's defaults. */
   readonly contents?: readonly string[];
-  /** Its tag on a plan Sheet, a Text box that shows where home runs go (closet-spot.ts). Absent: not on a plan. */
+  /**
+   * Its tag on a plan Sheet, a Text box that shows where home runs go (closet-spot.ts). Absent: not on a plan.
+   * The tag may be a Callout instead: its words stand clear of a Device on the closet's spot, and its tip is
+   * the spot cables measure to (`closetTagPoint`).
+   */
   readonly spot?: { readonly sheetId: string; readonly shapeId: string };
   /**
    * Its tag on more plans, one per Sheet: a closet on the site aerial and on its own building's plan
@@ -157,3 +161,15 @@ export function slotKey(cableTypeId: string, n: number): string {
 }
 
 export const PATCH_SLOT = "patch";
+
+/**
+ * The point of a closet's tag that cables measure to, Viewport inches: a Text box's middle, or a Callout's
+ * tip when the words were moved off a Device on the closet's spot (Davion B01, Kent Place B03, look pass 11:
+ * moving the box moved every length). Null for any other Shape.
+ */
+export function closetTagPoint(shape: { readonly geom: { readonly kind: string } } | undefined): { xIn: number; yIn: number } | null {
+  const geom = shape?.geom as { kind: string; origin?: { xIn: number; yIn: number }; widthIn?: number; heightIn?: number; tip?: { xIn: number; yIn: number } } | undefined;
+  if (geom?.kind === "callout" && geom.tip) return { xIn: geom.tip.xIn, yIn: geom.tip.yIn };
+  if (geom?.kind === "text" && geom.origin) return { xIn: geom.origin.xIn + (geom.widthIn ?? 0) / 2, yIn: geom.origin.yIn + (geom.heightIn ?? 0) / 2 };
+  return null;
+}

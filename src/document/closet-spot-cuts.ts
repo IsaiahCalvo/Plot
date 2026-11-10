@@ -1,5 +1,5 @@
 import type { Point } from "./geom.ts";
-import type { Closet } from "./links/types.ts";
+import { closetTagPoint, type Closet } from "./links/types.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -20,8 +20,8 @@ export function closetSpotOnCut(sheets: readonly Sheet[], closet: Pick<Closet, "
   if (!there || there.buildingFloor !== sheet.buildingFloor || (there.building ?? "") !== (sheet.building ?? "")) return null;
   if (!plan || !sameUnderlaySource(plan.source, here.source) || plan.source.page !== here.source.page) return null;
   const shape = there.shapes.find((item) => item.id === spot.shapeId);
-  if (shape?.geom.kind !== "text") return null;
-  const at = { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
+  const at = closetTagPoint(shape);
+  if (!at) return null;
   const mapped = underlayToViewport(viewportToUnderlay(at, plan.placement), here.placement);
   // The tag lands off this Sheet's frame, where the rest of the floor goes. On the frame it would show here,
   // so a Sheet that shows the same spot without the tag is another drawing reusing the page (bughunt 17).

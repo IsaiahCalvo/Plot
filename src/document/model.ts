@@ -276,9 +276,9 @@ import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
-import { closetSpotsOf, closetsOf, equipmentOf } from "./links/types.ts";
+import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
-import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
+import { closetSpotPt, closetSpotSize, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import { renameClosetWords } from "./closet-rename.ts";
 import {
   applyTypicalAction,
@@ -620,7 +620,7 @@ export type PlotAction =
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
-  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean }
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
   | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
@@ -1060,15 +1060,21 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
  * beside the ones it has (the site aerial and the building's plan both show it, S21-7), unless that tag sits
  * on a plan of another floor or building, which it leaves. `only`: the tag moves here from every other Sheet.
  */
-function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, now?: Date): PlotDocument {
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
   // A tag left on a plan of another floor or building (the closet moved) moves with this one, as before.
   const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId)));
+  // Words moved apart with no new spot: the tag on this Sheet keeps the spot it had, so no length moves.
+  const was = label && !at ? spots.find((spot) => spot.sheetId === sheetId) : undefined;
+  const held = was ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === was.shapeId)) : null;
+  const size = closetSpotSize(closet, closetSpotPt(doc));
+  const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
+  if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Sheet first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
-  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, at, closetSpotPt(doc)));
+  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label));
   doc = updateSheet(doc, sheetId, drawn.sheet, now);
   // The first tag stays first: the Closets card and Search go to it.
   const kept = spots.filter((spot) => !gone.includes(spot));
@@ -2935,7 +2941,7 @@ function applyActionCore(input: {
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now);
     case "placeClosetSpot":
-      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, input.now);
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
