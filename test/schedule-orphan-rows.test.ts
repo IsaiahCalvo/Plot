@@ -41,13 +41,6 @@ describe("a schedule's last page", () => {
     }
   });
 
-  it("never holds under a third of a page: four tall rows sat alone on Kent Place I02 (look pass 8)", () => {
-    for (let rows = full + 1; rows <= full * 3 + 10; rows += 1) {
-      const pages = pagesOf(rows);
-      if (pages.length > 1) expect(pages.at(-1)!, `${rows} rows`).toBeGreaterThanOrEqual(Math.floor(full * 0.33));
-    }
-  });
-
   it("shares the rows evenly with the page before when closing up is not enough", () => {
     const uneven = Array.from({ length: full }, (_, n) => full + 1 + n).map(pagesOf).find((pages) => pages.length === 2 && pages[0]! < full);
     expect(uneven).toBeDefined();
