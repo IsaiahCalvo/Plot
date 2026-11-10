@@ -16,7 +16,7 @@ import type { PickItem } from "../document/select.ts";
 import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { cloudsFromPastIssues, type PastClouds } from "../document/cloud-delta.ts";
-import { uncloudedNewDevices } from "../document/new-device-clouds.ts";
+import { replacedPlans, uncloudedNewDevices } from "../document/new-device-clouds.ts";
 import type { NewClouds } from "./print-issue-record.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
@@ -33,7 +33,8 @@ export function newCloudsOf(document: PlotDocument): NewClouds | undefined {
   const last = document.issues?.at(-1);
   if (!last) return undefined;
   const list = uncloudedNewDevices(document);
-  return list.length > 0 ? { last: last.number, list } : undefined;
+  const plans = replacedPlans(document);
+  return list.length > 0 || plans.length > 0 ? { last: last.number, list, ...(plans.length > 0 ? { plans } : {}) } : undefined;
 }
 
 export const setPastCloudsNow = createSlot<(revision: string) => void>("setPastCloudsNow");

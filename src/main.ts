@@ -6983,6 +6983,9 @@ async function openJob(relativePath: string): Promise<void> {
     const plansSettled = await settlePlansOnOpen(state.document);
     if (plansSettled) state.document = plansSettled;
     history.reset(state.document);
+    // Another job, opened over this one: it starts on its own first plan. The Sheet in view was kept by its id,
+    // so a second job opened from A03 landed on its own A03 (second-path walk, 2026-11-10).
+    const otherJob = state.openPath !== null && opened.path !== state.openPath;
     // A reload opens the same path again with no views in memory: seed then too.
     if (opened.path !== state.openPath || !viewsSeeded) {
       viewsSeeded = true;
@@ -6996,7 +6999,7 @@ async function openJob(relativePath: string): Promise<void> {
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
-    const restored = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
+    const restored = state.selectedSheetId && !otherJob ? findSheet(opened.document, state.selectedSheetId) : undefined;
     state.selectedSheetId = restored?.id ?? sheetToOpen(opened.document);
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
@@ -7455,8 +7458,10 @@ function provideSlots(): void {
     const actions = newDeviceCloudActions(fresh.list, revision);
     if (actions.length === 0) return;
     const count = fresh.list.reduce((sum, item) => sum + item.count, 0);
+    // A moved, swapped or deleted Device is not a new one (second-path walk, 2026-11-10: "1 new Device" for one that moved).
+    const kind = fresh.list.some((item) => item.kinds) ? "changed" : "new";
     // One undo step, however many clouds and Sheets.
-    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? "a new Device" : "new Devices"}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} new ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
+    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? `a ${kind} Device` : `${kind} Devices`}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} ${kind} ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, newClouds: newCloudsOf(state.document), pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });

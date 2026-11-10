@@ -45,3 +45,29 @@ describe("a new job's Drawing List, before the first issue", () => {
     expect(words.filter((word) => word.startsWith("No issue yet"))).toHaveLength(1);
   });
 });
+
+describe("a floor plan replaced after the set went out", () => {
+  it("is named at the next Issue, beside the Devices that changed", async () => {
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const { readFileSync } = await import("node:fs");
+    const { replacedPlans, replacedPlansText } = await import("../src/document/new-device-clouds.ts");
+    const { recordHtml } = await import("../src/sheet/print-issue-record.ts");
+    const school = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    expect(school.issues?.at(-1)?.planMarks).toBeTruthy();
+    expect(replacedPlans(school)).toEqual([]);
+    // The architect's revised plan: the same Sheet, another file.
+    const swapped: PlotDocument = {
+      ...school,
+      sections: school.sections.map((section) => ({
+        ...section,
+        sheets: section.sheets.map((sheet) => (sheet.id === "B1" && sheet.viewport.underlay ? { ...sheet, viewport: { ...sheet.viewport, underlay: { ...sheet.viewport.underlay, source: { ...sheet.viewport.underlay.source, fileName: "Floor 1 rev B.pdf" } } } } : sheet)),
+      })),
+    };
+    const plans = replacedPlans(swapped);
+    expect(plans).toEqual([{ sheetId: "B1", number: "B01" }]);
+    expect(replacedPlansText(plans, "0")).toContain("B01 has a new floor plan since revision 0.");
+    const html = recordHtml({ record: true, revNumber: "1", revDate: "", revDescription: "", revBasis: "", revBy: "" } as never, "", undefined, "Job", { last: "0", list: [], plans });
+    expect(html).toContain("data-print-new-plans");
+    expect(html).not.toContain("data-print-clouds-new ");
+  });
+});

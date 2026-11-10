@@ -3,7 +3,7 @@ import { nextIssueNumber, type IssueRecord } from "../document/front-actions.ts"
 import { frontOf } from "../document/front-matter.ts";
 import { revisionDate } from "../document/revisions.ts";
 import { pastCloudsFixWords, pastCloudsText, type PastClouds } from "../document/cloud-delta.ts";
-import { newDeviceCloudsText, type NewDeviceClouds } from "../document/new-device-clouds.ts";
+import { newDeviceCloudsText, replacedPlansText, type NewDeviceClouds } from "../document/new-device-clouds.ts";
 
 /**
  * The Issue dialog's revision fields (front-of-set decision 5): issuing the
@@ -57,12 +57,16 @@ function pastCloudsHtml(list: readonly PastClouds[] | undefined, next: string): 
 }
 
 /** New Devices with no cloud: the count, the way to them, and one button that clouds them all as this revision. */
-export type NewClouds = { readonly last: string; readonly list: readonly NewDeviceClouds[] };
+export type NewClouds = { readonly last: string; readonly list: readonly NewDeviceClouds[]; readonly plans?: readonly { readonly sheetId: string; readonly number: string }[] };
 
 function newCloudsHtml(fresh: NewClouds | undefined, next: string): string {
-  if (!fresh?.list.length) return "";
+  const plans = fresh?.plans ?? [];
+  if (!fresh || (fresh.list.length === 0 && plans.length === 0)) return "";
   const total = fresh.list.reduce((sum, item) => sum + item.count, 0);
-  return `<div class="print-warn" role="alert" data-print-new-clouds><p class="p-group">${fresh.list.some((item) => item.kinds) ? "Changed" : "New"} since revision ${esc(fresh.last)}</p><ul><li><span>${esc(newDeviceCloudsText(fresh.list, fresh.last))}</span> <button type="button" class="p-link" data-print-sheet="${esc(fresh.list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-new data-print-clouds-new-one="${total === 1 ? "1" : ""}" ${next.trim() ? "" : "hidden"}>${esc(newCloudsFixWords(total === 1, next))}</button></li></ul></div>`;
+  const devices = fresh.list.length === 0 ? "" : `<li><span>${esc(newDeviceCloudsText(fresh.list, fresh.last))}</span> <button type="button" class="p-link" data-print-sheet="${esc(fresh.list[0]!.sheetId)}">Show me</button> <button type="button" class="p-link" data-print-clouds-new data-print-clouds-new-one="${total === 1 ? "1" : ""}" ${next.trim() ? "" : "hidden"}>${esc(newCloudsFixWords(total === 1, next))}</button></li>`;
+  // A replaced plan is named, not clouded: the whole background changed, and the Description is where a set says so.
+  const replaced = plans.length === 0 ? "" : `<li data-print-new-plans><span>${esc(replacedPlansText(plans, fresh.last))}</span> <button type="button" class="p-link" data-print-sheet="${esc(plans[0]!.sheetId)}">Show me</button></li>`;
+  return `<div class="print-warn" role="alert" data-print-new-clouds><p class="p-group">${fresh.list.some((item) => item.kinds) || plans.length > 0 ? "Changed" : "New"} since revision ${esc(fresh.last)}</p><ul>${devices}${replaced}</ul></div>`;
 }
 
 function newCloudsFixWords(one: boolean, next: string): string {

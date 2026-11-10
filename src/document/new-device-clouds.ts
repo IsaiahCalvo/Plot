@@ -23,7 +23,7 @@ const GROUP_GAP_IN = 3;
  */
 const CLOUD_PAD_IN = 1.25;
 
-type Issue = { readonly number: string; readonly sheetIds?: readonly string[]; readonly deviceMarks?: Readonly<Record<string, string>>; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
+type Issue = { readonly number: string; readonly sheetIds?: readonly string[]; readonly deviceMarks?: Readonly<Record<string, string>>; readonly planMarks?: Readonly<Record<string, string>>; readonly deviceIds?: readonly string[]; readonly cableTags?: Readonly<Record<string, readonly string[]>> };
 type Host = PlotLike & { readonly devices: readonly Device[]; readonly issues?: readonly Issue[] };
 
 /** A Device that moved less than this, in the Viewport's inches, was nudged, not moved. */
@@ -174,4 +174,31 @@ export function newDeviceCloudActions(list: readonly NewDeviceClouds[], next: st
   const revision = cleanRevision(next);
   if (!revision) return [];
   return list.flatMap((item) => item.boxes.map((box) => ({ type: "drawCloud" as const, sheetId: item.sheetId, a: box.a, b: box.b, revision })));
+}
+
+/**
+ * "file|page|width x height|length" for the floor plan on each Sheet of the set: what an issue keeps of the
+ * plans it went out on. A plan replaced since then is named at the next Issue (second-path walk, 2026-11-10:
+ * a revised architect's plan went out as revision 1 and Issue said only that one Device had moved).
+ */
+export function planMarksOf(host: PlotLike): Record<string, string> {
+  return Object.fromEntries(setSheets(host).flatMap((sheet) => {
+    const source = sheet.viewport.underlay?.source;
+    return source ? [[sheet.id, `${source.fileName}|${source.page}|${Math.round(source.width)}x${Math.round(source.height)}|${source.bytesBase64.length}`] as const] : [];
+  }));
+}
+
+/** Sheets whose floor plan is not the one the last issue went out on. Nothing for an issue that kept no plans. */
+export function replacedPlans(host: Host): { readonly sheetId: string; readonly number: string }[] {
+  const marks = host.issues?.at(-1)?.planMarks;
+  if (!marks) return [];
+  const now = planMarksOf(host);
+  return Object.keys(now).filter((id) => marks[id] !== undefined && marks[id] !== now[id]).map((sheetId) => ({ sheetId, number: drawingNumber(sheetId) }));
+}
+
+/** "B01 has a new floor plan since revision 0." */
+export function replacedPlansText(list: readonly { readonly number: string }[], last: string): string {
+  const names = list.map((item) => item.number);
+  const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
+  return `${words} ${names.length === 1 ? "has a new floor plan" : "have new floor plans"} since revision ${last}. Say so in the Description if the reader should know.`;
 }
