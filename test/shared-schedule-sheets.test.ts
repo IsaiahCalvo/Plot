@@ -92,7 +92,7 @@ describe("his own Sheet for one schedule", () => {
   });
 
   it("refuses a table that is no set schedule", () => {
-    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "cableTypes", alone: true })).toThrow(/Only a set schedule or the Board Schedule shares a Sheet/);
+    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "cableTypes", alone: true })).toThrow(/Only a set schedule, the Board Schedule or the existing walls share a Sheet/);
   });
 
   it("keeps a Sheet that holds his typed title out of the sharing", () => {
