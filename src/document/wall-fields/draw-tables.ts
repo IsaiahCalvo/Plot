@@ -171,6 +171,7 @@ export function terminationRows(items: readonly GearItem[]): [string, string][] 
     }
     const names = [...new Set(g.lands.map((l) => l.tag))];
     const name = g.tag ? `${g.tag} (${g.partNumber || g.label})` : g.label;
-    return [`${name}: ${tagRanges(names)}`, String(g.lands.length)];
+    // A looped 70 V line is one run for all its speakers (gear.ts, `looped`).
+    return [`${name}: ${tagRanges(names)}`, String(g.lands.filter((l) => !l.looped).length || g.lands.length)];
   });
 }
