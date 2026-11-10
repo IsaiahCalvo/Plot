@@ -4,7 +4,7 @@ import { typicalOfDevice } from "../document/systems/host.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices } from "../shell/show-on.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { paperPressOn, startAreaSelect, touchesArea } from "./area-select.ts";
+import { paperPressOn, startAreaSelect, toolPress, touchesArea } from "./area-select.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
 
 /**
@@ -120,6 +120,8 @@ export function bindDetailPick(): void {
   if (bound || typeof window === "undefined") return;
   bound = true;
   window.addEventListener("pointerdown", (event) => {
+    // A tool's press is no pick: the detail under a Rectangle's first corner wore the pick wash for a frame.
+    if (toolPress(event)) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest(".canvas-menu")) return;
     const desk = target?.closest("[data-desk]");
