@@ -5,7 +5,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
+import { spotPlacement, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -39,7 +39,7 @@ import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
-import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
+import { isHead, isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
@@ -216,6 +216,10 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   const lens = lensLanding(host, device);
   if (lens) return lens.supply;
   const words = homeText(home);
+  // A wired lockdown station or button box lands on the LENS head end's inputs, as the wall layout hangs it
+  // (gear-model/lens-head.ts): CPC High Point's LDS-01-01 read no To end (look pass 11, Nov 10).
+  const lensHead = !words ? lensInputHead(host, device) : null;
+  if (lensHead) return lensHead.name;
   // A classroom station's U5 lands on its bridge port, as the Station Schedule reads (bughunt 18).
   const station = !words ? stationPorts(host).get(device.id) : undefined;
   if (station) return `NQ-E7030 Bridge ${station.bridge}, Port ${station.port}`;
@@ -245,7 +249,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     if (found) return switchText(found);
     // An amplifier out in an IDF patches to that closet's switch, not to the head end's across the building
     // (Watchung gap 5; land-all.ts pagingHeadFor).
-    const closet = /head end/i.test(words) && !pagingHeadFor(host as unknown as LandHost, device) ? homeClosetOf(host, device) : null;
+    // So does a panel's own network cable in a closet where Plot knows no switch, or more than one: it still ends
+    // at that closet's switch, and a blank To said nothing (Hillsdale's 11 panels, Manchester's one; look pass 11).
+    const closet = (/head end/i.test(words) && !pagingHeadFor(host as unknown as LandHost, device)) || !words ? homeClosetOf(host, device) : null;
     return closet ? `Network Switch, ${closet.name}` : words;
   }
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
@@ -335,8 +341,8 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   }
   const location = deviceField(head, "location").trim();
   const closet = location ? `${head.name}, ${location}` : head.name;
-  const a = device.placement;
-  const b = head.placement;
+  const a = spotPlacement(device);
+  const b = spotPlacement(head);
   const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
@@ -378,8 +384,9 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const location = deviceField(panel, "location").trim();
   const closet = location ? `${panel.name}, ${location}` : panel.name;
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
-  const a = device.placement;
-  const b = panel.placement;
+  const a = spotPlacement(device);
+  const b = spotPlacement(panel);
+  if (a.kind !== "placed" || b.kind !== "placed") return null;
   const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }
@@ -428,6 +435,10 @@ function impliedDataType(host: SetScheduleHost, device: Device, run: LinkRun): C
   return spec.items.map((item) => findCableType(host.cableTypes, item.cableTypeId)).find((type) => type && isDataCode(type.code));
 }
 
+/** To and Terminations of a composite cable's leg the Typical lands nowhere. */
+export const SPARE_LEG = "Spare";
+export const SPARE_LEG_ENDS = "Not terminated: coil and tape back at both ends";
+
 function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: string): CableRun[] | null {
   const runs = linkRunsOf(host, device.id);
   if (runs.length === 0) return null;
@@ -451,6 +462,9 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       // so Terminations stays blank and Issue still flags the cable (content check, South Amboy, 2026-11-10).
       const homes = cable || parts.length > 1 || runs.filter((one) => one.cableTypeId).length !== 1 ? [] : homeRuns(typical).filter((item) => item.home);
       const goes = homes.length === 1 ? homes[0] : undefined;
+      // One leg of a composite cable the Typical lands nowhere (the REX pair of a door with no REX) is pulled
+      // with the rest and left spare: the row says so, where it read blank (Somerset CR-D-01-01 L2, look pass 11).
+      const spare = parts.length > 1 && !cable && wiring.some((item) => parts.some((part) => part.toUpperCase() === item.code.toUpperCase()));
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
@@ -458,8 +472,8 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: boxAtTheDoor(typical, cable ?? goes) || (landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home)),
-        terminations: terminationsText(host, device, code, cable),
+        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home)),
+        terminations: spare ? SPARE_LEG_ENDS : terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
         runId: run.id,
@@ -494,7 +508,15 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
   const own = cable ? homeTerminalsText(cable) : "";
   if (own) return own;
   const lens = /^S1$/i.test(code) ? lensLanding(host, device) : null;
-  return lens ? lens.output : "";
+  if (lens) return lens.output;
+  return /^S2$/i.test(code) && !cable?.home && lensInputHead(host, device) ? "Input" : "";
+}
+
+/** The LENS head end a wired station or button box lands on, when the job has one on the plan. */
+function lensInputHead(host: SetScheduleHost, device: Device): Device | null {
+  const role = lensRole(host, device);
+  if (role !== "ldbWired" && role !== "bb2" && role !== "bb4" && role !== "rss") return null;
+  return lensDevices(host).find((one) => isHead(one.role))?.device ?? null;
 }
 
 /** The LENS cabinet and output a strobe lands on, as the wall layout hangs it; null for anything else. */
@@ -566,7 +588,9 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     const swapped = device.cable?.override && item.code !== "TBD" ? left.shift() : undefined;
     runs.push(swapped
       ? { ...fromCable(swapped, item.composite), code: item.code, terminations: "", fromWiring: false }
-      : { ...base, code: item.code, composite: item.composite, tag, to: "", terminations: "", fromWiring: false });
+      // A cable with no Typical to say where it goes still ends somewhere Plot knows: a panel's own network
+      // cable at its closet's switch (Kent Place, Hillsdale and Manchester's panels read a blank To; look pass 11).
+      : { ...base, code: item.code, composite: item.composite, tag, to: item.code === "TBD" ? "" : enclosureText(host, device, undefined), terminations: "", fromWiring: false });
   }
   // A bubble he set by hand says what runs; one that follows the Typical takes all its wiring.
   if (!device.cable?.override && device.cable?.kind !== "none") runs.push(...left.map((cable) => fromCable(cable, "")));
@@ -580,7 +604,8 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
  * once, as the wall layout does (bughunt 19, 28).
  */
 export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | "deviceId">): boolean {
-  if (run.code !== "U1") return false;
+  // The heavy line too (U1H): Specialty Steel's five 16/2 loops counted as ten runs through 23 speakers.
+  if (!/^U1H?$/.test(run.code)) return false;
   const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
   return head === "pa" || head === "amp";
@@ -635,7 +660,11 @@ export function cableTypeText(host: SetScheduleHost, code: string): string {
   const type = cableTypeOf(host, code);
   if (!type) return code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
   // Cable the job reuses says so on every row, so nobody pulls it new (Englewood gap 3).
-  return `${type.application}, ${type.description}${isExistingCable(type) ? " (existing, reused)" : type.byOthers ? " (by others)" : ""}`;
+  const words = `${type.application}, ${type.description}`;
+  // Not when the Cable Type's own words already say so: Englewood's A1X read "Existing Cable Reused (No New
+  // Cable), Existing CAT5e/CAT6 (existing, reused)" (look pass 11).
+  const said = /\breused?\b/i.test(words) && /\bexisting\b/i.test(words);
+  return `${words}${isExistingCable(type) ? (said ? "" : " (existing, reused)") : type.byOthers ? " (by others)" : ""}`;
 }
 
 function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
@@ -695,10 +724,10 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
   const devices = host.devices.filter((device) => byDevice.has(device.id));
   // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
-  // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure.
+  // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure; every other one is measured, whatever its Pathway says ("Home run to MDF" on Saint James went unmarked).
   const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
-    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && /^(Estimate|Drawn route)/.test(run.pathway) ? `${APPROX_MARK}${run.length}` : run.length;
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],

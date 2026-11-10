@@ -1640,6 +1640,24 @@
   fill: var(--ink-faint);
 }
 
+/* A symbol moved off its Device's real spot: the dot on the spot and its leader (device-status-marks.ts). */
+.device-spot-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.device-spot-leader line {
+  stroke: var(--paper-ink);
+  stroke-width: 1;
+}
+
+.device-spot-leader circle {
+  fill: var(--paper-ink);
+}
+
 /* Ctrl+drag (Cmd on a Mac) copies: the pointer wears a plus, as in Visio and draw.io (copy-drag.ts). */
 html.is-copy-drag,
 html.is-copy-drag * {

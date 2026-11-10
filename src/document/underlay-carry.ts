@@ -3,7 +3,7 @@ import type { Underlay, UnderlayPageScale } from "./underlay.ts";
 /**
  * Replacing an Underlay, the way Bluebeam's Replace Page keeps a calibration:
  * when the new page is the same size as the old one, it sits in the same
- * place at the same size and keeps the Drawing Scale. A page of another size
+ * place at the same size and keeps the Drawing Scale and its look. A page of another size
  * keeps it only when he says so (`keepScale`), or when the same PDF already
  * carries a scale for that page (calibrated with "all pages").
  *
@@ -36,9 +36,6 @@ export function carryUnderlayScale(
   const known = sameFile ? scaleFor(old, next.source.page) : null;
   const current = scaleFor(old, old.source.page);
   const sameSize = sameUnderlaySize(old.source, next.source);
-  if (keepScale === false || (!known && !current) || (!known && !sameSize && keepScale !== true)) {
-    return null;
-  }
   const k = old.placement.widthIn / old.source.width;
   const placement = {
     xIn: old.placement.xIn,
@@ -46,10 +43,21 @@ export function carryUnderlayScale(
     widthIn: next.source.width * k,
     heightIn: next.source.height * k,
   };
+  // A same-size page keeps how the old one was set to look (Faded, Photo, Color, contrast): a cleaned copy of a
+  // scan is the same drawing.
+  const look = sameSize && old.display ? { display: old.display } : {};
+  // A picture with no scale (a scan nobody calibrated) still keeps its place and size when the new file is the
+  // same size: a levelled copy of Avon's scan was fitted afresh and every Device sat off its room (look pass 12).
+  if (keepScale !== false && !known && !current && sameSize) {
+    return { drawingScale: null, underlay: { ...next, ...look, placement, pageScales: [], layerId: old.layerId } };
+  }
+  if (keepScale === false || (!known && !current) || (!known && !sameSize && keepScale !== true)) {
+    return null;
+  }
   const kept = sameFile ? old.pageScales.filter((scale) => scale.page !== next.source.page) : [];
   const scale = known ?? { ...current!, page: next.source.page };
   return {
     drawingScale: scale.label,
-    underlay: { ...next, placement, pageScales: [...kept, scale], layerId: old.layerId },
+    underlay: { ...next, ...look, placement, pageScales: [...kept, scale], layerId: old.layerId },
   };
 }

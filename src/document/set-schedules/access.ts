@@ -2,6 +2,7 @@ import { isExisting } from "../device-status.ts";
 import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 import { doorNameBook, doorPointName } from "../door-schedule.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
@@ -364,9 +365,13 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
 /**
  * Schneider's Termination Location is the room the panel hangs in ("IT Room
  * C-10"): the closet the panel's equipment record sits in, else the door's
- * own closet, else the panel's Location, else its floor.
+ * own closet, else the panel's Location, else its floor. A panel at its door
+ * prints where it hangs.
  */
 function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device | null): string {
+  // A one-door controller that hangs at its door (an AC12 with no closet in its Location) is not in a closet:
+  // St Leos I01 put ACP-1-01 to -03 in "MDF" and "IDF 1" while G01 and the Cable Schedule had them at their doors.
+  if (panel && panelAtDoor(panel)) return locationOf(panel, host) || firstOf(door, (device) => locationOf(device, host)) || "At the door";
   const closet = (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, door.lead);
   if (closet) return closetText(closet, closetsOf(host));
   return panel ? locationOf(panel, host) || floorText(panel.buildingFloor) : "";

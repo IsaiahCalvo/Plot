@@ -10,7 +10,7 @@ import { tileWords } from "./stencil.ts";
 import { sheetBubbleIn, sheetBubbleWordPt, tagSizePt, taggedDevices } from "../document/print-devices.ts";
 import { bubbleSvg, bubbleWordsIn, bubbleWordsOf } from "../document/tag-bubble.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
-import { statusAttr, statusKey, statusMarksHtml } from "./device-status-marks.ts";
+import { spotKey, spotMarksHtml, statusAttr, statusKey, statusMarksHtml } from "./device-status-marks.ts";
 
 /**
  * The Devices on the open Sheet. A Sheet can carry 500 of them, so the layer is
@@ -82,7 +82,7 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   // The symbol its Typical picks, in the job's set, turned by its Rotation or camera heading (plan-symbols.ts).
   const drawn = block ? drawnSymbol(document, device) : null;
   const turn = drawn?.turnDeg ?? 0;
-  const key = `${label.key}|${drawn ? `${drawn.style}|${drawn.key}` : ""}${turn ? `|r${turn}` : ""}${statusKey(device, pxPerIn)}${stack ? `|stack:${stack}` : ""}`;
+  const key = `${label.key}|${drawn ? `${drawn.style}|${drawn.key}` : ""}${turn ? `|r${turn}` : ""}${statusKey(device, pxPerIn)}${spotKey(device, pxPerIn)}${stack ? `|stack:${stack}` : ""}`;
   const hit = cachedBody(device, block, pxPerIn, key);
   if (hit) {
     return hit;
@@ -91,7 +91,7 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   const height = device.placement.heightIn * pxPerIn;
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"${statusAttr(device)}`,
-    inner: `${drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : ""}${label.html}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
+    inner: `${drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : ""}${label.html}${spotMarksHtml(device, pxPerIn)}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
     size: `--w:${width}px;--h:${height}px`,
   };
   const p = device.placement;

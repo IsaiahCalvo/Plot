@@ -722,7 +722,17 @@ function deskMoved(): void {
 function pickerRows(index: number): Row[] {
   const document = host?.document();
   if (!document) return [];
-  const put = (content: PaneContent) => () => setLayout(withPaneContent(layout, index, content));
+  const put = (content: PaneContent) => () => {
+    setLayout(withPaneContent(layout, index, content));
+    // The pane was built again and its button, which held the keys, went with it: the keys go to what he
+    // picked (a table's grid takes arrows and typing at once), else to the pane's new button.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const active = window.document.activeElement;
+      if (active && active !== window.document.body && active.isConnected) return;
+      const pane = window.document.querySelector<HTMLElement>(`[data-split-pane="${index}"]`);
+      (pane?.querySelector<HTMLElement>("[data-schedule-grid]") ?? pane?.querySelector<HTMLElement>("[data-split-pick]"))?.focus({ preventScroll: true });
+    }));
+  };
   // His own tables (slice 17) follow Plot's, as in the Schedules pane.
   const tables: Row[] = tableSpecsOf(document).map((spec) => ({ kind: "item", id: `split-table-${spec.id}`, label: spec.title, icon: "table", run: put({ kind: "table", table: spec.id }) }));
   const rows: Row[] = [{ kind: "sub", id: "split-tables", label: "Tables", rows: tables }, { kind: "rule" }];
@@ -782,6 +792,11 @@ function bindRoot(el: HTMLElement): void {
     } else if (target.closest("[data-split-close]")) {
       const ctx = context();
       if (ctx) setLayout(withoutPane(layout, index, ctx));
+      // The button went with its pane and the keys were on nothing: the desk takes them.
+      requestAnimationFrame(() => {
+        const active = window.document.activeElement;
+        if (!active || active === window.document.body || !active.isConnected) focusDeskForKeys(window.document.querySelector<HTMLElement>("[data-desk]"));
+      });
     }
   });
   el.addEventListener("dblclick", (event) => {

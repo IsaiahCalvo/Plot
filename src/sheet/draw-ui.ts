@@ -22,7 +22,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 import { textBackgroundOf } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import { textCentered, textRegular } from "../document/text-size.ts";
-import { SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
+import { SHAPE_TEXT_COLOR, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
   CALLOUT_HEAD_WEIGHT_IN,
@@ -1073,12 +1073,14 @@ export function renderTextLayerHtml(input: {
       const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
       // Its own size (text-size.ts); a closet's tag also sits in the middle of its box.
       const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
+      // A Text box's words in the colour set on it, as the PDF prints them. Navy is the Sheet's own text ink.
+      const inked = !lifted && geom.kind === "text" && shape.stroke.color.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(shape.stroke.color)}` : "";
       const tag = !lifted && textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : "";
       // The words take the outline's opacity, as the PDF prints them (UI audit 21).
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

@@ -12,7 +12,9 @@ import type { DetailItem } from "../detail-layout.ts";
 import { contentHash } from "../typical-drawing.ts";
 import { artGeneration } from "../typical-gen/art.ts";
 import { jobKey, sameJob } from "../job-key.ts";
-import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
+import { describeEnclosure, ENCLOSURE_KINDS, enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
+import { accessBoxes, type AccessBox } from "../gear-model/access.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { boardRideColumn, boardRideOf, panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
@@ -135,13 +137,32 @@ export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { 
   // His hand layouts' enclosures list too (hand-gear-feed.ts), each after its closet's rows.
   const plan = wallFieldPlan(host);
   const typeOf = typeOfHost(host);
-  return [...withHandRows(enclosureRows(plan.gear, typeOf, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)), ...looseRows(host, typeOf)];
+  return [...withHandRows(enclosureRows(plan.gear, typeOf, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)), ...looseRows(host, typeOf), ...atDoorRows(host, typeOf)];
 }
 
 /** How many rows the Enclosure Schedule has, without asking which Sheet each Panel Type prints on (panel-sheets.ts asks this to place Section H's pages). */
 export function enclosureScheduleRowCount(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): number {
   const plan = wallFieldPlan(host);
-  return withHandRows(enclosureRows(plan.gear, () => null, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)).length + loosePanels(host).length;
+  return withHandRows(enclosureRows(plan.gear, () => null, layoutSheetOf(host, plan.entries)), handEnclosureRows(host)).length + loosePanels(host).length + atDoorBoxes(host).length;
+}
+
+/**
+ * The boxes of a controller that hangs at its door (an AC12, panel-at-door.ts) and the lock supply built with it:
+ * on no closet wall, so the wall gear never listed them (St Leos G01 had no row for ACP-1-01 to -03 or LPS-1-03).
+ */
+function atDoorBoxes(host: Omit<WallFieldHost, "sections"> & { readonly sections?: readonly SectionLike[] }): { device: (typeof host.devices)[number]; box: AccessBox }[] {
+  const loose = new Set(loosePanels(host).map((device) => device.id));
+  return panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost)
+    .builds.filter((build) => panelAtDoor(build.panel.device) && !loose.has(build.panel.device.id))
+    .flatMap((build) => accessBoxes(build, false).filter((box) => ENCLOSURE_KINDS.has(box.equipment.kind)).map((box) => ({ device: build.panel.device, box })));
+}
+
+/** Each one's row, at the door its panel's Location names. */
+function atDoorRows(host: Omit<WallFieldHost, "sections"> & { readonly sections?: readonly SectionLike[] }, typeOf: TypeOf): EnclosureRow[] {
+  return atDoorBoxes(host).map(({ device, box }) => {
+    const type = box.panelTag ? typeOf(box.panelTag) : null;
+    return { floor: floorLabel(device.buildingFloor), location: deviceField(device, "location").trim() || "At the door", name: box.tag, description: describeEnclosure(box.equipment as never), partNumber: box.equipment.partNumber, panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes: "At the door" };
+  });
 }
 
 /** Panels he hung outside every closet (`--closet none`, River Edge gap 6): no wall layout shows them. */

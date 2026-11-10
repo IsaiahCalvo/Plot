@@ -204,7 +204,7 @@ import { installFind } from "./sheet/find-ui.ts";
 import type { FindHit } from "./sheet/find-search.ts";
 import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
-import { linkScheduleRow } from "./sheet/schedule-grid.ts";
+import { focusScheduleGrid, linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { copyPickOn, zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
@@ -4041,7 +4041,19 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Plot can't open that Schedule", "error");
   }
   render();
+  landKeysOnGrid(kind);
   void readDerivedRooms();
+}
+
+/** The table that just opened takes the keys once its grid is up, unless he has put them somewhere since. */
+function landKeysOnGrid(kind: OpenScheduleKind, tries = 20): void {
+  requestAnimationFrame(() => {
+    if (state.document?.scheduleView !== kind) return;
+    const active = document.activeElement;
+    const free = !active || active === document.body || !active.isConnected || active.matches("[data-desk], [data-open-schedule]");
+    if (!free) return;
+    if (!focusScheduleGrid() && tries > 0) landKeysOnGrid(kind, tries - 1);
+  });
 }
 
 /**
@@ -7048,7 +7060,10 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
-    if (event.key === "Escape" && state.document && state.document.selection.kind !== "none") {
+    // In a split view the pane he left still draws its Device as picked after the pick itself is let go, and
+    // Delete asks about it: Esc lets go of that too, or nothing in the working pane could.
+    const keptInPane = state.selectedDeviceId !== null && currentLayout().mode !== "single";
+    if (event.key === "Escape" && state.document && (state.document.selection.kind !== "none" || keptInPane)) {
       event.preventDefault();
       void selectItems([]);
       return;

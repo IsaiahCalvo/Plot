@@ -21,7 +21,7 @@ import { focusDeskForKeys } from "../shell/tab-start.ts";
  */
 
 /** The riser's own actions, or model-linking's closet actions (add, edit, delete, floor rule, override). */
-type ClosetAction = RiserAction | LinkAction | Extract<PlotAction, { type: "placeClosetSpot" }>;
+type ClosetAction = RiserAction | LinkAction | Extract<PlotAction, { type: "placeClosetSpot" | "offsetDeviceSymbol" }>;
 
 let current: { document: PlotDocument; sheet: Sheet | null } | null = null;
 
@@ -210,11 +210,48 @@ function leaderClick(target: HTMLElement, doc: PlotDocument, what: string, close
   });
 }
 
+/**
+ * The Device card's Symbol row: "Move off its spot" takes one click for where the symbol goes and leaves the Device's
+ * real spot where it is (AutoCAD: a block's attribute moved apart from its insertion point); "Back on its spot" undoes it.
+ */
+function symbolClick(target: HTMLElement, doc: PlotDocument, what: string, deviceId: string): void {
+  const sheet = current?.sheet;
+  const device = doc.devices.find((item) => item.id === deviceId);
+  if (!sheet || !device || device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return;
+  if (what === "reset") {
+    const refused = send({ type: "offsetDeviceSymbol", sheetId: sheet.id, deviceIds: [deviceId], reset: true }, "Symbol back on its spot");
+    if (refused) showError(target, refused);
+    return;
+  }
+  const place = device.placement;
+  setDeskFocus.peek()?.("viewport");
+  void import("./closet-insert.ts").then(({ armClosetInsert }) => {
+    const mark = { name: device.name, room: "" };
+    const size = closetSpotSize(mark, closetSpotPt(doc));
+    armClosetInsert({
+      closet: mark,
+      sheet,
+      sizePt: closetSpotPt(doc),
+      how: "Click where its symbol goes",
+      place: (at) => {
+        const by = { dxIn: at.xIn + size.widthIn / 2 - place.xIn, dyIn: at.yIn + size.heightIn / 2 - place.yIn };
+        const refused = send({ type: "offsetDeviceSymbol", sheetId: sheet.id, deviceIds: [deviceId], by }, "Symbol moved off its spot");
+        if (refused) showError(target, refused);
+      },
+    });
+  });
+}
+
 function onClick(event: MouseEvent): void {
-  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-closets-pane] button, button[data-closet-leader]") : null;
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-closets-pane] button, button[data-closet-leader], button[data-symbol-off]") : null;
   const doc = current?.document;
   if (!target || !doc || (target as HTMLButtonElement).disabled) return;
   const data = target.dataset;
+  if (data.symbolOff) {
+    event.preventDefault();
+    symbolClick(target, doc, data.symbolOff, data.deviceId ?? "");
+    return;
+  }
   if (data.closetLeader) {
     event.preventDefault();
     leaderClick(target, doc, data.closetLeader, data.closetId ?? "");
