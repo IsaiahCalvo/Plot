@@ -152,7 +152,7 @@ function linesOf(table: SetTable, widths: readonly number[], typePt: number, lin
  * An empty table keeps the weighted widths.
  */
 /** What each column needs at this size: its longest cell, or its header's longest word. */
-function columnNeeds(table: SetTable, typePt: number): number[] {
+function columnNeeds(table: SetTable, typePt: number, twoLines = false): number[] {
   const rows = table.groups.flatMap((group) => group.rows);
   const pad = LEFT_INSET * 2 + 0.02;
   return table.columns.map((column, index) => {
@@ -160,11 +160,20 @@ function columnNeeds(table: SetTable, typePt: number): number[] {
     let cells = 0;
     for (const row of rows) {
       const cell = row.cells[index] ?? "";
-      for (const part of column.stack ? cell.split(" / ") : [cell]) cells = Math.max(cells, widthIn(part, typePt, false));
+      for (const part of column.stack ? cell.split(" / ") : [cell]) {
+        const whole = widthIn(part, typePt, false);
+        // On two lines: half the words and a word's slack, and never less than its longest word.
+        const words = part.split(" ");
+        const need = twoLines && words.length > 1 ? Math.max(whole * 0.5 + Math.max(...words.map((word) => widthIn(word, typePt, false))) * 0.5, ...words.map((word) => widthIn(word, typePt, false))) : whole;
+        cells = Math.max(cells, Math.min(whole, need));
+      }
     }
     return Math.max(header, cells) + pad;
   });
 }
+
+/** A list this short wraps its long cells before it prints smaller than the schedules beside it. */
+const SHORT_LIST_ROWS = 20;
 
 /**
  * The type a schedule prints at. A camera or intercom list takes Schneider's 9 pt (SE-011 N01, K01),
@@ -179,6 +188,12 @@ export function fittedTypePt(table: SetTable, inner: number): number {
     if (size <= base) break;
     if (columnNeeds(table, size).reduce((sum, width) => sum + width, 0) <= inner) return size;
   }
+  // A long Location or two pushed a 25-column Camera Schedule to 6.7 pt beside 8.2 pt neighbours (Noor Add-on
+  // G02, look 11). A short list whose every cell fits on two lines at the neighbours' size keeps that size and
+  // wraps. Short only: on a long one the taller rows cost a Sheet (Davion N02, Saddle River K03).
+  const two = canvasPt(TYPE.tableGH);
+  const rows = table.groups.reduce((sum, group) => sum + group.rows.length, 0);
+  if (two > base && rows <= SHORT_LIST_ROWS && columnNeeds(table, two, true).reduce((sum, width) => sum + width, 0) <= inner) return two;
   return base;
 }
 
