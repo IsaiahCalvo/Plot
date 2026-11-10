@@ -332,4 +332,25 @@ describe("keys on the pages Plot draws, in the browser", () => {
       await page.context().close();
     }, 120_000);
   }
+
+  it("Esc in a Closets field puts back what it held and gives the desk the keys", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="closets"]').click();
+    const floor = page.locator('[data-closets-pane] input[aria-label="Floor"]').first();
+    await floor.waitFor();
+    const was = await floor.inputValue();
+    await floor.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("9");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    // It used to do nothing: the 9 stayed, and the next click saved it.
+    expect(await floor.inputValue()).toBe(was);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    expect(await page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label"))).toBe("Nothing to undo");
+    // The panel stays open: Esc left the field, no more.
+    expect(await floor.isVisible()).toBe(true);
+    await page.context().close();
+  }, 120_000);
 });
