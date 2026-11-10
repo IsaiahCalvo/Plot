@@ -54,6 +54,21 @@ export function scaling(ratio: number, origin: Point, ratioY?: number): Placemen
   };
 }
 
+/** A scale that may also mirror through its origin: a pick box grip dragged through the held side. */
+export function flippedScaling(edit: { ratio: number; origin: Point; ratioY?: number; flipX?: boolean; flipY?: boolean }): Placement {
+  const o = edit.origin;
+  const steps = [
+    scaling(edit.ratio, o, edit.ratioY),
+    ...(edit.flipX ? [reflection(o, { xIn: o.xIn, yIn: o.yIn + 1 })] : []),
+    ...(edit.flipY ? [reflection(o, { xIn: o.xIn + 1, yIn: o.yIn })] : []),
+  ];
+  if (steps.length === 1) return steps[0]!;
+  return {
+    shape: (shape) => steps.reduce((s, step) => step.shape(s), shape),
+    point: (p) => steps.reduce((q, step) => step.point(q), p),
+  };
+}
+
 /**
  * Line up by two points, AutoCAD's ALIGN with scale: `from[0]` lands on
  * `to[0]` and `from[1]` on `to[1]`, so the pick moves, turns and grows as one.

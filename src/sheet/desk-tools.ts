@@ -37,7 +37,7 @@ import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
-import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, snapTurn, type Pin } from "./handle-kit.ts";
+import { KIT_MIN_IN, pinFrom, pinPoint, resizeAbout, resizeAnchorFor, snapTurn, type Pin } from "./handle-kit.ts";
 import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin, shapePin } from "./pin-state.ts";
 import { bindPinShow, holdPin } from "./pin-show.ts";
 import { PIN_MOVED_EVENT } from "./pin-pos.ts";
@@ -45,7 +45,7 @@ import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from
 import type { DevicePin } from "../document/device.ts";
 import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hit.ts";
 import { gripIndex, handleAxesOf, type HandleId } from "./handles.ts";
-import { groupStretch } from "./group-stretch.ts";
+import { groupStretch, leastGroupStretch } from "./group-stretch.ts";
 import { pressCount } from "./press-count.ts";
 import { focusPanel } from "./page-go.ts";
 import { focusedOpening } from "./wall-focus.ts";
@@ -1315,7 +1315,7 @@ type EditDrag =
     }
   | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
   /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
-  | { kind: "groupScale"; anchor: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; handle: HandleId }
+  | { kind: "groupScale"; anchor: ScalePoint; far: ScalePoint; middle: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; flipX: boolean; flipY: boolean; handle: HandleId; least: { x: number; y: number } }
   | { kind: "groupRotate"; center: ScalePoint; from: number; /** A lone Device's turn at the press; 0 for a pick of several. */ start: number; press: ScalePoint; moved: boolean; last: number; key: string }
   | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
@@ -1327,7 +1327,7 @@ type EditDrag =
  * release reports `normal`, which is spec 8's granularity rule and item 30.
  */
 export type PickTransform =
-  | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint; readonly ratioY?: number }
+  | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint; readonly ratioY?: number; readonly flipX?: boolean; readonly flipY?: boolean }
   | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint; readonly turnDevices?: boolean };
 
 export function bindShapeEditing(input: {
@@ -1392,7 +1392,7 @@ export function bindShapeEditing(input: {
     viewportInchesFromClient(input.viewport, input.zoom(), event.clientX, event.clientY);
 
   const snapped = (event: PointerEvent): ScalePoint =>
-    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: liveDevices(), zoom: input.zoom(), shift: event.shiftKey }).point;
+    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: liveDevices(), zoom: feelZoom(), shift: event.shiftKey }).point;
 
   /**
    * The middle of a hollow Shape, picked in geometry rather than by the DOM: the
@@ -1403,7 +1403,7 @@ export function bindShapeEditing(input: {
     const visible = input.sheet.shapes.filter(
       (shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId),
     );
-    return interiorShapeUnderPointer({ shapes: visible, point, zoom: input.zoom() })?.id ?? null;
+    return interiorShapeUnderPointer({ shapes: visible, point, zoom: feelZoom() })?.id ?? null;
   };
 
   /**
@@ -1574,6 +1574,13 @@ export function bindShapeEditing(input: {
     return painted > 0 ? painted : input.zoom();
   };
 
+  /**
+   * The zoom the hand feels: screen px per inch of the plan over 96. `input.zoom()` is the Sheet's
+   * camera alone, so with the plan zoomed inside its frame a 3 px drag gate was 9 px at 320% and
+   * 1 px at 35%, and the grab reach grew and shrank the same way (zoom ends, 2026-11-10).
+   */
+  const feelZoom = (): number => (screenScale() * PX_PER_IN) / 96;
+
   const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
     if (input.overlay) {
       paintPickOverlay(
@@ -1641,6 +1648,15 @@ export function bindShapeEditing(input: {
   };
 
   /** The box the multi-selection handles are drawn on: Shapes, and Devices as painted. */
+  const groupScaleEdit = (state: { last: number; lastY: number; anchor: ScalePoint; flipX: boolean; flipY: boolean }): PickTransform => ({
+    verb: "scale",
+    ratio: state.last,
+    origin: state.anchor,
+    ...(Math.abs(state.lastY - state.last) > 1e-9 ? { ratioY: state.lastY } : {}),
+    ...(state.flipX ? { flipX: true } : {}),
+    ...(state.flipY ? { flipY: true } : {}),
+  });
+
   const pickBox = (): Box | null => {
     const doc = input.document;
     const boxes: Box[] = [];
@@ -1690,7 +1706,7 @@ export function bindShapeEditing(input: {
       if (drag.tap) {
         return;
       }
-      if (!drag.live && !movedFarEnough(input.zoom(), drag.start, point, MARQUEE_DRAG_PX)) {
+      if (!drag.live && !movedFarEnough(feelZoom(), drag.start, point, MARQUEE_DRAG_PX)) {
         return;
       }
       drag.live = true;
@@ -1698,7 +1714,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "groupScale" || drag.kind === "groupRotate") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, point)) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, point)) {
         return;
       }
       drag.moved = true;
@@ -1708,10 +1724,15 @@ export function bindShapeEditing(input: {
         // the proportions and follows the bigger move; a side grip stretches one way only.
         // The grip moves by the pointer's travel, so a press a pixel off the corner doesn't nudge the other way.
         const grab = { xIn: drag.corner.xIn + point.xIn - drag.press.xIn, yIn: drag.corner.yIn + point.yIn - drag.press.yIn };
-        const { sx, sy } = groupStretch(drag.handle, drag.anchor, drag.corner, grab, event.shiftKey);
+        // Survey reads Alt on every frame: held, the pick grows from its middle; let go, the far side holds again.
+        const centered = event.ctrlKey || event.metaKey || event.altKey;
+        drag.anchor = centered && Math.hypot(drag.middle.xIn - drag.corner.xIn, drag.middle.yIn - drag.corner.yIn) > 1e-6 ? drag.middle : drag.far;
+        const { sx, sy, flipX, flipY } = groupStretch(drag.handle, drag.anchor, drag.corner, grab, event.shiftKey, drag.least);
         drag.last = sx;
         drag.lastY = sy;
-        input.onTransformPick?.({ verb: "scale", ratio: sx, origin: drag.anchor, ...(Math.abs(sy - sx) > 1e-9 ? { ratioY: sy } : {}) }, "skip");
+        drag.flipX = flipX;
+        drag.flipY = flipY;
+        input.onTransformPick?.(groupScaleEdit(drag), "skip");
         const words = Math.abs(sy - sx) > 1e-9 ? `${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%` : `${Math.round(sx * 100)}%`;
         paintGuides([], pillSvg(at, words, 0, screenScale()));
       } else {
@@ -1725,7 +1746,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "move") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.start, point)) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.start, point)) {
         return;
       }
       // Before the first write moves them: the picture left home is of the Shapes where they were.
@@ -1765,7 +1786,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "pin") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, point)) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, point)) {
         return;
       }
       drag.moved = true;
@@ -1781,7 +1802,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "resize") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, pointFrom(event))) {
         return;
       }
       drag.moved = true;
@@ -1793,7 +1814,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "vertex") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, pointFrom(event))) {
         return;
       }
       drag.moved = true;
@@ -1806,7 +1827,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "rotate") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, point)) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, point)) {
         return;
       }
       drag.moved = true;
@@ -1819,14 +1840,14 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "endpoint") {
-      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, pointFrom(event))) {
         return;
       }
       drag.moved = true;
       input.onSetShapeEnd?.(drag.id, drag.end, gripPoint(drag, event), "skip");
       return;
     }
-    if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+    if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, pointFrom(event))) {
       return;
     }
     drag.moved = true;
@@ -1935,12 +1956,12 @@ export function bindShapeEditing(input: {
     }
     if (state.kind === "groupScale" || state.kind === "groupRotate") {
       paintGuides([]);
-      if (state.moved && (state.kind === "groupScale" ? Math.abs(state.last - 1) > 1e-9 || Math.abs(state.lastY - 1) > 1e-9 : Math.abs(state.last) > 1e-9)) {
+      if (state.moved && (state.kind === "groupScale" ? Math.abs(state.last - 1) > 1e-9 || Math.abs(state.lastY - 1) > 1e-9 || state.flipX || state.flipY : Math.abs(state.last) > 1e-9)) {
         // The turn leaves the pin on its spot on the paper; the box round the pick changes.
         if (state.kind === "groupRotate") holdPinAt(state.key, state.center);
         input.onTransformPick?.(
           state.kind === "groupScale"
-            ? { verb: "scale", ratio: state.last, origin: state.anchor, ...(Math.abs(state.lastY - state.last) > 1e-9 ? { ratioY: state.lastY } : {}) }
+            ? groupScaleEdit(state)
             : { verb: "rotate", deg: state.last, center: state.center, turnDevices: true },
           "normal",
         );
@@ -1971,7 +1992,7 @@ export function bindShapeEditing(input: {
     // the bend, silently.
     const straight =
       shape && (shape.geom.kind === "line" || shape.geom.kind === "arrow")
-        ? snapStraight(shape.geom.a, shape.geom.b, point, input.zoom())
+        ? snapStraight(shape.geom.a, shape.geom.b, point, feelZoom())
         : null;
     input.onBendShape?.(state.id, straight === null ? point : null, "normal");
   };
@@ -2101,11 +2122,9 @@ export function bindShapeEditing(input: {
           if (selected().length > 1) beginGroupTurn(key, box, center);
         } else {
           const corner = cornerOf(which as HandleId, box);
-          let anchor = resizeAnchorFor({ handle: which, box, centered: event.ctrlKey || event.metaKey || event.altKey });
-          if (Math.hypot(anchor.xIn - corner.xIn, anchor.yIn - corner.yIn) < 1e-6) {
-            anchor = resizeAnchorFor({ handle: which, box });
-          }
-          drag = { kind: "groupScale", anchor, corner, press: point, moved: false, last: 1, lastY: 1, handle: which as HandleId };
+          const far = resizeAnchorFor({ handle: which, box });
+          const middle = resizeAnchorFor({ handle: which, box, centered: true });
+          drag = { kind: "groupScale", anchor: far, far, middle, corner, press: point, moved: false, last: 1, lastY: 1, flipX: false, flipY: false, handle: which as HandleId, least: leastGroupStretch(selected().flatMap((item) => { const shape = item.kind === "shape" ? shapeOf(item.id) : null; return shape ? [shownBox(shape)] : []; }), KIT_MIN_IN) };
         }
         pointerId = event.pointerId;
         if (drag.kind !== "pin") input.onEditStart?.();
@@ -2174,7 +2193,7 @@ export function bindShapeEditing(input: {
     // the region (hatch-fill.ts) has no hit target of its own, so the rectangle under it
     // would take the press otherwise.
     const domShape = domId ? shapeOf(domId) : null;
-    const under = domShape && isClosedGeom(domShape.geom) && !shapeUnderPointer(domShape, point, input.zoom()) ? interiorPick(point) : null;
+    const under = domShape && isClosedGeom(domShape.geom) && !shapeUnderPointer(domShape, point, feelZoom()) ? interiorPick(point) : null;
     const underGeom = under ? shapeOf(under)?.geom : undefined;
     const inside = underGeom?.kind === "polyline" && underGeom.region === "hatch" ? under : null;
     const bodyId = ghostBody ?? inside ?? domId ?? textId ?? (owned ? null : interiorPick(point));

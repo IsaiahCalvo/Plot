@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, type PlotAction } from "../src/document/index.ts";
 import type { EditVerb } from "../src/document/edit-verbs.ts";
 import type { PickItem } from "../src/document/select.ts";
-import { groupStretch } from "../src/sheet/group-stretch.ts";
+import { groupStretch, leastGroupStretch } from "../src/sheet/group-stretch.ts";
 
 /**
  * The pick box stretches freely, as Survey's does (useSVGInteraction group
@@ -27,20 +27,33 @@ describe("a pick box's grips", () => {
   const anchor = P(0, 0);
   const corner = P(4, 2);
   it("a corner stretches each way by its own amount", () => {
-    expect(groupStretch("br", anchor, corner, P(8, 3), false)).toEqual({ sx: 2, sy: 1.5 });
+    expect(groupStretch("br", anchor, corner, P(8, 3), false)).toMatchObject({ sx: 2, sy: 1.5 });
   });
   it("Shift on a corner keeps the proportions, following the bigger move", () => {
-    expect(groupStretch("br", anchor, corner, P(8, 3), true)).toEqual({ sx: 2, sy: 2 });
-    expect(groupStretch("br", anchor, corner, P(4.4, 6), true)).toEqual({ sx: 3, sy: 3 });
+    expect(groupStretch("br", anchor, corner, P(8, 3), true)).toMatchObject({ sx: 2, sy: 2 });
+    expect(groupStretch("br", anchor, corner, P(4.4, 6), true)).toMatchObject({ sx: 3, sy: 3 });
   });
   it("a side grip stretches one way only, even with Shift", () => {
-    expect(groupStretch("mr", anchor, P(4, 1), P(6, 9), false)).toEqual({ sx: 1.5, sy: 1 });
-    expect(groupStretch("mb", anchor, P(2, 2), P(9, 3), true)).toEqual({ sx: 1, sy: 1.5 });
+    expect(groupStretch("mr", anchor, P(4, 1), P(6, 9), false)).toMatchObject({ sx: 1.5, sy: 1 });
+    expect(groupStretch("mb", anchor, P(2, 2), P(9, 3), true)).toMatchObject({ sx: 1, sy: 1.5 });
   });
-  it("never flips the pick through its held side", () => {
-    const { sx, sy } = groupStretch("br", anchor, corner, P(-3, -3), false);
-    expect(sx).toBeGreaterThan(0);
-    expect(sy).toBeGreaterThan(0);
+  it("a grip dragged through the held side flips the pick, as one box does (Survey groupResize.js)", () => {
+    expect(groupStretch("br", anchor, corner, P(-2, -3), false)).toEqual({ sx: 0.5, sy: 1.5, flipX: true, flipY: true });
+    expect(groupStretch("br", anchor, corner, P(8, 3), false)).toMatchObject({ flipX: false, flipY: false });
+  });
+  it("no picked thing falls under 4 pt, or its own size when thinner", () => {
+    const least = leastGroupStretch([{ widthIn: 2, heightIn: 1 }, { widthIn: 0.5, heightIn: 0.01 }], 4 / 72);
+    expect(least.x).toBeCloseTo(4 / 72 / 0.5);
+    expect(least.y).toBe(1);
+    expect(groupStretch("br", anchor, corner, P(0.0001, 1), false, { x: 0.25, y: 0.02 }).sx).toBe(0.25);
+  });
+  it("a mirrored scale puts the pick on the other side of its held point", () => {
+    const { doc } = start();
+    const before = findSheet(doc, "B1")!.shapes[0]!;
+    const after = findSheet(edit(doc, { verb: "scale", items: [{ kind: "shape", id: before.id }], ratio: 1, origin: P(5, 0), flipX: true }), "B1")!.shapes[0]!;
+    const xs = [...JSON.stringify(after.geom).matchAll(/"xIn":(-?[\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.min(...xs)).toBeCloseTo(6);
+    expect(Math.max(...xs)).toBeCloseTo(8);
   });
 });
 
