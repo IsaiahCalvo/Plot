@@ -52,7 +52,8 @@ export function camerasWithNoView(host: { readonly devices: readonly Device[] },
   const out: SetWarning[] = [];
   const document = host as unknown as ConeHost;
   for (const sheet of sheets) {
-    if (sheet.kind !== "plan" || isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) continue;
+    // A site Sheet with no plan under it is blank paper on purpose (Camden's pole Sheet).
+    if (sheet.kind !== "plan" || !sheet.viewport.underlay || isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) continue;
     const blind = host.devices.filter((device) => {
       if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) return false;
       return aimOptics(document, device).kind === "lens" && !deviceViewCone(document, sheet, device);
@@ -62,10 +63,10 @@ export function camerasWithNoView(host: { readonly devices: readonly Device[] },
   return out;
 }
 
-/** Check 7: cables whose Cable Schedule row prints a blank To. */
+/** Check 7: cables whose Cable Schedule row names no far end: a blank To and no closet. A switch by others leaves To blank on purpose. */
 export function cablesWithNoEnd(host: SetScheduleHost): SetWarning[] {
   const work = new Map(host.devices.filter(isWork).map((device) => [device.id, device]));
-  const open = cableRunsOf(host).filter((run) => !run.byOthers && !run.part && !run.to.trim() && run.code !== "TBD" && work.has(run.deviceId));
+  const open = cableRunsOf(host).filter((run) => !run.byOthers && !run.part && !run.to.trim() && !run.closet.trim() && run.code !== "TBD" && work.has(run.deviceId));
   if (open.length === 0) return [];
   const tags = [...new Set(open.map((run) => run.tag || run.device))];
   return [{ kind: "noFarEnd", tags, deviceId: open[0]!.deviceId }];

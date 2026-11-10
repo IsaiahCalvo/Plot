@@ -7,6 +7,7 @@ import { parsePlot } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { checkIssuedSet, MIN_TEXT_PT } from "../src/document/set-check.ts";
+import { pageTexts } from "../src/document/pdf-links.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { cloudDelta, CLOUD_DELTA_TEXT_PT } from "../src/document/cloud-delta.ts";
 import { halfSizeTransform } from "../src/document/print-paper.ts";
@@ -63,5 +64,14 @@ describe("job check reads an issued set", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it("reads a pressed word at its full height, however narrow", () => {
+    // 9 pt pressed to 70% with Tz, and the same through a text matrix narrower than tall: both are 9 pt tall.
+    const [byTz, byMatrix] = pageTexts("BT /F1 9 Tf 70 Tz 1 0 0 1 100 100 Tm (SPK-1-01) Tj ET BT /F1 1 Tf 100 Tz 6.3 0 0 9 100 200 Tm (SPK-1-02) Tj ET");
+    expect(byTz!.sizePt).toBeCloseTo(9, 5);
+    expect(byTz!.stretch).toBeCloseTo(0.7, 5);
+    expect(byMatrix!.sizePt).toBeCloseTo(9, 5);
+    expect(byMatrix!.stretch).toBeCloseTo(0.7, 5);
   });
 });

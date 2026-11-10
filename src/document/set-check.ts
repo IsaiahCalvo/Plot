@@ -9,6 +9,7 @@ import { isFloorPlanSheet, northDegOf, planScaleOf } from "./plan-furniture.ts";
 import { bomSchedule } from "./set-schedules/bom.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isWork } from "./device-status.ts";
+import { isHeadEnd } from "./closet-homes.ts";
 import { allSheets, drawingNumber, setSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
 import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
 
@@ -27,6 +28,13 @@ export const MIN_TEXT_PT = 4.5;
 /** Words a template leaves behind. SE-011 prints "Title goes here" and leaves "Systems Description" as typed. */
 const TEMPLATE_WORDS = /\b(title goes here|lorem ipsum|placeholder|your (?:company|project|text) (?:name )?here|click to add|untitled)\b/i;
 
+/**
+ * How narrow a word may be pressed and still count as easy to read. No drawing standard we found gives a number;
+ * 0.8 is the common CAD floor for a text style's width factor, and Arial Narrow, a face made to be read, is 82% of Arial.
+ * Reported, never a fault: the height rule is the one with a source.
+ */
+export const PRESS_FLOOR = 0.8;
+
 export type SmallText = { readonly page: string; readonly pageIndex: number; readonly text: string; readonly pt: number };
 
 export type SetCheck = {
@@ -37,6 +45,8 @@ export type SetCheck = {
   readonly pagesWithoutBookmark: readonly number[];
   /** Check 8: drawing field text under 4.5 pt on 11x17, smallest first. */
   readonly smallText: readonly SmallText[];
+  /** Drawing field words pressed narrower than PRESS_FLOOR, narrowest first. For the eye, not a fault. */
+  readonly pressedText: readonly { readonly page: string; readonly text: string; readonly stretch: number }[];
   /** Check 9: template words left in the text. */
   readonly templateWords: readonly { readonly page: string; readonly text: string }[];
   /** Check 9: set-wide title block lines that read more than one way. */
@@ -91,7 +101,8 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
   const onNoOtherPage: string[] = [];
   for (const device of placed) {
     const own = pageOf.get(device.placement.kind === "placed" ? device.placement.sheetId : "")!;
-    if (!pageHolds(pages[own], device.name)) notOnPlan.push(device.name);
+    // Head-end gear is a labelled box on its plan with no bubble (tag ruling, Nov 3): its tag is in the schedules only.
+    if (!isHeadEnd(document, device) && !pageHolds(pages[own], device.name)) notOnPlan.push(device.name);
     if (!pages.some((page, index) => index !== own && pageHolds(page, device.name))) onNoOtherPage.push(device.name);
   }
   return { devices: placed.length, notOnPlan, onNoOtherPage };
@@ -120,14 +131,15 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     .filter((row) => row.hidden && (onPlans.get(row.blockId) ?? 0) > 0)
     .map((row) => ({ symbol: row.code || row.name, placed: onPlans.get(row.blockId) ?? 0 }));
   const sheets = setSheets(document);
-  const plans = sheets.filter(isFloorPlanSheet).flatMap((sheet) => {
+  // A site Sheet with no plan under it (a pole in a lot, Camden) is blank paper on purpose: nothing to point north on or measure.
+  const plans = sheets.filter((sheet) => isFloorPlanSheet(sheet) && sheet.viewport.underlay).flatMap((sheet) => {
     const missing = [...(northDegOf(sheet) === null ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null ? (["bar scale"] as const) : [])];
     return missing.length ? [{ sheet: drawingNumber(sheet.id), missing }] : [];
   });
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const camerasWithoutCone = document.devices.flatMap((device) => {
     const sheet = device.placement.kind === "placed" ? byId.get(device.placement.sheetId) : undefined;
-    if (!sheet || aimOptics(document, device).kind !== "lens") return [];
+    if (!sheet || !sheet.viewport.underlay || aimOptics(document, device).kind !== "lens") return [];
     return deviceViewCone(document, sheet, device) ? [] : [device.name];
   });
   const runs = cableRunsOf(document).filter((run) => !run.byOthers && !run.part);
@@ -137,7 +149,8 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     counts: countChecks(document),
     plans,
     camerasWithoutCone,
-    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null).map(name), noEnd: runs.filter((run) => !run.to.trim()).map(name) },
+    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null).map(name), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
+      noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
   };
 }
 
@@ -190,6 +203,7 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
   const titles = bookmarkTitles(doc);
   const half = halfSizeTransform().scale;
   const smallText: SmallText[] = [];
+  const pressedText: { page: string; text: string; stretch: number }[] = [];
   const templateWords: { page: string; text: string }[] = [];
   const words: PageWords[] = [];
   pages.forEach((page, index) => {
@@ -203,11 +217,13 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
     for (const run of runs) {
       if (TEMPLATE_WORDS.test(run.text)) templateWords.push({ page: name, text: run.text.trim() });
       if (run.x >= fieldRight) continue;
+      if (run.stretch < PRESS_FLOOR - 0.005) pressedText.push({ page: name, text: run.text.trim(), stretch: Number(run.stretch.toFixed(2)) });
       const pt = (run.sizePt / step.scale) * half;
       if (pt < MIN_TEXT_PT - 0.01) smallText.push({ page: name, pageIndex: index, text: run.text.trim(), pt: Number(pt.toFixed(2)) });
     }
   });
   smallText.sort((a, b) => a.pt - b.pt);
+  pressedText.sort((a, b) => a.stretch - b.stretch);
   const titleLines: { field: string; values: string[] }[] = [];
   if (document) {
     for (const field of [...SET_WIDE_TITLE_FIELDS, "projectName"] as const) {
@@ -221,6 +237,7 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
     links: readSheetLinks(doc).reduce((sum, list) => sum + list.length, 0),
     pagesWithoutBookmark: titles.flatMap((title, index) => (title ? [] : [index + 1])),
     smallText,
+    pressedText,
     templateWords,
     titleLines,
     ...(document ? jobChecks(document) : { notInLegend: [], counts: { onPlans: 0, counted: 0, countedNotOnPlan: [], onPlanNotCounted: [] }, plans: [], camerasWithoutCone: [], cables: { rows: 0, noLength: [], noEnd: [] } }),
