@@ -4,6 +4,7 @@ import type { PlotDocument } from "./model.ts";
 import { pageTexts, readSheetLinks } from "./pdf-links.ts";
 import { ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { halfSizeTransform } from "./print-paper.ts";
+import { legendRows, placedCounts } from "./front-data.ts";
 import { isFloorPlanSheet, northDegOf, planScaleOf } from "./plan-furniture.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { allSheets, drawingNumber, setSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
@@ -14,7 +15,8 @@ import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
  * (docs/reference/beat-schneider.md): links, bookmarks, text height, stray template
  * words, and title block lines that agree on every Sheet; and, with the job in hand,
  * plans with no north arrow or bar scale, cameras with no cone, and cables with no
- * length or far end. Counts (check 5) are still read by eye.
+ * length or far end, and symbols the Legend leaves out. Whether the Legend's and the
+ * Device Count's numbers agree (the rest of check 5) is still read by eye.
  */
 
 /** The smallest text a drawing field may hold on 11x17: 1/8 in on Arch D (LANL CSM200 212.1D). */
@@ -43,6 +45,8 @@ export type SetCheck = {
   readonly camerasWithoutCone: readonly string[];
   /** Check 7: cables with no length, or no far end. */
   readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[] };
+  /** Check 5, the part a machine can read: symbols on the plans that the Legend leaves out (a row hidden by hand). */
+  readonly notInLegend: readonly { readonly symbol: string; readonly placed: number }[];
   /** Check 4: placed Devices whose tag a search does not find on their plan page, or on any other page. */
   readonly tags: { readonly devices: number; readonly notOnPlan: readonly string[]; readonly onNoOtherPage: readonly string[] };
 };
@@ -86,7 +90,11 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
 }
 
 /** What the job itself says about checks 3, 6 and 7. */
-function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWithoutCone" | "cables"> {
+function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWithoutCone" | "cables" | "notInLegend"> {
+  const onPlans = placedCounts(document);
+  const notInLegend = legendRows(document)
+    .filter((row) => row.hidden && (onPlans.get(row.blockId) ?? 0) > 0)
+    .map((row) => ({ symbol: row.code || row.name, placed: onPlans.get(row.blockId) ?? 0 }));
   const sheets = setSheets(document);
   const plans = sheets.filter(isFloorPlanSheet).flatMap((sheet) => {
     const missing = [...(northDegOf(sheet) === null ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null ? (["bar scale"] as const) : [])];
@@ -101,6 +109,7 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
   const runs = cableRunsOf(document).filter((run) => !run.byOthers && !run.part);
   const name = (run: (typeof runs)[number]): string => run.tag || `${run.device} ${run.code}`;
   return {
+    notInLegend,
     plans,
     camerasWithoutCone,
     cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null).map(name), noEnd: runs.filter((run) => !run.to.trim()).map(name) },
@@ -189,7 +198,7 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
     smallText,
     templateWords,
     titleLines,
-    ...(document ? jobChecks(document) : { plans: [], camerasWithoutCone: [], cables: { rows: 0, noLength: [], noEnd: [] } }),
+    ...(document ? jobChecks(document) : { notInLegend: [], plans: [], camerasWithoutCone: [], cables: { rows: 0, noLength: [], noEnd: [] } }),
     tags: document ? tagChecks(document, words, titles) : { devices: 0, notOnPlan: [], onNoOtherPage: [] },
   };
 }
