@@ -535,16 +535,18 @@ function paintReleaseInPlace(before: PlotDocument, sheetId: string, status: stri
 /** A nudge's paint in place, the tags riding with their Devices as they stood (print-devices.ts `holdPaperTags`). */
 function nudgeFrame(before: PlotDocument, was: NonNullable<ReturnType<typeof selectedSheet>>): boolean {
   // Read once, at the first press of a run: the frames after it hold what that press saw.
-  if (nudgeRun?.sheetId !== was.id) nudgeRun = { sheetId: was.id, fit: tagFitOf(before), tags: paperTagsFor(before, was, planTextNow(was)) };
+  // The too-long runs too: read from each press's own job, the Cable Schedule's lengths were 9 ms of
+  // every press on the sample school (2026-11-10). The whole paint after the run reads them fresh.
+  if (nudgeRun?.sheetId !== was.id) nudgeRun = { sheetId: was.id, fit: tagFitOf(before), tags: paperTagsFor(before, was, planTextNow(was)), over: { document: before, sheet: was } };
   holdPaperTags(nudgeRun);
   try {
-    return paintTransformFrame(before, was.id, nudgeRun.fit);
+    return paintTransformFrame(before, was.id, nudgeRun.fit, nudgeRun.over);
   } finally {
     holdPaperTags(null);
   }
 }
 /** The ring size and tag layout a run of nudges holds; the next whole paint drops it. */
-let nudgeRun: { sheetId: string; fit: ReturnType<typeof tagFitOf>; tags: ReturnType<typeof paperTagsFor> } | null = null;
+let nudgeRun: { sheetId: string; fit: ReturnType<typeof tagFitOf>; tags: ReturnType<typeof paperTagsFor>; over: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> } } | null = null;
 
 /** How long after the last nudge the whole app paints: past a key's repeat (33 ms), short of a second look. */
 const NUDGE_REST_MS = 100;
@@ -557,16 +559,16 @@ let nudgePaintTimer = 0;
  * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
  * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
  */
-function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base)): boolean {
+function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base), over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }): boolean {
   holdTagFit(fit);
   try {
-    return paintFrameInPlace(base, sheetId);
+    return paintFrameInPlace(base, sheetId, over);
   } finally {
     holdTagFit(null);
   }
 }
 
-function paintFrameInPlace(base: PlotDocument, sheetId: string): boolean {
+function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }): boolean {
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
@@ -578,7 +580,7 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string): boolean {
   repaintShapeLayers(sheet, doc.selection);
   repaintViewCones({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
   repaintRanges({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: { document: base, sheet: was } });
+  repaintPathways({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
   repaintPickFrame(sheet, doc);
   return true;
 }
