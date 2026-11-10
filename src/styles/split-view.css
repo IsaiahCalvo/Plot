@@ -3,6 +3,42 @@
    the other panes sit in a fixed host over the rest of the work area. Rayon's
    grammar: 28 px controls, 12 px type, hairlines, tokens only. */
 
+/* The four insets move on every frame of a divider drag. Inherited, each write
+   restyled every node in the app (3,700 on a school job, 10 ms a frame). They
+   are registered as not inherited and handed down by name to the three regions
+   that read them, so a write restyles a handful of nodes. */
+@property --split-t {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --split-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --split-b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --split-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+html.has-split body,
+html.has-split #app,
+html.has-split #app > .app,
+html.has-split .desk-stack,
+html.has-split .desk-stack > .region {
+  --split-t: inherit;
+  --split-r: inherit;
+  --split-b: inherit;
+  --split-l: inherit;
+}
+
 @media (min-width: 768px) {
   html.has-split .region-desk,
   html.has-split .region-canvas-top {
@@ -202,6 +238,19 @@
   pointer-events: auto;
   touch-action: none;
   outline: none;
+}
+
+/* The strip is 5 px; the grab pad is 4 px more a side, 13 px in all (VS Code's
+   sash is 4 px, Figma's panel edge 8). A full 20 px would take presses meant
+   for the panes' own scrollbars. */
+.split-gutter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+
+.split-gutter.is-row::after {
+  inset: -4px 0;
 }
 
 .split-gutter.is-col {

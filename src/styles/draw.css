@@ -883,6 +883,12 @@
   background: transparent;
 }
 
+/* Sheet mode: the View moves from anywhere on it (sheet-view-ui.ts). */
+[data-focus="sheet"] .sheet-view:not(.is-live) {
+  pointer-events: auto;
+  cursor: grab;
+}
+
 .sheet-view.is-filled {
   overflow: hidden;
   background: var(--paper);

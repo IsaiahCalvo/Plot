@@ -301,6 +301,10 @@ export class SheetPane {
         if (!panning && Math.hypot(e.clientX - startX, e.clientY - startY) > CLICK_SLOP) {
           panning = true;
           this.view.classList.add("is-panning");
+          // The paper catches up with the travel before the pan began, so the
+          // point he pressed stays under the pointer (it trailed by 4 px).
+          lastX = startX;
+          lastY = startY;
         }
         if (panning) this.panBy(e.clientX - lastX, e.clientY - lastY);
         lastX = e.clientX;

@@ -175,11 +175,13 @@
   left: calc(100% + 2px);
 }
 
-/* --- minimap: 180 x 120, top-right, 8px inset, radius 9 --------------- */
+/* --- minimap: 180 x 120, top-right, 8px inset, radius 9 ---------------
+   It sits under the Sheet tabs: a full tab row reaches the right edge, and the
+   minimap used to cover its last tabs and the Views button. */
 
 .minimap {
   position: absolute;
-  top: 8px;
+  top: 46px;
   right: 8px;
   z-index: 300;
   width: 180px;
@@ -356,7 +358,7 @@ body:has(> .dialog-backdrop) .selection-bar {
 
 /* The pointer readout steps down under the minimap instead of sitting on it. */
 .has-minimap > .canvas-readout {
-  top: 136px;
+  top: 174px;
 }
 
 /* The Align row in the right panel: six 24px icon toggles fit the 152px value column. */
