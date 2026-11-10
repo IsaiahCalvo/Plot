@@ -69,11 +69,13 @@ import {
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
   applyCalibrationToUnderlay,
+  formatDrawingScale,
   modernScaleLabel,
   sameUnderlaySource,
   scaleOfLabel,
   type CalibrateDrawingScaleInput,
   snapPivot,
+  withPageScales,
 } from "./scale.ts";
 import {
   buildUnderlay,
@@ -1263,16 +1265,26 @@ function calibrateDrawingScaleOn(input: {
     if (!calibrated.pages.includes(underlay.source.page)) {
       continue;
     }
-    const copied = {
-      ...underlay,
-      pageScales: calibrated.underlay.pageScales,
-    };
+    // The page is one drawing, so its scale carries to every Sheet that shows it, at that Sheet's own size:
+    // a snap resizes this Sheet alone, and a floor cut over Sheets may show its pieces at two sizes. The
+    // others took this Sheet's label unresized, and their lengths then read wrong (South Amboy B01 split
+    // at 3/64" beside 1/32" Sheets of the same page, Nov 10).
+    const ratio = underlay.placement.widthIn / calibrated.underlay.placement.widthIn;
+    const sameSize = !Number.isFinite(ratio) || Math.abs(ratio - 1) < 1e-6;
+    const scales = sameSize
+      ? calibrated.underlay.pageScales
+      : withPageScales(underlay, calibrated.underlay.pageScales.filter((scale) => calibrated.pages.includes(scale.page)).map((scale) => {
+          const paperInPerWorldIn = scale.paperInPerWorldIn * ratio;
+          return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
+        })).pageScales;
+    const copied = { ...underlay, pageScales: scales };
+    const label = scales.find((scale) => scale.page === underlay.source.page)?.label ?? calibrated.label;
     next = updateSheet(
       next,
       sheet.id,
       {
         ...sheet,
-        viewport: { drawingScale: calibrated.label, underlay: copied },
+        viewport: { drawingScale: label, underlay: copied },
       },
       input.now,
     );

@@ -143,6 +143,39 @@ describe("one floor over two Sheets (South Amboy 6)", () => {
   });
 });
 
+describe("one floor over two Sheets at two sizes (South Amboy, Nov 10)", () => {
+  it("a snap on one Sheet leaves the other its true scale, and its cables still measure to the closet", async () => {
+    const file = await planPdf(path.join(root(), "plan.pdf"));
+    await ok("sheet", "plan", JOB, "B01", "--file", file, "--scale", `1/16" = 1'-0"`);
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "First Floor East", "--floor", "1");
+    const plans = async () => (await ok("sheet", "list", JOB)).filter((s: { kind: string }) => s.kind === "plan");
+    const east = (await plans()).map((s: { sheet: string }) => s.sheet).find((s: string) => s !== "B01" && s !== "B02")!;
+    await ok("sheet", "plan", JOB, east, "--file", file, "--scale", `1/16" = 1'-0"`, "--at", "-20,0");
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", east, "--at", "10,8");
+    const before = (await plans()).find((s: { sheet: string }) => s.sheet === "B01");
+    // The east Sheet is cut again half as big again: 3/32" where the page was 1/16".
+    const k = 24 / 11;
+    const run = 5;
+    const feet = run / (k / 16);
+    await ok("sheet", "scale", JOB, east, "--from", "8,8", "--to", `${8 + run},8`, "--length", `${feet}'`, "--snap", `3/32" = 1'-0"`);
+    const after = await plans();
+    const west = after.find((s: { sheet: string }) => s.sheet === "B01");
+    const cut = after.find((s: { sheet: string }) => s.sheet === east);
+    expect(cut.plan.drawingScale).toBe(`3/32" = 1'-0"`);
+    // B01 was not resized, so it keeps the scale it had: the snap's label is the east Sheet's alone.
+    expect(west.plan.drawingScale).toBe(before.plan.drawingScale);
+    expect(west.plan.feetPerInch).toBeCloseTo(before.plan.feetPerInch, 2);
+    expect(cut.plan.feetPerInch).toBeCloseTo(before.plan.feetPerInch / 1.5, 2);
+    expect(west.plan.box.w).toBeCloseTo(before.plan.box.w, 6);
+    expect(cut.plan.box.w / west.plan.box.w).toBeCloseTo(1.5, 3);
+    const issued = await ok("job", "issue", JOB);
+    const warnings: string[] = issued.warnings ?? [];
+    expect(warnings.filter((w) => /no length|its tag on/i.test(w))).toEqual([]);
+  });
+});
+
 describe("notes on a Sheet the plan fills (Watchung 3)", () => {
   const overlaps = (a: { xIn: number; yIn: number; widthIn: number; heightIn: number }, b: typeof a) =>
     a.xIn < b.xIn + b.widthIn && b.xIn < a.xIn + a.widthIn && a.yIn < b.yIn + b.heightIn && b.yIn < a.yIn + a.heightIn;
