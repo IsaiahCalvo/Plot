@@ -419,6 +419,40 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("Tab walks the whole Closets panel: it reaches Show on plan and Add closet, and never sticks", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="closets"]').click();
+    const name = page.locator('.left-panel:visible input[data-cl-field="name"]').first();
+    await name.waitFor();
+    await name.focus();
+    const seen: string[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      await page.keyboard.press("Tab");
+      const at = await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement | null;
+        if (!a?.closest("[data-closets-pane]")) return "out";
+        return a.dataset.clKey ?? (a.hasAttribute("data-cl-spot") ? "show" : a.hasAttribute("data-cl-add") ? "add" : a.tagName);
+      });
+      // Tab stuck for good on the floor rule, and stepped over every button.
+      expect(seen.at(-1) === at && at !== "BUTTON" && at !== "INPUT" && at !== "SELECT", `stuck on ${at}`).toBe(false);
+      if (at === "out") break;
+      seen.push(at);
+    }
+    expect(seen).toContain("show");
+    expect(seen).toContain("add");
+    // A changed name keeps on Tab, and the keys go on to the next control, not to the plan.
+    await name.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("MDF West");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => /closet/i.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[data-closets-pane]")) && !(document.activeElement as HTMLElement).matches('[data-cl-field="name"]'))).toBe(true);
+    expect(await page.locator('.left-panel:visible input[data-cl-field="name"]').first().inputValue()).toBe("MDF West");
+    await page.context().close();
+  }, 120_000);
+
   it("a closet tag set down with a Device picked leaves only the tag drawn as picked", async () => {
     const page = await open();
     await openSheet(page, "B1");
