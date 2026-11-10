@@ -70,4 +70,4 @@ SE-011 fails 1, 2, 3, 6, 7 and 9.
 
 ## The machine check
 
-`plot job check <job>` (src/document/set-check.ts) runs checks 1 to 4 and 6 to 9 on the set as Issue would print it and writes nothing. Of check 5 it reads one part: a symbol on the plans that the Legend leaves out. Whether the Legend's and the Device Count's numbers agree is still read by eye. For check 4 a head-end box with no bubble (ACP, by the Nov 3 tag ruling) is named as not on its plan; that one is by design.
+`plot job check <job>` (src/document/set-check.ts) runs all nine checks on the set as Issue would print it and writes nothing. For check 5 it names a symbol on the plans that the Legend leaves out, a Device the job buys that no plan of the set shows, and a new Device on a plan that the Device Count misses. Existing Devices are on the Legend only, by design, so the two totals may differ by them. For check 4 a head-end box with no bubble (ACP, by the Nov 3 tag ruling) is named as not on its plan; that one is by design.

@@ -141,6 +141,14 @@ export const JOB_COMMANDS: Command[] = [
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
         },
         legend: { ok: found.notInLegend.length === 0, ...(found.notInLegend.length ? { leftOut: found.notInLegend } : {}) },
+        // The Legend counts what the plans show, the Device Count what the job buys: every bought Device is on a plan, every new one on a plan is counted.
+        counts: {
+          ok: found.counts.countedNotOnPlan.length === 0 && found.counts.onPlanNotCounted.length === 0,
+          onPlans: found.counts.onPlans,
+          counted: found.counts.counted,
+          ...(found.counts.countedNotOnPlan.length ? { countedNotOnPlan: found.counts.countedNotOnPlan.slice(0, 20) } : {}),
+          ...(found.counts.onPlanNotCounted.length ? { onPlanNotCounted: found.counts.onPlanNotCounted.slice(0, 20) } : {}),
+        },
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
