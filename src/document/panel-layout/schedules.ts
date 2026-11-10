@@ -84,6 +84,17 @@ function acmSwitches(b: PanelBuild, s: PlacedSupply): string {
   return `${switchRuns(used)} OFF (drop on fire alarm)${used.length < 8 ? ", rest ON" : ""}; FACP jumper intact (dry contact)`;
 }
 
+/**
+ * A supply whose size or rating is not from a published sheet in the repo. Only AMAG's has no sheet at all; the
+ * note said so on every such supply, an Altronix kit on an i-PRO job among them (content check, Manchester HS,
+ * 2026-11-10).
+ */
+export function supplyCheckNote(p: { readonly maker: string; readonly check?: boolean }): string {
+  if (!p.check) return "";
+  if (p.maker === "AMAG") return "AMAG publishes no rating sheet for this supply";
+  return `Verify ratings against ${p.maker ? `the ${p.maker}` : "the maker's"} data sheet`;
+}
+
 export const SUPPLY_HEAD = ["Location", "Enclosure Name", "Power Supply Board Name", "Part Number", "Typical Wiring Detail", "Output Voltage", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;
 
 export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
@@ -98,7 +109,7 @@ export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): str
       const p = s.product;
       const enclosure = enclosureOf(b, s);
       const fa = p.fai ? "Yes" : p.distribution?.fai ? `No (on ${p.distribution.model})` : "No";
-      return [where(b), enclosure, s.tag, `${p.maker} ${p.board ?? p.model}`, detail(b, []), "12", fa, p.voltageSetting ?? "N/A", p.check ? "AMAG publishes no rating sheet for this supply" : ""];
+      return [where(b), enclosure, s.tag, `${p.maker} ${p.board ?? p.model}`, detail(b, []), "12", fa, p.voltageSetting ?? "N/A", supplyCheckNote(p)];
     });
     return [...own, ...rows];
   });

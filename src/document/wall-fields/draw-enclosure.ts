@@ -58,6 +58,16 @@ const PORT_H = 0.26;
  * The switch's PoE ports along its foot, each with the camera landed on it, and a patch from each
  * surge protector up to its port: camera, surge, then port, as the cable runs (UI audit 18).
  */
+/**
+ * The words under a pole box's tag: the switch it holds, as the gear list, key and BOM name it. They said
+ * NetWaySP4BTWPX whatever `gear set` had made the switch (content check, Englewood Parks, 2026-11-10).
+ */
+export function poleBoxWords(sw: Pick<GearItem, "maker" | "partNumber">): string {
+  const name = [sw.maker, sw.partNumber].map((word) => word.trim()).filter(Boolean).join(" ");
+  if (!name) return "PoE switch, on the pole";
+  return sw.partNumber === "NetWaySP4BTWPX" ? `${name} on a PMK2 pole kit` : `${name}, on the pole`;
+}
+
 function portNames(sw: GearItem): string[] {
   return sw.partNumber === "NetWaySP4BTWPX" ? Array.from({ length: 4 }, (_, n) => `PoE ${n + 1}`) : sw.lands.map((land) => land.at);
 }
@@ -147,7 +157,7 @@ export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
       const used = surges.slice(at, at + sw.lands.length);
       at += used.length;
       out.push({ t: "line", x1: 0.6, y1: y + 0.4, x2: x, y2: y + 0.4, w: WEIGHT.box, tag: "strap" }, { t: "line", x1: 0.6, y1: y + BOX_H - 0.4, x2: x, y2: y + BOX_H - 0.4, w: WEIGHT.box, tag: "strap" });
-      box(out, x, y, sw.tag, "Altronix NetWaySP4BTWPX on a PMK2 pole kit", sw, [], used, keyOf, null);
+      box(out, x, y, sw.tag, poleBoxWords(sw), sw, [], used, keyOf, null);
       y += BOX_H + 2.2;
     });
   } else {
