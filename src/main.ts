@@ -128,6 +128,7 @@ import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from 
 import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
 import { setOutlinePagesShown } from "./shell/show-on.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
+import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
@@ -6270,6 +6271,16 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   render();
 }
 
+/** A step that shows only on another Sheet opens that Sheet, so the key never looks dead (step-sheet.ts). */
+function showStepSheet(before: PlotDocument, after: PlotDocument): void {
+  const show = sheetToShowStep(before, after, state.selectedSheetId);
+  if (!show) return;
+  state.selectedSheetId = show;
+  state.focus = "sheet";
+  state.liveViewId = null;
+  closeChromeMenus();
+}
+
 async function undoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
@@ -6279,6 +6290,7 @@ async function undoStep(): Promise<void> {
   }
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
   state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
   pagesLate = false;
@@ -6300,6 +6312,7 @@ async function redoStep(): Promise<void> {
   }
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
   state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
   pagesLate = false;
