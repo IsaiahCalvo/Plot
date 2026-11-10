@@ -138,3 +138,15 @@ describe("schedules kept across a riser label move", () => {
     expect(printed(doc)).toBe(printed(afresh(doc)));
   });
 });
+
+describe("schedules worked out ahead in idle time", () => {
+  it("works out one a turn until none is left, and those are the tables a later ask gets", async () => {
+    const { warmNextSetSchedule } = await import("../src/document/set-schedules/index.ts");
+    const doc = afresh(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+    let turns = 0;
+    while (warmNextSetSchedule(doc)) turns += 1;
+    expect(turns).toBe(SET_SCHEDULE_KINDS.length);
+    expect(warmNextSetSchedule(doc)).toBe(false);
+    expect(printed(doc)).toBe(printed(afresh(doc)));
+  });
+});

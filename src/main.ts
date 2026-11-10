@@ -102,7 +102,7 @@ import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
-import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
+import { SET_SCHEDULE_INFO, warmNextSetSchedule } from "./document/set-schedules/index.ts";
 import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
@@ -1698,6 +1698,11 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
     }
     // The Schedules list's grids go first: each idle spell drew a page before them, so none was ready for the click.
     if (nextGridToPrep()) {
+      warmSoon(idle);
+      return;
+    }
+    // Then the schedules, one a turn: the first pick's card asks where its Devices show, which reads them all.
+    if (warmNextSetSchedule(doc)) {
       warmSoon(idle);
       return;
     }

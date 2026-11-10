@@ -141,6 +141,20 @@ export function watchScheduleReads(on: boolean): void {
 }
 const unwatched = new Map<SetScheduleKind, SetTable>();
 
+/**
+ * Work out one schedule nothing has asked for yet, for idle time (main.ts warmSoon): the first pick after a job
+ * opens asks where its Devices show, which reads every schedule on a Sheet, and on Watchung that first click
+ * waited 300 ms for them. False when all are worked out for the job as it stands.
+ */
+export function warmNextSetSchedule(host: SetScheduleHost): boolean {
+  if (!readsWatched) return false;
+  const known = tables && sameJob(tables.key, jobKey(host)) ? tables.byKind : null;
+  const next = SET_SCHEDULE_KINDS.find((kind) => !known?.has(kind));
+  if (!next) return false;
+  setScheduleOf(host, next);
+  return true;
+}
+
 export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   const key = jobKey(host);
   if (!tables || !sameJob(tables.key, key)) {
