@@ -621,7 +621,15 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   if (action.type === "placeClosetSpot") {
     // A closet already on this plan moves; "Show closet on plan" named a step that showed nothing new (Hazlet walk).
     const closet = (before.closets ?? []).find((item) => item.id === action.closetId);
-    return closet && closetSpotOn(closet, action.sheetId) ? `Move ${closet.name} on ${drawingNumber(action.sheetId)}` : label;
+    const spot = closet ? closetSpotOn(closet, action.sheetId) : undefined;
+    if (!closet || !spot) return label;
+    // Its words pulled off the spot on a leader, or put back: named as the desk's buttons name them, so Undo and
+    // the toast say the same thing ("Leader added" was undone as "Move MDF on B01").
+    const tag = before.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === action.sheetId)?.shapes.find((shape) => shape.id === spot.shapeId);
+    const onLeader = tag?.geom.kind === "callout";
+    if (action.label && !onLeader) return "Add leader";
+    if (!action.label && onLeader) return "Remove leader";
+    return `Move ${closet.name} on ${drawingNumber(action.sheetId)}`;
   }
   if (action.type === "setDevicesField") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
