@@ -656,7 +656,9 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   frame.querySelectorAll<HTMLElement>("[data-props-expand]").forEach((button) => button.setAttribute("aria-expanded", String(!idle)));
   void leftShown;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
-  const reading = `${left},${right},${bottom},${idle ? 1 : 0}`;
+  // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
+  const down = breakpoint === "phone" ? 0 : 26;
+  const reading = `${left},${right},${bottom},${idle ? 1 : 0},${down}`;
   // Written only on a change: the frame is above every Device, and a custom
   // property written on it restyles all of them (critique 5, finding 3).
   if (frame.style.getPropertyValue("--desk-inset-left") !== `${left}px`) frame.style.setProperty("--desk-inset-left", `${left}px`);
@@ -668,7 +670,7 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
     return;
   }
   frame.dataset.deskInset = reading;
-  frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
+  frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom, down }, bubbles: true }));
 }
 
 /**
