@@ -105,13 +105,18 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   const nearest = Math.min(...box.stack.map((item, index) => (item.direct?.code.trim() && centers[index] ? centers[index]!.x : Infinity)));
   const roomy = wide + DIRECT_CLEAR_U <= (nearest - forkAt) * 0.55 - U.codeGap;
   const forkX = roomy ? forkAt : Math.max(x + DIRECT_EDGE_U, Math.min(forkAt, nearest - DIRECT_TICK_U - U.codeGap - wide - DIRECT_CLEAR_U));
+  // With no data cable on the feed and no head-end gear, the feed ends at the fork: a line on to the patch panel
+  // would show a cable that is not there (Mountainside's alarm riser, look pass ten, Nov 10).
+  const forked = box.stack.some((item, index) => item.direct?.code.trim() && centers[index]);
+  const stub = forked && heads.length === 0 && !box.info.feedCodes?.length;
+  const lead: [number, number][] = stub ? [[u.x(forkX - U.bend / 2), u.x(ppY)]] : [];
   box.stack.forEach((item, index) => {
     const at = centers[index];
     if (!item.direct || !at) return;
     // Gear with no cable on it yet (Hazlet's amplifier with no speakers) is its box alone: a run would end in the air.
     if (!item.direct.code.trim()) return;
     const cy = at.y + at.h / 2;
-    out.push(roundedPath([[u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(at.x), u.x(cy)]], u.x(U.bend / 2), lw, trace));
+    out.push(roundedPath([...lead, [u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(at.x), u.x(cy)]], u.x(U.bend / 2), lw, trace));
     // Two or more codes (the alarm's "(1) L3, (2) D3, (1) D4") stack one per line above the hook, the tick by the
     // gear, so the words clear the fork line (Davion, 2026-11-02).
     const codes = item.direct.code.split(", ");
@@ -172,9 +177,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       const lane = hx - (U.headX - U.headBend);
       const run: [number, number][] = [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, busY], [lane, busY], [lane, cy], [hx, cy]];
       out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
-      out.push(tick(u, tx, cy, false, trace));
+      // A tick marks a cable's code; with no code set it would say nothing (Hillsdale's panels on the owner's switch).
       const codes = head.codes || patch;
-      if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
+      if (codes) out.push(tick(u, tx, cy, false, trace), ...codeLabel(u, tx, cy, codes, "left", trace));
       // Access runs leave the box from the last column's top panel, so they cross no other column.
       if (!head.system && col === cols - 1 && index === 0) right = { x: hx + hw, y: cy };
       return;
@@ -187,12 +192,12 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       ? [[pp.x + pp.w / 2, pp.y], [pp.x + pp.w / 2, cy], [hx, cy]]
       : [[pp.x + pp.w, ppY], [lane0, ppY], [lane0, cy], [hx, cy]];
     out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
-    out.push(tick(u, tx, cy, false, trace));
     // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
+    // With neither there is no tick: a bare tick says nothing (Hillsdale's panels on the owner's switch, Nov 10).
     const codes = head.codes || patch;
-    if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
+    if (codes) out.push(tick(u, tx, cy, false, trace), ...codeLabel(u, tx, cy, codes, "left", trace));
     // Access runs leave from the first ACP; a paging adapter or master clock (bughunt 2) feeds no door.
     if (!head.system && cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
   });
-  return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
+  return { items: out, anchors: { left: { x: stub ? forkX - U.bend / 2 : pp.x, y: ppY }, right } };
 }

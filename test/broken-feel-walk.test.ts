@@ -129,4 +129,35 @@ describe("nothing feels broken, in the browser", () => {
       await page.context().close();
     }, 90_000);
   }
+
+  for (const [name, undo, redo] of [["Windows keys", "Control+z", "Control+y"], ["Mac keys", "Meta+z", "Meta+Shift+z"]] as const) {
+    it(`Undo and Redo open the Sheet their step is on (${name})`, async () => {
+      const page = await open();
+      const home = (await seen(page)).sheet;
+      await enterViewport(page);
+      const first = page.locator(".device-layer .device-mark").first();
+      const id = (await first.getAttribute("data-device-id"))!;
+      const left = (): Promise<string> => page.evaluate((deviceId) => document.querySelector<HTMLElement>(`.device-mark[data-device-id="${deviceId}"]`)?.style.left ?? "", id);
+      const mark = (await first.boundingBox())!;
+      await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+      await page.waitForSelector(".device-mark.is-selected");
+      const start = await left();
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge");
+      const nudged = await left();
+      expect(nudged).not.toBe(start);
+
+      // From a Sheet that shows none of it, the key used to change the job and leave the screen as it was.
+      await openOtherSheet(page, home);
+      await page.keyboard.press(undo);
+      await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, home);
+      expect(await left()).toBe(start);
+
+      await openOtherSheet(page, home);
+      await page.keyboard.press(redo);
+      await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, home);
+      expect(await left()).toBe(nudged);
+      await page.context().close();
+    }, 90_000);
+  }
 });

@@ -129,6 +129,7 @@ import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.
 import { setOutlinePagesShown } from "./shell/show-on.ts";
 import { noteFromToastHtml, renderToastHtml } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
+import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
@@ -172,6 +173,7 @@ import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, s
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
+import { installChoiceKeys } from "./shell/choice-keys.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
@@ -6326,6 +6328,16 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   render();
 }
 
+/** A step that shows only on another Sheet opens that Sheet, so the key never looks dead (step-sheet.ts). */
+function showStepSheet(before: PlotDocument, after: PlotDocument): void {
+  const show = sheetToShowStep(before, after, state.selectedSheetId);
+  if (!show) return;
+  state.selectedSheetId = show;
+  state.focus = "sheet";
+  state.liveViewId = null;
+  closeChromeMenus();
+}
+
 async function undoStep(): Promise<void> {
   if (blocksEdits()) return;
   closeFieldSession();
@@ -6335,6 +6347,7 @@ async function undoStep(): Promise<void> {
   }
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
   state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
   pagesLate = false;
@@ -6356,6 +6369,7 @@ async function redoStep(): Promise<void> {
   }
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  showStepSheet(before, step.document);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
   state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document));
   pagesLate = false;
@@ -6560,6 +6574,7 @@ function bindNotesList(): void {
 }
 
 function bindGlobalKeys(): void {
+  installChoiceKeys();
   bindNotesList();
   // Leaving a title block field ends its one undo step.
   document.addEventListener("focusout", (event) => {
