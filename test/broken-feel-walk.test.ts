@@ -196,6 +196,31 @@ describe("nothing feels broken, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
+  it("Esc in a split view lets go of the Device still drawn as picked in the pane he left", async () => {
+    const page = await open();
+    const home = (await seen(page)).sheet;
+    await page.locator("[data-split-menu]").click();
+    await page.locator('[data-canvas-item="split-columns"]').click();
+    await page.waitForSelector("[data-split-pane]:not(.is-active) [data-split-body]");
+    await enterViewport(page);
+    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForSelector(".device-mark.is-selected");
+    const body = (await page.locator("[data-split-pane]:not(.is-active) [data-split-body]").boundingBox())!;
+    await page.mouse.click(body.x + body.width / 2, body.y + body.height * 0.9);
+    await page.waitForFunction((was) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== was, home);
+    const inPane = (): Promise<number> => page.evaluate(() => document.querySelector("[data-split-pane]:not(.is-active) .split-paper")?.shadowRoot?.querySelectorAll(".device-mark.is-selected").length ?? -1);
+    await page.waitForFunction(() => (document.querySelector("[data-split-pane]:not(.is-active) .split-paper")?.shadowRoot?.querySelectorAll(".device-mark.is-selected").length ?? 0) === 1);
+    // Esc did nothing here: the Device stayed blue in the other pane and Delete went on asking about it.
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => (document.querySelector("[data-split-pane]:not(.is-active) .split-paper")?.shadowRoot?.querySelectorAll(".device-mark.is-selected").length ?? 0) === 0, undefined, { timeout: 5000 });
+    expect(await inPane()).toBe(0);
+    await page.keyboard.press("Delete");
+    await page.waitForTimeout(400);
+    expect(await page.locator("[data-delete-dialog]").count()).toBe(0);
+    await page.context().close();
+  }, 90_000);
+
   it("Undo says what it did when the open page does not show the step", async () => {
     const page = await open();
     const home = (await seen(page)).sheet;
