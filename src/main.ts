@@ -102,7 +102,7 @@ import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
-import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
+import { SET_SCHEDULE_INFO, warmNextSetSchedule } from "./document/set-schedules/index.ts";
 import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
@@ -1701,6 +1701,11 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
       warmSoon(idle);
       return;
     }
+    // Then the schedules, one a turn: the first pick's card asks where its Devices show, which reads them all.
+    if (warmNextSetSchedule(doc)) {
+      warmSoon(idle);
+      return;
+    }
     // One page a turn, and only in a long idle spell: a page takes 20 to 60 ms
     // to draw, so starting one with 5 ms left held up the next click by that
     // much. Three pages in one turn held the first Sheet switch for 90 ms.
@@ -2259,7 +2264,9 @@ function deleteDialogHtmlNow(): string {
   return deleteTargets.length > 0 && state.document
     ? renderDeleteDialogHtml({
         name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
-        mode: state.document.deviceDeleteMode,
+        // A set that went out: the box leads with Leave a gap until he has chosen for this issue.
+        mode: state.document.issues?.length && !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
+        ...(state.document.issues?.length ? { issued: state.document.issues.at(-1)!.number } : {}),
         landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
       })
     : "";
@@ -3715,7 +3722,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
-    setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
+    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId ?? "")}` : "Drawing Scale set");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
@@ -3981,6 +3988,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     // the Sheet he is on; the card title already says which schedule it is.
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
     setStatus("");
+    saveSoon("Saved");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't open that Schedule", "error");
   }
@@ -4218,6 +4226,9 @@ async function closeSchedule(): Promise<void> {
       action: { type: "closeSchedule" },
     });
     setStatus("");
+    // The job keeps which table is open, so a closed one must be written too: a reload brought the table
+    // back over the Sheet after he had closed it (second-path walk, 2026-11-10).
+    saveSoon("Saved");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't close that Schedule", "error");
   }
@@ -5536,7 +5547,10 @@ function promptDeleteSelection(): void {
  * step, and the toast offers the other one (feel audit 19).
  */
 function deleteModeKey(): string {
-  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}`;
+  // Asked once more after each issue: a Renumber chosen while the job was being drawn went straight through on a
+  // set that had gone out, and changed tags the installer already had (second-path walk, 2026-11-10).
+  const issues = state.document?.issues?.length ?? 0;
+  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}${issues ? `:${issues}` : ""}`;
 }
 
 function deleteModeChosen(): boolean {
@@ -7201,6 +7215,9 @@ async function openJob(relativePath: string): Promise<void> {
     const plansSettled = await settlePlansOnOpen(state.document);
     if (plansSettled) state.document = plansSettled;
     history.reset(state.document);
+    // Another job, opened over this one: it starts on its own first plan. The Sheet in view was kept by its id,
+    // so a second job opened from A03 landed on its own A03 (second-path walk, 2026-11-10).
+    const otherJob = state.openPath !== null && opened.path !== state.openPath;
     // A reload opens the same path again with no views in memory: seed then too.
     if (opened.path !== state.openPath || !viewsSeeded) {
       viewsSeeded = true;
@@ -7214,7 +7231,7 @@ async function openJob(relativePath: string): Promise<void> {
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
-    const restored = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
+    const restored = state.selectedSheetId && !otherJob ? findSheet(opened.document, state.selectedSheetId) : undefined;
     state.selectedSheetId = restored?.id ?? sheetToOpen(opened.document);
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
@@ -7673,8 +7690,10 @@ function provideSlots(): void {
     const actions = newDeviceCloudActions(fresh.list, revision);
     if (actions.length === 0) return;
     const count = fresh.list.reduce((sum, item) => sum + item.count, 0);
+    // A moved, swapped or deleted Device is not a new one (second-path walk, 2026-11-10: "1 new Device" for one that moved).
+    const kind = fresh.list.some((item) => item.kinds) ? "changed" : "new";
     // One undo step, however many clouds and Sheets.
-    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? "a new Device" : "new Devices"}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} new ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
+    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? `a ${kind} Device` : `${kind} Devices`}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} ${kind} ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, newClouds: newCloudsOf(state.document), pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
@@ -7699,20 +7718,37 @@ function provideSlots(): void {
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, sets: setWarnings(state.document) };
     render();
   });
-  showIssueSheet.provide((sheetId, pick) => {
+  showIssueSheet.provide((sheetId, pick, hint) => {
     openSheet(sheetId);
     // A home run's or a closet tag's warning picks it, so its fields are in the panel (bughunt 36).
     if (pick && state.selectedSheetId === sheetId) void selectItems([pick]);
+    // A scale warning left him on the plan with no word of what to press.
+    if (hint === "scale" && state.selectedSheetId === sheetId) {
+      dropPlanPick();
+      setStatus(`The ruler beside Scale sets ${drawingNumber(sheetId)}'s Drawing Scale from two points on the plan`);
+      render();
+    }
   });
   printDraftNow.provide((sheetId) => {
     void printDraft(sheetId);
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);
+    // What was picked is let go, so the panel shows the title block's own rows and not the picked thing's.
+    dropPlanPick();
     state.focus = "titleBlock";
     render();
     window.requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`.title-strip [data-field="${CSS.escape(field)}"]`);
+      // With the whole Sheet in view the field on the paper is a sliver a few pixels wide: the words go
+      // in the panel's own row for it, where they can be read (first-use walk on the test site, 2026-11-10).
+      const box = el?.getBoundingClientRect();
+      const row = box && Math.min(box.width, box.height) < 14 ? document.querySelector<HTMLInputElement>(`[data-tbp-field="${CSS.escape(field)}"]`) : null;
+      if (row && !row.disabled && !row.readOnly) {
+        row.focus({ preventScroll: true });
+        row.select();
+        return;
+      }
       el?.focus({ preventScroll: true });
       if (el?.isContentEditable) window.getSelection()?.selectAllChildren(el);
     });

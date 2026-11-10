@@ -2002,6 +2002,12 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
+/* A folder named as its Project says nothing new: the row read "Sample School  Sample School"
+   (second-path walk, 2026-11-10). Its column stays, so the Saved times still line up. */
+.landing-row-job.is-same {
+  visibility: hidden;
+}
+
 .landing-row-when {
   white-space: nowrap;
   text-align: right;

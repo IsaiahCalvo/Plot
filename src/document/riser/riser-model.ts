@@ -175,7 +175,21 @@ export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
   return [...found];
 }
 
+/**
+ * A job is never changed in place, so one job gives one model: a paint of the riser page asks for it once per
+ * picked group and more (riser-trace.ts groupOf), and each ask built it again, 67 ms of a nudge on Watchung.
+ */
+const built = new WeakMap<object, RiserModel>();
+
 export function buildRiserModel(host: RiserHost): RiserModel {
+  const known = built.get(host);
+  if (known) return known;
+  const model = buildRiserModelNow(host);
+  built.set(host, model);
+  return model;
+}
+
+function buildRiserModelNow(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
   // Separate sites (S33-3): each building's first closet is that site's main one.

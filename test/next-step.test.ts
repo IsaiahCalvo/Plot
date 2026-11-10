@@ -89,6 +89,9 @@ describe("the Next card leads a door job to its Typical and its panel", () => {
     const noTypical = { sheetId: "B1", deviceIds: ["a", "b", "c"], kindWord: "door" };
     expect(nextStep({ ...done, closetCount: 0, noTypical })).toMatchObject({ kind: "typical", label: "Pick a Typical for 3 doors", sheetId: "B1" });
     expect(nextStep({ ...done, noTypical: { ...noTypical, deviceIds: ["a"] } })?.label).toBe("Pick a Typical for the door");
+    // One door is "it", not "them" (first-use walk on the test site, 2026-11-10).
+    expect(nextStep({ ...done, noTypical: { ...noTypical, deviceIds: ["a"] } })?.why).toContain("gives it its parts");
+    expect(nextStep({ ...done, noTypical })?.why).toContain("gives them their parts");
     expect(nextStep({ ...done, noTypical: { ...noTypical, deviceIds: [] } })?.kind).toBe("address");
   });
 

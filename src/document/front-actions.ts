@@ -1,5 +1,5 @@
 import { cableTagSnapshot } from "./cable-tag-changes.ts";
-import { deviceMarksOf } from "./new-device-clouds.ts";
+import { deviceMarksOf, planMarksOf } from "./new-device-clouds.ts";
 import { legendCounts, legendRows, legendSymbolRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
 import { cleanLegendWords, legendLineWordsKey, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
 import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
@@ -120,9 +120,9 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       // the job read "Issue the changes" the moment it went out (hard walk 2026-11-10).
       const nextFront = { ...front, basisLine: made.issue.basis };
       const issues = made.issues.map((issue) => {
-        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks, setMark: setMark({ ...document, front: nextFront, sections: made.sections }) };
-        if (!issue.deviceMarks && !issue.setMark) return issue;
-        const { deviceMarks: _old, setMark: _mark, ...rest } = issue;
+        if (issue.id === made.issue.id) return { ...issue, cableTags, doorPorts, deviceIds: document.devices.map((device) => device.id), deviceMarks, planMarks: planMarksOf({ ...document, sections: made.sections }), setMark: setMark({ ...document, front: nextFront, sections: made.sections }) };
+        if (!issue.deviceMarks && !issue.setMark && !issue.planMarks) return issue;
+        const { deviceMarks: _old, setMark: _mark, planMarks: _plans, ...rest } = issue;
         return rest;
       });
       return { issues, front: nextFront, sections: made.sections };

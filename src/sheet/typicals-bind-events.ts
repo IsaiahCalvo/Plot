@@ -2,6 +2,7 @@ import type { TypicalKind } from "../document/typicals.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { typicalDeletedWords } from "../document/typical-numbers.ts";
 import { repaintApp } from "../shell/contracts.ts";
+import { showIssueSheet } from "./print-ui.ts";
 import {
   canEdit,
   commitField,
@@ -48,6 +49,12 @@ function onClick(event: MouseEvent): void {
   }
   if (hit("[data-ty-close]")) {
     showTypicalList();
+    return;
+  }
+  const detail = hit("[data-ty-detail]");
+  if (detail) {
+    // The form stays open beside the Sheet, so an edit shows on the detail as it is made.
+    showIssueSheet.peek()?.(detail.dataset.tyDetail ?? "");
     return;
   }
   if (hit("[data-ty-heights-open]")) {

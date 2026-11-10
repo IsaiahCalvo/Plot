@@ -56,7 +56,8 @@ import { oneKindPick } from "../sheet/rail-typical.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } from "../sheet/range-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
-import { pageRailHtml } from "./page-rail.ts";
+import { nextStepHtml, pageRailHtml } from "./page-rail.ts";
+import { closetSpotsOf } from "../document/links/types.ts";
 import { devicePinPos, pinPosEdit, PIN_POS, shapePinPos, shapeTurns } from "../sheet/pin-pos.ts";
 import { installRailMore, moreHtml } from "./rail-more.ts";
 import { installRailFit } from "./rail-fit.ts";
@@ -609,8 +610,13 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const styleRows = `${styleRowsHtml([shape])}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
+  // A closet's tag stays picked once it is set down, to be dragged into its room. The panel called it a
+  // "Text box" and the Next card went away mid-path (first-use walk on the test site, 2026-11-10): it is
+  // named for what it is, and the card stays over it.
+  const closetTag = (document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.shapeId === shape.id));
   return `
-    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(shapeWord(shape))}</span>`)}
+    ${closetTag ? nextStepHtml(document, sheet) : ""}
+    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${section("style", "Style", styleRows)}
     ${props}
@@ -623,6 +629,12 @@ function alignRowsHtml(movable: number, attr = "data-align-pick"): string {
   const at = buttons.lastIndexOf("<button", cut);
   const spread = movable >= 3 ? row("Distribute", `<div class="seg pp-align">${buttons.slice(at)}</div>`) : "";
   return row("Align", `<div class="seg pp-align">${buttons.slice(0, at)}</div>`) + spread;
+}
+
+/** How many riser groups are picked on this riser page: those of the picked Devices, and those of other floors picked beside them (riser-also-pick.ts). */
+function riserGroupsPicked(document: PlotDocument, sheet: Sheet, items: readonly { kind: string; id: string }[]): number {
+  if (!isRiserSheet(sheet)) return 0;
+  return new Set([...pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)), ...alsoPickedGroups(selection.get() ?? document.selection)]).size;
 }
 
 function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind: string; id: string }[]): string {
@@ -661,8 +673,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const movable = here + shapeIds.length;
   // On a riser a group's label is the part that moves: Align and Distribute line the labels up,
   // to the group picked first, as Visio aligns to the primary shape (riser-align.ts).
-  // Groups on other floors picked beside the pick count too (riser-also-pick.ts).
-  const riserGroups = movable < 2 ? new Set([...pickedRiserGroups(document, sheet, items.filter((item) => item.kind === "device").map((item) => item.id)), ...(isRiserSheet(sheet) ? alsoPickedGroups(document.selection) : [])]).size : 0;
+  const riserGroups = movable < 2 ? riserGroupsPicked(document, sheet, items) : 0;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : riserGroups >= 2 ? section("modify", "Modify", alignRowsHtml(riserGroups, "data-riser-align")) : "";
   // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
   const sameKind = sameKindEarly;
@@ -1363,7 +1374,14 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (items.length === 1 && items[0]!.kind === "pathway") {
     body = pathwayPanelBody(input.document, sheet, items) ?? sheetSettingsBody(input.document, sheet);
   } else if (items.length === 1 && items[0]!.kind === "device") {
-    body = deviceBody(input.document, items[0]!.id, sheet);
+    // A Device dropped from the Stencil stays picked, and the Next card went away with the Sheet's panel:
+    // a first job lost its thread after the first drop (first-use walk on the test site, 2026-11-10). While
+    // the job is still being set up the card stays over the Device; once the step is Issue it rests.
+    const card = sheet.kind === "plan" ? nextStepHtml(input.document, sheet) : "";
+    body = (/data-next-step="(issue|devices)"/.test(card) ? "" : card) + deviceBody(input.document, items[0]!.id, sheet);
+    // A one-Device riser group with a group of another floor picked beside it: the labels still line up.
+    const groups = riserGroupsPicked(input.document, sheet, items);
+    if (groups >= 2) body += section("modify", "Modify", alignRowsHtml(groups, "data-riser-align"));
   } else if (items.length === 1 && items[0]!.kind === "shape") {
     body =
       symbolPanelBody(input.document, sheet, items) ??
