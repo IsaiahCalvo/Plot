@@ -271,6 +271,9 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   if (labeling.lone === "typical") lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "BB", "stands alone under the name where the device takes no cable.");
 }
 
+/** Clear paper on each side of a centered cell, in canvas inches: SE-011's Description sits about a letter and a half off Applications. */
+const CELL_GAP_IN = 0.16;
+
 /** Shares of the section width, from SE-011's column starts. */
 const CABLE_COLUMNS: readonly [string, number][] = [["Type", 0.07], ["Description", 0.16], ["Applications", 0.313], ["Installation", 0.209], ["Manufacturer", 0.148], ["Part No.", 0.1]];
 
@@ -299,7 +302,8 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
     const family = (row[0] ?? "").replace(/[^A-Z]/g, "");
     if (index > 0 && family !== (at.rows[index - 1]![0] ?? "").replace(/[^A-Z]/g, "")) y += step * 0.5;
     // A wrapped line drops the comma it broke after ("22AWG – 1P," over "18AWG – 2C").
-    const cells = columns.map((column, col) => wrap(row[col] ?? "", column.w - 0.12, sizePt).map((line, at, all) => (at < all.length - 1 ? line.replace(/,$/, "") : line)));
+    // A centered cell keeps clear paper on both sides, so it never touches the column beside it (look pass 4).
+    const cells = columns.map((column, col) => wrap(row[col] ?? "", column.w - (mid(column) ? 2 * CELL_GAP_IN : 0.12), sizePt).map((line, at, all) => (at < all.length - 1 ? line.replace(/,$/, "") : line)));
     const lines = Math.max(1, ...cells.map((cell) => cell.length));
     if (y + lines * step > at.maxY) break;
     left = x;
@@ -333,7 +337,7 @@ function cableColumns(rows: readonly (readonly string[])[], w: number, partExtra
   const least = CABLE_COLUMNS.map(([label], index) => {
     // "22AWG – 1P," and "(plenum: 4EPL1S)" each keep to one line.
     const split = label === "Description" ? /(?<=,)\s+/ : label === "Part No." ? /\s+(?=\()/ : /\s+/;
-    return Math.max(widthOf(label, size, false), longest(cellsOf(index).flatMap((cell) => cell.split(split)))) + 0.16;
+    return Math.max(widthOf(label, size, false), longest(cellsOf(index).flatMap((cell) => cell.split(split)))) + (label === "Description" ? 2 * CELL_GAP_IN : 0.16);
   });
   const column = (label: string, width: number): Column => ({ label, w: width, align: label === "Type" || label === "Description" ? "middle" : "start" });
   if (shares.every((width, index) => width >= least[index]!)) return CABLE_COLUMNS.map(([label], index) => column(label, shares[index]!));
