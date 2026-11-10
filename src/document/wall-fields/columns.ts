@@ -310,15 +310,15 @@ export function fitName(g: GearItem): string {
   return `${[g.tag, g.partNumber, sizeText(g)].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
 }
 
+/** What a box that is already on the wall says for its power (gear-model: the existing PA, an existing ACP). */
+const ALREADY_THERE = "Existing";
+
 function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const w = TABLE_W;
   // A customer reads this sheet: no tool's name on it, no note to ourselves, and no empty box where a drawing
   // would go (look pass 2, Nov 9, item 6: eight sets printed a dashed blank with "This wall or rack was not
   // surveyed"). The page says what the installer does, then lists what must fit. The reminder to survey the
   // wall is the Issue box's (issue-checks.ts, `wallNotSurveyed`).
-  const words = ["Existing conditions, field verify", "Fit the equipment listed below."];
-  const box: Prim[] = [];
-  words.forEach((s, k) => box.push({ t: "text", x: 0, y: pt(9) + k * pt(11), s, size: k === 0 ? TEXT.name : TEXT.body, bold: k === 0, tag: "existingWords" }));
   const wallItems = gear.wall.filter((g) => g.kind !== "rack");
   const rackItems = gear.rack?.items ?? [];
   // Gear by others still needs room in the existing rack, so it is listed, marked so, never as EDC's (bughunt 14).
@@ -327,12 +327,20 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
     const tags = items.filter((g) => g.tag).map((g) => g.tag).join(", ");
     return units ? [[`Rack space: ${units}U for ${tags}${others ? " (by others)" : ""}`, ""]] : [];
   };
+  // A box that is already there (the school's own PA, an ACP that stays) is not fitted and draws nothing new:
+  // Hazlet G01 printed "PA-1-01, 8.4"x14.2"x3.6" | Existing" under Equipment to fit and again under Current
+  // (look pass 12). The Key and the Terminations still name it.
   const fit: [string, string][] = [
-    ...wallItems.map((g): [string, string] => [fitName(g), g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
+    ...wallItems.filter((g) => g.power !== ALREADY_THERE).map((g): [string, string] => [fitName(g), g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
     ...space(rackItems.filter((g) => !g.byOthers), false),
     ...space(rackItems.filter((g) => g.byOthers), true),
   ];
-  const { rows, total } = currentRows(gear);
+  const current = currentRows(gear);
+  const rows = current.rows.filter((row) => row[1] !== ALREADY_THERE);
+  const total = current.total;
+  const words = ["Existing conditions, field verify", fit.length ? "Fit the equipment listed below." : "Existing equipment to remain."];
+  const box: Prim[] = [];
+  words.forEach((s, k) => box.push({ t: "text", x: 0, y: pt(9) + k * pt(11), s, size: k === 0 ? TEXT.name : TEXT.body, bold: k === 0, tag: "existingWords" }));
   return both(box, [
     (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
