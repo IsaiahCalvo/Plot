@@ -372,4 +372,21 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(box.y).toBeLessThan(900);
     await page.context().close();
   }, 120_000);
+
+  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
+    const page = await open();
+    await page.locator(".rail-btn[aria-haspopup]").first().click();
+    await page.locator("[role=menu] [role^=menuitem]", { hasText: "New Project" }).first().click();
+    await page.locator("#job-folder").waitFor();
+    await page.keyboard.type(`Keys Job ${Date.now()}`);
+    await page.keyboard.press("Enter");
+    await page.locator("[data-desk] [data-viewport-empty]").waitFor();
+    // The window gave the keys back to the Menu button, so Enter opened the Menu over the new job.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-viewport-empty] input[type=file]") ?? false);
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await chooser;
+    expect(await page.locator("[role=menu]:visible").count()).toBe(0);
+    await page.context().close();
+  }, 120_000);
 });

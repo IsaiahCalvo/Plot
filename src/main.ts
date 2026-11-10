@@ -7270,6 +7270,7 @@ async function createAndSave(): Promise<void> {
     // whole desk under his next click.
     state.busy = false;
     render();
+    landKeysOnJob(true);
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
@@ -7433,6 +7434,7 @@ async function openJob(relativePath: string): Promise<void> {
     state.fileDialog = null;
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
+    if (otherJob) landKeysOnJob(false);
     if (plansSettled && !blocksEdits()) void persistOpen("");
   } catch (error) {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
@@ -7444,6 +7446,21 @@ async function openJob(relativePath: string): Promise<void> {
     state.busy = false;
     render();
   }
+}
+
+/**
+ * A job made or opened from the Menu: the window that asked for it hands the keys back to the Menu
+ * button, so Enter opened the Menu again over the new job. The keys go to the job instead: to Place
+ * floor plan on a new job's empty plan (Enter picks the file), else to the desk.
+ */
+function landKeysOnJob(isNew: boolean): void {
+  // Two frames: the window's focus trap gives the keys back on a timer after the paint that shuts it.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (modalShown() || isTextEntryTarget(document.activeElement)) return;
+    const first = isNew ? document.querySelector<HTMLElement>("[data-desk] [data-viewport-empty] input[type=file]") : null;
+    if (first && first.getClientRects().length > 0) first.focus({ preventScroll: true });
+    else focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
+  }));
 }
 
 /**
