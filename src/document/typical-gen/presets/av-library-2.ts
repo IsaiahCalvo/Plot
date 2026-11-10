@@ -165,3 +165,16 @@ export const CABINET_A2T_V26 = wallSpeaker({
   box: weatherBox,
   notes: ["Fix the bracket to the wall over the box and tie a safety strap to the cabinet's brass insert.", "Exterior: 3/4\" conduit and fittings rated for wet locations."],
 });
+
+/**
+ * Bogen (NEAR) S5T owner's guide, Technical Specifications (read 2026-11-10): 5-1/4 in two-way foreground speaker,
+ * 9-3/4 x 6-7/8 x 6-1/8 in (8-1/8 in deep on its bracket), 70 V taps 32 / 16 / 8 / 4 / 2 / 1 W, pressure clamp
+ * terminals, its aluminum mounting bracket in the box; S5TW is white, S5TB black. Bogen prints no mounting height
+ * and no weather rating: it hangs at Plot's interior wall speaker height (Saddle River's two, Nov 10 content check).
+ */
+export const FOREGROUND_S5T_V27 = wallSpeaker({
+  code: "V27", label: "Foreground Speaker", keyText: "Bogen, 5.25 in Foreground Speaker on Wall Bracket, 70 V, S5T", productId: "Bogen S5T",
+  size: { w: 6.875, h: 9.75, d: 8.125 }, heightIn: 96, tapWatts: 1, taps: "32, 16, 8, 4, 2 or 1 W", mount: "wall", caption: "Surface Wall Mounted - Interior",
+  box: backBox("BOX", "Single Gang Box", 96, { w: 2, h: 3, d: 2.5 }),
+  notes: ["Fix the speaker's own bracket to the wall over the box and aim the speaker at the room; Bogen sells a safety cable, CK10, as an option.", "The line lands on the speaker's pressure clamp terminals."],
+});

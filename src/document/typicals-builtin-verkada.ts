@@ -8,6 +8,8 @@ import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.t
 import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
 import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
+import { DOOR_VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
+import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -195,4 +197,31 @@ export const BUILTIN_A13 = verkadaDoor(
   READER_ONLY, cables("L1"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+/**
+ * A door whose controller is a Verkada TD52, the intercom before the TD53: it has no reader of its own, so the
+ * door's AD34 lands on the intercom's RS-485 port (Kent Place's eight intercom doors, Nov 10 content check).
+ */
+export const BUILTIN_A14: Typical = {
+  ...verkadaDoor(
+    "lib-door-a14", "A", 14, "Verkada TD52 Intercom Door, Card Reader, Electric Strike, REX Motion Sensor",
+    [
+      part(1, "Door Contact"),
+      part(2, "Video Intercom, on its flush mount plate", "Verkada", "TD52"),
+      READER(3),
+      part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
+      part(5, "Electric Strike, fail-secure", "", "", true),
+      part(6, "Junction Box", "", "", true),
+    ],
+    DOOR_VERKADA_TD52, cables("A1", "L1", "L2", "L3", "L4", "E1", "E2"),
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
+/** A6 on a pair of doors: a door contact on each leaf, in series on the one DPI input (Davion's four double doors, Nov 10 content check). */
+export const BUILTIN_A15 = verkadaDoor(
+  "lib-door-a15", "A", 15, "Verkada Double Door, Electric Strike, REX Motion Sensor, Two Door Contacts",
+  [{ ...part(1, "Door Contact"), qty: 2 }, READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
+  DOOR_VERKADA_DOUBLE, cables("L"),
+);
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

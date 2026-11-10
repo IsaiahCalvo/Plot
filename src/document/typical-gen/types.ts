@@ -815,6 +815,8 @@ export interface AvView {
   layout?: { part?: string; words: string; w: number; h: number }[][];
   /** Wall section style: SEC-O01 N2's narrow gray wall (default) or SEC-M01 M3's hatched wall with "Wall" under it. */
   wall?: "gray" | "hatched";
+  /** wall view only: the device hangs under a desk or counter top that stands off the wall (a discreet duress button), not on the wall. */
+  under?: "desk";
 }
 
 /**

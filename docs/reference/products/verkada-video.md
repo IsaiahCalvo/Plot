@@ -24,6 +24,8 @@ Researched 2026-09-30. Current models only; older ones (CD42, CD52, CB52, CM41) 
 | CP63-E | PTZ, 4K, 32× zoom (current) | Ø 10.08 in, H 15.98 in with pendant cap, 13.23 in without | Pendant cap included; ACC-MNT-XLARM-1 large arm, ACC-MNT-CORNER-1, ACC-MNT-POLE-1 | 802.3bt Type 3, 48 W with IR, 51 W extended temp | No | IK10, IP66 |
 | CB63-TE | Telephoto bullet, 4K, 15–50 mm; Verkada's LPR camera (with CB53-TE) | L 11.85 in, Ø 3.94 in | Wall or pole (plate on ACC-MNT-POLE-1), junction box adapter included | 802.3at, 23 W | None | IK10, IP66/67 |
 
+Older parts on old orders (read 2026-11-10): **ACC-MNT-8**, "Pendant Cap Mounting Adapter Kit", the pendant cap before ACC-MNT-PEND-1: Ø 155 × 35 mm, 300 g, aluminum, 3/4 in female and 1.5 in male NPT; Verkada's sheet lists the dome and fisheye series (Kent Place's order also hangs its five CH52-E on it). Library Typicals N24 and R15. **LIC-CH52-xY** was the CH52-E's own license; Verkada's CH52-E datasheet now lists LIC-CAM-MLT4-xY-CAP, which is what Plot prints.
+
 Mount kits named on the datasheets: ACC-MNT-ARM-1 (arm), ACC-MNT-CORNER-1 (corner), ACC-MNT-PEND-1 (pendant cap), ACC-MNT-POLE-1 (pole), ACC-MNT-XLARM-1 (large arm). PoE++ injector ACC-POE-90W-NA. The help center has a "Camera Mount Matrix" page that maps each camera to its mounts.
 
 Back box: **not published** as a requirement. The mount plate screws to the surface.

@@ -41,6 +41,7 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "shs3t2", system: "paging", maker: "AtlasIED", model: "SHS-3T2", description: "Strategically Hidden Speaker, 70/100 V (Pair)", source: "AtlasIED SHS-3T2 spec sheet (taps 4/2/1/0.5 W at 70 V)" },
   { id: "a6t", system: "paging", maker: "Bogen", model: "A6T", aliases: ["A6TBLK", "A6TWHT"], outdoor: true, description: "6.5 in All-Weather Cabinet Speaker, 70 V", source: "Bogen A2T/A4T/A6T spec sheet (A6T taps 32/16/8 W, IP-rated cabinet)" },
   { id: "a2t", system: "paging", maker: "Bogen", model: "A2T", aliases: ["A2TBLK", "A2TWHT"], outdoor: true, description: "5.25 in All-Weather Cabinet Speaker, 70 V", source: "Bogen A2T/A4T/A6T spec sheet (A2T taps 16/8/4 W, IP-rated cabinet)" },
+  { id: "s5t", system: "paging", maker: "Bogen", model: "S5T", aliases: ["S5TW", "S5TB"], description: "5.25 in Foreground Speaker on Wall Bracket, 70 V", source: "Bogen (NEAR) S5/S5T owner's guide (taps 32/16/8/4/2/1 W at 70 V)" },
   { id: "algo8180", system: "paging", maker: "Algo", model: "8180", description: "PoE IP Speaker and Audio Alerter", poeW: 12.95, source: "Algo 8180 guide (802.3af Class 0)" },
 ];
 

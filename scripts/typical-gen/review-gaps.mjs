@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -98,6 +98,13 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v26-bogen-a2t",
     title: "Paging Type V26 (Bogen A2T outdoor cabinet speaker)",
     changed: "New (Saddle River S19-5). Bogen's 9 x 8 x 8-1/4 in outdoor cabinet speaker, 70 V taps 16/8/4 W (set 4 W), weatherproof box.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v27",
+    name: "lib-v27-bogen-s5t",
+    title: "Paging Type V27 (Bogen S5T foreground speaker on its wall bracket)",
+    changed: "New (Saddle River SPK-2-19, SPK-2-29: S5TW). Bogen's 6-7/8 x 9-3/4 x 8-1/8 in foreground speaker on its own bracket, 70 V taps 32/16/8/4/2/1 W, pressure clamp terminals (S5T owner's guide).",
     justified: [NO_SCHNEIDER],
   },
 ];
