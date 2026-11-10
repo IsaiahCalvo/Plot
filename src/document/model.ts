@@ -8,7 +8,7 @@ import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, ty
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
-import { parseUnderlayClip, withUnderlayClip, type UnderlayClip } from "./underlay-clip.ts";
+import { parseUnderlayClip, shownPlacement, withUnderlayClip, type UnderlayClip } from "./underlay-clip.ts";
 import { sameUnderlaySize } from "./underlay-carry.ts";
 import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
 import type { PolylineFill } from "./shapes.ts";
@@ -65,6 +65,8 @@ import {
   isAuthoredSheetKind,
   holdsDevices,
   notAFloorPlanMessage,
+  FURNITURE_CORNERS,
+  type FurnitureCorner,
 } from "./sheet.ts";
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
@@ -616,7 +618,7 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
-  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean }
+  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
   | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
@@ -631,6 +633,8 @@ export type PlotAction =
     }
   /** Move plan: every unlocked Layer in the Viewport slides together (move-plan.ts). */
   | { readonly type: "movePlan"; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number }
+  /** Resize plan: the floor plan and every unlocked Layer on it grow or shrink together about `pivot` (the middle of the part that shows when absent); `fit` sizes the part that shows to the Viewport and centers it. For a picture plan with no scale placed too small (Hazlet B02). */
+  | { readonly type: "resizePlan"; readonly sheetId: string; readonly k?: number; readonly fit?: true; readonly pivot?: { readonly xIn: number; readonly yIn: number } }
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
   | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
@@ -1078,13 +1082,19 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
 }
 
-function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, now?: Date): PlotDocument {
+function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, corner: FurnitureCorner | "lower-right" | undefined, shift: { readonly xIn: number; readonly yIn: number } | undefined, now?: Date): PlotDocument {
   const current = requireSheet(document, sheetId);
   if (deg !== undefined && !Number.isFinite(deg)) throw new PlotDocumentError("Type the north arrow's angle in degrees.");
+  if (corner !== undefined && corner !== "lower-right" && !FURNITURE_CORNERS.includes(corner)) throw new PlotDocumentError("Pick a corner: lower-right, lower-left, upper-left or upper-right.");
   const turn = deg === undefined ? (current.north?.deg ?? 0) : Math.round((((deg % 360) + 360) % 360) * 100) / 100;
   const hide = hidden ?? Boolean(current.north?.hidden);
+  const at = corner === undefined ? current.north?.corner : corner === "lower-right" ? undefined : corner;
+  if (shift !== undefined && !(Number.isFinite(shift.xIn) && Number.isFinite(shift.yIn))) throw new PlotDocumentError("Type the shift as two numbers of inches, like -3,0.");
+  // A new corner starts from that corner: the old shift was measured from the old one.
+  const moved = shift ?? (corner === undefined ? current.north?.shift : undefined);
+  const by = moved && (moved.xIn !== 0 || moved.yIn !== 0) ? { xIn: Math.round(moved.xIn * 100) / 100, yIn: Math.round(moved.yIn * 100) / 100 } : undefined;
   const { north: _was, ...rest } = current;
-  const next: Sheet = turn === 0 && !hide ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}) } };
+  const next: Sheet = turn === 0 && !hide && !at && !by ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}), ...(at ? { corner: at } : {}), ...(by ? { shift: by } : {}) } };
   return updateSheet(document, sheetId, next, now);
 }
 
@@ -1188,6 +1198,38 @@ function movePlanOn(document: PlotDocument, sheetId: string, dxIn: number, dyIn:
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't move the plan");
   }
   return withDevices(updateSheet(document, sheetId, moved.sheet, now), moved.devices, now);
+}
+
+function resizePlanOn(document: PlotDocument, sheetId: string, by: { k?: number; fit?: true; pivot?: { readonly xIn: number; readonly yIn: number } }, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  const underlay = current.viewport.underlay;
+  if (!underlay) throw new PlotDocumentError("Place a floor plan before you resize it");
+  if (isLayerLocked(current.layerStates, underlay.layerId)) throw new PlotDocumentError("The floor plan's Layer is locked. Unlock it to resize the plan.");
+  const shown = shownPlacement(underlay);
+  const view = viewportBoxInches(current);
+  const k = by.fit ? Math.min(view.w / shown.widthIn, view.h / shown.heightIn) : by.k;
+  if (k === undefined || !Number.isFinite(k) || !(k > 0)) throw new PlotDocumentError("Resize the plan by a number over 0, like 1.25.");
+  if (by.pivot && !(Number.isFinite(by.pivot.xIn) && Number.isFinite(by.pivot.yIn))) throw new PlotDocumentError("Type the point to resize about as two numbers of inches.");
+  const middle = { xIn: shown.xIn + shown.widthIn / 2, yIn: shown.yIn + shown.heightIn / 2 };
+  const pivot = by.fit ? middle : (by.pivot ?? middle);
+  const scaled = scalePlanContents({ sheet: current, devices: document.devices, k, pivot });
+  const p = underlay.placement;
+  // A plan with a scale keeps it true: the same floor on more paper reads at a larger scale.
+  const scales = underlay.pageScales.map((scale) => {
+    const paperInPerWorldIn = scale.paperInPerWorldIn * k;
+    return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
+  });
+  const own = scales.find((scale) => scale.page === underlay.source.page);
+  const resized: Sheet = {
+    ...scaled.sheet,
+    viewport: {
+      drawingScale: own ? own.label : current.viewport.drawingScale,
+      underlay: { ...underlay, pageScales: scales, placement: { xIn: pivot.xIn + (p.xIn - pivot.xIn) * k, yIn: pivot.yIn + (p.yIn - pivot.yIn) * k, widthIn: p.widthIn * k, heightIn: p.heightIn * k } },
+    },
+  };
+  // Fit centers the part that shows in the Viewport; everything on the plan slides with it.
+  const centered = by.fit ? movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: view.w / 2 - middle.xIn, dyIn: view.h / 2 - middle.yIn }) : { sheet: resized, devices: scaled.devices };
+  return withDevices(updateSheet(document, sheetId, centered.sheet, now), centered.devices, now);
 }
 
 function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, now?: Date): PlotDocument {
@@ -2891,7 +2933,7 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "setNorthArrow":
-      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, input.now);
+      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now);
     case "placeClosetSpot":
       return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, input.now);
     case "addGeneralNotes":
@@ -2992,6 +3034,8 @@ function applyActionCore(input: {
       });
     case "movePlan":
       return movePlanOn(document, action.sheetId, action.dxIn, action.dyIn, input.now);
+    case "resizePlan":
+      return resizePlanOn(document, action.sheetId, { ...(action.k !== undefined ? { k: action.k } : {}), ...(action.fit ? { fit: true as const } : {}), ...(action.pivot ? { pivot: action.pivot } : {}) }, input.now);
     case "turnPlan":
       return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, input.now);
     case "pullIntoViewport": {
@@ -4161,7 +4205,8 @@ function parseSelection(value: unknown): PlotSelection {
 
 function northField(value: unknown): { north?: Sheet["north"] } {
   if (!isRecord(value) || typeof value.deg !== "number" || !Number.isFinite(value.deg)) return {};
-  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}) } };
+  const corner = FURNITURE_CORNERS.find((one) => one === value.corner);
+  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}), ...(corner ? { corner } : {}), ...(isRecord(value.shift) && typeof value.shift.xIn === "number" && typeof value.shift.yIn === "number" && Number.isFinite(value.shift.xIn) && Number.isFinite(value.shift.yIn) ? { shift: { xIn: value.shift.xIn, yIn: value.shift.yIn } } : {}) } };
 }
 
 function parseSheet(value: unknown, projectName: string): Sheet {

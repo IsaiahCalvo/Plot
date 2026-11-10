@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
 import { drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
-import { arg, ArgsError, bool, flag, need, num, floorFlag, words, type Args } from "./args.ts";
+import { arg, ArgsError, bool, flag, need, num, floorFlag, parsePairArg, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
 import { draftPdfName, renderDraftPdf, renderIssuePdf, setPaper } from "../document/print.ts";
 import { checkIssuedSet, MIN_TEXT_PT } from "../document/set-check.ts";
@@ -273,10 +273,10 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "sheet north",
-    usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on]",
-    summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on).",
+    usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on] [--corner lower-left] [--shift -3,0]",
+    summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on). --corner moves the arrow, the key plan and the bar scale together to lower-left, upper-left or upper-right when a Device or camera cone sits in the lower right corner (lower-right puts them back); --shift moves them on from their corner by inches on the Sheet (minus is left and up; 0,0 clears it), for a clear spot along an edge.",
     run: (ctx, args) =>
-      write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}) }]),
+      write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}), ...(flag(args, "corner") !== undefined ? { corner: flag(args, "corner") as "lower-right" } : {}), ...(flag(args, "shift") !== undefined ? { shift: (({ x, y }) => ({ xIn: x, yIn: y }))(parsePairArg(args, "shift", "--shift takes inches across and down, like -3,0.")) } : {}) }]),
   },
   {
     name: "sheet floor",

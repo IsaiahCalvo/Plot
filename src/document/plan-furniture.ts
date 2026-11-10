@@ -177,16 +177,34 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
   const scale = isFloorPlanSheet(sheet) ? planScaleOf(sheet) : null;
   if (deg === null && keys.length === 0 && scale === null) return null;
   const view = viewportBoxInches(sheet);
-  const prims: Prim[] = [];
-  const cx = view.w - EDGE_IN - NORTH_RADIUS_IN - 0.1;
-  const cy = view.h - EDGE_IN - NORTH_RADIUS_IN - 0.05;
-  if (deg !== null) prims.push(...northArrow(cx, cy, deg));
-  const right = deg !== null ? cx - NORTH_RADIUS_IN - 0.5 : view.w - EDGE_IN;
-  const keyView = keys.length ? keyPlanView(sheet, keys, { right, bottom: view.h - EDGE_IN - 0.22 }) : null;
-  if (keyView) prims.push(...keyViewPrims(sheet, keyView));
-  else if (keys.length) prims.push(...keyPlan(right, view.h - EDGE_IN, keys, sheet.id));
-  // The bar scale stands left of the arrow and the key plan, on the same foot line.
-  if (scale !== null) prims.push(...barScale(prims.length > 0 ? inkBox(prims, "arial").x - 0.45 : view.w - EDGE_IN - 0.2, view.h - EDGE_IN, scale));
+  // Laid out in the lower right corner; for another corner, laid out again moved over so its ink meets that corner's edges.
+  const layout = (dx: number, dy: number): { prims: Prim[]; keyView: KeyPlanView | null } => {
+    const prims: Prim[] = [];
+    const edgeR = view.w - EDGE_IN + dx;
+    const edgeB = view.h - EDGE_IN + dy;
+    const cx = edgeR - NORTH_RADIUS_IN - 0.1;
+    const cy = edgeB - NORTH_RADIUS_IN - 0.05;
+    if (deg !== null) prims.push(...northArrow(cx, cy, deg));
+    const right = deg !== null ? cx - NORTH_RADIUS_IN - 0.5 : edgeR;
+    const keyView = keys.length ? keyPlanView(sheet, keys, { right, bottom: edgeB - 0.22 }) : null;
+    if (keyView) prims.push(...keyViewPrims(sheet, keyView));
+    else if (keys.length) prims.push(...keyPlan(right, edgeB, keys, sheet.id));
+    // The bar scale stands left of the arrow and the key plan, on the same foot line.
+    if (scale !== null) prims.push(...barScale(prims.length > 0 ? inkBox(prims, "arial").x - 0.45 : edgeR - 0.2, edgeB, scale));
+    return { prims, keyView };
+  };
+  let laid = layout(0, 0);
+  const corner = sheet.north?.corner;
+  const shift = sheet.north?.shift;
+  if ((corner || shift) && laid.prims.length > 0) {
+    const ink = inkBox(laid.prims, "arial");
+    const dx = (corner?.endsWith("left") ? EDGE_IN - ink.x : 0) + (shift?.xIn ?? 0);
+    const dy = (corner?.startsWith("upper") ? EDGE_IN - ink.y : 0) + (shift?.yIn ?? 0);
+    // Kept on the drawing area: a shift typed too far stops at the edge.
+    const within = (d: number, low: number, high: number): number => Math.min(Math.max(d, Math.min(0, low)), Math.max(0, high));
+    laid = layout(within(dx, EDGE_IN - ink.x, 0), within(dy, EDGE_IN - ink.y, 0));
+  }
+  const { prims, keyView } = laid;
   if (prims.length === 0) return null;
   const drawing = { width: view.w, height: view.h, prims, face: "arial" as const };
   const box = inkBox(prims, "arial");

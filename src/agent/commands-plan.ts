@@ -218,6 +218,34 @@ export const PLAN_COMMANDS: Command[] = [
     },
   },
   {
+    name: "sheet move-plan",
+    usage: "plot sheet move-plan <job> <sheet> --by 1.5,-0.5",
+    summary: "Move plan: slide a plan Sheet's floor plan with every Device, Shape, Marker and run on it, by inches across and down (minus is left and up), as Move plan on the plan's menu does. A locked Layer stays put.",
+    run: (ctx, args) => {
+      const by = parsePairArg(args, "by", "inches across and down, like 1.5,-0.5");
+      const steps = (doc: PlotDocument): PlotAction[] => [{ type: "movePlan", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, dxIn: by.x, dyIn: by.y }];
+      const result = write(ctx, args, steps, "Move plan");
+      const past = pastAfter(ctx, args, steps);
+      return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+    },
+  },
+  {
+    name: "sheet resize-plan",
+    usage: "plot sheet resize-plan <job> <sheet> --by 1.25 [--about x,y]  |  plot sheet resize-plan <job> <sheet> --fit",
+    summary: "Resize plan: make a plan Sheet's floor plan larger or smaller with every Device, Shape, Marker and run on it, so each stays on its room. --by is the ratio (1.25 is a quarter larger), about the middle of the part that shows or --about x,y (Viewport inches). --fit sizes the part that shows to fill the Viewport and centers it. For a picture plan with no scale placed too small; a plan with a Drawing Scale keeps it true and reads at the new scale (for a standard scale use sheet scale --snap). Symbols and words keep their paper size.",
+    run: (ctx, args) => {
+      const fit = bool(args, "fit");
+      const k = num(args, "by");
+      if (fit === (k !== undefined)) throw new ArgsError("Give --by with a ratio like 1.25, or --fit.");
+      const about = flag(args, "about") !== undefined ? parsePairArg(args, "about", "the point to resize about, x,y") : null;
+      if (fit && about) throw new ArgsError("--fit centers the plan; leave out --about.");
+      const steps = (doc: PlotDocument): PlotAction[] => [{ type: "resizePlan", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, ...(fit ? { fit: true as const } : { k: k! }), ...(about ? { pivot: { xIn: about.x, yIn: about.y } } : {}) }];
+      const result = write(ctx, args, steps, "Resize plan");
+      const past = pastAfter(ctx, args, steps);
+      return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+    },
+  },
+  {
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:

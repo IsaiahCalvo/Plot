@@ -124,6 +124,8 @@ const ALL = [
   "setDevicesField",
   // A Device's site photo and its note: plot device photo.
   "setDevicePhoto", "setDevicePhotoNote",
+  // A picture plan made larger with its Devices (Hazlet B02): plot sheet resize-plan.
+  "resizePlan",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
