@@ -540,18 +540,34 @@ const RELEASE_REST_MS = 240;
  * afresh, and the whole app (the card, the bars) once the hand rests. The whole paint was 49 ms of
  * the release on a plan of 79 Devices (paint audit, 2026-11-10). Only when the edit left the pick
  * and the status line as they were: a new pick shows its card at once.
+ *
+ * In two frames (Davion B01, every Layer on, 2026-11-12: one task of 31 to 48 ms). The frame of the
+ * release sets the marks down with their tags as they rode the drag (`holdPaperTags`), the routes
+ * and the pick's frame. The frame after lays every tag out afresh and draws the camera views and
+ * the reach rings, which stood at the old spot through the whole drag anyway. The tags ease from
+ * the first frame's style, which the browser has drawn by then, so no style is read by hand.
  */
 function paintReleaseInPlace(before: PlotDocument, sheetId: string, status: string): boolean {
   const doc = state.document;
   if (!doc || doc === before || state.status !== status || state.statusKind === "error") return false;
   if (JSON.stringify(doc.selection) !== JSON.stringify(before.selection)) return false;
-  // The dragged marks have just gone home from the drag's wrapper. A tag eases to its new spot
-  // only from a style the browser has worked out since (draw.css `is-settling`); unread, it jumped
-  // 14 px in one frame. One read settles the style, not the layout.
-  const label = document.querySelector<HTMLElement>("[data-device-layer] > .device-mark[data-tag-laid] > .device-label");
-  if (label) void getComputedStyle(label).getPropertyValue("--tag-dx");
-  if (!paintTransformFrame(before, sheetId)) return false;
+  const was = findSheet(before, sheetId);
+  if (!was) return false;
+  const fit = tagFitOf(before);
+  holdPaperTags({ sheetId, tags: paperTagsFor(before, was, planTextNow(was)) });
+  try {
+    if (!paintTransformFrame(before, sheetId, fit, undefined, "set-down")) return false;
+  } finally {
+    holdPaperTags(null);
+  }
   restPaintSoon(RELEASE_REST_MS);
+  const settle = (): void => {
+    // Another edit, or a drag that began since, paints for itself; the whole paint then owes nothing here.
+    if (state.document !== doc || state.selectedSheetId !== sheetId || !nudgePaintOwed || document.querySelector(".device-drag-layer")) return;
+    if (paintTransformFrame(before, sheetId, fit, undefined, "settle")) restPaintSoon(RELEASE_REST_MS);
+  };
+  // After the release's own frame is on screen: a frame callback alone runs before that frame is drawn.
+  window.requestAnimationFrame(() => window.setTimeout(settle, 0));
   return true;
 }
 
@@ -582,16 +598,18 @@ let nudgePaintTimer = 0;
  * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
  * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
  */
-function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base), over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }): boolean {
+function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base), over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }, part: FramePart = "all"): boolean {
   holdTagFit(fit);
   try {
-    return paintFrameInPlace(base, sheetId, over);
+    return paintFrameInPlace(base, sheetId, over, part);
   } finally {
     holdTagFit(null);
   }
 }
 
-function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }): boolean {
+/** A release's two frames (`paintReleaseInPlace`): the marks set down, then the tags and the overlays settled. */
+type FramePart = "all" | "set-down" | "settle";
+function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }, part: FramePart = "all"): boolean {
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
@@ -601,13 +619,17 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { documen
   // does (desk.ts `renderPaperHtml`). The still pictures in the other views follow at the whole
   // paint, as a drag's do: AutoCAD too shows a drag only in the viewport it runs in.
   const live = liveLayersOf(sheet, doc);
-  renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
-  if (!patchDeviceLayer(document)) return false;
-  markSlotDirty("devices");
-  repaintShapeLayers(live.sheet, doc.selection);
-  repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
+  if (part !== "settle") {
+    renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+    if (!patchDeviceLayer(document)) return false;
+    markSlotDirty("devices");
+    repaintShapeLayers(live.sheet, doc.selection);
+  }
+  if (part !== "set-down") {
+    repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+    repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  }
+  if (part !== "settle") repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
   repaintPickFrame(live.sheet, live.document);
   return true;
 }
