@@ -268,7 +268,10 @@ export const JOB_COMMANDS: Command[] = [
       const job = openJob(ctx.root, jobArg(args));
       await settlePlansCli(job);
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet"));
-      const name = flag(args, "out") ?? draftPdfName(path.basename(job.path), sheet.id);
+      const asked = flag(args, "out");
+      // As job issue: a full path landed inside the job folder under that whole path, or failed with ENOENT.
+      if (asked !== undefined && (path.posix.isAbsolute(asked) || path.win32.isAbsolute(asked))) throw new ArgsError("Give --out a file name, like B01.pdf, not a full path. The PDF goes in the job folder.");
+      const name = asked ?? draftPdfName(path.basename(job.path), sheet.id);
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`));
       const bytes = await renderDraftPdf(job.document, sheet.id);
       writeFileSync(file, bytes);
