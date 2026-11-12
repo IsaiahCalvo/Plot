@@ -180,6 +180,15 @@ export const DEVICE_COMMANDS: Command[] = [
     usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y]`,
     summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) => {
+      // --at on the spot the Device already holds, with nothing else asked, changes nothing: say so plainly (hub, Hoboken).
+      if (flag(args, "at") !== undefined) {
+        const still = read(ctx, args, (doc) => {
+          const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
+          const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
+          return actions.length === 0 ? doc.devices.find((one) => one.id === ids[0])!.name : null;
+        });
+        if (still) return { changed: false, note: `${still} is at that spot already. Nothing changed.` };
+      }
       const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
