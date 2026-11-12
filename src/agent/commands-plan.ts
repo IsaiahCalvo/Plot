@@ -6,7 +6,8 @@ import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceU
 import { planMeasure } from "./plan-tone.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
-import { viewportBoxInches } from "../document/sheet.ts";
+import { allSheets, viewportBoxInches } from "../document/sheet.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
 import { leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
@@ -190,7 +191,24 @@ export const PLAN_COMMANDS: Command[] = [
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
         const at = flag(args, "at") !== undefined ? parsePairArg(args, "at", "the plan's top left corner, Viewport inches") : null;
-        return [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
+        const place: PlotAction[] = [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
+        // The same page placed again (a new crop, a revised sheet): everything drawn on it rides to where the page
+        // lands, and the plan keeps the look he gave it. A new crop used to re-centre the plan and leave the Devices
+        // behind, 2.44 in off their symbols, and put the Display back to Faded (hub, Rahway Franklin B01, 2026-11-12).
+        if (!old || !sameUnderlaySize(old.source, { width: input.sourceWidth, height: input.sourceHeight })) return place;
+        const landed = place.reduce((next, action) => applyAction({ document: next, action }), doc);
+        const now = allSheets(landed).find((one) => one.id === sheet.id)?.viewport.underlay?.placement;
+        const was = old.placement;
+        if (!now) return place;
+        const k = now.widthIn / was.widthIn;
+        const dx = now.xIn - was.xIn;
+        const dy = now.yIn - was.yIn;
+        const ride: PlotAction[] = [
+          ...(Math.abs(k - 1) > 1e-6 ? [{ type: "resizePlan" as const, sheetId: sheet.id, k, pivot: { xIn: was.xIn, yIn: was.yIn } }] : []),
+          ...(Math.hypot(dx, dy) > 1e-6 ? [{ type: "movePlan" as const, sheetId: sheet.id, dxIn: dx, dyIn: dy }] : []),
+        ];
+        const look: PlotAction[] = old.display ? [{ type: "setUnderlayDisplay", sheetId: sheet.id, display: underlayDisplayOf(old) }] : [];
+        return [...ride, ...place, ...look];
       };
       const before = planView(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")));
       const result = write(ctx, args, steps, `Place floor plan ${seen.input.fileName}`);
