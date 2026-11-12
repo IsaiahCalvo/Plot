@@ -26,6 +26,7 @@ const SUBTITLES: Record<string, string> = {
   J1: "Wall Data Outlet, 2 Jacks",
   J2: "Wall Data Outlet, 4 Jacks",
   J3: "Ceiling Data Outlet, 1 Jack",
+  J4: "Wall Data Outlet, 1 Jack",
   W1: "Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6",
   W2: "Wi-Fi Access Point, Wall, CAT6",
   W3: "Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6A",
