@@ -307,8 +307,21 @@ function onClick(event: MouseEvent): void {
   }
   if (!made) return;
   event.preventDefault();
+  const had = new Set((doc.closets ?? []).map((closet) => closet.id));
   const refused = send(made.action, made.done);
   if (refused) showError(target, refused);
+  // Add closet pressed with Enter: the keys go to the new closet's name, picked whole, as a new folder's
+  // name is. They went to the plan, a dozen Tabs from the closet he had just made (keys-only walk, fault 41).
+  else if (made.action.type === "addCloset" && event.detail === 0) {
+    const land = (tries: number): void => {
+      const field = [...document.querySelectorAll<HTMLInputElement>('[data-closets-pane] input[data-cl-field="name"]')].find((item) => item.getClientRects().length > 0 && !had.has(item.dataset.clCloset ?? ""));
+      if (field) {
+        field.focus({ preventScroll: true });
+        field.select();
+      } else if (tries > 0) requestAnimationFrame(() => land(tries - 1));
+    };
+    requestAnimationFrame(() => land(10));
+  }
   // The tag is on the plan, so it is worked in the Viewport, as AutoCAD works
   // model objects in model space. In Sheet mode a press on it picked the
   // Viewport, and "drag it into the room" did nothing (full job walk, 2026-10-21).

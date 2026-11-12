@@ -1324,6 +1324,8 @@ function actionFor(field: PanelField): Edit | string | null {
       }
       // From the Device's true spot, not the rounded number shown: 12 typed lands on 12.
       const delta = value - Number(field.dataset.ppExact ?? was);
+      // The same spot typed another way (3.609 for the 3.61 shown) is no move: it left an Undo step that did nothing.
+      if (Math.abs(delta) < 1e-6) return null;
       const dxIn = edit === "device-x" ? delta : 0;
       const dyIn = edit === "device-y" ? delta : 0;
       return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Device moved" };

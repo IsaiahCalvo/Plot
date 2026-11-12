@@ -195,6 +195,7 @@ import {
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
   resetScheduleFull,
+  scheduleIsFull,
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
 import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
@@ -417,6 +418,10 @@ function closeFieldSession(): void {
 function nudgeSelection(dxIn: number, dyIn: number): void {
   const sheet = selectedSheet();
   if (!state.document || !sheet) {
+    return;
+  }
+  // A table that fills the canvas covers the plan: the arrows move nothing he cannot see.
+  if (scheduleIsFull()) {
     return;
   }
   // A pick on another Sheet is not this Sheet's to move (desk-tools.ts `selected`).
@@ -4293,6 +4298,11 @@ async function closeSchedule(): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Plot can't close that Schedule", "error");
   }
   render();
+  // The Close button goes with the table. The plan takes the keys (broken-feel audit, fault 38).
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
+  });
 }
 
 function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void {

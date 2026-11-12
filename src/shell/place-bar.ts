@@ -7,6 +7,7 @@ import { librarySymbol } from "../library/catalog.ts";
 import { icon } from "./icons.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
 import { markSlotDirty, slot } from "./paint-slots.ts";
+import { armed } from "./armed.ts";
 
 /**
  * Placing Blocks, the way Visio's stamp and Rayon's Loop work (workflow audit
@@ -47,6 +48,7 @@ export function nextTagPreview(document: PlotDocument, block: Block, floor: numb
 export function isPlacing(): boolean {
   return placing !== null || libraryView.armed !== null;
 }
+armed.placing = isPlacing;
 
 export function togglePlaceRepeat(value?: PlaceRepeat): PlaceRepeat {
   placeMode.repeat = value ?? (placeMode.repeat === "once" ? "loop" : "once");

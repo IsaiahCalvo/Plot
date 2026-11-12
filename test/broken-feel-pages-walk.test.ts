@@ -391,6 +391,34 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("with the keys alone: Add closet lands on the new closet's name, and Enter sets its tag on the plan", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="closets"]').click();
+    const add = page.locator(".left-panel:visible [data-cl-add]");
+    await add.waitFor();
+    const cards = await page.locator(".left-panel:visible .clo-card").count();
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll(".left-panel .clo-card").length > n, cards);
+    // The keys went to the plan, a dozen Tabs from the closet just made.
+    await page.waitForFunction(() => document.activeElement?.matches('[data-closets-pane] input[data-cl-field="name"]') ?? false, undefined, { timeout: 5000 });
+    const show = page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last();
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-closet-insert-hint]");
+    expect(await page.locator("[data-closet-insert-hint]").innerText()).toMatch(/press Enter/);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    // Enter did nothing: only a click could set the tag down.
+    await page.mouse.move(2, 2);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Show closet on plan|closet tag/i.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    expect(await page.locator("[data-closet-insert-hint]").count()).toBe(0);
+    // The tag is picked, so the arrows nudge it into its room.
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected, [data-desk]:not(.sp-desk) .is-selected").length > 0, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
   it("a closet tag set down with a Device picked leaves only the tag drawn as picked", async () => {
     const page = await open();
     await openSheet(page, "B1");
@@ -429,6 +457,131 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.getAttribute("data-y") === "1");
     // Opening the table picks no Device.
     expect(await undoLabel(page)).not.toMatch(/Nudge|Delete/);
+    await page.context().close();
+  }, 120_000);
+
+  it("Fill the canvas gives the table the keys, and the arrows no longer nudge the Device it covers", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    // The second row's Device is picked on the plan.
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length > 0, undefined, { timeout: 5000 });
+    const before = await undoLabel(page);
+    await page.locator("[data-schedule] [data-schedule-wide]").click();
+    await page.waitForSelector(".schedule-card.is-full");
+    // The keys stayed on the button, and the arrows moved the Device under the table.
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.getAttribute("data-y") === "2");
+    expect(await undoLabel(page)).toBe(before);
+    // With the keys on a button of the filled table, the arrows still leave the covered plan alone.
+    await page.locator("[data-schedule] [data-open-find]").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(700);
+    expect(await undoLabel(page)).toBe(before);
+    await page.context().close();
+  }, 120_000);
+
+  it("ticking a column in the table's Print menu keeps the keys on that box", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.locator("[data-schedule] .sc-print > summary").click();
+    const box = page.locator('[data-schedule] [data-print-col="floor"]');
+    await box.focus();
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => /prints/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    // The keys went to the plan with the menu still open.
+    await page.waitForFunction(() => document.activeElement?.matches('[data-print-col="floor"]') ?? false, undefined, { timeout: 5000 });
+    expect(await box.isChecked()).toBe(false);
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => (document.querySelector<HTMLInputElement>('[data-schedule] [data-print-col="floor"]')?.checked ?? false) && (document.activeElement?.matches('[data-print-col="floor"]') ?? false), undefined, { timeout: 5000 });
+    // Print earlier keeps the keys on the same column's button.
+    const up = page.locator('[data-schedule] [data-print-up="floor"]');
+    await up.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.matches('[data-print-up="floor"]') ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("closing the table with its Close button gives the plan the keys", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.locator("[data-schedule] [data-close-schedule]").click();
+    await page.waitForFunction(() => !document.querySelector("[data-schedule] [data-schedule-grid]"));
+    // The button went with the table and the keys were left on nothing.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("a right-click while a Stencil tile or a closet tag rides the pointer stops the placing and opens no menu", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").dblclick({ position: { x: 30, y: 30 } });
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator('.left-panel [data-block-id="block-cr"]:visible').click();
+    await page.waitForSelector("[data-place-done]");
+    const box = (await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").boundingBox())!;
+    const marks = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark").length);
+    const before = await marks();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: "right" });
+    // The menu of the Device picked before opened, and the click that closed it dropped a Device.
+    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
+    expect(await page.locator(".canvas-menu:visible").count()).toBe(0);
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await page.waitForTimeout(500);
+    expect(await marks()).toBe(before);
+    // The closet tag: the hint names the right-click, and it cancels.
+    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator(".left-panel:visible [data-cl-add]").click();
+    await page.locator(".left-panel:visible [data-cl-spot]").last().click();
+    await page.waitForSelector("[data-closet-insert-hint]");
+    expect(await page.locator("[data-closet-insert-hint]").innerText()).toMatch(/right-click cancels/);
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4, { steps: 3 });
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4, { button: "right" });
+    await page.waitForFunction(() => !document.querySelector("[data-closet-insert-hint]"), undefined, { timeout: 5000 });
+    expect(await page.locator(".canvas-menu:visible").count()).toBe(0);
+    await page.context().close();
+  }, 120_000);
+
+  it("Undo of a move typed in the Device card's More keeps the Device picked and More open", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-mark").nth(2).boundingBox())!;
+    await page.mouse.dblclick(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length > 0);
+    await page.locator(".pp-more-btn:visible").first().click();
+    const x = page.locator('[data-pp-edit="device-x"]:visible').first();
+    await x.waitFor();
+    const was = await x.inputValue();
+    await x.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    // Typed long, so the field's words differ from the rounded number the card shows.
+    await page.keyboard.type(`${(Number(was) + 2).toFixed(2)}0001`);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Move Device/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    for (const way of ["undo", "redo", "undo"] as const) {
+      await page.locator(`.strip-btn[data-history=${way}]`).click();
+      await page.waitForFunction((moved) => /Move Device/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? "") === moved, way === "redo", { timeout: 5000 }).catch(async () => { throw new Error(way + " label: " + (await page.evaluate(() => [...document.querySelectorAll("[data-history]")].map((b) => b.className + "=" + b.getAttribute("aria-label")).join(" | ")))); });
+      await page.waitForTimeout(400);
+      // More closed at the press, so the card he was working in went away.
+      expect(await page.locator('[data-pp-edit="device-x"]:visible').count(), way).toBeGreaterThan(0);
+      expect(await page.locator("[data-desk]:not(.sp-desk) .device-mark.is-selected").count(), way).toBeGreaterThan(0);
+    }
+    expect(await page.locator('[data-pp-edit="device-x"]:visible').first().inputValue()).toBe(was);
     await page.context().close();
   }, 120_000);
 
