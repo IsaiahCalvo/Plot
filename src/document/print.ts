@@ -92,6 +92,7 @@ import {
   UNDERLAY_SCREEN_RGB,
   type PdfUnderlaySource,
   type PdfUnderlayUse,
+  underlayKeepBox,
 } from "./print-underlay-pdf.ts";
 import { onPaper, type PrintPaper } from "./print-paper.ts";
 import { printedUnderlayName } from "./map-sources.ts";
@@ -274,7 +275,9 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
   if (underlay.source.kind === "pdf" && pdfSource) {
     const use = drawPdfUnderlay(page, pdfSource, seen, box, display);
     washUnderlay(page, underlay.clip ? cut : box, display);
-    return use;
+    // A cropped plan's hidden words leave the text layer, so Find lands only on what prints (Rahway Franklin gap 11).
+    const keep = underlay.clip ? underlayKeepBox(pdfSource, box, seen) : null;
+    return keep ? { ...use, keep } : use;
   }
   if (underlay.source.kind === "image") {
     try {

@@ -176,7 +176,7 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
   // A plan whose cables print no length because it shows no home run and no closet tag (two building walk,
   // 2026-11-09: four Annex cameras ran to the main building's MDF, and only Issue said so).
   const lost = off || !document.stencil ? undefined : noLengths(document as never, sheets).flatMap((warning) => {
-    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.closets.length !== 1) return [];
+    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.noSpot || warning.closets.length !== 1) return [];
     const name = warning.closets[0]!.replace(/ \(.*\)$/, "");
     const closet = closets.find((item) => item.name === name);
     return closet ? [{ closet: closet.name, closetId: closet.id, sheetId: warning.sheetId, number: warning.number }] : [];
