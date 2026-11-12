@@ -2,7 +2,7 @@ import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
-import { fitTextGeom, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
+import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES } from "./layers.ts";
@@ -939,6 +939,12 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
   };
   if (geom.kind === "callout") {
     return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...(geom.measure ? { measure: map(geom.measure) } : {}), ...box });
+  }
+  // Widened by its W field or a side handle, a box Plot had grown to hold wrapped words comes back down to
+  // them (hub, 2026-11-10: BOILER ROOM widened and the box stayed 1.9 in tall).
+  const sideOnly = Math.abs(box.heightIn - geom.heightIn) < 1e-6 && Math.abs(box.widthIn - geom.widthIn) > 1e-6;
+  if (geom.kind === "text" && sideOnly && textHugsWords(geom)) {
+    return fitTextGeom({ ...geom, ...box, heightIn: shapeTextHeightIn(geom.text, box.widthIn, geom.sizePt, geom.weight === "regular") });
   }
   return fitTextGeom({ ...geom, ...box });
 }
