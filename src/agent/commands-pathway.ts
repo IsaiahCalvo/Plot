@@ -22,7 +22,7 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 type TagSaid = { device: string; landed?: [number, number]; prints: [number, number]; paper: string; centersIn: number; clearIn: number; leader: boolean; note?: string };
 
 /** Where a pinned tag will print: the settled spot, and its distances on the set's paper (Specialty Steel: "a pin of 1.1 printed about 0.5 in from the symbol"). */
-function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number; exact?: true }): TagSaid[] {
+function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number; exact?: true; knee?: { dxIn: number; dyIn: number } }): TagSaid[] {
   if (device.placement.kind !== "placed") return [];
   const placement = device.placement;
   const sheet = allSheets(document).find((item) => item.id === placement.sheetId);
@@ -206,8 +206,8 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "device tag",
-    usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
-    summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
+    usage: "plot device tag <job> <device...> (--at dx,dy [--knee kx,ky] | --back)",
+    summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. --knee kx,ky bends the leader there on its way to the bubble (counted from the symbol's middle too), to take it round a room name or a wall; with none the leader runs straight. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
     run: (ctx, args) => {
       let said: TagSaid[] = [];
       const result = write(ctx, args, (doc) => {
@@ -215,8 +215,12 @@ export const PATHWAY_COMMANDS: Command[] = [
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
         const at = flag(args, "back") !== undefined ? null : parsePairArg(args, "at", "the offset, like 0.4,-0.3, or --back");
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
-        if (at) said = devices.flatMap((device) => tagSaid(doc, device, { dxIn: at.x, dyIn: at.y, exact: true }));
-        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: at ? { dxIn: at.x, dyIn: at.y, exact: true } : null }];
+        // --knee: where the leader bends, counted from the symbol's middle as --at is. His path round a room name or a wall.
+        const bend = flag(args, "knee") !== undefined ? parsePairArg(args, "knee", "where the leader bends, like 0.4,0 (from the symbol's middle, as --at)") : null;
+        if (bend && !at) throw new ArgsError("--knee goes with --at: the bubble's spot, then where its leader bends on the way.");
+        const spot = at ? { dxIn: at.x, dyIn: at.y, exact: true as const, ...(bend ? { knee: { dxIn: bend.x, dyIn: bend.y } } : {}) } : null;
+        if (spot) said = devices.flatMap((device) => tagSaid(doc, device, spot));
+        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: spot }];
       });
       if (!said.length) return result;
       if (flag(args, "dry-run")) return { ...result, tags: said };

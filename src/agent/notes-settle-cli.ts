@@ -93,7 +93,10 @@ async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   const page = underlay.source.page;
   const drawing = await readPdfDrawing(bytes, page);
   // The page's own edge clips everything, as the desk's canvas does; a clip path narrows it (its box).
-  const pageBox: Clip = [0, 0, underlay.source.width, underlay.source.height];
+  // A cropped plan shows only its boundary: the page's title block and notes outside it are not on the Sheet,
+  // and counted as ink they filled corners that print blank (Clifton, a re-cropped plan).
+  const crop = underlay.clip;
+  const pageBox: Clip = crop ? [crop.x0, crop.y0, crop.x1, crop.y1] : [0, 0, underlay.source.width, underlay.source.height];
   const perPt = Math.max(sx, sy);
   for (const stroke of drawing.strokes) {
     if (!ink(stroke.color)) continue;
@@ -112,6 +115,9 @@ async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   return true;
 }
 
+/** The narrowest a list is made to fit a column of blank paper: under this its lines break every few words. */
+const NARROW_MIN_IN = 3.2;
+
 /** Samples per cell side, as the desk reads its canvas (sheet/notes-spot.ts SUB). */
 const SUB = 8;
 
@@ -129,10 +135,11 @@ async function markPictureInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   if (!picture) return false;
   const view = viewportBoxInches(sheet);
   const p = underlay.placement;
+  const shown = shownPlacement(underlay);
   // A photo (an aerial) is all plan, light roofs and roads too: its whole box is busy, so the list goes on blank paper
   // (Varisco, shared.md S21-11/S36). A scanned floor plan is mostly white paper and reads pixel by pixel as before.
   if (isPhoto(picture)) {
-    markBusy(grid, { xIn: view.x + Math.max(0, p.xIn), yIn: view.y + Math.max(0, p.yIn), widthIn: Math.min(view.w, p.xIn + p.widthIn) - Math.max(0, p.xIn), heightIn: Math.min(view.h, p.yIn + p.heightIn) - Math.max(0, p.yIn) }, 1);
+    markBusy(grid, { xIn: view.x + Math.max(0, shown.xIn), yIn: view.y + Math.max(0, shown.yIn), widthIn: Math.min(view.w, shown.xIn + shown.widthIn) - Math.max(0, shown.xIn), heightIn: Math.min(view.h, shown.yIn + shown.heightIn) - Math.max(0, shown.yIn) }, 1);
     return true;
   }
   // The desk draws the picture at its opacity and reads it off the canvas; the tone filter is CSS it does not see.
@@ -146,12 +153,15 @@ async function markPictureInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
         const yIn = grid.area.yIn + r * grid.cellIn + (sy + 0.5) * step;
         // Only the Viewport's window shows the plan.
         if (yIn < view.y || yIn > view.y + view.h) continue;
+        // Nor does the part a crop hides.
+        if (yIn < view.y + shown.yIn || yIn > view.y + shown.yIn + shown.heightIn) continue;
         const v = (yIn - view.y - p.yIn) / p.heightIn;
         if (v < 0 || v >= 1) continue;
         const row = Math.floor(v * picture.height) * picture.width;
         for (let sx = 0; sx < SUB; sx += 1) {
           const xIn = grid.area.xIn + c * grid.cellIn + (sx + 0.5) * step;
           if (xIn < view.x || xIn > view.x + view.w) continue;
+          if (xIn < view.x + shown.xIn || xIn > view.x + shown.xIn + shown.widthIn) continue;
           const u = (xIn - view.x - p.xIn) / p.widthIn;
           if (u < 0 || u >= 1) continue;
           const i = (row + Math.floor(u * picture.width)) * 3;
@@ -209,6 +219,18 @@ export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): P
       const heightIn = fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false });
       const wide = chooseNotesCorner(grid, { widthIn, heightIn });
       if (!wide.crowded) return { xIn: wide.box.xIn, yIn: wide.box.yIn, widthIn, heightIn };
+    }
+    // Or a narrower, taller one: the column of paper between two parts of a plan, or beside the title block
+    // (Clifton B01 placed again with no crop: 3 in of paper between the basement and the next floor).
+    // Not under two thirds of its width: a thinner column breaks every few words and reads worse than a list
+    // that crosses the plan's faint grid lines (Watchung B01, where a 2.6 in column took the top left).
+    for (const times of [0.8, 0.65]) {
+      const widthIn = Math.max(NARROW_MIN_IN, frame.widthIn * times);
+      if (widthIn >= frame.widthIn) break;
+      const heightIn = fittedNotesHeightIn({ ...frame, widthIn, manualHeight: false });
+      if (heightIn > view.h) continue;
+      const narrow = chooseNotesCorner(grid, { widthIn, heightIn });
+      if (!narrow.crowded) return { xIn: narrow.box.xIn, yIn: narrow.box.yIn, widthIn, heightIn };
     }
     return undefined;
   }

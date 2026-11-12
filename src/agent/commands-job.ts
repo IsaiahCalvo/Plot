@@ -270,7 +270,9 @@ export const JOB_COMMANDS: Command[] = [
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet"));
       const name = flag(args, "out") ?? draftPdfName(path.basename(job.path), sheet.id);
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`));
-      const bytes = await renderDraftPdf(job.document, sheet.id);
+      // The page as Issue prints it: notes he never moved in their blank corner, blank Locations named from the plan.
+      // A draft used to print the notes at the spot the file holds, over a plan placed again since.
+      const bytes = await renderDraftPdf(await withPlanRoomsCli(await settleNotesForIssue(job.document)), sheet.id);
       writeFileSync(file, bytes);
       const number = drawingNumber(sheet.id);
       return { pdf: path.relative(ctx.root, file), sheet: number, pages: inspectIssuePdf(bytes).pageCount, paper: printPaperLabel(setPaper(job.document)), inSet: isInSet(sheet), note: isInSet(sheet) ? `${number} is in the set. This print is marked as a draft all the same.` : `${number} stays a draft. Nothing in the set changed.` };
