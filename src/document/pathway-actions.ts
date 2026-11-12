@@ -23,6 +23,8 @@ export type PathwayPatch = {
   readonly size?: string;
   readonly toLabel?: string;
   readonly spacingFt?: number;
+  /** A home run's feet past its last point, off the Sheet. Null clears it. */
+  readonly beyondFt?: number | null;
   readonly points?: readonly Point[];
   readonly deviceIds?: readonly string[];
 };
@@ -38,6 +40,7 @@ export type PathwayAction =
       readonly size?: string;
       readonly toLabel?: string;
       readonly spacingFt?: number;
+      readonly beyondFt?: number;
       /** Devices he clicked while drawing; the ones the route passes are added. */
       readonly deviceIds?: readonly string[];
     }
@@ -89,8 +92,14 @@ function cleanSpacing(value: number | undefined): number | undefined {
   return value;
 }
 
+function cleanBeyond(value: number | null | undefined): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Number.isFinite(value) || value <= 0 || value > 5000) throw new Error("Type the feet the run goes on off the Sheet, from 1 to 5,000");
+  return Math.round(value);
+}
+
 /** The Pathway as stored: words trimmed, empty ones left off. */
-function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt"> & { size?: string; toLabel?: string; spacingFt?: number }): Pathway {
+function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt" | "beyondFt"> & { size?: string; toLabel?: string; spacingFt?: number; beyondFt?: number }): Pathway {
   const size = kindHasSize(input.kind) ? cleanText(input.size) : undefined;
   const toLabel = input.kind === "homeRun" ? cleanText(input.toLabel) : undefined;
   const spacingFt = input.kind === "jHooks" ? input.spacingFt : undefined;
@@ -102,6 +111,7 @@ function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt"> & { size?
     ...(size ? { size } : {}),
     ...(toLabel ? { toLabel } : {}),
     ...(spacingFt ? { spacingFt } : {}),
+    ...(input.kind === "homeRun" && input.beyondFt ? { beyondFt: input.beyondFt } : {}),
     deviceIds: [...new Set(input.deviceIds)],
   };
 }
@@ -129,6 +139,7 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     size: action.size ?? defaultSize(action.kind),
     toLabel: action.toLabel,
     spacingFt: cleanSpacing(action.spacingFt),
+    beyondFt: cleanBeyond(action.beyondFt),
     deviceIds: [...clicked, ...passed],
   });
   if ((sheet.pathways ?? []).some((item) => item.id === pathway.id)) throw new Error("That pathway is already on this Sheet");
@@ -151,6 +162,7 @@ export function editPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     size,
     toLabel: patch.toLabel !== undefined ? patch.toLabel : current.toLabel,
     spacingFt: patch.spacingFt !== undefined ? cleanSpacing(patch.spacingFt) : current.spacingFt,
+    beyondFt: patch.beyondFt !== undefined ? cleanBeyond(patch.beyondFt) : current.beyondFt,
     deviceIds: patch.deviceIds ? onlyHere(patch.deviceIds, devices, sheet.id) : current.deviceIds,
   });
   return { ...sheet, pathways: (sheet.pathways ?? []).map((item) => (item.id === current.id ? next : item)) };
