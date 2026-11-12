@@ -68,8 +68,10 @@ describe("view cones in a job", () => {
     expect(isLayerHidden(sheetOf(document, "B1").layerStates, LAYER_VIEW_CONES)).toBe(false);
     const on = countingPage();
     drawViewCones(on.page, document, sheetOf(document, "B1"));
-    expect(on.rings).toBeGreaterThanOrEqual(8);
-    // One fill per cone since the DORI tones, each the plain 0.1 while the bands are off
+    // An edge for each of the four cones, and one fill for each color among them: cones of one color fill once,
+    // so the fills do not stack where they overlap (view-cone-flat.ts, hub look pass 22).
+    expect(on.rings).toBeGreaterThanOrEqual(5);
+    // One tone since the DORI tones, each the plain 0.1 while the bands are off
     // (0.2 buried room names on dense camera plans, Nov 10).
     expect(new Set(on.alphas)).toEqual(new Set([0.1]));
     // The cones stop at the Viewport frame: the clip is set before the first one paints (look pass 2, item 5).

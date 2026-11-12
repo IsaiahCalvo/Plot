@@ -3,6 +3,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
+import { flatConeFills, type ConeFill } from "../document/view-cone-flat.ts";
 import { doriAlphas } from "../document/view-cone.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
 import { coneClipBox, coneColors } from "../document/view-cone-colors.ts";
@@ -28,6 +29,9 @@ function ringPath(ring: readonly ConePoint[], px: number): string {
   return `M${ring.map((pt) => `${(pt.xIn * px).toFixed(2)} ${(pt.yIn * px).toFixed(2)}`).join("L")}Z`;
 }
 
+/** The cone fill on the desk and in print (print-view-cones.ts FILL_ALPHA, draw.css .view-cone). */
+const CONE_FILL_ALPHA = 0.1;
+
 export function viewConesOn(sheet: Sheet): boolean {
   return !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES);
 }
@@ -40,6 +44,8 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   const color = layerColor(LAYER_VIEW_CONES, document.layers);
   const picked = new Set(selectedDeviceIds(document.selection));
   const fans: string[] = [];
+  // Cones of one color fill once, as the Issue prints them (view-cone-flat.ts): their own paths then carry the edge only.
+  const flat: ConeFill[] = [];
   let handle = "";
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
@@ -53,10 +59,19 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
     // With the DORI bands on, every zone reads at its purpose's own tone (view-cone.ts DORI_TONE), the Legend's key.
     const tones = cone.bands && cone.purpose ? doriAlphas(cone.purpose, cone.bands.map((band) => band.purpose)) : null;
     const tone = tones && !chosen ? `;fill-opacity:${tones.cone}` : "";
-    const fan = (colorOf: string, d: string): string => `<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}" style="--cone:${esc(colorOf)}${tone}" d="${d}" />`;
+    // The picked cone keeps its own, stronger fill; the rest share one fill a color.
+    const shared = !chosen;
+    const fan = (colorOf: string, d: string): string => `<path class="view-cone${chosen ? " is-picked" : ""}" data-cone-device="${esc(device.id)}" style="--cone:${esc(colorOf)}${shared ? ";fill-opacity:0" : tone}" d="${d}" />`;
+    const alpha = tones?.cone ?? CONE_FILL_ALPHA;
     // One color: one path, so overlapping heads fill once. Head colors: a path a head.
-    if (oneColor) fans.push(fan(colors[0]!, cone.polygons.map((ring) => ringPath(ring, px)).join("")));
-    else cone.polygons.forEach((ring, head) => fans.push(fan(colors[head]!, ringPath(ring, px))));
+    if (oneColor) {
+      fans.push(fan(colors[0]!, cone.polygons.map((ring) => ringPath(ring, px)).join("")));
+      if (shared) flat.push({ rings: cone.polygons, alpha, color: colors[0]! });
+    } else
+      cone.polygons.forEach((ring, head) => {
+        fans.push(fan(colors[head]!, ringPath(ring, px)));
+        if (shared) flat.push({ rings: [ring], alpha, color: colors[head]! });
+      });
     // DORI bands (IEC 62676-4), farthest first so each nearer, stricter band lies on top and reads a step darker.
     [...(cone.bands ?? [])].reverse().forEach((band, index) => {
       fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="--cone:${esc(oneColor ? colors[0]! : color)};fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
@@ -86,7 +101,10 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   // Cut at the plan picture's edge too, as the Issue prints them: a nested svg is its own clip.
   const clip = coneClipBox(sheet);
   const cut = `x="${clip.x * px}" y="${clip.y * px}" width="${clip.w * px}" height="${clip.h * px}" viewBox="${clip.x * px} ${clip.y * px} ${clip.w * px} ${clip.h * px}"`;
-  const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} ${style} aria-hidden="true"><svg ${cut} overflow="hidden">${fans.join("")}</svg></svg>`;
+  const fills = flatConeFills(flat)
+    .map((fill) => `<path class="view-cone-fill" fill-rule="evenodd" style="--cone:${esc(fill.color)};fill-opacity:${fill.alpha}" d="${fill.rings.map((ring) => ringPath(ring, px)).join("")}" />`)
+    .join("");
+  const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} ${style} aria-hidden="true"><svg ${cut} overflow="hidden">${fills}${fans.join("")}</svg></svg>`;
   const grips = handle ? `<svg class="view-cone-handles" ${box} ${style}>${handle}</svg>` : "";
   return cones + grips;
 }

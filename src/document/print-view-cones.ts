@@ -7,6 +7,7 @@ import type { Typical } from "./typicals.ts";
 import { doriAlphas } from "./view-cone.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import { coneClipBox, coneColors } from "./view-cone-colors.ts";
+import { flatConeFills } from "./view-cone-flat.ts";
 
 /**
  * Camera view cones on the printed Sheet, the desk's `.view-cone` look: a
@@ -83,8 +84,10 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   // The cones are their own PDF layer, View cones, as they are their own Layer here (pdf-layers.ts).
   page.inLayer(LAYER_VIEW_CONES, () => {
     page.save().rectIn(view.x + clip.x, view.y + clip.y, clip.w, clip.h, "W n");
-    for (const cone of cones) {
-      page.save().fillAlpha(cone.alpha).fillRgb(cone.color).ringsIn(cone.rings, "f*");
+    // One fill for the cones of a color, so a hall five cameras watch is no darker than a room one does (view-cone-flat.ts).
+    // A union's holes are real holes: even-odd fills them right.
+    for (const fill of flatConeFills(cones)) {
+      page.save().fillAlpha(fill.alpha).fillRgb(fill.color).ringsIn(fill.rings.map((ring) => [...ring]), "f*");
       page.restore();
     }
     for (const cone of cones) {

@@ -1344,6 +1344,12 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* The shared fill of every cone of one color (view-cone-flat.ts): where cones overlap it is no darker. */
+.view-cone-fill {
+  fill: var(--cone);
+  stroke: none;
+}
+
 /* DORI bands inside a cone: each stricter band is one more pale layer, so the cone
    steps darker toward the camera, with a hairline where each purpose ends. */
 .view-cone-band {
