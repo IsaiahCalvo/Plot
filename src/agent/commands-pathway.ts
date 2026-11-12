@@ -1,4 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { symbolPlacement } from "../document/device.ts";
 import { isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
@@ -183,21 +184,42 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "device symbol",
-    usage: "plot device symbol <job> <device...> (--by dx,dy | --back)",
-    summary: "Move a Device's symbol off its real spot so it does not cover a room name (Sheet inches; right and down are plus; within 6 in of the spot), or --back to put it on the spot again. The Device stays where it is: a dot prints on its real spot with a leader to the symbol, and cable lengths and its room still read from the spot. As AutoCAD moves a block's attribute apart from its insertion point. device list gives the real spot as at and the moved symbol as symbolAt. To move the Device itself use device move.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const refs = args.positional.slice(1);
+    usage: "plot device symbol <job> <device...> (--by=dx,dy | --at=dx,dy | --back)",
+    summary: "Move a Device's symbol off its real spot so it does not cover a room name, or --back to put it on the spot again. --by moves the symbol from where it is now, so a second --by adds to the first; --at sets how far the symbol sits from the real spot, whatever it was (inches on the Sheet; right and down are plus; within 6 in of the spot; write a minus value as --by=-0.2,0). The Device stays where it is: device list still gives its real spot as at (and the symbol as symbolAt), a dot prints on the real spot with a leader to the symbol, and cable lengths, the speaker chain, its room and its closet do not change. A bubble pinned with device tag stays where it is on the paper. The reply names any other symbol the moved one now covers. As AutoCAD moves a block's attribute apart from its insertion point. To move the Device itself use device move.",
+    run: (ctx, args) => {
+      const refs = args.positional.slice(1);
+      const steps = (doc: PlotDocument): PlotAction[] => {
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
-        const by = flag(args, "back") !== undefined ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --back");
+        const back = flag(args, "back") !== undefined;
+        const at = !back && flag(args, "at") !== undefined ? parsePairArg(args, "at", "how far from the real spot, like 0.4,-0.3") : null;
+        const by = back || at ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --at, or --back");
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
         const bySheet = new Map<string, string[]>();
         for (const device of devices) {
           if (device.placement.kind !== "placed") throw new ArgsError(`${device.name} is not on a plan yet`);
           bySheet.set(device.placement.sheetId, [...(bySheet.get(device.placement.sheetId) ?? []), device.id]);
         }
-        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(by ? { by: { dxIn: by.x, dyIn: by.y } } : { reset: true as const }) }));
-      }, "Move symbol off its spot"),
+        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(at ? { to: { dxIn: at.x, dyIn: at.y } } : by ? { by: { dxIn: by.x, dyIn: by.y } } : { reset: true as const }) }));
+      };
+      const result = write(ctx, args, steps, "Move symbol off its spot");
+      if (flag(args, "dry-run")) return result;
+      // What the moved symbols now sit on: another Device's symbol under one is worth a word.
+      const covers = read(ctx, args, (doc) => {
+        const moved = refs.map((ref) => findDeviceRef(doc, ref));
+        const out: string[] = [];
+        for (const device of moved) {
+          const a = symbolPlacement(device);
+          if (a.kind !== "placed") continue;
+          for (const other of doc.devices) {
+            const b = symbolPlacement(other);
+            if (other.id === device.id || b.kind !== "placed" || b.sheetId !== a.sheetId) continue;
+            if (Math.abs(a.xIn - b.xIn) < (a.widthIn + b.widthIn) / 2 && Math.abs(a.yIn - b.yIn) < (a.heightIn + b.heightIn) / 2) out.push(`${device.name}'s symbol now covers ${other.name}'s`);
+          }
+        }
+        return out;
+      });
+      return { ...result, symbols: read(ctx, args, (doc) => refs.map((ref) => findDeviceRef(doc, ref)).map((device) => ({ device: device.name, offset: device.symbolAt ? [Math.round(device.symbolAt.dxIn * 1000) / 1000, Math.round(device.symbolAt.dyIn * 1000) / 1000] : null }))), ...(covers.length ? { warnings: covers } : {}) };
+    },
   },
   {
     name: "matchline add",

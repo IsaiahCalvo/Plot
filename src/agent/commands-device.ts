@@ -1,4 +1,4 @@
-import { spotPlacement, typedCableFeet } from "../document/device.ts";
+import { typedCableFeet } from "../document/device.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
@@ -187,10 +187,7 @@ export const DEVICE_COMMANDS: Command[] = [
             const sheet = floorPlanRef(doc, need(args, "sheet", "the Sheet to place it on"), "Place");
             return [{ type: "placeUnplacedDevice", sheetId: sheet.id, deviceId: device.id, xIn: at.x, yIn: at.y }];
           }
-          // --to names the Device's real spot, as device list's "at" does; a symbol moved off it rides along.
-          const from = spotPlacement(device);
-          if (from.kind !== "placed") throw new Error("That Device has no spot");
-          return [{ type: "moveDevices", sheetId: from.sheetId, deviceIds: [device.id], dxIn: at.x - from.xIn, dyIn: at.y - from.yIn }];
+          return [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn: at.x - device.placement.xIn, dyIn: at.y - device.placement.yIn }];
         }
         if (target !== undefined && flag(args, "by") === undefined) {
           throw new Error(`${devices.map((d) => d.name).join(", ")} ${devices.length === 1 ? "is" : "are"} not on a Sheet yet. Place one with --sheet ${target} --to x,y.`);

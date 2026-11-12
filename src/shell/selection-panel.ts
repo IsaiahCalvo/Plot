@@ -396,7 +396,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     ))}
     ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${pinPos ? pinPosRow(pinPos.value, pinPos.options, who) : ""}
-    ${device.placement.kind === "placed" && canEdit() ? row("Symbol", device.spotAt
+    ${device.placement.kind === "placed" && canEdit() ? row("Symbol", device.symbolAt
       ? `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="reset" data-device-id="${esc(device.id)}" title="Put the symbol back on the Device's real spot">Back on its spot</button>`
       : `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="move" data-device-id="${esc(device.id)}" title="Move the symbol clear of a room name. The Device stays where it is: a dot marks its real spot, a leader ties the symbol to it, and cable lengths stay as they are.">Move off its spot</button>`) : ""}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`

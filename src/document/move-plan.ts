@@ -118,7 +118,7 @@ export function scalePlanContents(input: { sheet: Sheet; devices: readonly Devic
     const place = device.placement;
     if (place.kind !== "placed" || place.sheetId !== sheet.id || !free(device.layerId)) return device;
     // The real spot is on the plan and scales with it; the symbol keeps its paper offset no further than that.
-    const spot = device.spotAt ? { spotAt: { dxIn: device.spotAt.dxIn * k, dyIn: device.spotAt.dyIn * k } } : {};
+    const spot = device.symbolAt ? { symbolAt: { dxIn: device.symbolAt.dxIn * k, dyIn: device.symbolAt.dyIn * k } } : {};
     const moved = at(place);
     return { ...device, ...spot, placement: { ...place, xIn: moved.xIn, yIn: moved.yIn }, ...(device.movedFrom ? { movedFrom: { ...device.movedFrom, ...at(device.movedFrom) } } : {}) };
   });

@@ -13,7 +13,7 @@ import {
   type Shape,
 } from "./shapes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import type { Device } from "./device.ts";
+import { symbolPlacement, type Device } from "./device.ts";
 import { polylineToBox } from "./pathways.ts";
 import { emptySelection, findMarker, findNote, type Marker, type PlotSelection } from "./notes.ts";
 
@@ -151,7 +151,7 @@ export function pickablesOnSheet(input: {
     if (!visibleOnSheet(input.sheet, device.layerId)) {
       continue;
     }
-    found.push({ item: { kind: "device", id: device.id }, box: deviceBox(device.placement), layerId: device.layerId });
+    found.push({ item: { kind: "device", id: device.id }, box: deviceBox(symbolPlacement({ placement: device.placement, symbolAt: device.symbolAt })), layerId: device.layerId });
   }
   for (const shape of input.sheet.shapes) {
     if (!visibleOnSheet(input.sheet, shape.layerId)) {

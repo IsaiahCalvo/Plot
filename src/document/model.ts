@@ -41,6 +41,7 @@ import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
+import { levelPlanContents, type BakedPlan } from "./level-plan.ts";
 import { withTextLook, type TextLook } from "./text-look.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
@@ -272,7 +273,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SPOT_AT_MAX_IN, SPOT_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -640,6 +641,8 @@ export type PlotAction =
   | { readonly type: "resizePlan"; readonly sheetId: string; readonly k?: number; readonly fit?: true; readonly pivot?: { readonly xIn: number; readonly yIn: number } }
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
   | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
+  /** Turn plan by any angle (level-plan.ts): `baked` is the plan already turned by leveledPlanBytes; a Sheet with no floor plan needs none. */
+  | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
@@ -712,10 +715,10 @@ export type PlotAction =
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
   | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
   /**
-   * Move a Device's symbol off its real spot, or back (`Device.spotAt`): `by` moves the symbol and leaves the spot
-   * where it is; `reset` puts the symbol back on the spot.
+   * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
+   * `to` sets it that far from the spot, `reset` puts it back on the spot. The Device's place never changes.
    */
-  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -3047,7 +3050,8 @@ function applyActionCore(input: {
     }
     case "setTextLook": {
       const current = requireSheet(document, action.sheetId);
-      return updateSheet(document, action.sheetId, wrapDrawError(() => withTextLook(current, action.shapeIds, action.look)), input.now);
+      const looked = wrapDrawError(() => withTextLook(current, action.shapeIds, action.look));
+      return looked === current ? document : updateSheet(document, action.sheetId, looked, input.now);
     }
     case "deleteShapes": {
       let sheet = requireSheet(document, action.sheetId);
@@ -3077,6 +3081,17 @@ function applyActionCore(input: {
       return movePlanOn(document, action.sheetId, action.dxIn, action.dyIn, input.now);
     case "resizePlan":
       return resizePlanOn(document, action.sheetId, { ...(action.k !== undefined ? { k: action.k } : {}), ...(action.fit ? { fit: true as const } : {}), ...(action.pivot ? { pivot: action.pivot } : {}) }, input.now);
+    case "levelPlan": {
+      const current = requireSheet(document, action.sheetId);
+      const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+      let turned: { sheet: Sheet; devices: Device[] };
+      try {
+        turned = levelPlanContents({ sheet: current, devices: document.devices, deg: action.deg, ...(action.baked ? { baked: action.baked } : {}), isCamera: (device) => cameras.has(device.blockId) });
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't turn the plan");
+      }
+      return withDevices(updateSheet(document, action.sheetId, turned.sheet, input.now), turned.devices, input.now);
+    }
     case "turnPlan":
       return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, input.now);
     case "pullIntoViewport": {
@@ -3274,23 +3289,23 @@ function applyActionCore(input: {
     case "offsetDeviceSymbol": {
       const sheet = requireSheet(document, action.sheetId);
       const ids = new Set(action.deviceIds);
-      const by = action.by;
-      if (!action.reset && (!by || !Number.isFinite(by.dxIn) || !Number.isFinite(by.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      const said = action.to ?? action.by;
+      if (!action.reset && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
       for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
         if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
-        const was = device.spotAt ?? { dxIn: 0, dyIn: 0 };
-        // The spot stays: what the symbol gains, the offset back to the spot loses.
-        const move = action.reset ? { dxIn: was.dxIn, dyIn: was.dyIn } : by!;
-        const next = { dxIn: was.dxIn - move.dxIn, dyIn: was.dyIn - move.dyIn };
-        if (Math.abs(next.dxIn) > SPOT_AT_MAX_IN || Math.abs(next.dyIn) > SPOT_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SPOT_AT_MAX_IN} in of its real spot`);
+        const was = device.symbolAt ?? { dxIn: 0, dyIn: 0 };
+        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : { dxIn: was.dxIn + action.by!.dxIn, dyIn: was.dyIn + action.by!.dyIn };
+        if (Math.abs(next.dxIn) > SYMBOL_AT_MAX_IN || Math.abs(next.dyIn) > SYMBOL_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SYMBOL_AT_MAX_IN} in of its real spot`);
+        const move = { dxIn: next.dxIn - was.dxIn, dyIn: next.dyIn - was.dyIn };
         if (move.dxIn === 0 && move.dyIn === 0) return device;
         changed = true;
-        const { spotAt: _was, ...rest } = device;
-        const moved = { ...rest, placement: { ...place, xIn: place.xIn + move.dxIn, yIn: place.yIn + move.dyIn } };
-        return Math.hypot(next.dxIn, next.dyIn) < SPOT_AT_MIN_IN ? moved : { ...moved, spotAt: next };
+        const { symbolAt: _was, ...rest } = device;
+        // A bubble he pinned stays where it is on the paper: its offset is from the symbol's middle, which moved.
+        const pinned = { ...(device.tagAt ? { tagAt: { ...device.tagAt, dxIn: device.tagAt.dxIn - move.dxIn, dyIn: device.tagAt.dyIn - move.dyIn } } : {}) };
+        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: next };
       });
       return changed ? withDevices(document, devices, input.now) : document;
     }
