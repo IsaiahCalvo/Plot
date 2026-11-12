@@ -692,4 +692,18 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.activeElement?.matches("[data-left-panel-host] .ty-row") ?? false, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+
+  it("Delete on the outlined detail of the open Typical says where its Delete is", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.keyboard.press("Alt+5");
+    await page.locator("[data-left-panel-host] .ty-row").first().click();
+    await page.locator("[data-left-panel-host] [data-left-pane=typicals] .pp-btn-inline").first().click();
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "L1");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    // The detail wears the pick's outline, yet Delete did nothing and said nothing.
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => /A1 is a Typical\. To delete it/.test(document.body.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
 });
