@@ -103,6 +103,11 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     if (isLayerHidden(input.sheet.layerStates, shape.layerId)) {
       continue;
     }
+    // Nothing to see, nothing to snap to: a Wipeout in the plan's own color, and the box of Text that has no
+    // border (hub, 2026-11-10: a click on a building corner landed 0.29 in off, on a retyped room name's box).
+    if (unseenEdges(shape)) {
+      continue;
+    }
     collectShape(shape, endpoints, midpoints, centers, segments, circles);
     const gc = geometricCenter(shape);
     if (gc) gcenters.push(gc);
@@ -132,6 +137,15 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     segments,
     circles,
   };
+}
+
+/** Whether a Shape's edges are not drawn: snapping to them pulls to a spot he cannot see. */
+export function unseenEdges(shape: Shape): boolean {
+  if (shape.wipeout) {
+    const fill = shape.fill;
+    return !(fill?.kind === "solid" && fill.color.toLowerCase() !== "#ffffff");
+  }
+  return shape.geom.kind === "text" && shape.geom.background !== "border";
 }
 
 function collectShape(

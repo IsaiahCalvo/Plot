@@ -47,3 +47,16 @@ describe("a solid Fill over a Wall", () => {
     void wallId;
   });
 });
+
+describe("snap and edges nobody can see", () => {
+  it("does not pull to a borderless Text's box or a Wipeout, and still pulls to a bordered box", async () => {
+    const { unseenEdges } = await import("../src/document/snap.ts");
+    const text = (background?: string) => ({ id: "t", layerId: "shapes", stroke, geom: { kind: "text", origin: { xIn: 1, yIn: 1 }, widthIn: 1, heightIn: 0.2, text: "GYM", ...(background ? { background } : {}) } }) as unknown as Shape;
+    expect(unseenEdges(text())).toBe(true);
+    expect(unseenEdges(text("white"))).toBe(true);
+    expect(unseenEdges(text("border"))).toBe(false);
+    expect(unseenEdges({ ...square("w", 0), wipeout: true } as Shape)).toBe(true);
+    expect(unseenEdges({ ...square("bar", 0, { kind: "solid", color: "#000000" } as Shape["fill"]), wipeout: true } as Shape)).toBe(false);
+    expect(unseenEdges(square("line", 0))).toBe(false);
+  });
+});
