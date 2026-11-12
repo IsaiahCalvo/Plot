@@ -945,4 +945,28 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+  it("Space picks from a cell's list in a schedule, and a stray letter there types nothing into the cell", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    // The Door cell of the second row, and its list (Excel's Alt+Down).
+    for (const key of ["ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.matches('[data-canvas-item^="pick-"]') ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("ArrowDown");
+    const item = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    // A letter no row starts with opened the cell under the list, with the list still up.
+    await page.keyboard.press("q");
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.activeElement?.matches('[data-canvas-item^="pick-"]') ?? false)).toBe(true);
+    // Space typed a blank into the cell; the Enter after it then tried to save a blank.
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => /Undo Edit .*: Door/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.textContent?.trim())).toBe(item);
+    await page.context().close();
+  }, 120_000);
 });
