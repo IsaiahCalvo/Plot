@@ -336,10 +336,19 @@ export function hasPatchingRow(stencil: Stencil, device: Device): boolean {
   return isIpDevice(stencil, device) || (device.patch?.switch ?? "").trim() !== "";
 }
 
+/**
+ * A LENS expansion on a LENS IP job is a network panel too: it takes its own Ethernet drops from the owner's
+ * switch, as the base does (Rutgers Prep: the Patching Schedule listed LENS-1-01 and not EXP-1-01). On a LENS-2
+ * job the expansion hangs off the head end's relays and has no network row.
+ */
+export function isLensIpExpansion(devices: readonly Device[], device: Device): boolean {
+  return device.blockId === "block-exp" && devices.some((one) => one.blockId === "block-lens-ip" && isWork(one));
+}
+
 function sortedIpDevices(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
   return document.devices
     // EDC patches its own work: an existing or demolished Device has no row (device-status.ts, ruling 2026-10-07).
-    .filter((device) => hasPatchingRow(document.stencil, device) && isWork(device))
+    .filter((device) => (hasPatchingRow(document.stencil, device) || isLensIpExpansion(document.devices, device)) && isWork(device))
     .slice()
     .sort((left, right) => {
       if (left.buildingFloor !== right.buildingFloor) {
@@ -1074,7 +1083,7 @@ export function editPatchingFieldOn(input: {
   if (!device) {
     throw new Error("That Device is not in this Project");
   }
-  if (!hasPatchingRow(input.document.stencil, device) && !runsDataLine(input.document, device)) {
+  if (!hasPatchingRow(input.document.stencil, device) && !isLensIpExpansion(input.document.devices, device) && !runsDataLine(input.document, device)) {
     throw new Error(`${device.name} is not an IP Device`);
   }
   if (input.field === "description") {
