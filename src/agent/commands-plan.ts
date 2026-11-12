@@ -484,6 +484,11 @@ function checkedCrop(crop: UnderlayClip, input: { sourceWidth: number; sourceHei
 
 /** --crop with no --file crops the plan already there; --uncrop shows it all again. */
 function cropOnly(ctx: Ctx, args: Args, crop: UnderlayClip | undefined) {
+  // These place a plan, so they need its file. Dropped without a word, the reply read ok and only the crop changed (hub, 2026-11-12).
+  const dropped = ["scale", "at", "printed", "page"].filter((name) => flag(args, name) !== undefined).concat(["fit", "whole-file"].filter((name) => bool(args, name)));
+  if (dropped.length > 0) {
+    throw new ArgsError(`${dropped.map((name) => `--${name}`).join(" and ")} ${dropped.length === 1 ? "goes" : "go"} with --file: they place a plan. With no --file, --crop only crops the plan already there, and nothing changed. Give --file again to place it at that scale or spot (what is drawn on it rides along), or slide it with plot sheet move-plan --by.`);
+  }
   const steps = (doc: PlotDocument): PlotAction[] => {
     const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
     const underlay = sheet.viewport.underlay;
