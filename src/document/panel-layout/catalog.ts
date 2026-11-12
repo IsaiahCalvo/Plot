@@ -305,6 +305,14 @@ export const TROVE1_SUPPLY: Supply = {
   distribution: { model: "ACM4", description: "Access Power Controller, 4 Outputs", fai: true },
 };
 /**
+ * The 4-door Trove1 kit's lock power: the eFlow4NB through its ACM4, four fused lock outputs (the kit's own
+ * name, MC-T1MK1F4SQMC "4-Door ... with eFlow4NB, VR6, ACM4, PDS8"). It is the same 4 A supply that feeds the
+ * boards through the VR6, so the two budgets share it: check the sum against 4 A. Bought with the kit.
+ */
+export const TROVE1_LOCK_SUPPLY: Supply = {
+  ...TROVE1_SUPPLY, description: "Lock Power, in the Trove1 Kit (eFlow4NB, ACM4)", voltageSetting: "24 VDC",
+};
+/**
  * Trove2 kit for a Mercury panel, as i-PRO sells it for MonitorCast (EDC's South Amboy calculator buys
  * MC-T2MK7F8MC and MC-T1MK1F4SQMC Troves, not LifeSafety Power). Altronix T2MK7F8 page (altronix.com, read
  * 2026-11-03): Trove2 enclosure 27.25 x 21.75 x 6.5 in on a TM2 backplane (the Trove2M2's), an eFlow104NB

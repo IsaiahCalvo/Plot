@@ -36,10 +36,10 @@ function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y
   // no longer prints over the board's own name (hub, Manchester Phase 3 H01, 2026-11-12).
   const lead = (PT.part / 72) * 1.2;
   if (base + LETTER_GAP + lead * 2 + r * 2 + 0.09 > y + h) {
-    ink.balloon(x + w - r - 0.06, y + r + 0.05, key.of(b.product));
     const foot = y + h - 0.07;
     ink.text(x + w / 2, foot - lead, name, PT.part, { anchor: "middle" });
     ink.text(x + w / 2, foot, b.product.model, PT.part, { anchor: "middle" });
+    ink.balloon(x + w - r - 0.06, y + r + 0.05, key.of(b.product));
     return;
   }
   const under = ink.wordsUnder(x, base + LETTER_GAP, w, [name, b.product.model], PT.part);
@@ -179,10 +179,13 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   const colGap = enc.w < 20 ? 0.5 : 1;
   const roomFor = enc.w - 0.5 - TROUGH - 0.5 - left - colGap - SLOT.w;
   const colW = Math.max(3, Math.min(7, roomFor));
-  for (const supply of build.supplies.filter((one) => !one.outside)) {
+  // The 4-door Trove1 kit's one eFlow4NB feeds the locks (ACM4) and the boards (VR6): one box with both tags, not two supplies.
+  const inside = build.supplies.filter((one) => !one.outside);
+  const shared = inside.length === 2 && inside.every((one) => one.inKit) && inside[0]!.product.board === inside[1]!.product.board && inside[0]!.product.model === inside[1]!.product.model;
+  for (const supply of shared ? [inside[1]!] : inside) {
     const h = Math.min(supply.product.h, 7);
     ink.rect(inX(left), inY(sy), colW * s, h * s, W.box);
-    ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, [supply.tag, supply.product.model], PT.part);
+    ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, [...(shared ? [inside[0]!.tag] : []), supply.tag, supply.product.model], PT.part);
     ink.balloon(inX(left + colW / 2), inY(sy + h * 0.75), key.of(supply.product));
     sy += h + 0.75;
   }
