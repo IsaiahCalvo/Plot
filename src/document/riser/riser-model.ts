@@ -15,7 +15,7 @@ import { cableSpecText, type CableItem } from "../device-links.ts";
 import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
 import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
-import { gatewayProductOf, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
+import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
 import { jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
@@ -129,7 +129,9 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const plain = groupWord(prefix, category?.name ?? block?.name ?? "");
   const link = first.typical;
   const wiring = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId)?.wiring : undefined;
-  const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? `${plain} with PIM` : `${gear.product || "Wireless"} Gateways`;
+  // Only a door whose Typical holds a lock gateway is "with PIM": a Verkada alarm's wireless hub is a hub, no more
+  // (Clifton access: WH-1-01 read "Wireless Hub with PIM").
+  const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? (hasGateway(wiring) ? `${plain} with PIM` : plain) : `${gear.product || "Wireless"} Gateways`;
   return `To ${devices.length === 1 ? singularWord(word) : word} (Typ. of ${devices.length}):`;
 }
 
