@@ -15,6 +15,7 @@ import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList } from "./left-panel.ts";
+import { focusDeskForKeys } from "./tab-start.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
@@ -409,6 +410,19 @@ function walkPanelRows(event: KeyboardEvent): boolean {
   return true;
 }
 
+/**
+ * A panel shut by its key while it held the keys: they go to the desk. They fell to nothing, so the
+ * next arrow, Delete or Esc did nothing at all until a click (keys-only walk, fault 50).
+ */
+function keysBackToDesk(): void {
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    // The panel may still be sliding shut, with the field he was in drawn for a few frames more.
+    const lost = !active || active === document.body || (chromeState().leftPanel === null && active.closest("[data-left-panel-host]") !== null) || (active instanceof HTMLElement && active.getClientRects().length === 0);
+    if (lost) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
+  });
+}
+
 function landKeysInPane(pane: LeftPane, tries: number): void {
   requestAnimationFrame(() => {
     if (chromeState().leftPanel !== pane) return;
@@ -482,6 +496,7 @@ function bindKeys(): void {
         event.preventDefault();
         setChromeState({ leftPanel: null, leftPanelChosen: true });
         applyChromeState();
+        keysBackToDesk();
         return;
       }
       const pane = PANEL_KEYS.find(([id]) => matchesShortcut(event, id))?.[1];
@@ -493,6 +508,7 @@ function bindKeys(): void {
         // opened by key does in VS Code and Visio's task panes. They stayed on the plan, a dozen Tabs
         // away, so the key showed the panel but could not use it (keys-only walk, fault 44).
         if (chromeState().leftPanel === pane) landKeysInPane(pane, 6);
+        else keysBackToDesk();
         return;
       }
       if (matchesShortcut(event, "panel-stencil") && !inField) {

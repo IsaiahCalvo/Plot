@@ -770,4 +770,17 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.activeElement?.matches(".dock-btn") ?? false, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+
+  it("a left panel shut with its key while it holds the keys gives them to the plan", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    for (const shut of ["Alt+0", "Alt+5"]) {
+      await page.keyboard.press("Alt+5");
+      await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+      await page.keyboard.press(shut);
+      // The keys fell to nothing: no arrow, Delete or Esc did anything until a click.
+      await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    }
+    await page.context().close();
+  }, 120_000);
 });
