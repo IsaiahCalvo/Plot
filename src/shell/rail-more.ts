@@ -1,3 +1,4 @@
+import { armed } from "./armed.ts";
 import { icon } from "./icons.ts";
 import { cancelRowDrag } from "./legend-row-drag.ts";
 
@@ -167,6 +168,19 @@ export function closeRailLayers(): boolean {
   return true;
 }
 
+/** The table builds after the click, and the shut window hands its keys back to its button first: wait for both. */
+function keysToGrid(): void {
+  const until = performance.now() + 4000;
+  let sink: Element | null = null;
+  let held = 0;
+  const tick = (): void => {
+    held = sink && document.activeElement === sink ? held + 1 : 0;
+    if (held === 0 && armed.focusGrid()) sink = document.activeElement;
+    if (held < 3 && performance.now() < until) window.setTimeout(tick, 60);
+  };
+  tick();
+}
+
 const LEAVES = "[data-move-plan], [data-trace-start], [data-map-open], [data-underlay-replace], [data-underlay-remove], [data-forward], [data-page-go], [data-pathway-pick], [data-show-on], [data-show-table], [data-symbol-off='move'], .pc-link";
 
 function onClick(event: MouseEvent): void {
@@ -193,6 +207,13 @@ function onClick(event: MouseEvent): void {
   }
   if (from.closest("[data-rail-close]")) {
     closeRailLayers();
+    return;
+  }
+  // Open the Cable Types table: the window shuts and the table takes the keys. The window stayed
+  // up over the table it had just opened, and held the keys (fault 68).
+  if (open.window && from.closest("[data-rail-window-pop] [data-front-cable-table]")) {
+    closeRailLayers();
+    keysToGrid();
     return;
   }
   // A press on the backdrop closes the window; a press outside a More popover closes it.
@@ -225,6 +246,8 @@ export function installRailMore(): void {
     }
     // A field's own Esc puts its old value back first; the next Esc closes.
     const field = event.target;
+    // Esc in the blank row of Add an abbreviation drops that row (front-abbr-add.ts); it shut the whole window (fault 65).
+    if (field instanceof Element && field.closest(".fp-abbr-draft")) return;
     if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.ppEdit !== undefined && field.value !== (field.dataset.ppWas ?? field.value)) return;
     event.preventDefault();
     event.stopImmediatePropagation();

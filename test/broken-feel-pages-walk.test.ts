@@ -1003,4 +1003,95 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await undoLabel(page)).toBe("Nothing to undo");
     await page.context().close();
   }, 120_000);
+
+  it("in the Abbreviations window Tab stops on every button, Esc in a blank new row keeps the window, and Code, Tab, Meaning, Enter adds the pair", async () => {
+    const page = await open();
+    await openSheet(page, "A2");
+    const win = '[data-rail-window-pop="front-abbr"]';
+    const at = (): Promise<string> => page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return "";
+      if (el.matches("[data-front-abbr-add]")) return "add";
+      if (el.matches("[data-rail-close]")) return "close";
+      if (el.dataset.frontAbbrSort) return `sort:${el.dataset.frontAbbrSort}`;
+      if (el.dataset.frontAbbrDrop) return `x:${el.dataset.frontAbbrDrop}`;
+      if (el.dataset.abbrGrip) return `grip:${el.dataset.abbrGrip}`;
+      if (el.dataset.ppEdit) return `${el.dataset.ppEdit}:${el.dataset.code ?? ""}`;
+      return el.tagName;
+    });
+    const shown = (): Promise<boolean> => page.evaluate((sel) => !document.querySelector<HTMLElement>(sel)?.hidden, win);
+    await page.locator('[data-rail-window="front-abbr"]:visible').focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-front-abbr-add]") ?? false, undefined, { timeout: 5000 });
+    const first = await page.evaluate((sel) => document.querySelector<HTMLElement>(`${sel} [data-abbr-code]`)?.dataset.abbrCode ?? "", win);
+    // Tab hopped from field to field: a row's x and its grip ("Arrow keys move it one row") were out of reach.
+    const stops: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      await page.keyboard.press("Tab");
+      stops.push(await at());
+    }
+    expect(stops).toEqual(["sort:az", "sort:za", `front-abbr-edit:${first}`, `x:${first}`, `grip:${first}`]);
+    // Shift+Tab on the first field went nowhere: it now walks back to Add and round through Close.
+    const back: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press("Shift+Tab");
+      back.push(await at());
+    }
+    expect(back.slice(0, 5)).toEqual([`x:${first}`, `front-abbr-edit:${first}`, "sort:za", "sort:az", "add"]);
+    expect(back[5]).toBe("close");
+    await page.keyboard.press("Tab");
+    expect(await at()).toBe("add");
+    // Esc in the blank new row drops the row; it shut the whole window.
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.dataset.ppEdit === "front-abbr-code", undefined, { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector(".fp-abbr-draft") === null, undefined, { timeout: 5000 });
+    expect(await shown()).toBe(true);
+    expect(await at()).toBe("add");
+    // Code, Tab, Meaning, Enter: Tab wiped the code, and Enter then said "Type the code first".
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.dataset.ppEdit === "front-abbr-code", undefined, { timeout: 5000 });
+    await page.keyboard.type("ZZQ");
+    await page.keyboard.press("Tab");
+    expect(await at()).toBe("front-abbr-meaning:");
+    await page.keyboard.type("Zed test");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((sel) => document.querySelector(`${sel} [data-abbr-code="ZZQ"]`) !== null, win, { timeout: 8000 });
+    expect(await shown()).toBe(true);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-front-abbr-add]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("the Cable Types window: its Add box is blank after an add, it shows above an open table, and Open the table shuts it and gives the table the keys", async () => {
+    const page = await open();
+    await openSheet(page, "A2");
+    const win = '[data-rail-window-pop="front-cables"]';
+    const shown = (): Promise<boolean> => page.evaluate((sel) => !document.querySelector<HTMLElement>(sel)?.hidden, win);
+    await page.locator('[data-rail-window="front-cables"]:visible').focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.dataset.ppEdit === "front-cable-add", undefined, { timeout: 5000 });
+    await page.keyboard.type("zq9");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Add Cable Type/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 8000 });
+    // The box kept "zq9", as if it were still to send.
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value)).toBe("");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.ppEdit)).toBe("front-cable-add");
+    // Open the Cable Types table, by keys: the window stayed up over the table and held the keys.
+    await page.locator(`${win} [data-front-cable-table]`).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 8000 });
+    expect(await shown()).toBe(false);
+    // With the table's band open, a window comes above it: the band covered its lower half.
+    await page.locator('[data-rail-window="front-abbr"]:visible').click();
+    await page.waitForFunction(() => document.activeElement?.matches("[data-front-abbr-add]") ?? false, undefined, { timeout: 5000 });
+    const onTop = await page.evaluate(() => {
+      const box = document.querySelector('[data-rail-window-pop="front-abbr"] .rw-window')!.getBoundingClientRect();
+      const dock = document.querySelector(".schedule-dock")!.getBoundingClientRect();
+      const y = Math.min(box.bottom - 12, Math.max(dock.top + 12, box.top + 12));
+      const hit = document.elementFromPoint(box.left + box.width / 2, y);
+      return { overlap: box.bottom > dock.top + 20, inWindow: hit?.closest(".rw-window") != null };
+    });
+    expect(onTop).toEqual({ overlap: true, inWindow: true });
+    await page.context().close();
+  }, 120_000);
 });

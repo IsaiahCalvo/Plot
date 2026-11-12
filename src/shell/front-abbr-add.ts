@@ -73,8 +73,8 @@ export function bindAbbreviationAdd(): void {
       if (event.key !== "Escape") return;
       const draft = event.target instanceof Element ? event.target.closest(`.${DRAFT}`) : null;
       if (!draft) return;
-      const typed = [...draft.querySelectorAll<HTMLInputElement>("input")].some((input) => input.value.trim());
-      if (typed) return;
+      // Words in this field: its own Esc clears them first. A blank field drops the row, whatever the other holds.
+      if (event.target instanceof HTMLInputElement && event.target.value.trim()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const window = draft.closest(".rw-body")?.querySelector<HTMLElement>("[data-front-abbr-add]");
