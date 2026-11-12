@@ -250,6 +250,16 @@ export const ALTRONIX_LOCK: Supply = {
   board: "AL600ULXB", voltageSetting: "SW1 ON (12 VDC)",
   distribution: { model: "ACM8", description: "Access Power Controller, 8 Outputs", fai: true },
 };
+/**
+ * AL175ULX, a small lock supply for one or two maglocks (altronix.com/products/AL175ULX, read 2026-11-12): 12 or
+ * 24 VDC selectable, 1.75 A, two PTC outputs rated 2.5 A, supervised fire alarm disconnect, 115 VAC 0.6 A, BC300
+ * enclosure 13 x 12.5 x 3.25 in. EDC's Clifton access estimate buys it for the TD33 maglock doors (hub, job 35).
+ */
+export const ALTRONIX_AL175: Supply = {
+  maker: "Altronix", description: "Lock Power Supply, 2 PTC Outputs, Fire Alarm Disconnect", model: "AL175ULX", h: 13, w: 12.5, d: 3.25,
+  amps: 1.75, outputs: 2, outputAmps: 2.5, outputWord: "Output", inputAmps: 0.6,
+  voltageSetting: "12 VDC",
+};
 /** AL400ULX datasheet Rev. 08062026 p. 1-2, guide Rev. 013019 p. 2-7: 13 x 12.5 x 3.25 in, 3.5 A in, 4 A at 12 VDC, no fire alarm input. */
 export const ALTRONIX_BOARD: Supply = {
   maker: "Altronix", description: "Board Power Supply, 8 Fused Outputs", model: "AL400ULPD8", h: 13, w: 12.5, d: 3.25,
