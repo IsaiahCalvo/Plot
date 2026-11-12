@@ -1,3 +1,4 @@
+import { offerFirstPick } from "./first-pick.ts";
 import { applyClosetAction } from "../document/closet-apply.ts";
 import type { ClosetAction } from "../document/closet-actions.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
@@ -1138,6 +1139,15 @@ function syncHitWidth(): void {
   hitWidth = `${Math.round((HIT_PX / a) * 10000) / 10000}px`;
   svg.style.setProperty("--rs-hit", hitWidth);
 }
+
+offerFirstPick((back) => {
+  const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
+  if (!svg || !current || picked || member || (selection.get() ?? current.selection).kind !== "none") return false;
+  const keys = groupKeys(svg);
+  if (keys.length === 0) return false;
+  pickGroups([keys[back ? keys.length - 1 : 0]!], false);
+  return true;
+});
 
 export function bindRiserTrace(): void {
   // Hand-drawn risers and system diagrams pick like Visio pages too (diagram-page.ts).

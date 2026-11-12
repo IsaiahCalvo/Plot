@@ -706,4 +706,28 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => /A1 is a Typical\. To delete it/.test(document.body.textContent ?? ""), undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+
+  it("with the keys alone, Tab on a riser or a detail page picks the first thing, and Esc then Tab moves on", async () => {
+    const page = await open();
+    for (const [sheet, pickedNow] of [
+      ["C1", () => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
+      ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /accent-wash/.test(rule.cssText)))],
+    ] as const) {
+      await openSheet(page, sheet);
+      // Reach the page as the keys do: Tab from the last stop before it.
+      await page.locator(".strip-split").first().focus();
+      await page.keyboard.press("Tab");
+      await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+      expect(await page.evaluate(pickedNow)).toBe(false);
+      // Tab left the page for the tools: nothing on it could be picked without the mouse.
+      await page.keyboard.press("Tab");
+      await page.waitForFunction(pickedNow, undefined, { timeout: 5000 });
+      expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction((fn) => !(0, eval)(`(${fn})`)(), pickedNow.toString(), { timeout: 5000 });
+      await page.keyboard.press("Tab");
+      await page.waitForFunction(() => document.activeElement?.closest(".dock, [data-dock]") != null || document.activeElement?.matches(".dock-btn") === true, undefined, { timeout: 5000 });
+    }
+    await page.context().close();
+  }, 120_000);
 });
