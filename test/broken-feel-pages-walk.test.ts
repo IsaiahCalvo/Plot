@@ -730,4 +730,19 @@ describe("keys on the pages Plot draws, in the browser", () => {
     }
     await page.context().close();
   }, 120_000);
+
+  it("Esc shuts an open closet card first, even with the keys outside it", async () => {
+    const page = await open();
+    await openSheet(page, "C1");
+    const closet = (await page.locator("[data-desk]:not(.sp-desk) [data-open-closet]").first().boundingBox())!;
+    await page.mouse.dblclick(closet.x + closet.width / 2, closet.y + closet.height / 2);
+    await page.locator(".closet-card, [data-closet-card]").first().waitFor();
+    // Tab walked out of the card, here straight to Leave Viewport.
+    await page.locator(".mode-done").first().focus();
+    await page.keyboard.press("Escape");
+    // Esc left the Viewport and the card stayed up; no later Esc shut it.
+    await page.waitForFunction(() => document.querySelector(".closet-card, [data-closet-card]") === null, undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
+    await page.context().close();
+  }, 120_000);
 });
