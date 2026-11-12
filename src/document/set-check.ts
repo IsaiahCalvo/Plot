@@ -157,7 +157,7 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     counts: countChecks(document),
     plans,
     camerasWithoutCone,
-    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), tbd: runs.filter((run) => run.tbd).length, // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
+    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
       noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
   };
 }
