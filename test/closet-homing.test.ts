@@ -6,6 +6,7 @@ import { closetsOf, runsOf } from "../src/document/links/index.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { assignDoors, type JobDoor, type JobPanel } from "../src/document/panel-layout/doors.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
 import { act, withClosets } from "./riser-helpers.ts";
 
@@ -115,5 +116,29 @@ describe("an alarm panel on the closet wall (Davion IDF 2, BP-1-01)", () => {
     const riser = buildRiserModel(doc as never).closets.find((c) => c.closet.id === "idf")!;
     const a1 = doc.cableTypes!.find((type) => type.code === "A1")!.id;
     expect([...riser.bundles.left, ...riser.bundles.right].filter((item) => item.cableTypeId === a1).reduce((n, item) => n + item.count, 0)).toBe(2);
+  });
+});
+
+describe("alarm boards in different closets (Davion, BE-1-01 in the IDF, the panel in IDF 2)", () => {
+  const base = withClosets(job([["block-bp", 1], ["block-be", 2]]), [{ id: "a", name: "IDF 2", floor: 1 }, { id: "b", name: "IDF", floor: 1 }, { id: "c", name: "IDF 3", floor: 1 }]);
+  // The panel in IDF 2, the first expander in the IDF, the second (chained off the first) in IDF 3.
+  const doc = home(home(home(base, ["BP-1-01"], "a"), ["BE-1-01"], "b"), ["BE-1-02"], "c");
+  const d3 = doc.cableTypes!.find((type) => type.code === "D3")!.id;
+
+  it("the riser sends each board's RS-485 cable on to the closet of the board it lands on", () => {
+    const riser = buildRiserModel(doc as never);
+    const onward = (closetId: string) => (riser.closets.find((c) => c.closet.id === closetId)!.onward ?? []).map((item) => [item.closet.id, item.cables.filter((cable) => cable.cableTypeId === d3).reduce((n, cable) => n + cable.count, 0)]);
+    expect(onward("b")).toEqual([["a", 1]]);
+    expect(onward("c")).toEqual([["b", 1]]);
+    expect(onward("a")).toEqual([]);
+  });
+
+  it("the Cable Schedule names the closet a chained expander's cable ends in, not the board's tag", () => {
+    const table = setScheduleOf(doc as never, "cable");
+    const headers = table.columns.map((c) => c.header);
+    const rows = table.groups.flatMap((g) => g.rows).filter((r) => r.cells.includes("D3"));
+    const row = rows.find((r) => r.cells.some((cell) => cell.includes("BE-1-02")))!;
+    expect(row.cells[headers.indexOf("To")]).toBe("BE-1-01 RS-485 OUT");
+    expect(row.cells[headers.indexOf("Termination Location")]).toBe("IDF");
   });
 });

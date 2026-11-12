@@ -105,6 +105,12 @@ export type Sheet = {
    * kept on the drawing area.
    */
   readonly north?: { readonly deg: number; readonly hidden?: true; readonly corner?: FurnitureCorner; readonly shift?: { readonly xIn: number; readonly yIn: number } };
+  /**
+   * A plan that is not drawn to scale (an evacuation plan, a hand sketch). It keeps its working scale, so cones
+   * and cable lengths still measure, but the title block prints "NTS", the bar scale is left off and the Cable
+   * Schedule marks its lengths approximate, as an AutoCAD set marks an NTS view (coordinator, 2026-11-10).
+   */
+  readonly notToScale?: true;
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   /**
@@ -353,6 +359,7 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
   if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "photos" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
     return "None";
   }
+  if (sheet.notToScale && sheet.kind === "plan") return "NTS";
   const label = drawingScaleLabel(sheet, paper);
   // NTS is a floor plan's word (Section B); a system diagram or a plain Sheet elsewhere with no scale prints "None", as SE-011 D01 does (UI audit 2).
   if (label !== "None") return label;

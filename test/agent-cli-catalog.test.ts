@@ -39,7 +39,7 @@ const ALL = [
   "setDeviceCable", "setDeviceLinkText", "setDeviceTag", "setDeviceTypical", "setDeviceView", "setDimensionStyle", "setFloorRule", "setFrontCombine",
   "setHomeCloset", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
   "setRiserSystems", "setSeparateSites", "setRunEnd", "setRunLabel", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
-  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTagFit", "setTextBackground", "setTextSize", "setTypicalCode",
+  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTagFit", "setTextBackground", "setTextLook", "deleteShapes", "setTextSize", "setTypicalCode",
   "setTypicalWiring", "setUnderlayDisplay", "trimAt", "trimShape", "ungroupSelection", "unlinkDimension", "useProjectSymbolSize",
   // Wave 2 and 2b: front list sheet, riser labels, system diagram, enlarged plans, job mounting heights.
   "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
@@ -126,6 +126,10 @@ const ALL = [
   "setDevicePhoto", "setDevicePhotoNote",
   // A picture plan made larger with its Devices (Hazlet B02): plot sheet resize-plan.
   "resizePlan",
+  // A plan not drawn to scale keeps its working scale and prints NTS: plot sheet scale --nts.
+  "setSheetNotToScale",
+  // A symbol moved off its Device's real spot (AutoCAD: an attribute apart from its insertion point): plot device symbol.
+  "offsetDeviceSymbol",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

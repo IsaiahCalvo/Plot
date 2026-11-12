@@ -268,6 +268,8 @@ const LABELS: Record<string, string | null> = {
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
   setSheetOwnSite: "Change site and address",
+  setSheetNotToScale: "Mark plan not to scale",
+  offsetDeviceSymbol: "Move symbol off its spot",
   setSheetInSet: "Put Sheet in or out of the set",
   setNorthArrow: "Turn north arrow",
   placeClosetSpot: "Show closet on plan",
@@ -394,6 +396,8 @@ const LABELS: Record<string, string | null> = {
   setShapeStyle: "Change Style",
   setTextBackground: "Change text background",
   setTextSize: "Change text size",
+  setTextLook: "Change text",
+  deleteShapes: "Delete",
   calibrateDrawingScale: "Set Drawing Scale",
   setDrawingScale: "Set Drawing Scale",
 

@@ -3,7 +3,7 @@ import { deviceField, type Device } from "../device.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
-import { byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The paging schedules (docs/reference/paging-design.md 5b to 5d): one row
@@ -50,12 +50,17 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   const rows = pagingZones(host).map((z) => {
     const longest = longestOf(host, z);
     const rating = z.amp?.product?.rating;
+    // A zone of network speakers only has no 70 V line: no line volts, taps or line length limit, and its cable is
+    // the speakers' own data cable. CPC High Point's three Algo speakers read "70 V, 0 W, U1, 9000 ft" (look pass 11).
+    const ip = z.speakers.every((s) => s.ip || s.onLine) && z.speakers.some((s) => s.ip);
+    const ipOnly = !z.amp && z.speakers.every((s) => s.ip);
+    const own = [...new Set(z.speakers.flatMap((s) => cableCodesOf(host, bubbleCable(host, s.device))))].join(", ");
     return {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
-        z.number, z.name, z.speakers.every((s) => s.ip || s.onLine) && z.speakers.some((s) => s.ip) ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
-        z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), fmt(z.watts), rating ? String(rating) : "",
-        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", z.code, longest === null ? "" : String(longest), z.maxFt === null ? "" : String(z.maxFt), "Yes",
+        z.number, z.name, ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
+        ipOnly ? "" : z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), ipOnly ? "" : fmt(z.watts), rating ? String(rating) : "",
+        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
     };
   });

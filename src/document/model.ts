@@ -41,6 +41,7 @@ import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
+import { withTextLook, type TextLook } from "./text-look.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
@@ -271,7 +272,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SPOT_AT_MAX_IN, SPOT_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -616,6 +617,8 @@ export type PlotAction =
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
+  /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
+  | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
@@ -649,6 +652,10 @@ export type PlotAction =
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   /** Canvas points (6.29 pt on 11x17 is 13.72): text-size.ts. */
   | { readonly type: "setTextSize"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly sizePt: number }
+  /** A Text box's weight; one line's turn, typeface and lean (text-look.ts). */
+  | { readonly type: "setTextLook"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly look: TextLook }
+  /** Shapes by id, as Erase takes them one at a time (plot shape delete). */
+  | { readonly type: "deleteShapes"; readonly sheetId: string; readonly shapeIds: readonly string[] }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   /**
    * A plan Sheet with no floor plan under it (a small site job with only a pole on it): its Drawing Scale
@@ -704,6 +711,11 @@ export type PlotAction =
   | { readonly type: "setBlockPin"; readonly blockId: string; readonly pin: DevicePin | null }
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
   | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
+  /**
+   * Move a Device's symbol off its real spot, or back (`Device.spotAt`): `by` moves the symbol and leaves the spot
+   * where it is; `reset` puts the symbol back on the spot.
+   */
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -777,7 +789,8 @@ export type PlotAction =
   | { readonly type: "drawSpline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly method: "fit" | "cv"; readonly knots: "chord" | "sqrt" | "uniform"; readonly closed: boolean; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
-  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
+  /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
+  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
@@ -2946,6 +2959,13 @@ function applyActionCore(input: {
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
+    case "setSheetNotToScale": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet can be marked not to scale.");
+      if (Boolean(current.notToScale) === action.on) return document;
+      const { notToScale: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
+    }
     case "setSheetInSet":
       return setSheetInSetOn(document, action.sheetId, action.inSet, input.now);
     case "editTitleBlockField":
@@ -3024,6 +3044,21 @@ function applyActionCore(input: {
     case "setTextSize": {
       const current = requireSheet(document, action.sheetId);
       return updateSheet(document, action.sheetId, wrapDrawError(() => withTextSize(current, action.shapeIds, action.sizePt)), input.now);
+    }
+    case "setTextLook": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, wrapDrawError(() => withTextLook(current, action.shapeIds, action.look)), input.now);
+    }
+    case "deleteShapes": {
+      let sheet = requireSheet(document, action.sheetId);
+      if (action.shapeIds.length === 0) throw new PlotDocumentError("Say which Shapes to delete");
+      for (const id of action.shapeIds) {
+        const shape = sheet.shapes.find((item) => item.id === id);
+        if (!shape) throw new PlotDocumentError("That Shape is not on this Sheet");
+        wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: shape.layerId, verb: "erase" }));
+        sheet = deleteShapeOn(sheet, id);
+      }
+      return pruneDocument(updateSheet(document, action.sheetId, sheet, input.now));
     }
     case "setTextBackground": {
       const current = requireSheet(document, action.sheetId);
@@ -3236,6 +3271,29 @@ function applyActionCore(input: {
       return eraseAtOn({ document, sheetId: action.sheetId, xIn: action.xIn, yIn: action.yIn, now: input.now });
     case "deleteSelection":
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
+    case "offsetDeviceSymbol": {
+      const sheet = requireSheet(document, action.sheetId);
+      const ids = new Set(action.deviceIds);
+      const by = action.by;
+      if (!action.reset && (!by || !Number.isFinite(by.dxIn) || !Number.isFinite(by.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        const place = device.placement;
+        if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
+        const was = device.spotAt ?? { dxIn: 0, dyIn: 0 };
+        // The spot stays: what the symbol gains, the offset back to the spot loses.
+        const move = action.reset ? { dxIn: was.dxIn, dyIn: was.dyIn } : by!;
+        const next = { dxIn: was.dxIn - move.dxIn, dyIn: was.dyIn - move.dyIn };
+        if (Math.abs(next.dxIn) > SPOT_AT_MAX_IN || Math.abs(next.dyIn) > SPOT_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SPOT_AT_MAX_IN} in of its real spot`);
+        if (move.dxIn === 0 && move.dyIn === 0) return device;
+        changed = true;
+        const { spotAt: _was, ...rest } = device;
+        const moved = { ...rest, placement: { ...place, xIn: place.xIn + move.dxIn, yIn: place.yIn + move.dyIn } };
+        return Math.hypot(next.dxIn, next.dyIn) < SPOT_AT_MIN_IN ? moved : { ...moved, spotAt: next };
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
     case "moveDevices": {
       const sheet = requireSheet(document, action.sheetId);
       // A Device on a locked Layer can be picked, to read its card, but not moved: Delete and Erase already
@@ -4259,6 +4317,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
+    ...(value.notToScale === true ? { notToScale: true as const } : {}),
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),

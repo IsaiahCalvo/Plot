@@ -185,13 +185,16 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const sizeIn = sizePt / 72;
   const baseline = (lineIn - sizeIn) / 2 + sizeIn * 0.8;
   const firstTop = tag ? y + Math.max(SHAPE_TEXT_PAD_Y_IN, (geom.heightIn - lines.length * lineIn) / 2) : y + SHAPE_TEXT_PAD_Y_IN;
+  // A Text box's words print in the colour set on it, as the desk shows them (hub, 2026-11-10: a set colour
+  // was stored and the words still printed navy). A Callout's colour is its leader's; its words stay navy.
+  const ink = geom.kind === "text" ? shape.stroke.color : SHAPE_TEXT_COLOR;
   lines.forEach((line, index) => {
     const top = firstTop + index * lineIn;
     if (!line || top > y + geom.heightIn) {
       return;
     }
     const left = tag ? x + Math.max(SHAPE_TEXT_PAD_X_IN, (geom.widthIn - (regular ? regularWidthIn : boldWidthIn)(line, sizePt)) / 2) : x + SHAPE_TEXT_PAD_X_IN;
-    const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: SHAPE_TEXT_COLOR };
+    const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink };
     // The words take the outline's opacity, as the desk paints them (UI audit 21).
     if (see) page.save().fillAlpha(see).strokeAlpha(see);
     if (background === "none") {

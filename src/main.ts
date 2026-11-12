@@ -1276,6 +1276,12 @@ function selectedSheet() {
 }
 
 function openSheet(id: string): void {
+  turnToSheet(id);
+  render();
+}
+
+/** openSheet without its paint, for a caller that changes more before it paints once (showDevice). */
+function turnToSheet(id: string): void {
   if (id !== state.selectedSheetId) {
     keepStandingRun();
     clearNoteOrMarkerSelection();
@@ -1288,7 +1294,6 @@ function openSheet(id: string): void {
   // Esc closes it.
   writeSession();
   setStatus(`Sheet ${drawingNumber(id)}`);
-  render();
 }
 
 /**
@@ -4699,7 +4704,9 @@ function showDevice(deviceId: string, zoom = false): void {
   }
   const sheetId = device.placement.sheetId;
   const moved = sheetId !== state.selectedSheetId;
-  if (moved) openSheet(sheetId);
+  // One paint for the Sheet and the pick: painted twice, a row of a Device on another Sheet cost two builds
+  // of the app's frame on a big job (Watchung Hills, Nov 10).
+  if (moved) turnToSheet(sheetId);
   state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
   syncSelectedDevice();
   // Picked on a Layer hidden on its Sheet: the plan shows nothing, so say why.

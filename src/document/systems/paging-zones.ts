@@ -230,7 +230,22 @@ export function ampZones(device: Device): string[] {
 
 /** How many 70 V channels an amplifier's Typical draws (V18: two); 0 when its Typical draws none. */
 export function ampChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  const drawn = drawnChannels(host, device);
+  // Nor more than the amplifier itself has: Kent Place's AMP-1-05, an NQ-A2120-G2 (one bridged 240 W line) on a
+  // two-channel Typical, fed a second zone on the riser that the Amplifier Schedule had no row for (look pass 11).
+  const made = drawn > 1 ? modelChannels(host, device) : 0;
+  return made ? Math.min(drawn, made) : drawn;
+}
+
+/** The 70 V lines an amplifier's Typical draws. */
+export function drawnChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   return typicalOfDevice(host, device)?.wiring?.cables.filter((c) => c.code.toUpperCase() === "U1").length ?? 0;
+}
+
+/** The channels of an amplifier Plot has figures for, by its typed Model or its Typical's part; 0 when it knows none. */
+export function modelChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  const product = ampProduct(device, host);
+  return product && SYSTEM_PRODUCTS.get(product.id) === product ? product.channels ?? 0 : 0;
 }
 
 /**

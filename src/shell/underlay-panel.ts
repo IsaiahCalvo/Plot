@@ -5,7 +5,7 @@ import { viewportBoxInches } from "../document/sheet.ts";
 import { turnFitGain } from "../document/turn-plan.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
-import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
+import { parseTextSize, textRegular, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUnderlayOpacity, clampUnderlayWeight, isUnderlayTone, underlayDisplayOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
@@ -196,7 +196,19 @@ export function textBackgroundRowHtml(shapes: readonly Shape[]): string {
   const sizeNow = sizes.size === 1 ? [...sizes][0]! : null;
   const sizeOptions = [...(sizeNow === null ? [{ value: "", label: "Mixed", on: true }] : []), ...textSizeChoices(sizeNow)];
   const sizeRow = ppKit.row("Size", ppKit.selectBox(`data-text-size="${ids}" ${off}`, sizeOptions, "Text size"));
-  return sizeRow + ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background"));
+  // Weight, said outright: a box drawn at a size was regular and nothing on the card could change it (hub, 2026-11-10).
+  const bold = (shape: Shape): boolean => (shape.geom.kind === "text" && shape.geom.face ? shape.geom.face === "bold" : (shape.geom.kind === "text" || shape.geom.kind === "callout") && !textRegular(shape.geom));
+  const weights = new Set(texts.map(bold));
+  const weightNow = weights.size === 1 ? [...weights][0]! : null;
+  const weightOptions = [
+    ...(weightNow === null ? [{ value: "", label: "Mixed", on: true }] : []),
+    { value: "regular", label: "Regular", on: weightNow === false },
+    { value: "bold", label: "Bold", on: weightNow === true },
+  ];
+  const weightRow = ppKit.row("Weight", ppKit.selectBox(`data-text-weight="${ids}" ${off}`, weightOptions, "Text weight"));
+  // One line lifted or turned (`face`) has no box behind it to set.
+  const boxed = texts.some((shape) => !(shape.geom.kind === "text" && shape.geom.face));
+  return sizeRow + weightRow + (boxed ? ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background")) : "");
 }
 
 let sliderHeld = false;
@@ -371,6 +383,13 @@ function onChange(event: Event): void {
     const shapeIds = field.dataset.textSize.split(",").filter(Boolean);
     if (sizePt !== null && shapeIds.length > 0) {
       send({ type: "setTextSize", sheetId: sheetId(), shapeIds, sizePt }, `Text at ${textSizeLabel(sizePt)}`);
+    }
+    return;
+  }
+  if (field instanceof HTMLSelectElement && field.dataset.textWeight !== undefined) {
+    const shapeIds = field.dataset.textWeight.split(",").filter(Boolean);
+    if ((field.value === "bold" || field.value === "regular") && shapeIds.length > 0) {
+      send({ type: "setTextLook", sheetId: sheetId(), shapeIds, look: { weight: field.value } }, field.value === "bold" ? "Text bold" : "Text regular");
     }
     return;
   }

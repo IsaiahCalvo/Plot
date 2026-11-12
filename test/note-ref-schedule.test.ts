@@ -17,12 +17,16 @@ beforeAll(() => {
 }, 120_000);
 
 describe("a note reference to a schedule", () => {
-  it("finds the schedule's first page with or without its page number", () => {
+  // With no page number it names every page of a schedule that runs over ("K01 through K09", look pass 11: a note
+  // that said "See K01" sent the reader to one ninth of the schedule). A one-page schedule still reads as its one number.
+  it("finds the schedule's first page by its number, and all its pages with none", () => {
     const first = allSheets(school).find((sheet) => /^schedule:[a-z]+:1$/i.test(sheet.generated?.key ?? ""))!;
     const kind = first.generated!.key.replace(/:1$/, "");
     const number = drawingNumber(first.id);
     expect(resolveRef(school, "sheet", `${kind}:1`)).toMatchObject({ text: number, ok: true });
-    expect(resolveRef(school, "sheet", kind)).toMatchObject({ text: number, ok: true });
+    const pages = allSheets(school).filter((sheet) => (sheet.generated?.key ?? "").startsWith(`${kind}:`));
+    const all = pages.length > 1 ? `${number} through ${drawingNumber(pages.at(-1)!.id)}` : number;
+    expect(resolveRef(school, "sheet", kind)).toMatchObject({ text: all, ok: true });
     expect(resolveRef(school, "sheet", "schedule:nothing")).toMatchObject({ text: "the nothing schedule", ok: false });
   });
 

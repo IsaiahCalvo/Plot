@@ -139,7 +139,7 @@ function cropArg(args: Args): UnderlayClip | undefined {
   }
   return { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! };
 }
-const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none (takes the scale off, floor plan or not)';
+const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]  |  plot sheet scale <job> <sheet> --nts [off]  |  plot sheet scale <job> <sheet> --scale "1\\" = 20\'-0\\"" (no floor plan) | --scale none (takes the scale off, floor plan or not)';
 
 export const PLAN_COMMANDS: Command[] = [
   {
@@ -249,8 +249,15 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:
-      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. --scale none clears it.",
+      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
     run: (ctx, args) => {
+      const nts = flag(args, "nts");
+      if (nts !== undefined) {
+        if (["scale", "from", "to", "length", "snap", "pages"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("--nts goes alone: plot sheet scale <job> <sheet> --nts, or --nts off.");
+        const on = !/^(off|false|no)$/i.test(nts.trim());
+        const result = write(ctx, args, (doc) => [{ type: "setSheetNotToScale", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, on }], on ? "Mark plan not to scale" : "Plan prints its scale again");
+        return { ...result, note: on ? `${drawingNumberOf(arg(args, 1, ""))} prints NTS with no bar scale. Its working scale stays, so cones and cable lengths still measure; the Cable Schedule marks those lengths approximate (±).` : `${drawingNumberOf(arg(args, 1, ""))} prints its scale and bar scale again.` };
+      }
       const typed = flag(args, "scale");
       if (typed !== undefined) {
         if (["from", "to", "length", "snap", "pages"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("--scale is for a Sheet with no floor plan; give it alone, or --from, --to and --length.");

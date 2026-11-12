@@ -167,7 +167,7 @@ export function closeRailLayers(): boolean {
   return true;
 }
 
-const LEAVES = "[data-move-plan], [data-trace-start], [data-map-open], [data-underlay-replace], [data-underlay-remove], [data-forward], [data-page-go], [data-pathway-pick], [data-show-on], [data-show-table], .pc-link";
+const LEAVES = "[data-move-plan], [data-trace-start], [data-map-open], [data-underlay-replace], [data-underlay-remove], [data-forward], [data-page-go], [data-pathway-pick], [data-show-on], [data-show-table], [data-symbol-off='move'], .pc-link";
 
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
