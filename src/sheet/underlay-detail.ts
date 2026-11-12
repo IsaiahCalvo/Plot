@@ -3,7 +3,7 @@ import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
-import { keepRawRaster, paintTone } from "./underlay-tone.ts";
+import { keepRawRaster, paintTone, paintToneInSlices } from "./underlay-tone.ts";
 import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
 
 /**
@@ -24,6 +24,21 @@ const KEEP = 4;
 const MAX_PX = 8_000_000;
 let doc: { key: string; pdf: Promise<Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>> } | null = null;
 let serial = 0;
+/** The pdf.js draw under way, if any. */
+let drawing: { cancel(): void } | null = null;
+
+/**
+ * The camera moved again: a sharp draw under way stops at once. Before, it ran
+ * to its end beside the gesture, 15 ms of pdf.js in each frame and then the
+ * tone over every pixel in one go, and its picture was thrown away anyway
+ * (Davion's ground floor: 100 to 140 ms of work 180 ms after each pause in a pan).
+ */
+export function holdUnderlayDetail(): void {
+  if (!drawing) return;
+  serial += 1;
+  drawing.cancel();
+  drawing = null;
+}
 
 function pdfFor(key: string, underlay: Underlay) {
   if (doc?.key !== key) {
@@ -128,7 +143,7 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
     return;
   }
   const mine = ++serial;
-  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, levels, weight, canvas: document.createElement("canvas") }, scale, cssW).then((detail) => {
+  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, levels, weight, canvas: document.createElement("canvas") }, scale, cssW, () => mine === serial).then((detail) => {
     if (!detail || mine !== serial || !base.isConnected) return;
     kept.unshift(detail);
     kept.splice(KEEP);
@@ -138,7 +153,7 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
   });
 }
 
-async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: number, cssW: number): Promise<Detail | null> {
+async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: number, cssW: number, wanted: () => boolean): Promise<Detail | null> {
   try {
     const pdf = await pdfFor(key, underlay);
     const page = await pdf.getPage(underlay.source.page);
@@ -150,13 +165,22 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
     const raw = document.createElement("canvas");
     raw.width = Math.max(1, Math.round(d.w * scale));
     raw.height = Math.max(1, Math.round(d.h * scale));
-    const context = raw.getContext("2d", { alpha: false });
-    if (!context) return null;
+    // Its pixels are read back for the tone, so it is drawn in memory: read from the graphics
+    // card, the whole draw waited inside one `getImageData` and no frame could come between.
+    const context = raw.getContext("2d", { alpha: false, willReadFrequently: true });
+    if (!context || !wanted()) return null;
     context.fillStyle = "#fff";
     context.fillRect(0, 0, raw.width, raw.height);
-    await page.render({ canvasContext: context, canvas: raw, viewport, ...pdfRenderOptions() }).promise;
+    const task = page.render({ canvasContext: context, canvas: raw, viewport, ...pdfRenderOptions() });
+    drawing = task;
+    try {
+      await task.promise;
+    } finally {
+      if (drawing === task) drawing = null;
+    }
+    if (!wanted()) return null;
     keepRawRaster(d.canvas, raw, (scale * cssW) / Math.max(0.01, underlay.placement.widthIn));
-    paintTone(d.canvas, d.tone, d.levels, d.weight);
+    if (!(await paintToneInSlices(d.canvas, d.tone, d.levels, d.weight, wanted))) return null;
     return d;
   } catch {
     return null;
