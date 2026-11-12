@@ -90,10 +90,11 @@ describe("UI audit 17: the pole's NetWay", { timeout: 120000 }, () => {
 
 describe("UI audit 17: Issue, print and the desk", { timeout: 120000 }, () => {
   it("names the cables that print no length, with the closet to tag", () => {
-    const text = issueWarnings(lot() as never).find((line) => line.includes("print no length"))!;
-    expect(text).toMatch(/^Cables C-01-01, C-01-02, C-01-03, C-01-04, C-01-05 and \d+ more on B01 print no length on the Cable Schedule\./);
-    expect(text).toContain("no home run and no tag for ENC-1 (Pole P6)");
-    expect(text).toMatch(/Draw a home run to (it|each), or place (its tag|their tags) on B01\.$/);
+    // The closet is on no plan at all: the cells read TBD, and one line for the job says why and what to do.
+    const text = issueWarnings(lot() as never).find((line) => line.includes("TBD for length"))!;
+    expect(text).toMatch(/^Cables C-01-01, C-01-02, C-01-03, C-01-04, C-01-05 and \d+ more on B01 print TBD for length on the Cable Schedule: ENC-1 \(Pole P6\) is on no plan yet\./);
+    expect(text).toMatch(/draw a home run to it or place its tag on the plan that shows it, and the lengths fill in\.$/);
+    expect(issueWarnings(lot() as never).join("\n")).not.toMatch(/print(s)? no length/);
     expect(issueWarnings(sample() as never).join("\n")).not.toMatch(/print(s)? no length/);
   });
 

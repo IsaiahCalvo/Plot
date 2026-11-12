@@ -1,8 +1,8 @@
-import { closetsOf, PATCH_SLOT } from "../links/types.ts";
+import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, deviceHomeFeet, estimateFeet, squareAcross } from "./route-estimate.ts";
+import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
@@ -87,6 +87,8 @@ export type CableRun = {
   /** "142 ft" off the drawn route, or a length set on the run; blank when nothing measures it. */
   readonly length: string;
   readonly feet: number | null;
+  /** No length yet because its closet is on no plan: the Length cell prints TBD, and Issue says so once (Rahway Franklin gap 4). */
+  readonly tbd?: true;
   /** The drawn Pathways it rides: "Home run to MDF, Conduit 3/4"". */
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
@@ -99,7 +101,7 @@ export type CableRun = {
 };
 
 /** What a row adds once its run and closet are known. */
-type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway">;
+type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd">;
 
 /** The codes a composite Cable Type stands for ("L1, L2, L3, L4"), or null when it is a plain cable. */
 export function compositeParts(host: SetScheduleHost, code: string): string[] | null {
@@ -420,7 +422,14 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   if (alarm) return alarm;
   const closet = landingClosetOf(host, device, run);
   const route = runRoute(host, device, run, closet);
-  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
+  // A closet nobody has put on a plan yet (a cabling request that names no closet): the length is to be determined.
+  // Only where the plan could measure it: a Sheet with no Drawing Scale has its own warning and stays blank.
+  const at = device.placement;
+  const plan = at.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === at.sheetId) : undefined;
+  // A home run drawn to it on any plan says where it is, tag or no tag.
+  const drawnTo = (end: Closet): boolean => host.sections.some((section) => section.sheets.some((sheet) => (sheet.pathways ?? []).some((pathway) => pathway.kind === "homeRun" && namesCloset(pathway.toLabel, end))));
+  const tbd = !route.length && closet !== null && closetSpotsOf(closet).length === 0 && plan !== undefined && planScaleOf(plan) !== null && !drawnTo(closet);
+  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway, ...(tbd ? { tbd: true as const } : {}) };
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */
@@ -745,6 +754,9 @@ export function withRouteColumns(table: SetTable): SetTable {
   return { ...table, columns: COLUMNS, groups: table.groups.map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, cells: from.map((at) => (at < 0 ? "" : (row.cells[at] ?? ""))) })) })) };
 }
 
+/** The Length cell of a cable whose closet is on no plan yet. TBD is on the Abbreviations list. */
+export const LENGTH_TBD = "TBD";
+
 /** Before a length measured on a plan marked not to scale. */
 export const APPROX_MARK = "±";
 
@@ -757,7 +769,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
   const typedRuns = new Set((host.cableRuns ?? []).filter((run) => run.lengthFt !== undefined).map((run) => run.id));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
-    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length || (run.tbd ? LENGTH_TBD : "");
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],

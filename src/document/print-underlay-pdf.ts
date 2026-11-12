@@ -1,4 +1,5 @@
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStream, PDFString } from "pdf-lib";
+import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
+import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { FADED_DISPLAY, UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, clampUnderlayWeight, underlayLevelsOf, underlayWeightOffsets, type UnderlayDisplay } from "./underlay-display.ts";
@@ -25,7 +26,47 @@ export type PdfUnderlayUse = {
   readonly source: PdfUnderlaySource;
   /** The page is drawn more than once with a Darken blend (added line weight), so its form must blend as one picture. */
   readonly bold?: true;
+  /** A cropped plan: the part of the page that shows, in the page's own space. Words wholly outside it leave the text layer. */
+  readonly keep?: KeepBox;
 };
+
+/**
+ * The part of the page that `seen` (paper inches) shows when the page is placed in `place`, in the page's
+ * own space: the placing matrix run backwards, so a turned page reads right too.
+ */
+export function underlayKeepBox(source: PdfUnderlaySource, place: RectIn, seen: RectIn): KeepBox | null {
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = underlayFormMatrix(source, place);
+  const det = a * d - b * c;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return null;
+  const back = (xIn: number, yIn: number): { x: number; y: number } => {
+    const x = xIn * PT_PER_IN - e;
+    const y = ARCH_D_HEIGHT_PT - yIn * PT_PER_IN - f;
+    return { x: (d * x - c * y) / det + source.box.left, y: (-b * x + a * y) / det + source.box.bottom };
+  };
+  const corners = [back(seen.x, seen.y), back(seen.x + seen.w, seen.y), back(seen.x + seen.w, seen.y + seen.h), back(seen.x, seen.y + seen.h)];
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  if (![...xs, ...ys].every(Number.isFinite)) return null;
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/** The embedded page's content with the words its crop hides taken out (pdf-text-crop.ts); left as it was on any doubt. */
+function cropFormText(out: PDFDocument, ref: PDFRef, keep: KeepBox): void {
+  try {
+    const form = out.context.lookup(ref);
+    if (!(form instanceof PDFRawStream)) return;
+    const was = decodePDFRawStream(form).decode();
+    const next = dropTextOutside(was, keep);
+    if (!next || next === was) return;
+    const made = out.context.flateStream(next);
+    for (const [key, value] of form.dict.entries()) {
+      if (key.asString() !== "/Length" && key.asString() !== "/Filter" && key.asString() !== "/DecodeParms") made.dict.set(key, value);
+    }
+    out.context.assign(ref, made);
+  } catch {
+    // The page prints as it was.
+  }
+}
 
 export const UNDERLAY_FORM_NAME = "UL1";
 const SAT_GS = "ULsat";
@@ -355,9 +396,10 @@ export async function attachPdfUnderlays(
     const source = use.source.doc.getPage(use.source.pageIndex);
     const embedded = await out.embedPage(source, { ...use.source.box });
     const hidden = hiddenLayerNames(use.source.doc);
-    if (hidden.size > 0 || use.bold) {
+    if (hidden.size > 0 || use.bold || use.keep) {
       await embedded.embed();
     }
+    if (use.keep) cropFormText(out, embedded.ref, use.keep);
     if (hidden.size > 0) {
       hideCopiedLayers(out, embedded.ref, hidden);
     }

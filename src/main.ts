@@ -158,6 +158,7 @@ import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
+import { closetStepsOwed, setClosetStepsLate } from "./shell/page-rail.ts";
 import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
@@ -701,6 +702,13 @@ function saveSoon(okPrefix: string): void {
         arm(HAND_REST_MS);
         return;
       }
+      // The schedules those pages print, one a turn, before the write lays the pages out: the settle then finds
+      // them worked out, and a key pressed meanwhile waits for one schedule and not for all of them (the settle
+      // was one task of 150 to 250 ms on a 537 Device job, most of it the Cable Schedule and the parts list).
+      if (pagesLate && state.document && !gestureLive && warmNextSetSchedule(state.document)) {
+        arm(0);
+        return;
+      }
       fieldSaveTimer = undefined;
       void persistOpen(okPrefix);
     }, afterMs);
@@ -991,6 +999,14 @@ function settleLatePages(): boolean {
   state.document = settled;
   return true;
 }
+
+/** The late pages, then the Next card's closet steps that waited with them (page-rail.ts). True when either wants a paint. */
+function settleLatePagesAndCard(): boolean {
+  const pages = settleLatePages();
+  const card = !pagesLate && state.document ? closetStepsOwed(state.document) : false;
+  return pages || card;
+}
+setClosetStepsLate(() => pagesLate);
 
 const history = createHistory();
 
@@ -3340,7 +3356,7 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
 }
 
 async function writeStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
-  if (settleLatePages()) render();
+  if (settleLatePagesAndCard()) render();
   const now = state.document;
   const path = state.openPath;
   const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
@@ -3417,7 +3433,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
     return null;
   }
   // The file never holds pages a quick edit left unworked.
-  if (settleLatePages()) render();
+  if (settleLatePagesAndCard()) render();
   state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;

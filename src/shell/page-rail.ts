@@ -166,9 +166,57 @@ type ClosetSteps = { closetOffPlan?: string; closetOffPlanId?: string; closetOff
 /** The closet steps of the Next card, worked out once per job object: the rail paints often and Land all's plan reads every cable. */
 const closetStepCache = new WeakMap<PlotDocument, ClosetSteps>();
 
+/**
+ * While a quick edit's pages are owed (main.ts `pagesLate`), the closet steps are owed with them. They read
+ * every cable's length and Land all's plan: 42 ms of the paint after each Device move on a 537 Device job,
+ * for a card that almost never changes on a move. The paint shows the last answer, and the save that lays the
+ * pages out asks again (`closetStepsOwed`), when the cable rows it needs are worked out anyway.
+ */
+let stepsLate: () => boolean = () => false;
+let lastSteps: ClosetSteps | null = null;
+let shownStale = false;
+let lastFor: PlotDocument | null = null;
+
+/** What changes when he only looks: nothing the closet steps read. */
+const LOOK_KEYS: ReadonlySet<string> = new Set(["selection", "lastOpenSheetId", "scheduleView", "viewportViews"]);
+
+/** Every field of the job is the same object but the ones that only say what is picked or open. */
+function sameJobBut(a: PlotDocument, b: PlotDocument): boolean {
+  const one = a as unknown as Record<string, unknown>;
+  const two = b as unknown as Record<string, unknown>;
+  for (const key of new Set([...Object.keys(one), ...Object.keys(two)])) if (!LOOK_KEYS.has(key) && key !== "project" && one[key] !== two[key]) return false;
+  // The save stamps the Project's time; nothing else of it may differ.
+  const was = a.project as unknown as Record<string, unknown>;
+  const now = b.project as unknown as Record<string, unknown>;
+  return was === now || [...new Set([...Object.keys(was), ...Object.keys(now)])].every((key) => key === "updatedAt" || was[key] === now[key]);
+}
+
+export function setClosetStepsLate(late: () => boolean): void {
+  stepsLate = late;
+}
+
+/** After the late pages settle: true when the card on screen showed an older answer that has since changed. */
+export function closetStepsOwed(document: PlotDocument): boolean {
+  if (!shownStale) return false;
+  shownStale = false;
+  const shown = JSON.stringify(lastSteps);
+  return JSON.stringify(closetSteps(document, allSheets(document))) !== shown;
+}
+
 export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): ClosetSteps {
   const hit = closetStepCache.get(document);
   if (hit) return hit;
+  // A pick, a Sheet opened, a schedule's view: a new job object with the same job in it. The answer holds
+  // (it was 36 ms of every click on a Device on a 537 Device job).
+  if (lastSteps && lastFor && sameJobBut(lastFor, document)) {
+    closetStepCache.set(document, lastSteps);
+    lastFor = document;
+    return lastSteps;
+  }
+  if (lastSteps && stepsLate()) {
+    shownStale = true;
+    return lastSteps;
+  }
   const closets = document.closets ?? [];
   // A job with a home run drawn measures from it; only a job with neither is asked for the tag.
   const drawn = sheets.some((sheet) => (sheet.pathways ?? []).length > 0);
@@ -176,7 +224,7 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
   // A plan whose cables print no length because it shows no home run and no closet tag (two building walk,
   // 2026-11-09: four Annex cameras ran to the main building's MDF, and only Issue said so).
   const lost = off || !document.stencil ? undefined : noLengths(document as never, sheets).flatMap((warning) => {
-    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.closets.length !== 1) return [];
+    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.noSpot || warning.closets.length !== 1) return [];
     const name = warning.closets[0]!.replace(/ \(.*\)$/, "");
     const closet = closets.find((item) => item.name === name);
     return closet ? [{ closet: closet.name, closetId: closet.id, sheetId: warning.sheetId, number: warning.number }] : [];
@@ -188,6 +236,8 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
     ...(plans.length > 0 ? { cablesToLand: plans.reduce((sum, plan) => sum + plan.count, 0), ...(plans.length === 1 ? { landOn: plans[0]!.switchName } : {}) } : {}),
   };
   closetStepCache.set(document, made);
+  lastSteps = made;
+  lastFor = document;
   return made;
 }
 
