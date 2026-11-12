@@ -730,7 +730,7 @@ export type PlotAction =
    * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
    * `to` sets it that far from the spot, `reset` puts it back on the spot. The Device's place never changes.
    */
-  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true; /** false: no dot and leader at the real spot; true: draw them again. */ readonly mark?: boolean }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -3374,22 +3374,23 @@ function applyActionCore(input: {
       const sheet = requireSheet(document, action.sheetId);
       const ids = new Set(action.deviceIds);
       const said = action.to ?? action.by;
-      if (!action.reset && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      if (!action.reset && action.mark === undefined && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
       for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
         if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
         const was = device.symbolAt ?? { dxIn: 0, dyIn: 0 };
-        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : { dxIn: was.dxIn + action.by!.dxIn, dyIn: was.dyIn + action.by!.dyIn };
+        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : action.by ? { dxIn: was.dxIn + action.by.dxIn, dyIn: was.dyIn + action.by.dyIn } : { dxIn: was.dxIn, dyIn: was.dyIn };
+        const quiet = action.mark === undefined ? Boolean(device.symbolAt?.noMark) : !action.mark;
         if (Math.abs(next.dxIn) > SYMBOL_AT_MAX_IN || Math.abs(next.dyIn) > SYMBOL_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SYMBOL_AT_MAX_IN} in of its real spot`);
         const move = { dxIn: next.dxIn - was.dxIn, dyIn: next.dyIn - was.dyIn };
-        if (move.dxIn === 0 && move.dyIn === 0) return device;
+        if (move.dxIn === 0 && move.dyIn === 0 && quiet === Boolean(device.symbolAt?.noMark)) return device;
         changed = true;
         const { symbolAt: _was, ...rest } = device;
         // A bubble he pinned stays where it is on the paper: its offset is from the symbol's middle, which moved.
         const pinned = { ...(device.tagAt ? { tagAt: { ...device.tagAt, dxIn: device.tagAt.dxIn - move.dxIn, dyIn: device.tagAt.dyIn - move.dyIn } } : {}) };
-        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: next };
+        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: quiet ? { ...next, noMark: true as const } : next };
       });
       return changed ? withDevices(document, devices, input.now) : document;
     }
