@@ -77,11 +77,15 @@ export function textGeomWithLook<G extends TextGeom | CalloutGeom>(geom: G, look
 export function withTextLook(sheet: Sheet, shapeIds: readonly string[], look: TextLook): Sheet {
   const clean = cleanLook(look);
   const ids = new Set(shapeIds);
+  let changed = false;
   const shapes = sheet.shapes.map((shape): Shape => {
     const geom = shape.geom;
     if (!ids.has(shape.id) || (geom.kind !== "text" && geom.kind !== "callout")) return shape;
     const next = lookOn(geom, clean);
-    return next === geom ? shape : { ...shape, geom: next };
+    // The same look again is no change: Enter then the field's own change sent the turn twice, and Undo took two presses.
+    if (next === geom || JSON.stringify(next) === JSON.stringify(geom)) return shape;
+    changed = true;
+    return { ...shape, geom: next };
   });
-  return { ...sheet, shapes };
+  return changed ? { ...sheet, shapes } : sheet;
 }

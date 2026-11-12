@@ -57,11 +57,18 @@ export function drawMovedFrom(page: PdfPageBuilder, device: Placed, view: { x: n
   ], "f");
 }
 
-/** The real spot's dot, on paper. */
-export const SPOT_DOT_IN = 0.035;
+/**
+ * The real spot's dot and its leader, on paper. The first were a 0.035 in dot and a hairline: on a speckled scan
+ * the dot read as dirt and the line as a stray stroke through a name (hub, Hazlet, 2026-11-10). The dot is now a
+ * plain mark and the leader is near a bubble leader's weight, run to the symbol's edge.
+ */
+export const SPOT_DOT_IN = 0.07;
+export const SPOT_LEADER_IN = 0.012;
+/** How far from the symbol's middle the leader stops, as a share of its smaller side: at its edge, not short of it. */
+export const SPOT_REACH = 0.42;
 
 /**
- * A symbol moved off its Device's real spot (`Device.spotAt`): a dot on the spot and a thin leader from it to
+ * A symbol moved off its Device's real spot (`Device.symbolAt`; `spotAt` on the drawn Device): a dot on the spot and a leader from it to
  * the symbol, as a tag's leader runs to its Device. Drawn under the Devices.
  */
 export function drawSpotLeader(page: PdfPageBuilder, device: Placed, view: { x: number; y: number }): void {
@@ -73,12 +80,12 @@ export function drawSpotLeader(page: PdfPageBuilder, device: Placed, view: { x: 
   const sx = cx + at.dxIn;
   const sy = cy + at.dyIn;
   const length = Math.hypot(at.dxIn, at.dyIn);
-  const reach = Math.max(p.widthIn, p.heightIn) * 0.5;
+  const reach = Math.min(p.widthIn, p.heightIn) * SPOT_REACH;
   page.fillRgb(MARK_INK).circleIn(sx, sy, SPOT_DOT_IN / 2, "f");
   if (length <= reach) return;
   const ux = -at.dxIn / length;
   const uy = -at.dyIn / length;
-  page.strokeRgb(MARK_INK).lineWidthIn(LINE_IN).dashIn([]).lineIn(sx, sy, sx + ux * (length - reach), sy + uy * (length - reach));
+  page.strokeRgb(MARK_INK).lineWidthIn(SPOT_LEADER_IN).dashIn([]).lineIn(sx, sy, sx + ux * (length - reach), sy + uy * (length - reach));
 }
 
 /** The status mark at the symbol's top right, and a demolition X through the symbol: drawn over the Devices. */

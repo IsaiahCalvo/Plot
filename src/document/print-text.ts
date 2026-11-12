@@ -145,6 +145,24 @@ export function shapeLineIn(sizePt = SHAPE_TEXT_PT): number {
 
 /** A text geometry grown, never shrunk, to hold its words. */
 export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" }>(geom: G): G {
+  // One-line Text in a face of its own (Detach's words, a turned or typeface line) never wraps: measured in the bold
+  // print face, a regular line read as two lines and its box doubled in height each time the job was opened.
+  if ((geom as { readonly face?: string }).face) return geom;
   const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular");
   return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
+}
+
+type Wrapped = { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" };
+
+/** Whether a box is just as tall as its wrapped words: Plot set that height, not him, so it may follow the words down again. */
+export function textHugsWords(geom: Wrapped): boolean {
+  if ((geom as { readonly face?: string }).face) return false;
+  return Math.abs(geom.heightIn - shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular")) < 1e-3;
+}
+
+/** The narrowest box that holds the longest word on one line at this size, so no word breaks mid-word. */
+export function widestWordBoxIn(text: string, sizePt = SHAPE_TEXT_PT, regular = false): number {
+  const widthOf = regular ? regularWidthIn : boldWidthIn;
+  const widest = Math.max(0, ...text.split(/\s+/).map((word) => widthOf(word, sizePt)));
+  return Math.round((widest + SHAPE_TEXT_PAD_X_IN * 2 + 0.005) * 10000) / 10000;
 }

@@ -1,7 +1,7 @@
 import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { cleanFillStyle, FILL_GRAY, FILL_PRESETS, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyle, type FillStyleInput } from "../document/fill-style.ts";
 import { hatchPattern } from "../document/hatch.ts";
-import { wallDraft } from "../sheet/wall-focus.ts";
+import { keepWallFill, wallDraft } from "../sheet/wall-focus.ts";
 import { repaintApp } from "./contracts.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
@@ -90,12 +90,13 @@ export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline =
   return typeof refused === "string" ? refused : undefined;
 }
 
-/** The Wall tool's Next wall Fill: kept for this session, as its Thickness is. */
+/** The Wall tool's Next wall Fill: kept on this computer for the next job too (wall-focus.ts). */
 function editNextWall(edit: ShapeStyleEdit): string | void {
   if (!edit.fill) return;
   try {
     const now = wallDraft.fill ?? { kind: "solid" as const, color: WALL_SOLID_GRAY };
     wallDraft.fill = cleanFillStyle(edit.fill, now, { scale: 0.35, solid: WALL_SOLID_GRAY, hatch: "#131313" });
+    keepWallFill(wallDraft.fill);
     repaintApp.peek()?.();
   } catch (error) {
     return error instanceof Error ? error.message : String(error);

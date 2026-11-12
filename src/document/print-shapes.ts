@@ -11,6 +11,7 @@ import { paintLiftedImage, paintLiftedText } from "./print-lifted-text.ts";
 import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { drawDimensions } from "./print-dimensions.ts";
 import { paintOsmCredit, paintShapeFill } from "./print-fill.ts";
+import { shapesUnderWalls } from "./fill-paint.ts";
 import {
   boldWidthIn,
   regularWidthIn,
@@ -164,7 +165,10 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const background = textBackgroundOf(geom);
   page.save();
   if (background !== "none") {
-    page.fillRgb(SHAPE_TEXT_FILL).rectIn(x, y, geom.widthIn, geom.heightIn, "f");
+    // A bordered box's fill stops at the middle of its line: painted to the box's edge it covered the inner half of
+    // the 0.5 pt border, and a viewer at 150 dpi then dropped the top and left sides (South Amboy's "MDF (3)").
+    const half = background === "border" ? Math.min(shape.stroke.weightIn / 2, geom.widthIn / 2, geom.heightIn / 2) : 0;
+    page.fillRgb(SHAPE_TEXT_FILL).rectIn(x + half, y + half, geom.widthIn - half * 2, geom.heightIn - half * 2, "f");
   }
   page.pathIn(
     { xIn: x, yIn: y },
@@ -248,13 +252,10 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
     // A plan's Wipeouts print right after its picture (drawWipeouts, print.ts), under the cones;
     // on any other page, here, under the walls and every other Shape.
     if (part !== "strokes") paintWipeouts(page, shapes, o);
-    drawWallScene(page, sheet, wallScene(sheet, wordsAndGlyphs(sheet, planText, devices)));
-    page.roundStroke();
-    if (planNeedsCasing(sheet, true)) {
-      paintCasings(page, shapes.filter((shape) => !shape.wipeout), o);
-    }
-    for (const shape of shapes) {
-      if (shape.wipeout) continue;
+    // A solid Fill that lies over a Wall goes under the walls, as the desk stacks it (shapesUnderWalls).
+    const under = shapesUnderWalls(shapes);
+    const drawOne = (shape: Shape): void => {
+      if (shape.wipeout) return;
       // Each Shape on its own Layer's PDF layer (pdf-layers.ts).
       page.inLayer(shape.layerId, () => {
         if (shape.geom.kind === "symbol") {
@@ -279,7 +280,18 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
         paintCloudDelta(page, shape, o);
         if (alpha !== null) page.restore().roundStroke();
       });
+    };
+    if (under.size > 0) {
+      page.save().roundStroke();
+      for (const shape of shapes) if (under.has(shape.id)) drawOne(shape);
+      page.dashIn([]).restore();
     }
+    drawWallScene(page, sheet, wallScene(sheet, wordsAndGlyphs(sheet, planText, devices)));
+    page.roundStroke();
+    if (planNeedsCasing(sheet, true)) {
+      paintCasings(page, shapes.filter((shape) => !shape.wipeout && !under.has(shape.id)), o);
+    }
+    for (const shape of shapes) if (!under.has(shape.id)) drawOne(shape);
     page.dashIn([]);
     drawDimensions(page, sheet);
   }

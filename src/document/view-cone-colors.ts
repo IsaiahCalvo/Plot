@@ -61,6 +61,9 @@ export function coneColors(document: ColorDocument, device: Device, polygons: nu
   return [CONE_MODEL_COLORS[index % CONE_MODEL_COLORS.length]!];
 }
 
+/** At or under this opacity a plan picture's edge no longer shows on paper. */
+const SEEN_EDGE_OPACITY = 0.25;
+
 /**
  * Where cones may draw, in the Viewport's own inches: the Viewport frame, and
  * the plan picture inside it when the Sheet shows one. A cone that ran past
@@ -74,7 +77,9 @@ export function coneClipBox(sheet: Sheet): { x: number; y: number; w: number; h:
   const view = viewportBoxInches(sheet);
   const frame = { x: 0, y: 0, w: view.w, h: view.h };
   const underlay = sheet.viewport.underlay;
-  if (!underlay || !underlayPrints(sheet) || underlayDisplayOf(underlay).tone === "faded") return frame;
+  const display = underlayDisplayOf(underlay);
+  // A scan hidden or turned down to nearly nothing under traced Walls has no edge to see either (hub, St Leos, Nov 12).
+  if (!underlay || !underlayPrints(sheet) || display.tone === "faded" || display.opacity <= SEEN_EDGE_OPACITY) return frame;
   const p = shownPlacement(underlay);
   const x = Math.max(0, p.xIn);
   const y = Math.max(0, p.yIn);

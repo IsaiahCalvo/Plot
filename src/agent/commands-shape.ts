@@ -2,7 +2,7 @@ import { canFill, cleanFillStyle, fillOf, fillWord, type FillStyleInput } from "
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { HATCH_PATTERNS, hatchPattern } from "../document/hatch.ts";
-import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { allSheets, type Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { TextLook } from "../document/text-look.ts";
@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "../document/underlay.ts";
 import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
-import { geomBox } from "../document/shapes.ts";
+import { geomBox, shownBox } from "../document/shapes.ts";
 import { canWipeout, outlineBox, planColorAround, WIPEOUT_PAPER } from "../document/wipeout.ts";
 
 /** A drawn Shape's box as `outlineBox` gives it. */
@@ -32,11 +32,42 @@ function shapeOutlineBox(shape: Shape): { x0: number; y0: number; x1: number; y1
 
 const DASH: Readonly<Record<string, readonly number[]>> = { solid: [], dash: [0.08, 0.05], dashdot: [0.12, 0.04, 0.02, 0.04] };
 
+/** Where a Shape sits, in Viewport inches: its box, and the points that make it when it has few enough to read. */
+function whereRow(shape: Shape) {
+  const r = (v: number): number => Math.round(v * 1000) / 1000;
+  const pt = (p: { readonly xIn: number; readonly yIn: number }): [number, number] => [r(p.xIn), r(p.yIn)];
+  const box = shownBox(shape);
+  const g = shape.geom;
+  const out: Record<string, unknown> = { box: { x: r(box.xIn), y: r(box.yIn), w: r(box.widthIn), h: r(box.heightIn) } };
+  if (g.kind === "line" || g.kind === "arrow" || g.kind === "wall") {
+    out.from = pt(g.a);
+    out.to = pt(g.b);
+  }
+  if (g.kind === "wall") {
+    out.thicknessIn = r(g.thicknessIn);
+    out.openings = g.openings.length;
+  }
+  if (g.kind === "polyline" || g.kind === "zone") {
+    out.points = g.points.map(pt);
+    if (g.kind === "polyline") out.closed = g.closed;
+  }
+  if (g.kind === "circle" || g.kind === "arc") {
+    out.center = [r(g.cx), r(g.cy)];
+    out.radiusIn = r(g.r);
+  }
+  if (g.kind === "arc") {
+    out.startDeg = r((g.startRad * 180) / Math.PI);
+    out.endDeg = r((g.endRad * 180) / Math.PI);
+  }
+  return out;
+}
+
 function shapeRow(shape: Shape) {
   const fill = fillOf(shape);
   return {
     id: shape.id,
     kind: shape.geom.kind,
+    ...whereRow(shape),
     fill: canFill(shape) ? { ...fill, word: fillWord(fill) } : null,
     outline: { color: shape.stroke.color, weightIn: shape.stroke.weightIn, dash: shape.stroke.dash },
     ...(shape.wipeout ? { wipeout: true } : {}),
@@ -123,10 +154,24 @@ function strokeEdit(args: Args): ShapeStyleEdit["stroke"] {
 }
 
 /** The points a Wipeout goes round: --box x,y,w,h or --points "x,y x,y x,y". */
-function wipeoutOutline(args: Args): { a: { xIn: number; yIn: number }; b: { xIn: number; yIn: number } } | { points: { xIn: number; yIn: number }[] } | null {
+function wipeoutOutline(args: Args): { a: { xIn: number; yIn: number }; b: { xIn: number; yIn: number } } | { points: { xIn: number; yIn: number }[]; ends?: { xIn: number; yIn: number }[] } | null {
   const box = words(args, "box", "x,y,w,h in Viewport inches");
   const points = words(args, "points", '"x,y x,y x,y" in Viewport inches');
-  if (box !== undefined && points !== undefined) throw new ArgsError("Give --box or --points, not both.");
+  const line = words(args, "line", '"x,y x,y": the two ends of a wall patch');
+  if ([box, points, line].filter((v) => v !== undefined).length > 1) throw new ArgsError("Give one of --box, --points or --line.");
+  if (line !== undefined) {
+    const ends = line.trim().split(/\s+/).map((pair) => pair.split(",").map((v) => Number(v.trim())));
+    const thick = num(args, "thick");
+    if (ends.length !== 2 || ends.some((pt) => pt.length !== 2 || pt.some((v) => !Number.isFinite(v)))) throw new ArgsError(`--line takes two ends, like "10,8 12,8", not "${line}".`);
+    if (thick === undefined || !(thick > 0) || thick > 2) throw new ArgsError("Say how thick the patch is on the Sheet: --thick 0.08 (inches, up to 2).");
+    const [[x0, y0], [x1, y1]] = ends as [[number, number], [number, number]];
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1e-6) throw new ArgsError("The two ends of --line are the same spot.");
+    // Square ends, no casing: a bar as thick as the scan's wall, so a gap in it closes with no white halo.
+    const nx = (-(y1 - y0) / len) * (thick / 2);
+    const ny = ((x1 - x0) / len) * (thick / 2);
+    return { points: [{ xIn: x0 + nx, yIn: y0 + ny }, { xIn: x1 + nx, yIn: y1 + ny }, { xIn: x1 - nx, yIn: y1 - ny }, { xIn: x0 - nx, yIn: y0 - ny }], ends: [{ xIn: x0 - ((x1 - x0) / len) * thick, yIn: y0 - ((y1 - y0) / len) * thick }, { xIn: x1 + ((x1 - x0) / len) * thick, yIn: y1 + ((y1 - y0) / len) * thick }] };
+  }
   if (box !== undefined) {
     const n = box.split(",").map((v) => Number(v.trim()));
     if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2]! <= 0 || n[3]! <= 0) throw new ArgsError(`--box takes x,y,w,h with a width and height over 0, like 12,8,1.5,1, not "${box}".`);
@@ -156,6 +201,25 @@ async function planPictures(sheets: readonly Sheet[]): Promise<Pictures> {
     }
   }
   return out;
+}
+
+/** The plan picture's color just past a wall patch's two ends: the wall it joins. Null when the plan is no picture. */
+function wallColorAt(sheet: Sheet, ends: readonly { xIn: number; yIn: number }[], picture: PicturePixels | null): string | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "image" || !picture) return null;
+  const p = underlay.placement;
+  const got: number[][] = [];
+  for (const end of ends) {
+    const u = (end.xIn - p.xIn) / p.widthIn;
+    const v = (end.yIn - p.yIn) / p.heightIn;
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+    const i = (Math.floor(v * picture.height) * picture.width + Math.floor(u * picture.width)) * 3;
+    got.push([picture.rgb[i]!, picture.rgb[i + 1]!, picture.rgb[i + 2]!]);
+  }
+  if (got.length === 0) return null;
+  // The darker end: an end that fell on the gap itself reads as paper.
+  const pick = got.reduce((a, b) => (a[0]! + a[1]! + a[2]! <= b[0]! + b[1]! + b[2]! ? a : b));
+  return `#${pick.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures): string {
@@ -191,7 +255,7 @@ export const SHAPE_COMMANDS: Command[] = [
   {
     name: "shape list",
     usage: "plot shape list <job> <sheet>",
-    summary: "The shapes drawn on one Sheet: id, kind, Fill (for shapes with an inside) and outline color, weight and dash; for Text also its words, spot, color, weight, size and turn.",
+    summary: "The shapes drawn on one Sheet: id, kind, where it sits in Viewport inches (its box; a line or Wall its two ends, a polyline its points, a circle or arc its center and radius), Fill (for shapes with an inside) and outline color, weight and dash; for Text also its words, spot, color, weight, size and turn.",
     run: (ctx, args) => read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((shape) => (shape.geom.kind === "text" || shape.geom.kind === "callout" ? { ...shapeRow(shape), ...textRow(shape) } : shapeRow(shape)))),
   },
   {
@@ -239,21 +303,27 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape wipeout",
-    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --ids a,b [--color plan|paper|5a5f63]',
+    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --line "x,y x,y" --thick 0.08 | --ids a,b [--color plan|wall|paper|5a5f63]',
     summary:
-      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). One undo step.",
+      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; black on a PDF plan). One undo step.",
     run: async (ctx, args) => {
       const outline = wipeoutOutline(args);
       const ids = words(args, "ids", "shape ids, comma separated");
-      if (!outline && ids === undefined) throw new ArgsError('Say where: --box x,y,w,h, --points "x,y x,y x,y" or --ids of drawn Shapes.');
+      if (!outline && ids === undefined) throw new ArgsError('Say where: --box x,y,w,h, --points "x,y x,y x,y", --line "x,y x,y" --thick 0.08, or --ids of drawn Shapes.');
       if (outline && ids !== undefined) throw new ArgsError("Give --box or --points for a new Wipeout, or --ids for drawn Shapes, not both.");
       const color = words(args, "color", "plan, paper or a hex code");
-      const wantsPlan = color === undefined || color.trim().toLowerCase() === "plan";
+      const wantsPlan = color === undefined || ["plan", "wall"].includes(color.trim().toLowerCase());
       const pictures = wantsPlan ? await planPictures(read(ctx, args, (doc) => allSheets(doc))) : new Map();
       const steps = (doc: PlotDocument): PlotAction[] => {
         if (outline) {
           const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
           const pts = "points" in outline ? outline.points : [outline.a, outline.b];
+          if ("ends" in outline && outline.ends) {
+            // A wall patch takes the wall's own color past its ends; on a PDF plan, black.
+            const { ends, ...shape } = outline;
+            const wall = color === undefined || color.trim().toLowerCase() === "wall" ? (wallColorAt(sheet, ends, pictures.get(sheet.id) ?? null) ?? "#000000") : wipeoutColor(sheet, color, outlineBox(pts), pictures);
+            return [{ type: "drawWipeout", sheetId: sheet.id, ...shape, color: wall }];
+          }
           return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures) }];
         }
         return findShapes(doc, ids!).map(({ sheet, ids: list }) => {
@@ -273,9 +343,9 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape text",
-    usage: 'plot shape text <job> <sheet> --at x,y --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
+    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
     summary:
-      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
       const color = words(args, "color", "a hex code like 000000");
@@ -307,7 +377,9 @@ export const SHAPE_COMMANDS: Command[] = [
         const result = write(ctx, args, steps, "Change text");
         return { ...result, ...(flag(args, "dry-run") ? {} : { shapes: read(ctx, args, (doc) => findShapes(doc, ids).flatMap(({ sheet, ids: list }) => sheet.shapes.filter((s) => list.includes(s.id)).map(textRow))) }) };
       }
-      const at = parsePairArg(args, "at", "the box's top left, like 4.5,3.2");
+      const center = flag(args, "center") !== undefined ? parsePairArg(args, "center", "where the words' middle goes, like 4.5,3.2") : null;
+      if (center && flag(args, "at") !== undefined) throw new ArgsError("Give --at (the box's top left) or --center (the words' middle), not both.");
+      const at = center ?? parsePairArg(args, "at", "the box's top left, like 4.5,3.2, or --center x,y");
       const text = words(args, "text", "the words");
       if (!text?.trim()) throw new ArgsError('Say the words: --text "ROOM 104".');
       const size = num(args, "size");
@@ -317,10 +389,10 @@ export const SHAPE_COMMANDS: Command[] = [
       const before = new Set(read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((s) => s.id)));
       const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
-        return [{
+        const draw = (origin: { xIn: number; yIn: number }): PlotAction => ({
           type: "drawText",
           sheetId: sheet.id,
-          origin: { xIn: at.x, yIn: at.y },
+          origin,
           text,
           // A room name's box fits its words unless a width is said: the Text tool's 2 in box covered the plan round it.
           ...(width !== undefined ? { widthIn: width } : { widthIn: fitWidthIn(text, size, look.weight === "bold"), heightIn: 0.05 }),
@@ -328,7 +400,12 @@ export const SHAPE_COMMANDS: Command[] = [
           background: (background ?? "none") as "none" | "white" | "border",
           ...(stroke ? { stroke } : {}),
           ...(hasLook ? { look } : {}),
-        }];
+        });
+        if (!center) return [draw({ xIn: at.x, yIn: at.y })];
+        // --center: draw it once on a copy to learn its size (a turned line's box too), then put its middle on the spot.
+        const tried = findSheetRef(applyAction({ document: doc, action: draw({ xIn: at.x, yIn: at.y }) }), arg(args, 1, "")).shapes.find((shape) => !before.has(shape.id))!;
+        const box = shownBox(tried);
+        return [draw({ xIn: at.x - (box.xIn + box.widthIn / 2 - at.x), yIn: at.y - (box.yIn + box.heightIn / 2 - at.y) })];
       };
       const result = write(ctx, args, steps, "Text");
       if (flag(args, "dry-run")) return result;
@@ -342,6 +419,35 @@ export const SHAPE_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, arg(args, 1, "the shape ids")).map(({ sheet, ids }) => ({ type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }));
       return write(ctx, args, steps, "Delete");
+    },
+  },
+  {
+    name: "shape to-wall",
+    usage: "plot shape to-wall <job> <ids> [--thick 0.06] [--color 000000]",
+    summary:
+      "Turn drawn Lines and Polylines into Walls where they lie, as redrawing each with the Wall tool: the Wall runs down the Line's middle, takes the Line's color unless --color is given, joins its neighbours and can take doors and windows. --thick is the Wall's thickness in Sheet inches (left out, the Wall tool's own). A curved Line, a Shape on a locked Layer or any other kind is refused and nothing changes. One undo step.",
+    run: (ctx, args) => {
+      const thick = flag(args, "thick") !== undefined ? num(args, "thick") : undefined;
+      const ink = flag(args, "color");
+      const color = ink === undefined ? undefined : `#${ink.replace(/^#/, "").toLowerCase()}`;
+      if (color !== undefined && !/^#[0-9a-f]{6}$/.test(color)) throw new ArgsError("--color is a hex code like 000000");
+      const steps = (doc: PlotDocument): PlotAction[] =>
+        findShapes(doc, arg(args, 1, "the shape ids")).flatMap(({ sheet, ids }) => {
+          const walls: PlotAction[] = ids.map((id) => {
+            const shape = sheet.shapes.find((one) => one.id === id)!;
+            const stroke = { color: color ?? shape.stroke.color };
+            const size = thick !== undefined ? { thicknessIn: thick } : {};
+            if (shape.geom.kind === "line" && !shape.geom.mid) return { type: "drawWall", sheetId: sheet.id, a: shape.geom.a, b: shape.geom.b, stroke, ...size };
+            if (shape.geom.kind === "polyline" && !shape.wipeout && shape.geom.points.length >= 2) return { type: "drawWalls", sheetId: sheet.id, points: shape.geom.points, closed: shape.geom.closed, stroke, ...size };
+            throw new ArgsError(`${id.slice(0, 8)} is a ${shape.geom.kind === "line" ? "curved Line" : shape.wipeout ? "Wipeout" : shape.geom.kind}. Only straight Lines and Polylines turn into Walls. Nothing changed.`);
+          });
+          return [...walls, { type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }];
+        });
+      const before = flag(args, "dry-run") ? [] : read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.map((one) => one.id)));
+      const result = write(ctx, args, steps, "Lines to Walls");
+      if (flag(args, "dry-run")) return result;
+      const was = new Set(before);
+      return { ...result, walls: read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.filter((one) => !was.has(one.id) && one.geom.kind === "wall").map(shapeRow))) };
     },
   },
   {

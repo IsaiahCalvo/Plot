@@ -168,7 +168,9 @@ export const PATCH_SLOT = "patch";
  * moving the box moved every length). Null for any other Shape.
  */
 export function closetTagPoint(shape: { readonly geom: { readonly kind: string } } | undefined): { xIn: number; yIn: number } | null {
-  const geom = shape?.geom as { kind: string; origin?: { xIn: number; yIn: number }; widthIn?: number; heightIn?: number; tip?: { xIn: number; yIn: number } } | undefined;
+  const geom = shape?.geom as { kind: string; origin?: { xIn: number; yIn: number }; widthIn?: number; heightIn?: number; tip?: { xIn: number; yIn: number }; measure?: { xIn: number; yIn: number } } | undefined;
+  // An arrow aimed into the room (`measure`) leaves the spot where it was: no length moves.
+  if (geom?.kind === "callout" && geom.measure) return { xIn: geom.measure.xIn, yIn: geom.measure.yIn };
   if (geom?.kind === "callout" && geom.tip) return { xIn: geom.tip.xIn, yIn: geom.tip.yIn };
   if (geom?.kind === "text" && geom.origin) return { xIn: geom.origin.xIn + (geom.widthIn ?? 0) / 2, yIn: geom.origin.yIn + (geom.heightIn ?? 0) / 2 };
   return null;

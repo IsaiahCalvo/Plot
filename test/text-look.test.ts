@@ -43,6 +43,8 @@ describe("a Text box's colour, weight and turn", () => {
     expect(geom.background).toBe("none");
     expect(texts(doc)[0]!.stroke.color).toBe("#000000");
     expect(geomOf(parsePlot(serializePlot(doc))).rotDeg).toBe(-90);
+    // The same turn sent again (Enter, then the field's own change) is no second step.
+    expect(act(doc, look(doc, { rotDeg: 270 }))).toBe(doc);
     const corners = textCorners(geom);
     const middle = { xIn: corners.reduce((sum, p) => sum + p.xIn, 0) / 4, yIn: corners.reduce((sum, p) => sum + p.yIn, 0) / 4 };
     expect(shapeHitsPoint(texts(doc)[0]!, middle, 0.02)).toBe(true);
