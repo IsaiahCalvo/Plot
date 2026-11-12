@@ -519,6 +519,11 @@ export type PlotDocument = {
   /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's 3 years. */
   readonly licenseYears?: LicenseYears;
   /**
+   * The Bill of Materials lists no licenses: the job's estimate carries none (the owner renews his own, or they are
+   * sold on another order; Hoboken, Clifton and Manchester Phase 3, 2026-11-12). Absent: licenses are counted and listed.
+   */
+  readonly licensesOff?: true;
+  /**
    * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
    * so the job is brought onto it once when it opens (old-frame.ts): its plans
    * slide whole inside the new frame and its typed scales keep their meaning.
@@ -595,7 +600,7 @@ export type PlotAction =
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
-  | { readonly type: "setLicenseYears"; readonly years: LicenseYears }
+  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -2866,9 +2871,10 @@ function applyActionCore(input: {
     }
     case "setLicenseYears": {
       if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
-      if ((document.licenseYears ?? 3) === action.years) return document;
-      const { licenseYears: _was, ...rest } = document;
-      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      const off = action.off ?? Boolean(document.licensesOff);
+      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff)) return document;
+      const { licenseYears: _was, licensesOff: _off, ...rest } = document;
+      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
@@ -4529,6 +4535,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
+    ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
