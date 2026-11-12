@@ -39,7 +39,9 @@ export async function rasterPdfUnderlay(input: {
     const target = input.tone ? document.createElement("canvas") : input.canvas;
     target.width = Math.max(1, Math.round(viewport.width));
     target.height = Math.max(1, Math.round(viewport.height));
-    const context = target.getContext("2d", { alpha: false });
+    // A toned plan's pixels are read back (underlay-tone.ts), so its raster is drawn in memory:
+    // read from the graphics card, the read waits for the whole draw in one long task.
+    const context = target.getContext("2d", { alpha: false, willReadFrequently: Boolean(input.tone) });
     if (!context) {
       throw new Error("Plot can't draw that PDF");
     }

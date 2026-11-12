@@ -118,6 +118,45 @@ export function paintTone(canvas: HTMLCanvasElement, tone: UnderlayTone, levels 
   else delete canvas.dataset.weight;
 }
 
+/** Pixels toned in one turn of `paintToneInSlices`: about 5 ms of work. */
+const SLICE_PX = 1_000_000;
+
+/**
+ * `paintTone` for a canvas not on screen yet, a band of rows a turn, so a frame
+ * comes between the bands: toning a sharp plan's 8 million pixels in one go
+ * held the desk for 30 to 45 ms. False when `wanted` said to stop; the canvas
+ * is then left unmarked and must not be shown.
+ */
+export async function paintToneInSlices(canvas: HTMLCanvasElement, tone: UnderlayTone, levels: number, weightPt: number, wanted: () => boolean): Promise<boolean> {
+  const raw = rawRasterOf(canvas);
+  if (!raw || tone === "color" || raw.width * raw.height <= SLICE_PX) {
+    paintTone(canvas, tone, levels, weightPt);
+    return true;
+  }
+  const stretch = tone === "faded" ? levels : 0;
+  const weight = weightPt > 0 && ((canvas as Toned).__plotPxPerIn ?? 0) > 0 ? weightPt : 0;
+  canvas.width = raw.width;
+  canvas.height = raw.height;
+  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+  if (!context) return false;
+  context.drawImage(raw, 0, 0);
+  thickenRaster(context, raw, weight, (canvas as Toned).__plotPxPerIn ?? 0);
+  const rows = Math.max(1, Math.floor(SLICE_PX / canvas.width));
+  for (let y = 0; y < canvas.height; y += rows) {
+    await new Promise<void>((done) => setTimeout(done, 0));
+    if (!wanted()) return false;
+    const image = context.getImageData(0, y, canvas.width, Math.min(rows, canvas.height - y));
+    toneFadedPixels(image.data, stretch, tone === "photo" ? PHOTO : MATRIX);
+    context.putImageData(image, 0, y);
+  }
+  canvas.dataset.baked = tone;
+  if (stretch > 0) canvas.dataset.levels = levelsMark(stretch);
+  else delete canvas.dataset.levels;
+  if (weight > 0) canvas.dataset.weight = levelsMark(weight);
+  else delete canvas.dataset.weight;
+  return true;
+}
+
 /**
  * The `#underlay-tone` filter (desk.ts) tones what is not baked: a picture
  * Underlay and the added views' canvases. Its first stage is the levels
