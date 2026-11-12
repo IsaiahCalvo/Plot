@@ -748,6 +748,14 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         { title: "Custom Sort...", onclick: () => openSortBox(live, cx) },
         { type: "line", title: "" },
         { title: "Filter by Selected Cell's Value", onclick: () => filterByValue(live, cx, cellValue) },
+        // The column's own filter list sat behind the arrow in its header, which only the mouse could
+        // press: no key reached the tick boxes, Text Filters or Clear Filter (keys-only walk, fault 63).
+        { title: `Filter "${colTitle}"...`, onclick: () => {
+          const head = live.host.querySelector<HTMLElement>(`thead td[data-x="${cx}"]`);
+          if (!head) return;
+          if (!live.filterOn) setFilterOn(live, true);
+          openColumnFilter(live, cx, head);
+        } },
         ...(live.filters.has(cx) ? [{ title: `Clear Filter From "${colTitle}"`, onclick: () => { live.filters.delete(cx); live.filterFresh = true; refilter(live); } }] : []),
         ...(live.filters.size > 0 ? [{ title: "Reapply", shortcut: keyText("grid-reapply"), onclick: () => { live.filterFresh = true; refilter(live); } }] : []),
         { type: "line", title: "" },
