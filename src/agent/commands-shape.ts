@@ -425,7 +425,7 @@ export const SHAPE_COMMANDS: Command[] = [
     name: "shape to-wall",
     usage: "plot shape to-wall <job> <ids> [--thick 0.06] [--color 000000]",
     summary:
-      "Turn drawn Lines and Polylines into Walls where they lie, as redrawing each with the Wall tool: the Wall runs down the Line's middle, takes the Line's color unless --color is given, joins its neighbours and can take doors and windows. --thick is the Wall's thickness in Sheet inches (left out, the Wall tool's own). A curved Line, a Shape on a locked Layer or any other kind is refused and nothing changes. One undo step.",
+      "Turn drawn Lines and Polylines into Walls where they lie, as redrawing each with the Wall tool: the Wall runs down the Line's middle, takes the Line's color unless --color is given, joins its neighbors and can take doors and windows. --thick is the Wall's thickness in Sheet inches (left out, the Wall tool's own). A curved Line, a Shape on a locked Layer or any other kind is refused and nothing changes. One undo step.",
     run: (ctx, args) => {
       const thick = flag(args, "thick") !== undefined ? num(args, "thick") : undefined;
       const ink = flag(args, "color");
