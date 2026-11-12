@@ -115,6 +115,36 @@ function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: n
 
 const KINDS = PATHWAY_KINDS.join("|");
 
+type Spot = { xIn: number; yIn: number };
+
+/**
+ * A short leg carried on to the closet along a route already drawn: from the leg's last point straight to the
+ * nearest point of the trunk (a trunk leg it meets square on before a nearer corner), then down the trunk to its end. Ten outlets off one corridor run each needed the
+ * whole route typed again with the shared legs laid on top of each other (hub, Rahway Roosevelt B04, 2026-11-12).
+ */
+export function joinedRoute(leg: readonly Spot[], trunk: readonly Spot[]): Spot[] {
+  const from = leg[leg.length - 1]!;
+  // A leg that meets a trunk leg square on wins over a nearer corner, so the stub is not drawn at a slant.
+  let best = { d: Infinity, at: from, next: trunk.length, square: false };
+  for (let i = 0; i + 1 < trunk.length; i += 1) {
+    const a = trunk[i]!;
+    const b = trunk[i + 1]!;
+    const len2 = (b.xIn - a.xIn) ** 2 + (b.yIn - a.yIn) ** 2;
+    const raw = len2 < 1e-12 ? 0 : ((from.xIn - a.xIn) * (b.xIn - a.xIn) + (from.yIn - a.yIn) * (b.yIn - a.yIn)) / len2;
+    const t = Math.min(1, Math.max(0, raw));
+    const square = len2 >= 1e-12 && raw >= 0 && raw <= 1;
+    const at = { xIn: a.xIn + (b.xIn - a.xIn) * t, yIn: a.yIn + (b.yIn - a.yIn) * t };
+    const d = Math.hypot(at.xIn - from.xIn, at.yIn - from.yIn);
+    if (square === best.square ? d < best.d - 1e-9 : square) best = { d, at, next: i + 1, square };
+  }
+  const out: Spot[] = [...leg];
+  for (const point of [best.at, ...trunk.slice(best.next)]) {
+    const last = out[out.length - 1]!;
+    if (Math.hypot(point.xIn - last.xIn, point.yIn - last.yIn) > 1e-6) out.push({ xIn: round(point.xIn), yIn: round(point.yIn) });
+  }
+  return out;
+}
+
 export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway list",
@@ -124,17 +154,26 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway add",
-    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02]`,
-    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. Devices the route passes join it; --devices adds others. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it; with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
-        const kind = kindArg(args);
+        // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
+        const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
+        if (trunk && trunk.sheet.id !== sheet.id) throw new ArgsError(`${flag(args, "joins")} is on another Sheet. A leg joins a route on its own Sheet.`);
+        const kind = kindArg(args) ?? trunk?.pathway.kind;
         if (!kind) throw new ArgsError(`Give --kind (${KINDS})`);
         const patch = patchArgs(doc, args);
         if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
-        const action: PlotAction = { type: "drawPathway", sheetId: sheet.id, kind, points: patch.points, size: patch.size, toLabel: patch.toLabel, spacingFt: patch.spacingFt, deviceIds: patch.deviceIds };
-        return [action];
+        const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
+        const id = crypto.randomUUID();
+        const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, deviceIds: patch.deviceIds };
+        // A leg that rides a trunk passes every Device on it, and they have routes of their own: it serves the Devices
+        // named and no other (DO-2-03, only passed, joined DO-2-04's run).
+        // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
+        const exact = patch.deviceIds !== undefined;
+        return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }] : [action];
       }),
   },
   {
@@ -168,7 +207,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "device tag",
     usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
-    summary: "Pin a Device's tag bubble at an offset from it: Sheet inches from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
+    summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
     run: (ctx, args) => {
       let said: TagSaid[] = [];
       const result = write(ctx, args, (doc) => {

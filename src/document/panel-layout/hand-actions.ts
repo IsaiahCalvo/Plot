@@ -5,7 +5,7 @@ import type { PanelHost } from "./doors.ts";
 import { boardByModel, boardChoices, panelAddedKey, panelBoardKey, panelHandOf, panelPortKey, panelSupplyKey, SUPPLY_CHOICES, supplyByModel, supplyStem } from "./hand.ts";
 import { portsOf } from "./hand-build.ts";
 import { gatewayModel } from "./wireless.ts";
-import { panelJob } from "./index.ts";
+import { existingFamily, panelJob } from "./index.ts";
 
 /**
  * His hand changes to a panel as steps (slice 11), each one undo step, each
@@ -116,6 +116,15 @@ function dropAdded(host: Host, build: PanelBuild, board: PlacedBoard, by?: Overr
 }
 
 function addBoard(host: Host, action: Extract<PanelHandAction, { type: "addPanelBoard" }>): Host {
+  // An existing panel: Plot draws none of its boards, but a new board hung on its bus is bought and takes this job's doors.
+  const kept = panelJob(host).existing.find((one) => one.panel.device.id === action.panelId || one.panel.tag.toUpperCase() === action.panelId.trim().toUpperCase());
+  if (kept) {
+    const family = existingFamily(kept.panel, kept.doors);
+    const board = boardByModel(family, action.model);
+    const choices = boardChoices(family).map((one) => one.model);
+    if (!board) throw new PanelHandError(choices.length ? `${kept.panel.tag} takes ${listed(choices)}. Pick one of them.` : `${kept.panel.tag} is a LENS cabinet. Plot draws no boards in it yet.`);
+    return withOverride(host, panelAddedKey(kept.panel.device.id), [...panelHandOf(host, kept.panel.device.id).added, board.model], action.by);
+  }
   const build = buildOf(host, action.panelId);
   const board = boardByModel(build.family, action.model);
   const choices = boardChoices(build.family).map((one) => one.model);

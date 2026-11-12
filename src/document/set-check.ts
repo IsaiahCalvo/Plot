@@ -140,8 +140,9 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     .map((row) => ({ symbol: row.code || row.name, placed: onPlans.get(row.blockId) ?? 0 }));
   const sheets = setSheets(document);
   // A site Sheet with no plan under it (a pole in a lot, Camden) is blank paper on purpose: nothing to point north on or measure.
+  // A plan marked "north not known" (`sheet north --unknown`: the sources give none) is not asked for an arrow it would have to make up.
   const plans = sheets.filter((sheet) => isFloorPlanSheet(sheet) && sheet.viewport.underlay).flatMap((sheet) => {
-    const missing = [...(northDegOf(sheet) === null ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null ? (["bar scale"] as const) : [])];
+    const missing = [...(northDegOf(sheet) === null && !sheet.north?.unknown ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null ? (["bar scale"] as const) : [])];
     return missing.length ? [{ sheet: drawingNumber(sheet.id), missing }] : [];
   });
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));

@@ -5,6 +5,7 @@ import { tipAttrs } from "../shell/tooltip.ts";
 import { createSlot } from "../shell/store.ts";
 import { keyText } from "../shell/keymap.ts";
 import { watchKeptSheets } from "../shell/kept-toast.ts";
+import { keepKeysOn } from "../shell/keep-keys.ts";
 
 /**
  * The History panel, Photoshop's History and Bluebeam's undo list: every
@@ -82,6 +83,10 @@ export function bindHistoryPanel(): void {
     if (!row) return;
     const offset = Number(row.dataset.historyStep);
     if (Number.isFinite(offset) && offset !== 0) historyJump.peek()?.(offset);
+    // Pressed with Enter: the keys stay in the list, on the step he is now at, so the arrows go on to
+    // another step. They fell to the plan, where the next arrow nudged the pick and wiped every step
+    // he could still redo (keys-only walk, fault 57).
+    if (event.detail === 0) keepKeysOn("[data-left-panel-host] .hl-row[aria-current='step']");
   });
 }
 

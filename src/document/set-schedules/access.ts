@@ -377,10 +377,15 @@ function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device 
   return panel ? locationOf(panel, host) || floorText(panel.buildingFloor) : "";
 }
 
+/** The model of a new board he hung on an existing panel's bus, or "". */
+function newBoardOn(host: SetScheduleHost, panel: Device): string {
+  return panelJob(host as unknown as PanelHost).existing.find((one) => one.panel.device.id === panel.id)?.added[0]?.model ?? "";
+}
+
 /** A door on an existing panel says so: Plot drew no board for it (River Edge gap 2). */
-function existingPanelNote(notes: string, panel: Device | null): string {
+function existingPanelNote(notes: string, panel: Device | null, added = ""): string {
   if (!panel || !isExisting(panel)) return notes;
-  const note = `Lands on existing ${panel.name}: field verify a free port and lock power.`;
+  const note = added ? `Lands on a new ${added} on existing ${panel.name}'s bus: field verify the address and lock power.` : `Lands on existing ${panel.name}: field verify a free port and lock power.`;
   return notes ? `${notes} ${note}` : note;
 }
 
@@ -400,7 +405,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       door.door,
       floorLabel(door.lead.buildingFloor),
       room,
-      boardName(landingOf(host, door)) || gatewayOf(host, door) || (panel && isExisting(panel) ? "Existing, field verify" : ""),
+      boardName(landingOf(host, door)) || gatewayOf(host, door) || (panel && isExisting(panel) ? (newBoardOn(host, panel) ? `New ${newBoardOn(host, panel)}, field verify` : "Existing, field verify") : ""),
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),
@@ -409,7 +414,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
-      existingPanelNote(withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))), panel),
+      existingPanelNote(withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))), panel, panel ? newBoardOn(host, panel) : ""),
       door.lead.name,
       sheetOf(door.lead),
     ],

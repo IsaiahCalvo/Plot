@@ -61,6 +61,26 @@ describe("existing access control panel", { timeout: 120000 }, () => {
   });
 });
 
+describe("a new board on an existing panel's bus", { timeout: 120000 }, () => {
+  it("is bought, and the panel's doors read as landing on it (hub, Manchester Phase 3)", async () => {
+    const before = JSON.stringify(await ok("schedule", "show", JOB, "bom"));
+    expect(before).not.toMatch(/existing panel/);
+    await ok("panel", "board", JOB, "ACP-1-01", "--add", "AC41");
+    const job = panelJob(docOf() as never);
+    expect(job.builds).toEqual([]);
+    expect(job.existing[0]!.added.map((b) => b.model)).toEqual(["AC41"]);
+    expect(landingWords(job, job.existing[0]!.doors[0]!.id)).toBe("Existing ACP-1-01, on a new AC41 on its bus, field verify the port");
+    const bom = JSON.stringify(await ok("schedule", "show", JOB, "bom"));
+    expect(bom).toMatch(/AC41/);
+    expect(bom).toMatch(/ACP-1-01 \(existing panel\)/);
+    const access = (await ok("schedule", "show", JOB, "access")) as { groups: { rows: { cells: Record<string, string> }[] }[] };
+    const row = access.groups[0]!.rows[0]!.cells;
+    expect(row["Access Control Board"]).toBe("New AC41, field verify");
+    expect(row.Notes).toMatch(/new AC41 on existing ACP-1-01's bus/);
+    expect(await pages()).not.toContain("panelType");
+  });
+});
+
 describe("cable EDC does not buy", { timeout: 120000 }, () => {
   it("keeps existing and by-others cable on the Cable Schedule, off the BOM (Englewood 3, Hillsdale 12)", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "14,8");

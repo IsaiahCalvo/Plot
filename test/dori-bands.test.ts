@@ -69,3 +69,15 @@ describe("DORI bands", () => {
     expect(swatches).toEqual([DORI_TONE.identify, DORI_TONE.recognize, DORI_TONE.observe]);
   });
 });
+
+describe("the Legend's key to coverage", () => {
+  it("names each kind of coverage a plan draws, under the Symbols", () => {
+    const base = { symbols: [{ blockId: "C", figure: "camera", name: "Camera" }], abbreviations: [], labeling: null, cables: [], typicals: [] } as unknown as Parameters<typeof legendItems>[0];
+    const words = (input: Parameters<typeof legendItems>[0]): string[] => legendItems(input, 0, 30, 20).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words(base)).not.toContain("Coverage");
+    const keyed = words({ ...base, coverage: { color: "#16a34a", roles: ["other", "gateway"] } });
+    expect(keyed).toContain("Coverage");
+    expect(keyed.indexOf("Wireless gateway reach")).toBeLessThan(keyed.indexOf("Coverage area"));
+    expect(keyed).not.toContain("Radio beam");
+  });
+});

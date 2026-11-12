@@ -17,6 +17,8 @@ import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList } from "./left-panel.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
+import { LIST_ROWS } from "./own-keys.ts";
+import { armed } from "./armed.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
@@ -303,6 +305,10 @@ function closeLeftPane(): void {
 function escapeLeftPane(): boolean {
   const state = chromeState();
   if (state.commandLine.open || state.flyout !== null || state.tabMenuSheetId !== null || state.leftPanel === null) return false;
+  // A tile or a closet tag rides the pointer: Esc stops that first, wherever the keys are. With them
+  // still on the tile he had clicked, Esc (and the right-click, which sends it) shut the Stencil and
+  // left the tile riding (seen on a slow machine, where the keys reach the plan later).
+  if (armed.placing() || armed.closetTag()) return false;
   const active = document.activeElement;
   const host = active?.closest("[data-left-panel-host]");
   if (!host || breakpointFor(window.innerWidth) === "phone") return false;
@@ -392,7 +398,7 @@ function onChromeContextMenu(event: MouseEvent): void {
 }
 
 /** The rows of a left panel list: Sheets, table cards, Typicals, revisions. */
-const PANEL_ROWS = ".sl-row, .sc-card";
+const PANEL_ROWS = LIST_ROWS;
 
 /**
  * Up and Down step through the rows of a left panel list, as they do in a file list. The keys sat on

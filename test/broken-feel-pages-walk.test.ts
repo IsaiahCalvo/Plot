@@ -37,6 +37,28 @@ async function openSheet(page: Page, id: string): Promise<void> {
   await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, id);
 }
 
+/** Draw one rectangle per offset on the open plan, with the command line and the mouse: one step each. */
+async function drawRectangles(page: Page, offsets: readonly number[]): Promise<void> {
+  const desk = page.locator("[data-desk]:not(.sp-desk)").first();
+  const box = (await desk.boundingBox())!;
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+  for (const dx of offsets) {
+    await desk.focus();
+    await page.keyboard.press("Escape");
+    await page.keyboard.type("rec");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "rectangle");
+    await page.mouse.move(cx + dx, cy - 150);
+    await page.mouse.down();
+    await page.mouse.move(cx + dx + 40, cy - 125, { steps: 4 });
+    await page.mouse.move(cx + dx + 80, cy - 100, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length === 1);
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length === 0);
+  }
+}
+
 /** Click the first Device row on the open page; gives back its Device id. */
 async function pickRow(page: Page): Promise<string> {
   const row = page.locator('[data-desk] rect.ds-hit[data-open-row]:not([data-open-row="#table"])').first();
@@ -343,11 +365,12 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await floor.click();
     await page.keyboard.press("End");
     await page.keyboard.type("9");
+    expect(await floor.inputValue()).toBe(`${was}9`);
     await page.keyboard.press("Escape");
+    // It used to do nothing: the 9 stayed, and the next click saved it. (No fixed wait: the slow runner took longer.)
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
     await page.waitForTimeout(300);
-    // It used to do nothing: the 9 stayed, and the next click saved it.
     expect(await floor.inputValue()).toBe(was);
-    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
     expect(await page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label"))).toBe("Nothing to undo");
     // The panel stays open: Esc left the field, no more.
     expect(await floor.isVisible()).toBe(true);
@@ -590,11 +613,27 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: "right" });
     // The menu of the Device picked before opened, and the click that closed it dropped a Device.
-    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 }).catch(async (error: unknown) => {
+      // This step missed twice on the slow runner and never here: say what the page held when it did.
+      const held = await page.evaluate(() => {
+        const active = document.activeElement;
+        return `keys on <${active?.tagName.toLowerCase()} class="${active?.className}">, Stencil ${document.querySelector('.left-panel [data-block-id="block-cr"]')?.getClientRects().length ? "open" : "shut"}, menu ${document.querySelector(".canvas-menu") ? "open" : "none"}, desk focus ${document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus}`;
+      });
+      throw new Error(`the right-click did not stop the placing: ${held}`, { cause: error });
+    });
     expect(await page.locator(".canvas-menu:visible").count()).toBe(0);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.waitForTimeout(500);
     expect(await marks()).toBe(before);
+    // With the keys still on the tile (a slow machine hands them to the plan later), Esc shut the
+    // Stencil and left the tile riding.
+    await page.locator('.left-panel [data-block-id="block-cr"]:visible').click();
+    await page.waitForSelector("[data-place-done]");
+    await page.locator('.left-panel [data-block-id="block-cr"]:visible').focus();
+    expect(await page.evaluate(() => document.activeElement?.matches('[data-block-id="block-cr"]') ?? false)).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
+    expect(await page.locator('.left-panel [data-block-id="block-cr"]:visible').count()).toBe(1);
     // The closet tag: the hint names the right-click, and it cancels.
     await page.locator('[data-left-panel="closets"]').click();
     await page.locator(".left-panel:visible [data-cl-add]").click();
@@ -789,6 +828,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await openSheet(page, "B1");
     await page.keyboard.press("Alt+2");
     await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+    // The list of Layers is built some frames after the panel opens, later on a slow machine.
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-left-panel-host] [data-layer-hide]")].some((el) => el.getClientRects().length > 0), undefined, { timeout: 15000 });
     await page.waitForTimeout(300);
     // Tab to the first Hide toggle, as the keys do.
     let id = "";
@@ -837,6 +878,71 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.activeElement?.closest("[data-desk]") != null, undefined, { timeout: 5000 });
     expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length)).toBe(1);
+    await page.context().close();
+  }, 120_000);
+  it("the arrows walk the History and Markups lists without a nudge, and Enter on a step or a markup keeps the keys in the list", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const steps = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length);
+    await drawRectangles(page, [-200, 100]);
+    await page.locator('[data-left-panel="history"]').click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length === 3);
+    // Enter on the first rectangle's step goes back to it, and the keys stay in the list.
+    await page.locator("[data-left-panel-host] .hl-row").nth(1).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Redo Draw Rectangle/.test(document.querySelector("[data-history=redo]")?.getAttribute("aria-label") ?? ""));
+    // The save answers with a paint long after the key: the keys are still on the step he is at.
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => document.activeElement?.matches(".hl-row[aria-current='step']") ?? false)).toBe(true);
+    // Down goes to the step he undid; Enter does it again and picks its rectangle.
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.matches('.hl-row[data-history-step="1"]') ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Nothing to redo/.test(document.querySelector("[data-history=redo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForFunction(() => document.activeElement?.matches(".hl-row[aria-current='step']") ?? false, undefined, { timeout: 5000 });
+    // Up walks the list. It used to nudge the rectangle too, a new step that wiped the redo list.
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => document.activeElement?.matches('.hl-row[data-history-step="-1"]') ?? false, undefined, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    expect(await steps()).toBe(3);
+    expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
+    // The Markups list: Enter picks the markup and keeps the keys on its row; Down goes to the next row.
+    await page.keyboard.press("Alt+9");
+    await page.waitForSelector("[data-left-panel-host] .ml-row");
+    await page.locator("[data-left-panel-host] .ml-row").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector("[data-left-panel-host] .ml-row")?.getAttribute("aria-pressed") === "true");
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => document.activeElement === document.querySelector("[data-left-panel-host] .ml-row"))).toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement === document.querySelectorAll("[data-left-panel-host] .ml-row")[1], undefined, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
+    // With the keys on any other control of the panel, an arrow is not the plan's either.
+    await page.locator("[data-left-panel-host] .left-pane:not([hidden]) [data-left-close]").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(700);
+    expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
+    await page.context().close();
+  }, 120_000);
+  it("Ctrl+click and Shift+click in the Markups list add to the pick, as in a file list", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await drawRectangles(page, [-260, 0, 200]);
+    await page.locator('[data-left-panel="markups"]').click();
+    const row = (n: number) => page.locator("[data-left-panel-host] .ml-row").nth(n);
+    const pressed = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll("[data-left-panel-host] .ml-row")].map((el) => (el.getAttribute("aria-pressed") === "true" ? "1" : "0")).join(""));
+    await row(0).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 1);
+    // Shift took the one row alone, and so did Ctrl.
+    await row(2).click({ modifiers: ["Shift"] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
+    await row(1).click({ modifiers: ["Control"] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 2, undefined, { timeout: 5000 });
+    expect(await pressed()).toBe("101");
+    expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length)).toBe(2);
+    await row(1).click({ modifiers: ["Control"] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
 });

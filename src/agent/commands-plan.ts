@@ -255,9 +255,9 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet key-plan",
-    usage: "plot sheet key-plan <job> <sheet> (--from-plan x0,y0,x1,y1 | --file /full/path/key.png) [--width 2.2]  |  plot sheet key-plan <job> <sheet> --plot",
+    usage: "plot sheet key-plan <job> <sheet> (--from-plan x0,y0,x1,y1 [--mark x0,y0,x1,y1] | --file /full/path/key.png) [--width 2.2]  |  plot sheet key-plan <job> <sheet> --plot",
     summary:
-      "Give a plan Sheet a key plan picture of its own in place of Plot's: the architect's key plan, which shows the building's real outline with this area marked. --from-plan cuts it from this Sheet's own PDF plan page, two corners in points from the page's top left as it shows (the numbers plan text and sheet plan --crop use; it may lie outside the crop); --file takes a PNG or JPEG. It stands where Plot's key plan would, framed and titled KEY PLAN, --width inches wide (2.2 unless said), beside the north arrow and bar scale. Run it again to change the picture; --plot takes it away and Plot draws its own key plan again. If the north arrow's corner changes later, run it again so the picture follows. One undo step.",
+      "Give a plan Sheet a key plan picture of its own in place of Plot's: the architect's key plan, which shows the building's real outline with this area marked. --from-plan cuts it from this Sheet's own PDF plan page, two corners in points from the page's top left as it shows (the numbers plan text and sheet plan --crop use; it may lie outside the crop); --mark hatches the part this Sheet shows on that cut (two corners in the same page points, inside the cut), for a key plan that marks another area or none; --file takes a PNG or JPEG. It stands where Plot's key plan would, framed and titled KEY PLAN, --width inches wide (2.2 unless said), beside the north arrow and bar scale. Run it again to change the picture; --plot takes it away and Plot draws its own key plan again. If the north arrow's corner changes later, run it again so the picture follows. One undo step.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
@@ -272,12 +272,17 @@ export const PLAN_COMMANDS: Command[] = [
       const file = flag(args, "file");
       if ((from === undefined) === (file === undefined)) throw new ArgsError("Give the picture: --from-plan x0,y0,x1,y1 (cut from this Sheet's plan page) or --file /full/path/key.png. --plot goes back to Plot's key plan.");
       let picture: { mimeType: string; bytesBase64: string; widthPx: number; heightPx: number };
+      const marked = flag(args, "mark");
+      const m = marked === undefined ? null : marked.split(",").map((v) => Number(v.trim()));
+      if (m && (m.length !== 4 || m.some((v) => !Number.isFinite(v)))) throw new ArgsError(`--mark takes two corners, x0,y0,x1,y1 in page points, not "${marked}".`);
+      if (m && from === undefined) throw new ArgsError("--mark hatches this Sheet's part on a key plan cut with --from-plan. A picture from --file comes marked as it is.");
+      const mark = m ? { x0: m[0]!, y0: m[1]!, x1: m[2]!, y1: m[3]! } : undefined;
       if (from !== undefined) {
         const n = from.split(",").map((v) => Number(v.trim()));
         if (n.length !== 4 || n.some((v) => !Number.isFinite(v))) throw new ArgsError(`--from-plan takes two corners, x0,y0,x1,y1 in points, not "${from}".`);
         if (!sheet.viewport.underlay) throw new AgentError(`${arg(args, 1, "")} has no floor plan to cut a key plan from. Give --file.`);
         try {
-          picture = await planPartPng(sheet.viewport.underlay, { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! });
+          picture = await planPartPng(sheet.viewport.underlay, { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! }, mark);
         } catch (error) {
           throw new AgentError(error instanceof Error ? error.message : "Plot can't cut that part of the plan.");
         }
@@ -292,7 +297,8 @@ export const PLAN_COMMANDS: Command[] = [
       const shapeId = randomUUID();
       const steps = (doc: PlotDocument): PlotAction[] => {
         const first: PlotAction[] = [...clear, { type: "setOwnKeyPlan", sheetId: sheet.id, size: { ...size, shapeId } }];
-        const after = first.reduce((now, action) => applyAction({ document: now, action }), doc);
+        // Where the place lands, asked before the picture is there (a place whose picture is gone counts as none).
+        const after = [...clear, { type: "setOwnKeyPlan" as const, sheetId: sheet.id, size }].reduce((now, action) => applyAction({ document: now, action }), doc);
         const box = ownKeyPlanBox(after, findSheetRef(after, sheet.id));
         if (!box) throw new AgentError("Plot found no place for the key plan on this Sheet.");
         return [...first, { type: "drawPicture", sheetId: sheet.id, a: { xIn: box.xIn, yIn: box.yIn }, b: { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn }, ...picture, id: shapeId }];
@@ -478,6 +484,11 @@ function checkedCrop(crop: UnderlayClip, input: { sourceWidth: number; sourceHei
 
 /** --crop with no --file crops the plan already there; --uncrop shows it all again. */
 function cropOnly(ctx: Ctx, args: Args, crop: UnderlayClip | undefined) {
+  // These place a plan, so they need its file. Dropped without a word, the reply read ok and only the crop changed (hub, 2026-11-12).
+  const dropped = ["scale", "at", "printed", "page"].filter((name) => flag(args, name) !== undefined).concat(["fit", "whole-file"].filter((name) => bool(args, name)));
+  if (dropped.length > 0) {
+    throw new ArgsError(`${dropped.map((name) => `--${name}`).join(" and ")} ${dropped.length === 1 ? "goes" : "go"} with --file: they place a plan. With no --file, --crop only crops the plan already there, and nothing changed. Give --file again to place it at that scale or spot (what is drawn on it rides along), or slide it with plot sheet move-plan --by.`);
+  }
   const steps = (doc: PlotDocument): PlotAction[] => {
     const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
     const underlay = sheet.viewport.underlay;

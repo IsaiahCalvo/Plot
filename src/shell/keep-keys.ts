@@ -7,6 +7,8 @@
  */
 export function keepKeysOn(selector: string, frames = 90): void {
   if (typeof requestAnimationFrame !== "function") return;
+  // A click made by code, not by his key, moves no keys: they stay where he has them.
+  if (window.event && !window.event.isTrusted) return;
   watch(selector, frames, untilHeActs());
 }
 
@@ -43,4 +45,33 @@ function watch(selector: string, frames: number, token: { on: boolean }): void {
     control?.focus({ preventScroll: true });
     if (frames > 0) watch(selector, frames - 1, token);
   });
+}
+
+/** Lists whose rows keep the keys when pressed: the steps of the History panel and the Markups list. */
+const KEPT_ROWS = ".hl-row, .ml-row";
+
+/**
+ * A paint rebuilds the left panel's lists. The row with the keys comes back
+ * with them, as `keepPanelFocus` does for a field of the card. A save answers
+ * with a paint a second or more after the key that made it, long after any
+ * watch has let go, and that paint dropped the keys from the History list to
+ * the plan: the next arrow nudged the pick and wiped the steps he could still
+ * redo (keys-only walk, fault 57). `main.ts` calls this around each paint.
+ */
+export function keepListFocus(): () => void {
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  const pane = active instanceof HTMLElement && active.matches(KEPT_ROWS) ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
+  if (!(active instanceof HTMLElement) || !pane) return () => {};
+  const name = pane.dataset.leftPane ?? "";
+  const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-left-panel-host] [data-left-pane="${CSS.escape(name)}"] :is(${KEPT_ROWS})`)];
+  const index = rows().indexOf(active);
+  const markup = active.dataset.markup;
+  return () => {
+    const now = document.activeElement;
+    // Only when the paint dropped the keys: a step that moved them on purpose keeps its say.
+    if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+    const list = rows();
+    const again = (markup ? list.find((row) => row.dataset.markup === markup) : undefined) ?? list[Math.min(index, list.length - 1)];
+    if (again && again.getClientRects().length > 0) again.focus({ preventScroll: true });
+  };
 }

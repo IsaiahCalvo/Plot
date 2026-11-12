@@ -49,6 +49,8 @@ describe("plot sheet plan --crop", { timeout: 120000 }, () => {
 
   it("refuses a crop that is not four numbers, or misses the page", async () => {
     expect(await refused("sheet", "plan", JOB, "B01", "--crop", "1,2,3")).toContain("x0,y0,x1,y1");
+    // A scale or a spot with no --file used to be dropped without a word (hub, 2026-11-12).
+    expect(await refused("sheet", "plan", JOB, "B01", "--crop", "100,100,900,700", "--scale", '3/16" = 1\'-0"', "--at=1,1")).toMatch(/--scale and --at go with --file.*nothing changed/);
     expect(await refused("sheet", "plan", JOB, "B01", "--crop", "5000,5000,6000,6000")).toContain("frame part of the page");
   });
 });

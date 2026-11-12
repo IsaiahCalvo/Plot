@@ -519,6 +519,11 @@ export type PlotDocument = {
   /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's 3 years. */
   readonly licenseYears?: LicenseYears;
   /**
+   * The Bill of Materials lists no licenses: the job's estimate carries none (the owner renews his own, or they are
+   * sold on another order; Hoboken, Clifton and Manchester Phase 3, 2026-11-12). Absent: licenses are counted and listed.
+   */
+  readonly licensesOff?: true;
+  /**
    * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
    * so the job is brought onto it once when it opens (old-frame.ts): its plans
    * slide whole inside the new frame and its typed scales keep their meaning.
@@ -595,7 +600,7 @@ export type PlotAction =
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
-  | { readonly type: "setLicenseYears"; readonly years: LicenseYears }
+  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -624,7 +629,7 @@ export type PlotAction =
   | { readonly type: "setOwnKeyPlan"; readonly sheetId: string; readonly size: { readonly widthIn: number; readonly heightIn: number; readonly shapeId?: string } | null }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
-  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
+  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly unknown?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
   | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint; /** The width of the words' box, when a long name should wrap. */ readonly labelWidthIn?: number }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
@@ -1125,19 +1130,21 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
 }
 
-function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, corner: FurnitureCorner | "lower-right" | undefined, shift: { readonly xIn: number; readonly yIn: number } | undefined, now?: Date): PlotDocument {
+function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, corner: FurnitureCorner | "lower-right" | undefined, shift: { readonly xIn: number; readonly yIn: number } | undefined, now?: Date, unknown?: boolean): PlotDocument {
   const current = requireSheet(document, sheetId);
   if (deg !== undefined && !Number.isFinite(deg)) throw new PlotDocumentError("Type the north arrow's angle in degrees.");
   if (corner !== undefined && corner !== "lower-right" && !FURNITURE_CORNERS.includes(corner)) throw new PlotDocumentError("Pick a corner: lower-right, lower-left, upper-left or upper-right.");
   const turn = deg === undefined ? (current.north?.deg ?? 0) : Math.round((((deg % 360) + 360) % 360) * 100) / 100;
-  const hide = hidden ?? Boolean(current.north?.hidden);
+  // North not known: the arrow is off and says why. An angle typed, or the arrow shown again, is a north found.
+  const lost = unknown ?? (deg === undefined && hidden !== false && Boolean(current.north?.unknown));
+  const hide = lost || (hidden ?? (current.north?.unknown ? false : Boolean(current.north?.hidden)));
   const at = corner === undefined ? current.north?.corner : corner === "lower-right" ? undefined : corner;
   if (shift !== undefined && !(Number.isFinite(shift.xIn) && Number.isFinite(shift.yIn))) throw new PlotDocumentError("Type the shift as two numbers of inches, like -3,0.");
   // A new corner starts from that corner: the old shift was measured from the old one.
   const moved = shift ?? (corner === undefined ? current.north?.shift : undefined);
   const by = moved && (moved.xIn !== 0 || moved.yIn !== 0) ? { xIn: Math.round(moved.xIn * 100) / 100, yIn: Math.round(moved.yIn * 100) / 100 } : undefined;
   const { north: _was, ...rest } = current;
-  const next: Sheet = turn === 0 && !hide && !at && !by ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}), ...(at ? { corner: at } : {}), ...(by ? { shift: by } : {}) } };
+  const next: Sheet = turn === 0 && !hide && !at && !by ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}), ...(lost ? { unknown: true as const } : {}), ...(at ? { corner: at } : {}), ...(by ? { shift: by } : {}) } };
   return updateSheet(document, sheetId, next, now);
 }
 
@@ -2865,9 +2872,10 @@ function applyActionCore(input: {
     }
     case "setLicenseYears": {
       if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
-      if ((document.licenseYears ?? 3) === action.years) return document;
-      const { licenseYears: _was, ...rest } = document;
-      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      const off = action.off ?? Boolean(document.licensesOff);
+      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff)) return document;
+      const { licenseYears: _was, licensesOff: _off, ...rest } = document;
+      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
@@ -3000,7 +3008,7 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "setNorthArrow":
-      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now);
+      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now, action.unknown);
     case "placeClosetSpot":
       return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn);
     case "addGeneralNotes":
@@ -4350,7 +4358,7 @@ function parseSelection(value: unknown): PlotSelection {
 function northField(value: unknown): { north?: Sheet["north"] } {
   if (!isRecord(value) || typeof value.deg !== "number" || !Number.isFinite(value.deg)) return {};
   const corner = FURNITURE_CORNERS.find((one) => one === value.corner);
-  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}), ...(corner ? { corner } : {}), ...(isRecord(value.shift) && typeof value.shift.xIn === "number" && typeof value.shift.yIn === "number" && Number.isFinite(value.shift.xIn) && Number.isFinite(value.shift.yIn) ? { shift: { xIn: value.shift.xIn, yIn: value.shift.yIn } } : {}) } };
+  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}), ...(value.hidden === true && value.unknown === true ? { unknown: true as const } : {}), ...(corner ? { corner } : {}), ...(isRecord(value.shift) && typeof value.shift.xIn === "number" && typeof value.shift.yIn === "number" && Number.isFinite(value.shift.xIn) && Number.isFinite(value.shift.yIn) ? { shift: { xIn: value.shift.xIn, yIn: value.shift.yIn } } : {}) } };
 }
 
 function parseSheet(value: unknown, projectName: string): Sheet {
@@ -4528,6 +4536,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
+    ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),

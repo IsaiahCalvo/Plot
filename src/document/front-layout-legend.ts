@@ -28,7 +28,17 @@ export type LegendInput = {
   readonly statuses?: readonly DeviceStatus[];
   /** The DORI zones some plan in the set draws (DORI bands on), and the Camera views color: each gets a swatch under the Symbols. */
   readonly dori?: { readonly color: string; readonly purposes: readonly ViewPurpose[] };
+  /** The kinds of coverage some plan in the set draws (Coverage Layer on), and that Layer's color: each gets a swatch under the Symbols. */
+  readonly coverage?: { readonly color: string; readonly roles: readonly CoverageRole[] };
 };
+
+export type CoverageRole = "gateway" | "radio" | "other";
+/** What each coverage shape on a plan stands for, in the order the key lists them. */
+const COVERAGE_WORDS: readonly { readonly role: CoverageRole; readonly words: string }[] = [
+  { role: "gateway", words: "Wireless gateway reach" },
+  { role: "radio", words: "Radio beam" },
+  { role: "other", words: "Coverage area" },
+];
 
 /** Schneider's legend on 11x17: column heads 9.96 pt bold, body 8.04 pt (tokens.json; canvas points). */
 const HEAD_PT = canvasPt(TYPE.legendHeading);
@@ -65,7 +75,7 @@ export function legendLines(rows: readonly LegendSymbol[]): LegendLine[] {
   });
 }
 
-function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"]): void {
+function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"]): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   // The status marks take their rows at the foot of the column, only for the statuses the job uses.
   const marks = statuses.filter((status) => status !== "new");
@@ -73,6 +83,9 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   // So does the key to the DORI bands, only while a plan draws them.
   const zones = dori ? DORI_PURPOSES.filter((item) => dori.purposes.includes(item.id)).reverse() : [];
   h -= zones.length > 0 ? 0.4 + zones.length * DORI_ROW : 0;
+  // And the key to coverage shapes (hub, 2026-11-12: a beam printed green with nothing on the Legend to say what it was).
+  const reach = coverage ? COVERAGE_WORDS.filter((item) => coverage.roles.includes(item.role)) : [];
+  h -= reach.length > 0 ? 0.4 + reach.length * DORI_ROW : 0;
   const rows = legendLines(symbols);
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
@@ -114,7 +127,30 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     statusRows(out, marks, x, y + 0.15, w, body);
     y += 0.4 + marks.length * 0.42;
   }
-  if (dori && zones.length > 0) doriRows(out, zones, dori.color, x, y + 0.15, w, body);
+  if (dori && zones.length > 0) {
+    doriRows(out, zones, dori.color, x, y + 0.15, w, body);
+    y += 0.4 + zones.length * DORI_ROW;
+  }
+  if (coverage && reach.length > 0) coverageRows(out, reach.map((item) => item.words), coverage.color, x, y + 0.15, w, body);
+}
+
+/** The key to coverage on the plans: a swatch in the Coverage Layer's color at the plan's tone, and what the shape stands for. */
+function coverageRows(out: FrontItem[], rows: readonly string[], color: string, x: number, y0: number, w: number, body: number): void {
+  out.push(text(x, y0 + body / 72, "Coverage", body, true));
+  let y = y0 + 0.3;
+  for (const words of rows) {
+    const left = x + 0.13;
+    const top = y + 0.05;
+    const box = { w: 0.44, h: 0.24 };
+    out.push({
+      kind: "ring",
+      points: [{ x: left, y: top }, { x: left + box.w, y: top }, { x: left + box.w, y: top + box.h }, { x: left, y: top + box.h }],
+      weight: 0.008,
+      fill: { color, alpha: 0.12 },
+    });
+    out.push(text(x + 0.95, top + box.h / 2 + (body / 72) * 0.35, fitName(words, w - 1.05, body), body));
+    y += DORI_ROW;
+  }
 }
 
 const DORI_ROW = 0.34;
@@ -436,7 +472,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
   // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's

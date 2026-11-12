@@ -21,6 +21,7 @@ import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { statusFromWords } from "../document/device-status.ts";
+import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
 
 /** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
 function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
@@ -48,6 +49,29 @@ function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: 
     }),
   );
   return hints.length > 0 ? { ...result, hints } : result;
+}
+
+/**
+ * A camera cell cleared with "" that still prints: the Camera Schedule fills an empty Mount Height, Surface,
+ * Ceiling Type or Wall Type from the Typical's mount, so the reply said ok and the cell stayed (hub, Hoboken
+ * and Clifton, 2026-11-12). The reply says what prints and how to print other words.
+ */
+function withStillPrints(ctx: Parameters<Command["run"]>[0], args: Args, result: unknown, refs: () => string[]): unknown {
+  const cleared = (["mountHeight", "surface", "ceilingType", "wallType"] as const).filter((key) => flag(args, key) !== undefined && flag(args, key)!.trim() === "");
+  if (cleared.length === 0 || typeof result !== "object" || result === null) return result;
+  const notes = read(ctx, args, (doc) =>
+    refs().flatMap((ref) => {
+      try {
+        const device = findDeviceRef(doc, ref);
+        const [surface, ceiling, wall] = cameraMounting(doc, device);
+        const prints = { mountHeight: cameraView(doc, device).mount, surface, ceilingType: ceiling, wallType: wall };
+        return cleared.filter((key) => prints[key]).map((key) => `${device.name}: --${key} is empty, so the Camera Schedule prints "${prints[key]}" from its Typical's mount. To print other words type them, like --${key} "Field verify".`);
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return notes.length > 0 ? { ...result, stillPrints: notes } : result;
 }
 
 /** Devices after the first positional (the job): one or more tags. */
@@ -158,13 +182,22 @@ export const DEVICE_COMMANDS: Command[] = [
     usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y]`,
     summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) => {
+      // --at on the spot the Device already holds, with nothing else asked, changes nothing: say so plainly (hub, Hoboken).
+      if (flag(args, "at") !== undefined) {
+        const still = read(ctx, args, (doc) => {
+          const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
+          const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
+          return actions.length === 0 ? doc.devices.find((one) => one.id === ids[0])!.name : null;
+        });
+        if (still) return { changed: false, note: `${still} is at that spot already. Nothing changed.` };
+      }
       const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];
       });
-      return withModelHints(ctx, args, result, () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args)));
+      return withStillPrints(ctx, args, withModelHints(ctx, args, result, () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args))), () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args)));
     },
   },
   {
