@@ -3,7 +3,7 @@ import type { Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
 import { pagePictureShapes } from "./move-plan.ts";
 import type { Sheet } from "./sheet.ts";
-import { rotateShapeAbout, turnPoint, type Point, type Shape } from "./shapes.ts";
+import { geomBox, rotateShapeAbout, turnPoint, type Point, type Shape } from "./shapes.ts";
 import { normalizeAxisDeg } from "./trace.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { shownPlacement } from "./underlay-clip.ts";
@@ -28,11 +28,14 @@ import { viewportBoxInches } from "./sheet.ts";
 export type BakedPlan = { readonly bytesBase64: string; readonly width: number; readonly height: number };
 
 const MOST_DEG = 180;
+/** A small turn levels a plan; past this the plan is set another way up, and what was square to the Sheet turns with it. */
+const LEVEL_MOST_DEG = 45;
+const hundredth = (n: number): number => Math.round(n * 100) / 100;
 
 /** The angle as the model keeps it: above -180 to 180, to a hundredth; 0 is refused. */
 export function levelTurnOf(deg: number): number {
   if (!Number.isFinite(deg)) throw new Error("Type the turn in degrees, like -6.2");
-  const turn = ((((Math.round(deg * 100) / 100) % 360) + 540) % 360) - 180;
+  const turn = hundredth(((((Math.round(deg * 100) / 100) % 360) + 540) % 360) - 180);
   const clean = turn === -MOST_DEG ? MOST_DEG : turn;
   if (clean === 0) throw new Error("Type a turn other than 0");
   return clean;
@@ -167,21 +170,104 @@ function turnedUnderlay(underlay: Underlay, deg: number, about: Point, baked: Ba
   };
 }
 
-/** A Shape turned with the plan. A turned line of Text turns too; a level box rides round, still level. */
+/**
+ * A Shape turned with the plan. A turned line of Text turns too; a level box rides round, still level, and so
+ * does Text set square to the Sheet (a room name up a wall, 90) when the turn only levels the plan: St Leos'
+ * upright names came out at 96.15 against level walls (hub, 2026-11-12).
+ */
 function turnShape(shape: Shape, deg: number, about: Point): Shape {
   const moved = rotateShapeAbout(shape, deg, about);
   const g = moved.geom;
   if (g.kind !== "text" || !g.face || !g.rotDeg) return moved;
-  const next = ((((Math.round((g.rotDeg + deg) * 100) / 100) % 360) + 540) % 360) - 180;
+  const offSquare = Math.abs(g.rotDeg - Math.round(g.rotDeg / 90) * 90);
+  if (Math.abs(deg) <= LEVEL_MOST_DEG && offSquare < 0.5) return moved;
+  const next = hundredth(((((Math.round((g.rotDeg + deg) * 100) / 100) % 360) + 540) % 360) - 180);
   const { rotDeg: _was, ...rest } = g;
   return { ...moved, geom: Math.abs(next) < 0.005 ? rest : { ...rest, rotDeg: next } };
+}
+
+/**
+ * A run that was square to the Sheet, square again after a levelling turn (hub, St Leos: 17 routes redrawn by
+ * hand). Its two ends stay where the turn put them, on their Device and closet; each bend between takes the
+ * across of one neighbor and the down of the other, as it had before. A run with a slanted leg, or one straight
+ * leg alone, is left as turned.
+ */
+export function squaredRun(before: readonly Point[], after: readonly Point[]): readonly Point[] {
+  const n = before.length - 1;
+  if (n < 2 || after.length !== before.length) return after;
+  const flat: boolean[] = [];
+  for (let i = 1; i <= n; i += 1) {
+    const dx = Math.abs(before[i]!.xIn - before[i - 1]!.xIn);
+    const dy = Math.abs(before[i]!.yIn - before[i - 1]!.yIn);
+    if (dy <= 0.005 && dx > 0.005) flat.push(true);
+    else if (dx <= 0.005 && dy > 0.005) flat.push(false);
+    else return after;
+  }
+  if (flat.every((one) => one === flat[0])) return after;
+  // Legs in a row of one kind share one line: the end's own when the row touches an end, else the middle of
+  // where the turn put its points, so a long leg's lean is split between its two bends.
+  const line: number[] = [];
+  for (let from = 0; from < n; ) {
+    let to = from;
+    while (to + 1 < n && flat[to + 1] === flat[from]) to += 1;
+    const of = (point: Point): number => (flat[from] ? point.yIn : point.xIn);
+    let at = 0;
+    if (from === 0) at = of(after[0]!);
+    else if (to === n - 1) at = of(after[n]!);
+    else {
+      for (let i = from; i <= to + 1; i += 1) at += of(after[i]!);
+      at /= to - from + 2;
+    }
+    for (let i = from; i <= to; i += 1) line.push(at);
+    from = to + 1;
+  }
+  const build = (): Point[] =>
+    after.map((point, i) => {
+      if (i === 0 || i === n) return point;
+      // Leg i ends here and leg i + 1 starts here (legs counted from 1; `flat` and `line` from 0).
+      const a = i - 1;
+      const b = i;
+      if (flat[a] !== flat[b]) return flat[a] ? { ...point, xIn: line[b]!, yIn: line[a]! } : { ...point, xIn: line[a]!, yIn: line[b]! };
+      return flat[a] ? { ...point, yIn: line[a]! } : { ...point, xIn: line[a]! };
+    });
+  /** Shift the line of the whole row of legs that leg `k` is in; false when the row touches an end. */
+  const shift = (k: number, by: number): boolean => {
+    let from = k;
+    let to = k;
+    while (from > 0 && flat[from - 1] === flat[k]) from -= 1;
+    while (to + 1 < n && flat[to + 1] === flat[k]) to += 1;
+    if (from === 0 || to === n - 1) return false;
+    for (let i = from; i <= to; i += 1) line[i] = line[i]! + by;
+    return true;
+  };
+  // A short leg beside a long one can come out turned about on itself (a hook). The line next to it gives
+  // way so the leg keeps its way and some of its length; a run that cannot is left as turned.
+  for (let pass = 0; pass <= n; pass += 1) {
+    const out = build();
+    let bad = -1;
+    let lack = 0;
+    for (let i = 1; i <= n && bad < 0; i += 1) {
+      const was = flat[i - 1] ? before[i]!.xIn - before[i - 1]!.xIn : before[i]!.yIn - before[i - 1]!.yIn;
+      const now = flat[i - 1] ? out[i]!.xIn - out[i - 1]!.xIn : out[i]!.yIn - out[i - 1]!.yIn;
+      const least = Math.sign(was) * Math.min(Math.abs(was), 0.2);
+      if (Math.sign(was) !== Math.sign(now) || Math.abs(now) < Math.abs(least) - 1e-9) {
+        bad = i;
+        lack = least - now;
+      }
+    }
+    if (bad < 0) return out;
+    // Leg `bad` is flat[bad - 1]; the leg after it is flat[bad], the one before flat[bad - 2].
+    const ahead = bad < n && flat[bad] !== flat[bad - 1] && shift(bad, lack);
+    if (!ahead && !(bad > 1 && flat[bad - 2] !== flat[bad - 1] && shift(bad - 2, -lack))) return after;
+  }
+  return after;
 }
 
 /**
  * The Sheet and Devices with the plan turned `deg` clockwise. `baked` is the plan from `leveledPlanBytes`, needed
  * when the Sheet has a floor plan; a Sheet of traced walls alone turns about the middle of its Viewport.
  */
-export function levelPlanContents(input: { sheet: Sheet; devices: readonly Device[]; deg: number; baked?: BakedPlan; isCamera?: (device: Device) => boolean }): { sheet: Sheet; devices: Device[] } {
+export function levelPlanContents(input: { sheet: Sheet; devices: readonly Device[]; deg: number; baked?: BakedPlan; isCamera?: (device: Device) => boolean; keepRoutes?: boolean }): { sheet: Sheet; devices: Device[] } {
   const { sheet } = input;
   const deg = levelTurnOf(input.deg);
   const refusal = planLevelRefusal(sheet);
@@ -199,6 +285,7 @@ export function levelPlanContents(input: { sheet: Sheet; devices: readonly Devic
   const middle = { xIn: shown.xIn + shown.widthIn / 2, yIn: shown.yIn + shown.heightIn / 2 };
   const about = x1 > x0 && y1 > y0 ? { xIn: (x0 + x1) / 2, yIn: (y0 + y1) / 2 } : middle;
   const pictures = pagePictureShapes(sheet);
+  const squares = !input.keepRoutes && Math.abs(deg) <= LEVEL_MOST_DEG;
   const free = (layerId: string): boolean => !isLayerLocked(sheet.layerStates, layerId);
   const turn = (point: Point): Point => turnPoint(point, deg, about);
   const lean = <T extends { readonly dxIn: number; readonly dyIn: number }>(v: T): T => {
@@ -236,9 +323,46 @@ export function levelPlanContents(input: { sheet: Sheet; devices: readonly Devic
       // A picture on the page (a key plan's aerial) and what is drawn on it stay put, as under Move plan.
       shapes: sheet.shapes.map((shape) => (free(shape.layerId) && !pictures.has(shape.id) ? turnShape(shape, deg, about) : shape)),
       markers: sheet.markers.map((marker) => (free(marker.layerId) ? { ...marker, ...turn(marker) } : marker)),
-      ...(sheet.pathways ? { pathways: sheet.pathways.map((run) => (free(run.layerId) ? { ...run, points: run.points.map(turn) } : run)) } : {}),
-      north: { ...sheet.north, deg: whole((sheet.north?.deg ?? 0) + deg) },
+      ...(sheet.pathways ? { pathways: sheet.pathways.map((run) => (free(run.layerId) ? { ...run, points: squares ? squaredRun(run.points, run.points.map(turn)) : run.points.map(turn) } : run)) } : {}),
+      north: { ...sheet.north, deg: hundredth((((sheet.north?.deg ?? 0) + deg) % 360 + 360) % 360) },
       ...(enlarged ? { enlargedPlans: enlarged } : {}),
     },
   };
+}
+
+/**
+ * How far what is drawn on a plan Sheet lies past its Viewport, and the slide that brings it back: a levelling
+ * turn swings the far ends of a long plan out (St Leos B02, B03 and B06 left Walls above the Viewport with no
+ * word). Null when all of it is inside, in his words otherwise.
+ */
+export function drawnPastViewport(sheet: Sheet, devices: readonly Device[]): string | null {
+  const box = viewportBoxInches(sheet);
+  const pictures = pagePictureShapes(sheet);
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let count = 0;
+  const take = (ax: number, ay: number, bx: number, by: number): void => {
+    if (ax < -0.02 || ay < -0.02 || bx > box.w + 0.02 || by > box.h + 0.02) count += 1;
+    x0 = Math.min(x0, ax);
+    y0 = Math.min(y0, ay);
+    x1 = Math.max(x1, bx);
+    y1 = Math.max(y1, by);
+  };
+  for (const shape of sheet.shapes) {
+    if (pictures.has(shape.id)) continue;
+    const b = geomBox(shape.geom);
+    take(b.xIn, b.yIn, b.xIn + b.widthIn, b.yIn + b.heightIn);
+  }
+  for (const device of devices) if (device.placement.kind === "placed" && device.placement.sheetId === sheet.id) take(device.placement.xIn, device.placement.yIn, device.placement.xIn, device.placement.yIn);
+  for (const run of sheet.pathways ?? []) for (const point of run.points) take(point.xIn, point.yIn, point.xIn, point.yIn);
+  if (count === 0) return null;
+  const fits = x1 - x0 <= box.w && y1 - y0 <= box.h;
+  const dx = x0 < 0 ? -x0 : x1 > box.w ? box.w - x1 : 0;
+  const dy = y0 < 0 ? -y0 : y1 > box.h ? box.h - y1 : 0;
+  const what = `${count} ${count === 1 ? "thing" : "things"} drawn on the plan now ${count === 1 ? "lies" : "lie"} past the Viewport`;
+  return fits
+    ? `${what}. Slide the plan back with plot sheet move-plan --by ${hundredth(dx + Math.sign(dx) * 0.05)},${hundredth(dy + Math.sign(dy) * 0.05)}.`
+    : `${what}, and all of it is larger than the Viewport. Make it smaller with plot sheet resize-plan --fit.`;
 }

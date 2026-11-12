@@ -56,4 +56,14 @@ describe("MonitorCast panels and Mercury parts", () => {
     await ok("panel", "board", JOB, "ACP-1-01", "--add", "MR16IN");
     expect((await bom()).some((l) => l.includes("MR16IN"))).toBe(true);
   });
+
+  it("builds an i-PRO MC-MP1501 head with MR52s for the doors past its one (Manchester Phase 3 gap 1)", async () => {
+    for (const [x, door] of [["11", "102"], ["12", "103"]]) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},6`, "--door", door!);
+    await ok("device", "set", JOB, "ACP-1-01", "--model", "MC-MP1501");
+    const lines = await bom();
+    expect(lines.some((l) => l.includes("MC-MP1501"))).toBe(true);
+    expect(lines.some((l) => /LP1501|[LM]P1502/.test(l))).toBe(false);
+    // Three doors: one on the head, two on one MR52.
+    expect(lines.find((l) => l.includes("MR52"))).toMatch(/\| 1 \|/);
+  });
 });

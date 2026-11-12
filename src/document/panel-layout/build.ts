@@ -1,7 +1,7 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
-  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import { isIntercomDoor, type JobDoor, type JobPanel } from "./doors.ts";
@@ -211,12 +211,25 @@ function verkadaBoards(model: string, count: number, intercoms: number, pims = 0
 /** His Model names the MP1502, the LP1502's successor ("MP1502", "MC-MP1502", "Mercury MP-1502"). */
 export const MP1502_WORDS = /\bMP[\s-]?1502\b/i;
 
-/** His Model names the one-door LP1501 ("LP1501", "MC-LP1501", "PIM400-1501" is a gateway, not this). */
-export const LP1501_WORDS = /(^|[^-\w])(MC-)?LP[\s-]?1501\b/i;
+/** His Model names a one-door controller ("LP1501", "MC-MP1501"; "PIM400-1501" is a gateway, not this). */
+export const LP1501_WORDS = /(^|[^-\w])(MC-)?[LM]P[\s-]?1501\b/i;
 
 function mercuryBoards(family: PanelFamily, count: number, model = "", controllers = 1): Board[] {
-  // One door on a panel he named LP1501: the one-door controller alone (South Amboy gap 4).
-  if (count <= 1 && LP1501_WORDS.test(model)) return [family === "ipro" ? IPRO_LP1501 : MERCURY_LP1501];
+  const one = LP1501_WORDS.exec(model);
+  if (one) {
+    const mp = /MP/i.test(one[0]);
+    const head = family === "ipro" ? (mp ? IPRO_MP1501 : IPRO_LP1501) : mp ? MERCURY_MP1501 : MERCURY_LP1501;
+    // One door on a panel he named LP1501: the one-door controller alone (South Amboy gap 4).
+    if (count <= 1) return [head];
+    // An MP1501 with more to carry: it runs the box (and each gateway chain, on its Reader 1), and the other
+    // doors land on MR52s behind it, as EDC's Manchester Phase 3 calculator buys them. "MC-MP1501" drew an
+    // LP1502 before (hub, 2026-11-12). An LP1501 named on a larger panel keeps the two-door controller it got.
+    if (mp) {
+      const heads = Math.max(1, controllers);
+      const more = family === "ipro" ? IPRO_MR52 : MERCURY_MR52;
+      return [...Array.from({ length: heads }, () => head), ...Array.from({ length: Math.ceil(Math.max(0, count - heads) / more.doors) }, () => more)];
+    }
+  }
   const mp = MP1502_WORDS.test(model);
   const [first, more] = family === "ipro" ? [mp ? IPRO_MP1502 : IPRO_LP1502, IPRO_MR52] : [mp ? MERCURY_MP1502 : MERCURY_LP1502, MERCURY_MR52];
   // One controller for each gateway chain (8 on its Reader 1), then MR52s for the other doors.

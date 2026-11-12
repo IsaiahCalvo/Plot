@@ -174,7 +174,10 @@ export const DEVICE_COMMANDS: Command[] = [
         const devices = deviceRefs(args).map((ref) => findDeviceRef(doc, ref));
         const to = flag(args, "to");
         const target = flag(args, "sheet");
-        if (target !== undefined && flag(args, "by") === undefined && devices.some((d) => d.placement.kind === "placed")) {
+        // --sheet naming the Sheet a Device is on already, with --to, is a plain move there (hub, Rahway Franklin:
+        // "DO-2-01 is already on B05" and nothing moved).
+        const here = target !== undefined && to !== undefined && devices.length === 1 && devices[0]!.placement.kind === "placed" && devices[0]!.placement.sheetId === floorPlanRef(doc, target, "Move").id;
+        if (!here && target !== undefined && flag(args, "by") === undefined && devices.some((d) => d.placement.kind === "placed")) {
           const sheet = floorPlanRef(doc, target, "Move");
           const at = to === undefined ? undefined : parsePairArg(args, "to", "the spot");
           return [{ type: "moveDevicesToSheet", sheetId: sheet.id, deviceIds: devices.map((d) => d.id), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) }];

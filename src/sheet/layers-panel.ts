@@ -1,3 +1,4 @@
+import { keepKeysOn } from "../shell/keep-keys.ts";
 import "../styles/workflow.css";
 import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor } from "../document/layers.ts";
 import type { PlotViewport } from "../document/viewports.ts";
@@ -223,23 +224,26 @@ export function bindLayersPanel(input: {
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-hide]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       const layerId = button.dataset.layerHide;
       // `aria-pressed` reads the state the row is in, so the press asks for the opposite.
       if (layerId) input.onHide(layerId, button.getAttribute("aria-pressed") !== "true");
+      if (layerId && event.detail === 0) keepKeysOn(`[data-left-panel-host] [data-layer-hide="${CSS.escape(layerId)}"]`);
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-lock]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       const layerId = button.dataset.layerLock;
       if (layerId) input.onLock(layerId, button.getAttribute("aria-pressed") !== "true");
+      if (layerId && event.detail === 0) keepKeysOn(`[data-left-panel-host] [data-layer-lock="${CSS.escape(layerId)}"]`);
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-print]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       const layerId = button.dataset.layerPrint;
       // Pressed means Don't print is on, so the press turns printing back on.
       if (layerId) setLayerPrint(layerId, button.getAttribute("aria-pressed") === "true");
+      if (layerId && event.detail === 0) keepKeysOn(`[data-left-panel-host] [data-layer-print="${CSS.escape(layerId)}"]`);
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-view-hide]").forEach((button) => {

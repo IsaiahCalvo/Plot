@@ -1,3 +1,4 @@
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { isBuiltinLayer, layerColor, layerIdForCategory, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
@@ -100,10 +101,16 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     if (event.target instanceof Node && menu.contains(event.target)) return;
     done();
   };
+  // The button that opened it by key takes the keys back on Esc; they fell to nothing (fault 52).
+  const opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("[data-left-panel-host]") ? document.activeElement : null;
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
       event.stopPropagation();
+      const had = menu.contains(document.activeElement);
       done();
+      if (!had) return;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      else focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
     }
   };
   const done = (): void => {

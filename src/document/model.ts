@@ -620,11 +620,13 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** Keep a place this size for a key plan picture of his own on a plan Sheet, or null for Plot's key plan again (`Sheet.keyPlanOwn`). */
+  | { readonly type: "setOwnKeyPlan"; readonly sheetId: string; readonly size: { readonly widthIn: number; readonly heightIn: number; readonly shapeId?: string } | null }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
-  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint }
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint; /** The width of the words' box, when a long name should wrap. */ readonly labelWidthIn?: number }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
   | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
@@ -642,7 +644,7 @@ export type PlotAction =
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
   | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
   /** Turn plan by any angle (level-plan.ts): `baked` is the plan already turned by leveledPlanBytes; a Sheet with no floor plan needs none. */
-  | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan }
+  | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan; readonly keepRoutes?: boolean }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
@@ -1079,7 +1081,7 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
 /** How near a route's end sits to a closet's spot to count as ending on it, paper inches. */
 const ROUTE_END_ON_SPOT_IN = 0.06;
 
-function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint, aim?: DrawPoint): PlotDocument {
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint, aim?: DrawPoint, labelWidthIn?: number): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
@@ -1095,7 +1097,10 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
   const before = spots.find((spot) => spot.sheetId === sheetId);
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
-  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined));
+  const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined, label ? labelWidthIn : undefined));
+  // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
+  const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
+  const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
   // A drawn route that ended on the old spot ends on the new one: its length is read from its points, and
   // a moved closet left both St Leos home runs stopping at the old place (hub, 2026-11-12).
   const to = closetTagPoint(drawn.sheet.shapes.find((shape) => shape.id === drawn.shapeId));
@@ -2996,7 +3001,7 @@ function applyActionCore(input: {
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now);
     case "placeClosetSpot":
-      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim);
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
@@ -3007,6 +3012,14 @@ function applyActionCore(input: {
       if (Boolean(current.notToScale) === action.on) return document;
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
+    }
+    case "setOwnKeyPlan": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet has a key plan.");
+      const size = action.size;
+      if (size && !(size.widthIn >= 0.5 && size.widthIn <= 6 && size.heightIn >= 0.3 && size.heightIn <= 6)) throw new PlotDocumentError("A key plan is 0.5 to 6 inches wide and 0.3 to 6 tall.");
+      const { keyPlanOwn: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, size ? { ...rest, keyPlanOwn: { widthIn: size.widthIn, heightIn: size.heightIn, ...(size.shapeId ? { shapeId: size.shapeId } : {}) } } : rest, input.now);
     }
     case "setSheetInSet":
       return setSheetInSetOn(document, action.sheetId, action.inSet, input.now);
@@ -3125,7 +3138,7 @@ function applyActionCore(input: {
       const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
       let turned: { sheet: Sheet; devices: Device[] };
       try {
-        turned = levelPlanContents({ sheet: current, devices: document.devices, deg: action.deg, ...(action.baked ? { baked: action.baked } : {}), isCamera: (device) => cameras.has(device.blockId) });
+        turned = levelPlanContents({ sheet: current, devices: document.devices, deg: action.deg, ...(action.baked ? { baked: action.baked } : {}), ...(action.keepRoutes ? { keepRoutes: true } : {}), isCamera: (device) => cameras.has(device.blockId) });
       } catch (error) {
         throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't turn the plan");
       }
@@ -4372,6 +4385,9 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
+    ...(isRecord(value.keyPlanOwn) && typeof value.keyPlanOwn.widthIn === "number" && typeof value.keyPlanOwn.heightIn === "number" && value.keyPlanOwn.widthIn > 0 && value.keyPlanOwn.heightIn > 0
+      ? { keyPlanOwn: { widthIn: value.keyPlanOwn.widthIn, heightIn: value.keyPlanOwn.heightIn, ...(typeof value.keyPlanOwn.shapeId === "string" ? { shapeId: value.keyPlanOwn.shapeId } : {}) } }
+      : {}),
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),

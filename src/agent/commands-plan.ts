@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { picturePixels } from "./picture-pixels.ts";
+import { planPartPng } from "./plan-part.ts";
+import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
 import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
@@ -6,12 +10,13 @@ import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceU
 import { planMeasure } from "./plan-tone.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
-import { viewportBoxInches } from "../document/sheet.ts";
+import { allSheets, viewportBoxInches } from "../document/sheet.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
-import { leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
+import { drawnPastViewport, leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
-import { write, type Command, type Ctx } from "./command-types.ts";
+import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
@@ -190,7 +195,24 @@ export const PLAN_COMMANDS: Command[] = [
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
         const at = flag(args, "at") !== undefined ? parsePairArg(args, "at", "the plan's top left corner, Viewport inches") : null;
-        return [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
+        const place: PlotAction[] = [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
+        // The same page placed again (a new crop, a revised sheet): everything drawn on it rides to where the page
+        // lands, and the plan keeps the look he gave it. A new crop used to re-centre the plan and leave the Devices
+        // behind, 2.44 in off their symbols, and put the Display back to Faded (hub, Rahway Franklin B01, 2026-11-12).
+        if (!old || !sameUnderlaySize(old.source, { width: input.sourceWidth, height: input.sourceHeight })) return place;
+        const landed = place.reduce((next, action) => applyAction({ document: next, action }), doc);
+        const now = allSheets(landed).find((one) => one.id === sheet.id)?.viewport.underlay?.placement;
+        const was = old.placement;
+        if (!now) return place;
+        const k = now.widthIn / was.widthIn;
+        const dx = now.xIn - was.xIn;
+        const dy = now.yIn - was.yIn;
+        const ride: PlotAction[] = [
+          ...(Math.abs(k - 1) > 1e-6 ? [{ type: "resizePlan" as const, sheetId: sheet.id, k, pivot: { xIn: was.xIn, yIn: was.yIn } }] : []),
+          ...(Math.hypot(dx, dy) > 1e-6 ? [{ type: "movePlan" as const, sheetId: sheet.id, dxIn: dx, dyIn: dy }] : []),
+        ];
+        const look: PlotAction[] = old.display ? [{ type: "setUnderlayDisplay", sheetId: sheet.id, display: underlayDisplayOf(old) }] : [];
+        return [...ride, ...place, ...look];
       };
       const before = planView(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")));
       const result = write(ctx, args, steps, `Place floor plan ${seen.input.fileName}`);
@@ -204,8 +226,8 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet rotate-plan",
-    usage: "plot sheet rotate-plan <job> <sheet> [--ccw | --by -6.2]",
-    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. --by turns it by any angle instead, clockwise (minus is counterclockwise), to level a plan scanned or drawn off square: the part that shows is set turned on a new page, a picture plan becomes a PDF page, the crop becomes the page, and it works on a Sheet of traced walls with no plan at all. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
+    usage: "plot sheet rotate-plan <job> <sheet> [--ccw | --by -6.2 [--keep-routes]]",
+    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. --by turns it by any angle instead, clockwise (minus is counterclockwise), to level a plan scanned or drawn off square: the part that shows is set turned on a new page, a picture plan becomes a PDF page, the crop becomes the page, and it works on a Sheet of traced walls with no plan at all. A turn of 45° or less levels: Text set square to the Sheet stays square, and a cable route that was square to the Sheet is squared again between its two ends (--keep-routes leaves routes as turned). The turn does not re-fit the plan; the reply warns when something drawn on it now lies past the Viewport, with the sheet move-plan that brings it back. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
@@ -216,9 +238,11 @@ export const PLAN_COMMANDS: Command[] = [
         const refused = planLevelRefusal(sheet);
         if (refused) throw new AgentError(refused);
         const baked = sheet.viewport.underlay ? await leveledPlanBytes(sheet.viewport.underlay, turn) : undefined;
-        const steps = (): PlotAction[] => [{ type: "levelPlan", sheetId: sheet.id, deg: turn, ...(baked ? { baked } : {}) }];
+        const steps = (): PlotAction[] => [{ type: "levelPlan", sheetId: sheet.id, deg: turn, ...(baked ? { baked } : {}), ...(bool(args, "keep-routes") ? { keepRoutes: true as const } : {}) }];
         const result = write(ctx, args, steps, "Turn plan");
-        return { ...result, turned: turn > 0 ? `${turn}° clockwise` : `${-turn}° counterclockwise`, plan: planAfter(ctx, args, steps) };
+        const after = docAfter(ctx, args, steps);
+        const past = drawnPastViewport(findSheetRef(after, sheet.id), after.devices);
+        return { ...result, turned: turn > 0 ? `${turn}° clockwise` : `${-turn}° counterclockwise`, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
       }
       const refusal = planTurnRefusal(sheet);
       if (refusal) throw new AgentError(refusal);
@@ -227,6 +251,54 @@ export const PLAN_COMMANDS: Command[] = [
       const steps = (): PlotAction[] => [{ type: "turnPlan", sheetId: sheet.id, deg, bytesBase64 }];
       const result = write(ctx, args, steps, "Rotate plan");
       return { ...result, turned: deg === 90 ? "clockwise" : "counterclockwise", plan: planAfter(ctx, args, steps) };
+    },
+  },
+  {
+    name: "sheet key-plan",
+    usage: "plot sheet key-plan <job> <sheet> (--from-plan x0,y0,x1,y1 | --file /full/path/key.png) [--width 2.2]  |  plot sheet key-plan <job> <sheet> --plot",
+    summary:
+      "Give a plan Sheet a key plan picture of its own in place of Plot's: the architect's key plan, which shows the building's real outline with this area marked. --from-plan cuts it from this Sheet's own PDF plan page, two corners in points from the page's top left as it shows (the numbers plan text and sheet plan --crop use; it may lie outside the crop); --file takes a PNG or JPEG. It stands where Plot's key plan would, framed and titled KEY PLAN, --width inches wide (2.2 unless said), beside the north arrow and bar scale. Run it again to change the picture; --plot takes it away and Plot draws its own key plan again. If the north arrow's corner changes later, run it again so the picture follows. One undo step.",
+    run: async (ctx, args) => {
+      const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+      const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
+      if (sheet.kind !== "plan") throw new AgentError(`${arg(args, 1, "")} is not a plan Sheet, so it has no key plan.`);
+      const old = sheet.keyPlanOwn?.shapeId;
+      const clear: PlotAction[] = old && sheet.shapes.some((shape) => shape.id === old) ? [{ type: "deleteShapes", sheetId: sheet.id, shapeIds: [old] }] : [];
+      if (bool(args, "plot")) {
+        if (!sheet.keyPlanOwn) throw new AgentError(`${arg(args, 1, "")} already shows Plot's own key plan. Nothing changed.`);
+        return write(ctx, args, () => [...clear, { type: "setOwnKeyPlan", sheetId: sheet.id, size: null }], "Key plan");
+      }
+      const from = flag(args, "from-plan");
+      const file = flag(args, "file");
+      if ((from === undefined) === (file === undefined)) throw new ArgsError("Give the picture: --from-plan x0,y0,x1,y1 (cut from this Sheet's plan page) or --file /full/path/key.png. --plot goes back to Plot's key plan.");
+      let picture: { mimeType: string; bytesBase64: string; widthPx: number; heightPx: number };
+      if (from !== undefined) {
+        const n = from.split(",").map((v) => Number(v.trim()));
+        if (n.length !== 4 || n.some((v) => !Number.isFinite(v))) throw new ArgsError(`--from-plan takes two corners, x0,y0,x1,y1 in points, not "${from}".`);
+        if (!sheet.viewport.underlay) throw new AgentError(`${arg(args, 1, "")} has no floor plan to cut a key plan from. Give --file.`);
+        try {
+          picture = await planPartPng(sheet.viewport.underlay, { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! });
+        } catch (error) {
+          throw new AgentError(error instanceof Error ? error.message : "Plot can't cut that part of the plan.");
+        }
+      } else {
+        picture = await keyPictureFile(file!);
+      }
+      const wide = num(args, "width") ?? 2.2;
+      if (!(wide >= 0.5 && wide <= 6)) throw new ArgsError("--width is the key plan's width in inches, 0.5 to 6.");
+      // No taller than 1.8 in: a tall cut takes a narrower place and keeps its shape.
+      const tall = Math.min(1.8, (wide * picture.heightPx) / picture.widthPx);
+      const size = { widthIn: (tall * picture.widthPx) / picture.heightPx, heightIn: tall };
+      const shapeId = randomUUID();
+      const steps = (doc: PlotDocument): PlotAction[] => {
+        const first: PlotAction[] = [...clear, { type: "setOwnKeyPlan", sheetId: sheet.id, size: { ...size, shapeId } }];
+        const after = first.reduce((now, action) => applyAction({ document: now, action }), doc);
+        const box = ownKeyPlanBox(after, findSheetRef(after, sheet.id));
+        if (!box) throw new AgentError("Plot found no place for the key plan on this Sheet.");
+        return [...first, { type: "drawPicture", sheetId: sheet.id, a: { xIn: box.xIn, yIn: box.yIn }, b: { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn }, ...picture, id: shapeId }];
+      };
+      const result = write(ctx, args, steps, "Key plan");
+      return { ...result, keyPlan: read(ctx, args, (doc) => ownKeyPlanBox(doc, findSheetRef(doc, sheet.id))) };
     },
   },
   {
@@ -441,6 +513,20 @@ function planAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotActio
 }
 
 /** Words when the plan now runs past the Viewport, or null. */
+/** A key plan picture file: a PNG or JPEG, with its pixel size. */
+async function keyPictureFile(given: string): Promise<{ mimeType: string; bytesBase64: string; widthPx: number; heightPx: number }> {
+  if (given === "true" || !given.trim()) throw new ArgsError("Give the picture: --file /full/path/key.png (a PNG or a JPEG).");
+  const file = path.resolve(given);
+  if (!existsSync(file)) throw new ArgsError(`There is no file at ${file}`);
+  const bytes = new Uint8Array(readFileSync(file));
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50;
+  if (!png && !(bytes[0] === 0xff && bytes[1] === 0xd8)) throw new ArgsError(`${path.basename(file)} is not a PNG or a JPEG.`);
+  const mimeType = png ? "image/png" : "image/jpeg";
+  const pixels = await picturePixels(mimeType, bytes);
+  if (!pixels) throw new ArgsError(`Plot can't read ${path.basename(file)}.`);
+  return { mimeType, bytesBase64: encodeUnderlayBytes(bytes), widthPx: pixels.width, heightPx: pixels.height };
+}
+
 function pastAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): string | null {
   return planPastViewport(findSheetRef(docAfter(ctx, args, steps), arg(args, 1, "the Sheet")));
 }

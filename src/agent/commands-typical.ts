@@ -70,22 +70,40 @@ export function keyedParts(spec: TypicalSpec): TypicalPart[] {
  * its key; every other row follows the new wiring (Noor-Ul-Iman: `typical
  * wiring` put CD43-E back over a hand-typed CD63-E).
  */
-export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec): TypicalPart[] {
+export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins = false): TypicalPart[] {
   const fresh = keyedParts(wiring);
-  if (!typical.wiring) return fresh;
+  if (!typical.wiring || fileWins) return fresh;
   const before = keyedParts(typical.wiring);
   const idAt = (spec: TypicalSpec): Map<number, string> => new Map([...keyNumbers(spec)].map(([id, key]) => [key, id]));
   const oldIds = idAt(typical.wiring);
   const newIds = idAt(wiring);
-  const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.description === b.description && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
+  // What the row buys: a library row words its part another way than its wiring's key text does, and that
+  // alone read as "typed over", so a mount marked by others in the file stayed an EDC part (hub, Rahway W1, 2026-11-12).
+  const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
   return fresh.map((row) => {
     const own = typical.parts.find((p) => p.key === row.key);
     if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
-    return same(own, before.find((p) => p.key === row.key)) ? row : own;
+    const was = before.find((p) => p.key === row.key);
+    // The file changed this part since the last wiring: that is the newer word, over a row typed before it.
+    if (!same(row, was) || (was && row.description !== was.description)) return row;
+    return same(own, was) ? row : own;
   });
 }
 
 /** --title, --subtitle, --ingress, --egress, --fireAlarm, --note (repeat), --cable-rule, --default-cable, --pin. */
+/**
+ * A --patch parts list read against the Typical's own: rows that all carry a key are changes to those rows
+ * (one row sent replaced the whole list and the door contact row went, Manchester Phase 3 gap 2). Rows with no
+ * key are a whole new list, as before.
+ */
+function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[]): readonly TypicalPart[] {
+  const rows = given as readonly Partial<TypicalPart>[];
+  if (rows.length === 0 || !rows.every((row) => typeof row.key === "number")) return given;
+  const out = have.map((row) => ({ ...row, ...(rows.find((one) => one.key === row.key) ?? {}) }) as TypicalPart);
+  const added = rows.filter((row) => !have.some((one) => one.key === row.key)).map((row) => ({ description: "", maker: "", partNumber: "", byOthers: false, ...row }) as TypicalPart);
+  return [...out, ...added];
+}
+
 function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   const patch: Record<string, unknown> = {};
   for (const key of ["title", "subtitle"]) if (flag(args, key) !== undefined) patch[key] = flag(args, key);
@@ -99,6 +117,25 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   return patch as TypicalPatch;
 }
 
+const OPERATION_LINE = /^(Ingress|Egress|Fire Alarm(?: Condition)?)\s*:\s*(.+)$/i;
+
+/**
+ * A wiring file's notes split as the Typical keeps them: "Ingress:", "Egress:" and "Fire Alarm Condition:"
+ * paragraphs are its operation lines, the rest its notes. They all landed in the notes and the operation
+ * fields stayed empty, or kept an old line the file had changed (Manchester Phase 3 gap 3).
+ */
+export function operationFromNotes(paragraphs: readonly string[]): { operation: Partial<Record<"ingress" | "egress" | "fireAlarm", string>>; notes: string[] } {
+  const operation: Partial<Record<"ingress" | "egress" | "fireAlarm", string>> = {};
+  const notes: string[] = [];
+  for (const line of paragraphs) {
+    const found = OPERATION_LINE.exec(line.trim());
+    const key = !found ? null : /^ingress/i.test(found[1]!) ? "ingress" : /^egress/i.test(found[1]!) ? "egress" : "fireAlarm";
+    if (found && key && operation[key] === undefined) operation[key] = found[2]!.trim();
+    else notes.push(line);
+  }
+  return { operation, notes };
+}
+
 /**
  * What a wiring file says that the Typical keeps in its own fields: the notes
  * (numbers and all), the default cable (its home runs' codes the job knows),
@@ -107,7 +144,11 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
  */
 function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<TypicalPatch> {
   const out: Record<string, unknown> = {};
-  if (wiring.notes?.paragraphs.length) out.notes = [...wiring.notes.paragraphs];
+  if (wiring.notes?.paragraphs.length) {
+    const split = operationFromNotes(wiring.notes.paragraphs);
+    out.notes = split.notes;
+    if (Object.keys(split.operation).length) out.operation = split.operation;
+  }
   const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
   // A wiring with no cable at all (a battery wireless lock, C1) takes none, so its bubble says "--" not TBD (South Amboy gap 15).
@@ -188,12 +229,17 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical edit",
     usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json]",
-    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields).",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "editTypical", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id, patch: patchFrom(args, doc) }]),
+    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
+        const patch = patchFrom(args, doc);
+        return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts) } : patch }];
+      }),
   },
   {
     name: "typical wiring",
-    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts] [--file-notes: take the file's notes over notes edited on the Typical] [--force: take wiring that fails its lint]",
+    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts | --file-parts: take the file's parts over rows typed on the Typical] [--file-notes: take the file's notes over notes edited on the Typical] [--force: take wiring that fails its lint]",
     summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts. The file's notes replace the Typical's when it has any, unless the Typical's notes were edited since its last wiring: those stay (--file-notes takes the file's).",
     run: (ctx, args) => {
       const wiring = wiringArg(args);
@@ -204,14 +250,28 @@ export const TYPICAL_COMMANDS: Command[] = [
         // The new file's notes replace the old ones, as `typical add --wiring` takes them (River Edge gap 15). Notes
         // edited on the Typical since its last wiring are his words and stay: a wiring write wiped Englewood's N1 to
         // N3 notes (hub, Nov 10).
-        const fromFile = wiring.notes?.paragraphs ?? [];
-        const was = typicalWiring(typical)?.notes?.paragraphs ?? [];
+        const file = operationFromNotes(wiring.notes?.paragraphs ?? []);
+        const old = operationFromNotes(typicalWiring(typical)?.notes?.paragraphs ?? []);
+        const fromFile = file.notes;
+        const was = old.notes;
         const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((line, at) => line.trim() === (b[at] ?? "").trim());
-        const edited = typical.notes.length > 0 && !same(typical.notes, was) && !same(typical.notes, fromFile);
+        // A Typical saved before the split holds the operation lines among its notes: read past them.
+        const own = operationFromNotes(typical.notes).notes;
+        const edited = own.length > 0 && !same(own, was) && !same(own, fromFile);
         const keep = edited && !flag(args, "file-notes");
         if (keep && fromFile.length) note = `${typicalCode(typical)} keeps its own notes: they were edited on the Typical. Pass --file-notes to take the wiring file's notes.`;
-        const notes = fromFile.length && !keep ? { notes: [...fromFile] } : {};
-        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring) }), ...notes };
+        const notes = (fromFile.length || own.length !== typical.notes.length) && !keep ? { notes: fromFile.length ? [...fromFile] : own } : {};
+        // An operation line the file changed since the last wiring is the newer word; one he typed on the Typical
+        // since (it differs from the old file's and the file left it alone) stays.
+        const lines: Partial<Record<"ingress" | "egress" | "fireAlarm", string>> = {};
+        for (const key of ["ingress", "egress", "fireAlarm"] as const) {
+          const next = file.operation[key];
+          if (next === undefined || next === typical.operation[key]) continue;
+          const mine = typical.operation[key].trim();
+          if (flag(args, "file-notes") || !mine || mine === (old.operation[key] ?? "").trim() || next !== old.operation[key]) lines[key] = next;
+        }
+        const operation = Object.keys(lines).length ? { operation: lines } : {};
+        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring, Boolean(flag(args, "file-parts"))) }), ...notes, ...operation };
         if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });

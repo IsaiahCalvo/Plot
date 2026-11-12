@@ -111,6 +111,13 @@ export type Sheet = {
    * Schedule marks its lengths approximate, as an AutoCAD set marks an NTS view (coordinator, 2026-11-10).
    */
   readonly notToScale?: true;
+  /**
+   * This Sheet's key plan is a picture he placed (the architect's own key plan, cut from his sheet), this
+   * size in inches. Plot leaves its own key plan off and keeps a framed place of that size in the furniture,
+   * titled KEY PLAN, with the bar scale beside it. Sheets cut from different drawings share no floor picture,
+   * so Plot could only draw them as boxes in a row, which did not say where Area D is (Franklin B04, look 19).
+   */
+  readonly keyPlanOwn?: { readonly widthIn: number; readonly heightIn: number; /** The picture Shape that stands in the place, so placing another takes it away. */ readonly shapeId?: string };
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   /**

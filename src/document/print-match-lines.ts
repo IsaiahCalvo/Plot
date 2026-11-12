@@ -6,6 +6,7 @@ import { matchLineText, uprightAngleDeg } from "./match-lines.ts";
 import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
 import { haloFontOf, n, pageToPdf, pdfEscape, rgb, type PdfPageBuilder } from "./pdf-write.ts";
 import { regularWidthIn } from "./print-text.ts";
+import { textInkBoxes } from "./text-ink.ts";
 import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 
 /**
@@ -49,7 +50,8 @@ const ALONG = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82];
  * The one printed label: its baseline's middle, lifted off a line `weightIn`
  * thick. It sits at the line's middle unless that covers a Device's symbol
  * (`avoid`, same inches): then it slides along the line to the first clear
- * stretch, on either side, as a drafter sets it clear of the work.
+ * stretch, on either side, as a drafter sets it clear of the work. Typed
+ * words on the plan are kept off the same way.
  */
 export function printedMatchLabel(a: Point, b: Point, weightIn: number, text: string, avoid: readonly LabelBlock[] = []): PrintedMatchLabel | null {
   if (distance(a, b) < MIN_SEGMENT_IN) return null;
@@ -132,7 +134,9 @@ export function drawMatchLineLabels(page: PdfPageBuilder, document: PlotLike & {
     const text = matchLineText(shape.geom.targetSheetId, (id) => ids.has(id));
     const a = { xIn: shape.geom.a.xIn + view.x, yIn: shape.geom.a.yIn + view.y };
     const b = { xIn: shape.geom.b.xIn + view.x, yIn: shape.geom.b.yIn + view.y };
-    const avoid = deviceBlocks(shownDevices({ devices: document.devices ?? [] }, sheet), sheet.id).map((o) => ({ left: o.left + view.x, top: o.top + view.y, right: o.right + view.x, bottom: o.bottom + view.y }));
+    // Typed words on the plan count as work too: the label printed down through a room number (South Amboy B01 "442", look pass 16).
+    const words = sheet.shapes.flatMap((other) => (other.geom.kind === "text" && !other.turnDeg && !isLayerHidden(sheet.layerStates, other.layerId) ? textInkBoxes(other.geom, true) : [])).map((box) => ({ left: box.x0, top: box.y0, right: box.x1, bottom: box.y1 }));
+    const avoid = [...deviceBlocks(shownDevices({ devices: document.devices ?? [] }, sheet), sheet.id), ...words].map((o) => ({ left: o.left + view.x, top: o.top + view.y, right: o.right + view.x, bottom: o.bottom + view.y }));
     const label = printedMatchLabel(a, b, shape.stroke.weightIn, text, avoid);
     if (label) page.inLayer(shape.layerId, () => paintLabel(page, label, shape.stroke.color));
   }

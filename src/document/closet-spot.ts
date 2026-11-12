@@ -6,6 +6,8 @@ import { planAxisDeg } from "./set-schedules/route-estimate.ts";
 import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
 import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import type { Sheet } from "./sheet.ts";
+import { textBackgroundOf } from "./text-background.ts";
+import { textInkBoxes, type InkBox } from "./text-ink.ts";
 import { viewportBoxInches } from "./sheet.ts";
 
 /**
@@ -53,16 +55,17 @@ export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: nu
  * The Sheet with the closet's tag drawn at `at` (the plan's middle when absent), and the new Shape's id.
  * With `label`, the words stand there instead (the box's top left), a Callout whose tip is the closet's spot:
  * the middle of where the plain tag would sit, which cables still measure to. The leader bends at `knee`; with
- * none given it takes the elbow that crosses the fewest Walls (`leaderElbow`).
+ * none given it takes the elbow that crosses the fewest Walls (`leaderElbow`). `labelWidthIn` sets the words' box
+ * narrower than one line, so a long name wraps (Hazlet's two-line tag).
  */
-export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point): { sheet: Sheet; shapeId: string } {
+export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point, labelWidthIn?: number): { sheet: Sheet; shapeId: string } {
   const text = closetSpotText(closet);
   const widthIn = widthFor(text, sizePt);
   const heightIn = heightFor(sizePt);
   const box = viewportBoxInches(sheet);
   const origin = at ?? { xIn: box.w / 2 - widthIn / 2, yIn: box.h / 2 - heightIn / 2 };
   const drawn = label
-    ? drawCalloutOn(sheet, { tip: { xIn: origin.xIn + widthIn / 2, yIn: origin.yIn + heightIn / 2 }, origin: label, widthIn, heightIn, text, background: "border", sizePt })
+    ? drawCalloutOn(sheet, { tip: { xIn: origin.xIn + widthIn / 2, yIn: origin.yIn + heightIn / 2 }, origin: label, widthIn: labelWidthIn ? Math.max(0.6, labelWidthIn) : widthIn, heightIn, text, background: "border", sizePt })
     : drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt, align: "center" });
   const last = drawn.shapes.at(-1)!;
   if (last.geom.kind !== "callout") return { sheet: drawn, shapeId: last.id };
@@ -70,12 +73,44 @@ export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt:
   const { weight: _regular, knee: _none, ...plain } = last.geom;
   // The arrow aimed into the room: cables still measure to the spot, which a wall line can sit on (hub, 2026-11-12).
   const bold = aim ? { ...plain, tip: aim, measure: plain.tip } : plain;
+  if (knee && !bendsLeader({ ...bold, knee })) throw new KneeError();
   const bend = knee ?? leaderElbow(sheet, bold);
   return { sheet: { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...last, geom: bend ? { ...bold, knee: bend } : bold }] }, shapeId: last.id };
 }
 
-/** How many Walls a leader crosses on its way from the words to the tip. */
-function wallsCrossed(sheet: Sheet, geom: CalloutGeom): number {
+/** A bend point that would leave the leader straight. */
+export class KneeError extends Error {
+  constructor() {
+    super("That bend point leaves the leader straight: it is on the line from the words to the closet, inside the words' box, or on the closet's spot. Give a point off that line.");
+  }
+}
+
+/** Whether a Callout's bend point shows as a bend: off the straight line by more than a line's width. */
+export function bendsLeader(geom: CalloutGeom): boolean {
+  const knee = calloutKnee(geom);
+  if (!knee) return false;
+  const from = calloutAnchor(geom);
+  const length = Math.hypot(geom.tip.xIn - from.xIn, geom.tip.yIn - from.yIn);
+  if (length < 1e-6) return true;
+  const off = Math.abs((geom.tip.xIn - from.xIn) * (from.yIn - knee.yIn) - (from.xIn - knee.xIn) * (geom.tip.yIn - from.yIn)) / length;
+  return off >= 0.04;
+}
+
+/** Whether a segment touches a box. */
+function segmentInBox(a: Point, b: Point, box: InkBox): boolean {
+  const within = (p: Point): boolean => p.xIn > box.x0 && p.xIn < box.x1 && p.yIn > box.y0 && p.yIn < box.y1;
+  if (within(a) || within(b)) return true;
+  const corners: Point[] = [{ xIn: box.x0, yIn: box.y0 }, { xIn: box.x1, yIn: box.y0 }, { xIn: box.x1, yIn: box.y1 }, { xIn: box.x0, yIn: box.y1 }];
+  return corners.some((corner, i) => segmentsIntersect(a, b, corner, corners[(i + 1) % 4]!) !== null);
+}
+
+/** The letters of every plain Text box on the Sheet: a room name, "STAIR". */
+function roomWords(sheet: Sheet): InkBox[] {
+  return sheet.shapes.flatMap((shape) => (shape.geom.kind === "text" && textBackgroundOf(shape.geom) === "none" && !shape.turnDeg ? textInkBoxes(shape.geom, true) : []));
+}
+
+/** How many Walls and room names a leader crosses on its way from the words to the tip. */
+function wallsCrossed(sheet: Sheet, geom: CalloutGeom, names: readonly InkBox[] = roomWords(sheet)): number {
   const knee = calloutKnee(geom);
   const path = [calloutAnchor(geom), ...(knee ? [knee] : []), geom.tip];
   let count = 0;
@@ -83,18 +118,21 @@ function wallsCrossed(sheet: Sheet, geom: CalloutGeom): number {
     if (shape.geom.kind !== "wall") continue;
     for (let i = 1; i < path.length; i += 1) if (segmentsIntersect(path[i - 1]!, path[i]!, shape.geom.a, shape.geom.b)) count += 1;
   }
+  // A leader through a room's name reads as a strike through it (St Leos B06 "STAIR", look pass 16).
+  for (const box of names) if (path.some((p, i) => i > 0 && segmentInBox(path[i - 1]!, p, box))) count += 1;
   return count;
 }
 
 /**
- * The bend a closet label's leader takes so it crosses fewer Walls than a straight line would: one elbow that
+ * The bend a closet label's leader takes so it crosses fewer Walls and room names than a straight line would: one elbow that
  * runs along the building and then across it, or across and then along (hub, Nov 12: St Leos B06 and Avon B03
- * leaders ran straight through walls and rooms). Null when straight is as good, or the plan has no Walls drawn.
+ * leaders ran straight through walls and rooms). Null when straight is as good, or the plan has no Walls or names drawn.
  */
 export function leaderElbow(sheet: Sheet, geom: CalloutGeom): Point | null {
-  if (!sheet.shapes.some((shape) => shape.geom.kind === "wall")) return null;
+  const names = roomWords(sheet);
+  if (names.length === 0 && !sheet.shapes.some((shape) => shape.geom.kind === "wall")) return null;
   const { knee: _old, ...plain } = geom;
-  const straight = wallsCrossed(sheet, plain);
+  const straight = wallsCrossed(sheet, plain, names);
   if (straight === 0) return null;
   // Along the building's own walls: a plan drawn at an angle bends its leaders at that angle.
   const turn = (planAxisDeg(sheet) * Math.PI) / 180;
@@ -104,13 +142,21 @@ export function leaderElbow(sheet: Sheet, geom: CalloutGeom): Point | null {
   const along = (p: Point) => p.xIn * cos + p.yIn * sin;
   const across = (p: Point) => -p.xIn * sin + p.yIn * cos;
   const back = (u: number, v: number): Point => ({ xIn: Math.round((u * cos - v * sin) * 1000) / 1000, yIn: Math.round((u * sin + v * cos) * 1000) / 1000 });
+  // The two plain elbows first; then the same elbows leaving the words a little off their middle, still
+  // within the box's own edge, which steps the leader's long leg clear of a room name it would strike.
   const tries = [back(along(geom.tip), across(mid)), back(along(mid), across(geom.tip))];
+  for (const share of [0.45, -0.45, 0.9, -0.9]) {
+    // The box's half reach along and across a building that sits turned on its plan.
+    const reachAlong = (Math.abs(cos) * geom.widthIn + Math.abs(sin) * geom.heightIn) / 2;
+    const reachAcross = (Math.abs(sin) * geom.widthIn + Math.abs(cos) * geom.heightIn) / 2;
+    tries.push(back(along(geom.tip), across(mid) + share * reachAcross), back(along(mid) + share * reachAlong, across(geom.tip)));
+  }
   let best: Point | null = null;
   let least = straight;
   for (const knee of tries) {
     const bent = { ...plain, knee };
     if (!calloutKnee(bent)) continue;
-    const crossed = wallsCrossed(sheet, bent);
+    const crossed = wallsCrossed(sheet, bent, names);
     if (crossed < least) {
       least = crossed;
       best = knee;
