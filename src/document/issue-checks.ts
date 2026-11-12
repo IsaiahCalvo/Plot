@@ -34,6 +34,7 @@ import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { geomBox } from "./shapes.ts";
+import { textInkBoxes } from "./text-ink.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor } from "./panel-at-door.ts";
@@ -749,10 +750,13 @@ function devicesUnderText(devices: readonly Device[], sheet: Sheet): { words: st
     // Words turned up a wire (a detached page's labels) are not boxes on a plan.
     if (shape.geom.kind !== "text" || !shape.geom.text.trim() || shape.geom.rotDeg || shape.turnDeg || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
     const box = geomBox(shape.geom);
+    const ink = textInkBoxes(shape.geom);
     const under = here
       .filter((device) => {
         const p = device.placement as Extract<Device["placement"], { kind: "placed" }>;
-        return p.xIn > box.xIn && p.xIn < box.xIn + box.widthIn && p.yIn > box.yIn && p.yIn < box.yIn + box.heightIn;
+        if (!(p.xIn > box.xIn && p.xIn < box.xIn + box.widthIn && p.yIn > box.yIn && p.yIn < box.yIn + box.heightIn)) return false;
+        // A box is wider and taller than its words: only a symbol that touches a letter counts (South Amboy, hub Nov 12).
+        return ink.length === 0 || ink.some((line) => p.xIn + p.widthIn / 2 > line.x0 && p.xIn - p.widthIn / 2 < line.x1 && p.yIn + p.heightIn / 2 > line.y0 && p.yIn - p.heightIn / 2 < line.y1);
       })
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (under.length > 0) out.push({ words: shape.geom.text.trim().replace(/\s+/g, " ").slice(0, 40), devices: under });

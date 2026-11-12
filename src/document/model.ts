@@ -1095,7 +1095,10 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
   const before = spots.find((spot) => spot.sheetId === sheetId);
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
-  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined));
+  const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined));
+  // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
+  const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
+  const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
   // A drawn route that ended on the old spot ends on the new one: its length is read from its points, and
   // a moved closet left both St Leos home runs stopping at the old place (hub, 2026-11-12).
   const to = closetTagPoint(drawn.sheet.shapes.find((shape) => shape.id === drawn.shapeId));

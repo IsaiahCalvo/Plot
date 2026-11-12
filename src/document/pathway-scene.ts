@@ -1,6 +1,7 @@
 import { distance, type Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
 import { textBackgroundOf } from "./text-background.ts";
+import { textInkBoxes } from "./text-ink.ts";
 import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from "./pathways.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
@@ -261,7 +262,8 @@ export function pathwayScene(
   // (Noor-Ul-Iman 4): one label per closet end, the first left after the clearest of touching labels is kept.
   const said: { to: string; end: Point }[] = [];
   const boxes = labelBoxes(sheet);
-  return withoutRepeatedLabels(drawings).map((drawing) => clearOfBoxes(drawing, boxes)).map((drawing, at) => {
+  const names = wordBoxes(sheet);
+  return withoutRepeatedLabels(sharedEnds(shown, drawings, glyphs)).map((drawing) => clearOfBoxes(clearOfBoxes(drawing, boxes), names, true)).map((drawing, at) => {
     const pathway = shown[at]!;
     if (pathway.kind !== "homeRun" || drawing.labels.length === 0) return drawing;
     const to = (pathway.toLabel ?? "").trim().toUpperCase();
@@ -270,6 +272,38 @@ export function pathwayScene(
     said.push({ to, end });
     return drawing;
   });
+}
+
+/** Home runs that end this close end on one point. */
+const SHARED_END_IN = 0.03;
+/** The dot several home runs end on, a little wider than an arrowhead's base is deep. */
+const END_DOT_IN = 0.045;
+
+/**
+ * Home runs that come into one point from different sides each drew an arrowhead there, and the heads
+ * piled into a blot (St Leos B05 IDF 2, South Amboy B05, look pass 16). They end on one round dot
+ * instead, as lines meet at a node: the first run carries it and the others stop at it.
+ */
+function sharedEnds(shown: readonly Pathway[], drawings: PathwayDrawing[], glyphs: readonly GlyphBox[]): PathwayDrawing[] {
+  const ends = shown.map((pathway) => (pathway.kind === "homeRun" && pathway.points.length > 1 ? pathway.points[pathway.points.length - 1]! : null));
+  const done = new Set<number>();
+  const out = [...drawings];
+  ends.forEach((end, first) => {
+    if (!end || done.has(first)) return;
+    const group = ends.flatMap((other, i) => (other && i >= first && !done.has(i) && distance(other, end) <= SHARED_END_IN ? [i] : []));
+    // At a Device's symbol the runs stop short of it, each on its own side.
+    if (group.length < 2 || closetClearIn(end, glyphs) > 0) return;
+    // Runs along one line into the point (a run drawn twice) keep their one arrowhead.
+    const from = group.map((i) => unit(shown[i]!.points[shown[i]!.points.length - 2]!, ends[i]!));
+    if (from.every((u) => u.x * from[0]!.x + u.y * from[0]!.y > 0.95)) return;
+    const dot = Array.from({ length: 16 }, (_, k): Point => ({ xIn: end.xIn + Math.cos((k * Math.PI) / 8) * END_DOT_IN, yIn: end.yIn + Math.sin((k * Math.PI) / 8) * END_DOT_IN }));
+    group.forEach((i, k) => {
+      done.add(i);
+      const pathway = shown[i]!;
+      out[i] = { ...out[i]!, strokes: [{ ...out[i]!.strokes[0]!, points: [...pathway.points] }, ...out[i]!.strokes.slice(1)], fills: k === 0 ? [dot] : [] };
+    });
+  });
+  return out;
 }
 
 type Box = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
@@ -285,6 +319,20 @@ function labelBoxes(sheet: Partial<Pick<Sheet, "shapes" | "layerStates">>): Box[
     if (g.kind !== "text" || textBackgroundOf(g) !== "border" || g.rotDeg) return [];
     if (isLayerHidden(sheet.layerStates ?? [], shape.layerId)) return [];
     return [{ x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn }];
+  });
+}
+
+/**
+ * The letters of every plain Text box (a room name, "STAIR"), each line grown by its white halo. A
+ * pathway breaks there and goes on past, as a drafter breaks a line at lettering. The halo alone left
+ * specks of the line inside an "O" and between letters (St Leos B02 "TEACH.", B04 "STAIR", look pass 16).
+ */
+function wordBoxes(sheet: Partial<Pick<Sheet, "shapes" | "layerStates">>): Box[] {
+  return (sheet.shapes ?? []).flatMap((shape): Box[] => {
+    const g = shape.geom;
+    if (g.kind !== "text" || textBackgroundOf(g) !== "none" || shape.turnDeg) return [];
+    if (isLayerHidden(sheet.layerStates ?? [], shape.layerId)) return [];
+    return textInkBoxes(g, true);
   });
 }
 
@@ -332,7 +380,7 @@ function strokeOutside(stroke: PathwayStroke, box: Box): PathwayStroke[] {
 
 const same = (a: Point, b: Point): boolean => Math.abs(a.xIn - b.xIn) < 1e-9 && Math.abs(a.yIn - b.yIn) < 1e-9;
 
-function clearOfBoxes(drawing: PathwayDrawing, boxes: readonly Box[]): PathwayDrawing {
+function clearOfBoxes(drawing: PathwayDrawing, boxes: readonly Box[], keepFills = false): PathwayDrawing {
   if (boxes.length === 0) return drawing;
   let strokes = [...drawing.strokes];
   for (const box of boxes) {
@@ -340,7 +388,7 @@ function clearOfBoxes(drawing: PathwayDrawing, boxes: readonly Box[]): PathwayDr
     strokes = strokes.flatMap((stroke) => strokeOutside(stroke, box));
   }
   // An arrowhead that lands inside a box is under its words: the line already stops at the frame.
-  const fills = drawing.fills.filter((fill) => !boxes.some((box) => inside({ xIn: fill.reduce((sum, p) => sum + p.xIn, 0) / fill.length, yIn: fill.reduce((sum, p) => sum + p.yIn, 0) / fill.length }, box)));
+  const fills = keepFills ? drawing.fills : drawing.fills.filter((fill) => !boxes.some((box) => inside({ xIn: fill.reduce((sum, p) => sum + p.xIn, 0) / fill.length, yIn: fill.reduce((sum, p) => sum + p.yIn, 0) / fill.length }, box)));
   if (strokes.length === drawing.strokes.length && fills.length === drawing.fills.length && strokes.every((stroke, i) => stroke.points.length === drawing.strokes[i]!.points.length && stroke.points.every((p, k) => same(p, drawing.strokes[i]!.points[k]!)))) return drawing;
   return { ...drawing, strokes, fills };
 }
