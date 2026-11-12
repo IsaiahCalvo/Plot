@@ -598,12 +598,18 @@ describe("annotation tools, in the browser", () => {
     await page.keyboard.type("Hello");
     await page.keyboard.press("Escape");
     await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n + 1, before);
+    // Each step waits for what the one before it leaves on screen. On a busy machine Enter came
+    // before the editor had shut (and so did nothing), the click away came before the erase had
+    // landed, and the Undo label was read a frame before it changed.
+    await page.waitForFunction(() => document.querySelector("[data-text-editor] textarea") === null && document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
     await page.keyboard.press("Enter");
-    await page.waitForSelector("[data-text-editor] textarea");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-text-editor] textarea") ?? false);
     await page.keyboard.press("Control+a");
     await page.keyboard.press("Backspace");
+    await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("[data-text-editor] textarea")?.value === "");
     await page.mouse.click(empty.x + 40, empty.y + 200);
     await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n, before);
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Delete the selection");
     expect((await seen(page)).undo).toBe("Undo Delete the selection");
     await page.keyboard.press("Control+z");
     await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n + 1, before);
