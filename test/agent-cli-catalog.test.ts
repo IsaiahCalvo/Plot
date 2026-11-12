@@ -128,6 +128,7 @@ const ALL = [
   "resizePlan",
   // A plan not drawn to scale keeps its working scale and prints NTS: plot sheet scale --nts.
   "setSheetNotToScale",
+  "setOwnKeyPlan",
   // A symbol moved off its Device's real spot (AutoCAD: an attribute apart from its insertion point): plot device symbol.
   "offsetDeviceSymbol",
 ] as const satisfies readonly PlotAction["type"][];

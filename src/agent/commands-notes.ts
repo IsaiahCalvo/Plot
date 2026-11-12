@@ -1,3 +1,4 @@
+import { headlessNotesSpot } from "./notes-settle-cli.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, parsePairArg, type Args } from "./args.ts";
@@ -80,9 +81,19 @@ export const NOTES_COMMANDS: Command[] = [
     usage: USAGE,
     summary:
       "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan; --move 20.5,1.2 puts the Notes block's top left there, in the Sheet's inches (--list gives the frame's x, y, w and h). Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF}, {sheet:schedule:cable} (a schedule's first page) or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
-    run: (ctx, args) => {
+    run: async (ctx, args) => {
       if (bool(args, "make-live")) return makeLive(ctx, args);
-      if (bool(args, "list")) return read(ctx, args, (doc) => listNotes(doc, args));
+      if (bool(args, "list")) {
+        const listed = read(ctx, args, (doc) => listNotes(doc, args));
+        // A block nobody placed prints where Plot finds room when the Sheet is printed, not at the spot the file
+        // holds (hub, Rahway Franklin B03: the list said x 26.7 for a block that prints top left).
+        const spot = await read(ctx, args, (doc) => {
+          const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+          return sheet.notes && sheet.notes.placed !== true ? headlessNotesSpot(doc, sheet).catch(() => undefined) : undefined;
+        });
+        if (!spot || !listed.frame) return listed;
+        return { ...listed, frame: { x: r(spot.xIn), y: r(spot.yIn), w: r(spot.widthIn ?? listed.frame.w), h: r(spot.heightIn ?? listed.frame.h) }, placedBy: "Plot, where it finds room when the Sheet prints; --move sets it yourself" };
+      }
       // Words he adds or edits that hold a reference to nothing print plain words: say so, with what it prints.
       let said: { prints: string; warnings: string[] } | null = null;
       const check = (doc: PlotDocument, text: string | undefined): void => {
@@ -128,6 +139,14 @@ export const NOTES_COMMANDS: Command[] = [
         return [{ type: "addGeneralNotes", sheetId: sheet.id }];
       });
       const told = said as { prints: string; warnings: string[] } | null;
+      if (flag(args, "move") !== undefined && !flag(args, "dry-run")) {
+        // The block must stay on the paper: say so when the spot asked for was pulled in (hub, St Leos B03).
+        const asked = parsePairArg(args, "move", "the block's top left");
+        const now = read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "")).notes);
+        if (now && (Math.abs(now.xIn - asked.x) > 0.005 || Math.abs(now.yIn - asked.y) > 0.005)) {
+          return { ...result, frame: { x: r(now.xIn), y: r(now.yIn), w: r(now.widthIn), h: r(now.heightIn) }, note: `The block must stay on the Sheet, so it stands at ${r(now.xIn)},${r(now.yIn)}, not ${asked.x},${asked.y}.` };
+        }
+      }
       return told ? { ...result, prints: told.prints, ...(told.warnings.length ? { warnings: told.warnings } : {}) } : result;
     },
   },

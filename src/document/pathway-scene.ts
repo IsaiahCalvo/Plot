@@ -236,6 +236,9 @@ export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: r
   return { id: pathway.id, ...body, ...(photo && pathway.kind === "homeRun" ? { haloIn: HOME_RUN_HALO_IN } : {}) };
 }
 
+/** How near a run's end a closet label's arrow must point for the label to name that end. */
+const NAMED_END_IN = 0.6;
+
 /** Every Pathway the Sheet shows, in drawing order; none while its Layer is off. */
 export function pathwayScene(
   sheet: Pick<Sheet, "id" | "pathways" | "layerStates" | "viewport"> & Partial<Pick<Sheet, "shapes">>,
@@ -263,11 +266,19 @@ export function pathwayScene(
   const said: { to: string; end: Point }[] = [];
   const boxes = labelBoxes(sheet);
   const names = wordBoxes(sheet);
+  const named = (sheet.shapes ?? []).flatMap((shape) => {
+    const g = shape.geom;
+    if (g.kind !== "callout" || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
+    return [{ words: g.text.trim().toUpperCase(), tips: [g.tip, ...(g.measure ? [g.measure] : [])] }];
+  });
   return withoutRepeatedLabels(sharedEnds(shown, drawings, glyphs)).map((drawing) => clearOfBoxes(clearOfBoxes(drawing, boxes), names, true)).map((drawing, at) => {
     const pathway = shown[at]!;
     if (pathway.kind !== "homeRun" || drawing.labels.length === 0) return drawing;
     const to = (pathway.toLabel ?? "").trim().toUpperCase();
     const end = pathway.points[pathway.points.length - 1]!;
+    // The closet's own label points at this end with its arrow ("IT Rack (IT Office 227D)"): TO IT RACK beside
+    // it says the same twice, and on Roosevelt B04 it sat on the architect's own words (look pass 19).
+    if (to && named.some((tag) => tag.words.startsWith(to) && tag.tips.some((tip) => distance(tip, end) <= NAMED_END_IN))) return { ...drawing, labels: [] };
     if (said.some((item) => item.to === to && distance(item.end, end) <= ONE_CLOSET_IN)) return { ...drawing, labels: [] };
     said.push({ to, end });
     return drawing;

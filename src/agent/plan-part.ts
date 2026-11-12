@@ -1,0 +1,49 @@
+import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
+
+/**
+ * A part of a PDF floor plan's page as a PNG: the architect's own key plan, cut from the corner of his sheet,
+ * to stand as the Sheet's key plan (`plot sheet key-plan --from-plan`). The page is drawn by pdf.js on
+ * @napi-rs/canvas, as plan-tone.ts draws it to measure its tone. The box is in points from the page's top
+ * left as it shows, the same numbers `sheet plan --crop` and `plan text` use.
+ */
+
+type NodeCanvas = { getContext(kind: "2d"): { fillStyle: string; fillRect(x: number, y: number, w: number, h: number): void }; toBuffer(mime: "image/png"): Uint8Array };
+type CanvasModule = { createCanvas(width: number, height: number): NodeCanvas };
+type PdfPage = { getViewport(o: { scale: number; offsetX?: number; offsetY?: number }): { width: number; height: number }; render(o: Record<string, unknown>): { promise: Promise<void> } };
+type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
+type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
+const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
+const NODE_CANVAS = "@napi-rs/canvas";
+/** The longer side of the cut, in pixels: sharp at the key plan's 2 in on a 300 dpi print. */
+const LONG_SIDE_PX = 1100;
+
+export type PlanPart = { readonly mimeType: "image/png"; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number };
+
+export async function planPartPng(underlay: Underlay, box: { x0: number; y0: number; x1: number; y1: number }): Promise<PlanPart> {
+  if (underlay.source.kind !== "pdf") throw new Error("--from-plan cuts a PDF plan's page. For a picture plan, save the key plan as a PNG and give --file.");
+  const x0 = Math.min(box.x0, box.x1);
+  const y0 = Math.min(box.y0, box.y1);
+  const w = Math.abs(box.x1 - box.x0);
+  const h = Math.abs(box.y1 - box.y0);
+  if (!(w > 1 && h > 1)) throw new Error("--from-plan takes two corners of the key plan on the page, x0,y0,x1,y1 in points.");
+  const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
+  const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
+  const pdf = await pdfjs.getDocument({ data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+  try {
+    const page = await pdf.getPage(Math.min(Math.max(1, Math.round(underlay.source.page || 1)), pdf.numPages));
+    const whole = page.getViewport({ scale: 1 });
+    if (x0 < -1 || y0 < -1 || x0 + w > whole.width + 1 || y0 + h > whole.height + 1) throw new Error(`That box runs off the page, which is ${Math.round(whole.width)} x ${Math.round(whole.height)} points.`);
+    const scale = Math.min(8, LONG_SIDE_PX / Math.max(w, h));
+    const widthPx = Math.max(1, Math.round(w * scale));
+    const heightPx = Math.max(1, Math.round(h * scale));
+    const canvas = createCanvas(widthPx, heightPx);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, widthPx, heightPx);
+    const viewport = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale });
+    await page.render({ canvasContext: context, canvas, viewport, annotationMode: 0 }).promise;
+    return { mimeType: "image/png", bytesBase64: encodeUnderlayBytes(new Uint8Array(canvas.toBuffer("image/png"))), widthPx, heightPx };
+  } finally {
+    await pdf.destroy();
+  }
+}

@@ -162,7 +162,9 @@ const closeted = new WeakMap<Typical, { key: string; out: Typical }>();
  * Made by Claude; Isaiah may overrule.
  */
 function withClosetName(host: Host, typical: Typical): Typical {
-  if (!typical.library?.id.startsWith("lib-net-")) return typical;
+  // A network Typical made from the library (`typical new --from-library J4`) carries the same sentences with no
+  // library link: the J4 note still said "in the IDF" on Franklin (hub, 2026-11-12).
+  if (!typical.library?.id.startsWith("lib-net-") && typical.kind !== "network") return typical;
   const closets = host.closets ?? [];
   if (closets.length === 0 || closets.some((closet) => /\bIDF\b/i.test(closet.name))) return typical;
   const name = closets.length === 1 ? closets[0]!.name.trim() : "Telecom Room";
