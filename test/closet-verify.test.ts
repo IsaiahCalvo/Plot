@@ -17,7 +17,7 @@ function job(): PlotDocument {
 }
 const mark = (doc: PlotDocument, on: boolean) => act(doc, { type: "editCloset", closetId: "mdf", patch: { verify: on ? true : undefined } } as PlotAction);
 const kinds = (doc: PlotDocument) => setWarnings(doc as never).map((warning) => warning.kind);
-const lengths = (doc: PlotDocument) => cableRunsOf(doc as never).map((run) => run.length);
+const lengths = (doc: PlotDocument) => cableRunsOf(doc as never).map((run) => run.length || (run.tbd ? "TBD" : ""));
 
 describe("a closet marked verify in field", () => {
   it("unmarked, its cables print no length and Issue says so for the Sheet", () => {

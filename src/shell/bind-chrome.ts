@@ -511,6 +511,23 @@ function bindKeys(): void {
         keysBackToDesk();
         return;
       }
+      // Alt+Enter, Windows' key for Properties: the keys go to the card of what is picked, on its first
+      // field. No key reached it: Tab from a picked Device went through the Notes on the page, which
+      // changed the pick, and the card of the Device was gone before the keys got there (fault 54).
+      if (matchesShortcut(event, "card")) {
+        const card = document.querySelector<HTMLElement>(".props-panel [data-selection-section]");
+        const stops = [...(card?.querySelectorAll<HTMLElement>("input, select, textarea, button, summary, [tabindex]") ?? [])].filter(
+          (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0,
+        );
+        const first = stops.find((el) => el.matches("input:not([type=checkbox]):not([type=radio]), select, textarea")) ?? stops[0];
+        if (first) {
+          event.preventDefault();
+          event.stopPropagation();
+          first.focus({ preventScroll: true });
+          if (first instanceof HTMLInputElement && typeof first.selectionStart === "number") first.select();
+        }
+        return;
+      }
       const pane = PANEL_KEYS.find(([id]) => matchesShortcut(event, id))?.[1];
       if (pane) {
         event.preventDefault();

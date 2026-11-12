@@ -70,6 +70,7 @@ export const KEYMAP = {
   "pane-8": { label: "Notes panel", keys: ["Alt+Digit8"] },
   "pane-9": { label: "Markups panel", keys: ["Alt+Digit9"] },
   "pane-fold": { label: "Fold the left panel", keys: ["Alt+Digit0"] },
+  card: { label: "Go to the card on the right", keys: ["Alt+Enter"] },
   shortcuts: { label: "Keyboard shortcuts", keys: ["Alt+KeyQ", "F1", "?"], also: ["Shift+?"] },
   "rename-sheet": { label: "Rename", keys: ["F2"] },
   "sheet-earlier": { label: "Move earlier", keys: ["Alt+ArrowUp"], also: ["Alt+ArrowLeft"] },
