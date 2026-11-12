@@ -52,6 +52,19 @@ describe("transform verbs run on a mixed pick of Shapes and Devices", () => {
     expect(out.devices[0]!.placement).toMatchObject({ widthIn: doc.devices[0]!.placement.kind === "placed" ? doc.devices[0]!.placement.widthIn : 0 });
   });
 
+  it("turns a camera's Heading with the plan, so its cone still looks at the same wall", () => {
+    const { doc, items } = start();
+    // block-c is a camera. One with no Heading typed looks up the page (0); one aimed at 90 looks right.
+    const plain = edit(doc, { verb: "rotate", items, deg: -10.2, center: P(2, 2) });
+    expect(plain.devices[0]!.view?.headingDeg).toBeCloseTo(349.8, 6);
+    expect(plain.devices[0]!.rotationDeg).toBeUndefined();
+    const aimedDoc = applyAction({ document: doc, action: { type: "setDeviceView", deviceId: doc.devices[0]!.id, view: { headingDeg: 90 } } as PlotAction });
+    const out = edit(aimedDoc, { verb: "rotate", items, deg: 30, center: P(2, 2) });
+    expect(out.devices[0]!.view?.headingDeg).toBeCloseTo(120, 6);
+    // A move turns nothing.
+    expect(edit(aimedDoc, { verb: "move", items, dxIn: 1, dyIn: 0 }).devices[0]!.view?.headingDeg).toBe(90);
+  });
+
   it("scales about a base point and mirrors with or without keeping the original", () => {
     const { doc, items } = start();
     const scaled = edit(doc, { verb: "scale", items: [items[0]!], ratio: 2, origin: P(2, 2) });

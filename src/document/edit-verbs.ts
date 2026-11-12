@@ -132,7 +132,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "stretch":
       return outcome(stretchPicks({ ...base, whole: edit.whole, window: edit.window, dxIn: edit.dxIn, dyIn: edit.dyIn, ...(edit.copy ? { stencil: ctx.stencil } : {}) }));
     case "rotate":
-      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
+      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, stencil: ctx.stencil, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
     case "scale":
       return outcome(edit.copy ? copies([flippedScaling(edit)]) : transformPicks({ ...base, placement: flippedScaling(edit) }));
     case "mirror":

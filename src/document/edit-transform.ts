@@ -4,6 +4,7 @@ import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, stretchSh
 import { viewportBoxInches, type Sheet, CANVAS_REACH_IN } from "./sheet.ts";
 import { newShapeId, type EditPicks } from "./edit-shared.ts";
 import { carryPathwaysOn, copyPathwaysOn } from "./pathway-actions.ts";
+import { normalizeHeading } from "./view-cone.ts";
 
 /**
  * Move, Copy, Rotate, Scale, Mirror, Array and Polar array on a whole pick:
@@ -18,6 +19,8 @@ export type Placement = {
   readonly point: (point: Point) => Point;
   /** Degrees each placed Device's symbol turns as well (the rotate handle). */
   readonly turn?: number;
+  /** Degrees the plan itself turns (Rotate): where a camera or a beam looks turns with it. */
+  readonly aim?: number;
 };
 
 export type EditResult = { readonly sheet: Sheet; readonly devices: readonly Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[] } };
@@ -33,7 +36,7 @@ export function rotation(deg: number, center: Point, turnDevices = false): Place
     xIn: center.xIn + (p.xIn - center.xIn) * Math.cos(rad) - (p.yIn - center.yIn) * Math.sin(rad),
     yIn: center.yIn + (p.xIn - center.xIn) * Math.sin(rad) + (p.yIn - center.yIn) * Math.cos(rad),
   });
-  return { shape: (shape) => rotateShapeAbout(shape, deg, center), point: turn, ...(turnDevices ? { turn: deg } : {}) };
+  return { shape: (shape) => rotateShapeAbout(shape, deg, center), point: turn, aim: deg, ...(turnDevices ? { turn: deg } : {}) };
 }
 
 /** `ratioY`: a different factor down the page, a free stretch (the pick box's side grips, or a corner without Shift). */
@@ -112,10 +115,23 @@ function clampToViewport(sheet: Sheet, point: Point): Point {
   return { xIn: Math.min(box.w + far, Math.max(-far, point.xIn)), yIn: Math.min(box.h + far, Math.max(-far, point.yIn)) };
 }
 
-function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point, turn = 0): Device {
+/**
+ * A camera's Heading and a beam's heading are directions on the building, so they turn with it. Rotate moved
+ * the camera round the center and left its cone pointing where it had: a plan turned 10 degrees left every
+ * cone 10 degrees off its wall (Calvary Old Bridge B02, 2026-11-10).
+ */
+function aimed(device: Device, aim: number, camera: boolean): Device {
+  let out = device;
+  if (device.view?.headingDeg !== undefined || camera) out = { ...out, view: { ...out.view, headingDeg: normalizeHeading((device.view?.headingDeg ?? 0) + aim) } };
+  if (device.range?.headingDeg !== undefined) out = { ...out, range: { ...device.range, headingDeg: normalizeHeading(device.range.headingDeg + aim) } };
+  return out;
+}
+
+function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point, turn = 0, aim = 0, camera = false): Device {
   if (device.placement.kind !== "placed") return device;
   const next = clampToViewport(sheet, point({ xIn: device.placement.xIn, yIn: device.placement.yIn }));
-  const placed = { ...device, placement: { ...device.placement, ...next } };
+  const moved = { ...device, placement: { ...device.placement, ...next } };
+  const placed = aim ? aimed(moved, aim, camera) : moved;
   if (!turn) return placed;
   // A camera with no Rotation is drawn at its heading (plan-symbols.ts symbolTurnDeg), so it turns from there.
   const from = device.rotationDeg ?? (device.view?.headingDeg !== undefined ? Math.round(device.view.headingDeg) : 0);
@@ -125,7 +141,8 @@ function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point, t
 }
 
 /** Changes the picked things in place. */
-export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]; picks: EditPicks; placement: Placement }): EditResult {
+export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]; picks: EditPicks; placement: Placement; stencil?: Stencil }): EditResult {
+  const cameras = new Set((input.stencil?.blocks ?? []).filter((block) => block.figure === "camera").map((block) => block.id));
   const shapeIds = new Set(input.picks.shapes.map((shape) => shape.id));
   const deviceIds = new Set(input.picks.devices.map((device) => device.id));
   const pathwayIds = (input.picks.pathways ?? []).map((pathway) => pathway.id);
@@ -133,7 +150,7 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
   return {
     sheet: carryPathwaysOn(shaped, pathwayIds, input.placement.point),
     // The same list when no Device moves, so the set's schedules are not laid out again.
-    devices: deviceIds.size === 0 ? input.devices : input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point, input.placement.turn) : device)),
+    devices: deviceIds.size === 0 ? input.devices : input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point, input.placement.turn, input.placement.aim, cameras.has(device.blockId)) : device)),
     picked: { shapes: [...shapeIds], devices: [...deviceIds], pathways: pathwayIds },
   };
 }
