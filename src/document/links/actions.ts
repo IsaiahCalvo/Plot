@@ -40,12 +40,14 @@ export type LinkAction =
   | { readonly type: "landRuns"; readonly on: LandTarget; readonly lands: readonly { readonly runId: string; readonly port: string; readonly on?: LandTarget }[]; readonly panels?: readonly { readonly deviceId: string; readonly port: string }[] }
   | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
+  /** A length he typed for this one cable, in whole feet: it wins over what Plot measures. Null measures again. */
+  | { readonly type: "setRunLength"; readonly runId: string; readonly lengthFt: number | null }
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
   | { readonly type: "setFloorRule"; readonly buildingFloor: number; readonly closetId: string | null; readonly building?: string };
 
 export const LINK_ACTION_TYPES = [
   "addCloset", "editCloset", "deleteCloset", "addEquipment", "editEquipment", "deleteEquipment",
-  "addRun", "deleteRun", "setRunEnd", "landRun", "landRuns", "setRunPathway", "setRunLabel", "setHomeCloset", "setFloorRule",
+  "addRun", "deleteRun", "setRunEnd", "landRun", "landRuns", "setRunPathway", "setRunLabel", "setRunLength", "setHomeCloset", "setFloorRule",
 ] as const;
 
 export function isLinkAction(action: { readonly type: string }): action is LinkAction {
@@ -210,6 +212,14 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
         const label = action.label.trim();
         if (label) return { ...run, label };
         const { label: _gone, ...rest } = run;
+        return rest;
+      });
+    case "setRunLength":
+      return editRun(host, action.runId, (run) => {
+        const feet = action.lengthFt === null ? null : Math.round(action.lengthFt);
+        if (feet !== null && !(feet > 0 && feet <= 100000)) throw new Error("A cable length is whole feet, like 85.");
+        if (feet !== null) return { ...run, lengthFt: feet };
+        const { lengthFt: _gone, ...rest } = run;
         return rest;
       });
     case "setHomeCloset": {

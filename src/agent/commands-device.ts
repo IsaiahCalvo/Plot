@@ -1,4 +1,5 @@
-import { spotPlacement } from "../document/device.ts";
+import { spotPlacement, typedCableFeet } from "../document/device.ts";
+import { runsOfDevice } from "../document/links/resolve.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
@@ -224,6 +225,26 @@ export const DEVICE_COMMANDS: Command[] = [
         if (to && status !== "relocate") throw new Error("--to is the new spot of a relocated Device. Use it with relocate.");
         if (to && ids.length !== 1) throw new Error("--to moves one Device. Relocate the others one at a time.");
         return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}) }];
+      }),
+  },
+  {
+    name: "device cable-length",
+    usage: "plot device cable-length <job> <device> <feet|measure> [--cable A1] [--n 2]",
+    summary: "Type one cable's own length in feet, as the Cable Schedule's Length cell does: it wins over what Plot measures and over the Device's one --cableLength. --cable picks which of the Device's cables (all of them when left out), --n the second or third of the same code. measure hands the length back to Plot.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const [, ref, text] = args.positional;
+        if (!ref || text === undefined) throw new Error("Name the Device and the length, like: plot device cable-length job CR-1-01 85 --cable A1");
+        const device = findDeviceRef(doc, ref);
+        const lengthFt = /^(measure|none|blank)$/i.test(text.trim()) ? null : typedCableFeet(text);
+        if (lengthFt === null && !/^(measure|none|blank)$/i.test(text.trim())) throw new Error("Cable length takes feet, like 85, or measure to let Plot measure again.");
+        const code = flag(args, "cable");
+        const typeId = code === undefined ? null : findCableTypeRef(doc, code).id;
+        const n = num(args, "n") ?? null;
+        const mine = runsOfDevice(doc, device.id).filter((run) => run.cableTypeId !== null && (typeId === null || run.cableTypeId === typeId));
+        const runs = n === null ? mine : mine.filter((run) => run.slot === `${run.cableTypeId}#${n}`);
+        if (runs.length === 0) throw new Error(`${device.name} has no ${code ? `${code} ` : ""}cable${n === null ? "" : ` number ${n}`} of its own to take a length. Set the Device's one length with: plot device set <job> ${device.name} --cableLength ${text}`);
+        return runs.map((run) => ({ type: "setRunLength", runId: run.id, lengthFt }) as PlotAction);
       }),
   },
   {

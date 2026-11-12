@@ -395,7 +395,8 @@ const TYPED_LENGTH = "Typed length";
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   const where = whereMeasured(host, device, run);
-  const typed = typedCableFeet(deviceField(device, "cableLength"));
+  // A length typed on this one cable (the Cable Schedule's Length cell) wins over the Device's one typed length.
+  const typed = run?.lengthFt ?? typedCableFeet(deviceField(device, "cableLength"));
   if (typed === null) return where;
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
@@ -666,7 +667,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "to", header: "To", weight: 1.5, align: "center" },
   { key: "terminations", header: "Terminations", weight: 2 },
   { key: "pathway", header: "Pathway", weight: 1.3 },
-  { key: "length", header: "Length", weight: 0.6, align: "center" },
+  { key: "length", header: "Length", weight: 0.6, edit: { kind: "runLength" }, align: "center" },
   { key: "typical", header: "Typical", weight: 0.6, align: "center" },
   { key: "sheet", header: "Sheet", weight: 0.6, align: "center" },
 ];
@@ -724,11 +725,23 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
           "",
           riser ? drawingNumber(riser.id) : "",
         ],
-        locked: ["tag", "location"],
+        locked: ["tag", "location", "length"],
       });
     }
   }
   return rows;
+}
+
+/**
+ * The Cable Schedule as a table to type in: Pathway and Length are always there, though a job with neither prints
+ * without them, so a length can be typed on a plan that has no scale to measure on (hub fault list, Nov 10).
+ */
+export function withRouteColumns(table: SetTable): SetTable {
+  if (table.columns.length === COLUMNS.length) return table;
+  const has = new Set(table.columns.map((column) => column.key));
+  // Each of Plot's columns takes its printed cell; a column the print dropped is blank on every row.
+  const from = COLUMNS.map((column) => (has.has(column.key) ? table.columns.findIndex((one) => one.key === column.key) : -1));
+  return { ...table, columns: COLUMNS, groups: table.groups.map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, cells: from.map((at) => (at < 0 ? "" : (row.cells[at] ?? ""))) })) })) };
 }
 
 /** Before a length measured on a plan marked not to scale. */
@@ -741,8 +754,9 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
   // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure; every other one is measured, whatever its Pathway says ("Home run to MDF" on Saint James went unmarked).
   const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
+  const typedRuns = new Set((host.cableRuns ?? []).filter((run) => run.lengthFt !== undefined).map((run) => run.id));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
-    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],
