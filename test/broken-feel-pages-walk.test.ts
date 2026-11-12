@@ -670,4 +670,26 @@ describe("keys on the pages Plot draws, in the browser", () => {
     }
     await page.context().close();
   }, 120_000);
+
+  it("Up and Down step through the Typicals list, and deleting a Typical leaves the keys on the list", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.keyboard.press("Alt+5");
+    const rows = page.locator("[data-left-panel-host] .ty-row");
+    await rows.first().focus();
+    const second = await rows.nth(1).getAttribute("data-ty-open");
+    // The arrows did nothing on a row: the only way down the list was Tab.
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.tyOpen ?? "")).toBe(second);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await page.locator("[data-left-panel-host] [data-ty-duplicate]").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /^Undo Duplicate Typical/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.locator("[data-left-panel-host] [data-ty-delete]").focus();
+    await page.keyboard.press("Enter");
+    // The keys fell to the plan behind the panel, so the next key acted on the drawing.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-left-panel-host] .ty-row") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
 });

@@ -389,6 +389,26 @@ function onChromeContextMenu(event: MouseEvent): void {
   applyChromeState();
 }
 
+/** The rows of a left panel list: Sheets, table cards, Typicals, revisions. */
+const PANEL_ROWS = ".sl-row, .sc-card";
+
+/**
+ * Up and Down step through the rows of a left panel list, as they do in a file list. The keys sat on
+ * a row and the arrows did nothing, so a list of forty Typicals took forty Tabs (keys-only walk, fault 45).
+ */
+function walkPanelRows(event: KeyboardEvent): boolean {
+  if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(PANEL_ROWS) : null;
+  const pane = row?.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]");
+  if (!row || !pane) return false;
+  const rows = [...pane.querySelectorAll<HTMLElement>(PANEL_ROWS)].filter((el) => el.getClientRects().length > 0);
+  const next = rows[rows.indexOf(row) + (event.key === "ArrowDown" ? 1 : -1)];
+  event.preventDefault();
+  event.stopPropagation();
+  next?.focus();
+  return true;
+}
+
 function landKeysInPane(pane: LeftPane, tries: number): void {
   requestAnimationFrame(() => {
     if (chromeState().leftPanel !== pane) return;
@@ -426,6 +446,7 @@ function bindKeys(): void {
     "keydown",
     (event) => {
       const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]") !== null;
+      if (walkPanelRows(event)) return;
       if (matchesShortcut(event, "left-panel")) {
         event.preventDefault();
         const state = chromeState();
