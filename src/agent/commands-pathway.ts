@@ -155,7 +155,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway add",
     usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
-    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. Devices the route passes join it; --devices adds others, and with --only the route serves just the Devices named. --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it; with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
@@ -170,8 +170,9 @@ export const PATHWAY_COMMANDS: Command[] = [
         const id = crypto.randomUUID();
         const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, deviceIds: patch.deviceIds };
         // A leg that rides a trunk passes every Device on it, and they have routes of their own: it serves the Devices
-        // named and no other. So does any route with --only (DO-2-03, only passed, joined DO-2-04's run).
-        const exact = patch.deviceIds && (trunk || flag(args, "only") !== undefined);
+        // named and no other (DO-2-03, only passed, joined DO-2-04's run).
+        // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
+        const exact = patch.deviceIds !== undefined;
         return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }] : [action];
       }),
   },

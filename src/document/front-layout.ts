@@ -1,4 +1,5 @@
-import { isLayerHidden, layerColor, LAYER_DORI, LAYER_VIEW_CONES } from "./layers.ts";
+import { isLayerHidden, layerColor, LAYER_COVERAGE, LAYER_DORI, LAYER_VIEW_CONES } from "./layers.ts";
+import { deviceCoverage, deviceCoverageShape } from "./range-resolve.ts";
 import type { ViewPurpose } from "./view-cone.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import { DEVICE_STATUSES, statusOf } from "./device-status.ts";
@@ -6,7 +7,7 @@ import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legen
 import { FRONT_PAD_IN, type FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
 import { drawingListItems, leftOverWords, listTableWidth, planList } from "./front-layout-list.ts";
-import { legendItems, type LegendInput } from "./front-layout-legend.ts";
+import { legendItems, type CoverageRole, type LegendInput } from "./front-layout-legend.ts";
 import { frontOf } from "./front-matter.ts";
 import { frontSheetOf, isFrontSheet, listSheetsOf } from "./front-sheets.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -32,9 +33,24 @@ function doriInSet(host: FrontHost): LegendInput["dori"] {
   return purposes.size > 0 ? { color: layerColor(LAYER_VIEW_CONES, host.layers), purposes: [...purposes] } : undefined;
 }
 
+/** The kinds of coverage the set's plans draw: a plan with the Coverage Layer on and a Device on it with a reach. */
+function coverageInSet(host: FrontHost): LegendInput["coverage"] {
+  const roles = new Set<CoverageRole>();
+  for (const sheet of host.sections.flatMap((section) => section.sheets)) {
+    if (isLayerHidden(sheet.layerStates, LAYER_COVERAGE)) continue;
+    for (const device of host.devices) {
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+      const found = deviceCoverage(host, device);
+      if (found && deviceCoverageShape(host, sheet, device)) roles.add(found.role);
+    }
+  }
+  return roles.size > 0 ? { color: layerColor(LAYER_COVERAGE, host.layers), roles: [...roles] } : undefined;
+}
+
 function legendInput(host: FrontHost): LegendInput {
   const legend = legendSymbolRows(host);
   const dori = doriInSet(host);
+  const coverage = coverageInSet(host);
   return {
     symbols: legend.rows,
     symbolStyle: legend.style,
@@ -44,6 +60,7 @@ function legendInput(host: FrontHost): LegendInput {
     typicals: typicalIndex(host),
     statuses: DEVICE_STATUSES.filter((status) => status !== "new" && host.devices.some((device) => statusOf(device) === status)),
     ...(dori ? { dori } : {}),
+    ...(coverage ? { coverage } : {}),
   };
 }
 

@@ -5,7 +5,8 @@ import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { gatewayForLine, gatewayModel, gatewayProductOf, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
-import { panelHands } from "./hand.ts";
+import { boardByModel, panelHands } from "./hand.ts";
+import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
 import { issuedPorts } from "../issued-ports.ts";
 
@@ -51,6 +52,11 @@ export interface PanelJob {
 export interface ExistingPanel {
   readonly panel: JobPanel;
   readonly doors: readonly JobDoor[];
+  /**
+   * New boards he hangs on this panel's bus (panel board --add MR52): this job's doors land on them, and they
+   * are bought. Manchester Phase 3 puts two new MR52s on the existing LP1502 (hub, 2026-11-12).
+   */
+  readonly added: readonly Board[];
 }
 
 /** The existing panel a door lands on, or null. */
@@ -101,6 +107,16 @@ function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;
 }
 
+/** The family an existing panel's new boards come from: its Model's, or its doors' Typicals'. */
+export function existingFamily(panel: JobPanel, doors: readonly JobDoor[]) {
+  return panel.family ?? familyOfDoors(doors);
+}
+
+function addedToExisting(panel: JobPanel, doors: readonly JobDoor[], models: readonly string[]): Board[] {
+  const family = existingFamily(panel, doors);
+  return models.flatMap((model) => boardByModel(family, model) ?? []);
+}
+
 let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 
 export function panelJob(host: PanelHost): PanelJob {
@@ -128,6 +144,7 @@ export function panelJob(host: PanelHost): PanelJob {
   const existing: ExistingPanel[] = panels.filter((panel) => isExisting(panel.device)).map((panel) => ({
     panel,
     doors: ported.filter((door) => landed.get(door.id) === panel),
+    added: addedToExisting(panel, ported.filter((door) => landed.get(door.id) === panel), hands.get(panel.device.id)?.added ?? []),
   }));
   const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) =>
     buildPanel(
@@ -242,7 +259,7 @@ export function panelTypeOf(job: PanelJob, panelTag: string): PanelType | null {
 /** Where a door lands, in words: "ACP-1-01, AC42 Position A, Door 2". */
 export function landingWords(job: PanelJob, doorId: string): string | null {
   const kept = existingPanelOf(job, doorId);
-  if (kept) return `Existing ${kept.panel.tag}, field verify the port`;
+  if (kept) return kept.added.length > 0 ? `Existing ${kept.panel.tag}, on a new ${kept.added[0]!.model} on its bus, field verify the port` : `Existing ${kept.panel.tag}, field verify the port`;
   const own = job.ownGateway?.find((w) => w.door.id === doorId);
   if (own) return `by radio through gateway ${own.gateway.name}, a ${gatewayModel(own.gateway)} that is its own controller on the network`;
   if (job.gateways.some((g) => g.id === doorId && gatewayProductOf(g.wiring)?.ownController)) return `the network: a ${gatewayModel(job.gateways.find((g) => g.id === doorId)!)} is its own controller`;
