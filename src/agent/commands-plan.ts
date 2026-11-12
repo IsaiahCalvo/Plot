@@ -8,9 +8,10 @@ import { largestFittingScale, printedScalesIn } from "../document/printed-scale.
 import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
+import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_SPECK_IN, encodeScanPng, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
-import { allSheets, viewportBoxInches } from "../document/sheet.ts";
+import { allSheets, drawingNumber, viewportBoxInches } from "../document/sheet.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
 import { drawnPastViewport, leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
@@ -317,6 +318,86 @@ export const PLAN_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Move plan");
       const past = pastAfter(ctx, args, steps);
       return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+    },
+  },
+  {
+    name: "sheet clean-scan",
+    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
+    summary:
+      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG) so it reads as a line plan. Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.012 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
+    run: async (ctx, args) => {
+      const off = bool(args, "off");
+      const groundWord = flag(args, "ground")?.trim().toLowerCase();
+      const ground = groundWord === undefined || groundWord === "auto" ? undefined : Number(groundWord);
+      if (ground !== undefined && !(ground >= 50 && ground <= 100)) throw new ArgsError(`--ground takes auto or a percent from 50 to 100, not "${groundWord}".`);
+      const speck = num(args, "speck");
+      if (speck !== undefined && !(speck >= 0 && speck <= MAX_SPECK_IN)) throw new ArgsError(`--speck takes inches on the Sheet from 0 to ${MAX_SPECK_IN}, like ${DEFAULT_SPECK_IN}.`);
+      const darken = num(args, "darken");
+      if (darken !== undefined && !(darken >= 0 && darken <= 100)) throw new ArgsError("--darken takes a percent from 0 to 100.");
+      const asked = groundWord !== undefined || speck !== undefined || darken !== undefined;
+      if (off && asked) throw new ArgsError("--off goes alone: it puts the scan back as it came in.");
+      const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
+      const all = ref.trim().toLowerCase() === "all";
+      const sheetsOf = (doc: PlotDocument) => {
+        const list = all ? allSheets(doc).filter((s) => s.viewport.underlay?.source.kind === "image") : ref.split(",").map((one) => findSheetRef(doc, one.trim()));
+        const bare = list.find((s) => s.viewport.underlay?.source.kind !== "image");
+        if (bare) throw new ArgsError(`${drawingNumber(bare.id)} has no picture plan. Clean scan is for a scan or a photo (PNG or JPEG); a PDF plan's look is set with sheet display.`);
+        if (!list.length) throw new ArgsError("No Sheet in this job has a picture plan.");
+        return list;
+      };
+      const rows = (doc: PlotDocument) =>
+        sheetsOf(doc).map((s) => {
+          const clean = s.viewport.underlay!.source.clean;
+          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100) } : {}) };
+        });
+      const before = openJob(ctx.root, arg(args, 0, "the job")).document;
+      if (off) {
+        const on = sheetsOf(before).filter((s) => s.viewport.underlay!.source.asScanned);
+        if (!on.length) throw new ArgsError("Clean scan is not on for any Sheet named, so there is no scan to put back.");
+        const ids = new Set(on.map((s) => s.id));
+        const result = write(ctx, args, (doc) => sheetsOf(doc).filter((s) => ids.has(s.id)).map((s) => ({ type: "restoreUnderlayScan" as const, sheetId: s.id })), "Clean scan off");
+        return { ...result, cleaned: rows(openJob(ctx.root, arg(args, 0, "the job")).document) };
+      }
+      if (!asked && sheetsOf(before).every((s) => s.viewport.underlay!.source.asScanned)) return read(ctx, args, rows);
+      // Each picture is cleaned once, from the scan, however many Sheets show a part of it (Alpine B03 and B04 share one).
+      const made = new Map<string, { bytesBase64: string; clean: ScanClean; specks: number } | null>();
+      const report: Record<string, unknown>[] = [];
+      const unread: string[] = [];
+      for (const sheet of sheetsOf(before)) {
+        const underlay = sheet.viewport.underlay!;
+        const scan = underlay.source.asScanned ?? { mimeType: underlay.source.mimeType, bytesBase64: underlay.source.bytesBase64 };
+        const pxPerIn = underlay.source.width / Math.max(underlay.placement.widthIn, 1e-9);
+        const was = underlay.source.clean;
+        const key = `${scan.bytesBase64.length}:${scan.bytesBase64.slice(0, 64)}:${scan.bytesBase64.slice(-64)}:${Math.round(pxPerIn)}`;
+        if (!made.has(key)) {
+          const picture = await picturePixels(scan.mimeType, decodeUnderlayBytes(scan.bytesBase64));
+          if (!picture) made.set(key, null);
+          else {
+            // A flag not given keeps what the plan had; a plan never cleaned takes the measured ground and the usual speck.
+            const clean: ScanClean = {
+              ground: ground !== undefined ? clampGround(ground / 100) : groundWord === "auto" || !was ? measureGround(picture) : was.ground,
+              speckIn: clampSpeckIn(speck ?? was?.speckIn ?? DEFAULT_SPECK_IN),
+              darken: clampDarken(darken !== undefined ? darken / 100 : (was?.darken ?? 0)),
+            };
+            const cleaned = cleanScan(picture, pxPerIn, clean);
+            made.set(key, { bytesBase64: encodeUnderlayBytes(encodeScanPng(cleaned)), clean, specks: cleaned.specks });
+          }
+        }
+        const done = made.get(key);
+        if (!done) unread.push(drawingNumber(sheet.id));
+        else report.push({ sheet: drawingNumber(sheet.id), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), specksWiped: done.specks });
+      }
+      if (!report.length) throw new ArgsError(`Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so nothing was cleaned.`);
+      const steps = (doc: PlotDocument): PlotAction[] =>
+        sheetsOf(doc).flatMap((sheet) => {
+          const underlay = sheet.viewport.underlay!;
+          const scan = underlay.source.asScanned ?? underlay.source;
+          const pxPerIn = underlay.source.width / Math.max(underlay.placement.widthIn, 1e-9);
+          const done = made.get(`${scan.bytesBase64.length}:${scan.bytesBase64.slice(0, 64)}:${scan.bytesBase64.slice(-64)}:${Math.round(pxPerIn)}`);
+          return done ? [{ type: "cleanUnderlayScan" as const, sheetId: sheet.id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }] : [];
+        });
+      const result = write(ctx, args, steps, "Clean scan");
+      return { ...result, cleaned: report, ...(unread.length ? { note: `Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so ${unread.length === 1 ? "it stays" : "they stay"} as scanned.` } : {}) };
     },
   },
   {

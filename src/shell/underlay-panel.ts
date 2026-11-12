@@ -49,6 +49,22 @@ function weightRow(sheet: Sheet, off: string): string {
   return ppKit.row("Line weight", ppKit.selectBox(`data-underlay-weight title="Thickens every line of the plan, for a plan drawn in hairlines that is too faint to read" ${off}`, options, "Plan line weight"));
 }
 
+/**
+ * Clean scan, picture plans only (scan-clean.ts): the paper goes white and the specks go. The scan is kept in the
+ * job beside the cleaned picture, so As scanned puts it back. The numbers are the command line's
+ * (plot sheet clean-scan); here it is on or off.
+ */
+function scanRow(sheet: Sheet, off: string): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "image") return "";
+  const cleaned = Boolean(underlay.source.asScanned);
+  const options = [
+    { value: "scan", label: "As scanned", on: !cleaned },
+    { value: "clean", label: "Cleaned", on: cleaned },
+  ];
+  return ppKit.row("Scan", ppKit.selectBox(`data-underlay-scan title="Cleaned makes a scan's paper white and takes its specks out. The scan is kept, so As scanned puts it back" ${off}`, options, "Clean scan"));
+}
+
 function percent(opacity: number): string {
   return `${Math.round(opacity * 100)}%`;
 }
@@ -122,6 +138,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${ppKit.row("Crop", cropButtons(sheet, off))}
     ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${weightRow(sheet, off)}
+    ${scanRow(sheet, off)}
     ${turnRow(sheet, off)}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
@@ -294,6 +311,24 @@ async function autoLevels(): Promise<void> {
   send({ type: "setUnderlayDisplay", sheetId: id, display: { levels } }, `Contrast set from the plan, ${Math.round(levels * 100)}%`);
 }
 
+/** Cleaned: the pass runs here in the browser on the scan at its full size, then one undo step swaps the picture. */
+async function cleanScanNow(): Promise<void> {
+  const id = sheetId();
+  const open = currentDocument.peek()?.();
+  const underlay = open ? findSheet(open, id)?.viewport.underlay : null;
+  if (!underlay) return;
+  showStatus.peek()?.("Cleaning the scan…");
+  // Loaded when chosen: the pass and its PNG writer are no part of opening a job.
+  const { cleanedForDesk } = await import("../sheet/clean-scan-desk.ts");
+  const done = await cleanedForDesk(underlay);
+  if (sheetId() !== id) return;
+  if (!done) {
+    showStatus.peek()?.("Plot can't clean that picture here. Try plot sheet clean-scan from the command line.", "error");
+    return;
+  }
+  send({ type: "cleanUnderlayScan", sheetId: id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }, done.specks > 0 ? `Scan cleaned: paper white, ${done.specks} specks out` : "Scan cleaned: paper white");
+}
+
 /** While a slider moves, the desk shows the new opacity or contrast without a repaint. */
 function onInput(event: Event): void {
   const field = event.target;
@@ -376,6 +411,11 @@ function onChange(event: Event): void {
   if (field instanceof HTMLSelectElement && field.dataset.underlayWeight !== undefined) {
     const weight = clampUnderlayWeight(Number(field.value));
     send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { weight } }, weight > 0 ? `Plan lines ${weight} pt heavier` : "Plan lines as drawn");
+    return;
+  }
+  if (field instanceof HTMLSelectElement && field.dataset.underlayScan !== undefined) {
+    if (field.value === "clean") void cleanScanNow();
+    else send({ type: "restoreUnderlayScan", sheetId: sheetId() }, "Plan as scanned");
     return;
   }
   if (field instanceof HTMLSelectElement && field.dataset.textSize !== undefined) {

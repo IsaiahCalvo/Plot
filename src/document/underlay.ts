@@ -1,6 +1,7 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 import { clampUnderlayLevels, isUnderlayTone, suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
+import type { ScanClean } from "./scan-clean.ts";
 import type { UnderlayTrace } from "./trace.ts";
 import { normalizeClip, type UnderlayClip } from "./underlay-clip.ts";
 
@@ -39,6 +40,13 @@ export type UnderlaySource = {
    * when the page states none. Issue checks the Drawing Scale against it (bughunt 35).
    */
   readonly printed?: number;
+  /**
+   * Clean scan (scan-clean.ts), picture plans only: the picture as it came in, kept beside the cleaned one in
+   * `bytesBase64` so the cleaning can be set again or taken off with nothing lost. Missing on a plan never cleaned.
+   */
+  readonly asScanned?: { readonly mimeType: string; readonly bytesBase64: string };
+  /** What Clean scan was set to, when `asScanned` is there. */
+  readonly clean?: ScanClean;
 };
 
 export type UnderlayPlacement = {

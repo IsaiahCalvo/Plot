@@ -945,4 +945,62 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+  it("Space picks from a cell's list in a schedule, and a stray letter there types nothing into the cell", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    // The Door cell of the second row, and its list (Excel's Alt+Down).
+    for (const key of ["ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.matches('[data-canvas-item^="pick-"]') ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("ArrowDown");
+    const item = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    // A letter no row starts with opened the cell under the list, with the list still up.
+    await page.keyboard.press("q");
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.activeElement?.matches('[data-canvas-item^="pick-"]') ?? false)).toBe(true);
+    // Space typed a blank into the cell; the Enter after it then tried to save a blank.
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => /Undo Edit .*: Door/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.textContent?.trim())).toBe(item);
+    await page.context().close();
+  }, 120_000);
+  it("with the keys alone a column's filter list opens from the cell menu, keeps Tab and Space, and filters", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('[data-left-panel="schedules"]').click();
+    await page.locator('.left-panel:visible [data-open-schedule="door"]').click();
+    await page.waitForSelector("[data-schedule] [data-schedule-grid] tbody tr");
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    const cell = (): Promise<string> => page.evaluate(() => document.querySelector("[data-schedule] [data-schedule-grid] td.highlight-selection, [data-schedule] [data-schedule-grid] td.highlight")?.textContent?.trim() ?? "");
+    const inList = (): Promise<boolean> => page.evaluate(() => document.activeElement?.closest("[data-grid-filter-menu]") != null);
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+    const door = await cell();
+    // Only the arrow in the column's header opened this list, and only the mouse could press it.
+    await page.keyboard.press("Shift+F10");
+    await page.waitForFunction(() => document.activeElement?.matches('[role="menuitem"]') ?? false, undefined, { timeout: 5000 });
+    for (let i = 0; i < 4 && !(await page.evaluate(() => /^Filter "/.test(document.activeElement?.textContent?.trim() ?? ""))); i += 1) await page.keyboard.press("f");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest("[data-grid-filter-menu]") != null, undefined, { timeout: 5000 });
+    // Enter on the menu row stepped the table down a row as well.
+    expect(await cell()).toBe(door);
+    // Shift+Tab from the first row went out to the page behind; Tab walked the table's cells.
+    await page.keyboard.press("Shift+Tab");
+    expect(await inList()).toBe(true);
+    await page.keyboard.press("Tab");
+    for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.closest("[data-filter-item]") != null)); i += 1) await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest("[data-filter-item]") != null)).toBe(true);
+    expect(await cell()).toBe(door);
+    // Space unticks the value (it opened the cell under the list), and Enter filters.
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /records found/.test(document.querySelector(".sc-filter-tag")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement?.matches(".sc-grid-sink") ?? false, undefined, { timeout: 5000 });
+    expect(await undoLabel(page)).toBe("Nothing to undo");
+    await page.context().close();
+  }, 120_000);
 });

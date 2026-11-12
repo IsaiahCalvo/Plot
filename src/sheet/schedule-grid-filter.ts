@@ -251,6 +251,19 @@ export function openFilterMenu(input: FilterMenuInput): HTMLElement {
   menu.querySelector("[data-filter-ok]")!.addEventListener("click", apply);
   menu.querySelector("[data-filter-cancel]")!.addEventListener("click", close);
   menu.addEventListener("keydown", (event) => {
+    // Every key pressed in the list is the list's. The table under it took Tab and Space as its own:
+    // Tab walked its cells and Space opened one, with the list still up (keys-only walk, fault 63).
+    event.stopPropagation();
+    if (event.key === "Tab") {
+      // Tab stays in the list, as in any open box: past Cancel it went out to the page behind.
+      const stops = [...menu.querySelectorAll<HTMLElement>("button, input")].filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0);
+      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+      if (edge && window.document.activeElement === edge) {
+        event.preventDefault();
+        (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+      }
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
