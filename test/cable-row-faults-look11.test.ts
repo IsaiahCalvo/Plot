@@ -175,3 +175,19 @@ describe("An amplifier's counted zone lines, look pass 11 (Specialty Steel)", ()
     expect(tags).toEqual(["ZN-01-01", "ZN-01-02", "ZN-01-03"]);
   });
 });
+
+describe("The BOM's speaker line, Cable Schedule walk on Watchung", () => {
+  const u1 = (doc: PlotDocument): Record<string, string> | undefined => tableRows(doc, "bom").find((row) => row.Item === "U1");
+
+  it("buys an amplifier's own 70 V line when no speaker's row carries it (speakers on the school's old line)", () => {
+    let doc = job([["block-amp", 1], ["block-spk", 2]]);
+    const [amp, ...speakers] = doc.devices;
+    doc = setField(doc, amp!.id, "zone", "1");
+    for (const speaker of speakers) doc = setField(doc, speaker.id, "zone", "1");
+    // Two speakers on one new line: the line counts once, the amplifier's own row not again.
+    expect(u1(doc)?.Qty).toBe("1");
+    doc = applyAction({ document: doc, action: { type: "setDeviceCable", deviceIds: speakers.map((speaker) => speaker.id), value: { kind: "none" } } });
+    expect(rows(doc).filter((row) => row.Cable === "U1").map((row) => row.From)).toEqual([amp!.name]);
+    expect(u1(doc)?.Qty).toBe("1");
+  });
+});

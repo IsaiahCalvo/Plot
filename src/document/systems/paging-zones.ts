@@ -8,7 +8,7 @@ import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { planScaleOf } from "../pathways.ts";
-import { estimateFeet } from "../set-schedules/route-estimate.ts";
+import { estimateFeet, squareAcross } from "../set-schedules/route-estimate.ts";
 import { lensRole } from "./lens-roles.ts";
 import { productNamedIn, SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
@@ -372,7 +372,7 @@ export function loopLegFeet(host: Pick<SystemHost, "sections">, from: Device, to
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId) return null;
   const sheet = (host.sections ?? []).flatMap((section) => section.sheets).find((one) => one.id === a.sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
-  return scale ? estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12) : null;
+  return scale && sheet ? estimateFeet(squareAcross(a, b, sheet) / scale / 12) : null;
 }
 
 export function pagingZones(host: SystemHost): Zone[] {

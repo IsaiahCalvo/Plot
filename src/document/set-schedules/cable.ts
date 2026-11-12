@@ -2,7 +2,7 @@ import { closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
+import { backboneCableFeet, deviceHomeFeet, estimateFeet, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { spotPlacement, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
@@ -323,7 +323,6 @@ function alarmHopOf(host: SetScheduleHost, device: Device): NonNullable<Intrusio
   return hit.points.get(device.id)?.from ?? null;
 }
 
-const square = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
 
 /**
  * A zone or bus run that ends on a board out in the field: "BE-1-03, Corridor 104", measured square
@@ -346,7 +345,7 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
-  const feet = estimateFeet(square(a, b) / scale / 12);
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, to ${head.name}` };
 }
 
@@ -384,10 +383,11 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const location = deviceField(panel, "location").trim();
   const closet = location ? `${panel.name}, ${location}` : panel.name;
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
+  // The real spots, not symbols moved off them (PR #330), squared to the building (the schedule branch).
   const a = spotPlacement(device);
   const b = spotPlacement(panel);
   if (a.kind !== "placed" || b.kind !== "placed") return null;
-  const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }
 
@@ -608,7 +608,23 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
   if (!/^U1H?$/.test(run.code)) return false;
   const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
-  return head === "pa" || head === "amp";
+  if (head !== "pa" && head !== "amp") return false;
+  // Only when a speaker's row does carry it. Watchung's 40 new speakers ride the school's old lines (U9, reused),
+  // so the amplifiers' 13 new U1 lines were on the Cable Schedule and nowhere on the BOM (Cable Schedule walk, Nov 10).
+  return ampsWithSpeakerLines(host).has(run.deviceId);
+}
+
+const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; amps: Set<string> }>();
+
+/** The amplifiers and head ends with a speaker of theirs that runs a new 70 V line (U1, U1H) of its own. */
+function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
+  const known = speakerLines.get(host.devices);
+  if (known && known.typicals === host.typicals && known.cableTypes === host.cableTypes) return known.amps;
+  const lined = new Set(cableRunsOf(host).filter((run) => /^U1H?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
+  const amps = new Set<string>();
+  for (const zone of pagingZones(host as never)) if (zone.amp && zone.speakers.some((speaker) => lined.has(speaker.device.id))) amps.add(zone.amp.device.id);
+  speakerLines.set(host.devices, { typicals: host.typicals, cableTypes: host.cableTypes, amps });
+  return amps;
 }
 
 /**
