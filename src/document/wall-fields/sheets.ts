@@ -5,6 +5,7 @@ import { reconcilePages } from "../recipes/reconcile.ts";
 import { drawingNumber, titleSourceSheet, type Sheet } from "../sheet.ts";
 import { existingWallColumn, wallFieldPlan, wallFieldSet, type WallColumn, type WallEntry } from "./columns.ts";
 import type { WallFieldHost } from "./closets.ts";
+import { boldWidthIn } from "../print-text.ts";
 import { printedWeights, wallFieldItems, WALL_MAX_SCALE, WALL_TITLE_PT } from "./layout.ts";
 import { PAGE_PAD_IN } from "../set-schedules/layout.ts";
 import { isScheduleAlone } from "../schedule-placement.ts";
@@ -22,7 +23,7 @@ import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
 import { isPanelDevice } from "../panel-layout/doors.ts";
 import { floorLabel } from "../floor-label.ts";
-import { ENCLOSURE_LEAD, enclosureRiders, patchingHostKey, patchingSettling, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
+import { ENCLOSURE_LEAD, wallLeadAsking, wallLeadFits, enclosureRiders, patchingHostKey, patchingSettling, scheduleSheetBox, setScheduleSheetItems, wallReserveAsking, wallRideYIn, withRiders } from "../set-schedules/sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -196,8 +197,32 @@ function layoutSheetOf(host: { readonly sections: readonly SectionLike[] } & Omi
   return (closetKey) => map.get(closetKey) ?? "";
 }
 
-/** Does Section G open with the Enclosure Schedule? Once any closet has an enclosure. */
+/**
+ * Does Section G open with the Enclosure Schedule's Sheet? Once any closet has an enclosure; or, with none to
+ * list, when that Sheet saves the job's lone Sheet of unsurveyed walls (`wallLeads`).
+ */
 function hasSchedule(host: WallFieldHost): boolean {
+  return hasEnclosure(host) || wallLeads(host as WallHost);
+}
+
+/**
+ * A job with no enclosure whose one Sheet of unsurveyed walls can print at the foot of Section G's first
+ * schedule Sheet (set-schedules/sheets.ts, `wallLeadFits`): G then opens with the Enclosure Schedule's Sheet
+ * with no table of its own, the schedules riding from its top.
+ */
+export function wallLeads(host: WallHost): boolean {
+  if (!Array.isArray((host as { sections?: unknown }).sections) || wallLeadAsking()) return false;
+  const known = leadMemo.get(host);
+  if (known !== undefined) return known;
+  const leads = !hasEnclosure(host) && wallLeadFits(host as unknown as Parameters<typeof wallLeadFits>[0]);
+  leadMemo.set(host, leads);
+  return leads;
+}
+
+const leadMemo = new WeakMap<object, boolean>();
+
+/** Has any closet an enclosure to list? */
+function hasEnclosure(host: WallFieldHost): boolean {
   return wallFieldPlan(host).gear.some((g) => !!g.closet.enclosure || g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0 || loosePanels(host).length > 0;
 }
 
@@ -263,7 +288,7 @@ function wallRideWantNow(host: WallHost): WallRideWant | null {
   if (section?.sheets.some((sheet) => sheet.detachedFrom?.key === key)) return null;
   // Alone, its tables run across (columns.ts, `stackAcross`); two or three stand side by side.
   const columns = entries.map(existingWallColumn).map((column) => (entries.length === 1 && column.beside ? { ...column, column: column.beside } : column));
-  const wide = columns.reduce((sum, column) => sum + column.column.box.w * WALL_MAX_SCALE, 0) + WALL_RIDE_BETWEEN_IN * (columns.length - 1);
+  const wide = columns.reduce((sum, column) => sum + rideWidthIn(column), 0) + WALL_RIDE_BETWEEN_IN * (columns.length - 1);
   if (wide > scheduleSheetBox().w - PAGE_PAD_IN * 2) return null;
   return { entries, columns, tall: WALL_RIDE_TITLE_IN + Math.max(...columns.map((column) => column.column.box.h)) * WALL_MAX_SCALE };
 }
@@ -303,9 +328,14 @@ function wallRideItems(ride: WallRide): DetailItem[] {
   for (const column of ride.columns) {
     items.push({ kind: "text", x, y: ride.y, text: column.title, sizePt: WALL_TITLE_PT, bold: true, anchor: "start" });
     items.push({ kind: "generated", x, y: ride.y + WALL_RIDE_TITLE_IN, scale: WALL_MAX_SCALE, column: printedWeights(column.column, WALL_MAX_SCALE), typicalId: column.id });
-    x += column.column.box.w * WALL_MAX_SCALE + WALL_RIDE_BETWEEN_IN;
+    x += rideWidthIn(column) + WALL_RIDE_BETWEEN_IN;
   }
   return items;
+}
+
+/** The room one riding wall takes across the Sheet: its tables, or its title when that is longer (Hazlet's three school names ran into each other). */
+function rideWidthIn(column: WallColumn): number {
+  return Math.max(column.column.box.w * WALL_MAX_SCALE, boldWidthIn(column.title, WALL_TITLE_PT));
 }
 
 /** The wall pages Section G prints, a Sheet each: every page but the one that rides the Enclosure Schedule's Sheet (`wallRide`). */
@@ -318,7 +348,7 @@ function wallPagesOf(host: WallHost): WallEntry[][] {
 /** Section G's pages by what they show: the Enclosure Schedule, then one page per closet ("wall:<closet id>"). */
 export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
   // Asked inside the ride's own question the answer is another (`wallRide`), so only the plain answer is kept.
-  if (askingRide || wallReserveAsking() || patchingSettling()) return wallFieldWantsNow(host);
+  if (askingRide || wallReserveAsking() || wallLeadAsking() || patchingSettling()) return wallFieldWantsNow(host);
   const key = [artGeneration(), ...jobKey(host)];
   if (wantsKept && sameJob(wantsKept.key, key)) return wantsKept.wants;
   const wants = wallFieldWantsNow(host);
@@ -467,13 +497,15 @@ export function wallSheetItems(host: Omit<WallFieldHost, "sections"> & { readonl
   if (isEnclosureScheduleSheet(host, sheet)) {
     // Laid out at 11x17 size and placed scaled up, so its sizes are Schneider's as written (2026-10-04).
     const k = PAGE_DRAWING_SCALE;
-    const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w / k, h / k);
+    const rows = enclosureScheduleRows(host);
+    const drawing = enclosureScheduleDrawing(rows, w / k, h / k);
     // The short G schedules under it, each as the set schedule it is (set-schedules/sheets.ts).
     const under = setScheduleSheetItems(host as unknown as Parameters<typeof setScheduleSheetItems>[0], sheet);
     // The Board Schedule's tables right under it when they share this Sheet (panel-sheets.ts, Columbia SEC-I02).
     const board = boardRideColumn(host as unknown as PanelSheetHost);
     return [
-      { kind: "generated", x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } },
+      // No enclosure to list: no empty table, the schedules lead the Sheet (`wallLeads`).
+      ...(rows.length > 0 ? [{ kind: "generated" as const, x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } }] : []),
       ...(board ? [{ kind: "generated" as const, x: 0, y: 0, scale: k, typicalId: "", column: { drawing: board.drawing, box: board.box, hash: board.hash } }] : []),
       ...(under.length > 0 ? [{ kind: "schedule" as const, items: under }] : []),
       ...(wallRide(host) ? wallRideItems(wallRide(host)!) : []),
