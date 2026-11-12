@@ -36,12 +36,39 @@ export type PlanPart = { readonly mimeType: "image/png"; readonly bytesBase64: s
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
+/** The hatch Plot's own key plan gives its Sheet: thin lines at 45 degrees and a firm outline. */
+function hatch(context: Context2d, mark: Box, x0: number, y0: number, scale: number, widthPx: number, heightPx: number): void {
+  const mx = (Math.min(mark.x0, mark.x1) - x0) * scale;
+  const my = (Math.min(mark.y0, mark.y1) - y0) * scale;
+  const mw = Math.abs(mark.x1 - mark.x0) * scale;
+  const mh = Math.abs(mark.y1 - mark.y0) * scale;
+  if (!(mw > 2 && mh > 2) || mx < -1 || my < -1 || mx + mw > widthPx + 1 || my + mh > heightPx + 1) throw new Error("--mark is the part of the key plan this Sheet shows, two corners in page points inside the --from-plan box.");
+  const line = Math.max(1.5, Math.max(widthPx, heightPx) / 550);
+  context.save();
+  context.beginPath();
+  context.rect(mx, my, mw, mh);
+  context.clip();
+  context.strokeStyle = "#000";
+  context.lineWidth = line;
+  context.beginPath();
+  const step = Math.max(8, Math.max(widthPx, heightPx) / 70);
+  for (let at = -mh; at < mw; at += step) {
+    context.moveTo(mx + at, my + mh);
+    context.lineTo(mx + at + mh, my);
+  }
+  context.stroke();
+  context.restore();
+  context.strokeStyle = "#000";
+  context.lineWidth = line * 2;
+  context.strokeRect(mx, my, mw, mh);
+}
+
 /**
  * `mark` (page points, like the box) hatches "this Sheet" on the cut: an architect's key plan that names one
  * area only does not say where the other Sheets of the floor are (hub look pass 21, Franklin B02 to B04).
  */
 export async function planPartPng(underlay: Underlay, box: Box, mark?: Box): Promise<PlanPart> {
-  if (underlay.source.kind !== "pdf") throw new Error("--from-plan cuts a PDF plan's page. For a picture plan, save the key plan as a PNG and give --file.");
+  if (underlay.source.kind !== "pdf") return picturePart(underlay, box, mark);
   const x0 = Math.min(box.x0, box.x1);
   const y0 = Math.min(box.y0, box.y1);
   const w = Math.abs(box.x1 - box.x0);
@@ -63,34 +90,40 @@ export async function planPartPng(underlay: Underlay, box: Box, mark?: Box): Pro
     context.fillRect(0, 0, widthPx, heightPx);
     const viewport = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale });
     await page.render({ canvasContext: context, canvas, viewport, annotationMode: 0 }).promise;
-    if (mark) {
-      const mx = (Math.min(mark.x0, mark.x1) - x0) * scale;
-      const my = (Math.min(mark.y0, mark.y1) - y0) * scale;
-      const mw = Math.abs(mark.x1 - mark.x0) * scale;
-      const mh = Math.abs(mark.y1 - mark.y0) * scale;
-      if (!(mw > 2 && mh > 2) || mx < -1 || my < -1 || mx + mw > widthPx + 1 || my + mh > heightPx + 1) throw new Error("--mark is the part of the key plan this Sheet shows, two corners in page points inside the --from-plan box.");
-      // The hatch Plot's own key plan gives its Sheet: thin lines at 45 degrees and a firm outline.
-      const line = Math.max(1.5, Math.max(widthPx, heightPx) / 550);
-      context.save();
-      context.beginPath();
-      context.rect(mx, my, mw, mh);
-      context.clip();
-      context.strokeStyle = "#000";
-      context.lineWidth = line;
-      context.beginPath();
-      const step = Math.max(8, Math.max(widthPx, heightPx) / 70);
-      for (let at = -mh; at < mw; at += step) {
-        context.moveTo(mx + at, my + mh);
-        context.lineTo(mx + at + mh, my);
-      }
-      context.stroke();
-      context.restore();
-      context.strokeStyle = "#000";
-      context.lineWidth = line * 2;
-      context.strokeRect(mx, my, mw, mh);
-    }
+    if (mark) hatch(context, mark, x0, y0, scale, widthPx, heightPx);
     return { mimeType: "image/png", bytesBase64: encodeUnderlayBytes(new Uint8Array(canvas.toBuffer("image/png"))), widthPx, heightPx };
   } finally {
     await pdf.destroy();
   }
+}
+
+/**
+ * The same cut from a picture plan (PNG or JPEG), the box in the picture's own pixels from its top left, as
+ * `sheet plan --crop` takes them there: the whole building small with this Sheet's part hatched, made inside
+ * Plot (hub, Manchester, 2026-11-12: its key plan was drawn outside and placed with --file).
+ */
+async function picturePart(underlay: Underlay, box: Box, mark?: Box): Promise<PlanPart> {
+  const x0 = Math.min(box.x0, box.x1);
+  const y0 = Math.min(box.y0, box.y1);
+  const w = Math.abs(box.x1 - box.x0);
+  const h = Math.abs(box.y1 - box.y0);
+  if (!(w > 1 && h > 1)) throw new Error("--from-plan takes two corners of the key plan on the picture, x0,y0,x1,y1 in its pixels.");
+  if (x0 < -1 || y0 < -1 || x0 + w > underlay.source.width + 1 || y0 + h > underlay.source.height + 1) throw new Error(`That box runs off the picture, which is ${Math.round(underlay.source.width)} x ${Math.round(underlay.source.height)} pixels.`);
+  const canvasModule = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule & { loadImage(bytes: Uint8Array): Promise<unknown> };
+  let image: unknown;
+  try {
+    image = await canvasModule.loadImage(decodeUnderlayBytes(underlay.source.bytesBase64));
+  } catch {
+    throw new Error("Plot can't read this plan picture to cut a key plan from it. Save the key plan as a PNG and give --file.");
+  }
+  const scale = Math.min(1, LONG_SIDE_PX / Math.max(w, h));
+  const widthPx = Math.max(1, Math.round(w * scale));
+  const heightPx = Math.max(1, Math.round(h * scale));
+  const canvas = canvasModule.createCanvas(widthPx, heightPx);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, widthPx, heightPx);
+  (context as unknown as { drawImage(image: unknown, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number): void }).drawImage(image, x0, y0, w, h, 0, 0, widthPx, heightPx);
+  if (mark) hatch(context, mark, x0, y0, scale, widthPx, heightPx);
+  return { mimeType: "image/png", bytesBase64: encodeUnderlayBytes(new Uint8Array(canvas.toBuffer("image/png"))), widthPx, heightPx };
 }
