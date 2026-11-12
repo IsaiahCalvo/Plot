@@ -2344,18 +2344,23 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
  * (Nov 9 audit X2): a one-closet job's new C01 printed with no X on the Drawing List and no row in its
  * title block, in 5 of 6 sets. The riser draws the closets and runs the other pages already issued,
  * so it belongs with them. A page he took out of a revision himself is no new page, so it stays out.
+ * So do the schedule and detail pages Plot adds by itself (Nov 12 rebuilds): a Typical set after
+ * revision 0 added K02 with no X, and nothing said so. A Sheet he adds by hand still waits for him.
  */
+const FOLLOWS_ISSUE: ReadonlySet<string> = new Set(["riser", DIAGRAM_RECIPE, "detail", "schedule"]);
 export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument["sections"]; readonly issues?: readonly SetIssue[] }>(beforeSections: PlotDocument["sections"], after: D): D {
   const issues = after.issues;
   if (!issues?.length || after.sections === beforeSections) return after;
   const was = new Set(beforeSections.flatMap((section) => section.sheets.flatMap((sheet) => (sheet.generated ? [sheet.generated.key] : []))));
-  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => (sheet.generated?.recipe === "riser" || sheet.generated?.recipe === DIAGRAM_RECIPE) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated !== undefined && FOLLOWS_ISSUE.has(sheet.generated.recipe) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
   if (fresh.length === 0) return after;
   const order = after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
   const newest = issues[issues.length - 1]!;
   const wanted = new Set([...newest.sheetIds, ...fresh.map((sheet) => sheet.id)]);
   const sheetIds = [...order.filter((id) => wanted.has(id)), ...newest.sheetIds.filter((id) => !order.includes(id))];
-  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])] } : {};
+  // In the set's order, so pages added one at a time and pages added at once read the same.
+  const place = new Map<string, number>(after.sections.flatMap((section) => section.sheets).flatMap((sheet, index) => (sheet.generated ? [[`${sheet.generated.recipe}|${sheet.generated.key}`, index] as const] : [])));
+  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])].map((key, index) => ({ key, index })).sort((a, b) => (place.get(a.key) ?? -1) - (place.get(b.key) ?? -1) || a.index - b.index).map((item) => item.key) } : {};
   return { ...after, issues: [...issues.slice(0, -1), { ...newest, sheetIds, ...pageKeys }] };
 }
 
