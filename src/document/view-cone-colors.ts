@@ -79,7 +79,11 @@ export function coneClipBox(sheet: Sheet): { x: number; y: number; w: number; h:
   const underlay = sheet.viewport.underlay;
   const display = underlayDisplayOf(underlay);
   // A scan hidden or turned down to nearly nothing under traced Walls has no edge to see either (hub, St Leos, Nov 12).
-  if (!underlay || !underlayPrints(sheet) || display.tone === "faded" || display.opacity <= SEEN_EDGE_OPACITY) return frame;
+  // A PDF plan in Color is a line drawing on white paper too (Color is how its home runs print navy): a cone cut
+  // flat at its crop had no edge to explain it (hub, Clifton B02, 2026-11-12). A picture file in Color keeps the cut.
+  if (!underlay) return frame;
+  const paper = display.tone === "faded" || (display.tone === "color" && underlay.source.kind === "pdf");
+  if (!underlayPrints(sheet) || paper || display.opacity <= SEEN_EDGE_OPACITY) return frame;
   const p = shownPlacement(underlay);
   const x = Math.max(0, p.xIn);
   const y = Math.max(0, p.yIn);
