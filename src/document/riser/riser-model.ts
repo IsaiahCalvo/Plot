@@ -15,7 +15,8 @@ import { cableSpecText, type CableItem } from "../device-links.ts";
 import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
 import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
-import { isGatewaySpec } from "../panel-layout/wireless.ts";
+import { gatewayProductOf, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
+import { jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
@@ -211,13 +212,19 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be") ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
   const chained = new Set<string>();
   const loops = zoneLoops(host);
+  // Wireless locks run no cable, so the riser draws none; the gateway they talk to says how many it serves.
+  // An existing hub that this job's new locks pair to stays on the riser for them (Manchester Phase 3: the riser
+  // left out 18 locks and the three existing hubs seven of them talk to).
+  const served = new Map<string, number>();
+  const radioLocks = jobDoors(host as never).filter((door) => isWork(door.lead) && isWirelessDoor(door));
+  if (radioLocks.length > 0) for (const gateway of pairLocks(radioLocks, jobGateways(host as never), host.sections.flatMap((section) => section.sheets) as never).values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
     const home = deviceHome(host, device);
     if (!home) continue;
     // A demolished or later-phase Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
-    if (isOffJob(device) || (!isWork(device) && !isHeadEnd(host, device))) continue;
+    if (isOffJob(device) || (!isWork(device) && !isHeadEnd(host, device) && !served.has(device.id))) continue;
     const fieldExpander = systemHead(host, device) === "be" && !expanderInCloset(device, home.closet);
     if (isHeadEnd(host, device) && !fieldExpander) {
       const system = systemHead(host, device);
@@ -269,14 +276,16 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey].join("|");
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey, isWork(device) ? "" : "existing"].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
     // A door's cables land on its panel: when the panel hangs in another closet, they go on over the backbone.
     // A classroom station's U5 goes on to its NQ-E7030 bridge with the paging head end (bughunt 18).
     const station = system === "paging" && stationHome && isStationSpeaker(host as never, device as Device) ? stationHome : null;
-    const landing = system === "access" ? landingCloset(host, device) : station;
+    // A PIM400-1501 is its own controller on the network: its cable ends in its closet and goes on to no panel.
+    const ownController = device.typical?.kind === "ref" && gatewayProductOf(findTypical(host.typicals, device.typical.typicalId)?.wiring)?.ownController === true;
+    const landing = system === "access" ? (ownController ? null : landingCloset(host, device)) : station;
     if (landing && landing.id !== home.closet.id) {
       const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
       const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
@@ -295,9 +304,12 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
     const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
-    const head = loop ? zoneHead(loop.zone, bucket.devices) : groupHead(host, bucket.devices);
+    const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? groupHead(host, bucket.devices) : groupHead(host, bucket.devices).replace(/^To /, "To Existing ");
     // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
-    const tags = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
+    const locks = bucket.devices.reduce((sum, device) => sum + (served.get(device.id) ?? 0), 0);
+    const serving = locks > 0 ? `; serving (${locks}) wireless lock${locks === 1 ? "" : "s"}` : "";
+    const listed = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
+    const tags = `${listed}${serving}`;
     const one = homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
     return {
       key,
