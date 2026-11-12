@@ -1,4 +1,5 @@
 import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
+import { isDataType } from "../links/slots.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import { pagingZones, zoneLine } from "../systems/paging-zones.ts";
@@ -205,14 +206,20 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       // Cable already in the walls (a Cable Type marked existing) comes in with nothing new to pull (Watchung gap 11).
       // A speaker fed from the one before it on its zone's loop brings no cable of its own into the closet.
       const onLoop = run.code === "U1" && looped(device);
-      if (head !== "amp" && !onLoop && !(boardsHere.has(device.id) && CAT6.test(run.code)) && !isExistingCable(host.cableTypes.find((type) => type.code === run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
+      // A reused data run (a camera swapped on its old cable: Clifton's A2, Englewood's A1X) still ends on a patch
+      // panel port and a switch port, so it counts with the CAT6 drops; the Cable and Patching Schedules land it.
+      // Only reused speaker wire stays out: it rides the zone's line and brings nothing to the closet.
+      const type = host.cableTypes.find((one) => one.code === run.code);
+      const reused = isExistingCable(type);
+      const isCat6 = CAT6.test(run.code) || (reused && isDataType(type) && run.code !== "A4");
+      if (head !== "amp" && !onLoop && !(boardsHere.has(device.id) && isCat6) && !(reused && /^U/i.test(run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
-      } else if (CAT6.test(run.code) && othersNetwork(host, device, run.code)) {
+      } else if (isCat6 && othersNetwork(host, device, run.code)) {
         // A head end's uplink the Typical sends to the owner's switch (V17: "To School Network Switch (By Others)")
         // lands on no EDC port: a paging-only closet gets no rack, switch, patch panel or UPS for it (Fort Lee gap 5).
         continue;
-      } else if (CAT6.test(run.code)) {
+      } else if (isCat6) {
         // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
         if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) cat6.push(device);
       }
