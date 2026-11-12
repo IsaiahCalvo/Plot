@@ -115,7 +115,7 @@ export type SetWarning =
   /** A Cable Type the set uses with no description, application or part number: its Legend row prints only its code (bughunt 33). */
   | { readonly kind: "blankCable"; readonly codes: readonly string[] }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
-  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true; /** The closet is on no plan yet: one warning for the job, `number` naming every Sheet. */ readonly noSpot?: true }
+  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true; /** The closet is on no plan yet: one warning for the job, `number` naming every Sheet. */ readonly noSpot?: true; /** TBD typed in Cable length: one warning for the job. */ readonly asked?: true }
   /** A closet marked verify in field: its cables print TBD for length, said once for the closet and not once a Sheet (Rahway). */
   | { readonly kind: "closetToVerify"; readonly closet: string; readonly closetId: string; readonly cables: number }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
@@ -399,12 +399,19 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
   const bySheet = new Map<string, { tags: string[]; closets: Set<string>; deviceId: string }>();
   const placeless: { tags: string[]; closets: Set<string>; sheets: Set<string>; deviceId?: string } = { tags: [], closets: new Set(), sheets: new Set() };
   const toVerify = closetsOf(host).filter((closet) => closet.verify);
+  const asked: { tags: string[]; sheets: Set<string>; deviceId?: string } = { tags: [], sheets: new Set() };
   for (const run of cableRunsOf(host)) {
     const sheetId = sheetOf.get(run.deviceId);
     if (run.length || !run.tag || !sheetId || !sheets.some((sheet) => sheet.id === sheetId)) continue;
     // Cable already in the walls (a Cable Type marked existing) is bought and pulled by no one: no length to ask for (Watchung gap 11).
     if (isExistingCable(host.cableTypes.find((type) => type.code === run.code))) continue;
     // Its closet is on no plan at all: one warning for the job says so, not one a Sheet (Rahway Franklin: five alike).
+    if (run.asked) {
+      asked.tags.push(run.tag);
+      asked.sheets.add(sheetId);
+      asked.deviceId ??= run.deviceId;
+      continue;
+    }
     if (run.tbd) {
       // A closet marked verify in field has its own warning.
       if (toVerify.some((closet) => namesCloset(run.closet, closet))) continue;
@@ -433,6 +440,8 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
   const one: SetWarning[] = placeless.deviceId
     ? [{ kind: "noLength", sheetId: [...placeless.sheets][0]!, number: numbers.length > 2 ? `${numbers[0]} to ${numbers.at(-1)}` : numbers.join(" and "), tags: placeless.tags.sort(byTag), closets: [...placeless.closets], deviceId: placeless.deviceId, noSpot: true }]
     : [];
+  const askedNumbers = [...asked.sheets].map((sheetId) => drawingNumber(sheetId)).sort(byTag);
+  if (asked.deviceId) one.push({ kind: "noLength", sheetId: [...asked.sheets][0]!, number: askedNumbers.length > 2 ? `${askedNumbers[0]} to ${askedNumbers.at(-1)}` : askedNumbers.join(" and "), tags: asked.tags.sort(byTag), closets: [], deviceId: asked.deviceId, asked: true });
   return [...one, ...[...bySheet].map(([sheetId, entry]): SetWarning => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}), ...(sheets.some((sheet) => sheet.id === sheetId && sheet.viewport.underlay) ? { hasPlan: true as const } : {}), ...(away(sheetId, entry.closets) ? { otherFloor: true as const } : {}) }))];
 }
 
@@ -651,6 +660,7 @@ export function setWarningText(warning: SetWarning): string {
       const one = warning.tags.length === 1;
       const many = warning.closets.length > 1;
       const closets = warning.closets.length === 0 ? "its closet" : many ? `${warning.closets.slice(0, -1).join(", ")} or ${warning.closets.at(-1)}` : warning.closets[0]!;
+      if (warning.asked) return `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} TBD for length on the Cable Schedule, as typed in Cable length. Type the length once it is measured.`;
       if (warning.noSpot) return `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} TBD for length on the Cable Schedule: ${closets} is on no plan yet. When you know where it is, draw a home run to it or place its tag on the plan that shows it, and the lengths fill in.`;
       const head = `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule.`;
       if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. ${warning.hasPlan ? `Set the scale on ${warning.number}` : `Place a floor plan on ${warning.number} and set its scale`}.`;

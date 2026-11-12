@@ -7,7 +7,7 @@ import { halfSizeTransform } from "./print-paper.ts";
 import { legendRows, placedCounts } from "./front-data.ts";
 import { isFloorPlanSheet, northDegOf, planScaleOf } from "./plan-furniture.ts";
 import { bomSchedule } from "./set-schedules/bom.ts";
-import { cableRunsOf } from "./set-schedules/cable.ts";
+import { cableRunsOf, EXISTING_NOT_MEASURED } from "./set-schedules/cable.ts";
 import { isWork } from "./device-status.ts";
 import { isHeadEnd } from "./closet-homes.ts";
 import { doorOfHardware } from "./door-schedule.ts";
@@ -157,7 +157,7 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     counts: countChecks(document),
     plans,
     camerasWithoutCone,
-    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null && !run.tbd).map(name), tbd: runs.filter((run) => run.tbd).length, // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
+    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), tbd: runs.filter((run) => run.tbd).length, // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
       noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
   };
 }

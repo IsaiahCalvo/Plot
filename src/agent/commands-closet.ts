@@ -1,5 +1,5 @@
 import { drawingNumber } from "../document/sheet.ts";
-import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
@@ -92,11 +92,22 @@ export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
   {
     name: "closet add",
-    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on]',
-    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building.",
+    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on] [--backbone none|existing]',
+    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building. --backbone none adds no backbone (a closet that is already there, on a job that pulls no uplink); --backbone existing draws the owner's cable, Existing (By Others), and buys none.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
-      return write(ctx, args, [{ type: "addCloset", closet: { ...patch, buildingFloor: floorOf(args, true)! } }]);
+      // --backbone none: the sources show no uplink (an existing closet on an upgrade job). existing: the owner's
+      // cable is already there. Alpine gap 2 and Manchester gap 16: each new closet's backbone had to be removed.
+      const backbone = flag(args, "backbone")?.trim().toLowerCase();
+      if (backbone !== undefined && !["none", "existing", "new"].includes(backbone)) throw new ArgsError("--backbone takes none, existing or new");
+      const id = `closet-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const add: PlotAction = { type: "addCloset", closet: { ...patch, id, buildingFloor: floorOf(args, true)! } };
+      if (backbone === undefined || backbone === "new") return write(ctx, args, [add]);
+      return write(ctx, args, (doc) => {
+        // Only a closet that gets one: the first closet is the main one and has no backbone.
+        const made = closetPlanOf(applyAction({ document: doc, action: add })).backbones.some((item) => item.id === `backbone-${id}`);
+        return [add, ...(made ? [backbone === "none" ? ({ type: "deleteBackbone", backboneId: `backbone-${id}` } as PlotAction) : ({ type: "editBackbone", backboneId: `backbone-${id}`, existing: true } as PlotAction)] : [])];
+      });
     },
   },
   {

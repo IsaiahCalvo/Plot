@@ -351,8 +351,13 @@ export function typedCableFeet(text: string): number | null {
   return Number.isFinite(feet) && feet > 0 && feet <= 100000 ? feet : null;
 }
 
+/** "TBD" typed for a cable length: nobody knows it yet, and the Cable Schedule says so (Alpine gap 3: a cable to a closet on another Sheet was a guess or a warning). */
+export function cableLengthTbd(text: string): boolean {
+  return /^(tbd|verify|field verify|verify in field)$/i.test(text.trim());
+}
+
 export function cableLengthProblem(text: string): string | null {
-  return text.trim() === "" || typedCableFeet(text) !== null ? null : "Cable length takes feet, like 85 (blank lets Plot measure)";
+  return text.trim() === "" || cableLengthTbd(text) || typedCableFeet(text) !== null ? null : "Cable length takes feet, like 85, or TBD when nobody knows it yet (blank lets Plot measure)";
 }
 
 export function isDeviceFieldKey(value: unknown): value is DeviceFieldKey {

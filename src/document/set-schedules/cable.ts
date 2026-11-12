@@ -5,7 +5,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
+import { cableLengthTbd, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -89,6 +89,8 @@ export type CableRun = {
   readonly feet: number | null;
   /** No length yet because its closet is on no plan: the Length cell prints TBD, and Issue says so once (Rahway Franklin gap 4). */
   readonly tbd?: true;
+  /** TBD because he typed it in Cable length, not because a closet is missing. */
+  readonly asked?: true;
   /** The drawn Pathways it rides: "Home run to MDF, Conduit 3/4"". */
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
@@ -101,7 +103,7 @@ export type CableRun = {
 };
 
 /** What a row adds once its run and closet are known. */
-type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd">;
+type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked">;
 
 /** The codes a composite Cable Type stands for ("L1, L2, L3, L4"), or null when it is a plain cable. */
 export function compositeParts(host: SetScheduleHost, code: string): string[] | null {
@@ -393,6 +395,9 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }
 
+/** Pathway of a reused cable nobody drew or typed a length for. */
+export const EXISTING_NOT_MEASURED = "Existing cable: not measured";
+
 /** Typed by hand in the Device's Cable length field: it wins over what Plot measures or estimates. */
 const TYPED_LENGTH = "Typed length";
 
@@ -400,6 +405,11 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   const where = whereMeasured(host, device, run);
   // A length typed on this one cable (the Cable Schedule's Length cell) wins over the Device's one typed length.
   const typed = run?.lengthFt ?? typedCableFeet(deviceField(device, "cableLength"));
+  // TBD typed in Cable length: nobody knows the length yet. A length typed on the one cable still wins.
+  if (run?.lengthFt == null && cableLengthTbd(deviceField(device, "cableLength"))) return { closet: where.closet, length: "", feet: null, pathway: TBD_TYPED, tbd: true, asked: true };
+  // Cable already in the walls is bought and pulled by no one: a guess at its length says nothing, so the row
+  // prints none. A route he drew or a length he typed still shows (Alpine gap 20: six reused cables read 20 to 245 ft).
+  if (typed === null && /^Estimate:/i.test(where.pathway) && run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED };
   if (typed === null) return where;
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
@@ -407,6 +417,7 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
 
 /** The Length of a cable whose closet is still to be found (a closet marked verify in field). */
 const TBD_PATHWAY = "Closet to be verified in field";
+const TBD_TYPED = "Length to be verified in field";
 
 function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
@@ -477,6 +488,10 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       // so Terminations stays blank and Issue still flags the cable (content check, South Amboy, 2026-11-10).
       const homes = cable || parts.length > 1 || runs.filter((one) => one.cableTypeId).length !== 1 ? [] : homeRuns(typical).filter((item) => item.home);
       const goes = homes.length === 1 ? homes[0] : undefined;
+      // Several home runs that all end in one enclosure (a door's reader, lock and contact on one controller):
+      // the row still names it (Alpine look pass 20: nine reused door cables read no To).
+      const ends = goes || landed ? [] : [...new Set(homes.map((item) => enclosureText(host, device, item.home)).filter(Boolean))];
+      const oneEnd = ends.length === 1 ? ends[0]! : "";
       // One leg of a composite cable the Typical lands nowhere (the REX pair of a door with no REX) is pulled
       // with the rest and left spare: the row says so, where it read blank (Somerset CR-D-01-01 L2, look pass 11).
       const spare = parts.length > 1 && !cable && wiring.some((item) => parts.some((part) => part.toUpperCase() === item.code.toUpperCase()));
@@ -487,7 +502,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home)),
+        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
         terminations: spare ? SPARE_LEG_ENDS : terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),

@@ -18,7 +18,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { isRiserSheet, pickedRiserGroups } from "../document/riser/riser-sheets.ts";
 import { alsoPickedGroups } from "../sheet/riser-also-pick.ts";
 import { selectionItems } from "../document/select.ts";
-import { deviceField, isIpDevice, type Device } from "../document/device.ts";
+import { cableLengthTbd, deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { ampZones, isAmplifier, isPagingSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
 import { tapProblem } from "../document/systems/tap-text.ts";
 import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
@@ -491,7 +491,7 @@ function cableLengthRow(document: PlotDocument, device: Device): string {
   const placement = device.placement;
   const sheet = placement.kind === "placed" ? document.sections.flatMap((section) => section.sheets).find((item) => item.id === placement.sheetId) : undefined;
   if (!typed && (!sheet || planScaleOf(sheet) !== null)) return "";
-  return row("Cable length", input({ edit: "device-cable-length", value: typed, label: "Cable length", placeholder: "Plot can't measure here", numeric: true, unit: "ft", data: `data-device-id="${esc(device.id)}"` }));
+  return row("Cable length", input({ edit: "device-cable-length", value: typed, label: "Cable length", placeholder: "Plot can't measure here", numeric: !cableLengthTbd(typed), unit: "ft", data: `data-device-id="${esc(device.id)}"` }));
 }
 
 function lockModelRow(document: PlotDocument, device: Device): string {
