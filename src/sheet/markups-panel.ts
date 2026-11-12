@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { keepKeysOn } from "../shell/keep-keys.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
 import { selectionItems } from "../document/select.ts";
@@ -217,5 +218,8 @@ export function bindMarkupsPanel(): void {
     if (!id) return;
     selectItems.peek()?.([{ kind: "shape", id }]);
     requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
+    // Pressed with Enter: the keys stay on the row, as in Bluebeam's list, so the arrows go on down
+    // the list. They fell to the plan, where the next arrow nudged the markup (keys-only walk, fault 58).
+    if (event.detail === 0) keepKeysOn(`[data-left-panel-host] [data-markup="${CSS.escape(id)}"]`);
   });
 }

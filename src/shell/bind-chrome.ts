@@ -17,6 +17,7 @@ import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList } from "./left-panel.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
+import { LIST_ROWS } from "./own-keys.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
@@ -392,7 +393,7 @@ function onChromeContextMenu(event: MouseEvent): void {
 }
 
 /** The rows of a left panel list: Sheets, table cards, Typicals, revisions. */
-const PANEL_ROWS = ".sl-row, .sc-card";
+const PANEL_ROWS = LIST_ROWS;
 
 /**
  * Up and Down step through the rows of a left panel list, as they do in a file list. The keys sat on

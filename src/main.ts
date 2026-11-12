@@ -182,6 +182,7 @@ import { isAnnotateTool } from "./sheet/annotate-state.ts";
 import { isDiagramPage } from "./document/diagram-page.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
+import { keepListFocus } from "./shell/keep-keys.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
 import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
@@ -1916,6 +1917,7 @@ function paintInto(app: HTMLElement): void {
   if (paintWhy.length > 40) paintWhy.shift();
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
+  const restoreListFocus = keepListFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
@@ -1933,6 +1935,7 @@ function paintInto(app: HTMLElement): void {
   reattachTextEditor();
   restorePanelFocus();
   restoreNoteFocus();
+  restoreListFocus();
   restoreDeviceFocus();
   followDerivedRooms();
   syncSheetStrip();
@@ -2087,6 +2090,7 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: st
   }
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
+  const restoreListFocus = keepListFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   const restoreGridFocus = keepGridFocus();
   clearPortaledPopovers();
@@ -2116,6 +2120,7 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: st
   reattachTextEditor();
   restorePanelFocus();
   restoreNoteFocus();
+  restoreListFocus();
   restoreDeviceFocus();
   restoreGridFocus();
   followDerivedRooms();
@@ -2161,6 +2166,7 @@ function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   if (!edits) return false;
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
+  const restoreListFocus = keepListFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   clearPortaledPopovers();
   if (!applyChromeEdits(app, was.chrome, edits)) return false;
@@ -2184,6 +2190,7 @@ function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   reattachTextEditor();
   restorePanelFocus();
   restoreNoteFocus();
+  restoreListFocus();
   restoreDeviceFocus();
   syncDeviceTabStop(app);
   syncKeyPlace();
@@ -2282,6 +2289,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   }
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
   const restoreNoteFocus = keepNoteFocus();
+  const restoreListFocus = keepListFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   const restoreDialogFocus = names.some((name) => name.startsWith("dialog-")) ? keepDialogFocus() : () => {};
   const restoreFieldFocus = keepFieldFocus();
@@ -2311,6 +2319,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   reattachTextEditor();
   restorePanelFocus();
   restoreNoteFocus();
+  restoreListFocus();
   restoreDeviceFocus();
   restoreDialogFocus();
   restoreFieldFocus();

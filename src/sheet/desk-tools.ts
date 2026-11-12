@@ -14,7 +14,7 @@ import { dragCopy } from "./edit-clipboard.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
-import { ownsKeys } from "../shell/own-keys.ts";
+import { ownsKeys, walksList } from "../shell/own-keys.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
@@ -2369,7 +2369,9 @@ export function bindShapeEditing(input: {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (isTextEntryTarget(event.target) || ownsKeys(event.target)) {
+    // Up or Down on a row of a left panel list walks the list. It also nudged the pick on the plan, a
+    // step he never saw made, which wiped the steps he could still redo (keys-only walk, fault 56).
+    if (isTextEntryTarget(event.target) || ownsKeys(event.target) || walksList(event)) {
       return;
     }
     if (event.key === "Escape" && drag) {

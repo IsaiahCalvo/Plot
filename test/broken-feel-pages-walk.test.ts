@@ -789,6 +789,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await openSheet(page, "B1");
     await page.keyboard.press("Alt+2");
     await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+    // The list of Layers is built some frames after the panel opens, later on a slow machine.
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-left-panel-host] [data-layer-hide]")].some((el) => el.getClientRects().length > 0), undefined, { timeout: 15000 });
     await page.waitForTimeout(300);
     // Tab to the first Hide toggle, as the keys do.
     let id = "";
@@ -837,6 +839,63 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.activeElement?.closest("[data-desk]") != null, undefined, { timeout: 5000 });
     expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length)).toBe(1);
+    await page.context().close();
+  }, 120_000);
+  it("the arrows walk the History and Markups lists without a nudge, and Enter on a step or a markup keeps the keys in the list", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const desk = page.locator("[data-desk]:not(.sp-desk)").first();
+    const box = (await desk.boundingBox())!;
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    const steps = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length);
+    // Two rectangles, two steps.
+    for (const dx of [-200, 100]) {
+      await desk.focus();
+      await page.keyboard.press("Escape");
+      await page.keyboard.type("rec");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "rectangle");
+      await page.mouse.move(cx + dx, cy - 150);
+      await page.mouse.down();
+      await page.mouse.move(cx + dx + 40, cy - 125, { steps: 4 });
+      await page.mouse.move(cx + dx + 80, cy - 100, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForFunction(() => /Draw Rectangle/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
+    }
+    await page.locator('[data-left-panel="history"]').click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length === 3);
+    // Enter on the first rectangle's step goes back to it, and the keys stay in the list.
+    await page.locator("[data-left-panel-host] .hl-row").nth(1).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Redo Draw Rectangle/.test(document.querySelector("[data-history=redo]")?.getAttribute("aria-label") ?? ""));
+    // The save answers with a paint long after the key: the keys are still on the step he is at.
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => document.activeElement?.matches(".hl-row[aria-current='step']") ?? false)).toBe(true);
+    // Down goes to the step he undid; Enter does it again and picks its rectangle.
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.matches('.hl-row[data-history-step="1"]') ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Nothing to redo/.test(document.querySelector("[data-history=redo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForFunction(() => document.activeElement?.matches(".hl-row[aria-current='step']") ?? false, undefined, { timeout: 5000 });
+    // Up walks the list. It used to nudge the rectangle too, a new step that wiped the redo list.
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => document.activeElement?.matches('.hl-row[data-history-step="-1"]') ?? false, undefined, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    expect(await steps()).toBe(3);
+    expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
+    // The Markups list: Enter picks the markup and keeps the keys on its row; Down goes to the next row.
+    await page.keyboard.press("Alt+9");
+    await page.waitForSelector("[data-left-panel-host] .ml-row");
+    await page.locator("[data-left-panel-host] .ml-row").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector("[data-left-panel-host] .ml-row")?.getAttribute("aria-pressed") === "true");
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => document.activeElement === document.querySelector("[data-left-panel-host] .ml-row"))).toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement === document.querySelectorAll("[data-left-panel-host] .ml-row")[1], undefined, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
     await page.context().close();
   }, 120_000);
 });
