@@ -730,4 +730,57 @@ describe("keys on the pages Plot draws, in the browser", () => {
     }
     await page.context().close();
   }, 120_000);
+
+  it("Esc shuts an open closet card first, even with the keys outside it", async () => {
+    const page = await open();
+    await openSheet(page, "C1");
+    const closet = (await page.locator("[data-desk]:not(.sp-desk) [data-open-closet]").first().boundingBox())!;
+    await page.mouse.dblclick(closet.x + closet.width / 2, closet.y + closet.height / 2);
+    await page.locator(".closet-card, [data-closet-card]").first().waitFor();
+    // Tab walked out of the card, here straight to Leave Viewport.
+    await page.locator(".mode-done").first().focus();
+    await page.keyboard.press("Escape");
+    // Esc left the Viewport and the card stayed up; no later Esc shut it.
+    await page.waitForFunction(() => document.querySelector(".closet-card, [data-closet-card]") === null, undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
+    await page.context().close();
+  }, 120_000);
+
+  it("with the keys alone, Tab on a schedule page picks the first row and then walks the rows", async () => {
+    const page = await open();
+    await openSheet(page, "D1");
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    const title = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240));
+    const before = await title();
+    // Tab left the page for the tools: no row could be picked without the mouse.
+    await page.keyboard.press("Tab");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) !== was, before, { timeout: 5000 });
+    const first = await title();
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId)).toBe("D1");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) !== was, first, { timeout: 5000 });
+    await page.keyboard.press("Shift+Tab");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) === was, first, { timeout: 5000 });
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) === was, before, { timeout: 5000 });
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement?.matches(".dock-btn") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("a left panel shut with its key while it holds the keys gives them to the plan", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    for (const shut of ["Alt+0", "Alt+5"]) {
+      await page.keyboard.press("Alt+5");
+      await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+      await page.keyboard.press(shut);
+      // The keys fell to nothing: no arrow, Delete or Esc did anything until a click.
+      await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    }
+    await page.context().close();
+  }, 120_000);
 });
