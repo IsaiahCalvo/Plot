@@ -262,6 +262,17 @@ function showForKeys(d: NonNullable<ReturnType<typeof editDesk>>): void {
 function onContextMenu(event: MouseEvent): void {
   const d = editDesk();
   const from = event.target instanceof Element ? event.target : null;
+  // A Stencil tile, a symbol or a closet tag rides the pointer: the right-click stops it, as Esc and
+  // Done do (AutoCAD ends a command the same way). It opened the menu of the Device dropped last, and
+  // the click that closed that menu dropped one more (broken-feel audit, fault 39). Anywhere on the
+  // desk, the paper round the Viewport too, and before the checks below: a press that landed on the
+  // desk itself, or on a Viewport a paint had just swapped, fell through and left the tile armed.
+  if ((armed.placing() || armed.closetTag()) && from?.closest("[data-desk]")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return;
+  }
   // Shift+F10 or the Menu key with the desk holding the keys: the browser sends
   // the event to the desk itself. Windows opens the focused thing's own menu
   // (support.microsoft.com, Windows keyboard shortcuts: "Shift+F10, display the
@@ -278,13 +289,6 @@ function onContextMenu(event: MouseEvent): void {
   if (!d || !from || !d.viewport.isConnected || !d.viewport.contains(from)) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  // A Stencil tile, a symbol or a closet tag rides the pointer: the right-click stops it, as Esc and
-  // Done do (AutoCAD ends a command the same way). It opened the menu of the Device dropped last, and
-  // the click that closed that menu dropped one more (broken-feel audit, fault 39).
-  if (armed.placing() || armed.closetTag()) {
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    return;
-  }
   show(event);
 }
 
