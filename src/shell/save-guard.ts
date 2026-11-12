@@ -420,10 +420,12 @@ function paintSaveState(): void {
 
 /**
  * How often the desk looks for edits made outside it, while it shows the job with nothing unsaved.
- * The server answers from the file's time and size, so half a second costs nothing, and a Device
- * placed from the command line shows on the desk before he looks up (it took 2 to 4 s; 2026-11-12).
+ * The server answers from the file's time and size, so a look each second costs nothing, and a
+ * Device placed from the command line shows on the desk within a second (it took 2 to 4 s;
+ * 2026-11-12). Not faster: a browser counts a page as settled after half a second with no
+ * requests, and the walks and audits that wait for that would never see it.
  */
-const OUTSIDE_POLL_MS = 500;
+const OUTSIDE_POLL_MS = 1000;
 let following = false;
 
 /**
