@@ -490,4 +490,16 @@ describe("Wall and Offset", () => {
     const copy = findSheet(document, "B1")!.shapes[1]!;
     expect(copy.geom).toMatchObject({ kind: "line", a: { xIn: 2, yIn: 3 }, b: { xIn: 6, yIn: 3 } });
   });
+
+  it("offsets a Wall to a parallel Wall of the same build, a typed distance from it", () => {
+    let document = withSheet();
+    document = applyAction({ document, action: { type: "drawWalls", sheetId: "B1", points: [{ xIn: 2, yIn: 2 }, { xIn: 6, yIn: 2 }], closed: false, thicknessIn: 0.2 } });
+    const wall = findSheet(document, "B1")!.shapes[0]!;
+    // It did nothing and said nothing: Offset took Lines, Polylines, Rectangles, Circles and Arcs only.
+    document = applyAction({ document, action: { type: "offsetLine", sheetId: "B1", shapeId: wall.id, through: { xIn: 4, yIn: 5 }, distanceIn: 1.5 } });
+    const shapes = findSheet(document, "B1")!.shapes;
+    expect(shapes).toHaveLength(2);
+    expect(shapes[1]!.geom).toMatchObject({ kind: "wall", a: { xIn: 2, yIn: 3.5 }, b: { xIn: 6, yIn: 3.5 }, thicknessIn: 0.2, openings: [] });
+    expect(shapes[1]!.layerId).toBe(wall.layerId);
+  });
 });

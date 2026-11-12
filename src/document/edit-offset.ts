@@ -11,7 +11,7 @@ import type { Sheet } from "./sheet.ts";
  * The copy keeps the original's Layer, line and fill, as AutoCAD's does.
  */
 
-export const OFFSET_KINDS = ["line", "polyline", "rectangle", "circle", "arc"] as const;
+export const OFFSET_KINDS = ["line", "wall", "polyline", "rectangle", "circle", "arc"] as const;
 
 export function canOffset(shape: Pick<Shape, "geom">): boolean {
   return (OFFSET_KINDS as readonly string[]).includes(shape.geom.kind);
@@ -64,6 +64,15 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
     const edge = offsetSegment(g.a, g.b, d);
     return { ...g, a: edge.a, b: edge.b, mid: g.mid ? offsetSegment(g.a, g.mid, d).b : null };
   }
+  if (g.kind === "wall") {
+    // A parallel Wall of the same build, as OFFSET copies any line. Its doors and windows stay with the
+    // first Wall. A click on a Wall then a side did nothing and said nothing (Calvary B02, 2026-11-10).
+    const signed = signedOffset(g.a, g.b, through);
+    const d = distanceIn === null ? signed : Math.sign(signed || 1) * distanceIn;
+    if (Math.abs(d) < MIN_SEGMENT_IN) throw new Error("Click off the Wall to set the offset");
+    const edge = offsetSegment(g.a, g.b, d);
+    return { ...g, a: edge.a, b: edge.b, openings: [] };
+  }
   if (g.kind === "polyline") {
     const signed = nearestSide(g.points, g.closed, through);
     const d = distanceIn === null ? signed : Math.sign(signed || 1) * distanceIn;
@@ -89,13 +98,13 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
     if (!(r > MIN_SEGMENT_IN)) throw new Error(`That offset is bigger than the ${g.kind === "arc" ? "Arc" : "Circle"}`);
     return { ...g, r };
   }
-  throw new Error("Offset works on a Line, a Polyline, a Rectangle, a Circle, or an Arc");
+  throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
 }
 
 export function offsetShapeOn(sheet: Sheet, input: { shapeId: string; through: Point; distanceIn?: number | null }): { sheet: Sheet; made: Shape } {
   const shape = sheet.shapes.find((item) => item.id === input.shapeId);
   if (!shape) throw new Error("That Shape is not on this Sheet");
-  if (!canOffset(shape)) throw new Error("Offset works on a Line, a Polyline, a Rectangle, a Circle, or an Arc");
+  if (!canOffset(shape)) throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
   if (isLayerLocked(sheet.layerStates, shape.layerId)) throw new Error("That Shape's Layer is locked on this Sheet. Unlock it in Layers to offset it.");
   const through = requireViewportPoint(sheet, input.through, "Offset");
   const typed = input.distanceIn ?? null;
