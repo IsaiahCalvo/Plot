@@ -75,6 +75,12 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
     if (!isClosetKind(kind)) throw new ArgsError(`--kind is room, pole or outdoor, not "${flag(args, "kind")}"`);
     patch.kind = kind;
   }
+  const verify = flag(args, "verify")?.trim().toLowerCase();
+  if (verify !== undefined) {
+    if (!/^(|on|off|yes|no|true|false)$/.test(verify)) throw new ArgsError(`--verify is on or off, not "${flag(args, "verify")}"`);
+    // Off clears the mark: the patch carries the key with no value, and the closet is saved without it.
+    (patch as { verify?: true | undefined }).verify = /^(off|no|false)$/.test(verify) ? undefined : true;
+  }
   return patch;
 }
 
@@ -86,7 +92,7 @@ export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
   {
     name: "closet add",
-    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"]',
+    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on]',
     summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
@@ -95,13 +101,13 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet edit",
-    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"]',
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off]',
     summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const patch = closetPatch(args);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind or --contents");
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents or --verify");
         return [{ type: "editCloset", closetId: closet.id, patch }];
       }),
   },

@@ -40,6 +40,12 @@ export type Closet = {
    * (Varisco's IDF 1 on B01 and B02, S21-7), so cables on each plan measure to it.
    */
   readonly moreSpots?: readonly { readonly sheetId: string; readonly shapeId: string }[];
+  /**
+   * Its place is not known yet: the request names no closet, or nobody has seen it (Rahway's two schools, whose
+   * cabling requests start that way). The riser and every list say "verify in field", its cables print TBD for
+   * length until a plan shows it or a length is typed, and Issue says so once, not once a Sheet.
+   */
+  readonly verify?: true;
 };
 
 /** Every tag a closet has on the plans, the first one first. */

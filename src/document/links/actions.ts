@@ -108,7 +108,14 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       need(closets, action.closetId, "closet");
       if (action.patch.buildingFloor !== undefined) closetFloor(action.patch.buildingFloor);
       const name = action.patch.name === undefined ? undefined : closetName(action.patch.name);
-      return { closets: closets.map((item) => (item.id === action.closetId ? { ...item, ...action.patch, ...(name ? { name } : {}) } : item)) };
+      return {
+        closets: closets.map((item) => {
+          if (item.id !== action.closetId) return item;
+          const { verify, ...next } = { ...item, ...action.patch, ...(name ? { name } : {}) };
+          // "Verify in field" is there or it is not: switched off, the closet is saved without the key.
+          return verify === true ? { ...next, verify } : next;
+        }),
+      };
     }
     case "deleteCloset": {
       need(closets, action.closetId, "closet");

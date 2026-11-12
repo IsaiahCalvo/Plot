@@ -55,7 +55,7 @@ export function parseCloset(raw: Record<string, unknown>): Closet {
       : [],
   );
   const kind = raw.kind === "pole" || raw.kind === "outdoor" ? { kind: raw.kind as "pole" | "outdoor" } : {};
-  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...kind, ...(building ? { building } : {}), ...(contents ? { contents } : {}), ...(spot ? { spot } : {}), ...(spot && moreSpots.length > 0 ? { moreSpots } : {}) };
+  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...kind, ...(building ? { building } : {}), ...(contents ? { contents } : {}), ...(spot ? { spot } : {}), ...(spot && moreSpots.length > 0 ? { moreSpots } : {}), ...(raw.verify === true ? { verify: true as const } : {}) };
 }
 
 function isEquipmentKind(value: unknown): value is EquipmentKind {

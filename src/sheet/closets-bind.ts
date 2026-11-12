@@ -119,6 +119,7 @@ function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: Clo
     const closetId = data.clCloset;
     if (data.clField === "floor") return { action: { type: "editCloset", closetId, patch: { buildingFloor: parseFloor(value) ?? Number.NaN } }, done: "Closet floor changed" };
     if (data.clField === "kind") return { action: { type: "editCloset", closetId, patch: { kind: value as "room" | "pole" | "outdoor" } }, done: value === "pole" ? "Now a pole enclosure. Section G draws it." : value === "outdoor" ? "Now an outdoor enclosure. Section G draws it." : "Now a room with a wall and a rack" };
+    if (data.clField === "verify") return { action: { type: "editCloset", closetId, patch: { verify: value === "yes" ? true : undefined } as never }, done: value === "yes" ? "Marked verify in field. Its cables print TBD for length." : "Closet's place is known again" };
     if (data.clField === "contents") return { action: { type: "editCloset", closetId, patch: { contents: value.split(/[,;\n]/) } }, done: "Closet changed" };
     return { action: { type: "editCloset", closetId, patch: { [data.clField]: value } }, done: "Closet changed" };
   }

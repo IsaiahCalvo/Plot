@@ -31,7 +31,7 @@ import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-che
 import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { deviceField } from "./device.ts";
-import { cableRunsOf } from "./set-schedules/cable.ts";
+import { cableRunsOf, LENGTH_TBD } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { geomBox } from "./shapes.ts";
 import { textInkBoxes } from "./text-ink.ts";
@@ -116,6 +116,8 @@ export type SetWarning =
   | { readonly kind: "blankCable"; readonly codes: readonly string[] }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
   | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true; readonly hasPlan?: true; readonly otherFloor?: true }
+  /** A closet marked verify in field: its cables print TBD for length, said once for the closet and not once a Sheet (Rahway). */
+  | { readonly kind: "closetToVerify"; readonly closet: string; readonly closetId: string; readonly cables: number }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
@@ -296,7 +298,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
-  if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
+  if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
   out.push(...wallsNotSurveyed(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
@@ -378,6 +380,17 @@ function offPlan(devices: readonly Device[], sheets: readonly Sheet[], layers: r
     }
   }
   return out;
+}
+
+/** One warning for each closet marked verify in field that cables still wait on: their Length prints TBD. */
+export function closetsToVerify(host: SetScheduleHost): SetWarning[] {
+  const marked = closetsOf(host).filter((closet) => closet.verify);
+  if (marked.length === 0) return [];
+  const waiting = cableRunsOf(host).filter((run) => run.length === LENGTH_TBD);
+  return marked.flatMap((closet): SetWarning[] => {
+    const cables = waiting.filter((run) => namesCloset(run.closet, closet)).length;
+    return cables > 0 ? [{ kind: "closetToVerify", closet: closet.name, closetId: closet.id, cables }] : [];
+  });
 }
 
 /** Placed cables G04 can give no length, one warning per plan Sheet, in tag order. */
@@ -612,6 +625,10 @@ export function setWarningText(warning: SetWarning): string {
       const { door, typical } = warning.clash;
       const its = typical ? `its Typical ${typical} has` : "its Typical has";
       return `${door} says Unlock on FA: Yes, but ${its} a fail-secure lock, which stays locked when a fire alarm cuts its power. Lock Type prints Fail Safe for this door. Use a fail-safe lock, or set Unlock on FA to No.`;
+    }
+    case "closetToVerify": {
+      const one = warning.cables === 1;
+      return `${warning.closet} is marked verify in field: ${one ? "1 cable prints" : `${warning.cables} cables print`} TBD for length on the Cable Schedule. Once the closet is found, show it on a plan and clear the mark in the Closets pane.`;
     }
     case "noLength": {
       const one = warning.tags.length === 1;

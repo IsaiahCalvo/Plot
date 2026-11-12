@@ -112,6 +112,19 @@ function kindRow(document: PlotDocument, closet: Closet, who: string, edit: bool
   return `<div class="clo-row"><span class="clo-cap">Kind</span><span class="pp-select"><select ${who} data-cl-field="kind" data-cl-key="${esc(closet.id)}-kind" aria-label="What kind of closet" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></div>${hint}`;
 }
 
+/**
+ * "Place: not known yet (verify in field)", for a closet no plan shows: the request names none, or nobody has
+ * seen it (Rahway). A closet on a plan has a place, so the row shows there only to clear an old mark.
+ */
+function placeRow(document: PlotDocument, closet: Closet, who: string, edit: boolean): string {
+  const raw = (document.closets ?? []).find((item) => item.id === closet.id);
+  const marked = raw?.verify === true;
+  if (!marked && raw && closetSpotsOf(raw).length > 0) return "";
+  const options = [["no", "Known"], ["yes", "Not known yet (verify in field)"]].map(([value, words]) => `<option value="${value}" ${(value === "yes") === marked ? "selected" : ""}>${esc(words!)}</option>`).join("");
+  const hint = marked ? `<p class="ty-hint clo-inside-hint">The riser says verify in field, and its cables print TBD for length until a plan shows it.</p>` : "";
+  return `<div class="clo-row"><span class="clo-cap">Place</span><span class="pp-select"><select ${who} data-cl-field="verify" data-cl-key="${esc(closet.id)}-verify" aria-label="Whether this closet's place is known" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></div>${hint}`;
+}
+
 function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>, sheet: Sheet | null): string {
   const plan = closetPlanOf(document);
   const main = plan.mainId === closet.id;
@@ -131,6 +144,7 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
         ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
       </div>
       ${kindRow(document, closet, who, edit)}
+      ${placeRow(document, closet, who, edit)}
       <div class="clo-row"><span class="clo-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents" title="The words the riser prints in this closet's box. PP is the patch panel and C6 its cable. SW is the switch; By Others means someone else supplies it."`, edit)}</div>
       <p class="ty-hint clo-inside-hint">${esc(insideWords(closet.contents))}</p>
       <p class="clo-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>

@@ -140,6 +140,8 @@ export const JOB_COMMANDS: Command[] = [
           rows: found.cables.rows,
           ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
+          // Rows that say TBD because their closet is marked verify in field: owed, and said so on the set.
+          ...(found.cables.tbd ? { lengthTbd: found.cables.tbd } : {}),
         },
         legend: { ok: found.notInLegend.length === 0, ...(found.notInLegend.length ? { leftOut: found.notInLegend } : {}) },
         // The Legend counts what the plans show, the Device Count what the job buys: every bought Device is on a plan, every new one on a plan is counted.

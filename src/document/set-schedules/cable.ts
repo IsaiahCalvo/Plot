@@ -403,6 +403,10 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
 }
 
+/** The Length of a cable whose closet is still to be found (a closet marked verify in field). */
+export const LENGTH_TBD = "TBD";
+const TBD_PATHWAY = "Closet to be verified in field";
+
 function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
   // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
@@ -420,6 +424,8 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   if (alarm) return alarm;
   const closet = landingClosetOf(host, device, run);
   const route = runRoute(host, device, run, closet);
+  // A closet nobody has placed yet: the length is owed, and the row says so (Rahway: 28 blank Length cells).
+  if (closet?.verify && route.feet === null) return { closet: closetText(closet, closetsOf(host)), length: LENGTH_TBD, feet: null, pathway: route.pathway || TBD_PATHWAY };
   return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
 }
 
@@ -757,7 +763,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
   const typedRuns = new Set((host.cableRuns ?? []).filter((run) => run.lengthFt !== undefined).map((run) => run.id));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
-    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
+    run.length && run.length !== LENGTH_TBD && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],

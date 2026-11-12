@@ -48,6 +48,8 @@ export type Closet = {
   readonly building: string;
   /** What is inside, as the riser prints it: "PP (C6)", "SW (By Others)". */
   readonly contents: readonly string[];
+  /** Its place is not known yet (links/types.ts `verify`): its own label on the riser says so. */
+  readonly verify?: true;
 };
 
 export type FloorRule = { readonly building: string; readonly buildingFloor: number; readonly closetId: string };
@@ -110,7 +112,7 @@ export type ClosetSource = {
 
 /** A model-linking Closet as the riser reads it: building blank and the default contents when unset. */
 export function riserCloset(closet: LinkCloset): Closet {
-  return { id: closet.id, name: closet.name, room: closet.room, buildingFloor: closet.buildingFloor, building: closet.building ?? "", contents: closet.contents ?? DEFAULT_CLOSET_CONTENTS };
+  return { id: closet.id, name: closet.name, room: closet.room, buildingFloor: closet.buildingFloor, building: closet.building ?? "", contents: closet.contents ?? DEFAULT_CLOSET_CONTENTS, ...(closet.verify ? { verify: true as const } : {}) };
 }
 
 let last: { key: readonly unknown[]; plan: ClosetPlan } | null = null;
@@ -137,6 +139,15 @@ export function findCloset(plan: ClosetPlan, closetId: string): Closet | undefin
 /** "MDF (1-03)", or "MDF" with no room. */
 export function closetLabel(closet: Closet): string {
   return closet.room ? `${closet.name} (${closet.room})` : closet.name;
+}
+
+/**
+ * The closet's own label on the riser: "MDF (Verify in field)", or "IT Rack (227D, verify in field)", while its
+ * place is not known (Rahway: the hub typed the words into the closet's name). Elsewhere it keeps its plain label.
+ */
+export function closetOwnLabel(closet: Closet): string {
+  if (!closet.verify) return closetLabel(closet);
+  return closet.room ? `${closet.name} (${closet.room}, verify in field)` : `${closet.name} (Verify in field)`;
 }
 
 /**

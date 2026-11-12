@@ -1,4 +1,4 @@
-import { closetLabel, RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../closets.ts";
+import { closetOwnLabel, RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../closets.ts";
 import { buildingLayout, widthU, type Band, type BuildingLayout, type ClosetPart, type ColumnGeom } from "./riser-bands.ts";
 import type { Units } from "./riser-geom.ts";
 import type { RiserModel } from "./riser-model.ts";
@@ -303,7 +303,7 @@ export const CAMPUS = { boxH: 30, boxGap: 16, gap: 60, top: 60, colMax: 300, col
  * the box for the backbone lanes and words, and its own name under it. Short names let the Sheet draw bigger.
  */
 export function campusColMin(model: RiserModel): number {
-  const closet = Math.max(0, ...model.closets.map((info) => widthU(`${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, true))) + 8 + CAMPUS.side;
+  const closet = Math.max(0, ...model.closets.map((info) => widthU(`${closetOwnLabel(info.closet)}${info.main ? " · Main" : ""}`, true))) + 8 + CAMPUS.side;
   const name = Math.max(0, ...model.buildings.map((building) => widthU(`${buildingName(building.name)} (See C00)`, true)));
   return Math.min(CAMPUS.colMin, Math.max(CAMPUS.colLeast, closet, name));
 }
