@@ -76,7 +76,7 @@ export const PANEL_HAND_COMMANDS: Command[] = [
   {
     name: "panel board",
     usage: "plot panel board <job> <ACP> --hide B | --show B | --add MR52",
-    summary: "Hide one of Plot's boards, show it again, or add a board of the panel's family. Doors on a hidden board move to free ports.",
+    summary: "Hide one of Plot's boards, show it again, or add a board of the panel's family. Doors on a hidden board move to free ports. On an ACP marked Existing, --add hangs a new board on its bus: the Bill of Materials buys it and the doors that land on that panel read as on the new board (the existing panel's own boards are not drawn).",
     run: (ctx, args) => {
       const hide = flag(args, "hide");
       const show = flag(args, "show");
@@ -86,11 +86,14 @@ export const PANEL_HAND_COMMANDS: Command[] = [
         ctx,
         args,
         (doc) => {
+          // A new board on an existing panel's bus: bought, and this job's doors on that panel land on it.
+          const kept = add !== undefined ? panelJob(doc).existing.find((one) => one.panel.tag.toUpperCase() === arg(args, 1, "the ACP").trim().toUpperCase()) : undefined;
+          if (kept) return [{ type: "addPanelBoard", panelId: kept.panel.device.id, model: add!, by: "cli" }];
           const panelId = findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id;
           if (add !== undefined) return [{ type: "addPanelBoard", panelId, model: add, by: "cli" }];
           return [{ type: "setPanelBoard", panelId, position: (hide ?? show)!, hidden: hide !== undefined, by: "cli" }];
         },
-        (doc) => findPanelRef(doc, arg(args, 1, "the ACP")).panel.tag,
+        (doc) => panelJob(doc).existing.find((one) => one.panel.tag.toUpperCase() === arg(args, 1, "the ACP").trim().toUpperCase())?.panel.tag ?? findPanelRef(doc, arg(args, 1, "the ACP")).panel.tag,
       );
     },
   },

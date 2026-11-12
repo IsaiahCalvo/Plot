@@ -624,6 +624,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     build.batteries.forEach((battery, at) => add("Battery", mark(battery), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
+  // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).
+  for (const kept of panelJob(host as unknown as PanelHost).existing) {
+    for (const board of kept.added) add("Board", board, `${kept.panel.tag} (existing panel)`, kept.panel.device.id);
+  }
   // A pole or outdoor enclosure's own gear: the NetWay or the NEMA box, its switch and supply, a surge protector per camera.
   const enclosureClosets = new Set<string>();
   for (const g of enclosureGearOf(host)) {
