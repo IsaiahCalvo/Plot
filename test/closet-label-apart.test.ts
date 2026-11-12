@@ -92,4 +92,34 @@ describe("a closet's words apart from its spot", () => {
     const doc = start();
     expect(() => act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction)).toThrow(/tag on this Sheet first/);
   });
+
+  // Hub, Nov 12 (St Leos B06, Avon B03): the leader ran straight through walls and rooms.
+  describe("the leader's elbow", () => {
+    const wall = (ax: number, ay: number, bx: number, by: number): PlotAction => ({ type: "drawWall", sheetId: "B1", a: { xIn: ax, yIn: ay }, b: { xIn: bx, yIn: by } }) as PlotAction;
+    // The closet's room is open to the north; a wall stands between it and the words to the east.
+    const room = (doc: PlotDocument) => act(doc, wall(5, 8, 5, 10), wall(5, 10, 9.5, 10), wall(9.5, 10, 9.5, 8), wall(10.5, 4, 10.5, 12));
+    const spot = (doc: PlotDocument, more: object = {}) => act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", at: { xIn: 5.4, yIn: 8.9 }, label: { xIn: 12, yIn: 3 }, ...more } as PlotAction);
+    const geomOf = (doc: PlotDocument) => {
+      const tag = tagOf(doc);
+      if (tag.geom.kind !== "callout") throw new Error("not a callout");
+      return tag.geom;
+    };
+
+    it("stays straight on a plan with no Walls", () => {
+      expect(geomOf(spot(start())).knee).toBeUndefined();
+    });
+
+    it("bends once where that crosses fewer Walls, and the spot does not move", () => {
+      const straight = geomOf(spot(start()));
+      const bent = geomOf(spot(room(start())));
+      expect(bent.tip).toEqual(straight.tip);
+      // Over the top of the long wall is not possible; down the room's open side is: across at the words' height, then down.
+      expect(bent.knee!.xIn).toBeCloseTo(bent.tip.xIn, 2);
+      expect(bent.knee!.yIn).toBeCloseTo(bent.origin.yIn + bent.heightIn / 2, 2);
+    });
+
+    it("takes the bend he gives", () => {
+      expect(geomOf(spot(room(start()), { knee: { xIn: 8, yIn: 6 } })).knee).toEqual({ xIn: 8, yIn: 6 });
+    });
+  });
 });

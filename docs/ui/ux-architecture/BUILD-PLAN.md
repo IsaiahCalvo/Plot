@@ -24,13 +24,8 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 | 16 | Selection bar on picks from any page (done) | S | 3 | 4 |
 | 17 | Custom tables (done) | S | 5 | 4 |
 | 18 | Hand wall and panel layouts from an Equipment Stencil (done) | M | 10 | 6 |
-<<<<<<< HEAD
 | 19 | "In the set" switch and attachment rows (done) | S | none | 6 |
-| 20 | Agent playbook for an existing set | S | 6, 9 | 6 |
-=======
-| 19 | "In the set" switch and attachment rows (switch done) | S | none | 6 |
 | 20 | Agent playbook for an existing set (done) | S | 6, 9 | 6 |
->>>>>>> origin/claude/gallant-brahmagupta-12ilw6
 
 **Waves.** Slices in one wave touch no file in common, so they run as parallel helper sessions; start a wave when the slices it needs have merged.
 

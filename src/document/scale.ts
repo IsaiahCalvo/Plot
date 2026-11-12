@@ -109,7 +109,9 @@ const ARCH_SCALES: { readonly label: string; readonly paperInPerWorldIn: number 
 
 // The engineer's rule's faces, and its faces times ten for a big site: a plant's site plan drawn at
 // 1" = 40'-0" on a 42 x 30 sheet fits no Viewport at 1" = 100'-0" (bughunt 21).
-const ENGINEERING_FEET = [10, 20, 30, 40, 50, 60, 100, 200, 300, 400, 500, 600] as const;
+// 80 is not a face of the rule, but site plans are drawn at 1" = 80'-0" often enough that refusing it sent a
+// site Sheet to 60 or 100 (hub, Nov 12).
+const ENGINEERING_FEET = [10, 20, 30, 40, 50, 60, 80, 100, 200, 300, 400, 500, 600] as const;
 
 /** How far off a standard scale a calibration may be and still be offered it. */
 export const SNAP_TOLERANCE = 0.12;

@@ -1,5 +1,6 @@
 import { isLayerHidden } from "./layers.ts";
 import { planTextBoxes, type PlanPageView, type PlanTextBox, type PlanTextItem } from "./plan-text.ts";
+import { inkWordBoxes, type InkBox, type InkPicture } from "./plan-ink-words.ts";
 import type { Sheet } from "./sheet.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 
@@ -27,7 +28,22 @@ export function usePdfjs(load: () => Promise<PdfjsLike>): void {
   loadPdfjs = load;
 }
 
-type PageText = { readonly items: readonly PlanTextItem[]; readonly view: PlanPageView };
+/** A PDF page's text runs; or, for a picture plan, where its words are as ink (plan-ink-words.ts). */
+type PageText = { readonly items: readonly PlanTextItem[]; readonly view: PlanPageView; readonly ink?: readonly InkBox[] };
+
+/**
+ * A picture plan's pixels come from whoever runs this, as pdf.js does: the browser hands in a canvas reader
+ * (`usePicturePixels`, main.ts); Node reads PNG and JPEG itself (agent/picture-pixels.ts).
+ */
+export type PicturePixelsReader = (mimeType: string, bytes: Uint8Array) => Promise<InkPicture | null>;
+const NODE_PIXELS = "../agent/picture-pixels.ts";
+let readPixels: PicturePixelsReader = async (mimeType, bytes) => ((await import(/* @vite-ignore */ NODE_PIXELS)) as { picturePixels: PicturePixelsReader }).picturePixels(mimeType, bytes);
+
+export function usePicturePixels(read: PicturePixelsReader): void {
+  readPixels = read;
+}
+
+const NO_VIEW: PlanPageView = { width: 0, height: 0, convertToViewportPoint: (x, y) => [x, y] };
 
 const pages = new Map<string, Promise<PageText | null>>();
 const settled = new Map<string, PageText | null>();
@@ -35,7 +51,9 @@ const listeners = new Set<() => void>();
 
 function sourceKey(underlay: Underlay): string {
   const bytes = underlay.source.bytesBase64;
-  return `${underlay.source.fileName}:${underlay.source.page}:${bytes.length}:${bytes.slice(0, 48)}:${bytes.slice(-48)}`;
+  // A picture's words are found at the size it sits on the Sheet, so a resized picture is read again.
+  const size = underlay.source.kind === "image" ? `:${Math.round(underlay.placement.widthIn * 20)}` : "";
+  return `${underlay.source.fileName}:${underlay.source.page}:${bytes.length}:${bytes.slice(0, 48)}:${bytes.slice(-48)}${size}`;
 }
 
 function isTextItem(value: unknown): value is PlanTextItem {
@@ -44,6 +62,12 @@ function isTextItem(value: unknown): value is PlanTextItem {
 }
 
 async function readPage(underlay: Underlay): Promise<PageText | null> {
+  if (underlay.source.kind === "image") {
+    const picture = await readPixels(underlay.source.mimeType, decodeUnderlayBytes(underlay.source.bytesBase64));
+    if (!picture) return null;
+    // Read at the size it sits on the Sheet: a letter's size in inches is what tells it from a wall.
+    return { items: [], view: NO_VIEW, ink: inkWordBoxes(picture, underlay.placement.widthIn, underlay.placement.heightIn) };
+  }
   const pdfjs = await loadPdfjs();
   const data = decodeUnderlayBytes(underlay.source.bytesBase64);
   const pdf = await pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
@@ -75,7 +99,7 @@ function pageOf(underlay: Underlay): Promise<PageText | null> {
 /** The Underlay whose words a Zone tag avoids: a visible PDF on a plan Sheet. */
 function textUnderlay(sheet: Sheet): Underlay | null {
   const underlay = sheet.viewport.underlay;
-  if (!underlay || underlay.source.kind !== "pdf" || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
+  if (!underlay || (underlay.source.kind !== "pdf" && underlay.source.kind !== "image") || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
   return underlay;
 }
 
@@ -92,7 +116,9 @@ function boxesFor(page: PageText, underlay: Underlay): PlanTextBox[] {
   }
   let boxes = byPlace.get(key);
   if (!boxes) {
-    boxes = planTextBoxes(page.items, page.view, p);
+    boxes = page.ink
+      ? page.ink.map((box) => ({ text: "", x0: p.xIn + box.u0 * p.widthIn, y0: p.yIn + box.v0 * p.heightIn, x1: p.xIn + box.u1 * p.widthIn, y1: p.yIn + box.v1 * p.heightIn }))
+      : planTextBoxes(page.items, page.view, p);
     if (byPlace.size > 8) byPlace.clear();
     byPlace.set(key, boxes);
   }

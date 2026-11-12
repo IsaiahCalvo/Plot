@@ -41,6 +41,7 @@ import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, scalePlanContents } from "./move-plan.ts";
 import { turnPlanContents } from "./turn-plan.ts";
+import { levelPlanContents, type BakedPlan } from "./level-plan.ts";
 import { withTextLook, type TextLook } from "./text-look.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
@@ -272,7 +273,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SPOT_AT_MAX_IN, SPOT_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -623,7 +624,7 @@ export type PlotAction =
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
-  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint }
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint; /** The width of the words' box, when a long name should wrap. */ readonly labelWidthIn?: number }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
   | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
@@ -640,6 +641,8 @@ export type PlotAction =
   | { readonly type: "resizePlan"; readonly sheetId: string; readonly k?: number; readonly fit?: true; readonly pivot?: { readonly xIn: number; readonly yIn: number } }
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
   | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
+  /** Turn plan by any angle (level-plan.ts): `baked` is the plan already turned by leveledPlanBytes; a Sheet with no floor plan needs none. */
+  | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan; readonly keepRoutes?: boolean }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
@@ -703,7 +706,7 @@ export type PlotAction =
   /** Turn two radios to face each other and pair them, one undo step. */
   | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
-  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number; readonly exact?: true } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   /** Visio's pin on each Device: where it turns about, as fractions of its symbol. Null puts it back to the Block's. */
   | { readonly type: "setDevicePin"; readonly deviceIds: readonly string[]; readonly pin: DevicePin | null }
@@ -712,10 +715,10 @@ export type PlotAction =
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
   | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
   /**
-   * Move a Device's symbol off its real spot, or back (`Device.spotAt`): `by` moves the symbol and leaves the spot
-   * where it is; `reset` puts the symbol back on the spot.
+   * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
+   * `to` sets it that far from the spot, `reset` puts it back on the spot. The Device's place never changes.
    */
-  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -1073,7 +1076,10 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
  * beside the ones it has (the site aerial and the building's plan both show it, S21-7), unless that tag sits
  * on a plan of another floor or building, which it leaves. `only`: the tag moves here from every other Sheet.
  */
-function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date): PlotDocument {
+/** How near a route's end sits to a closet's spot to count as ending on it, paper inches. */
+const ROUTE_END_ON_SPOT_IN = 0.06;
+
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint, aim?: DrawPoint, labelWidthIn?: number): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
@@ -1087,8 +1093,23 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
   if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Sheet first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
-  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label));
-  doc = updateSheet(doc, sheetId, drawn.sheet, now);
+  const before = spots.find((spot) => spot.sheetId === sheetId);
+  const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
+  const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined, label ? labelWidthIn : undefined));
+  // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
+  const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
+  const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
+  // A drawn route that ended on the old spot ends on the new one: its length is read from its points, and
+  // a moved closet left both St Leos home runs stopping at the old place (hub, 2026-11-12).
+  const to = closetTagPoint(drawn.sheet.shapes.find((shape) => shape.id === drawn.shapeId));
+  const moved = from && to && Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn) > 1e-6 ? { from, to } : null;
+  const on = (point: { readonly xIn: number; readonly yIn: number }) => moved !== null && Math.hypot(point.xIn - moved.from.xIn, point.yIn - moved.from.yIn) <= ROUTE_END_ON_SPOT_IN;
+  const routes = moved ? (drawn.sheet.pathways ?? []).map((run) => {
+    const last = run.points.length - 1;
+    if (last < 1 || (!on(run.points[0]!) && !on(run.points[last]!))) return run;
+    return { ...run, points: run.points.map((point, index) => ((index === 0 || index === last) && on(point) ? { ...point, xIn: moved.to.xIn, yIn: moved.to.yIn } : point)) };
+  }) : null;
+  doc = updateSheet(doc, sheetId, routes ? { ...drawn.sheet, pathways: routes } : drawn.sheet, now);
   // The first tag stays first: the Closets card and Search go to it.
   const kept = spots.filter((spot) => !gone.includes(spot));
   const fresh = { sheetId, shapeId: drawn.shapeId };
@@ -2954,7 +2975,7 @@ function applyActionCore(input: {
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now);
     case "placeClosetSpot":
-      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now);
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
@@ -3047,7 +3068,8 @@ function applyActionCore(input: {
     }
     case "setTextLook": {
       const current = requireSheet(document, action.sheetId);
-      return updateSheet(document, action.sheetId, wrapDrawError(() => withTextLook(current, action.shapeIds, action.look)), input.now);
+      const looked = wrapDrawError(() => withTextLook(current, action.shapeIds, action.look));
+      return looked === current ? document : updateSheet(document, action.sheetId, looked, input.now);
     }
     case "deleteShapes": {
       let sheet = requireSheet(document, action.sheetId);
@@ -3077,6 +3099,17 @@ function applyActionCore(input: {
       return movePlanOn(document, action.sheetId, action.dxIn, action.dyIn, input.now);
     case "resizePlan":
       return resizePlanOn(document, action.sheetId, { ...(action.k !== undefined ? { k: action.k } : {}), ...(action.fit ? { fit: true as const } : {}), ...(action.pivot ? { pivot: action.pivot } : {}) }, input.now);
+    case "levelPlan": {
+      const current = requireSheet(document, action.sheetId);
+      const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
+      let turned: { sheet: Sheet; devices: Device[] };
+      try {
+        turned = levelPlanContents({ sheet: current, devices: document.devices, deg: action.deg, ...(action.baked ? { baked: action.baked } : {}), ...(action.keepRoutes ? { keepRoutes: true } : {}), isCamera: (device) => cameras.has(device.blockId) });
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't turn the plan");
+      }
+      return withDevices(updateSheet(document, action.sheetId, turned.sheet, input.now), turned.devices, input.now);
+    }
     case "turnPlan":
       return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, input.now);
     case "pullIntoViewport": {
@@ -3274,23 +3307,23 @@ function applyActionCore(input: {
     case "offsetDeviceSymbol": {
       const sheet = requireSheet(document, action.sheetId);
       const ids = new Set(action.deviceIds);
-      const by = action.by;
-      if (!action.reset && (!by || !Number.isFinite(by.dxIn) || !Number.isFinite(by.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      const said = action.to ?? action.by;
+      if (!action.reset && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
       for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
         if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
-        const was = device.spotAt ?? { dxIn: 0, dyIn: 0 };
-        // The spot stays: what the symbol gains, the offset back to the spot loses.
-        const move = action.reset ? { dxIn: was.dxIn, dyIn: was.dyIn } : by!;
-        const next = { dxIn: was.dxIn - move.dxIn, dyIn: was.dyIn - move.dyIn };
-        if (Math.abs(next.dxIn) > SPOT_AT_MAX_IN || Math.abs(next.dyIn) > SPOT_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SPOT_AT_MAX_IN} in of its real spot`);
+        const was = device.symbolAt ?? { dxIn: 0, dyIn: 0 };
+        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : { dxIn: was.dxIn + action.by!.dxIn, dyIn: was.dyIn + action.by!.dyIn };
+        if (Math.abs(next.dxIn) > SYMBOL_AT_MAX_IN || Math.abs(next.dyIn) > SYMBOL_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SYMBOL_AT_MAX_IN} in of its real spot`);
+        const move = { dxIn: next.dxIn - was.dxIn, dyIn: next.dyIn - was.dyIn };
         if (move.dxIn === 0 && move.dyIn === 0) return device;
         changed = true;
-        const { spotAt: _was, ...rest } = device;
-        const moved = { ...rest, placement: { ...place, xIn: place.xIn + move.dxIn, yIn: place.yIn + move.dyIn } };
-        return Math.hypot(next.dxIn, next.dyIn) < SPOT_AT_MIN_IN ? moved : { ...moved, spotAt: next };
+        const { symbolAt: _was, ...rest } = device;
+        // A bubble he pinned stays where it is on the paper: its offset is from the symbol's middle, which moved.
+        const pinned = { ...(device.tagAt ? { tagAt: { ...device.tagAt, dxIn: device.tagAt.dxIn - move.dxIn, dyIn: device.tagAt.dyIn - move.dyIn } } : {}) };
+        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: next };
       });
       return changed ? withDevices(document, devices, input.now) : document;
     }

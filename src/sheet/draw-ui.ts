@@ -21,6 +21,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 import { textBackgroundOf } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
+import { shapesUnderWalls } from "../document/fill-paint.ts";
 import { textCentered, textRegular } from "../document/text-size.ts";
 import { SHAPE_TEXT_COLOR, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
@@ -953,9 +954,9 @@ function casingWidth(weightIn: number, px: number, _zoom: number): number {
   return Math.max((weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
 }
 
-function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number): string {
+function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlySet<string>): string {
   return sheet.shapes
-    .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
+    .filter((shape) => !skip.has(shape.id) && !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
     .map((shape) => {
       const width = casingWidth(shape.stroke.weightIn, px, zoom);
       if (shape.geom.kind === "symbol") {
@@ -1001,7 +1002,9 @@ export function renderShapeLayerHtml(input: {
   // The plan's words once read, so a Zone tag steps off the architect's label as it will on paper.
   const scene = wallScene(input.sheet, wordsAndGlyphs(input.sheet, planTextNow(input.sheet), input.devices ?? lastDevices));
   const cased = planNeedsCasing(input.sheet);
-  const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
+  // A solid Fill over a Wall sits under the walls, as it prints (shapesUnderWalls); its own gray backs its line, so no casing.
+  const under = shapesUnderWalls(input.sheet.shapes);
+  const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom, under) : "";
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
   // Wipeouts paint in their own layer right over the plan (renderWipeoutLayerHtml), under everything Plot draws.
   const shown = input.sheet.shapes.filter((shape) => !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId));
@@ -1014,9 +1017,10 @@ export function renderShapeLayerHtml(input: {
     shape.geom.kind === "dimension"
       ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
       : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false);
-  const marks = shown.map(markOf).join("");
+  const marks = shown.filter((shape) => !under.has(shape.id)).map(markOf).join("");
+  const underMarks = under.size > 0 ? shown.filter((shape) => under.has(shape.id)).map(markOf).join("") : "";
   // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
 }
 
 /**
@@ -1310,7 +1314,7 @@ export function isSnapping(): boolean {
   return snapping;
 }
 
-/** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). */
+/** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). Snap off sets a segment free. */
 export const SQUARE_LOCK_DEG = 5;
 
 /**
@@ -1457,7 +1461,9 @@ export function resolveDrawPoint(input: {
   // Line up's clicks hop between the outline and the photo: no squaring between them.
   // A sliding tangent start has no fixed corner to square from.
   const sliding = Boolean(live?.tangentStart && live.points.length === 1);
-  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding ? segmentAxis(from, input.cursor, ortho, axisDeg) : null;
+  // With Snap off and Ortho off nothing pulls: a line 3 degrees off square draws as drawn (broken-feel audit,
+  // 2026-11-12: the near-square lock had no way out). Ortho and Shift still hold square.
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding && (ortho || snapping) ? segmentAxis(from, input.cursor, ortho, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {

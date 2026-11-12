@@ -1,7 +1,7 @@
 import type { Sheet } from "./sheet.ts";
 import type { CalloutGeom, Shape, TextGeom } from "./shapes.ts";
 import { canvasPt, pt11Of, TYPE } from "./paper-tokens.ts";
-import { SHAPE_TEXT_PT, shapeTextHeightIn } from "./print-text.ts";
+import { SHAPE_TEXT_PT, shapeTextHeightIn, textHugsWords, widestWordBoxIn } from "./print-text.ts";
 
 /**
  * A Text box or Callout's type size (UI audit 21). A new one from the Text or
@@ -91,7 +91,15 @@ export function sizedTextGeom<G extends TextGeom | CalloutGeom>(geom: G, sizePt:
   const next = { ...geom, ...keepSide, sizePt };
   // The box grows and shrinks with its words, and never cuts them.
   const scaled = (geom.heightIn * sizePt) / textSizeOf(geom);
-  return { ...next, heightIn: Math.max(shapeTextHeightIn(geom.text, geom.widthIn, sizePt, textRegular(geom)), Math.round(scaled * 10000) / 10000) };
+  // A bigger size never breaks a word in two: the box widens to its longest word (hub, 2026-11-10: BOIL/ER).
+  // A centered box (a closet's tag) keeps its middle.
+  const wide = geom.kind === "text" && !geom.face ? Math.max(geom.widthIn, widestWordBoxIn(geom.text, sizePt, textRegular(geom))) : geom.widthIn;
+  const grew = wide - geom.widthIn;
+  const moved = grew > 0 && geom.kind === "text" && textCentered(geom) ? { origin: { xIn: geom.origin.xIn - grew / 2, yIn: geom.origin.yIn } } : {};
+  const need = shapeTextHeightIn(geom.text, wide, sizePt, textRegular(geom));
+  // A box Plot sized to its words follows them; one he drew taller keeps its share.
+  const heightIn = geom.kind === "text" && textHugsWords(geom) ? need : Math.max(need, Math.round(scaled * 10000) / 10000);
+  return { ...next, ...moved, widthIn: wide, heightIn };
 }
 
 /** Sets the size on each picked Text box and Callout; other Shapes are left alone. */

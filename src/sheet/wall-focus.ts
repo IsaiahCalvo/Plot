@@ -1,6 +1,6 @@
 import type { Sheet } from "../document/sheet.ts";
 import type { OpeningKind } from "../document/walls.ts";
-import type { FillStyle } from "../document/fill-style.ts";
+import { parseFillStyle, type FillStyle } from "../document/fill-style.ts";
 import { DEFAULT_WALL_IN, DEFAULT_WALL_WORLD_IN, OPENING_WORLD_WIDTH } from "../document/walls.ts";
 
 /**
@@ -63,7 +63,29 @@ type Draft = {
   fill: FillStyle | null;
 };
 
-export const wallDraft: Draft = { thicknessIn: null, openingKind: "door", openingWidthIn: null, fill: null };
+const WALL_FILL_KEY = "plot.wall.fill";
+
+/** The Fill he last set for the next wall, kept on this computer: a line plan's "no gray" is set once, not per job (hub, 2026-11-10). */
+function keptWallFill(): FillStyle | null {
+  try {
+    const raw = typeof window === "undefined" ? null : window.localStorage.getItem(WALL_FILL_KEY);
+    return raw ? (parseFillStyle(JSON.parse(raw)) ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the next wall's Fill for the next time Plot opens. */
+export function keepWallFill(fill: FillStyle | null): void {
+  try {
+    if (fill) window.localStorage.setItem(WALL_FILL_KEY, JSON.stringify(fill));
+    else window.localStorage.removeItem(WALL_FILL_KEY);
+  } catch {
+    // Storage off: the Fill still holds for this session.
+  }
+}
+
+export const wallDraft: Draft = { thicknessIn: null, openingKind: "door", openingWidthIn: null, fill: keptWallFill() };
 
 let openScale: number | null = null;
 let openSheet: Sheet | null = null;

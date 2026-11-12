@@ -6,8 +6,10 @@ import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceU
 import { planMeasure } from "./plan-tone.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
-import { viewportBoxInches } from "../document/sheet.ts";
+import { allSheets, viewportBoxInches } from "../document/sheet.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
+import { drawnPastViewport, leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { write, type Command, type Ctx } from "./command-types.ts";
@@ -189,7 +191,24 @@ export const PLAN_COMMANDS: Command[] = [
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
         const at = flag(args, "at") !== undefined ? parsePairArg(args, "at", "the plan's top left corner, Viewport inches") : null;
-        return [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
+        const place: PlotAction[] = [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
+        // The same page placed again (a new crop, a revised sheet): everything drawn on it rides to where the page
+        // lands, and the plan keeps the look he gave it. A new crop used to re-centre the plan and leave the Devices
+        // behind, 2.44 in off their symbols, and put the Display back to Faded (hub, Rahway Franklin B01, 2026-11-12).
+        if (!old || !sameUnderlaySize(old.source, { width: input.sourceWidth, height: input.sourceHeight })) return place;
+        const landed = place.reduce((next, action) => applyAction({ document: next, action }), doc);
+        const now = allSheets(landed).find((one) => one.id === sheet.id)?.viewport.underlay?.placement;
+        const was = old.placement;
+        if (!now) return place;
+        const k = now.widthIn / was.widthIn;
+        const dx = now.xIn - was.xIn;
+        const dy = now.yIn - was.yIn;
+        const ride: PlotAction[] = [
+          ...(Math.abs(k - 1) > 1e-6 ? [{ type: "resizePlan" as const, sheetId: sheet.id, k, pivot: { xIn: was.xIn, yIn: was.yIn } }] : []),
+          ...(Math.hypot(dx, dy) > 1e-6 ? [{ type: "movePlan" as const, sheetId: sheet.id, dxIn: dx, dyIn: dy }] : []),
+        ];
+        const look: PlotAction[] = old.display ? [{ type: "setUnderlayDisplay", sheetId: sheet.id, display: underlayDisplayOf(old) }] : [];
+        return [...ride, ...place, ...look];
       };
       const before = planView(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")));
       const result = write(ctx, args, steps, `Place floor plan ${seen.input.fileName}`);
@@ -203,11 +222,24 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet rotate-plan",
-    usage: "plot sheet rotate-plan <job> <sheet> [--ccw]",
-    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
+    usage: "plot sheet rotate-plan <job> <sheet> [--ccw | --by -6.2 [--keep-routes]]",
+    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. --by turns it by any angle instead, clockwise (minus is counterclockwise), to level a plan scanned or drawn off square: the part that shows is set turned on a new page, a picture plan becomes a PDF page, the crop becomes the page, and it works on a Sheet of traced walls with no plan at all. A turn of 45° or less levels: Text set square to the Sheet stays square, and a cable route that was square to the Sheet is squared again between its two ends (--keep-routes leaves routes as turned). The turn does not re-fit the plan; the reply warns when something drawn on it now lies past the Viewport, with the sheet move-plan that brings it back. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
+      // --by: any angle, clockwise (minus is counterclockwise), to level a plan scanned or drawn off square.
+      const by = num(args, "by");
+      if (by !== undefined) {
+        const turn = levelTurnOf(by);
+        const refused = planLevelRefusal(sheet);
+        if (refused) throw new AgentError(refused);
+        const baked = sheet.viewport.underlay ? await leveledPlanBytes(sheet.viewport.underlay, turn) : undefined;
+        const steps = (): PlotAction[] => [{ type: "levelPlan", sheetId: sheet.id, deg: turn, ...(baked ? { baked } : {}), ...(bool(args, "keep-routes") ? { keepRoutes: true as const } : {}) }];
+        const result = write(ctx, args, steps, "Turn plan");
+        const after = docAfter(ctx, args, steps);
+        const past = drawnPastViewport(findSheetRef(after, sheet.id), after.devices);
+        return { ...result, turned: turn > 0 ? `${turn}° clockwise` : `${-turn}° counterclockwise`, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+      }
       const refusal = planTurnRefusal(sheet);
       if (refusal) throw new AgentError(refusal);
       const deg = bool(args, "ccw") ? -90 : 90;
@@ -249,7 +281,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:
-      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
+      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
     run: (ctx, args) => {
       const nts = flag(args, "nts");
       if (nts !== undefined) {

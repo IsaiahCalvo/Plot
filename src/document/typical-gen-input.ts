@@ -128,13 +128,32 @@ function notesOf(typical: Typical, wiringHeading?: string): TypicalSpec["notes"]
 }
 
 /**
+ * A data outlet's cable callout, "(2) CAT6 Cables (A1)" over "to Patch Panel in IDF", counted and worded from the
+ * wiring as it stands: the library's fixed words still said two cables to the IDF after the wiring was cut to one
+ * jack and its home retyped (hub, Rahway Roosevelt J1, 2026-11-12). Words in another form are his and stay.
+ */
+function withOutletCallout(spec: TypicalSpec): TypicalSpec {
+  const ctx = spec.context;
+  const callout = ctx.kind === "net" ? ctx.cableCallout : undefined;
+  const first = callout ? /^\((\d+)\) (.+?) Cables? \(([A-Z0-9]+)\)$/.exec(callout[0] ?? "") : null;
+  if (ctx.kind !== "net" || !callout || !first) return spec;
+  const runs = spec.cables.filter((cable) => cable.home?.trim() && cable.code === first[3]);
+  if (runs.length === 0) return spec;
+  const home = runs[0]!.home!.trim();
+  const second = /^to patch panel in idf$/i.test(callout[1] ?? "") && /^To /.test(home) ? `to ${home.slice(3)}` : callout[1];
+  const lines = [`(${runs.length}) ${first[2]} Cable${runs.length > 1 ? "s" : ""} (${first[3]})`, ...(second !== undefined ? [second] : []), ...callout.slice(2)];
+  if (lines.every((line, at) => line === callout[at]) && lines.length === callout.length) return spec;
+  return { ...spec, context: { ...ctx, cableCallout: lines } };
+}
+
+/**
  * The generator input for a Typical, or null when it carries no wiring to draw
  * from. The job's mounting heights, when given, move its parts (T14).
  */
 export function typicalGenInput(typical: Typical, heights?: JobHeights): TypicalSpec | null {
   const wiring = typicalWiring(typical);
   if (!wiring) return null;
-  const base = withJobHeights(wiring, heights);
+  const base = withOutletCallout(withJobHeights(wiring, heights));
   const keys = keyNumbers(base);
   return {
     ...base,

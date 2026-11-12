@@ -20,7 +20,7 @@ import { RADIO_NOTE } from "./typical-gen/presets/radio-note.ts";
  * Only the library's own words change; words he typed print as he typed them.
  */
 
-type Host = { readonly typicals?: readonly Typical[]; readonly devices: readonly Device[]; readonly stencil?: Stencil };
+type Host = { readonly typicals?: readonly Typical[]; readonly devices: readonly Device[]; readonly stencil?: Stencil; readonly closets?: readonly { readonly name: string }[] };
 
 const V11 = "lib-av-v11";
 const V17 = "lib-av-v17";
@@ -148,7 +148,33 @@ function withJobTypes(host: Host, typical: Typical): Typical {
 
 /** The Typical with this job's words: paging's wire words, and the Typicals it names as the job numbers them. The same object when nothing changes. */
 export function withJobWords(host: Host, typical: Typical): Typical {
-  return withSwitchHome(withJobTypes(host, withPagingWords(host, typical)));
+  return withClosetName(host, withSwitchHome(withJobTypes(host, withPagingWords(host, typical))));
+}
+
+const IDF_WORDS = /\b(in|in the|to) IDF\b/g;
+const closeted = new WeakMap<Typical, { key: string; out: Typical }>();
+
+/**
+ * The library's network details say the cable runs "to Patch Panel in IDF" and "thru J-hooks to IDF".
+ * On a job whose closets name no IDF (Rahway Roosevelt and Franklin have one MDF each, look pass 18)
+ * the page names a room the job does not have. With one closet the words take its name; with several,
+ * none an IDF, they say "Telecom Room". A job with no closets yet, or with an IDF, keeps the words.
+ * Made by Claude; Isaiah may overrule.
+ */
+function withClosetName(host: Host, typical: Typical): Typical {
+  if (!typical.library?.id.startsWith("lib-net-")) return typical;
+  const closets = host.closets ?? [];
+  if (closets.length === 0 || closets.some((closet) => /\bIDF\b/i.test(closet.name))) return typical;
+  const name = closets.length === 1 ? closets[0]!.name.trim() : "Telecom Room";
+  if (!name) return typical;
+  const was = closeted.get(typical);
+  if (was?.key === name) return was.out;
+  const { notes, wiring } = typical;
+  const before = JSON.stringify({ notes, wiring });
+  const after = before.replace(IDF_WORDS, (_whole, lead: string) => `${lead} ${JSON.stringify(name).slice(1, -1)}`);
+  const out = after === before ? typical : { ...typical, ...(JSON.parse(after) as Pick<Typical, "notes" | "wiring">) };
+  closeted.set(typical, { key: name, out });
+  return out;
 }
 
 const SURGE_HOME = /^To Ditek Surge Protector(?: in IT Room)?$/;

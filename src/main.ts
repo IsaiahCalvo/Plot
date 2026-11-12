@@ -6,7 +6,7 @@ import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
-import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
+import { onPlanTextRead, usePdfjs, usePicturePixels, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
 import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
@@ -541,18 +541,34 @@ const RELEASE_REST_MS = 240;
  * afresh, and the whole app (the card, the bars) once the hand rests. The whole paint was 49 ms of
  * the release on a plan of 79 Devices (paint audit, 2026-11-10). Only when the edit left the pick
  * and the status line as they were: a new pick shows its card at once.
+ *
+ * In two frames (Davion B01, every Layer on, 2026-11-12: one task of 31 to 48 ms). The frame of the
+ * release sets the marks down with their tags as they rode the drag (`holdPaperTags`), the routes
+ * and the pick's frame. The frame after lays every tag out afresh and draws the camera views and
+ * the reach rings, which stood at the old spot through the whole drag anyway. The tags ease from
+ * the first frame's style, which the browser has drawn by then, so no style is read by hand.
  */
 function paintReleaseInPlace(before: PlotDocument, sheetId: string, status: string): boolean {
   const doc = state.document;
   if (!doc || doc === before || state.status !== status || state.statusKind === "error") return false;
   if (JSON.stringify(doc.selection) !== JSON.stringify(before.selection)) return false;
-  // The dragged marks have just gone home from the drag's wrapper. A tag eases to its new spot
-  // only from a style the browser has worked out since (draw.css `is-settling`); unread, it jumped
-  // 14 px in one frame. One read settles the style, not the layout.
-  const label = document.querySelector<HTMLElement>("[data-device-layer] > .device-mark[data-tag-laid] > .device-label");
-  if (label) void getComputedStyle(label).getPropertyValue("--tag-dx");
-  if (!paintTransformFrame(before, sheetId)) return false;
+  const was = findSheet(before, sheetId);
+  if (!was) return false;
+  const fit = tagFitOf(before);
+  holdPaperTags({ sheetId, tags: paperTagsFor(before, was, planTextNow(was)) });
+  try {
+    if (!paintTransformFrame(before, sheetId, fit, undefined, "set-down")) return false;
+  } finally {
+    holdPaperTags(null);
+  }
   restPaintSoon(RELEASE_REST_MS);
+  const settle = (): void => {
+    // Another edit, or a drag that began since, paints for itself; the whole paint then owes nothing here.
+    if (state.document !== doc || state.selectedSheetId !== sheetId || !nudgePaintOwed || document.querySelector(".device-drag-layer")) return;
+    if (paintTransformFrame(before, sheetId, fit, undefined, "settle")) restPaintSoon(RELEASE_REST_MS);
+  };
+  // After the release's own frame is on screen: a frame callback alone runs before that frame is drawn.
+  window.requestAnimationFrame(() => window.setTimeout(settle, 0));
   return true;
 }
 
@@ -583,16 +599,18 @@ let nudgePaintTimer = 0;
  * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
  * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
  */
-function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base), over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }): boolean {
+function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base), over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }, part: FramePart = "all"): boolean {
   holdTagFit(fit);
   try {
-    return paintFrameInPlace(base, sheetId, over);
+    return paintFrameInPlace(base, sheetId, over, part);
   } finally {
     holdTagFit(null);
   }
 }
 
-function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }): boolean {
+/** A release's two frames (`paintReleaseInPlace`): the marks set down, then the tags and the overlays settled. */
+type FramePart = "all" | "set-down" | "settle";
+function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }, part: FramePart = "all"): boolean {
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
@@ -602,13 +620,17 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { documen
   // does (desk.ts `renderPaperHtml`). The still pictures in the other views follow at the whole
   // paint, as a drag's do: AutoCAD too shows a drag only in the viewport it runs in.
   const live = liveLayersOf(sheet, doc);
-  renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
-  if (!patchDeviceLayer(document)) return false;
-  markSlotDirty("devices");
-  repaintShapeLayers(live.sheet, doc.selection);
-  repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
-  repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
+  if (part !== "settle") {
+    renderDeviceLayerHtml({ document: live.document, sheetId, selectedDeviceId: state.selectedDeviceId, pxPerIn: PX_PER_IN, zoom });
+    if (!patchDeviceLayer(document)) return false;
+    markSlotDirty("devices");
+    repaintShapeLayers(live.sheet, doc.selection);
+  }
+  if (part !== "set-down") {
+    repaintViewCones({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+    repaintRanges({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+  }
+  if (part !== "settle") repaintPathways({ document: live.document, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom, overFrom: over ?? { document: base, sheet: was } });
   repaintPickFrame(live.sheet, live.document);
   return true;
 }
@@ -686,6 +708,8 @@ function saveSoon(okPrefix: string): void {
 }
 /** When the pointer last moved or a key or button last went down. */
 let handAt = 0;
+/** When a button or key last went down or the wheel last turned. */
+let pressAt = 0;
 const HAND_REST_MS = 150;
 const SAVE_WAIT_MAX_MS = 1200;
 if (typeof window !== "undefined") {
@@ -693,6 +717,11 @@ if (typeof window !== "undefined") {
     handAt = performance.now();
   };
   for (const kind of ["pointermove", "pointerdown", "keydown", "wheel"] as const) window.addEventListener(kind, seen, { capture: true, passive: true });
+  // A view changes only under a press, a key or the wheel; the pointer passing over the desk moves nothing.
+  const pressed = (): void => {
+    pressAt = performance.now();
+  };
+  for (const kind of ["pointerdown", "keydown", "wheel"] as const) window.addEventListener(kind, pressed, { capture: true, passive: true });
 }
 
 // Critique 6, finding 5: a reload inside those 280 ms asked "Leave site?" and,
@@ -3350,6 +3379,8 @@ function withViewportViews(document: PlotDocument): PlotDocument {
   return applyAction({ document, action: { type: "setViewportViews", views: mainViewportViews() } });
 }
 
+/** When the job on the desk was opened, on the clock `handAt` reads. */
+let jobOpenedAt = 0;
 /** Whether this page load has taken a job's saved Viewport views yet. */
 let viewsSeeded = false;
 let viewSaveTimer: number | undefined;
@@ -3365,6 +3396,9 @@ onViewportViewMoved(() => {
     viewSaveTimer = undefined;
     if (!state.document || !state.openPath) return;
     if (withViewportViews(state.document) === state.document) return;
+    // The view a job opens to is Plot's own fit, not his: it is kept with his next edit, and opening
+    // a job to look at it does not write the file (2026-11-12).
+    if (pressAt < jobOpenedAt) return;
     saveSoon("Saved");
   }, 800);
 });
@@ -5828,6 +5862,12 @@ function selectAllOnSheet(): void {
       items.push({ kind: "pathway", id: pathway.id });
     }
   }
+  // Note markers too, as a box drawn round everything takes them: left out, Ctrl+A then Move left them behind.
+  for (const marker of sheet.markers) {
+    if (!isLayerHidden(sheet.layerStates, marker.layerId)) {
+      items.push({ kind: "marker", id: marker.id });
+    }
+  }
   void selectItems(items);
 }
 
@@ -7298,7 +7338,7 @@ async function createAndSave(): Promise<void> {
     history.reset(saved.document);
     forgetJobViews();
     state.openPath = saved.path;
-    guardOpened(saved.path, saved.revision ?? null);
+    guardOpened(saved.path, saved.revision ?? null, saved.document);
     // Open on the first floor plan, where the work starts, not on the cover.
     state.selectedSheetId = allSheets(saved.document).find((sheet) => sheet.kind === "plan")?.id ?? allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
@@ -7406,7 +7446,9 @@ async function openExisting(relativePath: string): Promise<void> {
     if (liveDue && state.document && !state.busy) {
       liveDue = false;
       makeLiveOnOpen(state.document, {
-        save: () => void persistOpen(""),
+        // Nothing in the notes changed: the mark that they were looked at rides his next save, so
+        // opening a job to look at it does not write the file (2026-11-12).
+        save: () => undefined,
         say: (message) => {
           setStatus(message);
           render();
@@ -7453,7 +7495,7 @@ async function openJob(relativePath: string): Promise<void> {
     if (liveDue) state.document = { ...state.document, notesLive: true };
     // A job from before Contrast: its plans are measured here, once, while the job is still opening, so the
     // desk's first paint is already the settled tone (no pale plan that darkens a moment later). The marks go
-    // in before the history starts, as the notes mark does, and the job saves once it is on screen.
+    // in before the history starts, as the notes mark does, and are written with his next edit.
     const plansSettled = await settlePlansOnOpen(state.document);
     if (plansSettled) state.document = plansSettled;
     history.reset(state.document);
@@ -7467,7 +7509,8 @@ async function openJob(relativePath: string): Promise<void> {
       seedViewportViews(opened.document.viewportViews);
     }
     state.openPath = opened.path;
-    guardOpened(opened.path, opened.revision ?? null);
+    jobOpenedAt = performance.now();
+    guardOpened(opened.path, opened.revision ?? null, opened.document);
     jobExcelEdits = false;
     void refreshJobExcelEdits();
     state.jobFolder = jobFolderFromRelativePath(opened.path);
@@ -7486,7 +7529,8 @@ async function openJob(relativePath: string): Promise<void> {
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
     if (otherJob) landKeysOnJob(false);
-    if (plansSettled && !blocksEdits()) void persistOpen("");
+    // The marks a first open leaves (plans measured, notes looked at) ride the next save of his own:
+    // opening a job to look at it does not write the file (2026-11-12).
   } catch (error) {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
     // The banner says it once, with the backup; a toast on top said it twice (critique 6).
@@ -8339,6 +8383,15 @@ configureSaveGuard({
     if (state.selectedSheetId && !findSheet(document, state.selectedSheetId)) state.selectedSheetId = sheetToOpen(document);
     render();
   },
+  rebase: (merged, label) => {
+    // Pages Plot draws are laid out again from the job with both edits in it.
+    const next = settleDragPages(merged);
+    state.document = next;
+    history.checkpoint({ document: next, label });
+    if (state.selectedSheetId && !findSheet(next, state.selectedSheetId)) state.selectedSheetId = sheetToOpen(next);
+    render();
+    return next;
+  },
 });
 bindGlobalKeys();
 installFind({
@@ -8353,6 +8406,8 @@ bindScrollAreas();
 // The plan's words for Zone tags (plan-text-read.ts): read with the app's own
 // pdf.js, and paint again once a plan's words are in, so a tag steps off the label.
 usePdfjs(async () => (await import("./sheet/pdfjs.ts")).pdfjs as unknown as PdfjsLike);
+// A scanned plan has no text layer: its words are found as ink in its pixels (plan-ink-words.ts), read off the main paint.
+usePicturePixels(async (mimeType, bytes) => (await import("./sheet/picture-pixels-browser.ts")).browserPicturePixels(mimeType, bytes));
 onPlanTextRead(() => {
   if (state.document && state.selectedSheetId) render();
 });

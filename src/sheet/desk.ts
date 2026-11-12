@@ -169,7 +169,7 @@ import { underlayDisplayOf, underlayLevelsOf } from "../document/underlay-displa
 import { toneFilterStagesHtml } from "./underlay-tone.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { layoutViewTags, viewDevicesHtml } from "./view-tags.ts";
-import { refreshUnderlayDetail } from "./underlay-detail.ts";
+import { holdUnderlayDetail, refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
 import { reattachTextEditor } from "./text-edit.ts";
@@ -1212,6 +1212,8 @@ export function bindDesk(input: {
   /** Once the camera rests, the PDF plan on screen is drawn again at the zoom it needs (underlay-detail.ts). */
   let sharpenTimer = 0;
   const sharpenSoon = (): void => {
+    // Every camera move comes through here: a sharp draw still under way stops, and the rest starts it again.
+    holdUnderlayDetail();
     window.clearTimeout(sharpenTimer);
     sharpenTimer = window.setTimeout(() => {
       if (desk.isConnected) refreshUnderlayDetail(desk, live.sheet.viewport.underlay);

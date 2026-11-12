@@ -1,11 +1,12 @@
 import { floorsApart } from "../floor-label.ts";
 import { closetPlanOf } from "../closets.ts";
-import { deviceField, spotPlacement, type Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
 import { closetSpotOn, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
 import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
+import { normalizeAxisDeg, sheetAxisDeg } from "../trace.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
 import type { SetScheduleHost } from "./table.ts";
 import { closetSpotOnCut } from "../closet-spot-cuts.ts";
@@ -98,13 +99,59 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
   for (const record of equipmentOf(host)) {
     if (record.closetId !== closet.id || !record.deviceId) continue;
     const device = host.devices.find((item) => item.id === record.deviceId);
-    const at = device ? spotPlacement(device) : undefined;
+    const at = device?.placement;
     if (at?.kind === "placed" && at.sheetId === sheet.id) return { xIn: at.xIn, yIn: at.yIn };
   }
   return closetSpotOnCut(host.sections.flatMap((section) => section.sheets), closet, sheet);
 }
 
-const square = (a: Point, b: Point): number => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
+const axes = new WeakMap<Sheet, number>();
+
+/**
+ * The angle a plan's building sits at on its Sheet, 0 to under 90 degrees: the axis he traced, else the main
+ * direction of the Sheet's Walls (weighted by length; a wall and the one square to it count as one direction).
+ * 0 when the Sheet has neither, or its walls point every which way.
+ */
+export function planAxisDeg(sheet: Sheet): number {
+  const known = axes.get(sheet);
+  if (known !== undefined) return known;
+  let axis = sheetAxisDeg(sheet) ?? 0;
+  if (sheetAxisDeg(sheet) === null) {
+    let x = 0, y = 0, length = 0, count = 0;
+    for (const shape of sheet.shapes ?? []) {
+      if (shape.geom.kind !== "wall") continue;
+      const dx = shape.geom.b.xIn - shape.geom.a.xIn;
+      const dy = shape.geom.b.yIn - shape.geom.a.yIn;
+      const long = Math.hypot(dx, dy);
+      if (long < 0.05) continue;
+      // Four times the angle: 0, 90, 180 and 270 degrees all fold onto one direction.
+      const turn = 4 * Math.atan2(dy, dx);
+      x += long * Math.cos(turn);
+      y += long * Math.sin(turn);
+      length += long;
+      count += 1;
+    }
+    if (count >= 4 && Math.hypot(x, y) / length >= 0.6) axis = normalizeAxisDeg(((Math.atan2(y, x) / 4) * 180) / Math.PI);
+  }
+  axes.set(sheet, axis);
+  return axis;
+}
+
+/**
+ * Cable runs along the building, not across it: the two gaps are taken along the building's own axes. On a plan
+ * drawn at an angle the Sheet's x and y read long or short: turning Avon's scans 5 degrees upright changed three
+ * rows by 5 ft, Calvary's 10 degrees changed eighteen (hub, look pass 12).
+ */
+function square(a: Point, b: Point, sheet?: Sheet): number {
+  const dx = a.xIn - b.xIn;
+  const dy = a.yIn - b.yIn;
+  const axis = sheet ? (planAxisDeg(sheet) * Math.PI) / 180 : 0;
+  if (!axis) return Math.abs(dx) + Math.abs(dy);
+  return Math.abs(dx * Math.cos(axis) + dy * Math.sin(axis)) + Math.abs(dy * Math.cos(axis) - dx * Math.sin(axis));
+}
+
+/** Square across a plan from one point to another, in Sheet inches (see `square`). */
+export const squareAcross = (a: Point, b: Point, sheet: Sheet): number => square(a, b, sheet);
 
 /** Real feet from one closet to another: the backbone length he typed, else measured on a plan that shows both, else stacked floors; null when nothing measures it. */
 export function backboneFeet(host: Host, from: Closet, to: Closet): number | null {
@@ -117,7 +164,7 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
       const scale = planScaleOf(sheet);
       const a = scale ? closetPointOn(host, from, sheet) : null;
       const b = a ? closetPointOn(host, to, sheet) : null;
-      if (a && b && scale) return square(a, b) / scale / 12;
+      if (a && b && scale) return square(a, b, sheet) / scale / 12;
     }
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
@@ -180,7 +227,7 @@ function backboneWords(end: Closet | null, landing: Closet | null): string {
  * `label` is the drawn route's words ("Home run to IDF 1, Conduit 3/4"").
  */
 export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, label: string, landing: Closet | null): RouteFeet | null {
-  const at = spotPlacement(device);
+  const at = device.placement;
   if (at.kind !== "placed") return null;
   const sheet = sheetById(host, at.sheetId);
   const route = sheet?.pathways?.find((item) => item.id === pathwayId);
@@ -226,7 +273,7 @@ function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, la
     .flatMap((closet) => {
       const spot = closetPointOn(host, closet, sheet);
       const leg = spot ? backboneFeet(host, closet, landing) : null;
-      return spot && leg !== null ? [{ closet, feet: square(at, spot) / scale / 12 + leg }] : [];
+      return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + leg }] : [];
     })
     .sort((a, b) => a.feet - b.feet)[0];
   return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}` } : null;
@@ -242,7 +289,7 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   const own = along(host, sheet, runs.find((item) => item.end.id === landing.id), scale, at, landing);
   if (own) return own;
   const spot = closetPointOn(host, landing, sheet);
-  if (spot) return { feet: square(at, spot) / scale / 12, words: "Estimate: no route drawn" };
+  if (spot) return { feet: square(at, spot, sheet) / scale / 12, words: "Estimate: no route drawn" };
   return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
 }
 
@@ -271,14 +318,14 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
     const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor, jobFloors(host));
     const way = landing.buildingFloor > sheet.buildingFloor ? "up" : "down";
     const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;
-    return { feet: square(at, spot) / scale / 12 + floors * FLOOR_TO_FLOOR_FT, words: `Estimate: no route drawn, ${way} ${count} to ${landing.name}` };
+    return { feet: square(at, spot, sheet) / scale / 12 + floors * FLOOR_TO_FLOOR_FT, words: `Estimate: no route drawn, ${way} ${count} to ${landing.name}` };
   }
   return null;
 }
 
 /** The estimate for a cable with no drawn route, or null when the Sheet shows no closet and no home run. */
 export function estimatedRouteFeet(host: Host, device: Device, landing: Closet | null): RouteFeet | null {
-  const at = spotPlacement(device);
+  const at = device.placement;
   if (at.kind !== "placed" || !landing) return null;
   const sheet = sheetById(host, at.sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
@@ -300,8 +347,8 @@ function jobFloors(host: { readonly sections: readonly { readonly sheets: readon
  * Sheets or the plan has no scale.
  */
 export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteFeet | null {
-  const at = spotPlacement(device);
-  const there = spotPlacement(home);
+  const at = device.placement;
+  const there = home.placement;
   if (at.kind !== "placed" || there.kind !== "placed" || at.sheetId !== there.sheetId) return null;
   const sheet = sheetById(host, at.sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
@@ -310,7 +357,7 @@ export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteF
   const drawn = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && squash(item.toLabel ?? "") === tag && item.deviceIds.includes(device.id));
   if (drawn) return { feet: total(host, routeLengthIn(drawn.points, { xIn: at.xIn, yIn: at.yIn }) / scale / 12), pathway: `Home run to ${home.name}`, estimated: false };
   const center = (p: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Point => ({ xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 });
-  const across = square(center(at), center(there)) / scale / 12;
+  const across = square(center(at), center(there), sheet) / scale / 12;
   const a = parseHeightIn(deviceField(device, "mountHeight"));
   const b = parseHeightIn(deviceField(home, "mountHeight"));
   const rise = a !== null && b !== null ? Math.abs(a - b) / 12 : 0;

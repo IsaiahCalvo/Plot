@@ -521,9 +521,11 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // Gateway circles and radio beams, only with the Coverage Layer on.
     drawRanges(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText, document.devices);
-    drawShapes(page, sheet, "text");
     // Cable pathways run over the plan and its walls, under the Devices they serve.
     drawPathways(page, document, sheet);
+    // Words go over the routes, as the desk stacks them: a room name's white halo breaks the line behind it,
+    // where the line used to run through the letters (St Leos B02 "VP", "NURSE", hub Nov 12).
+    drawShapes(page, sheet, "text");
     drawMatchLineLabels(page, document, sheet);
     // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.
     drawDevices(page, document, sheet, planText);
@@ -535,8 +537,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     const drawPlanIn: DrawPlanContent = (inner, seen) => {
       inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null));
       drawShapes(inner, seen, "strokes", planText, document.devices);
-      drawShapes(inner, seen, "text");
       drawPathways(inner, document, seen);
+      drawShapes(inner, seen, "text");
     };
     drawEnlargedPlans(page, document, sheet, drawPlanIn);
     drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document, sheet));

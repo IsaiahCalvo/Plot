@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Underlay } from "../document/underlay.ts";
-import { spotPlacement, deviceField } from "../document/device.ts";
+import { deviceField } from "../document/device.ts";
 import { zoneNameAt } from "../document/zones.ts";
 import { shownPlacement } from "../document/underlay-clip.ts";
 import { inkCrossings, roomInSight, type InkMask } from "./room-sight.ts";
@@ -83,10 +83,7 @@ export async function roomsFromPlans(document: PlotDocument, read: (underlay: Un
     const zoned = new Set<string>();
     for (const device of blank) {
       if (device.placement.kind !== "placed") continue;
-      // The room is the one its real spot is in, not the one its symbol was moved to (`Device.spotAt`).
-      const spot = spotPlacement(device);
-      if (spot.kind !== "placed") continue;
-      const room = zoneNameAt(sheet.shapes, { xIn: spot.xIn, yIn: spot.yIn });
+      const room = zoneNameAt(sheet.shapes, { xIn: device.placement.xIn, yIn: device.placement.yIn });
       if (room) {
         out.push({ deviceId: device.id, room });
         zoned.add(device.id);
@@ -103,15 +100,13 @@ export async function roomsFromPlans(document: PlotDocument, read: (underlay: Un
     const reach = Math.max(underlay.placement.widthIn, underlay.placement.heightIn) * 0.2;
     for (const device of devices) {
       if (device.placement.kind !== "placed") continue;
-      const spot = spotPlacement(device);
-      if (spot.kind !== "placed") continue;
-      const dx = (spot.xIn - plan.x0) * plan.pxPerIn;
-      const dy = (spot.yIn - plan.y0) * plan.pxPerIn;
+      const dx = (device.placement.xIn - plan.x0) * plan.pxPerIn;
+      const dy = (device.placement.yIn - plan.y0) * plan.pxPerIn;
       const lines = (label: SeenLabel): number => {
         const [x0, y0, x1, y1] = label.box;
         return plan.mask ? inkCrossings(plan.mask, dx, dy, label.px, label.py, (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1) : 0;
       };
-      const seen = roomInSight(plan.labels, spot.xIn, spot.yIn, reach, lines);
+      const seen = roomInSight(plan.labels, device.placement.xIn, device.placement.yIn, reach, lines);
       if (seen) out.push({ deviceId: device.id, room: roomWords(seen.text) });
     }
   }

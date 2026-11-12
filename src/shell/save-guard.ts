@@ -17,6 +17,7 @@ import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
 import { renderSaveStateHtml } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
+import { lastClashAt, mergeOutsideEdit } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
@@ -36,6 +37,11 @@ type Deps = {
   toast(message: string, kind?: "ok" | "error"): void;
   /** Take an edit made outside the desk (the `plot` command line) as one undo step here. */
   follow?(document: PlotDocument, label: string): void;
+  /**
+   * The desk's unsaved edits and an outside edit touched different things: show the job with both
+   * in it, the outside edit as one undo step. Gives back the job to save (its pages laid out again).
+   */
+  rebase?(merged: PlotDocument, label: string): PlotDocument;
 };
 
 type Mode = "editor" | "readonly" | "conflict";
@@ -44,6 +50,8 @@ let deps: Deps | null = null;
 let excelKeptTold = false;
 let mode: Mode = "editor";
 let revision: string | null = null;
+/** The job as the file held it at `revision`: what an outside edit started from. Null when this tab does not know. */
+let base: PlotDocument | null = null;
 let openPath: string | null = null;
 let failures = 0;
 let retryAt = 0;
@@ -158,7 +166,10 @@ async function diskIsLastAttempt(path: string): Promise<boolean> {
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200) return false;
     const same = JSON.stringify(opened.body.document) === JSON.stringify(parsePlot(JSON.stringify(lastFailed)));
-    if (same && typeof opened.body.revision === "string") revision = opened.body.revision;
+    if (same && typeof opened.body.revision === "string") {
+      revision = opened.body.revision;
+      base = lastFailed;
+    }
     return same;
   } catch {
     return false;
@@ -225,7 +236,7 @@ function conflict(code: string, why: string): null {
 }
 
 /** The desk's one way to write the open job. Null when nothing was written. */
-export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
+export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveReply | null> {
   await claiming;
   if (mode === "readonly") {
     saveState.set("readonly");
@@ -243,7 +254,11 @@ export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
     return failed("Plot can't reach its local server.", input.document);
   }
   if (reply.status === 409 && reply.body.code === "stale" && (await diskIsLastAttempt(`${input.jobFolder}/${input.fileName}`))) {
-    return guardedSave(input);
+    return guardedSave(input, rebased);
+  }
+  if (reply.status === 409 && reply.body.code === "stale" && rebased < 3) {
+    const merged = await rebaseOnOutside(input.document);
+    if (merged) return guardedSave({ ...input, document: merged }, rebased + 1);
   }
   if (reply.status === 409) {
     return conflict(String(reply.body.code), String(reply.body.error ?? "The job file changed in another window."));
@@ -252,6 +267,7 @@ export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
     return failed(`${String(reply.body.error ?? `The Plot server answered ${reply.status}.`).replace(/\.?$/, ".")}`, input.document);
   }
   saved(reply.body);
+  base = input.document;
   // His typed edits in the job's Excel stay until he applies them: the desk says so once a session (bughunt 8).
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;
@@ -280,7 +296,7 @@ export async function guardedRename(input: { path: string; name: string; documen
   // holding the old lock, so the tab turned read-only and then said "the other
   // tab closed this job".
   if (path !== input.path) jobLock.release();
-  opened(path, String(reply.body.revision));
+  opened(path, String(reply.body.revision), (reply.body.document as PlotDocument | undefined) ?? null);
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;
   return { path, revision: String(reply.body.revision), document: reply.body.document as PlotDocument, excelKept: reply.body.patchingExcelKept === true, ...(notice ? { notice } : {}) };
@@ -309,9 +325,10 @@ async function takeOver(): Promise<void> {
 }
 
 /** A job was opened, created or renamed: this tab now reads that file at that revision. */
-export function opened(path: string, rev: string | null): void {
+export function opened(path: string, rev: string | null, document: PlotDocument | null = null): void {
   openPath = path;
   revision = rev;
+  base = document;
   failures = 0;
   lastFailed = null;
   stopRetrying();
@@ -338,6 +355,7 @@ export function closed(): void {
   jobLock.release();
   openPath = null;
   revision = null;
+  base = null;
   mode = "editor";
   stopRetrying();
   hideBanner();
@@ -400,8 +418,14 @@ function paintSaveState(): void {
   }
 }
 
-/** How often the desk looks for edits made outside it, while it shows the job with nothing unsaved. */
-const OUTSIDE_POLL_MS = 2000;
+/**
+ * How often the desk looks for edits made outside it, while it shows the job with nothing unsaved.
+ * The server answers from the file's time and size, so a look each second costs nothing, and a
+ * Device placed from the command line shows on the desk within a second (it took 2 to 4 s;
+ * 2026-11-12). Not faster: a browser counts a page as settled after half a second with no
+ * requests, and the walks and audits that wait for that would never see it.
+ */
+const OUTSIDE_POLL_MS = 1000;
 let following = false;
 
 /**
@@ -426,7 +450,13 @@ async function followOutsideEdits(): Promise<void> {
     if (path !== openPath || mode !== "editor" || saveState.get() !== "saved" || pendingWrites > 0) return;
     revision = opened.body.revision;
     const label = head.label ?? "Changed outside this tab";
-    deps.follow(parsePlot(JSON.stringify(opened.body.document)), label);
+    const theirs = parsePlot(JSON.stringify(opened.body.document));
+    // What this tab holds without having written it (plans measured as the job opened, the view it
+    // opened to) stays on top of the outside edit, so a plan does not turn pale when a command lands.
+    const mine = deps.current()?.document;
+    const kept = base && mine ? mergeOutsideEdit(base, mine, theirs) : null;
+    base = theirs;
+    deps.follow(kept ?? theirs, label);
     // "Updated …" would be a quiet routine toast; an edit he did not make here must show.
     deps.toast(`Outside edit: ${label}`);
   } catch {
@@ -436,9 +466,44 @@ async function followOutsideEdits(): Promise<void> {
   }
 }
 
+/**
+ * A save was refused because the file changed since this tab read it. When the outside edit and
+ * the desk's own touched different things (a Device added from the command line, a Sheet renamed
+ * here), the job takes both and the save goes on: no banner, nothing lost. Null when they clash,
+ * or this tab does not know what the file held; the desk then asks him, as before.
+ */
+async function rebaseOnOutside(mine: PlotDocument): Promise<PlotDocument | null> {
+  if (!base || !deps?.rebase || !openPath) return null;
+  const path = openPath;
+  try {
+    const head = await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null)).catch(() => null);
+    const opened = await post("/api/plots/open", { path });
+    if (opened.status !== 200 || typeof opened.body.revision !== "string" || path !== openPath) return null;
+    const theirs = parsePlot(JSON.stringify(opened.body.document));
+    const merged = mergeOutsideEdit(base, mine, theirs);
+    if (!merged) {
+      console.info(`Plot: the outside edit and this tab both changed ${lastClashAt()}`);
+      return null;
+    }
+    // He may have edited again while the file was read: that edit's own save merges in its turn.
+    if (deps.current()?.document !== mine) return null;
+    revision = opened.body.revision;
+    base = theirs;
+    const label = head?.label ?? "Changed outside this tab";
+    const next = deps.rebase(merged, label);
+    deps.toast(`Outside edit: ${label}`);
+    return next;
+  } catch {
+    return null;
+  }
+}
+
 export function configureSaveGuard(next: Deps): void {
   deps = next;
   window.setInterval(() => void followOutsideEdits(), OUTSIDE_POLL_MS);
+  // Back on this tab after a spell in another window: look at once, not at the next tick.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) void followOutsideEdits(); });
+  window.addEventListener("focus", () => void followOutsideEdits());
   saveState.onChange(paintSaveState);
   jobLock.onLost(async () => {
     await deps?.flush();

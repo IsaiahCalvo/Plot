@@ -1651,7 +1651,6 @@
 
 .device-spot-leader line {
   stroke: var(--paper-ink);
-  stroke-width: 1;
 }
 
 .device-spot-leader circle {

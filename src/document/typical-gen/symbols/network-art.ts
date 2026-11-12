@@ -55,6 +55,7 @@ export const NETWORK_ART: Record<string, SymbolAsset> = {
     path(rounded(1.6, 0, AP.w - 3.2, 0.3, 0.05), 0.25),
   ]),
   /** A single-gang faceplate from the front with `n` jacks (Leviton 41080 size, 2.78 x 4.54 in). */
+  netPlate1: plate(1),
   netPlate2: plate(2),
   netPlate4: plate(4),
 };
@@ -63,7 +64,13 @@ function plate(n: number): SymbolAsset {
   const w = 2.78;
   const h = 4.54;
   const prims: SymbolPrim[] = [path(rounded(0, 0, w, h, 0.2)), path(circle(w / 2, 0.3, 0.07), 0.25), path(circle(w / 2, h - 0.3, 0.07), 0.25)];
-  const rows = n / 2;
+  // One jack sits alone in the middle of the plate.
+  if (n === 1) {
+    const x = (w - 0.6) / 2;
+    const y = (h - 0.82) / 2;
+    prims.push(path(rounded(x, y, 0.6, 0.82, 0.04), 0.25), path(line(x + 0.12, y + 0.5, x + 0.48, y + 0.5), 0.25));
+  }
+  const rows = n === 1 ? 0 : n / 2;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < 2; c++) {
       const x = 0.62 + c * 0.94;
@@ -71,7 +78,7 @@ function plate(n: number): SymbolAsset {
       prims.push(path(rounded(x, y, 0.6, 0.82, 0.04), 0.25), path(line(x + 0.12, y + 0.5, x + 0.48, y + 0.5), 0.25));
     }
   }
-  return drawn(`Drawn from Leviton's published single-gang plate size (2.78 x 4.54 in), ${n} jacks`, prims);
+  return drawn(`Drawn from Leviton's published single-gang plate size (2.78 x 4.54 in), ${n} jack${n === 1 ? "" : "s"}`, prims);
 }
 
 /** The vendor look for `<maker>/<model>` in `view`, as a symbol, when its bundle is loaded. */

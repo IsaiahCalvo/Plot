@@ -52,6 +52,8 @@ export type SceneOpening = {
   readonly wallId: string;
   readonly openingId: string;
   readonly marks: readonly SymbolMark[];
+  /** Its own wall's Outline color: a door in a black wall draws black, not the first wall's color. */
+  readonly color?: string;
   /** The door number's tag, when the door has one (openings.ts `doorTag`). */
   readonly tag: DoorTag | null;
 };
@@ -238,7 +240,7 @@ export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): Wall
   const openings = walls.flatMap((shape) =>
     shape.geom.openings
       .filter((opening) => !isLayerHidden(sheet.layerStates, opening.layerId))
-      .map((opening) => ({ wallId: shape.id, openingId: opening.id, marks: openingMarks(shape.geom, opening), tag: doorTag(shape.geom, opening) })),
+      .map((opening) => ({ wallId: shape.id, openingId: opening.id, marks: openingMarks(shape.geom, opening), color: shape.stroke.color, tag: doorTag(shape.geom, opening) })),
   );
   const scale = sheetScale(sheet);
   const zones = sheet.shapes

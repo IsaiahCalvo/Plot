@@ -81,9 +81,16 @@ export function fanShifts(devices: readonly Device[], sheetId: string): Readonly
   return shifts;
 }
 
-/** The Device as it is drawn: its glyph moved by its fan shift, if it has one. */
+/**
+ * The Device as it is drawn: its glyph moved by its fan shift, if it has one, and off its real spot by
+ * `symbolAt`, if he moved it. `spotAt` on what comes back is the way from the drawn symbol to the real spot,
+ * for the dot and the leader. Everything that draws or frames a symbol takes its Devices through here.
+ */
 export function drawnAt<T extends Device>(device: T, shifts: ReadonlyMap<string, FanShift>): T {
   const shift = shifts.get(device.id);
-  if (!shift || device.placement.kind !== "placed") return device;
-  return { ...device, placement: { ...device.placement, xIn: device.placement.xIn + shift.dxIn, yIn: device.placement.yIn + shift.dyIn } };
+  const off = device.symbolAt;
+  if ((!shift && !off) || device.placement.kind !== "placed") return device;
+  const dx = (shift?.dxIn ?? 0) + (off?.dxIn ?? 0);
+  const dy = (shift?.dyIn ?? 0) + (off?.dyIn ?? 0);
+  return { ...device, placement: { ...device.placement, xIn: device.placement.xIn + dx, yIn: device.placement.yIn + dy }, ...(off ? { spotAt: { dxIn: -off.dxIn, dyIn: -off.dyIn } } : {}) };
 }

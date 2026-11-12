@@ -304,7 +304,7 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     const from = shift ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
     const rowPx = target.host.querySelector("tbody tr")?.getBoundingClientRect().height || 1;
     const colPx = target.host.querySelector("tbody td[data-x]")?.getBoundingClientRect().width || 1;
-    const seen = target.host.getBoundingClientRect();
+    const seen = seenBox(target.host);
     const across = event.altKey;
     const page = Math.max(1, Math.floor((across ? seen.width / colPx : seen.height / rowPx)) - 1);
     const to = across
@@ -395,4 +395,26 @@ export function installGridKeys(target: GridKeyTarget): void {
 /** A second grid (a split view pane) takes the keys: a press outside it releases it. */
 export function claimGridKeys(target: GridKeyTarget): void {
   current = target;
+}
+
+/**
+ * The part of the grid on screen: its box cut to the boxes that scroll it. The docked table scrolls in the
+ * card around the grid, so the grid's own box is the whole table and Page Down went from the first row to the
+ * last of 74 (Cable Schedule walk on Watchung, Nov 10).
+ */
+function seenBox(host: HTMLElement): { width: number; height: number } {
+  const own = host.getBoundingClientRect();
+  let top = own.top, bottom = own.bottom, left = own.left, right = own.right;
+  for (let up = host.parentElement; up; up = up.parentElement) {
+    const style = window.getComputedStyle(up);
+    if (!/auto|scroll|hidden/.test(`${style.overflowX} ${style.overflowY}`)) continue;
+    const box = up.getBoundingClientRect();
+    top = Math.max(top, box.top);
+    bottom = Math.min(bottom, box.bottom);
+    left = Math.max(left, box.left);
+    right = Math.min(right, box.right);
+  }
+  // The header row stays in view above the rows.
+  const head = host.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+  return { width: Math.max(0, right - left), height: Math.max(0, bottom - top - head) };
 }

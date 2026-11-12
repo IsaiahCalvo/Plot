@@ -107,3 +107,26 @@ export function paintShapeFill(page: PdfPageBuilder, shape: Shape, dx: number, d
   const rings = shapeRings(shape);
   if (rings) paintFill(page, fillOf(shape), rings, dx, dy);
 }
+
+/**
+ * The Shapes whose solid Fill lies over a Wall: they paint under the walls, so a traced building's
+ * gray does not hide the walls drawn inside it (broken-feel audit, 2026-11-12: Walls printed hollow
+ * under the outline). Desk and PDF share this, so both stack the same way. A Wipeout is the way to hide a wall.
+ */
+export function shapesUnderWalls(shapes: readonly Shape[]): ReadonlySet<string> {
+  const walls = shapes.flatMap((shape) => (shape.geom.kind === "wall" ? [shape.geom] : []));
+  const under = new Set<string>();
+  if (walls.length === 0) return under;
+  for (const shape of shapes) {
+    if (shape.geom.kind === "wall" || shape.wipeout || fillOf(shape).kind !== "solid") continue;
+    const rings = shapeRings(shape);
+    const ring = rings?.[0];
+    if (!ring || ring.length < 3) continue;
+    const xs = ring.map((p) => p.xIn);
+    const ys = ring.map((p) => p.yIn);
+    const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    const hit = walls.some((wall) => Math.max(wall.a.xIn, wall.b.xIn) >= box.x0 && Math.min(wall.a.xIn, wall.b.xIn) <= box.x1 && Math.max(wall.a.yIn, wall.b.yIn) >= box.y0 && Math.min(wall.a.yIn, wall.b.yIn) <= box.y1);
+    if (hit) under.add(shape.id);
+  }
+  return under;
+}

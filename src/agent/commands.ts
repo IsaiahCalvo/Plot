@@ -17,6 +17,7 @@ import { PANEL_HAND_COMMANDS } from "./commands-panel-hand.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { SHAPE_COMMANDS } from "./commands-shape.ts";
+import { BREAK_LINE_COMMANDS } from "./commands-breakline.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
 import { NOTES_LIBRARY_COMMANDS } from "./commands-notes-library.ts";
@@ -40,6 +41,7 @@ export const COMMANDS: readonly Command[] = [
   ...PLAN_COMMANDS,
   // Shapes' Fill and outline, as the Style panel sets them (docs/research/hatch-and-color.md).
   ...SHAPE_COMMANDS,
+  ...BREAK_LINE_COMMANDS,
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
   ...DEVICE_COMMANDS,

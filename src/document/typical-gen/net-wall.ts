@@ -40,7 +40,7 @@ export function netWall(view: NetView, ctx: NetContext, parts: PartSpec[], aff: 
   out.push({ t: "text", x: fx + pt(2), y: floorY - pt(2.5), s: "Floor", size: TEXT.body, bold: true, italic: true });
   const pcx = fx + fw / 2;
   const pcy = floorY - h * F;
-  const art = plate?.art ?? `netPlate${jacks >= 4 ? 4 : 2}`;
+  const art = plate?.art ?? `netPlate${jacks >= 4 ? 4 : jacks === 1 ? 1 : 2}`;
   out.push(...placeSymbol(art, pcx - (2.78 / 2) * F, pcy - (4.54 / 2) * F, { scale: F, tag: "plateFront" }));
   out.push(...floorDim(fx - pt(8), pcx - (2.78 / 2) * F, pcy, floorY, h));
   if (plate) keyed.push({ id: plate.id, x: pcx + (2.78 / 2) * F, y: pcy, dx: pt(12), dy: -pt(8) });

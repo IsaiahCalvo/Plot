@@ -94,6 +94,8 @@ export type PrintedTag = {
 /** The arrow end of a home run counts this many times over: a bubble steps a ring away rather than hide it. */
 const ARROW_WEIGHT = 4;
 const ARROW_REACH_IN = 0.2;
+/** A Wall's face counts this many times over (4 x a line's cost is more than one ring out, bubble-place.ts). */
+const WALL_WEIGHT = 4;
 
 /**
  * Cable routes a tag keeps off: every leg, and a home run's last 0.2 in (its
@@ -120,6 +122,21 @@ function pathwayObstacles(sheet: Sheet): SnapSegment[] {
 export function tagObstacles(sheet: Sheet): SnapSegment[] {
   const segments = geometryForSnap({ sheet, devices: [] }).segments;
   segments.push(...pathwayObstacles(sheet));
+  // A Wall he drew is the building, as thick as it prints: a bubble steps a ring out before it covers either
+  // face (St Leos round 2: ACP-1-02's bubble sat across a black wall with clear floor one step away). Each face
+  // counts WALL_WEIGHT times, so one face alone outweighs a ring.
+  for (const shape of sheet.shapes) {
+    const g = shape.geom;
+    if (g.kind !== "wall" || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
+    const len = Math.hypot(g.b.xIn - g.a.xIn, g.b.yIn - g.a.yIn);
+    if (len < 1e-6) continue;
+    const nx = (-(g.b.yIn - g.a.yIn) / len) * (g.thicknessIn / 2);
+    const ny = ((g.b.xIn - g.a.xIn) / len) * (g.thicknessIn / 2);
+    for (const side of [1, -1]) {
+      const face = { a: { xIn: g.a.xIn + nx * side, yIn: g.a.yIn + ny * side }, b: { xIn: g.b.xIn + nx * side, yIn: g.b.yIn + ny * side } };
+      for (let k = 0; k < WALL_WEIGHT; k += 1) segments.push(face);
+    }
+  }
   // Arrowheads and callout heads are wider than their shaft: a tag keeps off
   // the whole head, as it keeps off another tag (critique 3, finding 8).
   for (const shape of sheet.shapes) {
@@ -376,7 +393,7 @@ export type TagDrop = { readonly at: { readonly dxIn: number; readonly dyIn: num
 export const TAG_SNAP_BUBBLES = 0.5;
 export const TAG_SNAP_LINES = 2;
 
-export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string, at: { dxIn: number; dyIn: number }): TagDrop | null {
+export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string, at: { dxIn: number; dyIn: number; exact?: true }): TagDrop | null {
   const devices = shownDevices(document, sheet);
   const device = devices.find((item) => item.id === deviceId);
   if (!device) return null;
@@ -428,13 +445,16 @@ const round3 = (value: number): number => Math.round(value * 1000) / 1000;
  * symbol stays by it when the job's ring changes size and does not grow a
  * stub of a leader.
  */
-function settledBubbleSpot(w: number, h: number, at: { dxIn: number; dyIn: number }, r: number, edge?: (cos: number, sin: number) => number | undefined): { dxIn: number; dyIn: number } {
+function settledBubbleSpot(w: number, h: number, at: { dxIn: number; dyIn: number; exact?: true }, r: number, edge?: (cos: number, sin: number) => number | undefined): { dxIn: number; dyIn: number } {
   let dist = Math.hypot(at.dxIn, at.dyIn);
   // Let go right on the symbol: it goes back up, Schneider's first choice.
   const cos = dist > 1e-6 ? at.dxIn / dist : 0;
   const sin = dist > 1e-6 ? at.dyIn / dist : -1;
   const outline = edge?.(cos, sin) ?? edgeReach(w, h, cos, sin);
   if (dist - r - outline >= TAG_SNAP_BUBBLES * r * 2) return at;
+  // A typed offset is drawn as typed once the bubble clears its symbol (St Leos round 2: 0.95,0 printed at 0.6, so
+  // clearing two walls took three tries). On the symbol it still settles against it.
+  if (at.exact && dist - r - outline >= 0) return at;
   dist = outline + r + BUBBLE_GAP_IN;
   return { dxIn: round3(cos * dist), dyIn: round3(sin * dist) };
 }

@@ -1,6 +1,6 @@
 import type { Device, DevicePatch } from "../device.ts";
 import { homeClosetOf } from "./closets.ts";
-import { isDataCode, type SlotHost } from "./slots.ts";
+import { isDataType, type SlotHost } from "./slots.ts";
 import { equipmentOf, PATCH_SLOT, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
 
 /**
@@ -15,13 +15,13 @@ const EMPTY_VIEW: PortView = { switch: "", switchPort: "", patchPanelPort: "" };
 
 type Lists = { equipment: Equipment[]; cableRuns: CableRun[] };
 
-/** Every Device's data run, by Device id: its first A-code cable, else its "patch" run. */
+/** Every Device's data run, by Device id: its first data cable (an A-code, or the job's reused copy of one), else its "patch" run. */
 export function patchRuns(host: SlotHost): Map<string, CableRun> {
-  const codes = new Map(host.cableTypes.map((type) => [type.id, type.code]));
+  const dataTypes = new Set(host.cableTypes.filter((type) => isDataType(type)).map((type) => type.id));
   const out = new Map<string, CableRun>();
   for (const run of runsOf(host)) {
     if (!run.slot || run.a.kind !== "device") continue;
-    const data = run.cableTypeId !== null && isDataCode(codes.get(run.cableTypeId));
+    const data = run.cableTypeId !== null && dataTypes.has(run.cableTypeId);
     const have = out.get(run.a.deviceId);
     if (data ? !have || have.slot === PATCH_SLOT : !have && run.slot === PATCH_SLOT) out.set(run.a.deviceId, run);
   }

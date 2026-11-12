@@ -195,12 +195,16 @@ export type Device = {
    */
   readonly tagAt?: DeviceTagAt;
   /**
-   * The Device's real spot, in paper inches from its symbol's center, when he moved the symbol off it so it
-   * does not cover a room name (Hazlet B02, 2026-11-10). The symbol draws at `placement`; cable lengths and the
-   * room it reads measure from the real spot, and a thin leader ties the two, as an AutoCAD block's attribute
-   * sits apart from its insertion point. Absent: the symbol is on the spot.
+   * Where the symbol is drawn, in paper inches from the Device's real spot, when he moved the symbol off it so
+   * it does not cover a room name (Hazlet B02, 2026-11-10). `placement` stays the real spot, so everything that
+   * measures (cable lengths, the speaker chain, the room, the home closet, a camera's cone, a gateway's reach)
+   * reads the truth with no care taken; only what draws or picks the symbol reads this (device-fan.ts `drawnAt`,
+   * select.ts). A dot marks the spot and a leader ties the symbol to it, as an AutoCAD block's attribute sits
+   * apart from its insertion point. Absent: the symbol is on the spot.
    */
-  readonly spotAt?: DeviceSpotAt;
+  readonly symbolAt?: DeviceSymbolAt;
+  /** Drawn only, never saved: on a Device as `drawnAt` hands it out, the way back from the drawn symbol to the real spot. */
+  readonly spotAt?: DeviceSymbolAt;
   /**
    * Where Plot last set this Device's bubble, and the glyph and bubble sizes it
    * was set for (bubble-place.ts). The next layout keeps it there while the
@@ -232,29 +236,45 @@ export function normalRotation(value: unknown): number | null {
   return deg < 0 ? deg + 360 : deg;
 }
 
-export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
+/**
+ * `exact`: a typed offset (`plot device tag --at`), drawn as typed wherever the bubble clears its symbol. A drag's
+ * spot has none: close to its symbol it settles against it (print-devices.ts `settledBubbleSpot`).
+ */
+export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number; readonly exact?: true };
 
-export type DeviceSpotAt = { readonly dxIn: number; readonly dyIn: number };
+export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number };
 
 /** A symbol sits at most this far from its Device's real spot: farther is a typed slip. */
-export const SPOT_AT_MAX_IN = 6;
+export const SYMBOL_AT_MAX_IN = 6;
 
 /** Under this the symbol is on its spot. */
-export const SPOT_AT_MIN_IN = 0.01;
+export const SYMBOL_AT_MIN_IN = 0.01;
 
-export function parseSpotAt(value: unknown): DeviceSpotAt | undefined {
+export function parseSymbolAt(value: unknown): DeviceSymbolAt | undefined {
   if (!isRecord(value)) return undefined;
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
-  if (Math.hypot(dxIn, dyIn) < SPOT_AT_MIN_IN || Math.abs(dxIn) > SPOT_AT_MAX_IN || Math.abs(dyIn) > SPOT_AT_MAX_IN) return undefined;
+  if (Math.hypot(dxIn, dyIn) < SYMBOL_AT_MIN_IN || Math.abs(dxIn) > SYMBOL_AT_MAX_IN || Math.abs(dyIn) > SYMBOL_AT_MAX_IN) return undefined;
   return { dxIn, dyIn };
 }
 
-/** The placement to measure from: the Device's real spot, which is its symbol's unless the symbol was moved off it (`Device.spotAt`). */
-export function spotPlacement<T extends DevicePlacement>(device: { readonly placement: T; readonly spotAt?: DeviceSpotAt }): T {
+/** Where the symbol is drawn and picked: the real spot, or off it by `symbolAt`. */
+export function symbolPlacement<T extends DevicePlacement>(device: { readonly placement: T; readonly symbolAt?: DeviceSymbolAt }): T {
   const place = device.placement;
-  if (place.kind !== "placed" || !device.spotAt) return place;
-  return { ...place, xIn: place.xIn + device.spotAt.dxIn, yIn: place.yIn + device.spotAt.dyIn };
+  if (place.kind !== "placed" || !device.symbolAt) return place;
+  return { ...place, xIn: place.xIn + device.symbolAt.dxIn, yIn: place.yIn + device.symbolAt.dyIn };
+}
+
+/**
+ * A job saved for an hour on 2026-11-10 kept the symbol's place as `placement` and the way back as `spotAt`
+ * (Hazlet, South Amboy). Read as it is now: `placement` is the real spot.
+ */
+function withSymbolAt(placement: DevicePlacement, value: Record<string, unknown>): { placement: DevicePlacement; symbolAt?: DeviceSymbolAt } {
+  const now = parseSymbolAt(value.symbolAt);
+  if (now) return { placement, symbolAt: now };
+  const old = parseSymbolAt(value.spotAt);
+  if (!old || placement.kind !== "placed") return { placement };
+  return { placement: { ...placement, xIn: placement.xIn + old.dxIn, yIn: placement.yIn + old.dyIn }, symbolAt: { dxIn: -old.dxIn, dyIn: -old.dyIn } };
 }
 
 export type DeviceTagKept = { readonly dxIn: number; readonly dyIn: number; readonly wIn: number; readonly hIn: number; readonly rIn: number };
@@ -277,7 +297,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
   if (Math.abs(dxIn) > TAG_AT_MAX_IN || Math.abs(dyIn) > TAG_AT_MAX_IN) return undefined;
-  return { dxIn, dyIn };
+  return value.exact === true ? { dxIn, dyIn, exact: true } : { dxIn, dyIn };
 }
 
 /**
@@ -1323,7 +1343,7 @@ function parseDevice(value: unknown): Device {
     sequence,
     buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "A Device's building floor")),
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
-    placement: parsePlacement(value.placement),
+    ...withSymbolAt(parsePlacement(value.placement), value),
     description: typeof value.description === "string" ? value.description : "",
     patch: parseDevicePatch(value.patch),
     cable: parseDeviceCable(value.cable),
@@ -1334,7 +1354,6 @@ function parseDevice(value: unknown): Device {
     ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
-    ...(parseSpotAt(value.spotAt) ? { spotAt: parseSpotAt(value.spotAt)! } : {}),
     ...withParsedTagKept(value.tagKept),
     ...withParsedPin(value.pin),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),

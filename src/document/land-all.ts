@@ -1,13 +1,12 @@
 import { findBlock, isIpDevice, type Device } from "./device.ts";
 import { PATCH_SLOT } from "./links/types.ts";
 import { isWork } from "./device-status.ts";
-import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isDataCode, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
+import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isDataCode, isReusedDataType, portCountOf, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
 import { typicalCodeOf } from "./systems/host.ts";
 import { isAmplifier } from "./systems/paging-zones.ts";
-import { isExistingCable } from "./cable-types.ts";
 import { isPoleCloset, landPoles, poleLandAction, poleLands } from "./pole-switch.ts";
 
 /**
@@ -57,14 +56,9 @@ function isDataRun(host: LandHost, run: CableRun): boolean {
   return isDataCode(code);
 }
 
-/**
- * Data cable the job reuses, under a code of its own ("A1X", a copy of A1 marked existing: Englewood). It is no
- * plain A-number, so nothing asked it to land; in a closet with EDC's own switch it still needs one of that
- * switch's ports (Englewood's Snack Shop: four reused cameras on the new eight-port NetWay, none with a port).
- */
+/** Reused data cable ("A1X"): in a closet with EDC's own switch it needs one of that switch's ports (links/slots.ts). */
 function isReusedDataRun(host: LandHost, run: CableRun): boolean {
-  const type = run.cableTypeId ? host.cableTypes.find((item) => item.id === run.cableTypeId) : undefined;
-  return isExistingCable(type) && /^A\d+[A-Z]+$/i.test(type?.code ?? "");
+  return isReusedDataType(run.cableTypeId ? host.cableTypes.find((item) => item.id === run.cableTypeId) : undefined);
 }
 
 /** A fiber cable (N1, the NetWay's strands): a camera's fiber lands on the switch's SFP ports (bughunt 14). */
@@ -143,7 +137,7 @@ export function freeSfpPorts(host: LandHost, equipment: Equipment | null, count:
 /** The next `count` free ports, from 1; fewer when the switch's port count runs out. */
 export function freePorts(host: LandHost, equipment: Equipment | null, count: number): string[] {
   const taken = equipment ? takenPorts(host, equipment.id) : new Set<string>();
-  const limit = equipment?.portCount ?? 48;
+  const limit = portCountOf(host, equipment) ?? 48;
   const out: string[] = [];
   for (let port = 1; port <= limit && out.length < count; port += 1) if (!taken.has(String(port))) out.push(String(port));
   return out;
