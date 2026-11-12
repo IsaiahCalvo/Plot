@@ -18,6 +18,8 @@ export type Changes = {
   readonly kept?: string;
   /** Cable tags a rename moved, so their labels get redone: "CR-D-01-01 is now CR-D-01-02 (CR-1-01)". */
   readonly tags?: readonly string[];
+  /** A step that took Sheets away says what the set holds now: a `gear set` joined two wall layouts on one page and the set went from 16 pages to 15 with no word (hub, Manchester Phase 3). */
+  readonly pages?: string;
 };
 
 /**
@@ -93,5 +95,8 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
   const kept = keptWords(before, after);
   const tags = renamedTags(before, after);
-  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}) };
+  const was = allSheets(before).length;
+  const now = allSheets(after).length;
+  const pages = now < was && out.removed.some((name) => name.startsWith("Sheet ")) ? `The set has ${now} Sheets now. It had ${was}.` : "";
+  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}), ...(pages ? { pages } : {}) };
 }

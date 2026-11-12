@@ -32,6 +32,20 @@ describe("plot pathway", () => {
     expect(await ok("pathway", "list", JOB)).toEqual([]);
   });
 
+  it("a short leg joins a trunk and rides it to the closet, serving only the Devices named (hub, Roosevelt B04)", async () => {
+    // The trunk passes C-1-01 and C-1-02 and ends at the closet, 14,2.
+    await ok("pathway", "add", JOB, "--sheet", "B01", "--kind", "homeRun", "--points", "5,5 8,5 8,2 14,2", "--to", "MDF", "--devices", "C-1-01", "--only");
+    expect((await ok("pathway", "list", JOB))[0]).toMatchObject({ devices: ["C-1-01"], to: "MDF" });
+    // C-1-03 at 12,9: one point, and the leg drops straight onto the trunk's last leg and runs to its end.
+    await ok("pathway", "add", JOB, "--sheet", "B01", "--points", "12,9", "--joins", "B01/1", "--devices", "C-1-03");
+    const leg = (await ok("pathway", "list", JOB))[1];
+    expect(leg).toMatchObject({ pathway: "B01/2", kind: "homeRun", to: "MDF", points: [[12, 9], [12, 2], [14, 2]], devices: ["C-1-03"] });
+    // A leg that meets the trunk early rides the rest of it.
+    await ok("pathway", "add", JOB, "--sheet", "B01", "--points", "6,7", "--joins", "B01/1", "--devices", "C-1-02");
+    expect((await ok("pathway", "list", JOB))[2]).toMatchObject({ points: [[6, 7], [6, 5], [8, 5], [8, 2], [14, 2]], devices: ["C-1-02"] });
+    expect((await fails("pathway", "add", JOB, "--sheet", "B01", "--points", "6,7", "--joins", "B02/1")).error).toMatch(/B02/);
+  });
+
   it("pins a tag bubble and puts it back", async () => {
     const tagAt = () => readPlot(path.join(root(), FILE)).document.devices.find((d) => d.name === "C-1-01")?.tagAt;
     const step = await ok("device", "tag", JOB, "C-1-01", "--at", "0.5,-0.4");

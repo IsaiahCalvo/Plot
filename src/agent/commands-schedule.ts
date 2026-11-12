@@ -269,14 +269,16 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule licenses",
-    usage: "plot schedule licenses <job> [1|3|5|10]",
-    summary: "The Verkada license term the Bill of Materials buys for the whole job, in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. With no pick it says the job's. One undo step.",
+    usage: "plot schedule licenses <job> [1|3|5|10|none|on]",
+    summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. With no pick it says the job's. One undo step.",
     run: (ctx, args) => {
       const named = args.positional[1];
-      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc) }));
+      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), listed: !doc.licensesOff }));
+      if (/^(none|off)$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: true }], "Licenses off the Bill of Materials");
+      if (/^on$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: false }], "Licenses on the Bill of Materials");
       const years = Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));
-      if (!LICENSE_YEARS.includes(years as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}".`);
-      return write(ctx, args, () => [{ type: "setLicenseYears", years: years as LicenseYears }]);
+      if (!LICENSE_YEARS.includes(years as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}". none leaves licenses off the list.`);
+      return write(ctx, args, () => [{ type: "setLicenseYears", years: years as LicenseYears, off: false }]);
     },
   },
   ...SCHEDULE_EXCEL_COMMANDS,

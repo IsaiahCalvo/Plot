@@ -19,6 +19,15 @@ const KEY_BOX = { w: 1.1, h: 0.7, gap: 0.12 };
 /** The frame Plot keeps for a key plan picture of his own (`Sheet.keyPlanOwn`). */
 const OWN_KEY_TAG = "keyOwnFrame";
 
+/**
+ * The Sheet's own key plan place, or undefined once its picture is gone: the picture deleted like any Shape left an
+ * empty framed box titled KEY PLAN on the page (hub, Rahway Franklin B03, 2026-11-12). Plot's own key plan shows again.
+ */
+export function ownKeyPlanOf(sheet: Pick<Sheet, "keyPlanOwn" | "shapes">): Sheet["keyPlanOwn"] {
+  const own = sheet.keyPlanOwn;
+  return own?.shapeId && !sheet.shapes.some((shape) => shape.id === own.shapeId) ? undefined : own;
+}
+
 /** Where that frame stands, in the Sheet's Viewport inches, or null when the Sheet keeps none. */
 export function ownKeyPlanBox(document: PlotLike, sheet: Sheet): { xIn: number; yIn: number; widthIn: number; heightIn: number } | null {
   const frame = planFurniture(document, sheet)?.column.drawing.prims.find((prim) => prim.t === "rect" && prim.tag === OWN_KEY_TAG);
@@ -49,7 +58,7 @@ export function isSitePlanSheet(sheet: Pick<Sheet, "name" | "titleBlock">): bool
 
 /** The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. A site plan is on no floor's key plan. */
 export function keyPlanSheets(document: PlotLike, sheet: Sheet): Sheet[] {
-  if (!isFloorPlanSheet(sheet) || isSitePlanSheet(sheet) || sheet.keyPlanOwn) return [];
+  if (!isFloorPlanSheet(sheet) || isSitePlanSheet(sheet) || ownKeyPlanOf(sheet)) return [];
   const same = allSheets(document).filter(
     (one) => isFloorPlanSheet(one) && !isSitePlanSheet(one) && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""),
   );
@@ -185,7 +194,7 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
   const keys = keyPlanSheets(document, sheet);
   // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).
   const scale = isFloorPlanSheet(sheet) && !sheet.notToScale ? planScaleOf(sheet) : null;
-  const own = isFloorPlanSheet(sheet) ? sheet.keyPlanOwn : undefined;
+  const own = isFloorPlanSheet(sheet) ? ownKeyPlanOf(sheet) : undefined;
   if (deg === null && keys.length === 0 && scale === null && !own) return null;
   const view = viewportBoxInches(sheet);
   // Laid out in the lower right corner; for another corner, laid out again moved over so its ink meets that corner's edges.

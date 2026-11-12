@@ -96,6 +96,9 @@ export const NOTES_COMMANDS: Command[] = [
       }
       // Words he adds or edits that hold a reference to nothing print plain words: say so, with what it prints.
       let said: { prints: string; warnings: string[] } | null = null;
+      // The numbers are the printed list's, general notes first: the reply gives the words it took the place of, so
+      // a note edited by mistake is seen at once (and Undo puts it back).
+      let replaced = "";
       const check = (doc: PlotDocument, text: string | undefined): void => {
         if (text === undefined || !hasNoteRefs(text)) return;
         const refs = resolveNoteText(doc, text);
@@ -108,7 +111,7 @@ export const NOTES_COMMANDS: Command[] = [
         const edit = flag(args, "edit");
         const del = flag(args, "delete");
         const marker = flag(args, "marker");
-        check(doc, add ?? flag(args, "text"));
+        check(doc, add ?? flag(args, "text") ?? (edit !== undefined ? args.positional[2] : undefined));
         if (add !== undefined) {
           if (!sheet.notes) return [{ type: "addNotes", sheetId: sheet.id }, { type: "addNoteItem", sheetId: sheet.id, text: add }];
           // A frame with one empty note takes the words in that note, not a second one.
@@ -117,9 +120,11 @@ export const NOTES_COMMANDS: Command[] = [
         }
         if (edit !== undefined) {
           const note = noteByNumber(sheet, num(args, "edit"), "--edit");
-          const text = flag(args, "text");
+          // The words after the number are the note's new words too: `--edit 2 "words"` (hub, Hoboken).
+          const text = flag(args, "text") ?? args.positional[2];
           const number = num(args, "number");
           if (text === undefined && number === undefined) throw new ArgsError("Say what to change: --text \"words\" or --number 2");
+          if (text !== undefined) replaced = `Note ${note.number} read: "${note.text}"`;
           return [{ type: "editNote", sheetId: sheet.id, noteId: note.id, ...(text !== undefined ? { text } : {}), ...(number !== undefined ? { number } : {}) }];
         }
         if (del !== undefined) return [{ type: "deleteNote", sheetId: sheet.id, noteId: noteByNumber(sheet, num(args, "delete"), "--delete").id }];
@@ -147,7 +152,8 @@ export const NOTES_COMMANDS: Command[] = [
           return { ...result, frame: { x: r(now.xIn), y: r(now.yIn), w: r(now.widthIn), h: r(now.heightIn) }, note: `The block must stay on the Sheet, so it stands at ${r(now.xIn)},${r(now.yIn)}, not ${asked.x},${asked.y}.` };
         }
       }
-      return told ? { ...result, prints: told.prints, ...(told.warnings.length ? { warnings: told.warnings } : {}) } : result;
+      const out = replaced && typeof result === "object" && result !== null ? { ...result, replaced } : result;
+      return told ? { ...out, prints: told.prints, ...(told.warnings.length ? { warnings: told.warnings } : {}) } : out;
     },
   },
 ];

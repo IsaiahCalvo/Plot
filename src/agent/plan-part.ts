@@ -7,7 +7,22 @@ import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "../docu
  * left as it shows, the same numbers `sheet plan --crop` and `plan text` use.
  */
 
-type NodeCanvas = { getContext(kind: "2d"): { fillStyle: string; fillRect(x: number, y: number, w: number, h: number): void }; toBuffer(mime: "image/png"): Uint8Array };
+type Context2d = {
+  fillStyle: string;
+  strokeStyle: string;
+  lineWidth: number;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  strokeRect(x: number, y: number, w: number, h: number): void;
+  save(): void;
+  restore(): void;
+  beginPath(): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  clip(): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  stroke(): void;
+};
+type NodeCanvas = { getContext(kind: "2d"): Context2d; toBuffer(mime: "image/png"): Uint8Array };
 type CanvasModule = { createCanvas(width: number, height: number): NodeCanvas };
 type PdfPage = { getViewport(o: { scale: number; offsetX?: number; offsetY?: number }): { width: number; height: number }; render(o: Record<string, unknown>): { promise: Promise<void> } };
 type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
@@ -19,7 +34,13 @@ const LONG_SIDE_PX = 1100;
 
 export type PlanPart = { readonly mimeType: "image/png"; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number };
 
-export async function planPartPng(underlay: Underlay, box: { x0: number; y0: number; x1: number; y1: number }): Promise<PlanPart> {
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/**
+ * `mark` (page points, like the box) hatches "this Sheet" on the cut: an architect's key plan that names one
+ * area only does not say where the other Sheets of the floor are (hub look pass 21, Franklin B02 to B04).
+ */
+export async function planPartPng(underlay: Underlay, box: Box, mark?: Box): Promise<PlanPart> {
   if (underlay.source.kind !== "pdf") throw new Error("--from-plan cuts a PDF plan's page. For a picture plan, save the key plan as a PNG and give --file.");
   const x0 = Math.min(box.x0, box.x1);
   const y0 = Math.min(box.y0, box.y1);
@@ -42,6 +63,32 @@ export async function planPartPng(underlay: Underlay, box: { x0: number; y0: num
     context.fillRect(0, 0, widthPx, heightPx);
     const viewport = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale });
     await page.render({ canvasContext: context, canvas, viewport, annotationMode: 0 }).promise;
+    if (mark) {
+      const mx = (Math.min(mark.x0, mark.x1) - x0) * scale;
+      const my = (Math.min(mark.y0, mark.y1) - y0) * scale;
+      const mw = Math.abs(mark.x1 - mark.x0) * scale;
+      const mh = Math.abs(mark.y1 - mark.y0) * scale;
+      if (!(mw > 2 && mh > 2) || mx < -1 || my < -1 || mx + mw > widthPx + 1 || my + mh > heightPx + 1) throw new Error("--mark is the part of the key plan this Sheet shows, two corners in page points inside the --from-plan box.");
+      // The hatch Plot's own key plan gives its Sheet: thin lines at 45 degrees and a firm outline.
+      const line = Math.max(1.5, Math.max(widthPx, heightPx) / 550);
+      context.save();
+      context.beginPath();
+      context.rect(mx, my, mw, mh);
+      context.clip();
+      context.strokeStyle = "#000";
+      context.lineWidth = line;
+      context.beginPath();
+      const step = Math.max(8, Math.max(widthPx, heightPx) / 70);
+      for (let at = -mh; at < mw; at += step) {
+        context.moveTo(mx + at, my + mh);
+        context.lineTo(mx + at + mh, my);
+      }
+      context.stroke();
+      context.restore();
+      context.strokeStyle = "#000";
+      context.lineWidth = line * 2;
+      context.strokeRect(mx, my, mw, mh);
+    }
     return { mimeType: "image/png", bytesBase64: encodeUnderlayBytes(new Uint8Array(canvas.toBuffer("image/png"))), widthPx, heightPx };
   } finally {
     await pdf.destroy();

@@ -5,7 +5,7 @@ import type { Typical } from "./typicals.ts";
  * A Typical's notes as its detail page prints them (UI audit 13, Left 6, made by Claude,
  * Isaiah may overrule). Schneider's camera note says "Reference to SEC-N series drawings for
  * mounting type": SEC-N is Schneider's camera schedule pages, and this set names its own. So
- * "SEC-N series drawings" prints this set's N pages ("N01", "N01 through N03"), and follows
+ * "SEC-N series drawings" prints this set's N pages ("Sheet N01", "Sheets N01 through N03"), and follows
  * them when they renumber; with no N page it prints plain words. The rest of the sentence keeps
  * Schneider's wording. A `{sheet:...}` reference typed in a Typical's note resolves the same way.
  */
@@ -19,7 +19,8 @@ function pagesOf(host: NoteRefHost, letter: string): string {
   // The camera note means the Camera Schedule's pages, not the Storage and Bandwidth page beside them.
   const narrowed = letter === "N" ? { ...host, sections: host.sections.map((section) => (section.letter === "N" ? { ...section, sheets: section.sheets.filter((sheet) => sheet.sheetTable?.kind !== "storage") } : section)) } : host;
   const hit = resolveRef(narrowed, "sheets", letter);
-  return hit.ok ? hit.text : PLAIN[letter] ?? `the ${letter} Sheets`;
+  // "Sheet N01", not a bare "N01": beside a detail headed "Camera Type N16" it read as a Typical the job lacks (hub, Clifton, 2026-11-12).
+  return hit.ok ? `${/[ ,]/.test(hit.text) ? "Sheets" : "Sheet"} ${hit.text}` : PLAIN[letter] ?? `the ${letter} Sheets`;
 }
 
 export function liveNoteText(host: NoteRefHost, text: string): string {

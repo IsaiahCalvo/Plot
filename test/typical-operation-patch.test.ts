@@ -97,3 +97,22 @@ describe("typical show on a job with its own closet name", () => {
     expect(shown.notesAsPrinted.join(" ")).not.toContain("IDF");
   });
 });
+
+describe("a row marked by others", () => {
+  it("follows a wiring file that states the other (Manchester Phase 3 gap 4), and keeps its typed words", async () => {
+    const file = path.join(root, "b4.json");
+    await ok("spec", "preset", "Door B4", "--out", file);
+    const made = await ok("typical", "new", JOB, "--kind", "door", "--wiring", file);
+    const first = typicalOf(made.job, "B4").parts[0]!;
+    await ok("typical", "edit", JOB, "B4", "--patch", JSON.stringify({ parts: [{ key: first.key, partNumber: "TYPED-1", byOthers: true }] }));
+    const out = path.join(root, "out.json");
+    await ok("spec", "from", JOB, "B4", "--out", out);
+    const spec = JSON.parse(readFileSync(out, "utf8"));
+    const marked = spec.parts.filter((part: { byOthers?: boolean }) => part.byOthers === true);
+    expect(marked).toHaveLength(1);
+    marked[0].byOthers = false;
+    writeFileSync(out, JSON.stringify(spec));
+    await ok("typical", "wiring", JOB, "B4", "--wiring", out);
+    expect(typicalOf(made.job, "B4").parts[0]).toMatchObject({ partNumber: "TYPED-1", byOthers: false });
+  });
+});
