@@ -122,7 +122,9 @@ describe("the command line", () => {
       const device = read().devices.find((d) => d.placement.kind === "placed" && d.placement.sheetId === "B1")!;
       await plot("device", "set", "Demo", device.name, "--at", "5,6");
       expect(read().devices.find((d) => d.id === device.id)!.placement).toMatchObject({ xIn: 5, yIn: 6 });
-      await expect(plot("device", "set", "Demo", device.name, "--at", "5,6")).rejects.toThrow(/Say what to change/);
+      // The same spot again changes nothing and says so (PR #353); it used to be refused.
+      expect(await plot("device", "set", "Demo", device.name, "--at", "5,6")).toMatchObject({ changed: false, note: expect.stringMatching(/at that spot already/) });
+      expect(read().devices.find((d) => d.id === device.id)!.placement).toMatchObject({ xIn: 5, yIn: 6 });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
