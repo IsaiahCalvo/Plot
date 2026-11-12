@@ -87,6 +87,13 @@ export function registerCommand(command: Command): void {
   }
 }
 
+function nextStepCommand(): Command[] {
+  const button = clickable(".pp-next-btn");
+  const words = button?.textContent?.replace(/\s+/g, " ").trim();
+  if (!button || !words) return [];
+  return [{ id: "next-step", label: `Next: ${words}`, icon: "enter", alias: "next", words: "next step what now do", run: () => clickable(".pp-next-btn")?.click() }];
+}
+
 export function allCommands(): Command[] {
   const zoom = (label: string, run: () => void, key?: string, more?: { alias: string; words: string }): Command => ({
     id: `zoom:${label}`,
@@ -119,6 +126,9 @@ export function allCommands(): Command[] {
     })),
     ...placeCommands(),
     ...settingCommands(),
+    // The right panel's Next card, by its own words: "next" or "access panel" finds the step it offers now.
+    // With the keys alone the card was some forty Tabs from the plan (keys-only walk, fault 43).
+    ...nextStepCommand(),
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),

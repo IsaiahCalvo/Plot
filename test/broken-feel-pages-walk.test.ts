@@ -453,6 +453,25 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("the action search finds the Next card's step, so the keys reach it without forty Tabs", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const card = page.locator(".pp-next-btn:visible").first();
+    await card.waitFor();
+    const words = (await card.innerText()).replace(/\s+/g, " ").trim();
+    await page.locator("[data-desk]:not(.sp-desk)").focus();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.locator(".cl-input").waitFor();
+    await page.keyboard.type("next");
+    const first = page.locator(".cl-row").first();
+    await first.waitFor();
+    // "next" found only the snaps; the step the card offers was not an action at all.
+    expect((await first.locator(".cl-label").innerText()).replace(/\s+/g, " ").trim()).toBe(`Next: ${words}`);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !document.querySelector(".cl-input"), undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
   it("a closet tag set down with a Device picked leaves only the tag drawn as picked", async () => {
     const page = await open();
     await openSheet(page, "B1");
