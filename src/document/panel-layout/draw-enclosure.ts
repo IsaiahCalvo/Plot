@@ -30,8 +30,19 @@ function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y
   // and the tag used to run into the letter (slice 11 leftover).
   const base = y + LETTER_TOP + (LETTER_PT / 72) * CAP;
   ink.text(x + 0.08, base, b.position, LETTER_PT);
-  const under = ink.wordsUnder(x, base + LETTER_GAP, w, [name, b.product.model], PT.part);
   const r = (PT.body / 72) * 0.85;
+  // A board too short for the letter, two lines and the balloon in a stack (an MP1501 at 2 in tall): the balloon
+  // goes to the top right corner, level with the letter, and the words sit at the foot of the box, so the balloon
+  // no longer prints over the board's own name (hub, Manchester Phase 3 H01, 2026-11-12).
+  const lead = (PT.part / 72) * 1.2;
+  if (base + LETTER_GAP + lead * 2 + r * 2 + 0.09 > y + h) {
+    ink.balloon(x + w - r - 0.06, y + r + 0.05, key.of(b.product));
+    const foot = y + h - 0.07;
+    ink.text(x + w / 2, foot - lead, name, PT.part, { anchor: "middle" });
+    ink.text(x + w / 2, foot, b.product.model, PT.part, { anchor: "middle" });
+    return;
+  }
+  const under = ink.wordsUnder(x, base + LETTER_GAP, w, [name, b.product.model], PT.part);
   ink.balloon(x + w / 2, Math.min(Math.max(y + h * 0.66, under + r + 0.05), y + h - r - 0.04), key.of(b.product));
 }
 
