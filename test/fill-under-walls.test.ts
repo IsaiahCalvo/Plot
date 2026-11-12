@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { shapesUnderWalls } from "../src/document/fill-paint.ts";
 import type { Shape } from "../src/document/shapes.ts";
+import { renderShapeLayerHtml } from "../src/sheet/draw-ui.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { applyAction } from "../src/document/model.ts";
+import { readFileSync } from "node:fs";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
 /** Broken-feel audit, Nov 12: Walls printed hollow under a traced building's gray. */
 
@@ -18,5 +23,27 @@ describe("a solid Fill over a Wall", () => {
 
   it("is nothing on a Sheet with no Walls", () => {
     expect(shapesUnderWalls([square("over", 0, { kind: "solid", color: "#bbbbbb" } as Shape["fill"])]).size).toBe(0);
+  });
+
+  it("is drawn before the walls on the desk, as it prints", () => {
+    const school = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    const sheetId = "B1";
+    const sheetOf = (document: typeof school) => allSheets(document).find((sheet) => sheet.id === sheetId)!;
+    const lastId = (document: typeof school) => sheetOf(document).shapes.at(-1)!.id;
+    let doc = applyAction({ document: school, action: { type: "drawWall", sheetId, a: { xIn: 5, yIn: 20 }, b: { xIn: 6, yIn: 20 } } });
+    const wallId = lastId(doc);
+    const box = (x: number) => [{ xIn: x, yIn: 19 }, { xIn: x + 3, yIn: 19 }, { xIn: x + 3, yIn: 21 }, { xIn: x, yIn: 21 }];
+    doc = applyAction({ document: doc, action: { type: "drawPolygon", sheetId, points: box(4) } });
+    const over = lastId(doc);
+    doc = applyAction({ document: doc, action: { type: "drawPolygon", sheetId, points: box(12) } });
+    const clear = lastId(doc);
+    doc = applyAction({ document: doc, action: { type: "setShapeFill", sheetId, shapeIds: [over, clear], fill: "gray" } });
+    expect([...shapesUnderWalls(sheetOf(doc).shapes)]).toEqual([over]);
+    const html = renderShapeLayerHtml({ sheet: sheetOf(doc), selection: doc.selection, devices: doc.devices, pxPerIn: 96 });
+    const at = (id: string) => html.indexOf(`data-shape-id="${id}"`);
+    expect(at(over)).toBeGreaterThan(-1);
+    expect(at(over)).toBeLessThan(at(wallId));
+    expect(at(clear)).toBeGreaterThan(at(over));
+    void wallId;
   });
 });
