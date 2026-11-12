@@ -1,3 +1,4 @@
+import { deviceField } from "./device.ts";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from "pdf-lib";
 import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 import type { PlotDocument } from "./model.ts";
@@ -114,6 +115,9 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
   return { devices: placed.length, notOnPlan, onNoOtherPage };
 }
 
+/** A Location that says the spot is not EDC's to pick yet: "Location by owner", "By District", "Owner to locate". */
+const SPOT_BY_OWNER = /\bby (the )?(owner|district|customer|client|others)\b|\b(owner|district|customer) to (locate|pick|place)\b/i;
+
 /** What the job itself says about checks 3, 6 and 7. */
 function countChecks(document: PlotDocument): SetCheck["counts"] {
   const setIds = new Set(setSheets(document).map((sheet) => sheet.id));
@@ -127,7 +131,9 @@ function countChecks(document: PlotDocument): SetCheck["counts"] {
     onPlans: onPlans.length,
     counted: real.filter((device) => counted.has(device.id)).length,
     // A job with no plan in the set (schedules only) has nothing to compare against.
-    countedNotOnPlan: onPlans.length === 0 ? [] : real.filter((device) => counted.has(device.id) && !shown.has(device.id)).map((device) => device.name),
+    // A Device whose spot the sources leave to the owner (a desk station "Location by owner", hub job 35) is counted
+    // and on no plan on purpose: its Location says so, and the check does not ask for a spot nobody knows.
+    countedNotOnPlan: onPlans.length === 0 ? [] : real.filter((device) => counted.has(device.id) && !shown.has(device.id) && !SPOT_BY_OWNER.test(deviceField(device, "location"))).map((device) => device.name),
     // A door is one row and one bubble, at its reader (tag ruling, Nov 3): its contact and lock ride on that row.
     onPlanNotCounted: onPlans.filter((device) => isWork(device) && !counted.has(device.id) && !rides.has(device.id)).map((device) => device.name),
   };
