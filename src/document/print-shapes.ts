@@ -164,7 +164,10 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const background = textBackgroundOf(geom);
   page.save();
   if (background !== "none") {
-    page.fillRgb(SHAPE_TEXT_FILL).rectIn(x, y, geom.widthIn, geom.heightIn, "f");
+    // A bordered box's fill stops at the middle of its line: painted to the box's edge it covered the inner half of
+    // the 0.5 pt border, and a viewer at 150 dpi then dropped the top and left sides (South Amboy's "MDF (3)").
+    const half = background === "border" ? Math.min(shape.stroke.weightIn / 2, geom.widthIn / 2, geom.heightIn / 2) : 0;
+    page.fillRgb(SHAPE_TEXT_FILL).rectIn(x + half, y + half, geom.widthIn - half * 2, geom.heightIn - half * 2, "f");
   }
   page.pathIn(
     { xIn: x, yIn: y },
