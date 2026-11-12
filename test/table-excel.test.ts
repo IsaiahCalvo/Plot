@@ -54,7 +54,7 @@ describe("plot schedule list", () => {
   it("lists all 19 tables, the Enclosure, Board and Termination schedules and Cable Types too", async () => {
     const list = await ok("schedule", "list", JOB);
     expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "enclosure", "board", "termination", "cableTypes"]);
-    expect(list.find((s: any) => s.schedule === "cable")).toMatchObject({ key: "Cable Tag", white: ["Cable Tag", "Location"], import: true });
+    expect(list.find((s: any) => s.schedule === "cable")).toMatchObject({ key: "Cable Tag", white: ["Cable Tag", "Location", "Length"], import: true });
     expect(list.find((s: any) => s.schedule === "board")).toMatchObject({ title: "Board and Power Supply Schedule", import: false, white: [] });
   });
 });

@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../model.ts";
 import { SET_SCHEDULE_INFO, rowCount, setScheduleOf } from "../set-schedules/index.ts";
 import type { SetColumn } from "../set-schedules/table.ts";
+import { withRouteColumns } from "../set-schedules/cable.ts";
 import { plural, rowKeys, type ColumnSpec, type TableData, type TableSpec } from "./spec.ts";
 
 /**
@@ -68,7 +69,8 @@ export function setColumnWhy(kind: ModelSetKind, column: SetColumn): string | un
 }
 
 function setData(document: PlotDocument, kind: ModelSetKind): TableData {
-  const table = setScheduleOf(document, kind);
+  const read = setScheduleOf(document, kind);
+  const table = kind === "cable" ? withRouteColumns(read) : read;
   const grouped = table.groups.length > 1 && table.groups.some((group) => group.heading);
   const flat = table.groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
   const keys = rowKeys(flat.map(({ row }) => ({ first: row.deviceIds[0] ?? "" })));
