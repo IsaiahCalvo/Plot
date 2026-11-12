@@ -1310,7 +1310,7 @@ export function isSnapping(): boolean {
   return snapping;
 }
 
-/** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). */
+/** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). Snap off sets a segment free. */
 export const SQUARE_LOCK_DEG = 5;
 
 /**
@@ -1457,7 +1457,9 @@ export function resolveDrawPoint(input: {
   // Line up's clicks hop between the outline and the photo: no squaring between them.
   // A sliding tangent start has no fixed corner to square from.
   const sliding = Boolean(live?.tangentStart && live.points.length === 1);
-  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding ? segmentAxis(from, input.cursor, ortho, axisDeg) : null;
+  // With Snap off and Ortho off nothing pulls: a line 3 degrees off square draws as drawn (broken-feel audit,
+  // 2026-11-12: the near-square lock had no way out). Ortho and Shift still hold square.
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding && (ortho || snapping) ? segmentAxis(from, input.cursor, ortho, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {

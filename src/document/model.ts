@@ -624,7 +624,7 @@ export type PlotAction =
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
-  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint }
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
   | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
@@ -1076,7 +1076,10 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
  * beside the ones it has (the site aerial and the building's plan both show it, S21-7), unless that tag sits
  * on a plan of another floor or building, which it leaves. `only`: the tag moves here from every other Sheet.
  */
-function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint): PlotDocument {
+/** How near a route's end sits to a closet's spot to count as ending on it, paper inches. */
+const ROUTE_END_ON_SPOT_IN = 0.06;
+
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint, aim?: DrawPoint): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
@@ -1090,8 +1093,20 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
   if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Sheet first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
-  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined));
-  doc = updateSheet(doc, sheetId, drawn.sheet, now);
+  const before = spots.find((spot) => spot.sheetId === sheetId);
+  const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
+  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined));
+  // A drawn route that ended on the old spot ends on the new one: its length is read from its points, and
+  // a moved closet left both St Leos home runs stopping at the old place (hub, 2026-11-12).
+  const to = closetTagPoint(drawn.sheet.shapes.find((shape) => shape.id === drawn.shapeId));
+  const moved = from && to && Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn) > 1e-6 ? { from, to } : null;
+  const on = (point: { readonly xIn: number; readonly yIn: number }) => moved !== null && Math.hypot(point.xIn - moved.from.xIn, point.yIn - moved.from.yIn) <= ROUTE_END_ON_SPOT_IN;
+  const routes = moved ? (drawn.sheet.pathways ?? []).map((run) => {
+    const last = run.points.length - 1;
+    if (last < 1 || (!on(run.points[0]!) && !on(run.points[last]!))) return run;
+    return { ...run, points: run.points.map((point, index) => ((index === 0 || index === last) && on(point) ? { ...point, xIn: moved.to.xIn, yIn: moved.to.yIn } : point)) };
+  }) : null;
+  doc = updateSheet(doc, sheetId, routes ? { ...drawn.sheet, pathways: routes } : drawn.sheet, now);
   // The first tag stays first: the Closets card and Search go to it.
   const kept = spots.filter((spot) => !gone.includes(spot));
   const fresh = { sheetId, shapeId: drawn.shapeId };
@@ -2957,7 +2972,7 @@ function applyActionCore(input: {
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now);
     case "placeClosetSpot":
-      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee);
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":

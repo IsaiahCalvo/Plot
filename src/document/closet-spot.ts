@@ -55,7 +55,7 @@ export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: nu
  * the middle of where the plain tag would sit, which cables still measure to. The leader bends at `knee`; with
  * none given it takes the elbow that crosses the fewest Walls (`leaderElbow`).
  */
-export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point): { sheet: Sheet; shapeId: string } {
+export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point): { sheet: Sheet; shapeId: string } {
   const text = closetSpotText(closet);
   const widthIn = widthFor(text, sizePt);
   const heightIn = heightFor(sizePt);
@@ -67,7 +67,9 @@ export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt:
   const last = drawn.shapes.at(-1)!;
   if (last.geom.kind !== "callout") return { sheet: drawn, shapeId: last.id };
   // Bold, as the plain tag prints: a new Callout's words are a note's regular face.
-  const { weight: _regular, knee: _none, ...bold } = last.geom;
+  const { weight: _regular, knee: _none, ...plain } = last.geom;
+  // The arrow aimed into the room: cables still measure to the spot, which a wall line can sit on (hub, 2026-11-12).
+  const bold = aim ? { ...plain, tip: aim, measure: plain.tip } : plain;
   const bend = knee ?? leaderElbow(sheet, bold);
   return { sheet: { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...last, geom: bend ? { ...bold, knee: bend } : bold }] }, shapeId: last.id };
 }
@@ -133,8 +135,8 @@ export function holdLeaderTips(before: Sheet, after: Sheet, moved: readonly stri
     shapes: after.shapes.map((shape) => {
       const was = held.includes(shape.id) ? before.shapes.find((one) => one.id === shape.id) : undefined;
       if (!was || was.geom.kind !== "callout" || shape.geom.kind !== "callout") return shape;
-      const { knee: _moved, ...geom } = shape.geom;
-      return { ...shape, geom: { ...geom, tip: was.geom.tip, ...(was.geom.knee ? { knee: was.geom.knee } : {}) } };
+      const { knee: _moved, measure: _spot, ...geom } = shape.geom;
+      return { ...shape, geom: { ...geom, tip: was.geom.tip, ...(was.geom.knee ? { knee: was.geom.knee } : {}), ...(was.geom.measure ? { measure: was.geom.measure } : {}) } };
     }),
   };
 }

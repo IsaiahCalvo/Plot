@@ -5814,6 +5814,12 @@ function selectAllOnSheet(): void {
       items.push({ kind: "pathway", id: pathway.id });
     }
   }
+  // Note markers too, as a box drawn round everything takes them: left out, Ctrl+A then Move left them behind.
+  for (const marker of sheet.markers) {
+    if (!isLayerHidden(sheet.layerStates, marker.layerId)) {
+      items.push({ kind: "marker", id: marker.id });
+    }
+  }
   void selectItems(items);
 }
 

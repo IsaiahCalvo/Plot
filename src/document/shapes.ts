@@ -202,6 +202,11 @@ export type CalloutGeom = {
   readonly tip: Point;
   /** The leader's one bend point (Survey's knee). Absent is a straight leader. */
   readonly knee?: Point;
+  /**
+   * A closet tag whose arrow aims into the room: the spot cables measure to, apart from the tip
+   * (`closetTagPoint`). Absent: they measure to the tip.
+   */
+  readonly measure?: Point;
   readonly origin: Point;
   readonly widthIn: number;
   readonly heightIn: number;
@@ -846,6 +851,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
         ...geom,
         tip: scalePoint(geom.tip, origin),
         ...(geom.knee ? { knee: scalePoint(geom.knee, origin) } : {}),
+        ...(geom.measure ? { measure: scalePoint(geom.measure, origin) } : {}),
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
@@ -932,7 +938,7 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
   };
   if (geom.kind === "callout") {
-    return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...box });
+    return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...(geom.measure ? { measure: map(geom.measure) } : {}), ...box });
   }
   return fitTextGeom({ ...geom, ...box });
 }
@@ -1650,6 +1656,7 @@ function parseGeom(value: unknown): ShapeGeom {
         kind: "callout",
         tip: requirePoint(value.tip, "Callout tip"),
         ...(isRecord(value.knee) && Number.isFinite(value.knee.xIn) && Number.isFinite(value.knee.yIn) ? { knee: { xIn: value.knee.xIn as number, yIn: value.knee.yIn as number } } : {}),
+        ...(isRecord(value.measure) && Number.isFinite(value.measure.xIn) && Number.isFinite(value.measure.yIn) ? { measure: { xIn: value.measure.xIn as number, yIn: value.measure.yIn as number } } : {}),
         origin,
         widthIn,
         heightIn,
@@ -1777,7 +1784,7 @@ export function stretchShape(shape: Shape, inside: (point: Point) => boolean, dx
     case "callout": {
       const boxed = inside(geom.origin) ? translateShape(shape, dxIn, dyIn) : shape;
       const g = boxed.geom as CalloutGeom;
-      return { ...boxed, geom: { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}) } };
+      return { ...boxed, geom: { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}), ...(geom.measure ? { measure: move(geom.measure) } : {}) } };
     }
     case "rectangle":
     case "cloud": {
