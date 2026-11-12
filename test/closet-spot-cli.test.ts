@@ -13,7 +13,7 @@ const ends = async () => (await ok("pathway", "list", JOB)).map((run: { points: 
 
 describe("closet spot", () => {
   it("changes nothing when nothing is asked, and says where the tag is", async () => {
-    expect((await fails("closet", "spot", JOB, "MDF", "--sheet", "B01")).error).toMatch(/on B1 already, its spot at 10,8\..*Nothing changed/);
+    expect((await fails("closet", "spot", JOB, "MDF", "--sheet", "B01")).error).toMatch(/on B01 already, its spot at 10,8\..*Nothing changed/);
   });
 
   it("takes a route that ends on the spot along when the spot moves", async () => {
@@ -37,5 +37,28 @@ describe("closet spot", () => {
     const bar = (await ok("shape", "list", JOB, "B01")).find((shape: { kind: string }) => shape.kind === "polyline");
     // A Wipeout is not a Line: refused, nothing changed.
     expect((await fails("shape", "to-wall", JOB, bar.id)).error).toMatch(/Only straight Lines and Polylines/);
+  });
+
+  it("takes --width for a label's box, and only with --label", async () => {
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--label", "15,6");
+    const one = (await ok("shape", "list", JOB, "B01")).find((shape: { kind: string }) => shape.kind === "callout");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--label", "15,6", "--width", "0.6");
+    const two = (await ok("shape", "list", JOB, "B01")).find((shape: { kind: string }) => shape.kind === "callout");
+    expect(two.box.w).toBeLessThanOrEqual(one.box.w);
+    expect((await fails("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "10,8", "--width", "2")).error).toMatch(/Give --label/);
+  });
+
+  it("moves a Text, centers the lines of a name set by its middle, and deletes by --ids", async () => {
+    const [made] = (await ok("shape", "text", JOB, "B01", "--center", "5,5", "--text", "MAIN\nOFFICE")).shapes;
+    const moved = (await ok("shape", "move", JOB, made.id, "--by", "1,0.5")).shapes[0];
+    expect(moved.at[0]).toBeCloseTo(made.at[0] + 1, 2);
+    expect(moved.at[1]).toBeCloseTo(made.at[1] + 0.5, 2);
+    await ok("shape", "delete", JOB, "B01", "--ids", made.id);
+    expect((await ok("shape", "list", JOB, "B01")).some((shape: { id: string }) => shape.id === made.id)).toBe(false);
+  });
+
+  it("a wall patch's reply lists that Sheet's Wipeouts by drawing number", async () => {
+    const reply = await ok("shape", "wipeout", JOB, "B01", "--line", "3,7 6,7", "--thick", "0.1");
+    expect(reply.wipeouts.every((row: { sheet: string }) => row.sheet === "B01")).toBe(true);
   });
 });

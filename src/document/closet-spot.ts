@@ -53,16 +53,17 @@ export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: nu
  * The Sheet with the closet's tag drawn at `at` (the plan's middle when absent), and the new Shape's id.
  * With `label`, the words stand there instead (the box's top left), a Callout whose tip is the closet's spot:
  * the middle of where the plain tag would sit, which cables still measure to. The leader bends at `knee`; with
- * none given it takes the elbow that crosses the fewest Walls (`leaderElbow`).
+ * none given it takes the elbow that crosses the fewest Walls (`leaderElbow`). `labelWidthIn` sets the words' box
+ * narrower than one line, so a long name wraps (Hazlet's two-line tag).
  */
-export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point): { sheet: Sheet; shapeId: string } {
+export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point, labelWidthIn?: number): { sheet: Sheet; shapeId: string } {
   const text = closetSpotText(closet);
   const widthIn = widthFor(text, sizePt);
   const heightIn = heightFor(sizePt);
   const box = viewportBoxInches(sheet);
   const origin = at ?? { xIn: box.w / 2 - widthIn / 2, yIn: box.h / 2 - heightIn / 2 };
   const drawn = label
-    ? drawCalloutOn(sheet, { tip: { xIn: origin.xIn + widthIn / 2, yIn: origin.yIn + heightIn / 2 }, origin: label, widthIn, heightIn, text, background: "border", sizePt })
+    ? drawCalloutOn(sheet, { tip: { xIn: origin.xIn + widthIn / 2, yIn: origin.yIn + heightIn / 2 }, origin: label, widthIn: labelWidthIn ? Math.max(0.6, labelWidthIn) : widthIn, heightIn, text, background: "border", sizePt })
     : drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt, align: "center" });
   const last = drawn.shapes.at(-1)!;
   if (last.geom.kind !== "callout") return { sheet: drawn, shapeId: last.id };
