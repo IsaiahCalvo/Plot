@@ -12,7 +12,7 @@ import {
 } from "../document/patching.ts";
 import { isReadOnlyScheduleKind, parseScheduleTable, type ReadOnlyScheduleKind, type ScheduleExcelRow } from "../document/schedule.ts";
 import type { SetCellEdit } from "../document/set-schedules/index.ts";
-import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
+import { cableLengthProblem, isDeviceFieldKey, typedCableFeet, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { compareTypicals, typicalCode } from "../document/typicals.ts";
 import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
@@ -339,6 +339,7 @@ export type GridEditAction =
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
+  | { readonly type: "setRunLength"; readonly runId: string; readonly lengthFt: number | null }
   | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> }
   | Extract<CustomTableAction, { type: "editCustomTable" }>
   | Extract<PanelHandAction, { type: "setPanelPort" }>
@@ -427,6 +428,12 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
       return { type: "editPatchingField", deviceId: target.deviceId, field: how.field, value };
     case "runLabel":
       return target.runId ? { type: "setRunLabel", runId: target.runId, label: value } : null;
+    case "runLength": {
+      const problem = cableLengthProblem(value);
+      if (problem) throw new Error(problem);
+      // The row's own cable takes it; a row with no run of its own writes the Device's one Cable length.
+      return target.runId ? { type: "setRunLength", runId: target.runId, lengthFt: typedCableFeet(value) } : { type: "editScheduleField", deviceId: target.deviceId, field: "cableLength", value };
+    }
     case "cableType":
       return { type: "editCableType", cableTypeId: target.deviceId, patch: { [how.field]: value } };
     case "panelPort":
@@ -474,6 +481,7 @@ function actionValue(action: GridEditAction): string {
   if (action.type === "deleteBomItems" || action.type === "setCellNote") return "\u0000";
   // A port move is already no change when it would be: always sent.
   if (action.type === "setPanelPort") return "\u0000";
+  if (action.type === "setRunLength") return action.lengthFt === null ? "" : `${action.lengthFt} ft`;
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }
 
