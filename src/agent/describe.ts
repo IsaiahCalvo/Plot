@@ -10,6 +10,7 @@ import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
+import { withJobWords } from "../document/typical-job-words.ts";
 import { pendingTypicalCode } from "../document/block-defaults.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
@@ -190,6 +191,10 @@ export function wiringView(spec: TypicalSpec) {
 export function typicalView(document: PlotDocument, typical: Typical) {
   const wiring = typicalWiring(typical);
   const users = document.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typical.id).map((device) => device.name);
+  // The page words a note with this job's own names (its one closet for "the IDF", its Typical numbers). The kept
+  // note read as a fault on a job whose closet is "IT Rack" (hub, Rahway, 2026-11-12): say what prints beside it.
+  const printed = withJobWords(document, typical).notes;
+  const reworded = printed.some((line, at) => line !== typical.notes[at]);
   return {
     typical: typicalCode(typical),
     id: typical.id,
@@ -199,6 +204,7 @@ export function typicalView(document: PlotDocument, typical: Typical) {
     parts: typical.parts.map((part) => `${part.key}. ${[part.maker, part.description, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}`),
     operation: typical.operation,
     notes: typical.notes,
+    ...(reworded ? { notesAsPrinted: printed } : {}),
     defaultCable: cableSpecText(typical.defaultCable, document.cableTypes) || null,
     cableLabelRule: typical.cableLabelRule,
     devices: users,

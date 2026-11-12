@@ -227,10 +227,21 @@ export const MERCURY_MR16IN: Board = {
   maker: "Mercury", description: "Input Monitor Module, 16 Inputs", model: "MR16IN", h: 8, w: 6, d: 1,
   doors: 0, portWord: "Input", port: [], shared: [], readerMa: 0, selfMa: 300,
 };
+/**
+ * MP1501, the LP1501's successor (Mercury MP1501 data sheet, knowledge.blub0x.com, read 2026-11-12): the same
+ * 5.5 x 2.75 x 0.96 in board; PoE 802.3af (12.95 W), PoE+ 802.3at (25 W) or 12 VDC 1.8 A; 12 VDC out 625 mA on
+ * PoE, 1.25 A on PoE+; a reader 600 mA at most; Reader 1 takes TTL or 2-wire RS-485, Reader 2 TTL; 2 inputs,
+ * 2 Form C relays 2 A at 30 VDC; up to eight RS-485 expansion boards, 17 openings in all. EDC's Manchester
+ * Phase 3 calculator buys two as the wireless gateways' bus masters, with MR52s for the wired doors.
+ */
+export const MERCURY_MP1501: Board = { ...MERCURY_LP1501, description: "Intelligent Controller, 1 Door, PoE+", model: "MP1501", readerMa: 600 };
 export const IPRO_LP1501: Board = { ...MERCURY_LP1501, maker: "i-PRO", model: "MC-LP1501" };
+export const IPRO_MP1501: Board = { ...MERCURY_MP1501, maker: "i-PRO", model: "MC-MP1501" };
+/** Openings a one-door Mercury controller manages with its expansion boards (MP1501 and LP1501 data sheets). */
+export const MERCURY_1501_ADDRESSES = 17;
 export const IPRO_MR16IN: Board = { ...MERCURY_MR16IN, maker: "i-PRO", model: "MC-MR16IN", orderAs: "MC-MR16IN-S3" };
 /** A Mercury controller, the board that runs the panel (not an MR52 reader module). */
-export const MERCURY_CONTROLLER = /[LM]P1502/;
+export const MERCURY_CONTROLLER = /[LM]P150[12]/;
 
 /** ACM Series install guide Rev. 050819 p. 2-7 and datasheet p. 1-2 (docs/reference/products/altronix.md). */
 export const ALTRONIX_LOCK: Supply = {

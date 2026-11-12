@@ -8,7 +8,7 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
-import { MERCURY_CONTROLLER } from "./catalog.ts";
+import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER } from "./catalog.ts";
 import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
 /**
@@ -140,7 +140,8 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
     const controllers = build.boards.filter((b) => MERCURY_CONTROLLER.test(b.product.model)).length || 1;
     const doors = build.landings.filter((l) => !l.door.gateway).length + build.wireless.length;
     const model = controller?.product.model.replace(/^MC-/, "") ?? "LP1502";
-    if (doors > MERCURY_ADDRESSES * controllers) out.push({ panel: tag, kind: "port", text: `Too many doors: ${tag} has ${doors} doors with its wireless locks, and its ${model} manages ${MERCURY_ADDRESSES}. Split them over two panels.` });
+    const most = /1501$/.test(model) ? MERCURY_1501_ADDRESSES : MERCURY_ADDRESSES;
+    if (doors > most * controllers) out.push({ panel: tag, kind: "port", text: `Too many doors: ${tag} has ${doors} doors with its wireless locks, and its ${model} manages ${most}. Split them over two panels.` });
     // Every gateway multi-drops on the controller's one RS-485 reader port, 8 at most (build.ts).
     const bus = build.landings.filter((l) => l.pimBus !== undefined);
     // Each controller in the box takes its own chain of eight (build.ts mercuryBusBoards).
