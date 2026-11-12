@@ -1,5 +1,7 @@
 import { typedCableFeet } from "../document/device.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
+import { isDataType } from "../document/links/slots.ts";
+import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
@@ -245,6 +247,38 @@ export const DEVICE_COMMANDS: Command[] = [
         const runs = n === null ? mine : mine.filter((run) => run.slot === `${run.cableTypeId}#${n}`);
         if (runs.length === 0) throw new Error(`${device.name} has no ${code ? `${code} ` : ""}cable${n === null ? "" : ` number ${n}`} of its own to take a length. Set the Device's one length with: plot device set <job> ${device.name} --cableLength ${text}`);
         return runs.map((run) => ({ type: "setRunLength", runId: run.id, lengthFt }) as PlotAction);
+      }),
+  },
+  {
+    name: "device cable-port",
+    usage: 'plot device cable-port <job> <device> <port|none> [--cable A1] [--n 2] [--switch "SW-MDF"]',
+    summary: "Land one of a Device's data cables on a switch port: the second jack of a two-jack outlet, which --switchPort never reaches (it moves the first cable). --n picks the second or third cable of the same code, --cable the code when the Device has more than one data cable type. --switch names the switch; left out, the cable stays on its switch, or takes the Device's first cable's. none takes the cable off its port.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const [, ref, text] = args.positional;
+        if (!ref || text === undefined) throw new Error("Name the Device and the port, like: plot device cable-port job DO-1-09 14 --n 2");
+        const device = findDeviceRef(doc, ref);
+        const code = flag(args, "cable");
+        const typeId = code === undefined ? null : findCableTypeRef(doc, code).id;
+        const n = num(args, "n") ?? null;
+        const isData = (id: string): boolean => isDataType(doc.cableTypes?.find((type) => type.id === id));
+        const mine = runsOfDevice(doc, device.id).filter((run) => !run.cord && run.cableTypeId !== null && (typeId === null ? isData(run.cableTypeId) : run.cableTypeId === typeId));
+        const runs = n === null ? mine : mine.filter((run) => run.slot === `${run.cableTypeId}#${n}`);
+        if (runs.length === 0) throw new Error(`${device.name} has no ${code ? `${code} ` : "data "}cable${n === null ? "" : ` number ${n}`}.`);
+        if (runs.length > 1) throw new Error(`${device.name} has ${runs.length} such cables. Say which with --n 1 or --n 2${typeId === null ? ", and --cable A1 if they differ" : ""}.`);
+        const run = runs[0]!;
+        if (/^(none|blank|open)$/i.test(text.trim())) return [{ type: "setRunEnd", runId: run.id, end: "b", to: { kind: "open" } }];
+        if (!isSwitchPort(text)) throw new Error(`"${text}" is not a switch port. Type a number like 14, or a named port like "SFP 1".`);
+        const equipment = doc.equipment ?? [];
+        const named = flag(args, "switch");
+        const onNow = run.b.kind === "port" || run.b.kind === "equipment" ? run.b.equipmentId : null;
+        const first = runsOfDevice(doc, device.id).find((one) => one.id !== run.id && one.cableTypeId !== null && isData(one.cableTypeId) && one.b.kind === "port");
+        const target =
+          named !== undefined
+            ? equipment.find((item) => item.kind === "switch" && item.name.toLowerCase() === named.trim().toLowerCase())
+            : equipment.find((item) => item.id === onNow && item.kind === "switch") ?? equipment.find((item) => first?.b.kind === "port" && item.id === first.b.equipmentId && item.kind === "switch");
+        if (!target) throw new Error(named !== undefined ? `No switch is named "${named}". Its switches: ${equipment.filter((item) => item.kind === "switch").map((item) => item.name).join(", ") || "none"}.` : `${device.name} has no cable on a switch yet. Name the switch with --switch.`);
+        return [{ type: "landRun", runId: run.id, on: { equipmentId: target.id }, port: text.trim() }];
       }),
   },
   {

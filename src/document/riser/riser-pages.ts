@@ -68,13 +68,21 @@ export function buildingName(name: string): string {
   return name || "Main Building";
 }
 
-/** "Security Systems Riser" (SE-011 C01), or "Video Riser" when the filter leaves one system. */
+const titleCase = (words: string): string => words.replace(/(^|[\s-])([a-z])/g, (_all, gap: string, letter: string) => `${gap}${letter.toUpperCase()}`);
+
+/**
+ * "Security Systems Riser" (SE-011 C01) on a job of several systems. A job of one system is named for it, as its
+ * System Diagram is (diagram-model.ts `titleOf`): "Paging Riser" (Watchung 4, Hazlet 4), "Access Control Riser"
+ * (Alpine, Manchester Phase 3), and "Network Riser" on a cabling job with no security system at all (Rahway: the
+ * hub retitled "Security Systems Riser" by hand on both schools). The switch every job has names no system.
+ */
 export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"] }): string {
-  // A paging-only job's riser is the "Paging Riser" (Watchung 4, Hazlet 4); a security job keeps Schneider's title.
-  const drawn = new Set((model.groups ?? []).map((group) => group.system));
-  if (drawn.size === 1 && drawn.has("paging") && !model.hidden.includes("paging")) return `${RISER_SYSTEM_LABELS.paging} Riser`;
+  const drawn = new Set((model.groups ?? []).map((group) => group.system).filter((system) => !model.hidden.includes(system)));
+  const real = [...drawn].filter((system) => system !== "network");
+  if (real.length === 1) return `${titleCase(RISER_SYSTEM_LABELS[real[0]!])} Riser`;
+  if (real.length === 0 && drawn.has("network")) return "Network Riser";
   const shown = RISER_SYSTEMS.filter((system) => !model.hidden.includes(system));
-  return shown.length === 1 ? `${RISER_SYSTEM_LABELS[shown[0]!]} Riser` : "Security Systems Riser";
+  return shown.length === 1 ? `${titleCase(RISER_SYSTEM_LABELS[shown[0]!])} Riser` : "Security Systems Riser";
 }
 
 /**

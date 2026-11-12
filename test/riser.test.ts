@@ -91,7 +91,7 @@ describe("a K-12 school with one MDF and two IDFs", () => {
     const doc = act(base, { type: "setRiserSystems", hidden: ["video"] });
     const back = parsePlot(serializePlot(doc));
     expect(back.closets).toEqual(doc.closets);
-    expect(riserSheets(back)[0]!.titleBlock.drawingTitle).toBe("Security Systems Riser");
+    expect(riserSheets(back)[0]!.titleBlock.drawingTitle).toBe("Access Control Riser");
     expect(buildRiserModel(back).groups.every((group) => group.system !== "video")).toBe(true);
   });
 });

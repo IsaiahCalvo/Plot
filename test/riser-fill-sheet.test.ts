@@ -72,7 +72,7 @@ describe("ten closets on one floor", () => {
     if (page.kind !== "building") throw new Error("no building page");
     expect(page.strips?.length).toBe(3);
     for (const strip of page.strips!) expect(strip.columns[0]!.f).toBeGreaterThanOrEqual(0.5);
-    expect(page.title).toBe("Security Systems Riser");
+    expect(page.title).toBe("Video Riser");
     const boxes = items.filter((item) => item.kind === "box" && item.dash);
     expect(boxes.length).toBe(10);
   });
