@@ -745,4 +745,29 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
     await page.context().close();
   }, 120_000);
+
+  it("with the keys alone, Tab on a schedule page picks the first row and then walks the rows", async () => {
+    const page = await open();
+    await openSheet(page, "D1");
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    const title = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240));
+    const before = await title();
+    // Tab left the page for the tools: no row could be picked without the mouse.
+    await page.keyboard.press("Tab");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) !== was, before, { timeout: 5000 });
+    const first = await title();
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId)).toBe("D1");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) !== was, first, { timeout: 5000 });
+    await page.keyboard.press("Shift+Tab");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) === was, first, { timeout: 5000 });
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((was) => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 240) === was, before, { timeout: 5000 });
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement?.matches(".dock-btn") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
 });

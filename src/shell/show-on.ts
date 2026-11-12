@@ -11,6 +11,7 @@ import { revealShown } from "../sheet/schedule-link.ts";
 import { onMoreOpen, openMoreKey } from "./rail-more.ts";
 import { paperPressOn, startAreaSelect, touchesArea } from "../sheet/area-select.ts";
 import { pickFrame } from "../sheet/frame-pick.ts";
+import { offerFirstPick } from "../sheet/first-pick.ts";
 
 /**
  * Show on… (ux-architecture, slice 3). The Device card lists every page and
@@ -392,6 +393,66 @@ function openPlace(place: ShownPlace, asTable: boolean, at: { x: number; y: numb
   revealLater(document, place);
 }
 
+/** The rows on the open page that a click picks (a schedule row, a patch row, a door or board row), top to bottom, one spot a row. */
+function rowSpots(): HTMLElement[] {
+  const seen = new Set<string>();
+  return [...window.document.querySelectorAll<HTMLElement>('[data-desk]:not(.sp-desk) .ds-hit:is([data-row-n][data-row-schedule], [data-open-row]:not([data-open-row="#table"]), [data-open-device])')].filter((spot) => {
+    const key = spotKey(spot);
+    return seen.has(key) ? false : Boolean(seen.add(key));
+  });
+}
+
+const spotKey = (spot: HTMLElement): string => (rowOf(spot) ? `row ${spot.dataset.rowSchedule} ${spot.dataset.rowN}` : `spot ${spot.dataset.openRow ?? spot.dataset.openDevice ?? ""}`);
+
+/** The row the keys picked last, and its Devices, while the pick is still theirs. */
+let keyRow: { key: string; ids: readonly string[] } | null = null;
+
+/**
+ * Pick the row a step on from `at` (or the first or last, from -1), past rows whose Devices are on no
+ * plan. A page of rows walks them with Tab and Shift+Tab, as the riser and the wall layouts walk
+ * their shapes: with the keys alone no row could be picked (keys-only walk, fault 49).
+ */
+function stepRow(at: number, back: boolean): boolean {
+  const doc = live;
+  const spots = rowSpots();
+  if (!doc || spots.length === 0) return false;
+  for (let tries = 1; tries <= spots.length; tries += 1) {
+    const index = at < 0 ? (back ? spots.length - tries : tries - 1) : (at + (back ? -tries : tries) + spots.length * tries) % spots.length;
+    const spot = spots[index]!;
+    if (rowOf(spot)) pickRows(doc, [spot], false);
+    else {
+      const on = devicesToPick(doc, spotPicks(spot), openSheetId()).on.map((device) => device.id);
+      if (on.length === 0) continue;
+      pickDevices(doc, on, openSheetId());
+    }
+    const ids = pickedDeviceIds(selection.get() ?? doc.selection);
+    if (ids.length === 0) continue;
+    keyRow = { key: spotKey(spot), ids };
+    spot.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    return true;
+  }
+  return false;
+}
+
+offerFirstPick((back) => {
+  if (!live || (selection.get() ?? live.selection).kind !== "none") return false;
+  return stepRow(-1, back);
+});
+
+function onRowTab(event: KeyboardEvent): void {
+  if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || !live || !keyRow) return;
+  if (!(event.target instanceof HTMLElement) || !event.target.matches("[data-desk]:not(.sp-desk)")) return;
+  const row = keyRow;
+  if (!sameIds(row.ids, pickedDeviceIds(selection.get() ?? live.selection))) {
+    keyRow = null;
+    return;
+  }
+  const at = rowSpots().findIndex((spot) => spotKey(spot) === row.key);
+  if (at < 0 || !stepRow(at, event.shiftKey)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
 /** Once: the card's links, the picks on generated pages, and the outline following the selection. */
 export function installShowOn(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
@@ -399,6 +460,7 @@ export function installShowOn(): void {
   marks.__plotShowOn = true;
   onMoreOpen(fillLater);
   selection.onChange((current) => writeOutline(live, current));
+  window.addEventListener("keydown", onRowTab, true);
   window.addEventListener("pointerdown", (event) => {
     if (!live) return;
     const paper = paperPressOn(event, "svg.schedule-sheet[data-schedule-sheet]");
