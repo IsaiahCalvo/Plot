@@ -70,18 +70,23 @@ export function keyedParts(spec: TypicalSpec): TypicalPart[] {
  * its key; every other row follows the new wiring (Noor-Ul-Iman: `typical
  * wiring` put CD43-E back over a hand-typed CD63-E).
  */
-export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec): TypicalPart[] {
+export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins = false): TypicalPart[] {
   const fresh = keyedParts(wiring);
-  if (!typical.wiring) return fresh;
+  if (!typical.wiring || fileWins) return fresh;
   const before = keyedParts(typical.wiring);
   const idAt = (spec: TypicalSpec): Map<number, string> => new Map([...keyNumbers(spec)].map(([id, key]) => [key, id]));
   const oldIds = idAt(typical.wiring);
   const newIds = idAt(wiring);
-  const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.description === b.description && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
+  // What the row buys: a library row words its part another way than its wiring's key text does, and that
+  // alone read as "typed over", so a mount marked by others in the file stayed an EDC part (hub, Rahway W1, 2026-11-12).
+  const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
   return fresh.map((row) => {
     const own = typical.parts.find((p) => p.key === row.key);
     if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
-    return same(own, before.find((p) => p.key === row.key)) ? row : own;
+    const was = before.find((p) => p.key === row.key);
+    // The file changed this part since the last wiring: that is the newer word, over a row typed before it.
+    if (!same(row, was) || (was && row.description !== was.description)) return row;
+    return same(own, was) ? row : own;
   });
 }
 
@@ -193,7 +198,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical wiring",
-    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts] [--file-notes: take the file's notes over notes edited on the Typical] [--force: take wiring that fails its lint]",
+    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts | --file-parts: take the file's parts over rows typed on the Typical] [--file-notes: take the file's notes over notes edited on the Typical] [--force: take wiring that fails its lint]",
     summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts. The file's notes replace the Typical's when it has any, unless the Typical's notes were edited since its last wiring: those stay (--file-notes takes the file's).",
     run: (ctx, args) => {
       const wiring = wiringArg(args);
@@ -211,7 +216,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const keep = edited && !flag(args, "file-notes");
         if (keep && fromFile.length) note = `${typicalCode(typical)} keeps its own notes: they were edited on the Typical. Pass --file-notes to take the wiring file's notes.`;
         const notes = fromFile.length && !keep ? { notes: [...fromFile] } : {};
-        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring) }), ...notes };
+        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring, Boolean(flag(args, "file-parts"))) }), ...notes };
         if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });

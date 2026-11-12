@@ -25,7 +25,7 @@ export const WALL_MOUNT_WORDS: Readonly<Record<WallMount, string>> = { semiFlush
 
 /** The depths of this part's intercom, or null when it has no mount choice. */
 export function intercomDepths(part: Pick<PartSpec, "productId">): Readonly<Record<WallMount, Depths>> | null {
-  return INTERCOM_DEPTHS[part.productId.trim()] ?? null;
+  return INTERCOM_DEPTHS[(part.productId ?? "").trim()] ?? null;
 }
 
 /** The mount a part is drawn with: its own choice, else semi-flush (EDC's double-gang box). */

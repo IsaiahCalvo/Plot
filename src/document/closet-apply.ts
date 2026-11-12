@@ -53,7 +53,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
       const closet = {
         ...given,
         name,
-        room: cleanText(given.room ?? "", "room number", 20),
+        room: cleanText(given.room ?? "", "room", 40),
         buildingFloor: requireClosetFloor(given.buildingFloor),
         contents: given.contents ? given.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) : [...defaultContents(given.kind)],
         ...(building ? { building } : {}),
@@ -71,7 +71,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
         ...patch,
         ...(patch.name === undefined ? {} : { name }),
         ...(patch.building === undefined ? {} : { building }),
-        ...(patch.room === undefined ? {} : { room: cleanText(patch.room, "room number", 20) }),
+        ...(patch.room === undefined ? {} : { room: cleanText(patch.room, "room", 40) }),
         ...(patch.buildingFloor === undefined ? {} : { buildingFloor: requireClosetFloor(patch.buildingFloor) }),
         ...(patch.contents === undefined ? {} : { contents: patch.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) }),
       };
