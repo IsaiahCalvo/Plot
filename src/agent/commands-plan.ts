@@ -9,7 +9,7 @@ import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
-import { leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
+import { drawnPastViewport, leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { write, type Command, type Ctx } from "./command-types.ts";
@@ -222,8 +222,8 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet rotate-plan",
-    usage: "plot sheet rotate-plan <job> <sheet> [--ccw | --by -6.2]",
-    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. --by turns it by any angle instead, clockwise (minus is counterclockwise), to level a plan scanned or drawn off square: the part that shows is set turned on a new page, a picture plan becomes a PDF page, the crop becomes the page, and it works on a Sheet of traced walls with no plan at all. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
+    usage: "plot sheet rotate-plan <job> <sheet> [--ccw | --by -6.2 [--keep-routes]]",
+    summary: "Rotate plan 90°: turn a plan Sheet's floor plan a quarter clockwise (--ccw the other way) about the middle of the part that shows, with every Device, Shape, Marker, run, camera heading and the north arrow on it, as Rotate plan on the plan's menu does. --by turns it by any angle instead, clockwise (minus is counterclockwise), to level a plan scanned or drawn off square: the part that shows is set turned on a new page, a picture plan becomes a PDF page, the crop becomes the page, and it works on a Sheet of traced walls with no plan at all. A turn of 45° or less levels: Text set square to the Sheet stays square, and a cable route that was square to the Sheet is squared again between its two ends (--keep-routes leaves routes as turned). The turn does not re-fit the plan; the reply warns when something drawn on it now lies past the Viewport, with the sheet move-plan that brings it back. A long strip of a plan then fits the sheet at a larger scale. A PDF plan only.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
@@ -234,9 +234,11 @@ export const PLAN_COMMANDS: Command[] = [
         const refused = planLevelRefusal(sheet);
         if (refused) throw new AgentError(refused);
         const baked = sheet.viewport.underlay ? await leveledPlanBytes(sheet.viewport.underlay, turn) : undefined;
-        const steps = (): PlotAction[] => [{ type: "levelPlan", sheetId: sheet.id, deg: turn, ...(baked ? { baked } : {}) }];
+        const steps = (): PlotAction[] => [{ type: "levelPlan", sheetId: sheet.id, deg: turn, ...(baked ? { baked } : {}), ...(bool(args, "keep-routes") ? { keepRoutes: true as const } : {}) }];
         const result = write(ctx, args, steps, "Turn plan");
-        return { ...result, turned: turn > 0 ? `${turn}° clockwise` : `${-turn}° counterclockwise`, plan: planAfter(ctx, args, steps) };
+        const after = docAfter(ctx, args, steps);
+        const past = drawnPastViewport(findSheetRef(after, sheet.id), after.devices);
+        return { ...result, turned: turn > 0 ? `${turn}° clockwise` : `${-turn}° counterclockwise`, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
       }
       const refusal = planTurnRefusal(sheet);
       if (refusal) throw new AgentError(refusal);

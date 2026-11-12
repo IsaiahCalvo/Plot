@@ -642,7 +642,7 @@ export type PlotAction =
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
   | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
   /** Turn plan by any angle (level-plan.ts): `baked` is the plan already turned by leveledPlanBytes; a Sheet with no floor plan needs none. */
-  | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan }
+  | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan; readonly keepRoutes?: boolean }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
@@ -3101,7 +3101,7 @@ function applyActionCore(input: {
       const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
       let turned: { sheet: Sheet; devices: Device[] };
       try {
-        turned = levelPlanContents({ sheet: current, devices: document.devices, deg: action.deg, ...(action.baked ? { baked: action.baked } : {}), isCamera: (device) => cameras.has(device.blockId) });
+        turned = levelPlanContents({ sheet: current, devices: document.devices, deg: action.deg, ...(action.baked ? { baked: action.baked } : {}), ...(action.keepRoutes ? { keepRoutes: true } : {}), isCamera: (device) => cameras.has(device.blockId) });
       } catch (error) {
         throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't turn the plan");
       }
