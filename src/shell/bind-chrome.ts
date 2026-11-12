@@ -389,6 +389,18 @@ function onChromeContextMenu(event: MouseEvent): void {
   applyChromeState();
 }
 
+function landKeysInPane(pane: LeftPane, tries: number): void {
+  requestAnimationFrame(() => {
+    if (chromeState().leftPanel !== pane) return;
+    const host = document.querySelector<HTMLElement>(`[data-left-panel-host] [data-left-pane="${pane}"]`);
+    const first = [...(host?.querySelectorAll<HTMLElement>("input, select, textarea, button, summary, [tabindex]") ?? [])].find(
+      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], .panel-resize"),
+    );
+    if (first) first.focus({ preventScroll: true });
+    else if (tries > 0) landKeysInPane(pane, tries - 1);
+  });
+}
+
 const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [
   ["panel-layers", "layers"],
   // Alt+1 to Alt+9 open the left panels in the icon column's order (left-panel.ts).
@@ -456,6 +468,10 @@ function bindKeys(): void {
         event.preventDefault();
         toggleLeftPanel(pane);
         applyChromeState();
+        // A panel opened with its key takes the keys, on its first control past Close, as a side bar
+        // opened by key does in VS Code and Visio's task panes. They stayed on the plan, a dozen Tabs
+        // away, so the key showed the panel but could not use it (keys-only walk, fault 44).
+        if (chromeState().leftPanel === pane) landKeysInPane(pane, 6);
         return;
       }
       if (matchesShortcut(event, "panel-stencil") && !inField) {

@@ -656,4 +656,18 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.locator("[role=menu]:visible").count()).toBe(0);
     await page.context().close();
   }, 120_000);
+
+  it("a left panel opened with its Alt key takes the keys, on its first control and not on Close", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const desk = (await page.locator("[data-desk]:not(.sp-desk)").first().boundingBox())!;
+    await page.mouse.click(desk.x + desk.width / 2, desk.y + desk.height / 2);
+    for (const key of ["Alt+5", "Alt+6", "Alt+4"]) {
+      await page.keyboard.press(key);
+      // The panel opened but the keys stayed on the desk, a dozen Tabs away from its first control.
+      await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+      expect(await page.evaluate(() => document.activeElement?.matches(".pane-close") ?? false)).toBe(false);
+    }
+    await page.context().close();
+  }, 120_000);
 });
