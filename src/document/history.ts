@@ -392,6 +392,8 @@ const LABELS: Record<string, string | null> = {
   levelPlan: "Turn plan",
   pullIntoViewport: "Pull inside the Viewport",
   setUnderlayDisplay: "Change Underlay display",
+  cleanUnderlayScan: "Clean scan",
+  restoreUnderlayScan: "Clean scan off",
   setUnderlayTrace: "Change Trace",
   setUnderlayClip: "Crop floor plan",
   clearUnderlayClip: "Remove floor plan crop",
