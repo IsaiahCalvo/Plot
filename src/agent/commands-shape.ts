@@ -422,6 +422,35 @@ export const SHAPE_COMMANDS: Command[] = [
     },
   },
   {
+    name: "shape to-wall",
+    usage: "plot shape to-wall <job> <ids> [--thick 0.06] [--color 000000]",
+    summary:
+      "Turn drawn Lines and Polylines into Walls where they lie, as redrawing each with the Wall tool: the Wall runs down the Line's middle, takes the Line's color unless --color is given, joins its neighbours and can take doors and windows. --thick is the Wall's thickness in Sheet inches (left out, the Wall tool's own). A curved Line, a Shape on a locked Layer or any other kind is refused and nothing changes. One undo step.",
+    run: (ctx, args) => {
+      const thick = flag(args, "thick") !== undefined ? num(args, "thick") : undefined;
+      const ink = flag(args, "color");
+      const color = ink === undefined ? undefined : `#${ink.replace(/^#/, "").toLowerCase()}`;
+      if (color !== undefined && !/^#[0-9a-f]{6}$/.test(color)) throw new ArgsError("--color is a hex code like 000000");
+      const steps = (doc: PlotDocument): PlotAction[] =>
+        findShapes(doc, arg(args, 1, "the shape ids")).flatMap(({ sheet, ids }) => {
+          const walls: PlotAction[] = ids.map((id) => {
+            const shape = sheet.shapes.find((one) => one.id === id)!;
+            const stroke = { color: color ?? shape.stroke.color };
+            const size = thick !== undefined ? { thicknessIn: thick } : {};
+            if (shape.geom.kind === "line" && !shape.geom.mid) return { type: "drawWall", sheetId: sheet.id, a: shape.geom.a, b: shape.geom.b, stroke, ...size };
+            if (shape.geom.kind === "polyline" && !shape.wipeout && shape.geom.points.length >= 2) return { type: "drawWalls", sheetId: sheet.id, points: shape.geom.points, closed: shape.geom.closed, stroke, ...size };
+            throw new ArgsError(`${id.slice(0, 8)} is a ${shape.geom.kind === "line" ? "curved Line" : shape.wipeout ? "Wipeout" : shape.geom.kind}. Only straight Lines and Polylines turn into Walls. Nothing changed.`);
+          });
+          return [...walls, { type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }];
+        });
+      const before = flag(args, "dry-run") ? [] : read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.map((one) => one.id)));
+      const result = write(ctx, args, steps, "Lines to Walls");
+      if (flag(args, "dry-run")) return result;
+      const was = new Set(before);
+      return { ...result, walls: read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.filter((one) => !was.has(one.id) && one.geom.kind === "wall").map(shapeRow))) };
+    },
+  },
+  {
     name: "shape style",
     usage: "plot shape style <job> <ids> [--fill none|solid|hatch:ANSI31] [--fill-color 1e6fd9] [--hatch-scale 0.5] [--hatch-angle 45] [--line-color 16324f] [--line-weight 0.02] [--line-dash solid|dash|dashdot]",
     summary:

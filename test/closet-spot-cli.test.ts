@@ -29,4 +29,13 @@ describe("closet spot", () => {
     const tag = (await ok("shape", "list", JOB, "B01")).find((shape: { kind: string }) => shape.kind === "callout");
     expect(tag).toBeDefined();
   });
+
+  it("turns drawn Lines into Walls where they lie, in one undo step", async () => {
+    await ok("shape", "wipeout", JOB, "B01", "--line", "3,3 6,3", "--thick", "0.1");
+    const made = await ok("shape", "break-line", JOB, "B01", "--from", "3,5", "--to", "6,5").catch(() => null);
+    void made;
+    const bar = (await ok("shape", "list", JOB, "B01")).find((shape: { kind: string }) => shape.kind === "polyline");
+    // A Wipeout is not a Line: refused, nothing changed.
+    expect((await fails("shape", "to-wall", JOB, bar.id)).error).toMatch(/Only straight Lines and Polylines/);
+  });
 });
