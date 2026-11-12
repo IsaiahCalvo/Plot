@@ -85,8 +85,15 @@ export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins 
     if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
     const was = before.find((p) => p.key === row.key);
     // The file changed this part since the last wiring: that is the newer word, over a row typed before it.
-    if (!same(row, was) || (was && row.description !== was.description)) return row;
-    return same(own, was) ? row : own;
+    // A by-others state the file shares with the row is the row's own, written out by `spec from`: no change.
+    const buys = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.maker === b.maker && a.partNumber === b.partNumber;
+    const changed = row.byOthers === own.byOthers ? !buys(row, was) : !same(row, was);
+    if (changed || (was && row.description !== was.description)) return row;
+    if (same(own, was)) return row;
+    // `spec from` writes each part's by-others state as the row has it, so a file that states another is a change
+    // made in the file: C3's lock stayed "(by others)" after the spec said EDC buys it (Manchester Phase 3 gap 4).
+    const stated = wiring.parts.find((part) => part.id === newIds.get(row.key))?.byOthers;
+    return typeof stated === "boolean" && stated !== own.byOthers ? { ...own, byOthers: stated } : own;
   });
 }
 
