@@ -32,7 +32,11 @@ const EDGE_PT = 2;
 
 class Reader {
   at = 0;
-  constructor(readonly bytes: Uint8Array) {}
+  readonly bytes: Uint8Array;
+  // No parameter property: Node runs this file with its types stripped (the command line and the site build).
+  constructor(bytes: Uint8Array) {
+    this.bytes = bytes;
+  }
 
   private skip(): void {
     const b = this.bytes;
