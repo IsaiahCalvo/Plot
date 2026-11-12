@@ -1093,6 +1093,7 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
   if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Sheet first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
+<<<<<<< Updated upstream
   const before = spots.find((spot) => spot.sheetId === sheetId);
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
   const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined));
@@ -1107,6 +1108,13 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
     return { ...run, points: run.points.map((point, index) => ((index === 0 || index === last) && on(point) ? { ...point, xIn: moved.to.xIn, yIn: moved.to.yIn } : point)) };
   }) : null;
   doc = updateSheet(doc, sheetId, routes ? { ...drawn.sheet, pathways: routes } : drawn.sheet, now);
+=======
+  const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined));
+  // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
+  const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
+  const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
+  doc = updateSheet(doc, sheetId, drawn.sheet, now);
+>>>>>>> Stashed changes
   // The first tag stays first: the Closets card and Search go to it.
   const kept = spots.filter((spot) => !gone.includes(spot));
   const fresh = { sheetId, shapeId: drawn.shapeId };
