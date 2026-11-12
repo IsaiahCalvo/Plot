@@ -819,4 +819,24 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+
+  it("Alt+Enter takes the keys to the card of the picked Device, and Esc gives them back to the plan", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    // Pick a Device with the keys: Tab to the page, Tab to its Devices, Enter.
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement?.matches(".device-mark") ?? false);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length === 1);
+    // No key reached the card: Tab went through the Notes on the page, which changed the pick.
+    await page.keyboard.press("Alt+Enter");
+    await page.waitForFunction(() => document.activeElement?.matches(".props-panel [data-selection-section] :is(input, select, textarea)") ?? false, undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length)).toBe(1);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.closest("[data-desk]") != null, undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .device-mark.is-selected").length)).toBe(1);
+    await page.context().close();
+  }, 120_000);
 });

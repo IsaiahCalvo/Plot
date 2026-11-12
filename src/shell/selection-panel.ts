@@ -922,6 +922,14 @@ function handBack(field: PanelField): void {
 function onFieldKey(event: KeyboardEvent): void {
   const field = event.target;
   if (!isPanelField(field)) {
+    // A list, a tick box or a button of the card holds nothing to cancel: Esc there steps back to the
+    // plan with the pick kept, as it does from a text field. It used to drop the pick (fault 54).
+    if (event.key === "Escape" && field instanceof HTMLElement && field.matches("select, input, button, summary") && field.closest(".props-panel .props-body") && !field.closest('[role="dialog"], [role="menu"], .popover')) {
+      event.preventDefault();
+      event.stopPropagation();
+      field.blur();
+      document.querySelector<HTMLElement>(".desk[data-desk], [data-desk]")?.focus({ preventScroll: true });
+    }
     return;
   }
   const multiline = field instanceof HTMLTextAreaElement;
