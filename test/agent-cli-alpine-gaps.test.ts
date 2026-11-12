@@ -58,7 +58,7 @@ describe("cable lengths nobody should guess", () => {
 });
 
 describe("a camera swapped on its old cable (Clifton)", () => {
-  it("counts at the patch panel and switch with the new runs", async () => {
+  it("takes a switch port, and no port on the new patch panel", async () => {
     await ok("device", "set", JOB, "C-1-01", "--cableLength", "");
     await ok("cable", "add", JOB, "--code", "A2", "--description", "Existing CAT 6", "--application", "Ethernet, Data (reused)", "--existing");
     const drops = async (word: string): Promise<number> => [...JSON.stringify(await ok("gear", "list", JOB)).matchAll(new RegExp(`${word} (\\d+) drop`, "g"))].reduce((sum, hit) => sum + Number(hit[1]), 0);
@@ -66,7 +66,8 @@ describe("a camera swapped on its old cable (Clifton)", () => {
     const lands = await drops("Lands");
     const switches = await drops("Switches");
     await ok("device", "set", JOB, "C-1-02", "--cable", "A2");
-    expect(await drops("Lands")).toBe(lands + 1);
+    // It ends on the panel already there: the new panel lands what it did, the switch takes one more port.
+    expect(await drops("Lands")).toBe(lands);
     expect(await drops("Switches")).toBe(switches + 1);
   });
 });

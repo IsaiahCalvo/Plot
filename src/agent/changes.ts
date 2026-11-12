@@ -44,6 +44,17 @@ function diff(before: readonly Named[], after: readonly Named[], out: { added: s
   for (const item of before) if (!now.has(item.key)) out.removed.push(item.name);
 }
 
+function cablesByDevice(document: PlotDocument): Named[] {
+  const names = new Map(document.devices.map((device) => [device.id, device.name]));
+  const runs = new Map<string, unknown[]>();
+  for (const run of document.cableRuns ?? []) {
+    const end = run.a as { kind: string; deviceId?: string };
+    if (end.kind !== "device" || !end.deviceId || !names.has(end.deviceId)) continue;
+    runs.set(end.deviceId, [...(runs.get(end.deviceId) ?? []), run]);
+  }
+  return [...runs].map(([deviceId, value]) => ({ key: `cables:${deviceId}`, name: `Cables of ${names.get(deviceId)}`, value }));
+}
+
 function things(document: PlotDocument): Named[][] {
   return [
     document.devices.map((device) => ({ key: `device:${device.id}`, name: `Device ${device.name}`, value: device })),
@@ -55,6 +66,9 @@ function things(document: PlotDocument): Named[][] {
     (document.closets ?? []).map((closet) => ({ key: `closet:${closet.id}`, name: `Closet ${closet.building ? `${closet.name}, ${closet.building}` : closet.name}`, value: closet })),
     (document.riser?.backbones ?? []).map((backbone) => ({ key: `backbone:${backbone.id}`, name: `Backbone ${closetWord(document, backbone.fromClosetId)} to ${closetWord(document, backbone.toClosetId)}`, value: backbone })),
     (document.issues ?? []).map((issue) => ({ key: `issue:${issue.id}`, name: `Revision ${issue.number}`, value: issue })),
+    // A Device's cables: a port, a far end, a typed length or label changes the run, not the Device
+    // (`device cable-port` replied with an empty list though it moved the port).
+    cablesByDevice(document),
   ];
 }
 

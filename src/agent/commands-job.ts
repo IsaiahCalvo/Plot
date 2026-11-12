@@ -138,6 +138,8 @@ export const JOB_COMMANDS: Command[] = [
         cables: {
           ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
           rows: found.cables.rows,
+          // The schedule prints more rows than the check reads: cable by others and each leg of a composite cable.
+          ...(found.cables.notChecked ? { printedRows: found.cables.rows + found.cables.notChecked, notChecked: `${found.cables.notChecked} rows not checked: cable by others, or a leg of a composite cable` } : {}),
           ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
           // Rows that say TBD because their closet is marked verify in field: owed, and said so on the set.

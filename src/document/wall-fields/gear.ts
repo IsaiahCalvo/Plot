@@ -175,7 +175,7 @@ const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands:
 export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: number, closets?: readonly Closet[]): ClosetGear {
   const warnings: string[] = [];
   const runs = new Map<string, number>();
-  const doors: Device[] = [], cat6: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
+  const doors: Device[] = [], cat6: Device[] = [], reusedData: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
   let fiber = false, nvr = false;
   // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
   // chained off the one before it, never reaches this closet (Mountainside gap 16).
@@ -206,8 +206,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       // Cable already in the walls (a Cable Type marked existing) comes in with nothing new to pull (Watchung gap 11).
       // A speaker fed from the one before it on its zone's loop brings no cable of its own into the closet.
       const onLoop = run.code === "U1" && looped(device);
-      // A reused data run (a camera swapped on its old cable: Clifton's A2, Englewood's A1X) still ends on a patch
-      // panel port and a switch port, so it counts with the CAT6 drops; the Cable and Patching Schedules land it.
+      // A reused data run (a camera swapped on its old cable: Clifton's A2, Englewood's A1X) ends on the patch panel
+      // already there and takes a port on the switch: the switch counts it, a new panel does not.
       // Only reused speaker wire stays out: it rides the zone's line and brings nothing to the closet.
       const type = host.cableTypes.find((one) => one.code === run.code);
       const reused = isExistingCable(type);
@@ -221,7 +221,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
         continue;
       } else if (isCat6) {
         // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
-        if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) cat6.push(device);
+        if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) (reused ? reusedData : cat6).push(device);
       }
       else if (run.code === "A4") for (let k = 0; k < run.count; k += 1) cat6a.push(device);
       else if (run.code === "U1") paging.push(device);
@@ -331,7 +331,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const modelClosets = linkClosetsOf(host as never);
   const modelCloset = modelClosets.find((item) => item.id === closet.key);
   const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
