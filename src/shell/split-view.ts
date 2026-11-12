@@ -726,12 +726,22 @@ function pickerRows(index: number): Row[] {
     setLayout(withPaneContent(layout, index, content));
     // The pane was built again and its button, which held the keys, went with it: the keys go to what he
     // picked (a table's grid takes arrows and typing at once), else to the pane's new button.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    // The menu he picked from can still hold the keys for a frame or two, and a table's grid comes up
+    // late: look for some frames. Looked at once, the keys were sometimes left on nothing after all.
+    const land = (tries: number): void => {
       const active = window.document.activeElement;
-      if (active && active !== window.document.body && active.isConnected) return;
       const pane = window.document.querySelector<HTMLElement>(`[data-split-pane="${index}"]`);
-      (pane?.querySelector<HTMLElement>("[data-schedule-grid]") ?? pane?.querySelector<HTMLElement>("[data-split-pick]"))?.focus({ preventScroll: true });
-    }));
+      const lost = !active || active === window.document.body || !active.isConnected || active.closest("[role=menu], .canvas-menu") !== null;
+      if (!lost && !(active && pane?.contains(active) && active.matches("[data-split-pick]"))) return;
+      const grid = pane?.querySelector<HTMLElement>("[data-schedule-grid]");
+      if (grid) {
+        grid.focus({ preventScroll: true });
+        return;
+      }
+      if (lost) pane?.querySelector<HTMLElement>("[data-split-pick]")?.focus({ preventScroll: true });
+      if (tries > 0) requestAnimationFrame(() => land(tries - 1));
+    };
+    requestAnimationFrame(() => requestAnimationFrame(() => land(content.kind === "table" ? 30 : 2)));
   };
   // His own tables (slice 17) follow Plot's, as in the Schedules pane.
   const tables: Row[] = tableSpecsOf(document).map((spec) => ({ kind: "item", id: `split-table-${spec.id}`, label: spec.title, icon: "table", run: put({ kind: "table", table: spec.id }) }));
