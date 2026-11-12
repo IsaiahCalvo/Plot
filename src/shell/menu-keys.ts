@@ -134,7 +134,9 @@ function onKey(event: KeyboardEvent): void {
       // Space presses the item when the key comes up. Until then it is the menu's key: the schedule
       // under a pick list took it as typing, opened the cell with the list still up, and the Enter
       // after it tried to save a blank Tag (keys-only walk, fault 62).
-      if (event.key === " ") event.stopPropagation();
+      // Enter presses the item at once, and is the menu's too: the schedule under its cell menu took
+      // the same Enter and stepped down a row.
+      if (event.key === " " || event.key === "Enter") event.stopPropagation();
       giveBack(inMenu, openerOf(inMenu));
       return;
     }
