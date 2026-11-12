@@ -16,6 +16,15 @@ export const NORTH_RADIUS_IN = 0.42;
 const EDGE_IN = 0.3;
 const KEY_BOX = { w: 1.1, h: 0.7, gap: 0.12 };
 
+/** The frame Plot keeps for a key plan picture of his own (`Sheet.keyPlanOwn`). */
+const OWN_KEY_TAG = "keyOwnFrame";
+
+/** Where that frame stands, in the Sheet's Viewport inches, or null when the Sheet keeps none. */
+export function ownKeyPlanBox(document: PlotLike, sheet: Sheet): { xIn: number; yIn: number; widthIn: number; heightIn: number } | null {
+  const frame = planFurniture(document, sheet)?.column.drawing.prims.find((prim) => prim.t === "rect" && prim.tag === OWN_KEY_TAG);
+  return frame && frame.t === "rect" ? { xIn: frame.x, yIn: frame.y, widthIn: frame.w, heightIn: frame.h } : null;
+}
+
 /** A Section B plan, the only Sheets that carry a north arrow. */
 export function isFloorPlanSheet(sheet: Pick<Sheet, "id" | "kind">): boolean {
   return sheet.kind === "plan" && /^B\d+$/.test(sheet.id);
@@ -40,7 +49,7 @@ export function isSitePlanSheet(sheet: Pick<Sheet, "name" | "titleBlock">): bool
 
 /** The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. A site plan is on no floor's key plan. */
 export function keyPlanSheets(document: PlotLike, sheet: Sheet): Sheet[] {
-  if (!isFloorPlanSheet(sheet) || isSitePlanSheet(sheet)) return [];
+  if (!isFloorPlanSheet(sheet) || isSitePlanSheet(sheet) || sheet.keyPlanOwn) return [];
   const same = allSheets(document).filter(
     (one) => isFloorPlanSheet(one) && !isSitePlanSheet(one) && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""),
   );
@@ -176,7 +185,8 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
   const keys = keyPlanSheets(document, sheet);
   // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).
   const scale = isFloorPlanSheet(sheet) && !sheet.notToScale ? planScaleOf(sheet) : null;
-  if (deg === null && keys.length === 0 && scale === null) return null;
+  const own = isFloorPlanSheet(sheet) ? sheet.keyPlanOwn : undefined;
+  if (deg === null && keys.length === 0 && scale === null && !own) return null;
   const view = viewportBoxInches(sheet);
   // Laid out in the lower right corner; for another corner, laid out again moved over so its ink meets that corner's edges.
   const layout = (dx: number, dy: number): { prims: Prim[]; keyView: KeyPlanView | null } => {
@@ -190,6 +200,13 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
     const keyView = keys.length ? keyPlanView(sheet, keys, { right, bottom: edgeB - 0.22 }) : null;
     if (keyView) prims.push(...keyViewPrims(sheet, keyView));
     else if (keys.length) prims.push(...keyPlan(right, edgeB, keys, sheet.id));
+    // His own key plan picture: a framed place for it and its title, where Plot's key plan would stand.
+    else if (own) {
+      const x = right - own.widthIn;
+      const y = edgeB - 0.22 - own.heightIn;
+      prims.push({ t: "rect", x, y, w: own.widthIn, h: own.heightIn, sw: 0.6, tag: OWN_KEY_TAG });
+      prims.push({ t: "text", x, y: edgeB, s: "KEY PLAN", size: 10, bold: true, font: "arial", tag: "keyTitle" });
+    }
     // The bar scale stands left of the arrow and the key plan, on the same foot line.
     if (scale !== null) prims.push(...barScale(prims.length > 0 ? inkBox(prims, "arial").x - 0.45 : edgeR - 0.2, edgeB, scale));
     return { prims, keyView };
