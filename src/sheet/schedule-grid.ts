@@ -814,6 +814,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         setStatusTag(state.host, "sc-filter-tag", state.filters.size > 0 ? filterWords(0, 0, false) : null);
       }
       if (state) paintSummary(state);
+      const held = state ? selectionOf(state) : null;
+      if (state && held) lastHeld = { sheet: state.sheet, box: held };
       focusSink();
       if (!state || state.syncing || (!origin && !movingByKey)) return;
       const target = state;
@@ -2759,6 +2761,8 @@ export function linkScheduleRow(deviceId: string | null): void {
 }
 
 /** The cells the grid held when a press outside let them go, for `focusScheduleGrid` to bring back. */
+/** The cells last held in the table, however they were let go. */
+let lastHeld: { sheet: jspreadsheet.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
 let letGo: { sheet: jspreadsheet.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
 
 /**
@@ -2774,7 +2778,11 @@ export function focusScheduleGrid(): boolean {
   jspreadsheet.current = state.sheet;
   if (!selectionOf(state) && state.ids.length > 0) {
     // A press on one of the table's own buttons let the cells go: they come back as they were.
-    const was = letGo && letGo.sheet === state.sheet && letGo.box.y2 < state.ids.length ? letGo.box : null;
+    // The engine lets the cells go by itself on a press it hears first, and then nothing was kept: the
+    // table came back on its first row, and the next arrow moved from there (seen as a test that
+    // missed one run in five).
+    const kept = letGo ?? lastHeld;
+    const was = kept && kept.sheet === state.sheet && kept.box.y2 < state.ids.length ? kept.box : null;
     const x = keyColumnIndex(state.view);
     place(state, was ?? { x1: x, y1: 0, x2: x, y2: 0 }, null);
   }
