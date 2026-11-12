@@ -85,8 +85,15 @@ export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins 
     if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
     const was = before.find((p) => p.key === row.key);
     // The file changed this part since the last wiring: that is the newer word, over a row typed before it.
-    if (!same(row, was) || (was && row.description !== was.description)) return row;
-    return same(own, was) ? row : own;
+    // A by-others state the file shares with the row is the row's own, written out by `spec from`: no change.
+    const buys = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.maker === b.maker && a.partNumber === b.partNumber;
+    const changed = row.byOthers === own.byOthers ? !buys(row, was) : !same(row, was);
+    if (changed || (was && row.description !== was.description)) return row;
+    if (same(own, was)) return row;
+    // `spec from` writes each part's by-others state as the row has it, so a file that states another is a change
+    // made in the file: C3's lock stayed "(by others)" after the spec said EDC buys it (Manchester Phase 3 gap 4).
+    const stated = wiring.parts.find((part) => part.id === newIds.get(row.key))?.byOthers;
+    return typeof stated === "boolean" && stated !== own.byOthers ? { ...own, byOthers: stated } : own;
   });
 }
 
@@ -229,11 +236,13 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical edit",
     usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json]",
-    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list.",
+    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). --note sets the whole notes list: repeat it once for each note to keep, old ones too (plot typical show lists them). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const patch = patchFrom(args, doc);
+        if (patch.parts !== undefined && (!Array.isArray(patch.parts) || patch.parts.some((row) => typeof row !== "object" || row === null || Array.isArray(row))))
+          throw new Error('In --patch, each parts row is an object: {"key":1,"maker":"Verkada","description":"Outdoor Dome Camera","partNumber":"CD53-E","byOthers":false}. A row with a key changes that row; give only the fields that change.');
         return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts) } : patch }];
       }),
   },
@@ -294,7 +303,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical swap-part",
     usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name> | --from <library Typical code>[:<part id>])",
-    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn.",
+    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn.",
     run: (ctx, args) => {
       const library = shownLibrary(ctx.root);
       const named = flag(args, "part");
@@ -306,7 +315,14 @@ export const TYPICAL_COMMANDS: Command[] = [
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
         const chosen = named ? libraryPartNamed(library.parts ?? [], named) : libraryTypicalPart(library.typicals, from!, drawn);
-        return [{ type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction];
+        const swap = { type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction;
+        // A heading that names the part swapped out names the new one: N16 still read "Verkada CD43-E Outdoor Dome"
+        // over a CD53-E (hub, Hoboken, 2026-11-12). A heading that does not name it is his words and stays.
+        const was = rowWords(drawn).partNumber.trim();
+        const now = rowWords(chosen).partNumber.trim();
+        const renamed = (text: string): string => (was && now && was !== now ? text.split(was).join(now) : text);
+        const heading = { ...(renamed(typical.title) !== typical.title ? { title: renamed(typical.title) } : {}), ...(renamed(typical.subtitle) !== typical.subtitle ? { subtitle: renamed(typical.subtitle) } : {}) };
+        return Object.keys(heading).length ? [swap, { type: "editTypical", typicalId: typical.id, patch: heading }] : [swap];
       });
     },
   },

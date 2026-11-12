@@ -248,7 +248,7 @@ describe("bughunt 23: No port, Excel Mount Height and the floor rule's words (bu
     expect(deviceField(cam, "mountHeight")).toBe("");
     const bad = out.report.skipped.filter((s) => s.reason === "bad-cell");
     expect(bad.map((s) => s.tag)).toEqual(["C-1-01", "C-1-09"]);
-    expect(bad[0]!.why).toBe(`Mount Height kept as it was. Type a Mount Height above the floor, like 10 ft or 10'-0". Plot can't read "-3".`);
+    expect(bad[0]!.why).toBe(`Mount Height kept as it was. Type a Mount Height above the floor, like 10 ft or 10'-0", or "Field verify" when the drawings give none. Plot can't read "-3".`);
     // A good height still comes in.
     const good = applyScheduleExcelOn({ document: doc as never, kind: "camera", rows: [row("C-1-01", "12 ft")] });
     expect(deviceField(good.devices.find((d) => d.name === "C-1-01")!, "mountHeight")).toBe("12 ft");

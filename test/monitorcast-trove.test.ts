@@ -66,4 +66,15 @@ describe("MonitorCast panels and Mercury parts", () => {
     // Three doors: one on the head, two on one MR52.
     expect(lines.find((l) => l.includes("MR52"))).toMatch(/\| 1 \|/);
   });
+
+  it("leaves licenses off the Bill of Materials when the job says none, and lists them again", async () => {
+    await ok("device", "set", JOB, "ACP-1-01", "--model", "MonitorCast");
+    for (const [x, door] of [["11", "102"], ["12", "103"], ["13", "104"]]) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},6`, "--door", door!);
+    expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(true);
+    await ok("schedule", "licenses", JOB, "none");
+    expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(false);
+    expect(await ok("schedule", "licenses", JOB)).toEqual({ years: 3, listed: false });
+    await ok("schedule", "licenses", JOB, "on");
+    expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(true);
+  });
 });

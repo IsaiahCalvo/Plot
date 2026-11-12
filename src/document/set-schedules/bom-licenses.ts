@@ -72,6 +72,8 @@ export type LicenseLine = { readonly part: string; readonly description: string;
 
 /** The licenses the bought Devices need, one line per license, in Verkada's order above. */
 export function licenseLines(host: SetScheduleHost, devices: readonly Device[]): LicenseLine[] {
+  // The job lists no licenses (`plot schedule licenses <job> none`).
+  if ((host as { readonly licensesOff?: true }).licensesOff) return [];
   const lines = new Map<string, { part: string; description: string; maker: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; sites?: Set<string> }>();
   // The job's license term (Camden gap 5); EDC's default is three years.
   const years = licenseYearsOf(host as { readonly licenseYears?: LicenseYears });

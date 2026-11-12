@@ -6,6 +6,7 @@ import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
 import { typicalCode, typicalHeading } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
+import { keyNumbers } from "../document/typical-gen/parts.ts";
 import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
 import { arg, flag, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
@@ -114,7 +115,14 @@ export const LIBRARY_COMMANDS: Command[] = [
         const spec = typicalWiring(typical);
         if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet`);
         // The job's code and title, not the preset's it was copied from ("Door Type B4 ..." becomes "Door Type B1 ...").
-        return { ...spec, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }) };
+        // Each keyed part says who buys it as the Typical's row does, so the file shows what prints and a change
+        // made in it reads as one (Manchester Phase 3 gap 4).
+        const keys = keyNumbers(spec);
+        const parts = spec.parts.map((part) => {
+          const row = typical.parts.find((one) => one.key === keys.get(part.id));
+          return row ? { ...part, byOthers: row.byOthers && !row.existing } : part;
+        });
+        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }) };
       })),
   },
   {

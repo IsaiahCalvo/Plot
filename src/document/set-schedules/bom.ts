@@ -592,7 +592,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description" | "orderAs">, where: string, deviceId?: string, system: BomSystem = "", plain?: string): void => {
-    const key = `${product.maker}\u0000${product.model || product.description}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
+    // A model word that names no model ("TBD", "By District") is not one part: a switch and a patch panel both typed
+    // TBD made one row of 4 with the switch's Item and the patch panel's Description (hub, Manchester Phase 3, 2026-11-12).
+    const model = /^(tbd|t\.b\.d\.|by .+|unknown|n\/a|-+)?$/i.test(product.model.trim()) ? `${plain ?? ""}\u0000${product.description}` : product.model;
+    const key = `${product.maker}\u0000${model}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.orderAs ?? product.model, qty: 0, where: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
     entry.qty += 1;
     const device = deviceId ? byId.get(deviceId) : undefined;

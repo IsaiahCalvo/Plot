@@ -86,7 +86,8 @@ describe("bughunt 22: left from bughunt 20", { timeout: 240000 }, () => {
   });
 
   it("refuses a Mount Height Plot can't read, with a plain message (Left 3)", async () => {
-    expect(mountHeightProblem("-3")).toBe(`Type a Mount Height above the floor, like 10 ft or 10'-0". Plot can't read "-3".`);
+    expect(mountHeightProblem("-3")).toBe(`Type a Mount Height above the floor, like 10 ft or 10'-0", or "Field verify" when the drawings give none. Plot can't read "-3".`);
+    expect(mountHeightProblem("Field verify")).toBeNull();
     expect(mountHeightProblem("0 ft")).toContain("above the floor");
     expect(mountHeightProblem("high")).toContain(`Plot can't read "high"`);
     expect(mountHeightProblem("200 ft")).toBe(`Type a Mount Height of 60 ft or less. "200 ft" is taller than Plot takes.`);

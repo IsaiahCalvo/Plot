@@ -1,4 +1,6 @@
 import { JACK_KINDS, TERMINAL_ROLES, type CableSpec, type PartSpec, type TypicalSpec } from "../document/typical-gen/types.ts";
+import { SCENES } from "../document/typical-gen/scenes/index.ts";
+import { keyNumbers } from "../document/typical-gen/parts.ts";
 
 /**
  * Checks on a part or a wiring spec an agent wrote, before Plot draws or
@@ -108,6 +110,16 @@ export function lintSpec(spec: TypicalSpec): Lint {
     const one = lintPart(part);
     out.push(...one.errors);
     advice.push(...one.advice);
+  }
+  // A lifted scene's key list is drawn from its own rows, one per part it keys: `"keyed": false` on one of them
+  // took the row out of the parts list and the Bill of Materials while the page still keyed it
+  // (hub, Clifton Q5, 2026-11-12).
+  const scene = spec.scene ? SCENES[spec.scene] : undefined;
+  if (scene) {
+    const rows = new Set(scene.items.flatMap((item) => (item[0] === "t" && item[8]?.bind?.[0].startsWith("key:") ? [item[8].bind[0].slice(4)] : [])));
+    const keyed = keyNumbers(spec);
+    const off = [...rows].filter((id) => ids.has(id) && !keyed.has(id) && !spec.parts.find((p) => p.id === id)?.keyAs);
+    if (off.length) out.push(`this drawing is a fixed one (${spec.scene}) whose key list keys ${off.join(", ")}: "keyed": false there leaves the page and the parts list at odds. Keep it keyed, and mark the row by others or existing if EDC does not buy it`);
   }
   for (const cable of spec.cables ?? []) {
     // A field cable: a home run EDC pulls (not a cord in the rack, not the electrician's 120 VAC feed).
