@@ -112,8 +112,12 @@ describe("the Schedules pane and the grid", () => {
     expect(row).toBeTruthy();
     const actions = actionsForEdits(view, [{ deviceId: row!, key: view.columns[tag]!.key, value: "C-TEST-01" }]);
     expect(actions[0]).toMatchObject({ type: "setRunLabel", label: "C-TEST-01" });
-    const gray = view.columns.find((column) => column.title === "Length");
+    // Length takes a typed length for that one cable (hub fault list, Nov 10); Pathway stays Plot's.
+    const length = view.columns.find((column) => column.title === "Length");
+    expect(length?.readOnly).toBe(false);
+    expect(actionsForEdits(view, [{ deviceId: row!, key: length!.key, value: "85" }])[0]).toMatchObject({ type: "setRunLength", lengthFt: 85 });
+    const gray = view.columns.find((column) => column.title === "Pathway");
     expect(gray?.readOnly).toBe(true);
-    expect(gray?.why).toBe("Plot measures this along the Pathways on the plan.");
+    expect(gray?.why).toBe("Plot reads this from the Pathways on the plan.");
   });
 });

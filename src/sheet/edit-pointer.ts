@@ -32,7 +32,7 @@ import type { PickItem } from "../document/select.ts";
  */
 
 const DRAG_PX = 5;
-const OFFSET_ASK = "Click a Line, Polyline, Rectangle, Circle or Arc";
+const OFFSET_ASK = "Click a Line, Wall, Polyline, Rectangle, Circle or Arc";
 const TWO_POINT: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar"];
 const WORD: Partial<Record<EditTool, string>> = {
   move: "Moved", copy: "Copied", stretch: "Stretched", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",

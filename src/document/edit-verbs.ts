@@ -79,6 +79,7 @@ function outcome(result: EditResult): EditOutcome {
       ...result.picked.shapes.map((id) => ({ kind: "shape" as const, id })),
       ...result.picked.devices.map((id) => ({ kind: "device" as const, id })),
       ...(result.picked.pathways ?? []).map((id) => ({ kind: "pathway" as const, id })),
+      ...(result.picked.markers ?? []).map((id) => ({ kind: "marker" as const, id })),
     ],
   };
 }
@@ -132,7 +133,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "stretch":
       return outcome(stretchPicks({ ...base, whole: edit.whole, window: edit.window, dxIn: edit.dxIn, dyIn: edit.dyIn, ...(edit.copy ? { stencil: ctx.stencil } : {}) }));
     case "rotate":
-      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
+      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, stencil: ctx.stencil, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
     case "scale":
       return outcome(edit.copy ? copies([flippedScaling(edit)]) : transformPicks({ ...base, placement: flippedScaling(edit) }));
     case "mirror":

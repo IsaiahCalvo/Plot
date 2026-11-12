@@ -101,7 +101,7 @@ function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void 
 /** The repaint lands a frame or two later; each time focus left the pane, hand it back to that field. */
 function keepAhead(key: string, frames: number): void {
   if (!document.activeElement?.closest("[data-closets-pane]")) {
-    const next = document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`);
+    const next = [...document.querySelectorAll<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`)].find((el) => el.getClientRects().length > 0);
     if (next) {
       next.focus({ preventScroll: true });
       if (next instanceof HTMLInputElement) next.select();
@@ -307,8 +307,21 @@ function onClick(event: MouseEvent): void {
   }
   if (!made) return;
   event.preventDefault();
+  const had = new Set((doc.closets ?? []).map((closet) => closet.id));
   const refused = send(made.action, made.done);
   if (refused) showError(target, refused);
+  // Add closet pressed with Enter: the keys go to the new closet's name, picked whole, as a new folder's
+  // name is. They went to the plan, a dozen Tabs from the closet he had just made (keys-only walk, fault 41).
+  else if (made.action.type === "addCloset" && event.detail === 0) {
+    const land = (tries: number): void => {
+      const field = [...document.querySelectorAll<HTMLInputElement>('[data-closets-pane] input[data-cl-field="name"]')].find((item) => item.getClientRects().length > 0 && !had.has(item.dataset.clCloset ?? ""));
+      if (field) {
+        field.focus({ preventScroll: true });
+        field.select();
+      } else if (tries > 0) requestAnimationFrame(() => land(tries - 1));
+    };
+    requestAnimationFrame(() => land(10));
+  }
   // The tag is on the plan, so it is worked in the Viewport, as AutoCAD works
   // model objects in model space. In Sheet mode a press on it picked the
   // Viewport, and "drag it into the room" did nothing (full job walk, 2026-10-21).
@@ -322,21 +335,36 @@ export function bindClosetsPanel(): void {
     const field = event.target;
     // Tab and Shift+Tab move field to field, as the right panel and Excel do. The
     // commit repaints the pane and used to drop the keyboard on the desk.
-    if (event.key === "Tab" && !event.altKey && !event.ctrlKey && (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && field.dataset.clKey && field.closest("[data-closets-pane]")) {
-      const fields = [...document.querySelectorAll<HTMLElement>("[data-closets-pane] [data-cl-key]")].filter((el) => !(el as HTMLInputElement).disabled && el.getClientRects().length > 0);
-      const at = fields.indexOf(field);
-      const next = fields[at + (event.shiftKey ? -1 : 1)];
-      if (at < 0 || !next?.dataset.clKey) return;
+    if (event.key === "Tab" && !event.altKey && !event.ctrlKey && field instanceof HTMLInputElement && field.type !== "checkbox" && field.dataset.clKey && field.closest("[data-closets-pane]")) {
+      // Tab walks the pane in the browser's own order, buttons too. This used to step from field to field
+      // by key only: Main, Delete, Show on plan and Add closet could not be reached with the keys, and
+      // Tab stuck for good on the floor rule when the next key sat in the folded Buildings list (keys-only
+      // walk, fault 42). It steps in only for a changed field, whose commit repaints the pane and would
+      // drop the keys: the commit runs first, then the keys go to the control that follows.
+      if (field.value === (field.dataset.was ?? field.value)) return;
+      const stops = (): HTMLElement[] =>
+        [...document.querySelectorAll<HTMLElement>("[data-closets-pane] :is(input, select, button, summary, [tabindex])")].filter((el) => !(el as HTMLInputElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+      const at = stops().indexOf(field);
+      const to = at + (event.shiftKey ? -1 : 1);
+      const next = stops()[to];
+      if (at < 0 || !next) return;
       event.preventDefault();
-      tabbedTo = next.dataset.clKey;
-      const changed = field instanceof HTMLInputElement && field.type !== "checkbox" && field.value !== (field.dataset.was ?? field.value);
-      const key = tabbedTo;
-      if (changed) field.dispatchEvent(new Event("change", { bubbles: true }));
+      const key = next.dataset.clKey;
+      tabbedTo = key;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
       tabbedTo = undefined;
-      const now = document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`);
+      const now = (key ? stops().find((el) => el.dataset.clKey === key) : undefined) ?? stops()[to];
       now?.focus({ preventScroll: false });
-      if (now instanceof HTMLInputElement) now.select();
-      keepAhead(key, 3);
+      if (now instanceof HTMLInputElement && now.type !== "checkbox") now.select();
+      if (key) keepAhead(key, 3);
+      else {
+        // A button has no key: after the repaint, the control at the same stop takes the keys.
+        const hold = (frames: number): void => {
+          if (!document.activeElement?.closest("[data-closets-pane]")) stops()[to]?.focus({ preventScroll: true });
+          if (frames > 0) requestAnimationFrame(() => hold(frames - 1));
+        };
+        hold(3);
+      }
       return;
     }
     // Esc puts back what the field held and hands the keys to the desk, as a Device's field and a

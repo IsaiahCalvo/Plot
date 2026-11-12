@@ -3,6 +3,7 @@ import type { Closet } from "../document/links/types.ts";
 import type { Sheet } from "../document/model.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { viewportInchesFromClient } from "./desk.ts";
+import { armed } from "../shell/armed.ts";
 
 /**
  * Show on plan sets the closet's tag down the way AutoCAD's INSERT sets down a
@@ -36,6 +37,7 @@ function liveViewport(sheetId: string): { el: HTMLElement; zoom: number } | null
 export function closetInsertArmed(): boolean {
   return disarm !== null;
 }
+armed.closetTag = closetInsertArmed;
 
 /** False when the open Sheet has no plan to place on; the caller then drops it in the middle. */
 export function armClosetInsert(insert: Insert): boolean {
@@ -60,7 +62,7 @@ export function armClosetInsert(insert: Insert): boolean {
   lead.textContent = "Placing";
   const how = document.createElement("span");
   how.className = "frame-pick-how";
-  how.textContent = `${insert.how ?? "Click in its room"}. Esc cancels`;
+  how.textContent = `${insert.how ?? "Click in its room"}, or press Enter. Esc or a right-click cancels`;
   hint.append(lead, ` ${closetSpotText(insert.closet)} `, how);
   const planBox = liveViewport(insert.sheet.id)!.el.getBoundingClientRect();
   hint.style.left = `${Math.round(planBox.left + planBox.width / 2)}px`;
@@ -72,9 +74,12 @@ export function armClosetInsert(insert: Insert): boolean {
     if (!live || !(event.target instanceof Element) || !live.el.contains(event.target)) return null;
     return live;
   };
+  // Where the pointer last was over the plan: Enter sets the tag down there.
+  let over: { x: number; y: number } | null = null;
   const move = (event: PointerEvent): void => {
     const live = inPlan(event);
     ghost.hidden = !live;
+    over = live ? { x: event.clientX, y: event.clientY } : null;
     if (!live) return;
     // The tag's size on screen: how many px one Viewport inch spans here.
     const a = viewportInchesFromClient(live.el, live.zoom, event.clientX, event.clientY);
@@ -101,6 +106,27 @@ export function armClosetInsert(insert: Insert): boolean {
     insert.place({ xIn: center.xIn - size.widthIn / 2, yIn: center.yIn - size.heightIn / 2 });
   };
   const key = (event: KeyboardEvent): void => {
+    // Enter sets the tag down with no mouse, as it drops an armed Stencil Block: under the pointer when it
+    // is over the plan, else in the middle of the plan on screen. Arrows then nudge it into its room.
+    // It did nothing, so the keys alone could not show a closet on the plan (keys-only walk, fault 40).
+    if (event.key === "Enter" && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && target.matches("input, textarea, select, button, a, [contenteditable]")) return;
+      const live = liveViewport(insert.sheet.id);
+      if (!live) return;
+      swallow(event);
+      const plan = live.el.getBoundingClientRect();
+      const desk = (live.el.closest<HTMLElement>("[data-desk]") ?? live.el).getBoundingClientRect();
+      const mid = {
+        x: (Math.max(plan.left, desk.left) + Math.min(plan.right, desk.right)) / 2,
+        y: (Math.max(plan.top, desk.top) + Math.min(plan.bottom, desk.bottom)) / 2,
+      };
+      const at = over ?? mid;
+      end();
+      const center = viewportInchesFromClient(live.el, live.zoom, at.x, at.y, box);
+      insert.place({ xIn: center.xIn - size.widthIn / 2, yIn: center.yIn - size.heightIn / 2 });
+      return;
+    }
     if (event.key !== "Escape") return;
     swallow(event);
     end();

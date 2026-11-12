@@ -2,6 +2,7 @@ import type { Device } from "./device.ts";
 import { angleContains, normalizeAngle, type Point } from "./geom.ts";
 import type { Layer } from "./layers.ts";
 import type { Pathway } from "./pathways.ts";
+import type { Marker } from "./notes.ts";
 import { assertUnlocked, type PickItem } from "./select.ts";
 import { geomSegments, type Shape, type ShapeGeom } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -17,14 +18,18 @@ export type EditPicks = {
   readonly devices: Device[];
   /** Cable routes in the pick: they move, turn and copy with it. */
   readonly pathways?: Pathway[];
+  /** Note markers in the pick: they are points, so they move, turn, scale and mirror with it. */
+  readonly markers?: Marker[];
 };
 
-/** The Shapes, placed Devices and Pathways a pick names on this Sheet. Notes and Markers are not edited here. */
+/** The Shapes, placed Devices, Pathways and note Markers a pick names on this Sheet. Notes are not edited here. */
 export function picksOn(sheet: Sheet, devices: readonly Device[], items: readonly PickItem[]): EditPicks {
   const shapeIds = new Set(items.filter((item) => item.kind === "shape").map((item) => item.id));
   const deviceIds = new Set(items.filter((item) => item.kind === "device").map((item) => item.id));
   const pathwayIds = new Set(items.filter((item) => item.kind === "pathway").map((item) => item.id));
+  const markerIds = new Set(items.filter((item) => item.kind === "marker").map((item) => item.id));
   return {
+    markers: (sheet.markers ?? []).filter((marker) => markerIds.has(marker.id)),
     shapes: sheet.shapes.filter((shape) => shapeIds.has(shape.id)),
     devices: devices.filter(
       (device) => deviceIds.has(device.id) && device.placement.kind === "placed" && device.placement.sheetId === sheet.id,
@@ -34,7 +39,7 @@ export function picksOn(sheet: Sheet, devices: readonly Device[], items: readonl
 }
 
 export function requirePicks(picks: EditPicks, verb: string): void {
-  if (picks.shapes.length === 0 && picks.devices.length === 0 && (picks.pathways?.length ?? 0) === 0) {
+  if (picks.shapes.length === 0 && picks.devices.length === 0 && (picks.pathways?.length ?? 0) === 0 && (picks.markers?.length ?? 0) === 0) {
     throw new Error(`Pick something to ${verb}`);
   }
 }

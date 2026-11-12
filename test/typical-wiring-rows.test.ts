@@ -49,3 +49,32 @@ describe("parts rows from a wiring file", () => {
     expect(rowsOf(made.job, "B4").find((row) => row[0] === rex[0])![3]).toBe("DS161");
   });
 });
+
+describe("notes on a wiring write", () => {
+  const notesOf = (job: string, code: string): readonly string[] => parsePlot(readFileSync(path.join(root, job), "utf8")).typicals.find((t) => typicalCode(t) === code)!.notes;
+
+  it("takes the file's new notes, but keeps notes edited on the Typical unless --file-notes (Englewood N1 to N3)", async () => {
+    const file = path.join(root, "b4.json");
+    await ok("spec", "preset", "Door B4", "--out", file);
+    const spec = JSON.parse(readFileSync(file, "utf8"));
+    spec.notes = { ...(spec.notes ?? {}), paragraphs: ["File note one."] };
+    writeFileSync(file, JSON.stringify(spec));
+    const made = await ok("typical", "new", JOB, "--kind", "door", "--wiring", file);
+    expect(notesOf(made.job, "B4")).toEqual(["File note one."]);
+    // Never edited: the file's next notes come in (River Edge gap 15).
+    spec.notes.paragraphs = ["File note two."];
+    writeFileSync(file, JSON.stringify(spec));
+    await ok("typical", "wiring", JOB, "B4", "--wiring", file);
+    expect(notesOf(made.job, "B4")).toEqual(["File note two."]);
+    // Edited on the Typical: his words stay, and the reply says so.
+    await ok("typical", "edit", JOB, "B4", "--patch", JSON.stringify({ notes: ["Coordinate the strike with the door supplier."] }));
+    spec.notes.paragraphs = ["File note three."];
+    writeFileSync(file, JSON.stringify(spec));
+    const kept = await ok("typical", "wiring", JOB, "B4", "--wiring", file);
+    expect(notesOf(made.job, "B4")).toEqual(["Coordinate the strike with the door supplier."]);
+    expect(kept.note).toMatch(/keeps its own notes/);
+    await ok("typical", "wiring", JOB, "B4", "--wiring", file, "--file-notes");
+    expect(notesOf(made.job, "B4")).toEqual(["File note three."]);
+  });
+});
+

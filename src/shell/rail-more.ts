@@ -201,7 +201,9 @@ function onClick(event: MouseEvent): void {
     sync();
     return;
   }
-  if (open.more && !from.closest("[data-rail-more-pop], .popover, .color-popover, [data-rail-window-pop]")) {
+  // Undo and Redo leave More open: he presses them to watch the numbers in it step back. It closed,
+  // which read as the Device's card going away and the pick with it (Isaiah, 2026-11-10).
+  if (open.more && !from.closest("[data-rail-more-pop], .popover, .color-popover, [data-rail-window-pop], [data-history]")) {
     open.more = null;
     sync();
   }

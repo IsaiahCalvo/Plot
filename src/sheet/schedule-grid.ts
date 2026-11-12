@@ -1,4 +1,5 @@
 import { bindGridZoom } from "./grid-zoom.ts";
+import { armed } from "../shell/armed.ts";
 import jspreadsheet from "jspreadsheet-ce";
 import { wordMeasurer } from "./grid-measure.ts";
 import { fitColumnWidth } from "./grid-fit.ts";
@@ -2350,6 +2351,17 @@ function placeCaret(state: Live, td: HTMLTableCellElement, x: number, y: number)
 function installCellDouble(state: Live): void {
   state.host.addEventListener("dblclick", (event) => {
     const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("tbody td[data-x]") : null;
+    // A cell whose row takes no typing (a counted BOM line, a composite's part) answers a double-click as it
+    // answers F2: it says why. The engine opened an empty editor there and dropped what was typed without a word
+    // (BOM walk on Watchung, Nov 10).
+    if (cell && !cell.classList.contains("editor") && !cell.classList.contains("readonly") && !canEdit(state, Number(cell.dataset.x), Number(cell.dataset.y))) {
+      event.preventDefault();
+      event.stopPropagation();
+      // After the click's own pick has said "Saved": said at once, the words were gone in under a second.
+      const words = lockedWords(state, Number(cell.dataset.x));
+      window.setTimeout(() => state.handlers.onError(words), 600);
+      return;
+    }
     if (cell && !cell.classList.contains("editor")) {
       lastDouble = { cell, clientX: event.clientX, at: Date.now() };
       pendingMode = "edit";
@@ -2617,6 +2629,8 @@ function keyTarget(state: Live): GridKeyTarget {
       setStatusFigures(state.host, "sc-sum-tag", null);
       dropFillOptions();
       if (jspreadsheet.current === state.sheet) {
+        const box = selectionOf(state);
+        letGo = box ? { sheet: state.sheet, box } : null;
         state.sheet.resetSelection();
         jspreadsheet.current = null;
       }
@@ -2744,6 +2758,9 @@ export function linkScheduleRow(deviceId: string | null): void {
   }
 }
 
+/** The cells the grid held when a press outside let them go, for `focusScheduleGrid` to bring back. */
+let letGo: { sheet: jspreadsheet.WorksheetInstance; box: { x1: number; y1: number; x2: number; y2: number } } | null = null;
+
 /**
  * A table opened from its list: the grid takes the keys on its first cell, so an arrow or a typed word
  * works at once, as in the sheet Excel opens to. The keys were left on nothing (the list's button went
@@ -2756,12 +2773,16 @@ export function focusScheduleGrid(): boolean {
   if (window.matchMedia?.("(pointer: coarse)").matches) return true;
   jspreadsheet.current = state.sheet;
   if (!selectionOf(state) && state.ids.length > 0) {
+    // A press on one of the table's own buttons let the cells go: they come back as they were.
+    const was = letGo && letGo.sheet === state.sheet && letGo.box.y2 < state.ids.length ? letGo.box : null;
     const x = keyColumnIndex(state.view);
-    place(state, { x1: x, y1: 0, x2: x, y2: 0 }, null);
+    place(state, was ?? { x1: x, y1: 0, x2: x, y2: 0 }, null);
   }
+  letGo = null;
   state.sink.focus({ preventScroll: true });
   return true;
 }
+armed.focusGrid = focusScheduleGrid;
 
 /**
  * A double-click on a row of a printed table opens the grid with that row

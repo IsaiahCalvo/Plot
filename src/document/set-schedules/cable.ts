@@ -2,7 +2,7 @@ import { closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, deviceHomeFeet, estimateFeet } from "./route-estimate.ts";
+import { backboneCableFeet, deviceHomeFeet, estimateFeet, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { spotPlacement, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
@@ -323,7 +323,6 @@ function alarmHopOf(host: SetScheduleHost, device: Device): NonNullable<Intrusio
   return hit.points.get(device.id)?.from ?? null;
 }
 
-const square = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
 
 /**
  * A zone or bus run that ends on a board out in the field: "BE-1-03, Corridor 104", measured square
@@ -346,7 +345,7 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
-  const feet = estimateFeet(square(a, b) / scale / 12);
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, to ${head.name}` };
 }
 
@@ -384,10 +383,11 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const location = deviceField(panel, "location").trim();
   const closet = location ? `${panel.name}, ${location}` : panel.name;
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
+  // The real spots, not symbols moved off them (PR #330), squared to the building (the schedule branch).
   const a = spotPlacement(device);
   const b = spotPlacement(panel);
   if (a.kind !== "placed" || b.kind !== "placed") return null;
-  const feet = estimateFeet((Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn)) / scale / 12);
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
 }
 
@@ -396,7 +396,8 @@ const TYPED_LENGTH = "Typed length";
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   const where = whereMeasured(host, device, run);
-  const typed = typedCableFeet(deviceField(device, "cableLength"));
+  // A length typed on this one cable (the Cable Schedule's Length cell) wins over the Device's one typed length.
+  const typed = run?.lengthFt ?? typedCableFeet(deviceField(device, "cableLength"));
   if (typed === null) return where;
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
@@ -608,7 +609,23 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
   if (!/^U1H?$/.test(run.code)) return false;
   const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
-  return head === "pa" || head === "amp";
+  if (head !== "pa" && head !== "amp") return false;
+  // Only when a speaker's row does carry it. Watchung's 40 new speakers ride the school's old lines (U9, reused),
+  // so the amplifiers' 13 new U1 lines were on the Cable Schedule and nowhere on the BOM (Cable Schedule walk, Nov 10).
+  return ampsWithSpeakerLines(host).has(run.deviceId);
+}
+
+const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; amps: Set<string> }>();
+
+/** The amplifiers and head ends with a speaker of theirs that runs a new 70 V line (U1, U1H) of its own. */
+function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
+  const known = speakerLines.get(host.devices);
+  if (known && known.typicals === host.typicals && known.cableTypes === host.cableTypes) return known.amps;
+  const lined = new Set(cableRunsOf(host).filter((run) => /^U1H?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
+  const amps = new Set<string>();
+  for (const zone of pagingZones(host as never)) if (zone.amp && zone.speakers.some((speaker) => lined.has(speaker.device.id))) amps.add(zone.amp.device.id);
+  speakerLines.set(host.devices, { typicals: host.typicals, cableTypes: host.cableTypes, amps });
+  return amps;
 }
 
 /**
@@ -651,7 +668,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "to", header: "To", weight: 1.5, align: "center" },
   { key: "terminations", header: "Terminations", weight: 2 },
   { key: "pathway", header: "Pathway", weight: 1.3 },
-  { key: "length", header: "Length", weight: 0.6, align: "center" },
+  { key: "length", header: "Length", weight: 0.6, edit: { kind: "runLength" }, align: "center" },
   { key: "typical", header: "Typical", weight: 0.6, align: "center" },
   { key: "sheet", header: "Sheet", weight: 0.6, align: "center" },
 ];
@@ -709,11 +726,23 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
           "",
           riser ? drawingNumber(riser.id) : "",
         ],
-        locked: ["tag", "location"],
+        locked: ["tag", "location", "length"],
       });
     }
   }
   return rows;
+}
+
+/**
+ * The Cable Schedule as a table to type in: Pathway and Length are always there, though a job with neither prints
+ * without them, so a length can be typed on a plan that has no scale to measure on (hub fault list, Nov 10).
+ */
+export function withRouteColumns(table: SetTable): SetTable {
+  if (table.columns.length === COLUMNS.length) return table;
+  const has = new Set(table.columns.map((column) => column.key));
+  // Each of Plot's columns takes its printed cell; a column the print dropped is blank on every row.
+  const from = COLUMNS.map((column) => (has.has(column.key) ? table.columns.findIndex((one) => one.key === column.key) : -1));
+  return { ...table, columns: COLUMNS, groups: table.groups.map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, cells: from.map((at) => (at < 0 ? "" : (row.cells[at] ?? ""))) })) })) };
 }
 
 /** Before a length measured on a plan marked not to scale. */
@@ -726,8 +755,9 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   // A length measured on a plan marked not to scale is marked approximate, the drafting way: "±21 ft" (`Sheet.notToScale`).
   // In the Length cell, not in words beside it: longer Pathway words wrapped and cost Varisco a Sheet. A typed length is his own figure; every other one is measured, whatever its Pathway says ("Home run to MDF" on Saint James went unmarked).
   const notToScale = new Set(host.sections.flatMap((section) => section.sheets.filter((sheet) => (sheet as { notToScale?: true }).notToScale).map((sheet) => sheet.id)));
+  const typedRuns = new Set((host.cableRuns ?? []).filter((run) => run.lengthFt !== undefined).map((run) => run.id));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
-    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
+    run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length;
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],
