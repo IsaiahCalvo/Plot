@@ -24,10 +24,10 @@ function parts(jacks: number, cat: Cat, ceiling: boolean): PartSpec[] {
     id: "FP", kind: "other", label: "Faceplate", keyText: `Leviton, QuickPort Single-Gang Faceplate, ${jacks}-Port, 41080-${jacks}WP`,
     productId: `Leviton 41080-${jacks}WP`, size: { w: 2.78, h: 4.54, d: 0.2 },
     mount: ceiling ? { heightIn: 0, ref: "ceiling" } : { heightIn: 18, ref: "floor" }, slot: ceiling ? "ceiling" : "wall", face: "both",
-    dimension: !ceiling, terminals: [], art: `vendor:leviton/41080-${jacks >= 4 ? 4 : jacks}xP:front|netPlate${jacks >= 4 ? 4 : 2}`,
+    dimension: !ceiling, terminals: [], art: `vendor:leviton/41080-${jacks >= 4 ? 4 : jacks}xP:front|netPlate${jacks >= 4 ? 4 : jacks === 1 ? 1 : 2}`,
   };
   const jackParts: PartSpec[] = Array.from({ length: jacks }, (_, k) => ({
-    id: `JK${k + 1}`, kind: "telecomOutlet", label: jacks > 1 ? `Jack ${LETTERS[k]}` : "Telecom Outlet", keyText: `${jackKey(cat)} (Qty ${jacks})`,
+    id: `JK${k + 1}`, kind: "telecomOutlet", label: jacks > 1 ? `Jack ${LETTERS[k]}` : "Telecom Outlet", keyText: jacks > 1 ? `${jackKey(cat)} (Qty ${jacks})` : jackKey(cat),
     productId: cat === "A4" ? "Leviton 6AUJK-RW6" : "Leviton 61110-RW6", size: { w: 0.6, h: 0.82, d: 1.2 },
     mount: plate.mount, slot: plate.slot, face: "both", role: "inEnclosure", within: "JB",
     terminals: [{ name: "Jack", jack: "rj45", role: "data" }], ...(k > 0 ? { keyAs: "JK1" } : {}),
@@ -91,3 +91,5 @@ export function dataOutlet(code: string, jacks: number, cat: Cat, where: "wall" 
 export const NET_J1 = dataOutlet("J1", 2, "A1", "wall");
 export const NET_J2 = dataOutlet("J2", 4, "A1", "wall");
 export const NET_J3 = dataOutlet("J3", 1, "A1", "ceiling");
+/** One jack on the wall: the commonest drop on a cabling job, and the library had none (hub, Rahway, 2026-11-12). */
+export const NET_J4 = dataOutlet("J4", 1, "A1", "wall");

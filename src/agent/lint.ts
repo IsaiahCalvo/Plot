@@ -47,7 +47,8 @@ export function lintPart(part: PartSpec, where = part.id): Lint {
   if (!part.id || !/^[A-Za-z0-9_-]+$/.test(part.id)) at("give the part a short id of letters and numbers, like PS or ML");
   if (!part.kind) at("give the part a kind (lock, maglock, powerSupply, ...)");
   if (!part.label?.trim()) at("give the part a label, the words in its wiring box");
-  if (!part.productId?.trim()) at('name the product by maker and model in productId, like "Altronix AL400ULACM"');
+  // A part by others whose model nobody knows yet ("furnished by the District") needs no made-up product name.
+  if (!part.productId?.trim() && !part.byOthers) at('name the product by maker and model in productId, like "Altronix AL400ULACM" (a part with byOthers: true may leave it blank)');
   if (!part.size || SIZE_KEYS.some((k) => !(typeof part.size[k] === "number" && part.size[k] > 0))) at("give its real size in inches: size { w, h, d } from the maker's sheet");
   if (!part.mount || typeof part.mount.heightIn !== "number") at("give its mounting height: mount { heightIn, ref }");
   if (!part.slot) at("give its slot (where it sits on the elevation)");

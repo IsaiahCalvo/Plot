@@ -107,7 +107,8 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
     const own = pageOf.get(device.placement.kind === "placed" ? device.placement.sheetId : "")!;
     // Head-end gear is a labelled box on its plan with no bubble (tag ruling, Nov 3): its tag is in the schedules only.
     if (!isHeadEnd(document, device) && !pageHolds(pages[own], device.name)) notOnPlan.push(device.name);
-    if (!pages.some((page, index) => index !== own && pageHolds(page, device.name))) onNoOtherPage.push(device.name);
+    // An Existing Device is shown on its plan and kept off every schedule (device-status.ts), so its plan is its only page.
+    if (isWork(device) && !pages.some((page, index) => index !== own && pageHolds(page, device.name))) onNoOtherPage.push(device.name);
   }
   return { devices: placed.length, notOnPlan, onNoOtherPage };
 }

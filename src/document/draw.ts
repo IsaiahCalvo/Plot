@@ -411,7 +411,7 @@ function backgroundOf(value: unknown): { background?: TextBackground } {
 
 /** A Text box or Callout's own size from an action (text-size.ts), with the side its words sit on. */
 function textSizeInput(sizePt: number | undefined, align?: "left" | "center"): { sizePt?: number; align?: "left" | "center"; weight?: "regular" } {
-  if (sizePt === undefined) return {};
+  if (sizePt === undefined) return align === "center" ? { align } : {};
   const size = parseTextSize(sizePt);
   if (size === null) throw new Error(`Pick a text size from ${textSizeLabel(TEXT_SIZE_MIN_PT)} to ${textSizeLabel(TEXT_SIZE_MAX_PT)}`);
   // A note drawn at a size is set regular, as Schneider's plan notes are; a centered closet tag stays bold (UI audit 22).

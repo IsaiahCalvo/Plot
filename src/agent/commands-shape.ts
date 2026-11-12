@@ -1,9 +1,10 @@
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { canFill, cleanFillStyle, fillOf, fillWord, type FillStyleInput } from "../document/fill-style.ts";
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { HATCH_PATTERNS, hatchPattern } from "../document/hatch.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { allSheets, type Sheet } from "../document/sheet.ts";
+import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { TextLook } from "../document/text-look.ts";
 import { boldWidthIn, regularWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
@@ -222,6 +223,19 @@ function wallColorAt(sheet: Sheet, ends: readonly { xIn: number; yIn: number }[]
   return `#${pick.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/**
+ * What a black line of a PDF plan prints as under the plan's tone: the color a wall patch takes there, since
+ * the patch is drawn over the plan and is not toned with it (hub, South Amboy B06: a black bar beside grey
+ * walls on a Color plan at 60%). Faded lands black on Underlay Gray #7B8290 at 55% over the paper; Color and
+ * Photo mix it toward the paper by the opacity alone.
+ */
+function tonedBlack(sheet: Sheet): string {
+  const display = underlayDisplayOf(sheet.viewport.underlay);
+  const base = display.tone === "faded" ? [0x7b, 0x82, 0x90].map((c) => 255 - 0.55 * (255 - c)) : [0, 0, 0];
+  const mixed = base.map((c) => Math.round(255 - display.opacity * (255 - c)));
+  return `#${mixed.map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0")).join("")}`;
+}
+
 function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures): string {
   const picture = sheet.viewport.underlay?.source.kind === "image";
   const want = (word ?? (picture ? "plan" : "paper")).trim().toLowerCase();
@@ -305,7 +319,7 @@ export const SHAPE_COMMANDS: Command[] = [
     name: "shape wipeout",
     usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --line "x,y x,y" --thick 0.08 | --ids a,b [--color plan|wall|paper|5a5f63]',
     summary:
-      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; black on a PDF plan). One undo step.",
+      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; on a PDF plan, black as the plan's tone prints it, so the bar matches a faded plan's walls). The reply lists the Wipeouts on that Sheet. One undo step.",
     run: async (ctx, args) => {
       const outline = wipeoutOutline(args);
       const ids = words(args, "ids", "shape ids, comma separated");
@@ -321,7 +335,7 @@ export const SHAPE_COMMANDS: Command[] = [
           if ("ends" in outline && outline.ends) {
             // A wall patch takes the wall's own color past its ends; on a PDF plan, black.
             const { ends, ...shape } = outline;
-            const wall = color === undefined || color.trim().toLowerCase() === "wall" ? (wallColorAt(sheet, ends, pictures.get(sheet.id) ?? null) ?? "#000000") : wipeoutColor(sheet, color, outlineBox(pts), pictures);
+            const wall = color === undefined || color.trim().toLowerCase() === "wall" ? (wallColorAt(sheet, ends, pictures.get(sheet.id) ?? null) ?? (sheet.viewport.underlay ? tonedBlack(sheet) : "#000000")) : wipeoutColor(sheet, color, outlineBox(pts), pictures);
             return [{ type: "drawWipeout", sheetId: sheet.id, ...shape, color: wall }];
           }
           return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures) }];
@@ -338,14 +352,16 @@ export const SHAPE_COMMANDS: Command[] = [
       };
       const result = write(ctx, args, steps, "Wipeout");
       if (flag(args, "dry-run")) return result;
-      return { ...result, wipeouts: read(ctx, args, (doc) => allSheets(doc).flatMap((sheet) => sheet.shapes.filter((s) => s.wipeout).map((s) => ({ sheet: sheet.id, ...shapeRow(s) })))) };
+      // Only where it worked: every Wipeout of a big job ran to pages (hub, South Amboy).
+      const on = new Set(read(ctx, args, (doc) => (outline ? [findSheetRef(doc, arg(args, 1, "")).id] : findShapes(doc, ids!).map(({ sheet }) => sheet.id))));
+      return { ...result, wipeouts: read(ctx, args, (doc) => allSheets(doc).filter((sheet) => on.has(sheet.id)).flatMap((sheet) => sheet.shapes.filter((s) => s.wipeout).map((s) => ({ sheet: drawingNumber(sheet.id), ...shapeRow(s) })))) };
     },
   },
   {
     name: "shape text",
-    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
+    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
     summary:
-      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
       const color = words(args, "color", "a hex code like 000000");
@@ -360,6 +376,7 @@ export const SHAPE_COMMANDS: Command[] = [
         ...(flag(args, "italic") !== undefined ? { italic: true } : flag(args, "upright") !== undefined ? { italic: false } : {}),
       };
       const hasLook = Object.keys(look).length > 0;
+      const hasFace = Boolean(look.rotDeg) || look.family !== undefined || look.italic === true;
       const stroke = color === undefined ? undefined : { color: color.startsWith("#") ? color : `#${color}` };
       if (ids !== undefined) {
         if (!hasLook && !stroke) throw new ArgsError("Say what to change: --bold, --regular, --rotate, --font, --italic, --upright or --color.");
@@ -386,6 +403,7 @@ export const SHAPE_COMMANDS: Command[] = [
       const width = num(args, "width");
       const background = words(args, "background", "none, white or border");
       if (background !== undefined && !["none", "white", "border"].includes(background)) throw new ArgsError(`--background takes none, white or border, not "${background}".`);
+      const centered = Boolean(center) && /\n/.test(text) && !hasFace;
       const before = new Set(read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((s) => s.id)));
       const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -398,8 +416,11 @@ export const SHAPE_COMMANDS: Command[] = [
           ...(width !== undefined ? { widthIn: width } : { widthIn: fitWidthIn(text, size, look.weight === "bold"), heightIn: 0.05 }),
           ...(size !== undefined ? { sizePt: size } : {}),
           background: (background ?? "none") as "none" | "white" | "border",
+          // A name of several lines set by its middle reads centered line by line, as a room name is lettered.
+          ...(centered ? { align: "center" as const } : {}),
           ...(stroke ? { stroke } : {}),
-          ...(hasLook ? { look } : {}),
+          // Centered lines keep the weight a sized box gets (regular), not a closet tag's bold.
+          ...(hasLook || (centered && size !== undefined) ? { look: centered && size !== undefined && look.weight === undefined ? { ...look, weight: "regular" as const } : look } : {}),
         });
         if (!center) return [draw({ xIn: at.x, yIn: at.y })];
         // --center: draw it once on a copy to learn its size (a turned line's box too), then put its middle on the spot.
@@ -413,11 +434,23 @@ export const SHAPE_COMMANDS: Command[] = [
     },
   },
   {
-    name: "shape delete",
-    usage: "plot shape delete <job> <ids>",
-    summary: "Delete Shapes by id (comma separated; a unique start of an id works; plot shape list shows them), as picking them and pressing Delete. A Shape on a locked Layer is refused. One undo step.",
+    name: "shape move",
+    usage: "plot shape move <job> <ids> --by 0.5,-0.25",
+    summary: "Move Shapes by id (comma separated; a unique start of an id works), by inches across and down (minus is left and up), as dragging them does: a Text, a Wipeout, a Line. A Shape on a locked Layer is refused. One undo step.",
     run: (ctx, args) => {
-      const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, arg(args, 1, "the shape ids")).map(({ sheet, ids }) => ({ type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }));
+      const by = parsePairArg(args, "by", "inches across and down, like 0.5,-0.25");
+      const ids = words(args, "ids", "shape ids, comma separated") ?? arg(args, 1, "the shape ids");
+      const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, ids).map(({ sheet, ids: list }) => ({ type: "moveShapes", sheetId: sheet.id, shapeIds: list, dxIn: by.x, dyIn: by.y }));
+      const result = write(ctx, args, steps, "Move");
+      return { ...result, ...(flag(args, "dry-run") ? {} : { shapes: read(ctx, args, (doc) => findShapes(doc, ids).flatMap(({ sheet, ids: list }) => sheet.shapes.filter((s) => list.includes(s.id)).map((s) => ({ sheet: drawingNumber(sheet.id), ...textRow(s) })))) }) };
+    },
+  },
+  {
+    name: "shape delete",
+    usage: "plot shape delete <job> <ids>  |  plot shape delete <job> [<sheet>] --ids a,b",
+    summary: "Delete Shapes by id (comma separated; a unique start of an id works; plot shape list shows them), as picking them and pressing Delete. --ids works too, as shape text and shape wipeout take them. A Shape on a locked Layer is refused. One undo step.",
+    run: (ctx, args) => {
+      const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, words(args, "ids", "shape ids, comma separated") ?? arg(args, 1, "the shape ids")).map(({ sheet, ids }) => ({ type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }));
       return write(ctx, args, steps, "Delete");
     },
   },
