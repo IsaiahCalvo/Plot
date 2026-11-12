@@ -403,7 +403,12 @@ export const SHAPE_COMMANDS: Command[] = [
       const width = num(args, "width");
       const background = words(args, "background", "none, white or border");
       if (background !== undefined && !["none", "white", "border"].includes(background)) throw new ArgsError(`--background takes none, white or border, not "${background}".`);
-      const centered = Boolean(center) && /\n/.test(text) && !hasFace;
+      // Several lines print in Plot's own typeface, Arial: --font arial on them asks for what they get, so it is no
+      // reason to refuse (hub, Alpine B04 "ADMIN / OFFICE", 2026-11-12). Another typeface, a turn or italic is one line's.
+      if (/\n/.test(text.trim()) && (look.family === "arial" || look.family === null) && !look.rotDeg && look.italic !== true) delete (look as { family?: unknown }).family;
+      const plain = !(Boolean(look.rotDeg) || look.family !== undefined || look.italic === true);
+      if (/\n/.test(text.trim()) && !plain) throw new ArgsError("Text of several lines prints upright in Arial. For another typeface, italic or a turn, give each line its own plot shape text.");
+      const centered = Boolean(center) && /\n/.test(text) && plain;
       const before = new Set(read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((s) => s.id)));
       const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));

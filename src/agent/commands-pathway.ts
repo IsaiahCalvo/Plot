@@ -206,7 +206,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "device tag",
     usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
-    summary: "Pin a Device's tag bubble at an offset from it: Sheet inches from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
+    summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
     run: (ctx, args) => {
       let said: TagSaid[] = [];
       const result = write(ctx, args, (doc) => {

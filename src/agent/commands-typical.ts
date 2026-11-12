@@ -236,7 +236,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical edit",
     usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json]",
-    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list.",
+    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). --note sets the whole notes list: repeat it once for each note to keep, old ones too (plot typical show lists them). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
