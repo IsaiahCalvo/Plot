@@ -7,6 +7,8 @@
  */
 export function keepKeysOn(selector: string, frames = 90): void {
   if (typeof requestAnimationFrame !== "function") return;
+  // A click made by code, not by his key, moves no keys: they stay where he has them.
+  if (window.event && !window.event.isTrusted) return;
   watch(selector, frames, untilHeActs());
 }
 

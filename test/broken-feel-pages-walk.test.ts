@@ -365,11 +365,12 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await floor.click();
     await page.keyboard.press("End");
     await page.keyboard.type("9");
+    expect(await floor.inputValue()).toBe(`${was}9`);
     await page.keyboard.press("Escape");
+    // It used to do nothing: the 9 stayed, and the next click saved it. (No fixed wait: the slow runner took longer.)
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
     await page.waitForTimeout(300);
-    // It used to do nothing: the 9 stayed, and the next click saved it.
     expect(await floor.inputValue()).toBe(was);
-    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
     expect(await page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label"))).toBe("Nothing to undo");
     // The panel stays open: Esc left the field, no more.
     expect(await floor.isVisible()).toBe(true);
@@ -612,11 +613,27 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 3 });
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: "right" });
     // The menu of the Device picked before opened, and the click that closed it dropped a Device.
-    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 }).catch(async (error: unknown) => {
+      // This step missed twice on the slow runner and never here: say what the page held when it did.
+      const held = await page.evaluate(() => {
+        const active = document.activeElement;
+        return `keys on <${active?.tagName.toLowerCase()} class="${active?.className}">, Stencil ${document.querySelector('.left-panel [data-block-id="block-cr"]')?.getClientRects().length ? "open" : "shut"}, menu ${document.querySelector(".canvas-menu") ? "open" : "none"}, desk focus ${document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus}`;
+      });
+      throw new Error(`the right-click did not stop the placing: ${held}`, { cause: error });
+    });
     expect(await page.locator(".canvas-menu:visible").count()).toBe(0);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.waitForTimeout(500);
     expect(await marks()).toBe(before);
+    // With the keys still on the tile (a slow machine hands them to the plan later), Esc shut the
+    // Stencil and left the tile riding.
+    await page.locator('.left-panel [data-block-id="block-cr"]:visible').click();
+    await page.waitForSelector("[data-place-done]");
+    await page.locator('.left-panel [data-block-id="block-cr"]:visible').focus();
+    expect(await page.evaluate(() => document.activeElement?.matches('[data-block-id="block-cr"]') ?? false)).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
+    expect(await page.locator('.left-panel [data-block-id="block-cr"]:visible').count()).toBe(1);
     // The closet tag: the hint names the right-click, and it cancels.
     await page.locator('[data-left-panel="closets"]').click();
     await page.locator(".left-panel:visible [data-cl-add]").click();
@@ -899,6 +916,11 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.activeElement === document.querySelector("[data-left-panel-host] .ml-row"))).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.waitForFunction(() => document.activeElement === document.querySelectorAll("[data-left-panel-host] .ml-row")[1], undefined, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
+    // With the keys on any other control of the panel, an arrow is not the plan's either.
+    await page.locator("[data-left-panel-host] .left-pane:not([hidden]) [data-left-close]").focus();
+    await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(700);
     expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
     await page.context().close();
