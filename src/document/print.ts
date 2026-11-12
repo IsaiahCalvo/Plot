@@ -255,6 +255,9 @@ function intersectRect(a: { x: number; y: number; w: number; h: number }, b: { x
   return { x, y, w: Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x), h: Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y) };
 }
 
+/** Under this many pixels to the paper inch a picture's pixels show as squares on a plotter unless the viewer smooths them. */
+const SMOOTH_UNDER_PX_PER_IN = 200;
+
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
   // An empty Viewport prints blank paper: the word "Viewport" is a screen hint only.
@@ -296,6 +299,8 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           bytes: image.bytes,
           filter: image.filter,
           colorSpace: image.colorSpace,
+          // A picture with few pixels to the inch (a plan pasted into Visio, set large) prints with soft edges, not square pixels (Manchester Phase 3).
+          smooth: image.width / Math.max(place.widthIn, 1e-9) < SMOOTH_UNDER_PX_PER_IN,
           // With levels, the tone is three blend fills over the picture instead (below).
           ...(display.tone === "faded" && burn === null ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });

@@ -86,8 +86,12 @@ const LEADER_KNOT = RING_COST * 2;
 const LINE_COST = 8;
 /** A bubble in a camera's view costs more than a ring out. */
 const IN_VIEW_COST = RING_COST * 1.5;
-/** A bubble on the architect's words (a room name) costs a bit more than on a line. */
-const TEXT_COST = 12;
+/**
+ * A bubble on the architect's words (a room name) costs more than one ring out: on a plan where the room names are
+ * all that tells one door from the next (Manchester Phase 3, B02), a bubble takes a leader sooner than cover one.
+ * It was 12, under a ring, and bubbles sat on GIRLS, LOUNGE, MEN and WOMEN with clear paper one step away.
+ */
+const TEXT_COST = 45;
 /** Plot's own words on the plan (a door number, a keyed note oval, a route's size, a match line label): a bubble covers one only when nothing else is left. */
 const OWN_TEXT_COST = 500;
 
