@@ -685,6 +685,8 @@ function saveSoon(okPrefix: string): void {
 }
 /** When the pointer last moved or a key or button last went down. */
 let handAt = 0;
+/** When a button or key last went down or the wheel last turned. */
+let pressAt = 0;
 const HAND_REST_MS = 150;
 const SAVE_WAIT_MAX_MS = 1200;
 if (typeof window !== "undefined") {
@@ -692,6 +694,11 @@ if (typeof window !== "undefined") {
     handAt = performance.now();
   };
   for (const kind of ["pointermove", "pointerdown", "keydown", "wheel"] as const) window.addEventListener(kind, seen, { capture: true, passive: true });
+  // A view changes only under a press, a key or the wheel; the pointer passing over the desk moves nothing.
+  const pressed = (): void => {
+    pressAt = performance.now();
+  };
+  for (const kind of ["pointerdown", "keydown", "wheel"] as const) window.addEventListener(kind, pressed, { capture: true, passive: true });
 }
 
 // Critique 6, finding 5: a reload inside those 280 ms asked "Leave site?" and,
@@ -3349,6 +3356,8 @@ function withViewportViews(document: PlotDocument): PlotDocument {
   return applyAction({ document, action: { type: "setViewportViews", views: mainViewportViews() } });
 }
 
+/** When the job on the desk was opened, on the clock `handAt` reads. */
+let jobOpenedAt = 0;
 /** Whether this page load has taken a job's saved Viewport views yet. */
 let viewsSeeded = false;
 let viewSaveTimer: number | undefined;
@@ -3364,6 +3373,9 @@ onViewportViewMoved(() => {
     viewSaveTimer = undefined;
     if (!state.document || !state.openPath) return;
     if (withViewportViews(state.document) === state.document) return;
+    // The view a job opens to is Plot's own fit, not his: it is kept with his next edit, and opening
+    // a job to look at it does not write the file (2026-11-12).
+    if (pressAt < jobOpenedAt) return;
     saveSoon("Saved");
   }, 800);
 });
@@ -7282,7 +7294,7 @@ async function createAndSave(): Promise<void> {
     history.reset(saved.document);
     forgetJobViews();
     state.openPath = saved.path;
-    guardOpened(saved.path, saved.revision ?? null);
+    guardOpened(saved.path, saved.revision ?? null, saved.document);
     // Open on the first floor plan, where the work starts, not on the cover.
     state.selectedSheetId = allSheets(saved.document).find((sheet) => sheet.kind === "plan")?.id ?? allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
@@ -7390,7 +7402,9 @@ async function openExisting(relativePath: string): Promise<void> {
     if (liveDue && state.document && !state.busy) {
       liveDue = false;
       makeLiveOnOpen(state.document, {
-        save: () => void persistOpen(""),
+        // Nothing in the notes changed: the mark that they were looked at rides his next save, so
+        // opening a job to look at it does not write the file (2026-11-12).
+        save: () => undefined,
         say: (message) => {
           setStatus(message);
           render();
@@ -7437,7 +7451,7 @@ async function openJob(relativePath: string): Promise<void> {
     if (liveDue) state.document = { ...state.document, notesLive: true };
     // A job from before Contrast: its plans are measured here, once, while the job is still opening, so the
     // desk's first paint is already the settled tone (no pale plan that darkens a moment later). The marks go
-    // in before the history starts, as the notes mark does, and the job saves once it is on screen.
+    // in before the history starts, as the notes mark does, and are written with his next edit.
     const plansSettled = await settlePlansOnOpen(state.document);
     if (plansSettled) state.document = plansSettled;
     history.reset(state.document);
@@ -7451,7 +7465,8 @@ async function openJob(relativePath: string): Promise<void> {
       seedViewportViews(opened.document.viewportViews);
     }
     state.openPath = opened.path;
-    guardOpened(opened.path, opened.revision ?? null);
+    jobOpenedAt = performance.now();
+    guardOpened(opened.path, opened.revision ?? null, opened.document);
     jobExcelEdits = false;
     void refreshJobExcelEdits();
     state.jobFolder = jobFolderFromRelativePath(opened.path);
@@ -7470,7 +7485,8 @@ async function openJob(relativePath: string): Promise<void> {
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
     if (otherJob) landKeysOnJob(false);
-    if (plansSettled && !blocksEdits()) void persistOpen("");
+    // The marks a first open leaves (plans measured, notes looked at) ride the next save of his own:
+    // opening a job to look at it does not write the file (2026-11-12).
   } catch (error) {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
     // The banner says it once, with the backup; a toast on top said it twice (critique 6).
@@ -8322,6 +8338,15 @@ configureSaveGuard({
     history.checkpoint({ document, label });
     if (state.selectedSheetId && !findSheet(document, state.selectedSheetId)) state.selectedSheetId = sheetToOpen(document);
     render();
+  },
+  rebase: (merged, label) => {
+    // Pages Plot draws are laid out again from the job with both edits in it.
+    const next = settleDragPages(merged);
+    state.document = next;
+    history.checkpoint({ document: next, label });
+    if (state.selectedSheetId && !findSheet(next, state.selectedSheetId)) state.selectedSheetId = sheetToOpen(next);
+    render();
+    return next;
   },
 });
 bindGlobalKeys();
