@@ -91,7 +91,10 @@ async function onFocusIn(event: FocusEvent): Promise<void> {
   if (!row || row.classList.contains("is-picked") || !notesListActions.current) {
     return;
   }
+  const left = leaves;
   await notesListActions.current.select(id);
+  // He pressed Esc while the pick was being saved: the caret stays out of the note.
+  if (left !== leaves) return;
   if (document.activeElement !== fieldFor(id)) {
     focusNoteRow(id, caret);
   }
@@ -223,7 +226,15 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
   }
   if (event.key === "Escape") {
     event.preventDefault();
+    // He left the note: a paint that began while he was in it must not put the caret back (keepNoteFocus).
+    leaves += 1;
     field.blur();
+    // The plan takes the keys: they fell to nothing, so the next Esc, arrow or Delete did nothing (fault 53).
+    const toDesk = (): void => {
+      if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.focus({ preventScroll: true });
+    };
+    toDesk();
+    requestAnimationFrame(toDesk);
   }
 }
 
@@ -236,6 +247,9 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
  * the next letters opened the command line instead of reaching the note.
  * `main.ts` calls this around each paint.
  */
+/** Counts each Esc out of a note, so a paint in flight knows he has left. */
+let leaves = 0;
+
 export function keepNoteFocus(): () => void {
   const active = typeof document === "undefined" ? null : document.activeElement;
   if (!(active instanceof HTMLTextAreaElement)) {
@@ -247,7 +261,9 @@ export function keepNoteFocus(): () => void {
     return () => {};
   }
   const [start, end] = [active.selectionStart, active.selectionEnd];
+  const left = leaves;
   return () => {
+    if (left !== leaves) return;
     const field =
       on === "paper"
         ? document.querySelector<HTMLTextAreaElement>(`[data-notes-frame] [data-note-id="${CSS.escape(id)}"] [data-note-text]`)

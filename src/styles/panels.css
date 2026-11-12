@@ -900,13 +900,14 @@ span.cat-fold {
   border-radius: var(--r-small);
   background: transparent;
   color: var(--ink-faint);
-  visibility: hidden;
+  /* Unseen, not hidden: a hidden button cannot take the keys back after the paint that redraws its row. */
+  opacity: 0;
 }
 
 .layer-row:hover .layer-toggle,
 .layer-row:focus-within .layer-toggle,
 .layer-toggle[aria-pressed="true"] {
-  visibility: visible;
+  opacity: 1;
 }
 
 .layer-toggle.row-toggle:hover {
@@ -920,7 +921,7 @@ span.cat-fold {
 
 @media (hover: none) {
   .layer-toggle.row-toggle {
-    visibility: visible;
+    opacity: 1;
     width: var(--h-control);
     height: var(--h-control);
   }

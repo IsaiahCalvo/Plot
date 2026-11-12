@@ -783,4 +783,40 @@ describe("keys on the pages Plot draws, in the browser", () => {
     }
     await page.context().close();
   }, 120_000);
+
+  it("in the Layers and Notes panels the keys never fall to nothing: a toggle keeps them, Esc hands them on", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.keyboard.press("Alt+2");
+    await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    // Tab to the first Hide toggle, as the keys do.
+    let id = "";
+    for (let i = 0; i < 12 && !id; i += 1) {
+      await page.keyboard.press("Tab");
+      id = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.layerHide ?? "");
+    }
+    expect(id).not.toBe("");
+    const onHide = (): Promise<boolean> => page.evaluate((layer) => (document.activeElement as HTMLElement | null)?.dataset.layerHide === layer && document.activeElement?.getAttribute("aria-pressed") === "true", id);
+    await page.keyboard.press("Enter");
+    // The paint dropped the button, so the keys went to the plan and a second Enter could not show the Layer again.
+    await page.waitForFunction((layer) => (document.activeElement as HTMLElement | null)?.dataset.layerHide === layer && document.activeElement?.getAttribute("aria-pressed") === "true", id, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await onHide()).toBe(true);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((layer) => (document.activeElement as HTMLElement | null)?.dataset.layerHide === layer && document.activeElement?.getAttribute("aria-pressed") !== "true", id, { timeout: 5000 });
+    // Esc from a Layer's More menu gives the keys back to More.
+    const more = page.locator(`[data-left-panel-host] [data-layer-more="${id}"]`);
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("[data-layer-menu]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((layer) => (document.activeElement as HTMLElement | null)?.dataset.layerMore === layer, id, { timeout: 5000 });
+    // Esc from a note in the Notes panel gives the keys to the plan.
+    await page.keyboard.press("Alt+8");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-left-panel-host] textarea") ?? false, undefined, { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
 });

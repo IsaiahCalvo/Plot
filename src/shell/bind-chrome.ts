@@ -16,6 +16,7 @@ import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList } from "./left-panel.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
+import { untilHeActs } from "./keep-keys.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
@@ -423,14 +424,15 @@ function keysBackToDesk(): void {
   });
 }
 
-function landKeysInPane(pane: LeftPane, tries: number, held = 0): void {
+function landKeysInPane(pane: LeftPane, tries: number, held = 0, token = untilHeActs()): void {
   requestAnimationFrame(() => {
-    if (chromeState().leftPanel !== pane) return;
+    // His next key or press ends the watch: Esc in the field it landed on must be able to leave it.
+    if (!token.on || chromeState().leftPanel !== pane) return;
     const host = document.querySelector<HTMLElement>(`[data-left-panel-host] [data-left-pane="${pane}"]`);
     const active = document.activeElement;
     // The keys are in the panel: watch a few frames more, for a paint that hands them back to the desk.
     if (host && active && host.contains(active)) {
-      if (held < 4 && tries > 0) landKeysInPane(pane, tries - 1, held + 1);
+      if (held < 4 && tries > 0) landKeysInPane(pane, tries - 1, held + 1, token);
       return;
     }
     // He moved the keys somewhere else himself: leave them there.
@@ -441,7 +443,7 @@ function landKeysInPane(pane: LeftPane, tries: number, held = 0): void {
     );
     // A panel builds its list a few frames after it opens, later on a slow machine.
     if (first) first.focus({ preventScroll: true });
-    if (tries > 0) landKeysInPane(pane, tries - 1, 0);
+    if (tries > 0) landKeysInPane(pane, tries - 1, 0, token);
   });
 }
 
