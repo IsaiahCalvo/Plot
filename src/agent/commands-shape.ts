@@ -191,7 +191,7 @@ export const SHAPE_COMMANDS: Command[] = [
   {
     name: "shape list",
     usage: "plot shape list <job> <sheet>",
-    summary: "The shapes drawn on one Sheet: id, kind, Fill (for shapes with an inside) and outline color, weight and dash; for Text also its words, spot, colour, weight, size and turn.",
+    summary: "The shapes drawn on one Sheet: id, kind, Fill (for shapes with an inside) and outline color, weight and dash; for Text also its words, spot, color, weight, size and turn.",
     run: (ctx, args) => read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).shapes.map((shape) => (shape.geom.kind === "text" || shape.geom.kind === "callout" ? { ...shapeRow(shape), ...textRow(shape) } : shapeRow(shape)))),
   },
   {
@@ -275,7 +275,7 @@ export const SHAPE_COMMANDS: Command[] = [
     name: "shape text",
     usage: 'plot shape text <job> <sheet> --at x,y --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
     summary:
-      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' colour and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
       const color = words(args, "color", "a hex code like 000000");
