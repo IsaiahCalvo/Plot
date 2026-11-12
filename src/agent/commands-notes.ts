@@ -107,7 +107,10 @@ export const NOTES_COMMANDS: Command[] = [
       const result = write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         const fromLibrary = flag(args, "from-library");
-        const add = fromLibrary !== undefined ? libraryNoteText(ctx, fromLibrary) : flag(args, "add");
+        // `--add --text "words"` saved a note that read "true" (hub, Manchester): the words after a bare --add, or --text, are the note.
+        const bare = flag(args, "add") === "true" ? (flag(args, "text") ?? args.positional[2]) : flag(args, "add");
+        if (flag(args, "add") === "true" && bare === undefined) throw new ArgsError('Give the note\'s words: --add "words"');
+        const add = fromLibrary !== undefined ? libraryNoteText(ctx, fromLibrary) : bare;
         const edit = flag(args, "edit");
         const del = flag(args, "delete");
         const marker = flag(args, "marker");

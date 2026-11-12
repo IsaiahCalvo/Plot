@@ -69,7 +69,7 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
       // A panel marked Existing on the plan says so, as its Bill of Materials rows do (bughunt 15).
       const panel = item.panelTag ? g.closet.headEnds.find((device) => device.name === item.panelTag) : undefined;
       const kept = panel ? isExisting(panel) : false;
-      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel; new doors land on it" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
+      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel, field verify" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
       rows.push({
         floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describeEnclosure(item), partNumber: item.partNumber,
         panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,
