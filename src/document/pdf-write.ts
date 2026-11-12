@@ -34,6 +34,8 @@ export type PdfImage = {
   readonly decode?: readonly number[];
   /** The samples' colors: RGB unless a grayscale or CMYK JPEG says otherwise (Avon 9). */
   readonly colorSpace?: ImageColorSpace;
+  /** `/Interpolate`: a viewer smooths the picture when it sets it larger than its pixels, instead of drawing each pixel as a square. */
+  readonly smooth?: true;
 };
 
 export type ImageColorSpace = "DeviceRGB" | "DeviceGray" | "DeviceCMYK";
@@ -485,6 +487,7 @@ export class PdfPageBuilder {
     filter: "DCTDecode" | "FlateDecode";
     decode?: readonly number[];
     colorSpace?: ImageColorSpace;
+    smooth?: boolean;
   }): this {
     this.imageIndex += 1;
     const name = `Im${this.imageIndex}`;
@@ -497,6 +500,7 @@ export class PdfPageBuilder {
       ...(input.colorSpace && input.colorSpace !== "DeviceRGB" ? { colorSpace: input.colorSpace } : {}),
       // A Decode array has two numbers per channel: a gray picture takes the first pair of an RGB one.
       ...(input.decode ? { decode: input.decode.slice(0, 2 * CHANNELS[input.colorSpace ?? "DeviceRGB"]) } : {}),
+      ...(input.smooth ? { smooth: true as const } : {}),
     });
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
     this.chunks.push(
@@ -819,6 +823,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
           ColorSpace: image.colorSpace ?? "DeviceRGB",
           BitsPerComponent: 8,
           ...(image.decode ? { Decode: image.decode.map((value) => Number(n(value))) } : {}),
+          ...(image.smooth ? { Interpolate: true } : {}),
           Filter: image.filter,
         };
         xobjects.set(PDFName.of(image.name), context.register(context.stream(image.bytes, dict)));
