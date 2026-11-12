@@ -324,9 +324,15 @@ export function showTypical(id: string): void {
   requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor-title]")?.focus({ preventScroll: true }));
 }
 
+/** The list's rows, top to bottom, as they stood when a Typical last opened from it. */
+let listOrder: string[] = [];
+
 /** A Typical about to open in the pane (Add and library copy repaint through their own action). */
 export function beginTypical(id: string): void {
-  if (typicalsPaneState.openId === null) listScroll = paneBody()?.scrollTop ?? 0;
+  if (typicalsPaneState.openId === null) {
+    listScroll = paneBody()?.scrollTop ?? 0;
+    listOrder = [...document.querySelectorAll<HTMLElement>("[data-left-panel-host] [data-ty-open]")].map((row) => row.dataset.tyOpen ?? "");
+  }
   typicalsPaneState.openId = id;
 }
 
@@ -339,10 +345,19 @@ export function settleTypical(): void {
 /** Back to the list where he left it, with the keyboard on the row he opened. */
 export function showTypicalList(): void {
   const id = typicalsPaneState.openId;
+  // Where its row sat in the list, for when the row is gone (he deleted the Typical).
+  const order = listOrder;
   typicalsPaneState.openId = null;
   repaintApp.peek()?.();
   settleTypical();
-  if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-ty-open="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
+  if (id)
+    requestAnimationFrame(() => {
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-left-panel-host] [data-ty-open]")];
+      const own = rows.find((row) => row.dataset.tyOpen === id);
+      // A deleted Typical leaves the keys on the row that took its place, not on the plan behind the panel.
+      const near = rows[Math.min(Math.max(order.indexOf(id), 0), rows.length - 1)];
+      (own ?? near ?? document.querySelector<HTMLElement>("[data-left-panel-host] [data-ty-add]"))?.focus({ preventScroll: true });
+    });
 }
 
 let bound = false;

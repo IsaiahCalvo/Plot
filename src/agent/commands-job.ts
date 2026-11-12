@@ -7,8 +7,8 @@ import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync, writeFileSync } from "node:fs";
-import type { SectionLetter } from "../document/model.ts";
-import { drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
+import type { PlotAction, SectionLetter } from "../document/model.ts";
+import { allSheets, drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, floorFlag, parsePairArg, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
@@ -172,10 +172,26 @@ export const JOB_COMMANDS: Command[] = [
   { name: "sheet list", usage: "plot sheet list <job>", summary: "Every Sheet with its drawing number, floor and clear Viewport area (inches).", run: (ctx, args) => read(ctx, args, sheetList) },
   {
     name: "sheet add",
-    usage: 'plot sheet add <job> --section B [--name "Second Floor"] [--floor 2]',
-    summary: "Add a Sheet to a Section (B is floor plans).",
-    run: (ctx, args) =>
-      write(ctx, args, [{ type: "createSheet", section: need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter, name: flag(args, "name"), buildingFloor: floorFlag(args) }]),
+    usage: 'plot sheet add <job> --section B [--name "Second Floor"] [--floor 2] [--before B01]',
+    summary: "Add a Sheet to a Section (B is floor plans). It goes last, or with --before ahead of that Sheet: the Section is then numbered again in order, so the new Sheet takes that number and the Sheets after it each move up one (a Sheet's id is its number: read the reply's sheets list before the next command, since B01 now names the new Sheet).",
+    run: (ctx, args) => {
+      const section = need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter;
+      const create: PlotAction = { type: "createSheet", section, name: flag(args, "name"), buildingFloor: floorFlag(args) };
+      const before = flag(args, "before");
+      if (before === undefined) return write(ctx, args, [create]);
+      const result = write(ctx, args, (doc) => {
+        const target = findSheetRef(doc, before);
+        const had = new Set(allSheets(doc).map((sheet) => sheet.id));
+        const made = applyAction({ document: doc, action: create });
+        const list = made.sections.find((item) => item.letter === section)?.sheets ?? [];
+        const fresh = list.find((sheet) => !had.has(sheet.id));
+        const index = list.findIndex((sheet) => sheet.id === target.id);
+        if (!fresh || index < 0) throw new ArgsError(`${before} is not in Section ${section}.`);
+        return [create, { type: "moveSheet", sheetId: fresh.id, section, index }, { type: "renumberSheets", section }];
+      }, "Add Sheet");
+      if (flag(args, "dry-run")) return result;
+      return { ...result, sheets: read(ctx, args, (doc) => (doc.sections.find((item) => item.letter === section)?.sheets ?? []).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.name }))) };
+    },
   },
   {
     name: "sheet diagram",

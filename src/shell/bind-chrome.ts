@@ -15,6 +15,7 @@ import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList } from "./left-panel.ts";
+import { focusDeskForKeys } from "./tab-start.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
@@ -389,6 +390,61 @@ function onChromeContextMenu(event: MouseEvent): void {
   applyChromeState();
 }
 
+/** The rows of a left panel list: Sheets, table cards, Typicals, revisions. */
+const PANEL_ROWS = ".sl-row, .sc-card";
+
+/**
+ * Up and Down step through the rows of a left panel list, as they do in a file list. The keys sat on
+ * a row and the arrows did nothing, so a list of forty Typicals took forty Tabs (keys-only walk, fault 45).
+ */
+function walkPanelRows(event: KeyboardEvent): boolean {
+  if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(PANEL_ROWS) : null;
+  const pane = row?.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]");
+  if (!row || !pane) return false;
+  const rows = [...pane.querySelectorAll<HTMLElement>(PANEL_ROWS)].filter((el) => el.getClientRects().length > 0);
+  const next = rows[rows.indexOf(row) + (event.key === "ArrowDown" ? 1 : -1)];
+  event.preventDefault();
+  event.stopPropagation();
+  next?.focus();
+  return true;
+}
+
+/**
+ * A panel shut by its key while it held the keys: they go to the desk. They fell to nothing, so the
+ * next arrow, Delete or Esc did nothing at all until a click (keys-only walk, fault 50).
+ */
+function keysBackToDesk(): void {
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    // The panel may still be sliding shut, with the field he was in drawn for a few frames more.
+    const lost = !active || active === document.body || (chromeState().leftPanel === null && active.closest("[data-left-panel-host]") !== null) || (active instanceof HTMLElement && active.getClientRects().length === 0);
+    if (lost) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
+  });
+}
+
+function landKeysInPane(pane: LeftPane, tries: number, held = 0): void {
+  requestAnimationFrame(() => {
+    if (chromeState().leftPanel !== pane) return;
+    const host = document.querySelector<HTMLElement>(`[data-left-panel-host] [data-left-pane="${pane}"]`);
+    const active = document.activeElement;
+    // The keys are in the panel: watch a few frames more, for a paint that hands them back to the desk.
+    if (host && active && host.contains(active)) {
+      if (held < 4 && tries > 0) landKeysInPane(pane, tries - 1, held + 1);
+      return;
+    }
+    // He moved the keys somewhere else himself: leave them there.
+    const elsewhere = active instanceof HTMLElement && active !== document.body && !active.matches("[data-desk]") && !active.closest("[data-left-panel-host]") && active.getClientRects().length > 0;
+    if (elsewhere) return;
+    const first = [...(host?.querySelectorAll<HTMLElement>("input, select, textarea, button, summary, [tabindex]") ?? [])].find(
+      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], .panel-resize"),
+    );
+    // A panel builds its list a few frames after it opens, later on a slow machine.
+    if (first) first.focus({ preventScroll: true });
+    if (tries > 0) landKeysInPane(pane, tries - 1, 0);
+  });
+}
+
 const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [
   ["panel-layers", "layers"],
   // Alt+1 to Alt+9 open the left panels in the icon column's order (left-panel.ts).
@@ -414,6 +470,7 @@ function bindKeys(): void {
     "keydown",
     (event) => {
       const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]") !== null;
+      if (walkPanelRows(event)) return;
       if (matchesShortcut(event, "left-panel")) {
         event.preventDefault();
         const state = chromeState();
@@ -449,6 +506,7 @@ function bindKeys(): void {
         event.preventDefault();
         setChromeState({ leftPanel: null, leftPanelChosen: true });
         applyChromeState();
+        keysBackToDesk();
         return;
       }
       const pane = PANEL_KEYS.find(([id]) => matchesShortcut(event, id))?.[1];
@@ -456,6 +514,11 @@ function bindKeys(): void {
         event.preventDefault();
         toggleLeftPanel(pane);
         applyChromeState();
+        // A panel opened with its key takes the keys, on its first control past Close, as a side bar
+        // opened by key does in VS Code and Visio's task panes. They stayed on the plan, a dozen Tabs
+        // away, so the key showed the panel but could not use it (keys-only walk, fault 44).
+        if (chromeState().leftPanel === pane) landKeysInPane(pane, 60);
+        else keysBackToDesk();
         return;
       }
       if (matchesShortcut(event, "panel-stencil") && !inField) {

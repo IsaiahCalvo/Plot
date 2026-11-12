@@ -22,6 +22,7 @@ import { selection } from "../shell/contracts.ts";
 import { pickDevices, pickedDeviceIds } from "../shell/show-on.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
+import { offerFirstPick } from "./first-pick.ts";
 
 /**
  * Boxes on the wall layouts Plot draws, moved the way Visio moves a shape
@@ -628,6 +629,16 @@ function startArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string): vo
     ended: () => (cancelDrag = null),
   });
 }
+
+offerFirstPick((back) => {
+  const svg = deskSvg();
+  const doc = sheetHost.peek()?.document();
+  if (!svg || picks.length > 0 || (doc && (selection.get() ?? doc.selection).kind !== "none")) return false;
+  const keys = [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")].map((hit) => hit.getAttribute("data-wall-box") ?? "").filter(Boolean);
+  if (keys.length === 0) return false;
+  pickBoxes([keys[back ? keys.length - 1 : 0]!]);
+  return true;
+});
 
 let bound = false;
 

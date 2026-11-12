@@ -150,7 +150,7 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): s
       const ring = ringsPath([openingPickRing(wall.geom, opening)], px);
       const marks = item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)).join("");
       const tag = item.tag ? doorTagSvg(item.tag, px, scene.stroke.color) : "";
-      return `<g class="opening-mark ${picked ? "is-selected" : ""}" data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
+      return `<g class="opening-mark ${picked ? "is-selected" : ""}" data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(item.color ?? scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
     })
     .join("");
   const tags = scene.zones

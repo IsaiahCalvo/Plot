@@ -1,3 +1,4 @@
+import { SPOT_DOT_IN, SPOT_LEADER_IN, SPOT_REACH } from "../document/print-device-status.ts";
 import type { Device } from "../document/device.ts";
 import { STATUS_MARK, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 
@@ -31,9 +32,9 @@ export function spotMarksHtml(device: Placed, pxPerIn: number): string {
   const dx = at.dxIn * pxPerIn;
   const dy = at.dyIn * pxPerIn;
   const length = Math.hypot(dx, dy);
-  const reach = Math.max(device.placement.widthIn, device.placement.heightIn) * pxPerIn * 0.5;
-  const r = Math.max(1.5, 0.0175 * pxPerIn);
-  const line = length > reach ? `<line x1="${dx.toFixed(1)}" y1="${dy.toFixed(1)}" x2="${((dx * reach) / length).toFixed(1)}" y2="${((dy * reach) / length).toFixed(1)}"/>` : "";
+  const reach = Math.min(device.placement.widthIn, device.placement.heightIn) * pxPerIn * SPOT_REACH;
+  const r = Math.max(1.5, (SPOT_DOT_IN / 2) * pxPerIn);
+  const line = length > reach ? `<line stroke-width="${Math.max(1, SPOT_LEADER_IN * pxPerIn).toFixed(2)}" x1="${dx.toFixed(1)}" y1="${dy.toFixed(1)}" x2="${((dx * reach) / length).toFixed(1)}" y2="${((dy * reach) / length).toFixed(1)}"/>` : "";
   return `<svg class="device-spot-leader" aria-hidden="true" width="1" height="1">${line}<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${r.toFixed(1)}"/></svg>`;
 }
 

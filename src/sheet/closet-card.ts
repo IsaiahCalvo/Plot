@@ -182,9 +182,19 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
     if (had) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
     closeOpen = null;
     window.removeEventListener("pointerdown", away, true);
+    window.removeEventListener("keydown", escAway, true);
+  };
+  // Esc with the keys outside the card (Tab walked out of it): the card shuts first. Esc left the
+  // Viewport behind it and the card stayed up, with no key left that could shut it (fault 48).
+  const escAway = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || (event.target instanceof Node && card.contains(event.target))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
   };
   closeOpen = close;
   window.addEventListener("pointerdown", away, true);
+  window.addEventListener("keydown", escAway, true);
   card.addEventListener("submit", (event) => { event.preventDefault(); close(); });
   card.addEventListener("keydown", (event) => {
     event.stopPropagation();

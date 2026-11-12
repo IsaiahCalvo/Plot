@@ -3,7 +3,7 @@ import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { NO_HOME_CLOSET, spotPlacement, type Device } from "../document/device.ts";
+import { NO_HOME_CLOSET, type Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber, isAuthoredSheetKind, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
@@ -126,7 +126,7 @@ function blockDefaultCode(document: PlotDocument, id: string | null | undefined)
 }
 
 function spotXy(device: Device): [number, number] | null {
-  const spot = spotPlacement(device);
+  const spot = device.placement;
   return spot.kind === "placed" ? [round(spot.xIn), round(spot.yIn)] : null;
 }
 
@@ -142,7 +142,7 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
       sheet: device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : null,
       // The Device's real spot. A symbol moved off it (device symbol) is named beside it, so a list never gives the wrong spot.
       at: spotXy(device),
-      ...(device.spotAt && device.placement.kind === "placed" ? { symbolAt: [round(device.placement.xIn), round(device.placement.yIn)] } : {}),
+      ...(device.symbolAt && device.placement.kind === "placed" ? { symbolAt: [round(device.placement.xIn + device.symbolAt.dxIn), round(device.placement.yIn + device.symbolAt.dyIn)] } : {}),
       description: device.description,
       ...(device.status ? { status: device.status } : {}),
       ...(device.movedFrom ? { movedFrom: [round(device.movedFrom.xIn), round(device.movedFrom.yIn)] } : {}),

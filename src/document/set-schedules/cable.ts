@@ -5,7 +5,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { spotPlacement, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
+import { deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -340,8 +340,8 @@ function alarmWhere(host: SetScheduleHost, device: Device, hop: NonNullable<Intr
   }
   const location = deviceField(head, "location").trim();
   const closet = location ? `${head.name}, ${location}` : head.name;
-  const a = spotPlacement(device);
-  const b = spotPlacement(head);
+  const a = device.placement;
+  const b = head.placement;
   const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return { closet, length: "", feet: null, pathway: "" };
@@ -383,9 +383,9 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const location = deviceField(panel, "location").trim();
   const closet = location ? `${panel.name}, ${location}` : panel.name;
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
-  // The real spots, not symbols moved off them (PR #330), squared to the building (the schedule branch).
-  const a = spotPlacement(device);
-  const b = spotPlacement(panel);
+  // The real spots (a Device's placement is always its real spot, wherever its symbol sits), squared to the building.
+  const a = device.placement;
+  const b = panel.placement;
   if (a.kind !== "placed" || b.kind !== "placed") return null;
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };

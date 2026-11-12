@@ -1,3 +1,4 @@
+import { offerFirstPick } from "./first-pick.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { boxPart, boxRects, dragStepIn, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
 import { movedLayout } from "../document/hand-gear-actions.ts";
@@ -282,6 +283,15 @@ function boxUnder(x: number, y: number): SVGRectElement | null {
   }
   return null;
 }
+
+offerFirstPick((back) => {
+  const svg = document.querySelector<SVGSVGElement>("[data-desk] svg[data-hand-sheet]");
+  if (!svg || handPicks().length > 0) return false;
+  const ids = [...svg.querySelectorAll<SVGRectElement>("[data-hand-box]")].map((hit) => hit.dataset.handBox ?? "").filter(Boolean);
+  if (ids.length === 0) return false;
+  setHandPick({ sheetId: svg.dataset.handSheet ?? "", boxId: ids[back ? ids.length - 1 : 0]! }, false);
+  return true;
+});
 
 export function bindHandGearDesk(): void {
   window.addEventListener("pointerdown", (event) => {

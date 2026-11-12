@@ -1,6 +1,6 @@
 import { floorsApart } from "../floor-label.ts";
 import { closetPlanOf } from "../closets.ts";
-import { deviceField, spotPlacement, type Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
 import { closetSpotOn, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
@@ -99,7 +99,7 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
   for (const record of equipmentOf(host)) {
     if (record.closetId !== closet.id || !record.deviceId) continue;
     const device = host.devices.find((item) => item.id === record.deviceId);
-    const at = device ? spotPlacement(device) : undefined;
+    const at = device?.placement;
     if (at?.kind === "placed" && at.sheetId === sheet.id) return { xIn: at.xIn, yIn: at.yIn };
   }
   return closetSpotOnCut(host.sections.flatMap((section) => section.sheets), closet, sheet);
@@ -227,7 +227,7 @@ function backboneWords(end: Closet | null, landing: Closet | null): string {
  * `label` is the drawn route's words ("Home run to IDF 1, Conduit 3/4"").
  */
 export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, label: string, landing: Closet | null): RouteFeet | null {
-  const at = spotPlacement(device);
+  const at = device.placement;
   if (at.kind !== "placed") return null;
   const sheet = sheetById(host, at.sheetId);
   const route = sheet?.pathways?.find((item) => item.id === pathwayId);
@@ -325,7 +325,7 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
 
 /** The estimate for a cable with no drawn route, or null when the Sheet shows no closet and no home run. */
 export function estimatedRouteFeet(host: Host, device: Device, landing: Closet | null): RouteFeet | null {
-  const at = spotPlacement(device);
+  const at = device.placement;
   if (at.kind !== "placed" || !landing) return null;
   const sheet = sheetById(host, at.sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
@@ -347,8 +347,8 @@ function jobFloors(host: { readonly sections: readonly { readonly sheets: readon
  * Sheets or the plan has no scale.
  */
 export function deviceHomeFeet(host: Host, device: Device, home: Device): RouteFeet | null {
-  const at = spotPlacement(device);
-  const there = spotPlacement(home);
+  const at = device.placement;
+  const there = home.placement;
   if (at.kind !== "placed" || there.kind !== "placed" || at.sheetId !== there.sheetId) return null;
   const sheet = sheetById(host, at.sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;

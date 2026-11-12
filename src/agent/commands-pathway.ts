@@ -1,4 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { symbolPlacement } from "../document/device.ts";
 import { isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
@@ -6,7 +7,7 @@ import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { ArgsError, arg, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
+import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 
 /**
@@ -18,10 +19,10 @@ import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-type TagSaid = { device: string; prints: [number, number]; paper: string; centersIn: number; clearIn: number; leader: boolean; note?: string };
+type TagSaid = { device: string; landed?: [number, number]; prints: [number, number]; paper: string; centersIn: number; clearIn: number; leader: boolean; note?: string };
 
 /** Where a pinned tag will print: the settled spot, and its distances on the set's paper (Specialty Steel: "a pin of 1.1 printed about 0.5 in from the symbol"). */
-function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number }): TagSaid[] {
+function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number; exact?: true }): TagSaid[] {
   if (device.placement.kind !== "placed") return [];
   const placement = device.placement;
   const sheet = allSheets(document).find((item) => item.id === placement.sheetId);
@@ -41,7 +42,7 @@ function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number]
     centersIn: round(dist * k),
     clearIn: round(Math.max(0, dist - half - symbol) * k),
     leader: Boolean(drop.leader),
-    ...(moved ? { note: "Closer than half a bubble width to its symbol, so the bubble sits against the symbol with no leader. Set it farther out for a leader." } : {}),
+    ...(moved ? { note: "That spot is on its symbol, so the bubble sits against the symbol with no leader. Set it farther out for a leader." } : {}),
   }];
 }
 
@@ -167,7 +168,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "device tag",
     usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
-    summary: "Pin a Device's tag bubble at an offset from it: Sheet inches from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply says how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (a spot closer than half a bubble width does).",
+    summary: "Pin a Device's tag bubble at an offset from it: Sheet inches from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
     run: (ctx, args) => {
       let said: TagSaid[] = [];
       const result = write(ctx, args, (doc) => {
@@ -175,29 +176,66 @@ export const PATHWAY_COMMANDS: Command[] = [
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
         const at = flag(args, "back") !== undefined ? null : parsePairArg(args, "at", "the offset, like 0.4,-0.3, or --back");
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
-        if (at) said = devices.flatMap((device) => tagSaid(doc, device, { dxIn: at.x, dyIn: at.y }));
-        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: at ? { dxIn: at.x, dyIn: at.y } : null }];
+        if (at) said = devices.flatMap((device) => tagSaid(doc, device, { dxIn: at.x, dyIn: at.y, exact: true }));
+        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: at ? { dxIn: at.x, dyIn: at.y, exact: true } : null }];
       });
-      return said.length ? { ...result, tags: said } : result;
+      if (!said.length) return result;
+      if (flag(args, "dry-run")) return { ...result, tags: said };
+      // Where each bubble sits once the whole Sheet is laid out. A spot on another bubble, on another
+      // Device's symbol or past the frame is not kept: Plot finds the bubble a clear spot, and the reply says so
+      // (St Leos round 2: 0.95,0 printed 0.52 in away and nothing said why).
+      const tags = read(ctx, args, (doc) =>
+        said.map((one) => {
+          const device = doc.devices.find((item) => item.name === one.device);
+          const sheet = device?.placement.kind === "placed" ? allSheets(doc).find((item) => item.id === (device.placement as { sheetId: string }).sheetId) : undefined;
+          const box = device && sheet ? paperTagsFor(doc, sheet).get(device.id)?.box : undefined;
+          if (!box) return one;
+          const landed: [number, number] = [round((box.left + box.right) / 2), round((box.top + box.bottom) / 2)];
+          const off = Math.hypot(landed[0] - one.prints[0], landed[1] - one.prints[1]) > 0.01;
+          return { ...one, landed, ...(off ? { note: `That spot is taken (another bubble, another Device's symbol, or the frame), so Plot put the bubble at ${landed[0]},${landed[1]} instead. Pick a clear spot to have it kept.` } : {}) };
+        }),
+      );
+      return { ...result, tags };
     },
   },
   {
     name: "device symbol",
-    usage: "plot device symbol <job> <device...> (--by dx,dy | --back)",
-    summary: "Move a Device's symbol off its real spot so it does not cover a room name (Sheet inches; right and down are plus; within 6 in of the spot), or --back to put it on the spot again. The Device stays where it is: a dot prints on its real spot with a leader to the symbol, and cable lengths and its room still read from the spot. As AutoCAD moves a block's attribute apart from its insertion point. device list gives the real spot as at and the moved symbol as symbolAt. To move the Device itself use device move.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const refs = args.positional.slice(1);
+    usage: "plot device symbol <job> <device...> (--by=dx,dy | --at=dx,dy | --back)",
+    summary: "Move a Device's symbol off its real spot so it does not cover a room name, or --back to put it on the spot again. --by moves the symbol from where it is now, so a second --by adds to the first; --at sets how far the symbol sits from the real spot, whatever it was (inches on the Sheet; right and down are plus; within 6 in of the spot; write a minus value as --by=-0.2,0). The Device stays where it is: device list still gives its real spot as at (and the symbol as symbolAt), a dot prints on the real spot with a leader to the symbol, and cable lengths, the speaker chain, its room and its closet do not change. A bubble pinned with device tag stays where it is on the paper. The reply names any other symbol the moved one now covers. As AutoCAD moves a block's attribute apart from its insertion point. To move the Device itself use device move.",
+    run: (ctx, args) => {
+      const refs = args.positional.slice(1);
+      const steps = (doc: PlotDocument): PlotAction[] => {
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
-        const by = flag(args, "back") !== undefined ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --back");
+        const back = flag(args, "back") !== undefined;
+        const at = !back && flag(args, "at") !== undefined ? parsePairArg(args, "at", "how far from the real spot, like 0.4,-0.3") : null;
+        const by = back || at ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --at, or --back");
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
         const bySheet = new Map<string, string[]>();
         for (const device of devices) {
           if (device.placement.kind !== "placed") throw new ArgsError(`${device.name} is not on a plan yet`);
           bySheet.set(device.placement.sheetId, [...(bySheet.get(device.placement.sheetId) ?? []), device.id]);
         }
-        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(by ? { by: { dxIn: by.x, dyIn: by.y } } : { reset: true as const }) }));
-      }, "Move symbol off its spot"),
+        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(at ? { to: { dxIn: at.x, dyIn: at.y } } : by ? { by: { dxIn: by.x, dyIn: by.y } } : { reset: true as const }) }));
+      };
+      const result = write(ctx, args, steps, "Move symbol off its spot");
+      if (flag(args, "dry-run")) return result;
+      // What the moved symbols now sit on: another Device's symbol under one is worth a word.
+      const covers = read(ctx, args, (doc) => {
+        const moved = refs.map((ref) => findDeviceRef(doc, ref));
+        const out: string[] = [];
+        for (const device of moved) {
+          const a = symbolPlacement(device);
+          if (a.kind !== "placed") continue;
+          for (const other of doc.devices) {
+            const b = symbolPlacement(other);
+            if (other.id === device.id || b.kind !== "placed" || b.sheetId !== a.sheetId) continue;
+            if (Math.abs(a.xIn - b.xIn) < (a.widthIn + b.widthIn) / 2 && Math.abs(a.yIn - b.yIn) < (a.heightIn + b.heightIn) / 2) out.push(`${device.name}'s symbol now covers ${other.name}'s`);
+          }
+        }
+        return out;
+      });
+      return { ...result, symbols: read(ctx, args, (doc) => refs.map((ref) => findDeviceRef(doc, ref)).map((device) => ({ device: device.name, offset: device.symbolAt ? [Math.round(device.symbolAt.dxIn * 1000) / 1000, Math.round(device.symbolAt.dyIn * 1000) / 1000] : null }))), ...(covers.length ? { warnings: covers } : {}) };
+    },
   },
   {
     name: "matchline add",
