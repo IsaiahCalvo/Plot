@@ -79,6 +79,7 @@ function outcome(result: EditResult): EditOutcome {
       ...result.picked.shapes.map((id) => ({ kind: "shape" as const, id })),
       ...result.picked.devices.map((id) => ({ kind: "device" as const, id })),
       ...(result.picked.pathways ?? []).map((id) => ({ kind: "pathway" as const, id })),
+      ...(result.picked.markers ?? []).map((id) => ({ kind: "marker" as const, id })),
     ],
   };
 }

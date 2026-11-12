@@ -23,7 +23,7 @@ export type Placement = {
   readonly aim?: number;
 };
 
-export type EditResult = { readonly sheet: Sheet; readonly devices: readonly Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[] } };
+export type EditResult = { readonly sheet: Sheet; readonly devices: readonly Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[]; markers?: string[] } };
 
 export function translation(dxIn: number, dyIn: number): Placement {
   return { shape: (shape) => translateShape(shape, dxIn, dyIn), point: (p) => ({ xIn: p.xIn + dxIn, yIn: p.yIn + dyIn }) };
@@ -146,12 +146,16 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
   const shapeIds = new Set(input.picks.shapes.map((shape) => shape.id));
   const deviceIds = new Set(input.picks.devices.map((device) => device.id));
   const pathwayIds = (input.picks.pathways ?? []).map((pathway) => pathway.id);
-  const shaped = { ...input.sheet, shapes: input.sheet.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) };
+  // Note markers ride the same move. A window pick counted them, then Rotate left them where they
+  // were while everything they pointed at turned (Calvary B02, 2026-11-10).
+  const markerIds = new Set((input.picks.markers ?? []).map((marker) => marker.id));
+  const marked = markerIds.size === 0 ? input.sheet : { ...input.sheet, markers: input.sheet.markers.map((marker) => (markerIds.has(marker.id) ? { ...marker, ...clampToViewport(input.sheet, input.placement.point({ xIn: marker.xIn, yIn: marker.yIn })) } : marker)) };
+  const shaped = { ...marked, shapes: marked.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) };
   return {
     sheet: carryPathwaysOn(shaped, pathwayIds, input.placement.point),
     // The same list when no Device moves, so the set's schedules are not laid out again.
     devices: deviceIds.size === 0 ? input.devices : input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point, input.placement.turn, input.placement.aim, cameras.has(device.blockId)) : device)),
-    picked: { shapes: [...shapeIds], devices: [...deviceIds], pathways: pathwayIds },
+    picked: { shapes: [...shapeIds], devices: [...deviceIds], pathways: pathwayIds, markers: [...markerIds] },
   };
 }
 

@@ -65,6 +65,21 @@ describe("transform verbs run on a mixed pick of Shapes and Devices", () => {
     expect(edit(aimedDoc, { verb: "move", items, dxIn: 1, dyIn: 0 }).devices[0]!.view?.headingDeg).toBe(90);
   });
 
+  it("carries a picked note marker through Rotate and Move, and keeps it picked", () => {
+    const { doc, items } = start();
+    const noteId = findSheet(doc, "B1")!.notes!.notes[0]!.id;
+    const marked = applyAction({ document: doc, action: { type: "addMarker", sheetId: "B1", noteId, xIn: 4, yIn: 2 } });
+    const marker = findSheet(marked, "B1")!.markers[0]!;
+    const all: PickItem[] = [...items, { kind: "marker", id: marker.id }];
+    // The window pick counted the marker, and Rotate left it where it was.
+    const turned = edit(marked, { verb: "rotate", items: all, deg: 90, center: P(2, 2) });
+    expect(findSheet(turned, "B1")!.markers[0]!.xIn).toBeCloseTo(2, 6);
+    expect(findSheet(turned, "B1")!.markers[0]!.yIn).toBeCloseTo(4, 6);
+    expect(pickCount(turned)).toBe(3);
+    const moved = edit(marked, { verb: "move", items: [{ kind: "marker", id: marker.id }], dxIn: 1, dyIn: 1 });
+    expect(findSheet(moved, "B1")!.markers[0]).toMatchObject({ xIn: 5, yIn: 3 });
+  });
+
   it("scales about a base point and mirrors with or without keeping the original", () => {
     const { doc, items } = start();
     const scaled = edit(doc, { verb: "scale", items: [items[0]!], ratio: 2, origin: P(2, 2) });
