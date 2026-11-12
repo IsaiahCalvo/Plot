@@ -6,7 +6,7 @@ import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
-import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
+import { onPlanTextRead, usePdfjs, usePicturePixels, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
 import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
@@ -8337,6 +8337,8 @@ bindScrollAreas();
 // The plan's words for Zone tags (plan-text-read.ts): read with the app's own
 // pdf.js, and paint again once a plan's words are in, so a tag steps off the label.
 usePdfjs(async () => (await import("./sheet/pdfjs.ts")).pdfjs as unknown as PdfjsLike);
+// A scanned plan has no text layer: its words are found as ink in its pixels (plan-ink-words.ts), read off the main paint.
+usePicturePixels(async (mimeType, bytes) => (await import("./sheet/picture-pixels-browser.ts")).browserPicturePixels(mimeType, bytes));
 onPlanTextRead(() => {
   if (state.document && state.selectedSheetId) render();
 });
