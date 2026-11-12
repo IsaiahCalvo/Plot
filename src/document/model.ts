@@ -90,6 +90,7 @@ import {
   type UnderlayPlacement,
   type UnderlaySource,
 } from "./underlay.ts";
+import { clampDarken, clampGround, clampSpeckIn, type ScanClean } from "./scan-clean.ts";
 import {
   createUnplacedDeviceOn,
   deleteDeviceOn,
@@ -653,6 +654,10 @@ export type PlotAction =
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
+  /** Clean scan (scan-clean.ts): the cleaned picture takes the plan's place and the scan is kept beside it. */
+  | { readonly type: "cleanUnderlayScan"; readonly sheetId: string; readonly mimeType: string; readonly bytesBase64: string; readonly clean: ScanClean }
+  /** Clean scan off: the plan is the picture as it came in again. */
+  | { readonly type: "restoreUnderlayScan"; readonly sheetId: string }
   /** Trace (trace.ts): the building's axis, and whether the photo prints. */
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   /** Crop plan (underlay-clip.ts): show only this part of the page, in the page's units from its top left. */
@@ -3055,6 +3060,24 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "cleanUnderlayScan": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was || was.source.kind !== "image") throw new PlotDocumentError("Clean scan is for a picture plan (a scan or a photo). This Sheet has none.");
+      if (!action.bytesBase64) throw new PlotDocumentError("The cleaned picture is empty.");
+      const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
+      const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken) };
+      const underlay = { ...was, source: { ...was.source, mimeType: action.mimeType, bytesBase64: action.bytesBase64, asScanned, clean } };
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "restoreUnderlayScan": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was?.source.asScanned || was.source.kind !== "image") throw new PlotDocumentError("This plan is as it was scanned: Clean scan is not on.");
+      const { asScanned, clean: _clean, ...rest } = was.source;
+      const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
     case "makeWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => makeWipeoutsOn(sheet, action.shapeIds, action.colors)),
@@ -4145,7 +4168,17 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
     height,
     unit,
     ...(typeof value.printed === "number" && Number.isFinite(value.printed) && value.printed > 0 ? { printed: value.printed } : {}),
+    ...parseScanKept(kind, value),
   };
+}
+
+/** Clean scan's kept picture and settings; dropped whole when either is damaged, which leaves the cleaned plan as the plan. */
+function parseScanKept(kind: string, value: Record<string, unknown>): Pick<UnderlaySource, "asScanned" | "clean"> {
+  const kept = value.asScanned;
+  const clean = value.clean;
+  if (kind !== "image" || !isRecord(kept) || typeof kept.mimeType !== "string" || typeof kept.bytesBase64 !== "string" || !kept.bytesBase64 || !isRecord(clean)) return {};
+  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return { asScanned: { mimeType: kept.mimeType, bytesBase64: kept.bytesBase64 }, clean: { ground: clampGround(num(clean.ground) || 1), speckIn: clampSpeckIn(num(clean.speckIn)), darken: clampDarken(num(clean.darken)) } };
 }
 
 function parseUnderlayPlacement(value: unknown): UnderlayPlacement {

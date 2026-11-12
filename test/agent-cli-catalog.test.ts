@@ -131,6 +131,8 @@ const ALL = [
   "setOwnKeyPlan",
   // A symbol moved off its Device's real spot (AutoCAD: an attribute apart from its insertion point): plot device symbol.
   "offsetDeviceSymbol",
+  // A scan's gray ground and specks cleaned, the scan kept beside it: plot sheet clean-scan.
+  "cleanUnderlayScan", "restoreUnderlayScan",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
