@@ -620,6 +620,8 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** Keep a place this size for a key plan picture of his own on a plan Sheet, or null for Plot's key plan again (`Sheet.keyPlanOwn`). */
+  | { readonly type: "setOwnKeyPlan"; readonly sheetId: string; readonly size: { readonly widthIn: number; readonly heightIn: number; readonly shapeId?: string } | null }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
@@ -2987,6 +2989,14 @@ function applyActionCore(input: {
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
     }
+    case "setOwnKeyPlan": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet has a key plan.");
+      const size = action.size;
+      if (size && !(size.widthIn >= 0.5 && size.widthIn <= 6 && size.heightIn >= 0.3 && size.heightIn <= 6)) throw new PlotDocumentError("A key plan is 0.5 to 6 inches wide and 0.3 to 6 tall.");
+      const { keyPlanOwn: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, size ? { ...rest, keyPlanOwn: { widthIn: size.widthIn, heightIn: size.heightIn, ...(size.shapeId ? { shapeId: size.shapeId } : {}) } } : rest, input.now);
+    }
     case "setSheetInSet":
       return setSheetInSetOn(document, action.sheetId, action.inSet, input.now);
     case "editTitleBlockField":
@@ -4351,6 +4361,9 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
+    ...(isRecord(value.keyPlanOwn) && typeof value.keyPlanOwn.widthIn === "number" && typeof value.keyPlanOwn.heightIn === "number" && value.keyPlanOwn.widthIn > 0 && value.keyPlanOwn.heightIn > 0
+      ? { keyPlanOwn: { widthIn: value.keyPlanOwn.widthIn, heightIn: value.keyPlanOwn.heightIn, ...(typeof value.keyPlanOwn.shapeId === "string" ? { shapeId: value.keyPlanOwn.shapeId } : {}) } }
+      : {}),
     ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),

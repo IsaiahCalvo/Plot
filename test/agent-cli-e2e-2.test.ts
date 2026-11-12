@@ -65,12 +65,20 @@ describe("plot sheet notes", () => {
 
   it("moves the Notes block to a spot, so it covers nothing (look pass 10, South Amboy B02)", async () => {
     const before = (await ok("sheet", "notes", JOB, "B01", "--list")).frame;
-    const moved = await ok("sheet", "notes", JOB, "B01", "--move", `${before.x - 2},${before.y + 1}`);
+    // --list gives where the block prints: a block nobody placed is put where Plot finds room, so step from the middle.
+    const to = { x: 6, y: 3 };
+    const moved = await ok("sheet", "notes", JOB, "B01", "--move", `${to.x},${to.y}`);
     expect(moved.changed).toBe(true);
-    const after = (await ok("sheet", "notes", JOB, "B01", "--list")).frame;
-    expect(after.x).toBeCloseTo(before.x - 2, 2);
-    expect(after.y).toBeCloseTo(before.y + 1, 2);
-    expect(after.w).toBeCloseTo(before.w, 3);
+    expect(moved.note).toBeUndefined();
+    const listed = await ok("sheet", "notes", JOB, "B01", "--list");
+    expect(listed.placedBy).toBeUndefined();
+    expect(listed.frame.x).toBeCloseTo(to.x, 2);
+    expect(listed.frame.y).toBeCloseTo(to.y, 2);
+    expect(listed.frame.w).toBeCloseTo(before.w, 3);
+    // A spot off the paper is pulled in, and the reply says so.
+    const pulled = await ok("sheet", "notes", JOB, "B01", "--move", "-5,3");
+    expect(pulled.note).toMatch(/must stay on the Sheet/);
+    expect(pulled.frame.x).toBeGreaterThanOrEqual(0);
   });
 });
 
