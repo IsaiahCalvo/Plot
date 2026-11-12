@@ -423,15 +423,25 @@ function keysBackToDesk(): void {
   });
 }
 
-function landKeysInPane(pane: LeftPane, tries: number): void {
+function landKeysInPane(pane: LeftPane, tries: number, held = 0): void {
   requestAnimationFrame(() => {
     if (chromeState().leftPanel !== pane) return;
     const host = document.querySelector<HTMLElement>(`[data-left-panel-host] [data-left-pane="${pane}"]`);
+    const active = document.activeElement;
+    // The keys are in the panel: watch a few frames more, for a paint that hands them back to the desk.
+    if (host && active && host.contains(active)) {
+      if (held < 4 && tries > 0) landKeysInPane(pane, tries - 1, held + 1);
+      return;
+    }
+    // He moved the keys somewhere else himself: leave them there.
+    const elsewhere = active instanceof HTMLElement && active !== document.body && !active.matches("[data-desk]") && !active.closest("[data-left-panel-host]") && active.getClientRects().length > 0;
+    if (elsewhere) return;
     const first = [...(host?.querySelectorAll<HTMLElement>("input, select, textarea, button, summary, [tabindex]") ?? [])].find(
       (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], .panel-resize"),
     );
+    // A panel builds its list a few frames after it opens, later on a slow machine.
     if (first) first.focus({ preventScroll: true });
-    else if (tries > 0) landKeysInPane(pane, tries - 1);
+    if (tries > 0) landKeysInPane(pane, tries - 1, 0);
   });
 }
 
@@ -507,7 +517,7 @@ function bindKeys(): void {
         // A panel opened with its key takes the keys, on its first control past Close, as a side bar
         // opened by key does in VS Code and Visio's task panes. They stayed on the plan, a dozen Tabs
         // away, so the key showed the panel but could not use it (keys-only walk, fault 44).
-        if (chromeState().leftPanel === pane) landKeysInPane(pane, 6);
+        if (chromeState().leftPanel === pane) landKeysInPane(pane, 60);
         else keysBackToDesk();
         return;
       }
