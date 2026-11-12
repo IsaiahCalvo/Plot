@@ -37,6 +37,28 @@ async function openSheet(page: Page, id: string): Promise<void> {
   await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, id);
 }
 
+/** Draw one rectangle per offset on the open plan, with the command line and the mouse: one step each. */
+async function drawRectangles(page: Page, offsets: readonly number[]): Promise<void> {
+  const desk = page.locator("[data-desk]:not(.sp-desk)").first();
+  const box = (await desk.boundingBox())!;
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+  for (const dx of offsets) {
+    await desk.focus();
+    await page.keyboard.press("Escape");
+    await page.keyboard.type("rec");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "rectangle");
+    await page.mouse.move(cx + dx, cy - 150);
+    await page.mouse.down();
+    await page.mouse.move(cx + dx + 40, cy - 125, { steps: 4 });
+    await page.mouse.move(cx + dx + 80, cy - 100, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length === 1);
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length === 0);
+  }
+}
+
 /** Click the first Device row on the open page; gives back its Device id. */
 async function pickRow(page: Page): Promise<string> {
   const row = page.locator('[data-desk] rect.ds-hit[data-open-row]:not([data-open-row="#table"])').first();
@@ -844,25 +866,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("the arrows walk the History and Markups lists without a nudge, and Enter on a step or a markup keeps the keys in the list", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    const desk = page.locator("[data-desk]:not(.sp-desk)").first();
-    const box = (await desk.boundingBox())!;
-    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
     const steps = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length);
-    // Two rectangles, two steps.
-    for (const dx of [-200, 100]) {
-      await desk.focus();
-      await page.keyboard.press("Escape");
-      await page.keyboard.type("rec");
-      await page.keyboard.press("Enter");
-      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "rectangle");
-      await page.mouse.move(cx + dx, cy - 150);
-      await page.mouse.down();
-      await page.mouse.move(cx + dx + 40, cy - 125, { steps: 4 });
-      await page.mouse.move(cx + dx + 80, cy - 100, { steps: 4 });
-      await page.mouse.up();
-      await page.waitForFunction(() => /Draw Rectangle/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
-      for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
-    }
+    await drawRectangles(page, [-200, 100]);
     await page.locator('[data-left-panel="history"]').click();
     await page.waitForFunction(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length === 3);
     // Enter on the first rectangle's step goes back to it, and the keys stay in the list.
@@ -896,6 +901,26 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.activeElement === document.querySelectorAll("[data-left-panel-host] .ml-row")[1], undefined, { timeout: 5000 });
     await page.waitForTimeout(700);
     expect(await undoLabel(page)).toMatch(/Draw Rectangle/);
+    await page.context().close();
+  }, 120_000);
+  it("Ctrl+click and Shift+click in the Markups list add to the pick, as in a file list", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await drawRectangles(page, [-260, 0, 200]);
+    await page.locator('[data-left-panel="markups"]').click();
+    const row = (n: number) => page.locator("[data-left-panel-host] .ml-row").nth(n);
+    const pressed = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll("[data-left-panel-host] .ml-row")].map((el) => (el.getAttribute("aria-pressed") === "true" ? "1" : "0")).join(""));
+    await row(0).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 1);
+    // Shift took the one row alone, and so did Ctrl.
+    await row(2).click({ modifiers: ["Shift"] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
+    await row(1).click({ modifiers: ["Control"] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 2, undefined, { timeout: 5000 });
+    expect(await pressed()).toBe("101");
+    expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length)).toBe(2);
+    await row(1).click({ modifiers: ["Control"] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
 });

@@ -166,6 +166,8 @@ export function applyMarkupFilter(root: ParentNode = document): void {
 }
 
 let bound = false;
+/** The row a Shift+click in the Markups list runs from. */
+let anchor = "";
 
 export function bindMarkupsPanel(): void {
   if (bound) return;
@@ -216,8 +218,21 @@ export function bindMarkupsPanel(): void {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-markup]") : null;
     const id = row?.dataset.markup;
     if (!id) return;
-    selectItems.peek()?.([{ kind: "shape", id }]);
-    requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
+    // Bluebeam's list, and every file list: Ctrl or ⌘ adds a row to the pick or takes it out, Shift
+    // takes the rows from the last one clicked to this one. Both used to pick the one row alone.
+    const shown = [...document.querySelectorAll<HTMLElement>("[data-left-panel-host] [data-markup]")].filter((el) => el.getClientRects().length > 0);
+    const order = shown.map((el) => el.dataset.markup ?? "");
+    const held = shown.filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => el.dataset.markup ?? "");
+    let ids = [id];
+    if (event.ctrlKey || event.metaKey) {
+      ids = held.includes(id) ? held.filter((one) => one !== id) : [...held, id];
+    } else if (event.shiftKey && anchor && order.includes(anchor)) {
+      const [from, to] = [order.indexOf(anchor), order.indexOf(id)].sort((a, b) => a - b);
+      ids = order.slice(from, (to ?? 0) + 1);
+    }
+    if (!event.shiftKey) anchor = id;
+    selectItems.peek()?.(ids.map((one) => ({ kind: "shape" as const, id: one })));
+    if (ids.length > 0) requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
     // Pressed with Enter: the keys stay on the row, as in Bluebeam's list, so the arrows go on down
     // the list. They fell to the plan, where the next arrow nudged the markup (keys-only walk, fault 58).
     if (event.detail === 0) keepKeysOn(`[data-left-panel-host] [data-markup="${CSS.escape(id)}"]`);
