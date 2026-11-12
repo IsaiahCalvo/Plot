@@ -196,8 +196,11 @@ export type SplitManTrap = readonly [JobDoor, JobDoor];
  * A Verkada intercom door takes no port (build.ts buildPanel leaves it off the boards), so it uses up no
  * room here either: counted, two intercom doors filled a four-door AC42 and sent the next door's lock
  * power to a panel in another closet (Kent Place, IC-1-07).
+ * A door he sent to a closet by hand (`device set --closet`) lands on a panel in that closet when it has one:
+ * its cables went there on the Cable Schedule while the door took a port on the nearest panel, in the closet
+ * it had left (Alpine, AC-9 and AC-10: second floor doors wired down to IDF-2). `closetOf` gives a Device's closet id.
  */
-export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = []): Map<string, JobPanel> {
+export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
   const used = new Map<JobPanel, number>();
@@ -214,7 +217,14 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   }
   const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
   /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */
+  /** The panels in the closet he sent this door to by hand; none when he sent it nowhere, or the closet has no panel. */
+  const sentTo = (door: JobDoor): JobPanel[] => {
+    const sent = (door.lead as Partial<Pick<Device, "homeClosetId">>).homeClosetId;
+    return sent ? access.filter((item) => closetOf(item.device) === sent) : [];
+  };
   const natural = (door: JobDoor): JobPanel | undefined => {
+    const there = sentTo(door);
+    if (there.length > 0) return nearOf(door).find((item) => there.includes(item) && Number.isFinite(distance(door.lead, item.device))) ?? nearestFloorPanel(there, door.floor) ?? there[0];
     const onPlan = nearOf(door).find((item) => Number.isFinite(distance(door.lead, item.device)));
     // A door's cables stay in its building: a panel in the same building first (bughunt 15).
     const home = buildingOf(door.lead).toLowerCase();
@@ -224,7 +234,8 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   /** The next panel with room for n doors: the natural one, on the plan by distance, else in the same closet room on any floor. */
   const roomy = (door: JobDoor, panel: JobPanel, n: number): JobPanel | undefined =>
     free(panel, n) ? panel
-      : nearOf(door).filter((item) => Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
+      : sentTo(door).find((item) => free(item, n))
+        ?? nearOf(door).filter((item) => Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
         ?? access.find((item) => item !== panel && item.room && item.room === panel.room && free(item, n));
   // Man-trap pairs first, so the two halves find two ports side by side.
   const auto = doors.filter((door) => !door.panelText && !door.landedOnId);
