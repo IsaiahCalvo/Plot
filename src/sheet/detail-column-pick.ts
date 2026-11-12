@@ -1,3 +1,4 @@
+import { offerFirstPick } from "./first-pick.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
@@ -22,6 +23,14 @@ import { writeSheetCss } from "./write-sheet-css.ts";
  */
 
 const HIT = "svg.detail-sheet [data-open-typical]";
+
+offerFirstPick((back) => {
+  if (picked.length > 0) return false;
+  const ids = [...new Set([...document.querySelectorAll(`[data-desk] ${HIT}`)].map((hit) => hit.getAttribute("data-open-typical") ?? ""))].filter(Boolean);
+  if (ids.length === 0) return false;
+  pickDetail(ids[back ? ids.length - 1 : 0]!);
+  return true;
+});
 
 let picked: readonly string[] = [];
 let pickSheet: CSSStyleSheet | null = null;

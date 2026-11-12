@@ -240,6 +240,7 @@ import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
+import { typicalsPaneState } from "./sheet/typicals-pane.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
 import { bindRiserTrace, flushClosetMove } from "./sheet/riser-trace.ts";
 import { bindSystemDiagramOpen } from "./sheet/system-diagram-open.ts";
@@ -5727,6 +5728,19 @@ function promptDeleteSelection(): void {
 }
 
 /**
+ * Nothing is picked, but the Typical open in the panel is outlined on its detail Sheet and looks
+ * picked. Delete did nothing and said nothing (mouse walk of Typicals, fault 46).
+ */
+function sayOpenTypical(): boolean {
+  const id = typicalsPaneState.openId;
+  const typical = id ? state.document?.typicals.find((each) => each.id === id) : undefined;
+  if (!typical || !id || !document.querySelector(`[data-app-frame][data-open-pane="typicals"] [data-desk] .detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"]`)) return false;
+  setStatus(`${typicalCode(typical)} is a Typical. To delete it, use Delete at the foot of the Typicals panel.`);
+  render();
+  return true;
+}
+
+/**
  * "Plot remembers your choice": once he has chosen Renumber or Leave a gap on
  * this Project, a delete goes straight through with that choice, as one undo
  * step, and the toast offers the other one (feel audit 19).
@@ -7217,7 +7231,9 @@ function bindGlobalKeys(): void {
         state.deletePromptId = state.selectedDeviceId;
         state.deletePromptIds = [state.selectedDeviceId];
         render();
+        return;
       }
+      if (sayOpenTypical()) event.preventDefault();
     }
   });
 }

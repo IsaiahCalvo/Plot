@@ -656,4 +656,78 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.locator("[role=menu]:visible").count()).toBe(0);
     await page.context().close();
   }, 120_000);
+
+  it("a left panel opened with its Alt key takes the keys, on its first control and not on Close", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const desk = (await page.locator("[data-desk]:not(.sp-desk)").first().boundingBox())!;
+    await page.mouse.click(desk.x + desk.width / 2, desk.y + desk.height / 2);
+    for (const key of ["Alt+5", "Alt+6", "Alt+4"]) {
+      await page.keyboard.press(key);
+      // The panel opened but the keys stayed on the desk, a dozen Tabs away from its first control.
+      await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
+      expect(await page.evaluate(() => document.activeElement?.matches(".pane-close") ?? false)).toBe(false);
+    }
+    await page.context().close();
+  }, 120_000);
+
+  it("Up and Down step through the Typicals list, and deleting a Typical leaves the keys on the list", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.keyboard.press("Alt+5");
+    const rows = page.locator("[data-left-panel-host] .ty-row");
+    await rows.first().focus();
+    const second = await rows.nth(1).getAttribute("data-ty-open");
+    // The arrows did nothing on a row: the only way down the list was Tab.
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.tyOpen ?? "")).toBe(second);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await page.locator("[data-left-panel-host] [data-ty-duplicate]").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /^Undo Duplicate Typical/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.locator("[data-left-panel-host] [data-ty-delete]").focus();
+    await page.keyboard.press("Enter");
+    // The keys fell to the plan behind the panel, so the next key acted on the drawing.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-left-panel-host] .ty-row") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("Delete on the outlined detail of the open Typical says where its Delete is", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.keyboard.press("Alt+5");
+    await page.locator("[data-left-panel-host] .ty-row").first().click();
+    await page.locator("[data-left-panel-host] [data-left-pane=typicals] .pp-btn-inline").first().click();
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "L1");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+    // The detail wears the pick's outline, yet Delete did nothing and said nothing.
+    await page.keyboard.press("Delete");
+    await page.waitForFunction(() => /A1 is a Typical\. To delete it/.test(document.body.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("with the keys alone, Tab on a riser or a detail page picks the first thing, and Esc then Tab moves on", async () => {
+    const page = await open();
+    for (const [sheet, pickedNow] of [
+      ["C1", () => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
+      ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /accent-wash/.test(rule.cssText)))],
+    ] as const) {
+      await openSheet(page, sheet);
+      // Reach the page as the keys do: Tab from the last stop before it.
+      await page.locator(".strip-split").first().focus();
+      await page.keyboard.press("Tab");
+      await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
+      expect(await page.evaluate(pickedNow)).toBe(false);
+      // Tab left the page for the tools: nothing on it could be picked without the mouse.
+      await page.keyboard.press("Tab");
+      await page.waitForFunction(pickedNow, undefined, { timeout: 5000 });
+      expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction((fn) => !(0, eval)(`(${fn})`)(), pickedNow.toString(), { timeout: 5000 });
+      await page.keyboard.press("Tab");
+      await page.waitForFunction(() => document.activeElement?.closest(".dock, [data-dock]") != null || document.activeElement?.matches(".dock-btn") === true, undefined, { timeout: 5000 });
+    }
+    await page.context().close();
+  }, 120_000);
 });
