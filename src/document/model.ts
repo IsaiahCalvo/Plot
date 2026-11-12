@@ -1123,7 +1123,8 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const placed = spots[0] && !gone.includes(spots[0]) ? [...kept, fresh] : spots[0]?.sheetId === sheetId ? [fresh, ...kept] : [...kept, fresh];
   const closets = (doc.closets ?? []).map((item) => {
     if (item.id !== closetId) return item;
-    const { moreSpots: _more, ...rest } = item;
+    // Shown on a plan, its place is known: the verify in field mark goes (links/types.ts).
+    const { moreSpots: _more, verify: _verify, ...rest } = item;
     return { ...rest, spot: placed[0]!, ...(placed.length > 1 ? { moreSpots: placed.slice(1) } : {}) };
   });
   return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };

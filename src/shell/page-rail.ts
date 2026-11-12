@@ -220,11 +220,11 @@ export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): C
   const closets = document.closets ?? [];
   // A job with a home run drawn measures from it; only a job with neither is asked for the tag.
   const drawn = sheets.some((sheet) => (sheet.pathways ?? []).length > 0);
-  const off = drawn || document.devices.length === 0 ? undefined : closets.find((closet) => closetSpotsOf(closet).length === 0);
+  const off = drawn || document.devices.length === 0 ? undefined : closets.find((closet) => closetSpotsOf(closet).length === 0 && !closet.verify);
   // A plan whose cables print no length because it shows no home run and no closet tag (two building walk,
   // 2026-11-09: four Annex cameras ran to the main building's MDF, and only Issue said so).
   const lost = off || !document.stencil ? undefined : noLengths(document as never, sheets).flatMap((warning) => {
-    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.noSpot || warning.closets.length !== 1) return [];
+    if (warning.kind !== "noLength" || warning.noScale || warning.otherFloor || warning.noSpot || warning.asked || warning.closets.length !== 1) return [];
     const name = warning.closets[0]!.replace(/ \(.*\)$/, "");
     const closet = closets.find((item) => item.name === name);
     return closet ? [{ closet: closet.name, closetId: closet.id, sheetId: warning.sheetId, number: warning.number }] : [];

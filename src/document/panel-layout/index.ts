@@ -1,4 +1,5 @@
 import { placeFreeOverrides } from "../overrides.ts";
+import { homeClosetOf } from "../links/closets.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
@@ -120,7 +121,7 @@ function addedToExisting(panel: JobPanel, doors: readonly JobDoor[], models: rea
 let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 
 export function panelJob(host: PanelHost): PanelJob {
-  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, placeFreeOverrides(host.overrides), (host as { issues?: unknown }).issues];
+  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, placeFreeOverrides(host.overrides), (host as { issues?: unknown }).issues, (host as { closets?: unknown }).closets, (host as { closetFloorRules?: unknown }).closetFloorRules];
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
   // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
@@ -134,7 +135,7 @@ export function panelJob(host: PanelHost): PanelJob {
   const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways.filter((g) => !ownControllers.includes(g))];
   const buildingOf = sheetBuildingOf(host);
   const splits: SplitManTrap[] = [];
-  const landed = assignDoors(ported, panels, buildingOf, splits);
+  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null);
   const paired = pairLocks(locks, gateways, host.sections.flatMap((section) => section.sheets));
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);

@@ -14,6 +14,7 @@ import {
   reachProblem,
   cableLengthProblem,
   typedCableFeet,
+  cableLengthTbd,
   reachValue,
   type DeviceFieldKey,
   type DeviceFields,
@@ -698,7 +699,7 @@ export function editScheduleFieldOn(input: {
     const key = input.field;
     const problem = key === "mountHeight" ? mountHeightProblem(input.value) : key === "tap" ? tapProblem(input.value) : key === "reach" ? reachProblem(input.value) : key === "cableLength" ? cableLengthProblem(input.value) : null;
     if (problem) throw new Error(problem);
-    const typed = key === "reach" ? reachValue(input.value) : key === "cableLength" ? String(typedCableFeet(input.value) ?? "") : input.value.trim();
+    const typed = key === "reach" ? reachValue(input.value) : key === "cableLength" ? (cableLengthTbd(input.value) ? "TBD" : String(typedCableFeet(input.value) ?? "")) : input.value.trim();
     return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, typed) : item));
   }
   const kind: ScheduleKind | null = deviceMatchesSchedule(input.document.stencil, device, "camera")

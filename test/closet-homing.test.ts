@@ -72,6 +72,30 @@ describe("a Verkada intercom door takes no panel port (Kent Place, IC-1-07)", ()
   });
 });
 
+describe("a door sent to a closet by hand lands on that closet's panel (Alpine, AC-9 and AC-10)", () => {
+  const at = (id: string, xIn: number, homeClosetId?: string) => ({ id, name: id, buildingFloor: 1, placement: { kind: "placed", sheetId: "s", xIn, yIn: 0 }, ...(homeClosetId ? { homeClosetId } : {}) });
+  const panel = (tag: string, xIn: number): JobPanel => ({ device: at(tag, xIn), tag, model: "AC42", family: "verkada", room: "" }) as never;
+  const door = (name: string, xIn: number, sent?: string): JobDoor => ({ id: name, name, floor: 1, lead: at(name, xIn, sent), members: [], panelText: "", wiring: { cables: [], parts: [{ kind: "reader", productId: "ad34" }] } }) as never;
+  const near = panel("ACP-1-01", 10), far = panel("ACP-1-02", 100);
+  const closetOf = (device: { id: string }) => (device.id === "ACP-1-01" ? "idf-1" : device.id === "ACP-1-02" ? "idf-2" : null);
+
+  it("goes to the panel in the closet he named, not the nearest one", () => {
+    const doors = [door("D-1", 9), door("D-2", 11, "idf-2"), door("D-3", 12, "idf-2")];
+    const out = assignDoors(doors, [near, far], () => "", [], closetOf as never);
+    expect(doors.map((d) => out.get(d.id)?.tag)).toEqual(["ACP-1-01", "ACP-1-02", "ACP-1-02"]);
+  });
+
+  it("keeps the nearest panel when the closet he named holds none", () => {
+    const doors = [door("D-1", 9, "idf-9")];
+    expect(assignDoors(doors, [near, far], () => "", [], closetOf as never).get("D-1")?.tag).toBe("ACP-1-01");
+  });
+
+  it("a Panel he typed still wins over the closet", () => {
+    const typed = { ...door("D-1", 9, "idf-2"), panelText: "ACP-1-01" } as JobDoor;
+    expect(assignDoors([typed], [near, far], () => "", [], closetOf as never).get("D-1")?.tag).toBe("ACP-1-01");
+  });
+});
+
 describe("reused data cable under its own code (Englewood Snack Shop, A1X)", () => {
   const build = (byOthers: boolean) => {
     // The closet card says whose switch it is; a new closet's is the owner's.

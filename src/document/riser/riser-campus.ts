@@ -1,4 +1,4 @@
-import { closetLabel, sameBuilding } from "../closets.ts";
+import { closetOwnLabel, sameBuilding } from "../closets.ts";
 import { backboneText, EXISTING_WORDS } from "./riser-draw-backbones.ts";
 import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
@@ -48,7 +48,7 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
       const w = colW - CAMPUS.side;
       const trace = { kind: "closet", id: info.closet.id } as const;
       out.push({ kind: "box", x: u.x(x + 8), y: u.x(y), w: u.x(w), h: u.x(BOX_H), widthPt: u.pt(U.boxW), trace });
-      out.push(text(u.x(x + 12), u.x(y + 12), `${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size, trace }));
+      out.push(text(u.x(x + 12), u.x(y + 12), `${closetOwnLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size, trace }));
       const floor = floorNameIn(model.floorNames, info.closet.building, info.closet.buildingFloor);
       out.push(text(u.x(x + 12), u.x(y + 21), floor, { size, italic: true, trace, sup: supOf(floor) }));
       spots.set(info.closet.id, { x: x + 8, y, w, building: index });

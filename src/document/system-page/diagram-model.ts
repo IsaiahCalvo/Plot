@@ -302,6 +302,8 @@ const SYSTEM_ORDER: readonly RiserSystem[] = ["access", "video", "intercom", "in
 function titleOf(systems: ReadonlySet<RiserSystem>): string {
   const real = [...systems].filter((system) => system !== "network");
   if (real.length === 1) return real[0] === "paging" ? "Paging System Diagram" : `${title(RISER_SYSTEM_LABELS[real[0]!])} System Diagram`;
+  // A cabling job with no security system (Rahway): the page shows the network and nothing else.
+  if (real.length === 0 && systems.has("network")) return "Network Diagram";
   return "Security Systems Diagram";
 }
 

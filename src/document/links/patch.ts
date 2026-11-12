@@ -129,6 +129,14 @@ function landFromText(lists: Lists, host: SlotHost, device: Device, patchRunId: 
     b = { kind: "port", equipmentId: swEq.id, port: sp };
   }
   lists.cableRuns[index] = { ...lists.cableRuns[index]!, b };
+  // Switch and ports cleared: a two-jack outlet's second cable comes off its port too. It kept port 31 while
+  // Land all gave the first cables 1 to 24 again, and nothing could move it (Rahway Franklin, DO-1-09).
+  if (sw || sp || pp) return;
+  const ported = new Set(lists.equipment.filter((item) => item.kind === "switch" || item.kind === "patchPanel").map((item) => item.id));
+  const data = new Set(host.cableTypes.filter((type) => isDataType(type)).map((type) => type.id));
+  lists.cableRuns = lists.cableRuns.map((run) =>
+    run.id !== runId && !run.cord && run.a.kind === "device" && run.a.deviceId === device.id && run.cableTypeId !== null && data.has(run.cableTypeId) && run.b.kind === "port" && ported.has(run.b.equipmentId) ? { ...run, b: { kind: "open" } } : run,
+  );
 }
 
 /** Another cable (not a cord, not this run) already lands on this port. */

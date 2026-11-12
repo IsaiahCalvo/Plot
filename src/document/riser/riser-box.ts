@@ -1,4 +1,4 @@
-import { closetLabel } from "../closets.ts";
+import { closetOwnLabel } from "../closets.ts";
 import { DIRECT_CLEAR_U, DIRECT_EDGE_U, DIRECT_TICK_U, HEAD_COL_GAP, directCodeWidth, headOffset, headsBelowTop, stackSlots, stackLeft, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
@@ -41,7 +41,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   const lw = u.pt(U.lineW);
   const out: RiserItem[] = [
     { kind: "box", x: u.x(x), y: u.x(y), w: u.x(box.w), h: u.x(box.h), widthPt: u.pt(U.closetW), dash: [u.x(U.closetDash[0]), u.x(U.closetDash[1])], trace },
-    text(u.x(x + 6), u.x(y + box.h + U.closetLabel), closetLabel(box.info.closet), { size: u.pt(U.textPt), bold: true, trace }),
+    text(u.x(x + 6), u.x(y + box.h + U.closetLabel), closetOwnLabel(box.info.closet), { size: u.pt(U.textPt), bold: true, trace }),
   ];
   const heads = box.info.headEnd;
   const sx = x + stackLeft(box.stack, f, box.info);

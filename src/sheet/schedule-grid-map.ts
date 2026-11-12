@@ -12,7 +12,7 @@ import {
 } from "../document/patching.ts";
 import { isReadOnlyScheduleKind, parseScheduleTable, type ReadOnlyScheduleKind, type ScheduleExcelRow } from "../document/schedule.ts";
 import type { SetCellEdit } from "../document/set-schedules/index.ts";
-import { cableLengthProblem, isDeviceFieldKey, typedCableFeet, type DeviceFieldKey } from "../document/device.ts";
+import { cableLengthProblem, cableLengthTbd, isDeviceFieldKey, typedCableFeet, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { compareTypicals, typicalCode } from "../document/typicals.ts";
 import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
@@ -432,7 +432,7 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
       const problem = cableLengthProblem(value);
       if (problem) throw new Error(problem);
       // The row's own cable takes it; a row with no run of its own writes the Device's one Cable length.
-      return target.runId ? { type: "setRunLength", runId: target.runId, lengthFt: typedCableFeet(value) } : { type: "editScheduleField", deviceId: target.deviceId, field: "cableLength", value };
+      return target.runId && !cableLengthTbd(value) ? { type: "setRunLength", runId: target.runId, lengthFt: typedCableFeet(value) } : { type: "editScheduleField", deviceId: target.deviceId, field: "cableLength", value };
     }
     case "cableType":
       return { type: "editCableType", cableTypeId: target.deviceId, patch: { [how.field]: value } };

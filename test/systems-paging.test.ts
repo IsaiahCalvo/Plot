@@ -154,12 +154,19 @@ describe("an existing PA head end feeds the zones its Zone field lists (Hazlet 1
 });
 
 describe("a paging-only job's riser title (Watchung 4, Hazlet 4)", () => {
-  it("reads Paging Riser; a security job keeps Security Systems Riser", async () => {
+  it("reads Paging Riser; a job of one system is named for it, of several Security Systems Riser, of none Network Riser", async () => {
     const { riserKindTitle } = await import("../src/document/riser/riser-pages.ts");
     const g = (system: string) => ({ system }) as never;
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("paging")] })).toBe("Paging Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
-    expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Security Systems Riser");
+    expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Video Riser");
+    // The switch every job has names no system (Alpine, Manchester Phase 3: access control only).
+    expect(riserKindTitle({ hidden: [], groups: [g("access"), g("network")] })).toBe("Access Control Riser");
+    expect(riserKindTitle({ hidden: [], groups: [g("access"), g("video"), g("network")] })).toBe("Security Systems Riser");
+    // A cabling job (Rahway): outlets and access points on the owner's network, no security system.
+    expect(riserKindTitle({ hidden: [], groups: [g("network")] })).toBe("Network Riser");
+    // A system he hid from the riser does not name it.
+    expect(riserKindTitle({ hidden: ["video"], groups: [g("access"), g("video")] })).toBe("Access Control Riser");
   });
 });
 

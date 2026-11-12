@@ -1,5 +1,7 @@
 import { typedCableFeet } from "../document/device.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
+import { isDataType } from "../document/links/slots.ts";
+import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
@@ -111,7 +113,7 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
   return hit ? typicalCode(hit) : text;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again), --reach cable|cell (how it reaches the network: the owner's LAN, or an LTE modem straight to the cloud; blank follows the model, and the System Diagram draws a cell Device under a cell cloud, off the LAN bar), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --reach cable|cell (how it reaches the network: the owner's LAN, or an LTE modem straight to the cloud; blank follows the model, and the System Diagram draws a cell Device under a cell cloud, off the LAN bar), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
 function addOneSteps(root: string, args: Args): Step[] {
@@ -278,6 +280,38 @@ export const DEVICE_COMMANDS: Command[] = [
         const runs = n === null ? mine : mine.filter((run) => run.slot === `${run.cableTypeId}#${n}`);
         if (runs.length === 0) throw new Error(`${device.name} has no ${code ? `${code} ` : ""}cable${n === null ? "" : ` number ${n}`} of its own to take a length. Set the Device's one length with: plot device set <job> ${device.name} --cableLength ${text}`);
         return runs.map((run) => ({ type: "setRunLength", runId: run.id, lengthFt }) as PlotAction);
+      }),
+  },
+  {
+    name: "device cable-port",
+    usage: 'plot device cable-port <job> <device> <port|none> [--cable A1] [--n 2] [--switch "SW-MDF"]',
+    summary: "Land one of a Device's data cables on a switch port: the second jack of a two-jack outlet, which --switchPort never reaches (it moves the first cable). --n picks the second or third cable of the same code, --cable the code when the Device has more than one data cable type. --switch names the switch; left out, the cable stays on its switch, or takes the Device's first cable's. none takes the cable off its port.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const [, ref, text] = args.positional;
+        if (!ref || text === undefined) throw new Error("Name the Device and the port, like: plot device cable-port job DO-1-09 14 --n 2");
+        const device = findDeviceRef(doc, ref);
+        const code = flag(args, "cable");
+        const typeId = code === undefined ? null : findCableTypeRef(doc, code).id;
+        const n = num(args, "n") ?? null;
+        const isData = (id: string): boolean => isDataType(doc.cableTypes?.find((type) => type.id === id));
+        const mine = runsOfDevice(doc, device.id).filter((run) => !run.cord && run.cableTypeId !== null && (typeId === null ? isData(run.cableTypeId) : run.cableTypeId === typeId));
+        const runs = n === null ? mine : mine.filter((run) => run.slot === `${run.cableTypeId}#${n}`);
+        if (runs.length === 0) throw new Error(`${device.name} has no ${code ? `${code} ` : "data "}cable${n === null ? "" : ` number ${n}`}.`);
+        if (runs.length > 1) throw new Error(`${device.name} has ${runs.length} such cables. Say which with --n 1 or --n 2${typeId === null ? ", and --cable A1 if they differ" : ""}.`);
+        const run = runs[0]!;
+        if (/^(none|blank|open)$/i.test(text.trim())) return [{ type: "setRunEnd", runId: run.id, end: "b", to: { kind: "open" } }];
+        if (!isSwitchPort(text)) throw new Error(`"${text}" is not a switch port. Type a number like 14, or a named port like "SFP 1".`);
+        const equipment = doc.equipment ?? [];
+        const named = flag(args, "switch");
+        const onNow = run.b.kind === "port" || run.b.kind === "equipment" ? run.b.equipmentId : null;
+        const first = runsOfDevice(doc, device.id).find((one) => one.id !== run.id && one.cableTypeId !== null && isData(one.cableTypeId) && one.b.kind === "port");
+        const target =
+          named !== undefined
+            ? equipment.find((item) => item.kind === "switch" && item.name.toLowerCase() === named.trim().toLowerCase())
+            : equipment.find((item) => item.id === onNow && item.kind === "switch") ?? equipment.find((item) => first?.b.kind === "port" && item.id === first.b.equipmentId && item.kind === "switch");
+        if (!target) throw new Error(named !== undefined ? `No switch is named "${named}". Its switches: ${equipment.filter((item) => item.kind === "switch").map((item) => item.name).join(", ") || "none"}.` : `${device.name} has no cable on a switch yet. Name the switch with --switch.`);
+        return [{ type: "landRun", runId: run.id, on: { equipmentId: target.id }, port: text.trim() }];
       }),
   },
   {
