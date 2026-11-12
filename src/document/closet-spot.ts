@@ -69,14 +69,10 @@ export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt:
   const last = drawn.shapes.at(-1)!;
   if (last.geom.kind !== "callout") return { sheet: drawn, shapeId: last.id };
   // Bold, as the plain tag prints: a new Callout's words are a note's regular face.
-<<<<<<< Updated upstream
   const { weight: _regular, knee: _none, ...plain } = last.geom;
   // The arrow aimed into the room: cables still measure to the spot, which a wall line can sit on (hub, 2026-11-12).
   const bold = aim ? { ...plain, tip: aim, measure: plain.tip } : plain;
-=======
-  const { weight: _regular, knee: _none, ...bold } = last.geom;
   if (knee && !bendsLeader({ ...bold, knee })) throw new KneeError();
->>>>>>> Stashed changes
   const bend = knee ?? leaderElbow(sheet, bold);
   return { sheet: { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...last, geom: bend ? { ...bold, knee: bend } : bold }] }, shapeId: last.id };
 }
