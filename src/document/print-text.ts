@@ -145,6 +145,9 @@ export function shapeLineIn(sizePt = SHAPE_TEXT_PT): number {
 
 /** A text geometry grown, never shrunk, to hold its words. */
 export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" }>(geom: G): G {
+  // One-line Text in a face of its own (Detach's words, a turned or typeface line) never wraps: measured in the bold
+  // print face, a regular line read as two lines and its box doubled in height each time the job was opened.
+  if ((geom as { readonly face?: string }).face) return geom;
   const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular");
   return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
 }

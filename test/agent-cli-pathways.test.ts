@@ -36,7 +36,8 @@ describe("plot pathway", () => {
     const tagAt = () => readPlot(path.join(root(), FILE)).document.devices.find((d) => d.name === "C-1-01")?.tagAt;
     const step = await ok("device", "tag", JOB, "C-1-01", "--at", "0.5,-0.4");
     expect(step.changes.changed).toEqual(["Device C-1-01"]);
-    expect(tagAt()).toEqual({ dxIn: 0.5, dyIn: -0.4 });
+    // A typed offset is kept as typed (exact): it is drawn there once the bubble clears its symbol.
+    expect(tagAt()).toEqual({ dxIn: 0.5, dyIn: -0.4, exact: true });
     // The reply says where the bubble prints on the set's paper.
     expect(step.tags).toHaveLength(1);
     expect(step.tags[0]).toMatchObject({ device: "C-1-01", paper: expect.stringMatching(/11x17|Arch D/), leader: expect.any(Boolean) });

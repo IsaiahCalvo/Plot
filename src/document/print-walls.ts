@@ -148,11 +148,14 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   page.fillRgb(WALL_FILL);
   for (const opening of scene.openings) {
     page.inLayer(layers.opening(opening), () => {
+      // A door prints in its own wall's ink: beside a wall he made black, a gray leaf read as faded.
+      page.strokeRgb(wallPrintInk(opening.color, ARCH_LINE_INK));
       for (const mark of opening.marks) {
         paintMark(page, mark, o);
       }
     });
   }
+  page.strokeRgb(ARCH_LINE_INK);
   for (const opening of scene.openings) {
     if (opening.tag) {
       const tag = opening.tag;

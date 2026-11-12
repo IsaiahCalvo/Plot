@@ -706,7 +706,7 @@ export type PlotAction =
   /** Turn two radios to face each other and pair them, one undo step. */
   | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
-  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number; readonly exact?: true } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   /** Visio's pin on each Device: where it turns about, as fractions of its symbol. Null puts it back to the Block's. */
   | { readonly type: "setDevicePin"; readonly deviceIds: readonly string[]; readonly pin: DevicePin | null }

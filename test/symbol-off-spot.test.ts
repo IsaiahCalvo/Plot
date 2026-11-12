@@ -9,6 +9,7 @@ import { hitAt } from "../src/document/select.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { cableSchedule } from "../src/document/set-schedules/cable.ts";
 import { closetsOf } from "../src/document/links/types.ts";
+import { loopLegFeet } from "../src/document/systems/paging-zones.ts";
 import { makePng } from "./underlay-fixtures.ts";
 
 // Hazlet B02 (look pass 12): eleven speaker symbols sat on room names, and the only way to clear a name was to
@@ -118,5 +119,15 @@ describe("a symbol moved off its Device's real spot", () => {
     doc = act(doc, { type: "resizePlan", sheetId: "B1", k: 0.5 } as PlotAction);
     const after = b1(doc).viewport.underlay!.placement;
     expect((symbolOf(doc).xIn - after.xIn) / after.widthIn).toBeCloseTo(share, 6);
+  });
+
+  it("a paging loop leg measures from the real spots, wherever the symbols sit", () => {
+    let doc = job();
+    const camera = doc.stencil.blocks.find((block) => block.figure === "camera")!;
+    doc = act(doc, { type: "dropDevice", sheetId: "B1", blockId: camera.id, xIn: 20, yIn: 9 } as PlotAction);
+    const leg = (d: PlotDocument) => loopLegFeet(d as never, d.devices[0]!, d.devices[1]!);
+    const before = leg(doc);
+    expect(before).not.toBeNull();
+    expect(leg(act(doc, off(doc, { by: { dxIn: 3, dyIn: 2 } })))).toBe(before);
   });
 });

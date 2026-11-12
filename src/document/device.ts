@@ -236,7 +236,11 @@ export function normalRotation(value: unknown): number | null {
   return deg < 0 ? deg + 360 : deg;
 }
 
-export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
+/**
+ * `exact`: a typed offset (`plot device tag --at`), drawn as typed wherever the bubble clears its symbol. A drag's
+ * spot has none: close to its symbol it settles against it (print-devices.ts `settledBubbleSpot`).
+ */
+export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number; readonly exact?: true };
 
 export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number };
 
@@ -293,7 +297,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
   if (Math.abs(dxIn) > TAG_AT_MAX_IN || Math.abs(dyIn) > TAG_AT_MAX_IN) return undefined;
-  return { dxIn, dyIn };
+  return value.exact === true ? { dxIn, dyIn, exact: true } : { dxIn, dyIn };
 }
 
 /**
