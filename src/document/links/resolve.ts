@@ -10,7 +10,7 @@ import { findTypical, type Typical } from "../typicals.ts";
 import { pimNumber } from "./pim-number.ts";
 import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
-import { equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
+import { closetsOf, equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
 
 /**
  * The read side of the links: what other parts of Plot (schedules, risers,
@@ -49,6 +49,28 @@ export function runsAtEquipment(doc: LinkLists, equipmentId: string): CableRun[]
 
 export function findEquipment(doc: LinkLists, id: string): Equipment | undefined {
   return equipmentOf(doc).find((item) => item.id === id);
+}
+
+/** Ports a switch's product name states: "8-Port PoE+ Switch", or Altronix's NETWAYSP8WP (the digits after SP). */
+function portsInWords(text: string): number | undefined {
+  const found = /\b(\d{1,2})[- ]?port\b/i.exec(text) ?? /\bNETWAY\w*?SP(\d{1,2})/i.exec(text);
+  const count = found ? Number(found[1]) : 0;
+  return count > 0 && count <= 96 ? count : undefined;
+}
+
+/**
+ * How many ports a switch has: the count on its record, else the one its closet's Inside words give when the
+ * closet holds this one switch and one switch line says so (Englewood's Snack Shop: "NETWAYSP8WP PoE+ Switch",
+ * no count on the record, so cameras landed on ports 9 and 10 with no warning). Undefined when nothing says.
+ */
+export function portCountOf(doc: LinkLists, equipment: Equipment | null | undefined): number | undefined {
+  if (!equipment) return undefined;
+  if (equipment.portCount) return equipment.portCount;
+  if (equipment.kind !== "switch" || !equipment.closetId) return undefined;
+  if (equipmentOf(doc).filter((item) => item.kind === "switch" && item.closetId === equipment.closetId).length !== 1) return undefined;
+  const closet = closetsOf(doc).find((item) => item.id === equipment.closetId);
+  const lines = (closet?.contents ?? []).filter((line) => /switch/i.test(line) && !/by others/i.test(line));
+  return lines.length === 1 ? portsInWords(lines[0]!) : undefined;
 }
 
 /** Composite codes name their parts in the description: L is "L1, L2, L3, L4". */

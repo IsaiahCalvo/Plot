@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { PlotAction, PlotDocument } from "../src/document/index.ts";
 import { landAllPlan } from "../src/document/land-all.ts";
-import { closetsOf, runsOf } from "../src/document/links/index.ts";
+import { closetsOf, equipmentOf, portCountOf, runsOf, syncDeviceRuns } from "../src/document/links/index.ts";
+import { modelProblems } from "../src/document/links/document.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { assignDoors, type JobDoor, type JobPanel } from "../src/document/panel-layout/doors.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
@@ -97,6 +98,48 @@ describe("reused data cable under its own code (Englewood Snack Shop, A1X)", () 
     expect(new Set(ports).size).toBe(2);
     expect(ports).not.toContain("open");
     expect(landAllPlan(landed as never, closetsOf(landed as never)[0]!)).toBeNull();
+  });
+
+  // Englewood, Nov 12: ports typed on Nov 10 sat on "patch" runs with no cable, and the cables took 7 to 10.
+  const landedJob = () => {
+    const { doc, cameras } = build(false);
+    const named = { ...doc, closets: doc.closets!.map((closet) => ({ ...closet, contents: ["ISP Router (By Others)", "NETWAYSP8WP PoE+ Switch"] })) } as PlotDocument;
+    const landed = act(named, landAllPlan(named as never, closetsOf(named as never)[0]!)!.action as PlotAction);
+    return { landed, cameras, sw: equipmentOf(landed as never).find((item) => item.kind === "switch")! };
+  };
+  const portsOfDevice = (doc: PlotDocument, id: string) => runsOf(doc as never).filter((run) => run.a.kind === "device" && run.a.deviceId === id).map((run) => `${run.slot === "patch" ? "patch" : "cable"}:${run.b.kind === "port" ? run.b.port : "open"}`);
+
+  it("fills from the lowest free port, and a typed port moves the cable itself", () => {
+    const { landed, cameras } = landedJob();
+    expect(cameras.flatMap((d) => portsOfDevice(landed, d.id)).sort()).toEqual(["cable:1", "cable:2"]);
+    const typed = act(landed, { type: "editPatchingField", deviceId: cameras[0]!.id, field: "switchPort", value: "5" } as PlotAction);
+    expect(portsOfDevice(typed, cameras[0]!.id)).toEqual(["cable:5"]);
+  });
+
+  it("a job saved with the typed port on a cable-less patch run hands it to the cable", () => {
+    const { landed, cameras, sw } = landedJob();
+    const id = cameras[0]!.id;
+    const cable = runsOf(landed as never).find((run) => run.a.kind === "device" && run.a.deviceId === id)!;
+    const old = {
+      ...landed,
+      devices: landed.devices.map((d) => (d.id === id ? { ...d, patch: { ...d.patch, switch: sw.name, switchPort: "3" } } : d)),
+      cableRuns: [
+        ...runsOf(landed as never).map((run) => (run.id === cable.id ? { ...run, b: { kind: "port", equipmentId: sw.id, port: "7" } } : run)),
+        { id: "run:old:patch", cableTypeId: null, slot: "patch", a: { kind: "device", deviceId: id }, b: { kind: "port", equipmentId: sw.id, port: "3" } },
+      ],
+    } as PlotDocument;
+    const healed = { ...old, cableRuns: syncDeviceRuns(old as never) } as PlotDocument;
+    expect(portsOfDevice(healed, id)).toEqual(["cable:3"]);
+  });
+
+  it("reads the switch's eight ports from the closet's Inside words and names a port past them at Issue", () => {
+    const { landed, cameras, sw } = landedJob();
+    expect(sw.portCount).toBeUndefined();
+    expect(portCountOf(landed as never, sw)).toBe(8);
+    expect(modelProblems(landed).filter((item) => item.label === "No such port")).toEqual([]);
+    const past = act(landed, { type: "editPatchingField", deviceId: cameras[1]!.id, field: "switchPort", value: "9" } as PlotAction);
+    const found = modelProblems(past).filter((item) => item.label === "No such port");
+    expect(found.map((item) => item.text)).toEqual([expect.stringMatching(/has 8 ports, but .* lands on port 9\.$/)]);
   });
 
   it("is left alone in a closet whose switch is by others: it lands on gear Plot cannot see", () => {

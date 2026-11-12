@@ -6,7 +6,7 @@ import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } f
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
-import { cableTag, deviceTypical, endText, findEquipment, wiringCablesOf } from "./resolve.ts";
+import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
 import { closetsOf, equipmentOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
 export type { CheckHost, FindingLabel, ModelFinding } from "./check-refs.ts";
@@ -87,26 +87,30 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     // An existing or demolished Device's cable is not EDC's to land (device-status.ts).
     if (device && !isWork(device)) continue;
     // Cable the job reuses lands where it always has, on gear Plot may not see: nothing to land (Englewood gap 3).
-    if (run.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) continue;
+    // Where it does sit on a port Plot knows, that port is still one jack with a number the switch must have:
+    // Englewood's reused camera cables stood on ports 9 and 10 of an eight-port switch with no word at Issue.
+    const reused = !!run.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId));
     const at = { runId: run.id, ...(device ? { deviceId: device.id } : {}) };
     for (const end of [run.a, run.b]) {
       const key = landedOn(end);
       if (key) onPort.set(key, [...(onPort.get(key) ?? []), run]);
+      if (reused) continue;
       const whose = device ? `${device.name}'s ${name}` : name.charAt(0).toUpperCase() + name.slice(1);
       if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
     }
     // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
-    if ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device)) || run.a.kind === "open") {
+    if (!reused && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device)) || run.a.kind === "open")) {
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }
     const port = run.b.kind === "port" ? Number(run.b.port) : Number.NaN;
     const eq = run.b.kind === "port" ? findEquipment(host, run.b.equipmentId) : undefined;
-    if (eq?.portCount && Number.isInteger(port) && (port < 1 || port > eq.portCount)) {
-      out.push(finding("No such port", `port:${run.id}`, `${eq.name || "this equipment"} has ${eq.portCount} ports, but ${name} lands on port ${port}.`, at));
+    const count = portCountOf(host, eq);
+    if (eq && count && Number.isInteger(port) && (port < 1 || port > count)) {
+      out.push(finding("No such port", `port:${run.id}`, `${eq.name || "this equipment"} has ${count} ports, but ${name} lands on port ${port}.`, at));
     }
-    if (device && eq?.closetId) {
+    if (!reused && device && eq?.closetId) {
       const home = homeClosetOf(host, device);
       const there = closetsOf(host).find((closet) => closet.id === eq.closetId);
       if (home && there && home.closet.id !== there.id) {
