@@ -2575,9 +2575,13 @@ function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocu
  */
 function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || after.devices === before.devices) return after;
+  // Most Sections draw no routes, and each one read every Device twice: 2 ms of a drag's release on a
+  // 537 Device job, on Sections with nothing to follow.
+  if (!after.sections.some((section) => section.sheets.some((sheet) => sheet.pathways?.length))) return after;
   let changed = false;
   const beforeSheets = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
   const sections = after.sections.map((section) => {
+    if (!section.sheets.some((sheet) => sheet.pathways?.length)) return section;
     const followed = followMovedDevices(section.sheets, beforeSheets, before.devices, after.devices);
     const sheets = prunePathwayLinks(followed ?? section.sheets, after.devices) ?? followed;
     if (!sheets) return section;
@@ -2611,8 +2615,24 @@ function syncDeviceCables(host: PlotDocument): readonly Device[] {
   return changed ? devices : host.devices;
 }
 
+/**
+ * True when every Device is the one it was but for where it sits: the same Devices in the same order, each
+ * the same object or the same in every field but `placement`. What a plain move, nudge or drag leaves.
+ */
+function onlyDevicePlacesDiffer(before: readonly Device[], after: readonly Device[]): boolean {
+  if (before.length !== after.length) return false;
+  for (let index = 0; index < after.length; index += 1) {
+    const was = before[index]!;
+    const now = after[index]!;
+    if (was !== now && (was.id !== now.id || !sameExcept(was, now, "placement"))) return false;
+  }
+  return true;
+}
+
 function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.stencil === before.stencil)) return after;
+  // A Device's Typical and cable follow its Block, its fields and the job's Typicals, never its place.
+  if (after.typicals === before.typicals && after.stencil === before.stencil && after.cableTypes === before.cableTypes && onlyDevicePlacesDiffer(before.devices, after.devices)) return after;
   const devices = syncDeviceCables(after);
   return devices === after.devices ? after : { ...after, devices };
 }
@@ -2627,7 +2647,11 @@ function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument 
 /** The high-water tag counters rise with every Device the step leaves; never fall (tag-counters.ts). */
 function countersInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || (after.devices === before.devices && after.tagCounters !== undefined)) return after;
-  const counters = raiseTagCounters(after.stencil, after.devices, after.tagCounters ?? before.tagCounters);
+  // The counters already hold every Device the step began with, so only a Device the step made or changed
+  // can raise one. Reading all 537 tags against every Series was 1.6 ms of each drag's release.
+  const held = after.tagCounters !== undefined && after.tagCounters === before.tagCounters && after.stencil === before.stencil;
+  const was = held ? new Set(before.devices) : null;
+  const counters = raiseTagCounters(after.stencil, was ? after.devices.filter((device) => !was.has(device)) : after.devices, after.tagCounters ?? before.tagCounters);
   return counters === after.tagCounters ? after : { ...after, tagCounters: counters };
 }
 

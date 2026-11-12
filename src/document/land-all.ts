@@ -449,13 +449,18 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
   if (closetsOf(after).length < 2 || (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.sections === before.sections)) return after;
   const was = new Map(before.devices.map((device) => [device.id, device]));
   const moved = new Map<string, { from: string; to: Closet }>();
-  for (const device of after.devices) {
+  // Each job in its own pass: the closet plan keeps one job at a time (closets.ts `closetPlanOf`), and asking
+  // the old job and the new one in turn built it twice for every Device, 2 ms of each drag's release on Davion.
+  const asked = after.devices.flatMap((device) => {
     const old = was.get(device.id);
-    if (!old || figureOf(after, device) === "switch" || pagingHeadFor(after, device)) continue;
-    const from = homeClosetOf(before, old)?.closet.id;
-    const to = homeClosetOf(after, device)?.closet;
+    return !old || figureOf(after, device) === "switch" || pagingHeadFor(after, device) ? [] : [{ device, old }];
+  });
+  const froms = asked.map(({ old }) => homeClosetOf(before, old)?.closet.id);
+  asked.forEach(({ device }, index) => {
+    const from = froms[index];
+    const to = from ? homeClosetOf(after, device)?.closet : undefined;
     if (from && to && from !== to.id) moved.set(device.id, { from, to });
-  }
+  });
   if (moved.size === 0) return after;
   const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
   const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
