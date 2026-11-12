@@ -241,6 +241,8 @@ export const TYPICAL_COMMANDS: Command[] = [
       write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const patch = patchFrom(args, doc);
+        if (patch.parts !== undefined && (!Array.isArray(patch.parts) || patch.parts.some((row) => typeof row !== "object" || row === null || Array.isArray(row))))
+          throw new Error('In --patch, each parts row is an object: {"key":1,"maker":"Verkada","description":"Outdoor Dome Camera","partNumber":"CD53-E","byOthers":false}. A row with a key changes that row; give only the fields that change.');
         return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts) } : patch }];
       }),
   },
@@ -301,7 +303,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical swap-part",
     usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name> | --from <library Typical code>[:<part id>])",
-    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn.",
+    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn.",
     run: (ctx, args) => {
       const library = shownLibrary(ctx.root);
       const named = flag(args, "part");
@@ -313,7 +315,14 @@ export const TYPICAL_COMMANDS: Command[] = [
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
         const chosen = named ? libraryPartNamed(library.parts ?? [], named) : libraryTypicalPart(library.typicals, from!, drawn);
-        return [{ type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction];
+        const swap = { type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction;
+        // A heading that names the part swapped out names the new one: N16 still read "Verkada CD43-E Outdoor Dome"
+        // over a CD53-E (hub, Hoboken, 2026-11-12). A heading that does not name it is his words and stays.
+        const was = rowWords(drawn).partNumber.trim();
+        const now = rowWords(chosen).partNumber.trim();
+        const renamed = (text: string): string => (was && now && was !== now ? text.split(was).join(now) : text);
+        const heading = { ...(renamed(typical.title) !== typical.title ? { title: renamed(typical.title) } : {}), ...(renamed(typical.subtitle) !== typical.subtitle ? { subtitle: renamed(typical.subtitle) } : {}) };
+        return Object.keys(heading).length ? [swap, { type: "editTypical", typicalId: typical.id, patch: heading }] : [swap];
       });
     },
   },
