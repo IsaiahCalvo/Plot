@@ -482,7 +482,7 @@ export function shownDevices(document: { readonly devices: readonly Device[] }, 
  * pill (fidelity audit 2) or a room's name.
  */
 export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = [], devices: readonly Device[] = []): PlanTextBox[] {
-  const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices)];
+  const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices, planText)];
   if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return out;
   const scene = wallScene(sheet, wordsAndGlyphs(sheet, planText, devices));
   for (const opening of scene.openings) {
@@ -507,7 +507,7 @@ export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] 
  * route's size and closet, and match line labels (fidelity audit 3: a
  * bubble covered a conduit's size and a marker covered a bubble's codes).
  */
-function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[] {
+function annotationWords(sheet: Sheet, devices: readonly Device[], planText: readonly PlanTextBox[] = []): PlanTextBox[] {
   const out: PlanTextBox[] = [];
   for (const marker of sheet.markers) {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) continue;
@@ -515,7 +515,7 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
     out.push({ text: markerText(printedMarkerNumber(sheet.notes, marker)), own: true, x0: oval.cx - oval.rx, y0: oval.cy - oval.ry, x1: oval.cx + oval.rx, y1: oval.cy + oval.ry });
   }
   if (sheet.pathways?.length && !isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) {
-    for (const drawing of pathwayScene(sheet, devices)) {
+    for (const drawing of pathwayScene(sheet, devices, undefined, planText)) {
       for (const label of drawing.labels) {
         const h = label.sizePt / 72;
         out.push({ text: label.text, own: true, x0: label.xIn, y0: label.yIn - h, x1: label.xIn + tagWidthIn(label.text, label.sizePt), y1: label.yIn + h * 0.25 });

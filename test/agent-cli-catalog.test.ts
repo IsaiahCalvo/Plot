@@ -135,6 +135,8 @@ const ALL = [
   "offsetDeviceSymbol",
   // A scan's gray ground and specks cleaned, the scan kept beside it: plot sheet clean-scan.
   "cleanUnderlayScan", "restoreUnderlayScan",
+  // The same view's picture put in place of the old one, nothing moved: plot sheet plan --swap.
+  "swapUnderlayPicture",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
