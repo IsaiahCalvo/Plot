@@ -45,6 +45,8 @@ export type Checkpoint = {
   at?: number;
   /** What was picked just before the step. Undo gives it back when the step's own pick is gone (a Duplicate, a Paste). */
   pickBefore?: PlotSelection;
+  /** The Sheet open when the step was taken. Undo of a step that made the open Sheet (a Duplicate) goes back there. */
+  sheetBefore?: string | null;
 };
 
 /** One row of the History panel: a step he can go back to, or forward to. */
@@ -86,7 +88,7 @@ export type PlotHistory = {
   onChange(listener: () => void): () => void;
 };
 
-export function createHistory(options: { limit?: number } = {}): PlotHistory {
+export function createHistory(options: { limit?: number; openSheet?: () => string | null } = {}): PlotHistory {
   const limit = Math.max(1, options.limit ?? HISTORY_LIMIT);
   let past: Checkpoint[] = [];
   let future: Checkpoint[] = [];
@@ -110,7 +112,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
         return;
       }
       future = [];
-      past.push({ label, document, at: Date.now(), pickBefore });
+      past.push({ label, document, at: Date.now(), pickBefore, sheetBefore: options.openSheet?.() ?? null });
       // The stack holds `limit` undoable steps plus the state they rewind to,
       // so the floor walks forward once he is past the cap.
       while (past.length > limit + 1) {
@@ -135,7 +137,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
       const undone = past.pop()!;
       future.unshift(undone);
       announce();
-      return { label: undone.label, document: past[past.length - 1]!.document, pickBefore: undone.pickBefore };
+      return { label: undone.label, document: past[past.length - 1]!.document, pickBefore: undone.pickBefore, sheetBefore: undone.sheetBefore };
     },
 
     redo() {

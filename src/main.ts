@@ -1008,7 +1008,8 @@ function settleLatePagesAndCard(): boolean {
 }
 setClosetStepsLate(() => pagesLate);
 
-const history = createHistory();
+// The open Sheet goes with each step, so Undo of a Duplicate goes back to the Sheet it was made from.
+const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
 const landingView: { sort: LandingSort; query: string } = { sort: "saved", query: "" };
@@ -6795,7 +6796,10 @@ async function undoStep(): Promise<void> {
     return;
   }
   const before = state.document;
-  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  // Undo of a step that made the open Sheet (Duplicate, Detach's copy) goes back to the Sheet he made it from,
+  // not to whatever tab now sits in its place (broken-feel audit round four: Undo of Duplicate G02 opened H01).
+  const madeFrom = step.sheetBefore && !findSheet(step.document, state.selectedSheetId ?? "") && findSheet(step.document, step.sheetBefore) ? step.sheetBefore : null;
+  state.selectedSheetId = madeFrom ?? followSheet(state.document, step.document, state.selectedSheetId);
   const from = state.selectedSheetId;
   showStepSheet(before, step.document);
   const shownSheet = state.selectedSheetId && state.selectedSheetId !== from ? state.selectedSheetId : undefined;
@@ -6807,6 +6811,8 @@ async function undoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
+  // A card standing open over the page (a closet's) shows the step too, as Visio's Shape Data window does.
+  window.dispatchEvent(new CustomEvent("plot:stepped"));
   // The save's own status would take the words away a moment later: it keeps them.
   showSavedInFieldAtRest();
   const said = sayUnseenStep("Undid", step.label, shown);
@@ -6836,6 +6842,8 @@ async function redoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
+  // A card standing open over the page (a closet's) shows the step too, as Visio's Shape Data window does.
+  window.dispatchEvent(new CustomEvent("plot:stepped"));
   showSavedInFieldAtRest();
   const said = sayUnseenStep("Redid", step.label, shown);
   await persistStep(before, said ?? `Redo ${step.label}`);

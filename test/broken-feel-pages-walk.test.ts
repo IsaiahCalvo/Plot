@@ -1114,4 +1114,59 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(boxes.pageWidth).toBeLessThanOrEqual(boxes.window);
     await page.context().close();
   }, 120_000);
+
+  it("Undo of Duplicate goes back to the Sheet it was copied from, and the copy's card asks for no floor plan", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".props-panel button:visible").filter({ hasText: "Duplicate" }).first().click();
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G7");
+    // The copy holds the wall layout as Shapes: its card asked for "this floor's plan", as if it were a blank floor.
+    const card = await page.evaluate(() => document.querySelector<HTMLElement>(".props-panel")!.innerText);
+    expect(card).not.toMatch(/Place this floor's plan/);
+    await page.keyboard.press("Control+z");
+    // It opened H01, the tab that took G07's place, not G02 where the copy was made.
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G2", undefined, { timeout: 5000 });
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G7", undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("a card field left by a click on a page Plot paints anew gives that page the keys", async () => {
+    const page = await open();
+    await openSheet(page, "H1");
+    const name = page.locator('.props-panel input[aria-label="Sheet name"]:visible').first();
+    await name.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Z");
+    // The rename commits as the press leaves the field and paints the hand gear page anew under the pointer.
+    // The press then landed on nothing and the keys fell to the page body.
+    const box = (await page.locator("[data-desk]:not(.sp-desk)").first().boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.9);
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    expect(await undoLabel(page)).toMatch(/^Undo /);
+    await page.context().close();
+  }, 120_000);
+
+  it("a closet's card keeps the keys through a choice, and Ctrl+Z inside it takes the choice back and shows it", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Devices home here" }).first().click();
+    const wall = page.locator(".closet-card [data-closet-wall]");
+    await wall.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => /^Undo Closet setting/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    // The desk's paint took the keys to the plan while the card stayed up.
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => document.activeElement?.matches(".closet-card [data-closet-wall]") ?? false)).toBe(true);
+    expect(await wall.inputValue()).toBe("existing");
+    // Ctrl+Z in the card did nothing; from the plan it undid the step and the card kept showing it.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector<HTMLSelectElement>(".closet-card [data-closet-wall]")?.value === "new", undefined, { timeout: 5000 });
+    expect(await undoLabel(page)).not.toMatch(/Closet setting/);
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction(() => document.querySelector<HTMLSelectElement>(".closet-card [data-closet-wall]")?.value === "existing", undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.activeElement?.matches(".closet-card [data-closet-wall]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
 });
