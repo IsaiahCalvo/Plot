@@ -119,6 +119,10 @@ const EDC_CABLES: readonly Seed[] = [
   ["U4", "22AWG – 1P, Shielded", "Page Audio, Line Level (Tip, Ring)", "", ""],
   // Classroom intercom station on an NQ-E7030: the speaker (talkback mic) on the shielded pair, the call switch on the plain pair (West Penn 25357B or equal).
   ["U5", "22AWG – 2P, 1P Shielded", "Classroom Station (Speaker and Call Switch)", "West Penn", "25357B"],
+  // Sound systems (gyms, auditoriums; job 39 City of Elizabeth gym, 2026-11-13): an 8 Ω loudspeaker on its own amplifier
+  // channel, 12/2 so a long gym run keeps its watts, and a balanced mic line from a wall input plate to the mixer.
+  ["U6", "12AWG – 2C", "Loudspeaker Line, Low Impedance (8 Ω)", "", ""],
+  ["U7", "22AWG – 1P, Shielded", "Microphone Line, Balanced (XLR)", "", ""],
   // Clocks (clock-design.md 2c): Sapling's 2-wire runs on reused wire, stranded pairs, daisy-chained.
   // Y is in no Schneider legend; W and Z read as typical families (Wi-Fi, clocks), so the clock wire takes Y.
   ["Y1", "18AWG – 2C", "Clock 2-Wire Run (Power and Time)", "", ""],

@@ -145,7 +145,10 @@ const DRY_ROLES = new Set(["relayC", "relayNO", "relayNC", "signal"]);
 function unpowered(spec: TypicalSpec): boolean {
   const parts = deviceParts(spec).filter((part) => part.terminals.length);
   const passive = (part: TypicalSpec["parts"][number]) =>
-    part.kind === "telecomOutlet" || (DRY_KINDS.has(part.kind) && !part.drawMa && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role)));
+    part.kind === "telecomOutlet" ||
+    (DRY_KINDS.has(part.kind) && !part.drawMa && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role))) ||
+    // A passive loudspeaker or mic plate: audio terminals only, nothing to power (V28, V29; 2026-11-13).
+    (!part.drawMa && !part.poe && part.terminals.every((t) => t.role === "audioIn" || t.role === "audioOut" || t.role === "ground"));
   return parts.length > 0 && parts.every(passive);
 }
 
