@@ -7,6 +7,7 @@ import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
 import type { PlotDocument } from "../src/document/model.ts";
 import type { RiserItem } from "../src/document/riser/riser-items.ts";
+import { tagSuffix } from "../src/document/panel-layout/build.ts";
 
 /** Nov 13 closet and riser gaps: Alpine C01 IDF-2's junction, Clifton's wall-mounted BP32. */
 
@@ -42,5 +43,19 @@ describe("a BP32 on a wall is the alarm panel, not closet gear (Clifton access g
     const model = buildRiserModel(after as never);
     expect(model.closets.flatMap((c) => c.headEnd.map((h) => h.name))).not.toContain("BP-1-01");
     expect(JSON.stringify(model.groups)).toContain("BP-1-01");
+  });
+});
+
+describe("a stand-in panel's boxes can be changed (Clifton access gap 2)", () => {
+  it("lets gear set change the box Plot stands in for a missing ACP, and names its supplies LPS-1", async () => {
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "14,5", "--at", "16,5");
+    const wall = async () => JSON.stringify(await ok("gear", "list", JOB, "MDF"));
+    const shown = await wall();
+    const slot = /"slot":"acp:(ACP [^"]+)"/.exec(shown)?.[1];
+    expect(slot).toBeDefined();
+    await ok("gear", "set", JOB, "MDF", slot!, "--model", "AC62");
+    expect(await wall()).toMatch(/"model":"AC62"/);
+    expect(tagSuffix("ACP 1")).toBe("1");
+    expect(tagSuffix("ACP-1-01")).toBe("1-01");
   });
 });
