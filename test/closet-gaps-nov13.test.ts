@@ -59,3 +59,12 @@ describe("a stand-in panel's boxes can be changed (Clifton access gap 2)", () =>
     expect(tagSuffix("ACP-1-01")).toBe("1-01");
   });
 });
+
+describe("device set --typical none clears the Typical (Alpine gap 5)", () => {
+  it("takes none as --closet none does", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "20,5");
+    await ok("device", "set", JOB, "C-1-01", "--typical", "none");
+    const camera = (await ok("device", "list", JOB)).find((d: { device: string }) => d.device === "C-1-01");
+    expect(camera.typical ?? "").toBe("");
+  });
+});
