@@ -240,7 +240,23 @@ export function normalRotation(value: unknown): number | null {
  * `exact`: a typed offset (`plot device tag --at`), drawn as typed wherever the bubble clears its symbol. A drag's
  * spot has none: close to its symbol it settles against it (print-devices.ts `settledBubbleSpot`).
  */
-export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number; readonly exact?: true };
+export type DeviceTagAt = {
+  readonly dxIn: number;
+  readonly dyIn: number;
+  readonly exact?: true;
+  /**
+   * Where the leader bends on its way to the bubble, from the Device's center like the spot itself: his own
+   * path round a room name or a wall (`plot device tag --at --knee`; Alpine, "leader paths cannot be set").
+   * Absent: straight, or Plot's own bend round its words (bubble-place.ts).
+   */
+  readonly knee?: { readonly dxIn: number; readonly dyIn: number };
+};
+
+/** A tag spot turned or leaned with its plan: the bend goes with the bubble. */
+export function turnedTagAt(at: DeviceTagAt, turn: (v: { dxIn: number; dyIn: number }) => { dxIn: number; dyIn: number }): DeviceTagAt {
+  const { knee, ...rest } = at;
+  return { ...rest, ...turn({ dxIn: at.dxIn, dyIn: at.dyIn }), ...(knee ? { knee: turn(knee) } : {}) };
+}
 
 export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number };
 
@@ -297,7 +313,9 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
   if (Math.abs(dxIn) > TAG_AT_MAX_IN || Math.abs(dyIn) > TAG_AT_MAX_IN) return undefined;
-  return value.exact === true ? { dxIn, dyIn, exact: true } : { dxIn, dyIn };
+  const k = value.knee;
+  const knee = isRecord(k) && typeof k.dxIn === "number" && typeof k.dyIn === "number" && Number.isFinite(k.dxIn) && Number.isFinite(k.dyIn) && Math.abs(k.dxIn) <= TAG_AT_MAX_IN && Math.abs(k.dyIn) <= TAG_AT_MAX_IN ? { knee: { dxIn: k.dxIn, dyIn: k.dyIn } } : {};
+  return { dxIn, dyIn, ...(value.exact === true ? { exact: true as const } : {}), ...knee };
 }
 
 /**

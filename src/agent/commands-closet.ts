@@ -178,7 +178,7 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y [--knee x,y] [--tip x,y] [--width 2.6]] [--only]",
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only]",
     summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines.',
     run: (ctx, args) => {
       const place = (doc: PlotDocument): PlotAction[] => {

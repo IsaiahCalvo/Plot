@@ -1,3 +1,4 @@
+import { runsLeavingFloor } from "../document/pathway-floors.ts";
 import { haloWidthPt } from "../document/halo.ts";
 import { isLayerHidden, isLayerLocked, layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -161,7 +162,7 @@ export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: S
   const style = `style="--pathway:${esc(layerColor(LAYER_PATHWAYS, document.layers))}"`;
   const picked = pickedPathway(document, sheet);
   const extra = picked ? pickedHtml(document, sheet, picked, px, zoom) : { under: "", grips: "" };
-  const body = pathwayScene(sheet, document.devices).map((drawing) => pathwaySvg(drawing, px, zoom)).join("");
+  const body = pathwayScene(sheet, document.devices, runsLeavingFloor(document, sheet)).map((drawing) => pathwaySvg(drawing, px, zoom)).join("");
   const over = overRunsSvg(document, sheet, px, zoom, input.overFrom);
   const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}${over}</svg>`;
   const grips = extra.grips ? `<svg class="pathway-grips" data-pathway-grips ${box}>${extra.grips}</svg>` : "";

@@ -2,7 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
 import { rowCount, SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
-import { setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
+import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
 import { syncIssues, syncLine } from "../document/set-schedules/sync.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
 import { isModelSetKind, TABLE_SPECS, tableData, tableSpec, type TableId } from "../document/tables/index.ts";
@@ -218,8 +218,8 @@ export const SCHEDULE_COMMANDS: Command[] = [
     name: "schedule sheets",
     usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off] [--own-sheet|--share]  |  plot schedule sheets <job> door --remove --sheet I02 (takes an old table off a Sheet)`,
     summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. Short schedules of one Section share a Sheet, each under the one above (the Cable Schedule, Bill of Materials and Demolition List on one G Sheet): --own-sheet gives this one its own Sheet, --share lets it share again. The Board Schedule shares the Enclosure Schedule's Sheet the same way when both fit: plot schedule sheets <job> board --own-sheet puts it back on H01. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+    run: (ctx, args) => {
+      const result = write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the schedule");
         const off = bool(args, "off");
         if (bool(args, "remove")) {
@@ -238,7 +238,40 @@ export const SCHEDULE_COMMANDS: Command[] = [
           return [{ type: "setScheduleAlone", kind, alone: own }];
         }
         return [{ type: "setScheduleInSet", kind, on: !off }];
-      }),
+      });
+      // --own-sheet or --share that changed nothing replied ok and no more (hub, job 35: `stations --own-sheet`).
+      // Say where the schedule prints and what shares its Sheet, so "nothing changed" has its reason.
+      if (!(bool(args, "own-sheet") || bool(args, "share")) || bool(args, "dry-run")) return result;
+      const where = read(ctx, args, (doc) => {
+        const ref = arg(args, 1, "the schedule").trim();
+        if (/^board( schedule)?$/i.test(ref) || /^(existing )?walls?$/i.test(ref)) return null;
+        const kind = printedKindOfName(ref);
+        if (!(SET_SCHEDULE_KINDS as readonly string[]).includes(kind)) return null;
+        const set = kind as SetScheduleKind;
+        const sheets = setScheduleSheetsOf(allSheets(doc), set);
+        const others = [...new Set(sheets.flatMap((sheet) => setScheduleKindsOnSheet(sheet)).filter((one) => one !== set))];
+        // What the set does print, by the name each Sheet carries: "stations" was typed for the Intercom Schedule, which is av.
+        const inSet = SET_SCHEDULE_KINDS.flatMap((one) => {
+          const on = setScheduleSheetsOf(allSheets(doc), one);
+          return on.length > 0 ? [`${one} (${on[0]!.name}, ${drawingNumber(on[0]!.id)})`] : [];
+        });
+        return { title: SET_SCHEDULE_INFO[set].title, sheets: sheets.map((sheet) => drawingNumber(sheet.id)), sharesWith: others.map((one) => SET_SCHEDULE_INFO[one].title), inSet };
+      });
+      if (!where) return result;
+      const own = bool(args, "own-sheet");
+      const note = where.sheets.length === 0
+        ? `The ${where.title} is not in the set (it has no rows, or it is off), so there is no Sheet to ${own ? "give it" : "share"}. In the set now: ${where.inSet.join("; ") || "no schedule"}.`
+        : result.changed === false
+          ? own
+            ? `The ${where.title} already has ${where.sheets.join(", ")} to itself. Nothing changed.`
+            : where.sharesWith.length > 0
+              ? `The ${where.title} already shares ${where.sheets.join(", ")} with the ${where.sharesWith.join(", ")}. Nothing changed.`
+              : `The ${where.title} may share a Sheet already, and no other short schedule of its Section fits beside it on ${where.sheets.join(", ")}. Nothing changed.`
+          : !own && where.sharesWith.length === 0
+            ? `No other short schedule of its Section fits beside the ${where.title}, so it keeps ${where.sheets.join(", ")} to itself for now.`
+            : undefined;
+      return { ...result, sheets: where.sheets, sharesWith: where.sharesWith, ...(note ? { note } : {}) };
+    },
   },
   {
     name: "schedule columns",
