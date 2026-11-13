@@ -80,3 +80,13 @@ describe("wireless alarm job", () => {
     expect(alarmChecks(doc).map((f) => f.text).join(" ")).toContain("No wireless hub: WDS-1-01 pairs with nothing");
   });
 });
+
+describe("TD33 intercom door with a maglock (Type A16)", () => {
+  it("is in the library, buys the estimate's door parts and passes the spec check", () => {
+    const a16 = lib("A16");
+    expect(a16.parts.map((p) => `${p.maker}|${p.partNumber}`)).toEqual(
+      expect.arrayContaining(["Verkada|TD33-HW", "GRI|4460A", "Schlage|M420P", "Schlage|SCAN 2B", "Schlage|623-RD-EX-SF626"]),
+    );
+    expect(checkTypicalSpec(a16.wiring!, "A16").pass).toBe(true);
+  });
+});
