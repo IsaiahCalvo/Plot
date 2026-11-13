@@ -163,5 +163,14 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     lines.set(line.part, line);
   }
   const order: string[] = Object.values(LIC).map((license) => forTerm(license, years).part);
-  return [...lines.values()].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
+  // His own counts and parts (`plot schedule licenses --count, --part`): the estimate's word over Plot's rule.
+  const edits = (host as { readonly licenseEdits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string }>> }).licenseEdits ?? {};
+  return [...lines.values()]
+    .sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part))
+    .flatMap((line) => {
+      const edit = edits[line.part];
+      if (!edit) return [line];
+      if (edit.qty === 0) return [];
+      return [{ ...line, ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part ? { part: edit.part } : {}) }];
+    });
 }

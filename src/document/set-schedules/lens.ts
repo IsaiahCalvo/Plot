@@ -53,7 +53,8 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
   const landsOn = new Map<string, string>();
   const supplyText = new Map<string, string>();
   for (const load of power.loads) {
-    supplyText.set(load.supply.device.id, `${fmt(load.totalA)} of ${fmt(load.model.ratingA, 0)}`);
+    // "4 of 10" beside five strobes read as a count one short (hub look pass 26): the amps say so in the cell.
+    supplyText.set(load.supply.device.id, `${fmt(load.totalA)} A of ${fmt(load.model.ratingA, 0)} A`);
     for (const s of load.strobes) landsOn.set(s.id, deviceField(s, "panel").trim() ? load.supply.device.name : `${load.supply.device.name} (auto)`);
   }
   const row = (device: Device, role: LensRole) => {

@@ -61,6 +61,9 @@ describe("job check reads an issued set", () => {
       const lost = { ...base, devices: base.devices.map((device, at) => (at === 1 && device.placement.kind === "placed" ? { ...device, placement: { ...device.placement, sheetId: "gone" } } : device)) };
       const found = await checkIssuedSet(await renderIssuePdf(base, { kind: "range", from: 1, to: 1 }), lost);
       expect(found.counts.countedNotOnPlan).toEqual(["C-1-02"]);
+      // Its Location says the owner picks the spot: counted, on no plan, and not a fault (hub, job 35's desk station).
+      const owners = { ...lost, devices: lost.devices.map((device, at) => (at === 1 ? { ...device, fields: { ...device.fields, location: "Location by owner" } } : device)) };
+      expect((await checkIssuedSet(await renderIssuePdf(base, { kind: "range", from: 1, to: 1 }), owners)).counts.countedNotOnPlan).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

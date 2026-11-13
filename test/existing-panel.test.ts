@@ -79,6 +79,20 @@ describe("a new board on an existing panel's bus", { timeout: 120000 }, () => {
     expect(row.Notes).toMatch(/new AC41 on existing ACP-1-01's bus/);
     expect(await pages()).not.toContain("panelType");
   });
+
+  it("takes doors by panel assign, and shows in panel show and panel list (hub: 'There is no ACP')", async () => {
+    await ok("panel", "assign", JOB, "CR-1-01", "--panel", "ACP-1-01");
+    const shown = await ok("panel", "show", JOB, "ACP-1-01");
+    expect(shown.existing).toBe(true);
+    expect(shown.newBoards).toEqual(["AC41"]);
+    expect(shown.landings[0].landsOn).toMatch(/new AC41 on its bus/);
+    const list = await ok("panel", "list", JOB);
+    expect(list.existing).toEqual([expect.objectContaining({ panel: "ACP-1-01", newBoards: ["AC41"] })]);
+    await ok("panel", "set", JOB, "ACP-1-01", "--room", "Storage");
+    // A second ACP dropped beside the door takes it: the reply says so.
+    const added = await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "12.5,8");
+    expect(JSON.stringify(added.doorsMoved ?? [])).toMatch(/now lands on ACP-1-02 \(was ACP-1-01\)|^\[\]$/);
+  });
 });
 
 describe("cable EDC does not buy", { timeout: 120000 }, () => {

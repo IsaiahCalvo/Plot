@@ -526,6 +526,11 @@ export type PlotDocument = {
    */
   readonly licensesOff?: true;
   /**
+   * License lines he set by hand, by the part Plot lists: a count (0 drops the line) and the part the estimate
+   * buys in its place (the alarm license's tier, LIC-BX-MB for LIC-BX-MA; hub, Clifton access, 2026-11-12).
+   */
+  readonly licenseEdits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string }>>;
+  /**
    * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
    * so the job is brought onto it once when it opens (old-frame.ts): its plans
    * slide whole inside the new frame and its typed scales keep their meaning.
@@ -602,7 +607,7 @@ export type PlotAction =
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
-  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean }
+  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>> }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -731,7 +736,7 @@ export type PlotAction =
    * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
    * `to` sets it that far from the spot, `reset` puts it back on the spot. The Device's place never changes.
    */
-  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true; /** false: no dot and leader at the real spot; true: draw them again. */ readonly mark?: boolean }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -2350,18 +2355,23 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
  * (Nov 9 audit X2): a one-closet job's new C01 printed with no X on the Drawing List and no row in its
  * title block, in 5 of 6 sets. The riser draws the closets and runs the other pages already issued,
  * so it belongs with them. A page he took out of a revision himself is no new page, so it stays out.
+ * So do the schedule and detail pages Plot adds by itself (Nov 12 rebuilds): a Typical set after
+ * revision 0 added K02 with no X, and nothing said so. A Sheet he adds by hand still waits for him.
  */
+const FOLLOWS_ISSUE: ReadonlySet<string> = new Set(["riser", DIAGRAM_RECIPE, "detail", "schedule"]);
 export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument["sections"]; readonly issues?: readonly SetIssue[] }>(beforeSections: PlotDocument["sections"], after: D): D {
   const issues = after.issues;
   if (!issues?.length || after.sections === beforeSections) return after;
   const was = new Set(beforeSections.flatMap((section) => section.sheets.flatMap((sheet) => (sheet.generated ? [sheet.generated.key] : []))));
-  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => (sheet.generated?.recipe === "riser" || sheet.generated?.recipe === DIAGRAM_RECIPE) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated !== undefined && FOLLOWS_ISSUE.has(sheet.generated.recipe) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
   if (fresh.length === 0) return after;
   const order = after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
   const newest = issues[issues.length - 1]!;
   const wanted = new Set([...newest.sheetIds, ...fresh.map((sheet) => sheet.id)]);
   const sheetIds = [...order.filter((id) => wanted.has(id)), ...newest.sheetIds.filter((id) => !order.includes(id))];
-  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])] } : {};
+  // In the set's order, so pages added one at a time and pages added at once read the same.
+  const place = new Map<string, number>(after.sections.flatMap((section) => section.sheets).flatMap((sheet, index) => (sheet.generated ? [[`${sheet.generated.recipe}|${sheet.generated.key}`, index] as const] : [])));
+  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])].map((key, index) => ({ key, index })).sort((a, b) => (place.get(a.key) ?? -1) - (place.get(b.key) ?? -1) || a.index - b.index).map((item) => item.key) } : {};
   return { ...after, issues: [...issues.slice(0, -1), { ...newest, sheetIds, ...pageKeys }] };
 }
 
@@ -2889,9 +2899,17 @@ function applyActionCore(input: {
     case "setLicenseYears": {
       if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
       const off = action.off ?? Boolean(document.licensesOff);
-      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff)) return document;
-      const { licenseYears: _was, licensesOff: _off, ...rest } = document;
-      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff) && !action.edits) return document;
+      const { licenseYears: _was, licensesOff: _off, licenseEdits: had, ...rest } = document;
+      const edits: Record<string, { qty?: number; part?: string }> = { ...(had ?? {}) };
+      for (const [part, edit] of Object.entries(action.edits ?? {})) {
+        if (edit === null) delete edits[part];
+        else {
+          if (edit.qty !== undefined && (!Number.isInteger(edit.qty) || edit.qty < 0)) throw new PlotDocumentError("A license count is a whole number, 0 or more");
+          edits[part] = { ...(edits[part] ?? {}), ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part?.trim() ? { part: edit.part.trim() } : {}) };
+        }
+      }
+      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
@@ -3385,22 +3403,23 @@ function applyActionCore(input: {
       const sheet = requireSheet(document, action.sheetId);
       const ids = new Set(action.deviceIds);
       const said = action.to ?? action.by;
-      if (!action.reset && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      if (!action.reset && action.mark === undefined && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
       for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
         if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
         const was = device.symbolAt ?? { dxIn: 0, dyIn: 0 };
-        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : { dxIn: was.dxIn + action.by!.dxIn, dyIn: was.dyIn + action.by!.dyIn };
+        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : action.by ? { dxIn: was.dxIn + action.by.dxIn, dyIn: was.dyIn + action.by.dyIn } : { dxIn: was.dxIn, dyIn: was.dyIn };
+        const quiet = action.mark === undefined ? Boolean(device.symbolAt?.noMark) : !action.mark;
         if (Math.abs(next.dxIn) > SYMBOL_AT_MAX_IN || Math.abs(next.dyIn) > SYMBOL_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SYMBOL_AT_MAX_IN} in of its real spot`);
         const move = { dxIn: next.dxIn - was.dxIn, dyIn: next.dyIn - was.dyIn };
-        if (move.dxIn === 0 && move.dyIn === 0) return device;
+        if (move.dxIn === 0 && move.dyIn === 0 && quiet === Boolean(device.symbolAt?.noMark)) return device;
         changed = true;
         const { symbolAt: _was, ...rest } = device;
         // A bubble he pinned stays where it is on the paper: its offset is from the symbol's middle, which moved.
         const pinned = { ...(device.tagAt ? { tagAt: { ...device.tagAt, dxIn: device.tagAt.dxIn - move.dxIn, dyIn: device.tagAt.dyIn - move.dyIn } } : {}) };
-        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: next };
+        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: quiet ? { ...next, noMark: true as const } : next };
       });
       return changed ? withDevices(document, devices, input.now) : document;
     }
@@ -4581,6 +4600,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
+    ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
