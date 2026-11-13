@@ -8,6 +8,8 @@ import { blockLabel, tileWords } from "./stencil.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { typicalMovesHtml } from "./mounting-heights-pane.ts";
+import { generatedColumn } from "../document/typical-drawing.ts";
+import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 
 /**
  * The open Typical's form in the Typicals panel, on the right panel's 28 px
@@ -156,6 +158,28 @@ function detailLink(document: PlotDocument, typical: Typical): string {
   return row("Detail", `<button type="button" class="pp-btn pp-btn-inline" data-ty-detail="${esc(sheet.id)}" title="Open the Sheet this Typical's detail prints on">Show on ${esc(number)}</button>`);
 }
 
+/**
+ * The Typical as it prints, at the top of its form, redrawn with every edit
+ * below: the form changed the detail Sheet out of sight while the plan stayed
+ * on the desk (Make panel layouts and typicals easy, 2026-11-13). A press on
+ * it opens the detail Sheet. The generator's cache keys on the input, so a
+ * repaint with no edit costs nothing.
+ */
+function livePreviewHtml(document: PlotDocument, typical: Typical): string {
+  if (typical.drawing.kind !== "generated" || !typical.wiring) return "";
+  const result = generatedColumn(typical, document.mountingHeights);
+  if (!result?.ok) return "";
+  const { box } = result.column;
+  const pad = 0.06;
+  const number = typicalSheetOf(document, typical.id);
+  const sheet = number ? allSheets(document).find((item) => drawingNumber(item.id) === number) : undefined;
+  const svg = `<svg viewBox="${-pad} ${-pad} ${box.w + pad * 2} ${box.h + pad * 2}" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${generatedColumnSvg({ x: 0, y: 0, scale: 1, column: result.column, typicalId: typical.id })}</svg>`;
+  const label = sheet ? `${typicalCode(typical)} as it prints. Open ${number}` : `${typicalCode(typical)} as it prints`;
+  return sheet
+    ? `<button type="button" class="ty-live" data-ty-detail="${esc(sheet.id)}" data-ty-live="${result.column.hash}" aria-label="${esc(label)}" title="${esc(label)}">${svg}</button>`
+    : `<div class="ty-live" data-ty-live="${result.column.hash}" role="img" aria-label="${esc(label)}">${svg}</div>`;
+}
+
 export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const info = TYPICAL_KIND_INFO[typical.kind];
   const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
@@ -163,6 +187,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
   return `<section class="ty-editor" data-ty-editor="${esc(typical.id)}" aria-label="${esc(`Edit ${typicalCode(typical)}`)}">
       <button type="button" class="ty-back" data-ty-close data-pane-back aria-label="Back to all Typicals">${icon("chevLeft", 14)}All Typicals</button>
       <div class="ty-editor-head"><h3 class="num" tabindex="-1" data-ty-editor-title>${esc(typicalHeading(typical))}</h3></div>
+      ${livePreviewHtml(document, typical)}
       ${detailLink(document, typical)}
       ${row("Code", code)}
       ${row("", `<button type="button" class="pp-btn pp-btn-inline" data-ty-renumber="${esc(typical.family)}" ${edit ? "" : "disabled"} title="Number ${esc(typical.family)} Typicals 1, 2, 3 with no gaps">Close gaps in ${esc(typical.family)}</button>`)}

@@ -9,6 +9,7 @@ import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { doorPortRows, panelHandRows } from "./panel-hand-fields.ts";
 import { panelHandOf } from "../document/panel-layout/hand.ts";
+import type { PanelBuild } from "../document/panel-layout/index.ts";
 
 /**
  * The panel a Device belongs to, in the right panel. An ACP takes a Model
@@ -17,6 +18,23 @@ import { panelHandOf } from "../document/panel-layout/hand.ts";
  */
 
 export const MODEL_HINT = "AC43, AC62, LP1502, MonitorCast, LENS";
+
+/**
+ * Every door on this panel with its board and port, in one list on the panel's card: moving a door to
+ * another port meant picking that door on the plan first, one door at a time (Make panel layouts and
+ * typicals easy, 2026-11-13). Each row is the door card's own Port pick, so it writes the same one step.
+ */
+export function doorPortList(document: PlotDocument, build: PanelBuild, heading = "Door ports"): string {
+  if (!build.landings.length) return "";
+  const picks = panelHandOf(document, build.panel.device.id).ports;
+  const rows = build.landings.map((landing) => doorPortRows(build, landing, picks.get(landing.door.id), doorTag(landing.door)));
+  return `<p class="p-group">${ppKit.esc(heading)}</p>${rows.join("")}`;
+}
+
+/** The door's lead tag for a row label ("CR-1-02"); its name, if any, shows in the port list's words. */
+function doorTag(door: PanelBuild["landings"][number]["door"]): string {
+  return door.lead.name;
+}
 
 export function panelSection(document: PlotDocument, device: Device): string {
   const { esc, row, section, stat, input } = ppKit;
@@ -40,6 +58,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
       ${row("Doors", stat(`${doors} door${doors === 1 ? " lands" : "s land"} here`))}
       ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
       ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}
+      ${build ? doorPortList(document, build) : ""}
       ${build ? panelHandRows(document, build) : ""}`;
     return section("panel", "Panel", rows);
   }

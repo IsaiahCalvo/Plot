@@ -20,10 +20,10 @@ function resetButton(key: string, words = "Use Plot's value"): string {
   return `<button type="button" class="pp-btn pc-reset" data-pc-reset="${ppKit.esc(key)}" ${off()}>${ppKit.esc(words)}</button>`;
 }
 
-/** The door's Port row: every port on its panel, Plot's pick first. */
-export function doorPortRows(build: PanelBuild, landing: Landing, pick?: PortPin): string {
+/** The door's Port row: every port on its panel, Plot's pick first. `label` names the row ("Port" on the door's card, its tag on the panel's). */
+export function doorPortRows(build: PanelBuild, landing: Landing, pick?: PortPin, label = "Port"): string {
   const { esc, row, selectBox, stat } = ppKit;
-  if (landing.pimBus !== undefined || landing.aux) return row("Port", stat("On the gateway chain", "Plot places every wireless lock gateway on the RS-485 chain"));
+  if (landing.pimBus !== undefined || landing.aux) return row(label, stat("On the gateway chain", "Plot places every wireless lock gateway on the RS-485 chain"));
   const holder = new Map(build.landings.filter((one) => one.board).map((one) => [`${one.board!.position}|${one.port}`, one] as const));
   const reserved = new Set(build.landings.filter((one) => one.pimBus !== undefined && !one.aux && one.board).map((one) => one.board!));
   const here = landing.board ? portOnBoard(landing.board, landing.port) : "no port left";
@@ -41,7 +41,7 @@ export function doorPortRows(build: PanelBuild, landing: Landing, pick?: PortPin
   const attrs = `data-panel-hand="port" data-door-id="${esc(landing.door.id)}" ${off()}`;
   const mine = landing.pinned || !!pick;
   const reset = mine ? resetButton(panelPortKey(build.panel.device.id, landing.door.id), "Use Plot's port") : "";
-  return row("Port", `<div class="pp-hand"><span class="pp-hand-pick">${mine ? dot : ""}${selectBox(attrs, options, "Board and port")}</span>${note}${reset}</div>`, mine ? "data-override" : "");
+  return row(label, `<div class="pp-hand"><span class="pp-hand-pick">${mine ? dot : ""}${selectBox(attrs, options, "Board and port")}</span>${note}${reset}</div>`, mine ? "data-override" : "");
 }
 
 /** The ACP's own rows: supplies, boards, Add board, and his changes to this panel. */
