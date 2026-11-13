@@ -158,6 +158,9 @@ describe("a paging-only job's riser title (Watchung 4, Hazlet 4)", () => {
     const { riserKindTitle } = await import("../src/document/riser/riser-pages.ts");
     const g = (system: string) => ({ system }) as never;
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("paging")] })).toBe("Paging Riser");
+    // Mic inputs and no paging station: a gym sound system (Elizabeth gap 4), but only when paging is its one system.
+    expect(riserKindTitle({ hidden: [], sound: true, groups: [g("paging")] })).toBe("Sound System Riser");
+    expect(riserKindTitle({ hidden: [], sound: true, groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Video Riser");
     // The switch every job has names no system (Alpine, Manchester Phase 3: access control only).
