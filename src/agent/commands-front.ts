@@ -176,10 +176,13 @@ export const FRONT_COMMANDS: Command[] = [
   ...ATTACHMENT_COMMANDS,
   {
     name: "front revision",
-    usage: 'plot front revision <job> --description "Issued for Submittal" [--number 1] [--date 10/02/26] [--basis "Up to Bulletin 8"] [--by IC] [--sheets A01,B01] | --edit 1 [--description "..."] [--date ..] [--by ..] [--number ..] [--basis ..] [--sheet B01] [--leave-out B02,B03] [--put-in B02] [--use-set B01]',
-    summary: "Record an issue of the set: a Drawing List column and a revision row on every title block it lists. The number defaults to the next one. --edit 1 changes recorded revision 1 everywhere at once (with --sheet B01, on that Sheet only); --leave-out and --put-in change its Sheets (the Drawing List X); --use-set B01 puts B01 back on the set's row (without --edit, on every row).",
+    usage: 'plot front revision <job> --description "Issued for Submittal" [--number 1] [--date 10/02/26] [--basis "Up to Bulletin 8"] [--by IC] [--sheets A01,B01] | --edit 1 [--description "..."] [--date ..] [--by ..] [--number ..] [--basis ..] [--sheet B01] [--leave-out B02,B03] [--put-in B02] [--use-set B01] | --delete 1',
+    summary: "Record an issue of the set: a Drawing List column and a revision row on every title block it lists. The number defaults to the next one. --edit 1 changes recorded revision 1 everywhere at once (with --sheet B01, on that Sheet only); --leave-out and --put-in change its Sheets (the Drawing List X); --use-set B01 puts B01 back on the set's row (without --edit, on every row). --delete 1 takes back the latest revision, recorded by mistake, from the Drawing List and every title block.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
+        // --delete 1 takes back the latest revision recorded by mistake (Rutgers Prep gap 7: only undo could).
+        const gone = flag(args, "delete");
+        if (gone !== undefined) return [{ type: "deleteIssue", number: gone.trim() }];
         if (flag(args, "edit") !== undefined || flag(args, "use-set") !== undefined) return revisionEdits(doc, args);
         const sheets = flags(args, "sheets");
         const issue = {

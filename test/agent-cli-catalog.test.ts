@@ -60,7 +60,7 @@ const ALL = [
   // Bughunt 10 left: the revision number in a cloud's delta.
   "setCloudRevision",
   // Revisions in one place (slice 14): title blocks read the set's issues.
-  "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
+  "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions", "deleteIssue",
   // Schedules automatic, one placement, print columns (slice 12).
   "setScheduleInSet", "setScheduleAlone", "setTableView",
   // One overrides store (slice 8): Reset on the page card, plot override clear.
@@ -151,7 +151,7 @@ export const FIRST_WAVE = {
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",
   addListSheet: "act", moveRiserLabel: "act", moveRiserLabels: "act", setRiserLabelWords: "act", moveRiserCloset: "act", placeRiserCloset: "act", resetRiserLabels: "act",
-  editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision",
+  editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision", deleteIssue: "front revision",
   editSheetRevision: "act", deleteSheetRevision: "act", addSheetRevision: "act",
 } as const satisfies Record<FirstWave, string>;
 

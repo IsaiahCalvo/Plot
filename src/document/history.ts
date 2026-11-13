@@ -289,6 +289,7 @@ const LABELS: Record<string, string | null> = {
   editIssue: "Edit revision",
   setIssueSheet: "Change a revision's Sheets",
   useSetRevisions: "Use the set's revisions",
+  deleteIssue: "Delete revision",
 
   // Devices and the Stencil.
   dropDevice: "Place Device",

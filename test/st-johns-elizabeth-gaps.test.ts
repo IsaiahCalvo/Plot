@@ -52,3 +52,25 @@ describe("typical swap-part keeps who furnishes the part (St John's gap 13)", ()
     }
   });
 });
+
+describe("front revision --delete (Rutgers Prep gap 7)", () => {
+  it("takes back the latest revision only, off the Drawing List and the title blocks", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-rev-"));
+    const run = (...argv: string[]) => runCommand(root, argv);
+    try {
+      await run("job", "new", "R", "--name", "R");
+      expect((await run("front", "revision", "R", "--description", "Design", "--number", "0")).ok).toBe(true);
+      expect((await run("front", "revision", "R", "--description", "By mistake")).ok).toBe(true);
+      const early = (await run("front", "revision", "R", "--delete", "0")) as { ok: false; error: string };
+      expect(early.error).toMatch(/Only the latest, 1, can be deleted/);
+      expect((await run("front", "revision", "R", "--delete", "1")).ok).toBe(true);
+      const { parsePlot } = await import("../src/document/model.ts");
+      const { allSheets } = await import("../src/document/sheet.ts");
+      const doc = parsePlot(readFileSync(path.join(root, "R", "R.plt"), "utf8"));
+      expect((doc.issues ?? []).map((issue) => issue.number)).toEqual(["0"]);
+      expect(allSheets(doc).some((sheet) => sheet.titleBlock.revisions.some((row) => row.number.trim() === "1"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
