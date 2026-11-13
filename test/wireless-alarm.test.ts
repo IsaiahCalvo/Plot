@@ -6,6 +6,8 @@ import { typicalCode } from "../src/document/typicals.ts";
 import { checkTypicalSpec } from "../src/agent/check.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { alarmChecks, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
+import { landAllPlans } from "../src/document/land-all.ts";
+import { devicePortView } from "../src/document/links/index.ts";
 
 /**
  * Verkada's wireless alarm (Clifton Blue Academy, hub job 35, gaps 6 and 7): a BP32 panel on PoE+ (Type I12),
@@ -88,5 +90,23 @@ describe("TD33 intercom door with a maglock (Type A16)", () => {
       expect.arrayContaining(["Verkada|TD33-HW", "GRI|4460A", "Schlage|M420P", "Schlage|SCAN 2B", "Schlage|623-RD-EX-SF626"]),
     );
     expect(checkTypicalSpec(a16.wiring!, "A16").pass).toBe(true);
+  });
+});
+
+describe("a BP32 and a PoE keypad on the closet switch", () => {
+  it("lands their CAT6 with Land all, and a later one by itself", async () => {
+    let doc = applyAction({ document: job(), action: { type: "addCloset", closet: { buildingFloor: 1, name: "MDF", room: "120" } } as never });
+    const plan = landAllPlans(doc)[0];
+    expect(plan?.count).toBe(2);
+    doc = applyAction({ document: doc, action: plan!.action as never });
+    const port = (tag: string) => devicePortView(doc, doc.devices.find((d) => d.name === tag)!.id);
+    expect([port("BP-1-01").switchPort, port("KP-1-01").switchPort]).toEqual(["1", "2"]);
+    expect(port("WDS-1-01").switch).toBe("");
+    // A second PoE keypad placed later lands on the next port by itself, as a WH52 does.
+    const sheetId = doc.sections.find((x) => x.letter === "B")!.sheets[0]!.id;
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId, blockId: "block-kp", xIn: 12, yIn: 5 } });
+    const i13 = doc.typicals.find((t) => t.parts.some((p) => /PoE/.test(p.description)))!;
+    doc = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [doc.devices.find((d) => d.name === "KP-1-02")!.id], value: { kind: "ref", typicalId: i13.id } } });
+    expect(port("KP-1-02").switchPort).toBe("3");
   });
 });

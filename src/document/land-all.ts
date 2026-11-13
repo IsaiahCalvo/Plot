@@ -6,6 +6,7 @@ import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
 import { typicalCodeOf } from "./systems/host.ts";
+import { isPoeKeypad, isWirelessPanel } from "./systems/intrusion-points.ts";
 import { isAmplifier } from "./systems/paging-zones.ts";
 import { isPoleCloset, landPoles, poleLandAction, poleLands } from "./pole-switch.ts";
 
@@ -287,6 +288,12 @@ export function landAllPlans(host: LandHost): LandAllPlan[] {
   return closetsOf(host).flatMap((closet) => landAllPlan(host, closet) ?? []);
 }
 
+/** A Verkada BP32 or a BK22 on PoE: its one CAT6 lands on the closet switch. */
+function networkAlarm(host: LandHost, device: Device): boolean {
+  const h = { ...host, typicals: host.typicals ?? [] };
+  return isWirelessPanel(h, device) || isPoeKeypad(h, device);
+}
+
 /**
  * After an edit: a camera or access point that just got its data cable lands
  * on its closet's switch, on the next free port, when the closet has a switch.
@@ -295,15 +302,22 @@ export function landAllPlans(host: LandHost): LandAllPlan[] {
 export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
   if (closetsOf(after).length === 0) return after;
   after = landPoles(before, after, unlandedIn, (closet) => newSwitchName(closet, closetsOf(after)));
-  const had = new Set(runsOf(before).map((run) => run.id));
-  const fresh = runsOf(after).filter((run) => !had.has(run.id) && run.slot && run.a.kind === "device" && run.b.kind === "open" && isDataRun(after, run));
+  // New, or a run that just became a data cable: a Device swapped to a Typical with CAT6 keeps its run's id (a keypad
+  // from Type I3's D3 to I13's A1).
+  const had = new Map(runsOf(before).map((run) => [run.id, run]));
+  const newlyData = (run: CableRun): boolean => {
+    const was = had.get(run.id);
+    return !was || (was.cableTypeId !== run.cableTypeId && !isDataRun(before, was));
+  };
+  const fresh = runsOf(after).filter((run) => newlyData(run) && run.slot && run.a.kind === "device" && run.b.kind === "open" && isDataRun(after, run));
   if (fresh.length === 0) return after;
   const devices = new Map(after.devices.map((device) => [device.id, device]));
   const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
   for (const run of fresh) {
     const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
-    // An alarm wireless hub (WH52, Type I7) is a PoE device on the closet switch, as a camera or access point is.
-    if (!device || !["camera", "wap", "hub"].includes(figureOf(after, device))) continue;
+    // An alarm wireless hub (WH52, Type I7), a BP32 panel (I12) and a BK22 on PoE (I13) are PoE devices on the
+    // closet switch, as a camera or access point is.
+    if (!device || !(["camera", "wap", "hub"].includes(figureOf(after, device)) || networkAlarm(after, device))) continue;
     const closet = homeClosetOf(after, device)?.closet;
     if (!closet) continue;
     const group = byCloset.get(closet.id) ?? { closet, runs: [] };
