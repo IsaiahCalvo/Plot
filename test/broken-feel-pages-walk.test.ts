@@ -1101,7 +1101,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForSelector(".is-phone");
     await page.locator('nav [data-phone-stop="layers"]').click();
     await page.locator('[data-phone-pane="schedules"]:visible').first().click();
-    await page.locator('[data-open-schedule="door"]:visible').first().click();
+    await page.locator('[data-open-schedule="cableTypes"]:visible').first().click();
     await page.waitForSelector(".schedule-dock [data-schedule-grid] tbody tr");
     await page.waitForFunction(() => (document.querySelector(".schedule-dock .sc-sync-slot")?.firstElementChild?.getBoundingClientRect().height ?? 0) > 0, undefined, { timeout: 8000 });
     // The header wraps to two rows here; the card squeezed it to one row's height and the buttons hung over the line below.
