@@ -59,6 +59,7 @@ import {
   currentDocument,
   showStatus,
   historyStep,
+  pickVerb,
   setPlainScale,
   saveState,
   selection,
@@ -5682,7 +5683,11 @@ function pickWords(pick: AwayPick): { what: string; many: boolean } {
  */
 function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   const verb = matchesShortcut(event, "copy") ? "copy" : matchesShortcut(event, "cut") ? "cut" : matchesShortcut(event, "duplicate") ? "duplicate" : null;
-  if (!verb || !state.document) return false;
+  return verb !== null && clipOnAwayPick(verb);
+}
+
+function clipOnAwayPick(verb: "copy" | "cut" | "duplicate"): boolean {
+  if (!state.document) return false;
   if (sayFramePick(verb)) return true;
   const away = awayPick();
   if (!away) return false;
@@ -5699,6 +5704,31 @@ function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   }
   render();
   return true;
+}
+
+/** What Delete does with the pick, from the key or a menu (a schedule row's right-click). True when it acted. */
+function deleteOnPick(): boolean {
+  if (state.deletePromptId) return false;
+  if (sayHiddenPick("delete") || sayFramePick("delete")) return true;
+  if (state.document?.selection.kind === "marker") {
+    void deleteSelectedMarker();
+    return true;
+  }
+  if (state.document?.selection.kind === "note") {
+    void deleteSelectedNote();
+    return true;
+  }
+  if (state.document && selectionItems(state.document.selection).length > 0) {
+    promptDeleteSelection();
+    return true;
+  }
+  if (state.selectedDeviceId) {
+    state.deletePromptId = state.selectedDeviceId;
+    state.deletePromptIds = [state.selectedDeviceId];
+    render();
+    return true;
+  }
+  return sayOpenTypical();
 }
 
 /**
@@ -7268,33 +7298,7 @@ function bindGlobalKeys(): void {
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {
-      if (sayHiddenPick("delete") || sayFramePick("delete")) {
-        event.preventDefault();
-        return;
-      }
-      if (state.document?.selection.kind === "marker") {
-        event.preventDefault();
-        void deleteSelectedMarker();
-        return;
-      }
-      if (state.document?.selection.kind === "note") {
-        event.preventDefault();
-        void deleteSelectedNote();
-        return;
-      }
-      if (state.document && selectionItems(state.document.selection).length > 0) {
-        event.preventDefault();
-        promptDeleteSelection();
-        return;
-      }
-      if (state.selectedDeviceId) {
-        event.preventDefault();
-        state.deletePromptId = state.selectedDeviceId;
-        state.deletePromptIds = [state.selectedDeviceId];
-        render();
-        return;
-      }
-      if (sayOpenTypical()) event.preventDefault();
+      if (deleteOnPick()) event.preventDefault();
     }
   });
 }
@@ -7834,6 +7838,7 @@ function provideSlots(): void {
     render();
   });
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
+  pickVerb.provide((verb) => (verb === "copy" ? clipOnAwayPick("copy") : deleteOnPick()));
   setPlainScale.provide((label) => void setPlainDrawingScale(label));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();

@@ -1169,4 +1169,32 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.activeElement?.matches(".closet-card [data-closet-wall]") ?? false)).toBe(true);
     await page.context().close();
   }, 120_000);
+
+  it("a right-click on a schedule row picks it and offers what the keys do with it: Copy, Delete, Show on plan", async () => {
+    const page = await open();
+    await openSheet(page, "D1");
+    const row = page.locator('[data-desk] rect.ds-hit[data-open-row]:not([data-open-row="#table"])').first();
+    const box = (await row.boundingBox())!;
+    const items = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>("[role=menu] [role=menuitem]")].filter((b) => b.getClientRects().length > 0 && !b.disabled).map((b) => b.textContent!.trim()));
+    // It picked nothing and showed the plan's menu, with Copy and Delete grayed.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.waitForFunction(() => /Selecting/.test(document.body.textContent ?? ""));
+    const rows = await items();
+    expect(rows.some((label) => label.startsWith("Open in the table"))).toBe(true);
+    expect(rows.some((label) => label.startsWith("Copy"))).toBe(true);
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Copy/ }).first().click();
+    await page.waitForFunction(() => /^Copied /.test(document.querySelector(".toast")?.textContent?.trim() ?? ""));
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Delete/ }).first().click();
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")));
+    await page.keyboard.press("Escape");
+    // Shift+F10 on the picked row gives the same menu, by keys.
+    await page.keyboard.press("Shift+F10");
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=menu] [role=menuitem]")].some((b) => b.getClientRects().length > 0 && /^Show on plan/.test(b.textContent?.trim() ?? "")));
+    await page.keyboard.press("Escape");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Show on plan/ }).first().click();
+    await page.waitForFunction(() => /^B\d/.test(document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? ""), undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
 });

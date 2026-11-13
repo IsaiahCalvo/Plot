@@ -16,6 +16,10 @@ import { alignHandPicks } from "./hand-gear-group.ts";
 import { copyPicked, deletePicked, duplicatePicked, handPick, handPicks, handSheetOf, isHandPicked, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
+import { pickedSpot, pickSpotForMenu } from "../shell/show-on.ts";
+import { pickVerb } from "../shell/contracts.ts";
+import { goOfHit, runPageGo } from "./page-go.ts";
+import { findSheet } from "../document/sheet.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing, pickedDetails } from "./detail-column-pick.ts";
 
 /**
@@ -178,6 +182,39 @@ function handBoxRows(hit: SVGElement): Row[] | null {
   ];
 }
 
+/**
+ * A row of a schedule page, a panel board or a door row: the right-click picks it, as a click does, and
+ * offers what the keys already do with it (Ctrl+C copies its Device, Delete asks), with the double-click's
+ * Open in the table first and Show on plan, as a wall box offers.
+ */
+function rowSpotRows(target: Element, at: { x: number; y: number }): Row[] | null {
+  const desk = target.closest<HTMLElement>("[data-desk]");
+  const ids = desk ? pickSpotForMenu(desk, at.x, at.y) : null;
+  const doc = sheetHost.peek()?.document();
+  if (!ids || !doc) return null;
+  const spot = desk ? document.elementsFromPoint(at.x, at.y).map((node) => node.closest("[data-open-row], [data-open-device]")).find(Boolean) ?? null : null;
+  const go = spot ? goOfHit(spot) : null;
+  const sheetId = desk?.dataset.sheetId;
+  const sheet = sheetId ? findSheet(doc, sheetId) : undefined;
+  const placed = ids.map((id) => doc.devices.find((device) => device.id === id)?.placement).find((placement) => placement?.kind === "placed");
+  const many = ids.length > 1;
+  const rows: Row[] = [];
+  if (go && sheet) rows.push(item("row-open", go.kind === "schedule" ? "Open in the table" : "Open", () => runPageGo(go, at, { document: doc, sheet }), { key: keyText("edit-text") }));
+  if (placed?.kind === "placed") {
+    const home = placed.sheetId;
+    rows.push(item("row-show", "Show on plan", () => {
+      const on = ids.filter((id) => { const p = doc.devices.find((device) => device.id === id)?.placement; return p?.kind === "placed" && p.sheetId === home; });
+      sheetHost.peek()?.open(home);
+      panelAction.peek()?.({ type: "selectItems", sheetId: home, items: on.map((id) => ({ kind: "device" as const, id })) }, "");
+    }));
+  }
+  rows.push(rule);
+  rows.push(item("row-copy", many ? `Copy ${ids.length} Devices` : "Copy", () => void pickVerb.peek()?.("copy"), { key: keyText("copy") }));
+  rows.push(rule);
+  rows.push(item("row-delete", "Delete…", () => void pickVerb.peek()?.("delete"), { key: keyText("delete") }));
+  return rows;
+}
+
 /** The menu rows for the drawn shape under a right-click, or null when it is on none. */
 export function generatedShapeRows(target: Element | null, at: { x: number; y: number }): Row[] | null {
   if (!target) return null;
@@ -190,7 +227,8 @@ export function generatedShapeRows(target: Element | null, at: { x: number; y: n
   const detail = target.closest<SVGElement>("svg.detail-sheet [data-open-typical]") ?? detailUnder(at.x, at.y);
   if (detail) return detailRows(detail);
   const riser = target.closest(".riser-sheet") ? target : under(at, ".riser-sheet [data-riser-group], .riser-sheet [data-riser-label], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet], .riser-sheet [data-riser-backbone]");
-  return riser ? riserRows(riser, at) : null;
+  if (riser) return riserRows(riser, at);
+  return rowSpotRows(target, at);
 }
 
 /** The drawn shape under a point: the Viewport's hit lies over the page, as wall-box-drag.ts finds its boxes. */
@@ -215,10 +253,21 @@ export function pickedShapeMenu(): { rows: Row[]; at: { x: number; y: number } }
   const el = wall ? document.querySelector<SVGElement>(`[data-desk] svg.wall-field-sheet [data-wall-box="${CSS.escape(wall)}"]`)
     : hand ? document.querySelector<SVGElement>(`[data-desk] svg[data-hand-sheet="${CSS.escape(hand.sheetId)}"] [data-hand-box="${CSS.escape(hand.boxId)}"]`)
     : detail ? document.querySelector<SVGElement>(`[data-desk] svg.detail-sheet [data-open-typical="${CSS.escape(detail)}"]`) : null;
-  if (!el) return null;
+  if (!el) return pickedRowMenu();
   const r = el.getBoundingClientRect();
   // Under the shape's top-left, kept on the screen when the shape is taller than it.
   const at = { x: Math.max(8, Math.min(window.innerWidth - 8, r.left + 8)), y: Math.max(8, Math.min(window.innerHeight - 8, Math.min(r.bottom, r.top + 24))) };
   const rows = wall ? wallBoxRows(el, at) : hand ? handBoxRows(el) : detailRows(el);
+  return rows ? { rows, at } : null;
+}
+
+/** Shift+F10 with a schedule row, a board or a door row picked: that row's menu, under it, as a right-click gives (fault 77). */
+function pickedRowMenu(): { rows: Row[]; at: { x: number; y: number } } | null {
+  const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  const spot = desk ? pickedSpot(desk) : null;
+  if (!spot) return null;
+  const r = spot.getBoundingClientRect();
+  const at = { x: Math.max(8, Math.min(window.innerWidth - 8, r.left + Math.min(24, r.width / 2))), y: Math.max(8, Math.min(window.innerHeight - 8, r.top + r.height / 2)) };
+  const rows = rowSpotRows(spot, at);
   return rows ? { rows, at } : null;
 }
