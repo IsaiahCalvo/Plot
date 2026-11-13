@@ -30,6 +30,14 @@ describe("hub round 2", () => {
     }
   });
 
+  it("reads --size 6pt as printed points on 11x17, and warns when canvas points print under 4.5 pt", async () => {
+    const printed = await ok("shape", "text", JOB, "B01", "--at", "2,2", "--text", "STORAGE", "--size", "6pt");
+    expect(printed.warning).toBeUndefined();
+    expect(printed.shapes[0].sizePt).toBeCloseTo(13.09, 1);
+    const small = await ok("shape", "text", JOB, "B01", "--at", "2,4", "--text", "OFFICE", "--size", "9");
+    expect(small.warning).toMatch(/--size 6pt/);
+  });
+
   it("mends a wall gap with a square bar and no outline, and lists a Wall's two ends", async () => {
     const patch = await ok("shape", "wipeout", JOB, "B01", "--line", "10,8 12,8", "--thick", "0.1");
     const bar = patch.wipeouts.at(-1);
