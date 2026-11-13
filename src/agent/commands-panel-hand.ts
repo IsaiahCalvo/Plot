@@ -66,7 +66,7 @@ export const PANEL_HAND_COMMANDS: Command[] = [
   {
     name: "panel supply",
     usage: "plot panel supply <job> <ACP> <LPS1|DPS1> --model AL600ULACM | --plot",
-    summary: "Pick a power supply's model on a panel (AL600ULACM, AL400ULPD8, FPO250-M8, FPO150-D8P), or --plot for Plot's pick. The power budget and checks follow.",
+    summary: "Pick a power supply's model on a panel (AL600ULACM, AL175ULX for one or two locks, AL400ULPD8, FPO250-M8, FPO150-D8P), or --plot for Plot's pick. The power budget and checks follow.",
     run: (ctx, args) => {
       const supply = arg(args, 2, "the supply, like LPS1");
       const model = bool(args, "plot") || bool(args, "reset") ? null : need(args, "model", "the model, like AL600ULACM, or --plot");

@@ -93,7 +93,7 @@ export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device
       ...(device.rotationDeg !== undefined ? { rotationDeg: norm(device.rotationDeg + deg) } : {}),
       ...(aims ? { view: { ...device.view, headingDeg: norm((device.view?.headingDeg ?? 0) + deg) } } : {}),
       ...(device.movedFrom ? { movedFrom: { ...device.movedFrom, ...turn(device.movedFrom) } } : {}),
-      ...(device.symbolAt ? { symbolAt: deg === 90 ? { dxIn: -device.symbolAt.dyIn, dyIn: device.symbolAt.dxIn } : { dxIn: device.symbolAt.dyIn, dyIn: -device.symbolAt.dxIn } } : {}),
+      ...(device.symbolAt ? { symbolAt: { ...device.symbolAt, ...(deg === 90 ? { dxIn: -device.symbolAt.dyIn, dyIn: device.symbolAt.dxIn } : { dxIn: device.symbolAt.dyIn, dyIn: -device.symbolAt.dxIn }) } } : {}),
       // A tag he set beside its symbol stays on the same side of it as the plan turns.
       ...(device.tagAt ? { tagAt: deg === 90 ? { ...device.tagAt, dxIn: -device.tagAt.dyIn, dyIn: device.tagAt.dxIn } : { ...device.tagAt, dxIn: device.tagAt.dyIn, dyIn: -device.tagAt.dxIn } } : {}),
       ...(device.tagKept ? { tagKept: { ...device.tagKept, ...(deg === 90 ? { dxIn: -device.tagKept.dyIn, dyIn: device.tagKept.dxIn } : { dxIn: device.tagKept.dyIn, dyIn: -device.tagKept.dxIn }) } } : {}),

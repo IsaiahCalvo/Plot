@@ -23,6 +23,9 @@ import { read, write, type Command } from "./command-types.ts";
 /** The closet's gear, by name ("MDF", "IDF 1"), id, or room words when the job has no closets of its own. */
 export function gearOfCloset(document: PlotDocument, ref: string): ClosetGear {
   const all = wallFieldPlan(document).gear;
+  // gear list names a closet with its room, "MDF (IT Closet)": that name finds it too (it read "There is no closet").
+  const listed = all.find((one) => one.closet.name.trim().toLowerCase() === ref.trim().toLowerCase());
+  if (listed) return listed;
   const key = (document.closets ?? []).length ? findClosetRef(document, ref).id : closetKeyOf(ref);
   const hit = all.find((one) => one.closet.key === key);
   if (hit) return hit;

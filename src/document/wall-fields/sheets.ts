@@ -175,7 +175,7 @@ function loosePanels(host: Pick<WallFieldHost, "devices" | "stencil">) {
 function looseRows(host: Pick<WallFieldHost, "devices" | "stencil">, typeOf: TypeOf): EnclosureRow[] {
   return loosePanels(host).map((device) => {
     const type = typeOf(device.name);
-    const notes = [isExisting(device) ? "Existing panel; new doors land on it" : "", "In no closet, field verify"].filter(Boolean).join(". ");
+    const notes = [isExisting(device) ? "Existing panel, field verify" : "", "In no closet, field verify"].filter(Boolean).join(". ");
     return { floor: floorLabel(device.buildingFloor), location: deviceField(device, "location").trim() || "Field", name: device.name, description: "Access Control Enclosure", partNumber: "", panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes };
   });
 }

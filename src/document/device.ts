@@ -242,7 +242,11 @@ export function normalRotation(value: unknown): number | null {
  */
 export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number; readonly exact?: true };
 
-export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number };
+/**
+ * `noMark`: no dot on the real spot and no leader to the symbol. For head-end gear in a small closet, where the
+ * closet's marker already says where it is and two dots crowd it (hub, Clifton, 2026-11-12).
+ */
+export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number; readonly noMark?: true };
 
 /** A symbol sits at most this far from its Device's real spot: farther is a typed slip. */
 export const SYMBOL_AT_MAX_IN = 6;
@@ -255,7 +259,7 @@ export function parseSymbolAt(value: unknown): DeviceSymbolAt | undefined {
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
   if (Math.hypot(dxIn, dyIn) < SYMBOL_AT_MIN_IN || Math.abs(dxIn) > SYMBOL_AT_MAX_IN || Math.abs(dyIn) > SYMBOL_AT_MAX_IN) return undefined;
-  return { dxIn, dyIn };
+  return value.noMark === true ? { dxIn, dyIn, noMark: true } : { dxIn, dyIn };
 }
 
 /** Where the symbol is drawn and picked: the real spot, or off it by `symbolAt`. */

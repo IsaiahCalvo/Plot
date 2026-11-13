@@ -4,7 +4,7 @@ import { isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, PATHWAY_KINDS, t
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
-import { ArgsError, arg, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
+import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
@@ -239,22 +239,23 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "device symbol",
-    usage: "plot device symbol <job> <device...> (--by=dx,dy | --at=dx,dy | --back)",
-    summary: "Move a Device's symbol off its real spot so it does not cover a room name, or --back to put it on the spot again. --by moves the symbol from where it is now, so a second --by adds to the first; --at sets how far the symbol sits from the real spot, whatever it was (inches on the Sheet; right and down are plus; within 6 in of the spot; write a minus value as --by=-0.2,0). The Device stays where it is: device list still gives its real spot as at (and the symbol as symbolAt), a dot prints on the real spot with a leader to the symbol, and cable lengths, the speaker chain, its room and its closet do not change. A bubble pinned with device tag stays where it is on the paper. The reply names any other symbol the moved one now covers. As AutoCAD moves a block's attribute apart from its insertion point. To move the Device itself use device move.",
+    usage: "plot device symbol <job> <device...> (--by=dx,dy | --at=dx,dy | --back) [--no-mark | --show-mark]",
+    summary: "Move a Device's symbol off its real spot so it does not cover a room name, or --back to put it on the spot again. --by moves the symbol from where it is now, so a second --by adds to the first; --at sets how far the symbol sits from the real spot, whatever it was (inches on the Sheet; right and down are plus; within 6 in of the spot; write a minus value as --by=-0.2,0). The Device stays where it is: device list still gives its real spot as at (and the symbol as symbolAt), a dot prints on the real spot with a leader to the symbol (--no-mark leaves both off, for head-end gear in a small closet whose marker already says where it is; --show-mark draws them again; either works alone on a symbol already moved), and cable lengths, the speaker chain, its room and its closet do not change. A bubble pinned with device tag stays where it is on the paper. The reply names any other symbol the moved one now covers. As AutoCAD moves a block's attribute apart from its insertion point. To move the Device itself use device move.",
     run: (ctx, args) => {
       const refs = args.positional.slice(1);
       const steps = (doc: PlotDocument): PlotAction[] => {
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
         const back = flag(args, "back") !== undefined;
         const at = !back && flag(args, "at") !== undefined ? parsePairArg(args, "at", "how far from the real spot, like 0.4,-0.3") : null;
-        const by = back || at ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --at, or --back");
+        const mark = bool(args, "no-mark") ? false : bool(args, "show-mark") ? true : undefined;
+        const by = back || at || (mark !== undefined && flag(args, "by") === undefined) ? null : parsePairArg(args, "by", "how far to move the symbol, like 0.4,-0.3, or --at, or --back");
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
         const bySheet = new Map<string, string[]>();
         for (const device of devices) {
           if (device.placement.kind !== "placed") throw new ArgsError(`${device.name} is not on a plan yet`);
           bySheet.set(device.placement.sheetId, [...(bySheet.get(device.placement.sheetId) ?? []), device.id]);
         }
-        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(at ? { to: { dxIn: at.x, dyIn: at.y } } : by ? { by: { dxIn: by.x, dyIn: by.y } } : { reset: true as const }) }));
+        return [...bySheet].map(([sheetId, deviceIds]): PlotAction => ({ type: "offsetDeviceSymbol", sheetId, deviceIds, ...(at ? { to: { dxIn: at.x, dyIn: at.y } } : by ? { by: { dxIn: by.x, dyIn: by.y } } : back ? { reset: true as const } : {}), ...(mark !== undefined ? { mark } : {}) }));
       };
       const result = write(ctx, args, steps, "Move symbol off its spot");
       if (flag(args, "dry-run")) return result;

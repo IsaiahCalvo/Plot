@@ -7,7 +7,9 @@ import { syncIssues, syncLine } from "../document/set-schedules/sync.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
 import { isModelSetKind, TABLE_SPECS, tableData, tableSpec, type TableId } from "../document/tables/index.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
-import { arg, ArgsError, bool, flag, need, type Args } from "./args.ts";
+import { arg, ArgsError, bool, flag, flags, need, type Args } from "./args.ts";
+import { licenseLines } from "../document/set-schedules/bom-licenses.ts";
+import { bomDevices } from "../document/set-schedules/bom.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
 import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
 import { findSheetRef } from "./refs.ts";
@@ -201,6 +203,12 @@ function viewFromArgs(document: PlotDocument, kind: string, args: Args): TableVi
   return { ...(printColumns ? { printColumns } : {}), ...(orderKeys ? { order: orderKeys } : {}), ...(sortCol ? { sort: { col: sortCol, dir } } : {}) };
 }
 
+/** The license parts Plot's own rule lists for the job, before any hand edit. */
+function bomLicenseParts(doc: PlotDocument): string[] {
+  const { licenseEdits: _edits, ...plain } = doc;
+  return licenseLines(plain as never, bomDevices(plain as never)).map((line) => line.part);
+}
+
 export const SCHEDULE_COMMANDS: Command[] = [
   {
     name: "schedule list",
@@ -258,7 +266,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
   {
     name: "schedule rounding",
     usage: "plot schedule rounding <job> [up|up-tenth|nearest]",
-    summary: "How the Cable Schedule rounds each run to whole feet, for the whole job: up (the next foot, Plot's way), up-tenth (up, but a run a tenth of a foot or less over a whole foot stays that foot, as a set rebuilt from a PDF reads), or nearest. With no pick it says the job's. One undo step.",
+    summary: "How the Cable Schedule rounds each run to whole feet, for the whole job: up (the next foot, Plot's way), up-tenth (up, but a run a tenth of a foot or less over a whole foot stays that foot, as a set rebuilt from a PDF reads), or nearest. --count sets one line's count by the part Plot lists (0 drops that line), --part names the part bought in its place (another tier of the same license), and --plot puts Plot's line back; give each as often as needed. With no pick it says the job's. One undo step.",
     run: (ctx, args) => {
       const named = args.positional[1];
       if (named === undefined) return read(ctx, args, (doc) => ({ rounding: Object.entries(ROUNDING_NAMES).find(([, value]) => value === roundingOf(doc))![0], words: CABLE_ROUNDING_WORDS[roundingOf(doc)] }));
@@ -269,11 +277,36 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule licenses",
-    usage: "plot schedule licenses <job> [1|3|5|10|none|on]",
+    usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
     summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. With no pick it says the job's. One undo step.",
     run: (ctx, args) => {
       const named = args.positional[1];
-      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), listed: !doc.licensesOff }));
+      const edits: Record<string, { qty?: number; part?: string } | null> = {};
+      const pair = (name: string, word: string): [string, string] => {
+        const [part, value] = word.split("=").map((piece) => piece.trim());
+        if (!part || !value) throw new ArgsError(`--${name} takes PART=value, like ${name === "count" ? "LIC-CAM-3Y-CAP=38" : "LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP"}, not "${word}".`);
+        return [part, value];
+      };
+      for (const word of flags(args, "count")) {
+        const [part, value] = pair("count", word);
+        if (!/^\d+$/.test(value)) throw new ArgsError(`A license count is a whole number, not "${value}".`);
+        edits[part] = { ...(edits[part] ?? {}), qty: Number(value) };
+      }
+      for (const word of flags(args, "part")) {
+        const [part, value] = pair("part", word);
+        edits[part] = { ...(edits[part] ?? {}), part: value };
+      }
+      for (const part of flags(args, "plot")) edits[part] = null;
+      if (Object.keys(edits).length > 0) {
+        return write(ctx, args, (doc) => {
+          // The part must be one the list has now (or one already edited), so a slip in the name is caught.
+          const known = new Set([...bomLicenseParts(doc), ...Object.keys(doc.licenseEdits ?? {})]);
+          const stray = Object.keys(edits).filter((part) => !known.has(part));
+          if (stray.length) throw new ArgsError(`The Bill of Materials lists no license ${stray.join(", ")}. It lists: ${[...known].join(", ") || "none"}.`);
+          return [{ type: "setLicenseYears", years: licenseYearsOf(doc), edits }];
+        }, "Set license lines");
+      }
+      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), listed: !doc.licensesOff, ...(doc.licenseEdits ? { edits: doc.licenseEdits } : {}) }));
       if (/^(none|off)$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: true }], "Licenses off the Bill of Materials");
       if (/^on$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: false }], "Licenses on the Bill of Materials");
       const years = Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));

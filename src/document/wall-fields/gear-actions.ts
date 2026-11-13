@@ -44,7 +44,7 @@ const set = (closetKey: string, slot: string, prop: GearProp, value: unknown, by
 
 function why(item: GearItem, gear: ClosetGear): string {
   if (fixedBox(item)) {
-    if (item.kind === "rack") return `Pick the rack size in ${gear.closet.name}'s card (plot closet wall --rack).`;
+    if (item.kind === "rack") return `A rack has no model to type: pick its size in ${gear.closet.name}'s card (plot closet wall --rack). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
     const name = boxName(item);
     if (item.panelTag && item.panelTag !== name) return `${name} is part of ${item.panelTag}, a panel on the plan. Change ${item.panelTag} there.`;
     return `${name} is a Device on the plan. Change it there.`;
