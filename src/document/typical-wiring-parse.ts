@@ -117,5 +117,21 @@ export function parseWiring(value: unknown): TypicalSpec | null {
   const ids = new Set<string>();
   const unique = parts.filter((p) => (ids.has(p.id) ? false : (ids.add(p.id), true)));
   const cables = (Array.isArray(value.cables) ? value.cables : []).map(parseCable).filter((c): c is CableSpec => c !== null);
-  return { ...(value as unknown as TypicalSpec), code: str(value.code) ?? "", title: str(value.title) ?? "", parts: unique, cables };
+  const notes = parseNotes(value.notes);
+  const { notes: _raw, ...rest } = value as Record<string, unknown>;
+  void _raw;
+  return { ...(rest as unknown as TypicalSpec), code: str(value.code) ?? "", title: str(value.title) ?? "", parts: unique, cables, ...(notes ? { notes } : {}) };
+}
+
+/**
+ * The detail's notes: { heading, paragraphs }. A plain list of lines or one line of words is taken as the
+ * paragraphs under "Notes": `typical new --wiring` crashed on a list, though `spec check` passed it (St John's gap 3).
+ */
+function parseNotes(value: unknown): TypicalSpec["notes"] | undefined {
+  const lines = (list: unknown[]): string[] => list.filter((line): line is string => typeof line === "string" && line.trim() !== "");
+  if (typeof value === "string") return value.trim() ? { heading: "Notes", paragraphs: [value] } : undefined;
+  if (Array.isArray(value)) return lines(value).length > 0 ? { heading: "Notes", paragraphs: lines(value) } : undefined;
+  if (!isRecord(value)) return undefined;
+  // A record keeps its shape; only paragraphs given as one string or left out are mended.
+  return Array.isArray(value.paragraphs) ? (value as unknown as TypicalSpec["notes"]) : { ...(value as unknown as NonNullable<TypicalSpec["notes"]>), paragraphs: typeof value.paragraphs === "string" ? [value.paragraphs] : [] };
 }

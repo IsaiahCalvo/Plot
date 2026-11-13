@@ -63,6 +63,13 @@ function specFile(args: Args) {
   return spec;
 }
 
+/** A cable that lands nowhere draws at no place (width NaN): say so before drawing (St John's gap 4). */
+function drawable(spec: TypicalSpec): TypicalSpec {
+  const nowhere = lintSpec(spec).errors.filter((error) => / lands nowhere: /.test(error));
+  if (nowhere.length > 0) throw new Error(nowhere.join("\n"));
+  return spec;
+}
+
 function partFile(args: Args): PartSpec {
   const raw = readJson(arg(args, 0, "the part JSON file"), "The part");
   rejectUnknownJacks(raw);
@@ -141,7 +148,7 @@ export const LIBRARY_COMMANDS: Command[] = [
     name: "spec render",
     usage: "plot spec render <spec.json> --out file.svg [--png file.png]",
     summary: "Draw a wiring file's detail to SVG and PNG without putting it in a job.",
-    run: (_ctx, args) => renderTypical(specFile(args), { svg: path.resolve(need(args, "out", "the SVG file")), png: flag(args, "png") ? path.resolve(flag(args, "png")!) : undefined }),
+    run: (_ctx, args) => renderTypical(drawable(specFile(args)), { svg: path.resolve(need(args, "out", "the SVG file")), png: flag(args, "png") ? path.resolve(flag(args, "png")!) : undefined }),
   },
   {
     name: "library list",
