@@ -2,7 +2,7 @@ import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
 import { devicesNamedLoosely } from "./device-index.ts";
-import { findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
+import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -279,8 +279,18 @@ const HEAD_BLOCKS: Readonly<Record<string, SystemHead>> = {
 };
 const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc", BP: "bp", BE: "be" };
 
-/** Which school-system head end a Device is, by its Block, else its tag prefix; null for field Devices. */
+/**
+ * A Verkada BP32: the wireless alarm panel, 7.5 x 7.5 x 1.8 in, on PoE alone with its battery and LTE inside,
+ * made to mount on a wall or ceiling out in the building (BP32 datasheet). It is the job's alarm panel but no
+ * closet gear: no BP52 box on the closet wall, the riser or the Enclosure Schedule (Clifton access gap 3).
+ */
+export function isWallAlarmPanel(device: Device): boolean {
+  return /^BP32\b/i.test(deviceField(device, "model").trim());
+}
+
+/** Which school-system head end a Device is, by its Block, else its tag prefix; null for field Devices (a BP32 among them). */
 export function systemHead(host: Pick<HomeHost, "stencil">, device: Device): SystemHead | null {
+  if (isWallAlarmPanel(device)) return null;
   const byBlock = HEAD_BLOCKS[device.blockId];
   if (byBlock) return byBlock;
   const series = findSeries(host.stencil, device.seriesId);

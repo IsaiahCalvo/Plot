@@ -6,7 +6,7 @@ import { readerDoorOf } from "../door-parts.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
-import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
+import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
@@ -211,7 +211,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // The Verkada alarm's wiring (Mountainside gap 13): an expander out in the building is a field Device on
   // the riser, not closet gear, and only the first on each RS-485 chain runs back to the closet; a zone on
   // an expander out there ends at that expander, so it draws no run to the closet at all.
-  const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be") ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
+  const alarm = new Map((host.devices as readonly Device[]).some((device) => systemHead(host, device) === "bp" || systemHead(host, device) === "be" || isWallAlarmPanel(device)) ? intrusionPoints(host as never).map((p) => [p.device.id, p] as const) : []);
   const chained = new Set<string>();
   const loops = zoneLoops(host);
   // Wireless locks run no cable, so the riser draws none; the gateway they talk to says how many it serves.

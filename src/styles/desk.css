@@ -385,6 +385,10 @@
   fill: var(--paper);
 }
 
+.riser-sheet .rs-dot {
+  fill: var(--paper-ink);
+}
+
 .riser-sheet .rs-text {
   fill: var(--paper-ink);
   font-family: var(--font-paper);
