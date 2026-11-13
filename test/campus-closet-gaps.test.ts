@@ -203,6 +203,27 @@ describe("Mt Vernon gap 3: Land all with no switch yet fills SW-MDF, then SW-2, 
   });
 });
 
+describe("St John's gap 1: the closet's switches at the size the wall layout gives them", () => {
+  it("a typed 24-port model holds 24, and Land all goes on to the switch added on the wall, SW-1", async () => {
+    const { landAllPlans } = await import("../src/document/land-all.ts");
+    const { equipmentOf, devicePortView, portCountOf } = await import("../src/document/links/index.ts");
+    const { withOverride } = await import("../src/document/overrides.ts");
+    let doc = act(newProjectDocument({ name: "St John's" }), closet("MDF"));
+    const closetId = closetsOf(doc)[0]!.id;
+    doc = act(doc, { type: "addEquipment", equipment: { id: "sw1", kind: "switch", name: "SW-MDF", closetId } } as PlotAction);
+    doc = withOverride(doc, `wall/${closetId}/sw1/model`, { partNumber: "JL684B", maker: "HPE Aruba", description: "Instant On 1930 24G Class4 PoE 4SFP/SFP+ 370W Switch" }, "cli");
+    doc = withOverride(doc, `wall/${closetId}/add#1/box`, { id: "SW24" }, "cli");
+    expect(portCountOf(doc, equipmentOf(doc)[0]!)).toBe(24);
+    doc = act(doc, ...Array.from({ length: 26 }, (_, i) => drop("block-vk-cd43", 1 + i * 0.3)));
+    const plans = landAllPlans(doc);
+    expect(plans.map((plan) => plan.switchName)).toEqual(["SW-1"]);
+    doc = act(doc, plans[0]!.action as PlotAction);
+    const last = devicePortView(doc, doc.devices.find((device) => device.name === "C-1-26")!.id);
+    expect(`${last.switch} ${last.switchPort}`).toBe("SW-1 2");
+    expect(equipmentOf(doc).filter((item) => item.kind === "switch").map((item) => [item.name, portCountOf(doc, item)])).toEqual([["SW-MDF", 24], ["SW-1", 24]]);
+  });
+});
+
 describe("S24-4: the PoE check reads the switch on the wall", () => {
   it("SW-MDF (River Edge 18 names it before Land all) in the MDF's rack is a JL675A (370 W), not a TL-SG1016PE", async () => {
     const { poeChecks } = await import("../src/document/systems/poe-check.ts");

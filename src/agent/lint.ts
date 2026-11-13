@@ -137,6 +137,8 @@ export function lintSpec(spec: TypicalSpec): Lint {
         else if (!part.terminals.some((t) => t.name === ref.terminal)) out.push(`${cable.code} ${c.color} lands on ${ref.part}.${ref.terminal}, which that part does not have`);
       }
     }
+    // A cable that reaches no part has nowhere to draw: spec render printed width NaN (St John's gap 4).
+    if (landed.length === 0 && !cable.plugTo && !cable.from && (cable.conductors ?? []).length > 0) out.push(`${cable.code || cable.id} lands nowhere: every conductor's "to" list is empty. Land each conductor on a terminal, or give the cable plugTo for a jack`);
     lintPlug(spec, cable, out, advice);
     if (cable.home && !cable.homeRoles && cable.conductors.some((c) => c.to.some((r) => /power|source/.test(spec.parts.find((p) => p.id === r.part)?.terminals.find((t) => t.name === r.terminal)?.role ?? "")))) {
       out.push(`${cable.code} carries power from its home end; say what each home conductor is with homeRoles, like { "Red": "source+", "Black": "source-" }`);

@@ -177,7 +177,22 @@ const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpp
 
 /** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
 export function isIntercomDoor(door: JobDoor): boolean {
-  return door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false;
+  return (door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false) || isCallOnlyIntercom(door);
+}
+
+/** Door hardware that lands on a panel's reader port. */
+const PORT_PARTS = new Set(["lock", "cardReader", "rex", "doorContact", "exitDevice", "pushButton"]);
+
+/**
+ * A call-only intercom on a door Typical: an entrance station whose only cable is its own network plug, with
+ * no lock, reader, contact or wires to a panel (Mt Vernon IC-1-01, Type K2: an Aiphone IXG-DM7-HIDA that only
+ * calls the apartments). It took a reader port on the MP1502, and the panel grew a fourth MR52 for it.
+ */
+export function isCallOnlyIntercom(door: Pick<JobDoor, "wiring">): boolean {
+  const spec = door.wiring;
+  if (!spec || !spec.parts.some((part) => part.kind === "intercom")) return false;
+  if (spec.parts.some((part) => PORT_PARTS.has(part.kind))) return false;
+  return spec.cables.every((cable) => cable.conductors.length === 0);
 }
 
 /** A man-trap door (A10): its interlock run ("IL") lands in its partner's lock loop, so the pair shares a panel. */

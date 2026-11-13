@@ -37,5 +37,22 @@ describe("a standalone battery lock", () => {
     const doc = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
     const words = setWarnings(doc as never).map((w) => setWarningText(w as never));
     expect(words.filter((text) => /No gateway|No voltage/.test(text))).toEqual([]);
+    // Nor a reader port: with a panel on the job, the two locks land nowhere and buy no board.
+    await ok("device", "add", job, "--block", "ACP", "--sheet", "B01", "--at", "9,5", "--model", "MP1502");
+    const panel = (await ok("panel", "list", job))[0] ?? (await ok("panel", "list", job)).panels?.[0];
+    const shown = await ok("panel", "show", job, panel.panel ?? panel.tag ?? panel);
+    expect(shown.landings).toEqual([]);
+  });
+});
+
+describe("a call-only intercom on a door Typical (Mt Vernon gap 1)", () => {
+  it("takes no reader port: one network plug, no lock, reader or wires to a panel", async () => {
+    const { isCallOnlyIntercom } = await import("../src/document/panel-layout/doors.ts");
+    const station = { id: "IC", kind: "intercom", terminals: [] } as never;
+    const plug = { id: "A1", code: "A1", conductors: [], plugTo: "IC" } as never;
+    expect(isCallOnlyIntercom({ wiring: { parts: [station], cables: [plug] } as never })).toBe(true);
+    const relay = { id: "A2", code: "A2", conductors: [{ color: "Red", to: [] }] } as never;
+    expect(isCallOnlyIntercom({ wiring: { parts: [station], cables: [plug, relay] } as never })).toBe(false);
+    expect(isCallOnlyIntercom({ wiring: { parts: [station, { id: "LK", kind: "lock", terminals: [] }], cables: [plug] } as never })).toBe(false);
   });
 });

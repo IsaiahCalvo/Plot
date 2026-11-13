@@ -28,3 +28,12 @@ describe("a label legend whose letters are not the rule's", () => {
     expect(modelFindings(doc).map((item) => item.text).find((text) => /share tag/.test(text))).toMatch(/^Tag: Three cables share tag C-01-01\. They come from Type N\d+'s label rule C-xx-yy: check its legend/);
   });
 });
+
+describe("a Device tagged with letters for its area (St John's gap 2)", () => {
+  it("keeps its letters and number in its cable's tag", () => {
+    let doc = withLegend(["xx-Floor Number", "yy-Device Number"]);
+    const id = doc.devices[1]!.id;
+    doc = applyAction({ document: doc, action: { type: "editScheduleField", deviceId: id, field: "tag", value: "C-CH-07" } as PlotAction });
+    expect(tags(doc)).toEqual(["C-01-01", "C-CH-07", "C-01-03"]);
+  });
+});

@@ -12,7 +12,10 @@ import { fmt } from "../systems/host.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
-import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
+import { deviceField, findBlock, findCategory, findSeries, type Device } from "../device.ts";
+
+/** A mic or line input plate: "Wall plate: 2 XLR mic jacks", "MIC-1-01". */
+const MIC_INPUT = /^MIC-|\bmic(?:rophone)?s?\b|\bXLR\b/i;
 import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
@@ -115,6 +118,8 @@ export type RiserModel = {
   readonly hidden: readonly RiserSystem[];
   /** Floors the job's plan Sheets name another way than Plot would (riser-words.ts planFloorNames). */
   readonly floorNames?: FloorNames;
+  /** Mic or line inputs and no paging station: the paging system is a sound system ("Sound System Riser"). */
+  readonly sound?: boolean;
 };
 
 function groupHead(host: RiserHost, devices: readonly Device[]): string {
@@ -398,7 +403,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
   const named = planFloorNames(planSheets as unknown as { name: string; building?: string; buildingFloor: number }[]);
-  return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}) };
+  // Mic and line inputs with no paging station make a sound system, not a paging one (Elizabeth gym, gap 4).
+  const working = (host.devices as readonly Device[]).filter((device) => !isOffJob(device));
+  const sound = working.some((device) => MIC_INPUT.test(`${device.name} ${device.description ?? ""} ${deviceField(device, "model")}`)) && !working.some((device) => isStationSpeaker(host, device));
+  return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
 }
 
 /**

@@ -42,9 +42,19 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   const here = new Set(doorDevices.map((d) => d.id));
   const ofCloset = job.doors.filter((door) => door.members.some((m) => here.has(m.id)));
   const landedOn = new Map<string, string>();
+  // An intercom door that is its own controller (a Verkada TD53) takes no port on the panel it is filed under, so a
+  // panel in another closet is no fault: St John's D-LL-01 in the IDF warned it landed on the MDF's ACP (gap 5).
+  const ownController = new Set<string>();
+  const poweredFrom = new Set<string>();
   for (const build of job.builds) {
     for (const l of build.landings) landedOn.set(l.door.id, build.panel.device.id);
-    for (const door of build.ownController) landedOn.set(door.id, build.panel.device.id);
+    // One whose strike takes this panel's lock supply (intercomLocks) does run a cable to it: that one still warns.
+    const powered = new Set((build.intercomLocks ?? []).map((item) => item.door.id));
+    for (const door of build.ownController) {
+      landedOn.set(door.id, build.panel.device.id);
+      if (!powered.has(door.id)) ownController.add(door.id);
+      else poweredFrom.add(door.id);
+    }
     // A wireless lock lands by radio on its gateway; the gateway takes the port (audit 3 C1).
     for (const w of build.wireless) landedOn.set(w.door.id, build.panel.device.id);
   }
@@ -59,9 +69,13 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     const at = landedOn.get(door.id);
     if (at === undefined) leftover.push(door);
     // A door whose AC12 hangs over it lands at the door, not in a closet (S21-3).
-    else if (!heads.has(at) && !job.builds.some((b) => b.panel.device.id === at && panelAtDoor(b.panel.device))) {
+    else if (!heads.has(at) && !ownController.has(door.id) && !job.builds.some((b) => b.panel.device.id === at && panelAtDoor(b.panel.device))) {
       const tag = job.builds.find((b) => b.panel.device.id === at)?.panel.tag ?? job.existing.find((kept) => kept.panel.device.id === at)?.panel.tag ?? "";
-      warnings.push(`${door.name} is homed to ${closet.name}, but it lands on ${tag}, which is not in this closet.`);
+      warnings.push(
+        poweredFrom.has(door.id)
+          ? `${door.name} is homed to ${closet.name}, but its lock takes power from ${tag}'s lock supply, which is not in this closet. The intercom is its own controller: only the lock power runs there.`
+          : `${door.name} is homed to ${closet.name}, but it lands on ${tag}, which is not in this closet.`,
+      );
     }
   }
   // Stand-ins: Verkada doors and the others apart, as two panels would be.

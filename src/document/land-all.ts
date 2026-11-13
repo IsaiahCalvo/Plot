@@ -193,13 +193,27 @@ function ampsOffHead(host: LandHost, closet: Closet, headOf: (run: CableRun) => 
   });
 }
 
+/**
+ * Cables on a port the closet's switch does not have: SW-IDF given a 24-port model after 32 drops landed on it
+ * (St John's gap 1). Issue says "No such port"; Land all moves them on to the next switch.
+ */
+function pastLastPort(host: LandHost, closet: Closet): CableRun[] {
+  const switches = equipmentOf(host).filter((item) => item.kind === "switch" && item.closetId === closet.id);
+  return runsOf(host).filter((run) => {
+    if (run.cord || run.b.kind !== "port" || !/^\d+$/.test(run.b.port ?? "")) return false;
+    const on = switches.find((item) => item.id === (run.b as { equipmentId: string }).equipmentId);
+    const limit = on ? portCountOf(host, on) : undefined;
+    return !!limit && Number(run.b.port) > limit;
+  });
+}
+
 export type LandAllPlan = { readonly closet: Closet; readonly switchName: string; readonly isNew: boolean; readonly count: number; readonly action: LinkAction };
 
 /** What "Land all" does in one closet, or null when nothing waits there. */
 export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const headOf = (run: CableRun): Device | null => (run.a.kind === "device" && devices.has(run.a.deviceId) ? pagingHeadFor(host, devices.get(run.a.deviceId)!) : null);
-  const waiting = [...unlandedIn(host, closet), ...strayIn(host, closet), ...ampsOffHead(host, closet, headOf)];
+  const waiting = [...unlandedIn(host, closet), ...strayIn(host, closet), ...ampsOffHead(host, closet, headOf), ...pastLastPort(host, closet)];
   const panels = isPoleCloset(closet) ? [] : unlandedPanels(host, closet);
   if (waiting.length === 0 && panels.length === 0) return null;
   const amps = waiting.filter((run) => headOf(run));
@@ -277,6 +291,16 @@ function moreSwitches(host: LandHost, closet: Closet, first: ClosetSwitch | null
   }
   if (!makeNew) return out;
   const taken = new Set([...equipmentOf(host).map((item) => item.name.trim().toUpperCase()), ...host.devices.map((device) => device.name.trim().toUpperCase()), (newFirst ?? "").trim().toUpperCase()]);
+  // Switches he added to the closet's wall layout (`gear add SW24`) come first, under the tags the rack gives them
+  // (SW-1, SW-2) and at their own size: St John's IDF drew two more JL684B that no cable could reach (gap 1).
+  for (const added of addedSwitches(host, closet)) {
+    if (left <= 0) break;
+    if (taken.has(added.name.toUpperCase())) continue;
+    const ports = Array.from({ length: Math.min(added.ports, left) }, (_, index) => String(index + 1));
+    out.push({ on: { newSwitch: { name: added.name, closetId: closet.id, portCount: added.ports, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } }, ports });
+    taken.add(added.name.toUpperCase());
+    left -= ports.length;
+  }
   for (let n = 2; left > 0 && n < 100; n += 1) {
     const name = `SW-${n}`;
     if (taken.has(name)) continue;
@@ -285,6 +309,25 @@ function moreSwitches(host: LandHost, closet: Closet, first: ClosetSwitch | null
     left -= ports.length;
   }
   return out;
+}
+
+/** The switch boxes added to a closet's wall layout, in the order added: the rack tags them SW-1, SW-2 unless he named one. */
+export function addedSwitches(host: LandHost, closet: Closet): { name: string; ports: number }[] {
+  const store = (host as { overrides?: Record<string, { value?: unknown }> }).overrides ?? {};
+  const prefix = `wall/${closet.id}/add#`;
+  const boxes = Object.entries(store)
+    .flatMap(([key, item]) => {
+      const n = key.startsWith(prefix) && key.endsWith("/box") ? Number(key.slice(prefix.length, -4)) : NaN;
+      const box = item.value as { id?: string; tag?: string } | undefined;
+      return Number.isInteger(n) && /^SW\d+$/i.test(box?.id ?? "") ? [{ n, box: box! }] : [];
+    })
+    .sort((a, b) => a.n - b.n);
+  return boxes.map(({ n, box }, index) => {
+    const typed = store[`${prefix}${n}/model`]?.value as { description?: string; partNumber?: string } | undefined;
+    const words = typed ? /\b(8|10|12|16|24|28|48|52)G\b|\b(\d{1,2})[- ]?port\b/i.exec(`${typed.description ?? ""} ${typed.partNumber ?? ""}`) : null;
+    const ports = Number(words?.[1] ?? words?.[2]) || Number(/^SW(\d+)$/i.exec(box.id ?? "")?.[1]) || 48;
+    return { name: box.tag?.trim() || `SW-${index + 1}`, ports };
+  });
 }
 
 export function landAllPlans(host: LandHost): LandAllPlan[] {

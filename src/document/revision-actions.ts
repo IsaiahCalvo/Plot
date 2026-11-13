@@ -16,9 +16,11 @@ export type RevisionAction =
   | { readonly type: "addSheetRevision"; readonly sheetId?: string }
   | { readonly type: "editIssue"; readonly number: string; readonly patch: Partial<Record<RevisionColumn | "basis", string>> }
   | { readonly type: "setIssueSheet"; readonly number: string; readonly sheetId: string; readonly on: boolean }
-  | { readonly type: "useSetRevisions"; readonly sheetId: string; readonly number?: string };
+  | { readonly type: "useSetRevisions"; readonly sheetId: string; readonly number?: string }
+  /** Take back the latest revision recorded by mistake: off the Drawing List and every title block (Rutgers Prep gap 7). */
+  | { readonly type: "deleteIssue"; readonly number: string };
 
-export const REVISION_ACTION_TYPES = ["editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions"] as const;
+export const REVISION_ACTION_TYPES = ["editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions", "deleteIssue"] as const;
 
 export class RevisionError extends Error {
   readonly name = "RevisionError";
@@ -208,6 +210,8 @@ export function revisionStepName<S extends Section>(action: { readonly type: str
       return act.on ? `Put ${sheetWord(act.sheetId)} in revision ${act.number}` : `Leave ${sheetWord(act.sheetId)} out of revision ${act.number}`;
     case "useSetRevisions":
       return `Use the set's revisions on ${sheetWord(act.sheetId)}`;
+    case "deleteIssue":
+      return `Delete revision ${act.number}`;
     case "editSheetRevision":
     case "deleteSheetRevision": {
       const sheet = before.sections.flatMap((section) => section.sheets).find((item) => item.id === act.sheetId);
@@ -230,6 +234,17 @@ export function applyRevisionAction<S extends Section>(host: RevisionHost<S>, ac
       return newIssue(host, now);
     case "editIssue":
       return editIssueChange(host, issueOf(host, action.number), action.patch);
+    case "deleteIssue": {
+      // Only the latest: an older revision has later ones built on its record (the tags and ports they compare against).
+      const issue = issueOf(host, action.number);
+      const last = (host.issues ?? []).at(-1);
+      if (last?.id !== issue.id) throw new RevisionError(`Revision ${issue.number} has later revisions after it. Only the latest, ${last?.number ?? ""}, can be deleted.`);
+      const sections = mapSheets(host.sections, (sheet) => {
+        const rows = sheet.titleBlock.revisions;
+        return rows.some((row) => row.number.trim() === issue.number.trim()) ? withRows(sheet, withoutNumber(rows, issue.number)) : sheet;
+      });
+      return { issues: (host.issues ?? []).filter((item) => item.id !== issue.id), sections };
+    }
     case "setIssueSheet":
       return setIssueSheetChange(host, issueOf(host, action.number), sheetOf(host, action.sheetId), action.on);
     case "useSetRevisions": {

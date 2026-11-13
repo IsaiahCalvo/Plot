@@ -9,6 +9,7 @@ import type { Shape } from "../document/shapes.ts";
 import type { TextLook } from "../document/text-look.ts";
 import { boldWidthIn, regularWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
+import { canvasPt } from "../document/paper-tokens.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -359,9 +360,9 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape text",
-    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 6] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
+    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 9.82 | --size 6pt] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
     summary:
-      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17, or with pt after it in printed points on 11x17: --size 6pt), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
       const color = words(args, "color", "a hex code like 000000");
@@ -399,7 +400,7 @@ export const SHAPE_COMMANDS: Command[] = [
       const at = center ?? parsePairArg(args, "at", "the box's top left, like 4.5,3.2, or --center x,y");
       const text = words(args, "text", "the words");
       if (!text?.trim()) throw new ArgsError('Say the words: --text "ROOM 104".');
-      const size = num(args, "size");
+      const size = textSizeArg(args);
       const width = num(args, "width");
       const background = words(args, "background", "none, white or border");
       if (background !== undefined && !["none", "white", "border"].includes(background)) throw new ArgsError(`--background takes none, white or border, not "${background}".`);
@@ -436,7 +437,7 @@ export const SHAPE_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Text");
       // --size is canvas points, not paper points: 9 prints 4.1 pt and fails the set's text height check (hub, Rutgers Prep).
       const paperPt = size !== undefined ? (size * 4.5) / 9.82 : undefined;
-      const small = paperPt !== undefined && paperPt < 4.5 - 0.01 ? { warning: `--size ${size} prints ${paperPt.toFixed(1)} pt on paper, under the 4.5 pt the set check asks for. --size is canvas points: 9.82 prints 4.5 pt, 13.1 prints 6 pt.` } : {};
+      const small = paperPt !== undefined && paperPt < 4.5 - 0.01 ? { warning: `--size ${size} prints ${paperPt.toFixed(1)} pt on paper, under the 4.5 pt the set check asks for. --size is canvas points: 9.82 prints 4.5 pt, 13.1 prints 6 pt, or say --size 6pt for printed points.` } : {};
       if (flag(args, "dry-run")) return { ...result, ...small };
       return { ...result, ...small, shapes: read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "")).shapes.filter((s) => !before.has(s.id)).map(textRow)) };
     },
@@ -510,3 +511,15 @@ export const SHAPE_COMMANDS: Command[] = [
     },
   },
 ];
+
+/**
+ * --size in canvas points, or printed points on 11x17 with "pt" after it: --size 9 printed 4.1 pt and failed
+ * the set's 4.5 pt check, because a drafter reads "size 9" as paper points (hub, Rutgers Prep gap 6).
+ */
+export function textSizeArg(args: Args): number | undefined {
+  const value = flag(args, "size");
+  if (value === undefined) return undefined;
+  const printed = /^\s*(\d+(?:\.\d+)?)\s*pt\s*$/i.exec(String(value));
+  if (printed) return Math.round(canvasPt(Number(printed[1])) * 1000) / 1000;
+  return num(args, "size");
+}
