@@ -100,22 +100,28 @@ export function keepListFocus(): () => void {
  * its like, takes them back; a button the paint took away leaves them where they fell.
  */
 function keepPaneButton(active: HTMLElement): () => void {
-  const pane = active.matches("button") ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
+  // A field too: Enter in a Closet's name, or an arrow that chose another kind of closet in its list,
+  // saved, painted the panel and dropped the keys on the plan, where the next arrow nudged the pick
+  // (round four, fault 89). The card's fields keep them (keepPanelFocus); the left panel's now do too.
+  const kind = active.matches("button") ? "button" : active.matches("input, select, textarea") ? active.localName : null;
+  const pane = kind ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
   // A button clicked with the mouse holds the keys only by the browser's habit: the desk may take them (the
   // tab-start rule). A press that opened another Sheet hands them to that page, as a dialog does (fault 79).
   if (!pane || lastInput !== "key") return () => {};
   const sheetAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId;
   const name = pane.dataset.leftPane ?? "";
-  const words = (button: HTMLElement): string => button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "";
+  const words = (el: HTMLElement): string => el.getAttribute("aria-label") ?? el.getAttribute("name") ?? (kind === "button" ? el.textContent?.trim() : "") ?? "";
   const said = words(active);
-  const like = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-left-panel-host] [data-left-pane="${CSS.escape(name)}"] button`)].filter((button) => words(button) === said);
+  const like = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-left-panel-host] [data-left-pane="${CSS.escape(name)}"] ${kind}`)].filter((el) => words(el) === said);
   const index = like().indexOf(active);
   return () => {
     const now = document.activeElement;
     if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
     if (document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId !== sheetAt) return;
     const again = like()[index];
-    if (again && again.getClientRects().length > 0 && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
+    if (!again || again.getClientRects().length === 0 || (again as HTMLButtonElement).disabled) return;
+    again.focus({ preventScroll: true });
+    if ((again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && typeof again.selectionStart === "number") again.select();
   };
 }
 

@@ -1359,4 +1359,28 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await active()).toBe("Add");
     await page.context().close();
   }, 120_000);
+  it("in the Closets panel, Enter in a name, an arrow on a list and Ctrl+Z there leave the keys in the field", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.click('[data-left-panel="closets"]');
+    const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "none");
+    // Enter saved the name and dropped the keys on the plan, where the next arrow nudged the pick.
+    const name = page.locator('[data-left-pane=closets] input[aria-label="Closet name"]').nth(1);
+    await name.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.type("A");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("Closet name");
+    // An arrow on the kind list chose a pole enclosure, and the paint took the keys away too.
+    await page.locator("[data-left-pane=closets] select:visible").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("What kind of closet");
+    // Ctrl+Z there walked the choice back but handed the keys to the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("What kind of closet");
+    await page.context().close();
+  }, 120_000);
 });
