@@ -166,3 +166,41 @@ export const BR33: PartSpec = {
   size: { w: 3.19, h: 1.42, d: 0.94 }, mount: { heightIn: 27, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
   terminals: [],
 };
+
+/**
+ * BP32 wireless alarm panel: 7.5 x 7.5 x 1.8 in (13.5 in tall with its two antennas), 2.8 lb; PoE+ 802.3at
+ * (802.3af runs it with no RS-485 output), 3.1 W standby, 24.5 W max; a 57.6 Wh LiFePO4 battery (about 30 h);
+ * built-in VLink hub for up to 160 wireless sensors; built-in LTE with a Verkada SIM; one RS-485 output at
+ * 36 VDC, 167 mA; wall or ceiling on its mount plate (BP32 datasheet).
+ */
+export const BP32: PartSpec = {
+  id: "BP", kind: "other", label: "Wireless Alarm Panel", nameLines: ["Wireless Alarm Panel", "(Verkada BP32-HW-NA)"],
+  keyText: "Verkada, Wireless Alarm Panel, PoE+ (802.3at), Built-In LTE and Battery, BP32-HW-NA", productId: "Verkada BP32",
+  size: { w: 7.5, h: 7.5, d: 1.8 }, mount: { heightIn: 72, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  terminals: [{ name: "ETHERNET", text: "RJ45 (PoE+)", jack: "rj45", role: "data" }],
+  within: "BOX",
+};
+
+/** The BK22 on its own CAT6: PoE 802.3af, 13 W at most, with live camera feeds and talk that RS-485 cannot carry; its VLink hub pairs up to 160 sensors (BK22 datasheet). */
+export const BK22_POE: PartSpec = {
+  ...BK22,
+  keyText: "Verkada, 7 in Touchscreen Alarm Keypad, PoE (802.3af), BK22-HW",
+  drawMa: 0,
+  terminals: [{ name: "ETHERNET", text: "RJ45 (PoE)", jack: "rj45", role: "data" }],
+  mountRole: undefined,
+  within: "BOX",
+};
+
+/**
+ * QC11-W wireless door and window sensor: 4.4 x 1.5 x 1.0 in, magnet 2.8 x 0.6 x 0.5 in; two AA L91
+ * lithium batteries (included), about 5 years; up to 2,000 ft open field; a magnet gap of 2.4 in (1.5 in
+ * on a metal door); screws or tape (Q series sensors datasheet).
+ */
+export const QC11_W: PartSpec = {
+  id: "DPC", kind: "doorContact", label: "Wireless Door Sensor", nameLines: ["Wireless Door Sensor", "(Verkada QC11-W-HW)"],
+  keyText: "Verkada, Wireless Door and Window Sensor, Battery (2 AA), QC11-W-HW", productId: "Verkada QC11-W",
+  mountRole: "box",
+  size: { w: 1.5, h: 4.4, d: 1.0 }, mount: { heightIn: 84, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  boxNote: "Door closed",
+  terminals: [],
+};
