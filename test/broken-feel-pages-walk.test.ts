@@ -1250,4 +1250,38 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await active()).toBe("desk B3");
     await page.context().close();
   }, 120_000);
+  it("a pick in the bottom strip's Zoom menu leaves the keys on the page, and Zoom previous or to selection always says or does something", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const view = (): Promise<string> => page.evaluate(() => {
+      const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")!;
+      return `${desk.scrollLeft} ${desk.scrollTop} ${document.querySelector("[data-flyout=zoom]")?.textContent?.trim()}`;
+    });
+    const choose = async (selector: string): Promise<void> => {
+      await page.click("[data-flyout='zoom']");
+      await page.click(`.zoom-menu:not([hidden]) ${selector}`);
+      await page.waitForTimeout(400);
+    };
+    const toast = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll(".toast")].map((n) => n.textContent!.trim()).join("|"));
+    await page.waitForTimeout(800);
+    // Zoom previous on a page just opened moved the paper a strip's height and called that a view.
+    const opened = await view();
+    await choose("[data-zoom-previous]");
+    expect(await view()).toBe(opened);
+    expect(await toast()).toContain("No previous view");
+    // Each row closed its menu with the keys in it, and they fell on the page body.
+    for (const row of ["[data-zoom-extents]", "[data-zoom-choice='fit-width']", "[data-minimap-toggle]", "[data-minimap-toggle]"]) {
+      await choose(row);
+      expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.matches("[data-desk]") ?? false)).toBe(true);
+    }
+    // Nothing picked: the line began "Pick", read as a tool's prompt, and showed nothing.
+    await choose("[data-zoom-selection]");
+    expect(await toast()).toContain("Nothing is picked");
+    // Esc in the menu goes back to its button.
+    await page.click("[data-flyout='zoom']");
+    await page.focus(".zoom-menu:not([hidden]) [data-zoom-extents]");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.flyout)).toBe("zoom");
+    await page.context().close();
+  }, 120_000);
 });

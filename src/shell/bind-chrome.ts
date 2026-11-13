@@ -564,12 +564,16 @@ function bindKeys(): void {
       }
       if (event.key === "Escape") {
         const wasLine = chromeState().commandLine.open;
+        const menu = document.activeElement?.closest(".flyout:not([hidden])");
+        const opener = menu?.parentElement?.querySelector<HTMLElement>(":scope > [data-flyout]");
         if (closeTopChromeLayer()) {
           event.stopPropagation();
           if (wasLine) {
             repaintDockSlot();
           } else {
             applyChromeState();
+            // Esc in a menu: back to the button that opened it, as a menu button does.
+            if (opener?.isConnected) opener.focus({ preventScroll: true });
           }
         }
       }
@@ -688,15 +692,21 @@ export function applyChromeState(root: ParentNode = document): void {
     if (button.closest(".phone-bottom")) button.setAttribute("aria-expanded", String(on));
   });
 
+  // A menu shut while one of its rows held the keys (he chose Zoom extents, Fit width, Minimap...) drops them on the
+  // page body: arrows, Esc and Delete did nothing until a click (round four, fault 81). They go to the desk the
+  // row acted on; Esc gives them back to the menu's own button below.
+  let shutOnKeys = false;
   frame.querySelectorAll<HTMLElement>("[data-flyout]").forEach((button) => {
     const name = button.dataset.flyout;
     const open = name !== undefined && name === state.flyout;
     button.setAttribute("aria-expanded", String(open));
     const popover = button.parentElement?.querySelector<HTMLElement>(":scope > .flyout");
     if (popover) {
+      if (!open && !popover.hidden && popover.contains(document.activeElement)) shutOnKeys = true;
       popover.hidden = !open;
     }
   });
+  if (shutOnKeys && !frame.querySelector(".flyout:not([hidden]) :focus")) focusDeskForKeys(frame.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
   const tabMenu = frame.querySelector<HTMLElement>("[data-tab-menu]");
   if (tabMenu) {
     tabMenu.hidden = tabMenu.dataset.tabMenu !== state.tabMenuSheetId;

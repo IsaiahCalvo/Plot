@@ -177,7 +177,9 @@ export function zoomToSelection(): void {
   const api = cameraApi.peek();
   const items = currentItems();
   if (!d || !api || items.length === 0) {
-    say("Pick something to zoom to");
+    // Not "Pick something...": a line that starts with Pick reads as a tool's prompt and shows no toast, so the
+    // menu row did nothing that could be seen (round four, fault 82).
+    say("Nothing is picked to zoom to");
     return;
   }
   const rects = items
