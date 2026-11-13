@@ -19,6 +19,9 @@ export async function checkNewAndRenumber(ctx, page) {
   await openPane(page, "typicals");
   await page.selectOption("[data-ty-new-kind]", "door");
   await page.click("[data-ty-add]");
+  await page.waitForTimeout(300);
+  // New… opens the finder window; Blank Typical keeps the old blank one.
+  await page.click("[data-tn-blank]");
   await page.waitForTimeout(400);
   ctx.report("pane-add-next-number", (await codes(page)).includes("A2"), { codes: await codes(page) });
   await field(page, "subtitle", "Pair of Doors, Magnetic Lock");
