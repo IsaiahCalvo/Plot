@@ -6,6 +6,8 @@ import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
 import { keyText } from "../shell/keymap.ts";
 import { stripSlot } from "../shell/mode-paint.ts";
 import { titleBlockExpandToolHtml, titleBlockLine } from "./title-block-expand.ts";
+import { icon } from "../shell/icons.ts";
+import { panelAction } from "../shell/selection-panel.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
@@ -34,7 +36,8 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
 
 /** What each mode means, in one short line after its name. */
 const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
-  // Zoom and pan stay after Done (Isaiah, 2026-10-20); the printed scale does not change.
+  // Pages Plot lays out: zoom and pan stay after Done and never change what prints. A floor plan's
+  // strip says its own line (UNLOCKED_LINE / LOCKED_LINE below).
   viewport: "Zoom and pan here are for working. The Sheet shows what prints.",
   // Read from title-block-expand.ts, which changes it while the big copy is up.
   titleBlock: titleBlockLine(false),
@@ -84,7 +87,37 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
     // turns the button and line to Collapse after each paint.
     return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus], tools: titleBlockExpandToolHtml(false) });
   }
+  const lock = viewLock();
+  if (lock) return modeStripHtml({ focus, word: WORD[focus], line: lock.locked ? LOCKED_LINE : UNLOCKED_LINE, tools: viewLockToolHtml(lock.locked) });
   return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus] });
+}
+
+/**
+ * A floor plan's Viewport works as AutoCAD's: unlocked, a zoom or pan inside it
+ * is what prints once he leaves; Display Locked, a zoom or pan moves the whole
+ * Sheet and the print stays put (Isaiah, 2026-11-13).
+ */
+const UNLOCKED_LINE = "Zoom and pan set what prints, as in AutoCAD. Lock the view to keep it.";
+const LOCKED_LINE = "View locked: zoom and pan move the Sheet, not the plan. Unlock to change what prints.";
+
+/** The Sheet on the desk's view lock, or null where the Viewport's view never changes what prints. */
+let viewLock: () => { readonly sheetId: string; readonly locked: boolean } | null = () => null;
+export function provideViewLock(read: () => { readonly sheetId: string; readonly locked: boolean } | null): void {
+  viewLock = read;
+}
+
+function viewLockToolHtml(locked: boolean): string {
+  const word = locked ? "Unlock view" : "Lock view";
+  return `<button type="button" class="mode-tool" data-view-lock aria-pressed="${locked}" data-tip="${word}">${icon(locked ? "lock" : "unlock", 14)}<span>${word}</span></button>`;
+}
+
+function onViewLock(event: MouseEvent): void {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-view-lock]")) return;
+  event.preventDefault();
+  const lock = viewLock();
+  if (!lock) return;
+  const on = !lock.locked;
+  panelAction.peek()?.({ type: "setViewLocked", sheetId: lock.sheetId, on }, on ? "View locked. Zoom and pan move the Sheet; what prints stays put." : "View unlocked. Zoom and pan inside set what prints.");
 }
 
 /** The strip's place in the paint, so a mode switch can swap it as text (mode-paint.ts). */
@@ -138,5 +171,6 @@ if (typeof document !== "undefined") {
   if (!marks.__plotEditDone) {
     marks.__plotEditDone = true;
     document.addEventListener("click", onDone);
+    document.addEventListener("click", onViewLock);
   }
 }

@@ -12,7 +12,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = path.join(ROOT, "dist-site");
-const LIMIT_MB = 15;
+// The artifact host takes up to 16 MB a file and 64 MB a publish; keep a margin under each.
+const LIMIT_MB = 60;
+const FILE_LIMIT_MB = 15;
 const run = (file, ...args) => execFileSync(process.execPath, [file, ...args], { cwd: ROOT, stdio: "inherit" });
 
 const tmp = mkdtempSync(path.join(tmpdir(), "plot-site-"));
@@ -44,3 +46,5 @@ const total = files.reduce((sum, [, size]) => sum + size, 0);
 for (const [name, size] of files) console.log(`${(size / 1024).toFixed(1).padStart(9)} KB  ${name}`);
 console.log(`${files.length} files, ${(total / 1024 / 1024).toFixed(2)} MB in ${OUT}`);
 if (total > LIMIT_MB * 1024 * 1024) throw new Error(`dist-site is over ${LIMIT_MB} MB`);
+const big = files.filter(([, size]) => size > FILE_LIMIT_MB * 1024 * 1024);
+if (big.length) throw new Error(`over ${FILE_LIMIT_MB} MB: ${big.map(([name]) => name).join(", ")}`);

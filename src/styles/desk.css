@@ -480,6 +480,17 @@
   pointer-events: none;
 }
 
+/* The closet a dragged riser group will run to when let go (riser-trace.ts closetUnder). */
+.riser-sheet .rs-drop {
+  fill: var(--accent);
+  fill-opacity: 0.08;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 /* The unseen wider stroke under a riser line that takes the pointer (riser-sheet-view.ts hitSvg,
    maxGraph's 8 px svgStrokeTolerance). Never inked, whatever pick or hover look lands on it. */
 .riser-sheet .rs-hit-line {

@@ -128,11 +128,15 @@ const ALL = [
   "resizePlan",
   // A plan not drawn to scale keeps its working scale and prints NTS: plot sheet scale --nts.
   "setSheetNotToScale",
+  // AutoCAD's Display Locked on a floor plan's Viewport, and the view he left it at kept as what prints. plot act only.
+  "setViewLocked", "setPlanView",
   "setOwnKeyPlan",
   // A symbol moved off its Device's real spot (AutoCAD: an attribute apart from its insertion point): plot device symbol.
   "offsetDeviceSymbol",
   // A scan's gray ground and specks cleaned, the scan kept beside it: plot sheet clean-scan.
   "cleanUnderlayScan", "restoreUnderlayScan",
+  // The same view's picture put in place of the old one, nothing moved: plot sheet plan --swap.
+  "swapUnderlayPicture",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

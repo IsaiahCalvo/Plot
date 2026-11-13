@@ -531,7 +531,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawRanges(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText, document.devices);
     // Cable pathways run over the plan and its walls, under the Devices they serve.
-    drawPathways(page, document, sheet, runsLeavingFloor(document, sheet));
+    drawPathways(page, document, sheet, runsLeavingFloor(document, sheet), planText);
     // Words go over the routes, as the desk stacks them: a room name's white halo breaks the line behind it,
     // where the line used to run through the letters (St Leos B02 "VP", "NURSE", hub Nov 12).
     drawShapes(page, sheet, "text");

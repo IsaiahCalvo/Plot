@@ -14,15 +14,39 @@ import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFindi
  * expander), then any of that panel's boards on the floor, then any of them.
  * A typed Panel ("BE-1-02") picks the board.
  */
-export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db";
+export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds";
 
-const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db" };
-const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db" };
+const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds" };
+const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp" };
 
 export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
   bp: "Alarm Panel (BP52)", be: "Alarm Expander (BE32)", kp: "Keypad (BK22)", ms: "Motion Sensor (BR11)",
   ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)", db: "Wireless Panic Button (BR33)",
+  wds: "Wireless Door Sensor (QC11-W)",
 };
+
+/** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
+export function isWirelessRole(role: IntrusionRole): boolean {
+  return role === "db" || role === "wds";
+}
+
+/**
+ * A BP32: the wireless panel on PoE+ (Type I12, or a Model naming it). It has no wired zones and its one
+ * RS-485 output gives 167 mA, so it is a VLink hub for wireless sensors, not a board zones land on (BP32 datasheet).
+ */
+export function isWirelessPanel(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return typicalCodeOf(host, device) === "I12" || /\bBP32/i.test(deviceField(device, "model")) || typicalSays(host, device, /\bBP32/i);
+}
+
+/** Whether a Device's Typical buys a part these words fit: a job's copy of a library Typical may carry another number. */
+function typicalSays(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, words: RegExp): boolean {
+  return (typicalOfDevice(host, device)?.parts ?? []).some((part) => words.test(`${part.partNumber} ${part.description}`));
+}
+
+/** A BK22 on its own CAT6 (Type I13): it joins the panel over the network, not an RS-485 port, and is a VLink hub too (BK22 datasheet). */
+export function isPoeKeypad(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return typicalCodeOf(host, device) === "I13" || /\bPoE\b/i.test(deviceField(device, "model")) || typicalSays(host, device, /BK22.*\bPoE\b|\bPoE\b.*BK22/i);
+}
 
 /** Zones each board has: BP52 32, BE32 8. */
 export const ZONES_ON: Readonly<Record<"bp" | "be", number>> = { bp: 32, be: 8 };
@@ -40,7 +64,7 @@ export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, de
     if (role) return role;
   }
   if (typicalOfDevice(host, device)?.kind !== "alarm") return null;
-  return BY_CODE[typicalCodeOf(host, device)] ?? null;
+  return BY_CODE[typicalCodeOf(host, device)] ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : null);
 }
 
 export type IntrusionPoint = {
@@ -106,6 +130,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     return list;
   };
   const counts = new Map<string, number>();
+  const boardPanelOnly = new Map<string, string>();
   for (const device of expanders) {
     const panel = expanderPanel.get(device.id) ?? "";
     const n = counts.get(panel) ?? 0;
@@ -125,8 +150,10 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   }
   // Zone 1 of each panel is the fire alarm tie-in Type I1 draws (the FACP's common alarm relay): no
   // contact or motion takes it (Mountainside gap 17).
-  for (const device of panels) boards.push({ device, role: "bp", panel: device.name, first: 1, used: FIRE_ZONES });
-  const boardPanel = new Map(boards.map((b) => [b.device.name.toUpperCase(), b.panel]));
+  // A BP32 has no wired zones: contacts and motions find a BE32, or no zone.
+  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: FIRE_ZONES });
+  for (const device of panels) if (isWirelessPanel(host, device)) boardPanelOnly.set(device.name.toUpperCase(), device.name);
+  const boardPanel = new Map([...boards.map((b): [string, string] => [b.device.name.toUpperCase(), b.panel]), ...boardPanelOnly]);
   const panelOf = (device: Device): string => {
     const typed = deviceField(device, "panel").trim().toUpperCase();
     if (typed) {
@@ -139,15 +166,22 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   };
   const field = all.filter((x) => x.role !== "bp" && x.role !== "be").sort((a, b) => byFloorTag(a.device, b.device));
   const busTurn = new Map<string, number>();
-  const hubs = all.filter((x) => x.role === "wh").sort((a, b) => byTag(a.device, b.device));
+  // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
+  const hubs = all
+    .filter((x) => x.role === "wh" || (x.role === "bp" && isWirelessPanel(host, x.device)) || (x.role === "kp" && isPoeKeypad(host, x.device)))
+    .sort((a, b) => byTag(a.device, b.device));
   for (const { device, role } of field) {
     if (role === "wh") {
       out.push({ device, role, zone: 0, board: "", input: "Network", auto: false, panel: panelOf(device), from: null });
       continue;
     }
-    if (role === "db") {
-      // A wireless panic button pairs with a WH52 (no cable, no zone): a typed hub, else the nearest on its Sheet,
-      // else the first on its floor, else the first (Cape May gap 8).
+    if (role === "kp" && isPoeKeypad(host, device)) {
+      out.push({ device, role, zone: 0, board: "", input: "Network", auto: false, panel: panelOf(device), from: null });
+      continue;
+    }
+    if (isWirelessRole(role)) {
+      // A wireless panic button or door sensor pairs with a VLink hub (no cable, no zone): a typed hub, else the
+      // nearest on its Sheet, else the first on its floor, else the first (Cape May gap 8, Clifton gap 6).
       const typed = deviceField(device, "panel").trim().toUpperCase();
       const hub = hubs.find((h) => typed && typed.startsWith(h.device.name.toUpperCase())) ?? nearest(hubs, device) ?? hubs.find((h) => h.device.buildingFloor === device.buildingFloor) ?? hubs[0];
       out.push({ device, role, zone: 0, board: hub?.device.name ?? "", input: hub ? "Wireless" : "", auto: !typed, panel: hub ? panelOf(hub.device) : panelOf(device), from: null });
@@ -215,11 +249,12 @@ export function alarmChecks(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   }
   const lost = points.filter((p) => (p.role === "ms" || p.role === "dpc") && !p.board);
   if (lost.length > 0) out.push(finding("alarm", "fail", "no-zone", `No free zone: ${lost.map((p) => p.device.name).join(", ")} ${lost.length === 1 ? "lands" : "land"} on no alarm board. Add a BE32 expander near ${lost.length === 1 ? "it" : "them"}.`, lost.map((p) => p.device)));
-  const unpaired = points.filter((p) => p.role === "db" && !p.board);
+  const unpaired = points.filter((p) => isWirelessRole(p.role) && !p.board);
   if (unpaired.length > 0) out.push(finding("alarm", "fail", "no-hub", `No wireless hub: ${unpaired.map((p) => p.device.name).join(", ")} ${unpaired.length === 1 ? "pairs" : "pair"} with nothing. Place a WH52 (Type I7) within 300 ft.`, unpaired.map((p) => p.device)));
-  for (const hub of points.filter((p) => p.role === "wh")) {
-    const paired = points.filter((p) => p.role === "db" && p.board === hub.device.name);
-    if (paired.length > SENSORS_PER_HUB) out.push(finding("alarm", "fail", `hub-${hub.device.name}`, `${hub.device.name} pairs ${paired.length} wireless devices, and a WH52 takes ${SENSORS_PER_HUB}. Add a hub.`, paired.map((p) => p.device)));
+  const hubNames = new Set(points.filter((p) => isWirelessRole(p.role) && p.board).map((p) => p.board));
+  for (const hub of points.filter((p) => hubNames.has(p.device.name))) {
+    const paired = points.filter((p) => isWirelessRole(p.role) && p.board === hub.device.name);
+    if (paired.length > SENSORS_PER_HUB) out.push(finding("alarm", "fail", `hub-${hub.device.name}`, `${hub.device.name} pairs ${paired.length} wireless devices, and a hub takes ${SENSORS_PER_HUB}. Add a hub.`, paired.map((p) => p.device)));
   }
   return out;
 }

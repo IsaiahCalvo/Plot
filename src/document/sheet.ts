@@ -114,6 +114,12 @@ export type Sheet = {
    */
   readonly notToScale?: true;
   /**
+   * AutoCAD's Display Locked for the floor plan's main Viewport: a zoom or pan
+   * inside it moves the whole Sheet, so what prints never changes. Unlocked
+   * (absent), a zoom or pan inside the Viewport is what prints after he leaves.
+   */
+  readonly viewLocked?: true;
+  /**
    * This Sheet's key plan is a picture he placed (the architect's own key plan, cut from his sheet), this
    * size in inches. Plot leaves its own key plan off and keeps a framed place of that size in the furniture,
    * titled KEY PLAN, with the bar scale beside it. Sheets cut from different drawings share no floor picture,

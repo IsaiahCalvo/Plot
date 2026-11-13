@@ -1,9 +1,10 @@
 import type { PlotDocument } from "../document/model.ts";
+import { doorPortList } from "../sheet/panel-fields.ts";
 import { planScaleOf } from "../document/plan-furniture.ts";
 import { LICENSE_YEARS, licenseYearsOf } from "../document/set-schedules/license-years.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
-import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
+import { pageSources, panelPageOf, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { BOARD_SHARE, boardRideOf } from "../document/panel-sheets.ts";
 import { WALL_SHARE, wallRide, wallRideOffered } from "../document/wall-fields/sheets.ts";
 import { isScheduleAlone } from "../document/schedule-placement.ts";
@@ -110,6 +111,18 @@ export function wallShareHtml(document: PlotDocument, recipe: string): string {
   return `<label class="p-check pc-check" title="${esc(note)}"><input type="checkbox" data-pc-wall-share ${rides ? "checked" : ""} ${off} /><span>Existing walls on this Sheet</span></label><p class="pp-note">${esc(note)}</p>`;
 }
 
+/**
+ * A Panel Type page's doors, each with its board and port, right on the page's card: changing where a
+ * door lands meant leaving the H page for the plan and picking that door (Make panel layouts and typicals
+ * easy, 2026-11-13). Locked or not drawn by Plot: nothing to change here.
+ */
+export function panelPortsHtml(document: PlotDocument, sheet: Sheet, recipe: string): string {
+  if (recipe !== "panelType") return "";
+  const page = panelPageOf(document, sheet);
+  if (!page || page.kind === "schedule") return "";
+  return page.type.builds.map((build) => doorPortList(document, build, `${build.panel.tag} door ports`)).join("");
+}
+
 export function boardShareHtml(document: PlotDocument, sheet: Sheet, recipe: string): string {
   if (recipe !== "enclosureSchedule" && recipe !== "boardSchedule") return "";
   const alone = isScheduleAlone(document, BOARD_SHARE);
@@ -213,7 +226,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -230,7 +243,7 @@ export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: 
   const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : /^schedule:bom:/.test(sheet.generated?.key ?? "") ? bomSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
-  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}`;
+  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${panelPortsHtml(document, sheet, page.recipe)}${boardShareHtml(document, sheet, page.recipe)}${wallShareHtml(document, page.recipe)}${coverageShowHtml(document, sheet)}${notToScaleHtml(sheet)}`;
   const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
   return {
     heading: page.heading,

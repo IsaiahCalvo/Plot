@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { picturePixels } from "./picture-pixels.ts";
+import { pdfPageScan, type PdfScan } from "./pdf-scan-picture.ts";
 import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
@@ -11,7 +12,7 @@ import { planMeasure } from "./plan-tone.ts";
 import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_SPECK_IN, encodeScanPng, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
-import { allSheets, drawingNumber, viewportBoxInches } from "../document/sheet.ts";
+import { allSheets, drawingNumber, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { planTurnRefusal, turnedPdfBytes } from "../document/turn-plan.ts";
 import { drawnPastViewport, leveledPlanBytes, levelTurnOf, planLevelRefusal } from "../document/level-plan.ts";
@@ -134,7 +135,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
 function cropArg(args: Args): UnderlayClip | undefined {
@@ -153,15 +154,20 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
       if (bool(args, "uncrop") || (crop && flag(args, "file") === undefined)) return cropOnly(ctx, args, crop);
       const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
+      if (bool(args, "swap")) return swapPicture(ctx, args, file);
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
       const seen = await inspectFile(file, page, bool(args, "whole-file"));
+      // A picture states no scale and is fitted: --scale and --printed did nothing and the reply said ok (Manchester Phase 3, 34).
+      if (seen.input.mimeType !== "application/pdf" && (flag(args, "scale") !== undefined || flag(args, "printed") !== undefined)) {
+        throw new ArgsError("A picture plan goes on fitted: --scale and --printed are for a PDF that prints its scale. Place the picture, then set its scale with plot sheet scale (--from --to --length). To put a sharper or cleaner copy of the same view in place of the picture already there, with every Device kept where it is, use --swap.");
+      }
       const native = physicalScaleArg(args, "printed") ?? seen.printed;
       scaleArg(args, "scale", "half");
       // The plan's own line tone, measured once here over the part that will show: a plan that is not black
@@ -324,7 +330,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet clean-scan",
     usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
     summary:
-      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG) so it reads as a line plan. Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
+      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
     run: async (ctx, args) => {
       const off = bool(args, "off");
       const groundWord = flag(args, "ground")?.trim().toLowerCase();
@@ -338,11 +344,32 @@ export const PLAN_COMMANDS: Command[] = [
       if (off && asked) throw new ArgsError("--off goes alone: it puts the scan back as it came in.");
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
       const all = ref.trim().toLowerCase() === "all";
+      const before = openJob(ctx.root, arg(args, 0, "the job")).document;
+      // A PDF plan that is one scanned picture (Cape May PD, Fort Lee BOE) is cleaned too: its picture comes out of
+      // the page, turned as the page shows, and the plan becomes that picture on the same spot.
+      const pdfScans = new Map<string, PdfScan | string>();
+      if (!off) {
+        const named = all ? allSheets(before) : ref.split(",").map((one) => findSheetRef(before, one.trim()));
+        for (const sheet of named) {
+          const underlay = sheet.viewport.underlay;
+          if (underlay?.source.kind !== "pdf") continue;
+          const read = await pdfPageScan(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page);
+          pdfScans.set(sheet.id, "scan" in read ? read.scan : read.reason);
+        }
+      }
+      const fromPdf = (s: Sheet): PdfScan | null => {
+        const got = s.viewport.underlay?.source.kind === "pdf" ? pdfScans.get(s.id) : undefined;
+        return got && typeof got !== "string" ? got : null;
+      };
       const sheetsOf = (doc: PlotDocument) => {
-        const list = all ? allSheets(doc).filter((s) => s.viewport.underlay?.source.kind === "image") : ref.split(",").map((one) => findSheetRef(doc, one.trim()));
-        const bare = list.find((s) => s.viewport.underlay?.source.kind !== "image");
-        if (bare) throw new ArgsError(`${drawingNumber(bare.id)} has no picture plan. Clean scan is for a scan or a photo (PNG or JPEG); a PDF plan's look is set with sheet display.`);
-        if (!list.length) throw new ArgsError("No Sheet in this job has a picture plan.");
+        const list = all ? allSheets(doc).filter((s) => s.viewport.underlay?.source.kind === "image" || fromPdf(s)) : ref.split(",").map((one) => findSheetRef(doc, one.trim()));
+        const bare = list.find((s) => s.viewport.underlay?.source.kind !== "image" && !fromPdf(s));
+        if (bare) {
+          const why = pdfScans.get(bare.id);
+          if (typeof why === "string") throw new ArgsError(`${drawingNumber(bare.id)}'s PDF plan is not a scan Clean scan can take: ${why}. A PDF plan's look is set with sheet display (--contrast, --weight).`);
+          throw new ArgsError(`${drawingNumber(bare.id)} has no picture plan${off ? "" : " or scanned PDF plan"}. Clean scan is for a scan or a photo (PNG or JPEG, or a PDF that is one scanned picture); a PDF plan's look is set with sheet display.`);
+        }
+        if (!list.length) throw new ArgsError("No Sheet in this job has a picture plan or a scanned PDF plan.");
         return list;
       };
       const rows = (doc: PlotDocument) =>
@@ -350,7 +377,6 @@ export const PLAN_COMMANDS: Command[] = [
           const clean = s.viewport.underlay!.source.clean;
           return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100) } : {}) };
         });
-      const before = openJob(ctx.root, arg(args, 0, "the job")).document;
       if (off) {
         const on = sheetsOf(before).filter((s) => s.viewport.underlay!.source.asScanned);
         if (!on.length) throw new ArgsError("Clean scan is not on for any Sheet named, so there is no scan to put back.");
@@ -363,14 +389,17 @@ export const PLAN_COMMANDS: Command[] = [
       const made = new Map<string, { bytesBase64: string; clean: ScanClean; specks: number } | null>();
       const report: Record<string, unknown>[] = [];
       const unread: string[] = [];
+      const taken = new Map<string, string>();
       for (const sheet of sheetsOf(before)) {
         const underlay = sheet.viewport.underlay!;
+        const pdfScan = fromPdf(sheet);
         const scan = underlay.source.asScanned ?? { mimeType: underlay.source.mimeType, bytesBase64: underlay.source.bytesBase64 };
-        const pxPerIn = underlay.source.width / Math.max(underlay.placement.widthIn, 1e-9);
-        const was = underlay.source.clean;
-        const key = `${scan.bytesBase64.length}:${scan.bytesBase64.slice(0, 64)}:${scan.bytesBase64.slice(-64)}:${Math.round(pxPerIn)}`;
+        const pxPerIn = (pdfScan ? pdfScan.width : underlay.source.width) / Math.max(underlay.placement.widthIn, 1e-9);
+        const was = pdfScan ? undefined : underlay.source.clean;
+        const key = pdfScan ? `pdf:${sheet.id}` : `${scan.bytesBase64.length}:${scan.bytesBase64.slice(0, 64)}:${scan.bytesBase64.slice(-64)}:${Math.round(pxPerIn)}`;
+        if (pdfScan) taken.set(sheet.id, encodeUnderlayBytes(scanPng(pdfScan)));
         if (!made.has(key)) {
-          const picture = await picturePixels(scan.mimeType, decodeUnderlayBytes(scan.bytesBase64));
+          const picture = pdfScan ?? (await picturePixels(scan.mimeType, decodeUnderlayBytes(scan.bytesBase64)));
           if (!picture) made.set(key, null);
           else {
             // A flag not given keeps what the plan had; a plan never cleaned takes the measured ground and the usual speck.
@@ -385,19 +414,33 @@ export const PLAN_COMMANDS: Command[] = [
         }
         const done = made.get(key);
         if (!done) unread.push(drawingNumber(sheet.id));
-        else report.push({ sheet: drawingNumber(sheet.id), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), specksWiped: done.specks });
+        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), specksWiped: done.specks });
       }
       if (!report.length) throw new ArgsError(`Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so nothing was cleaned.`);
       const steps = (doc: PlotDocument): PlotAction[] =>
-        sheetsOf(doc).flatMap((sheet) => {
+        sheetsOf(doc).flatMap((sheet): PlotAction[] => {
           const underlay = sheet.viewport.underlay!;
+          const pdfScan = fromPdf(sheet);
+          if (pdfScan) {
+            const done = made.get(`pdf:${sheet.id}`);
+            const base = underlay.source.fileName.replace(/\.pdf$/i, "");
+            const swap: PlotAction = { type: "swapUnderlayPicture", sheetId: sheet.id, fileName: `${base}-scan.png`, mimeType: "image/png", bytesBase64: taken.get(sheet.id)!, sourceWidth: pdfScan.width, sourceHeight: pdfScan.height, fromPdfScan: true };
+            return done ? [swap, { type: "cleanUnderlayScan", sheetId: sheet.id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }] : [];
+          }
           const scan = underlay.source.asScanned ?? underlay.source;
           const pxPerIn = underlay.source.width / Math.max(underlay.placement.widthIn, 1e-9);
           const done = made.get(`${scan.bytesBase64.length}:${scan.bytesBase64.slice(0, 64)}:${scan.bytesBase64.slice(-64)}:${Math.round(pxPerIn)}`);
           return done ? [{ type: "cleanUnderlayScan" as const, sheetId: sheet.id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }] : [];
         });
       const result = write(ctx, args, steps, "Clean scan");
-      return { ...result, cleaned: report, ...(unread.length ? { note: `Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so ${unread.length === 1 ? "it stays" : "they stay"} as scanned.` } : {}) };
+      // Faded and Photo print the plan through their own gray, so a darker line in the picture barely shows in
+      // print: Mountainside's map pictures looked the same at --darken 50 and 100 (hub trial, Nov 12).
+      const screened = darken !== undefined && darken > 0 ? sheetsOf(before).filter((s) => underlayDisplayOf(s.viewport.underlay).tone !== "color").map((s) => drawingNumber(s.id)) : [];
+      const notes = [
+        ...(unread.length ? [`Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so ${unread.length === 1 ? "it stays" : "they stay"} as scanned.`] : []),
+        ...(screened.length ? [`${screened.join(", ")} ${screened.length === 1 ? "prints" : "print"} Faded or Photo, which sets the plan's own gray in print, so --darken shows little there. For darker lines in print use sheet display --contrast (Faded), or --tone color to print the cleaned picture as it is.`] : []),
+      ];
+      return { ...result, cleaned: report, ...(notes.length ? { note: notes.join(" ") } : {}) };
     },
   },
   {
@@ -602,6 +645,41 @@ function docAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction
 function planAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]) {
   const doc = docAfter(ctx, args, steps);
   return planView(findSheetRef(doc, arg(args, 1, "the Sheet")), paperOf(doc));
+}
+
+/**
+ * sheet plan --swap: another picture of the same view in place of the picture plan there, nothing moved
+ * (Manchester Phase 3 34, St Leos and Hazlet swapped the bytes in the .plt by hand to keep their Devices).
+ */
+async function swapPicture(ctx: Ctx, args: Args, file: string) {
+  const alone = ["crop", "uncrop", "at", "scale", "printed", "fit", "page", "whole-file"].filter((name) => flag(args, name) !== undefined);
+  if (alone.length) throw new ArgsError(`--swap keeps the plan's spot, size, crop and scale, so it takes no --${alone.join(", --")}.`);
+  const seen = await inspectFile(file, 1);
+  if (seen.input.mimeType === "application/pdf") throw new ArgsError("--swap puts a PNG or JPEG in place of a picture plan. A new PDF goes on with plot sheet plan --file.");
+  const steps = (doc: PlotDocument): PlotAction[] => {
+    const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+    const old = sheet.viewport.underlay;
+    if (!old) throw new ArgsError(`${drawingNumberOf(arg(args, 1, ""))} has no floor plan to swap. Place one with plot sheet plan --file.`);
+    if (old.source.kind !== "image") throw new ArgsError(`${drawingNumberOf(arg(args, 1, ""))}'s plan is a PDF page. --swap is for a picture plan; place the new file with plot sheet plan --file.`);
+    const { fileName, mimeType, bytesBase64, sourceWidth, sourceHeight } = seen.input;
+    return [{ type: "swapUnderlayPicture", sheetId: sheet.id, fileName, mimeType, bytesBase64, sourceWidth, sourceHeight }];
+  };
+  const was = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")).viewport.underlay?.source;
+  const result = write(ctx, args, steps, `Swap plan picture for ${seen.input.fileName}`);
+  const plan = planAfter(ctx, args, steps);
+  const k = was ? Math.round((seen.input.sourceWidth / was.width) * 100) / 100 : 1;
+  return { ...result, plan, note: `The plan's picture is now ${seen.input.fileName} (${seen.input.sourceWidth} x ${seen.input.sourceHeight}, ${k} times the old pixels across). Its spot, size, crop, scale and look are as they were, and nothing on it moved.` };
+}
+
+/** A scan taken out of a PDF as a PNG: one channel when it is all grays, as most scans are. */
+function scanPng(scan: PdfScan): Uint8Array {
+  const { width, height, rgb } = scan;
+  let gray = true;
+  for (let i = 0; i < rgb.length && gray; i += 3) gray = rgb[i] === rgb[i + 1] && rgb[i] === rgb[i + 2];
+  if (!gray) return encodeScanPng({ width, height, channels: 3, pixels: rgb });
+  const pixels = new Uint8Array(width * height);
+  for (let i = 0; i < pixels.length; i += 1) pixels[i] = rgb[i * 3]!;
+  return encodeScanPng({ width, height, channels: 1, pixels });
 }
 
 /** Words when the plan now runs past the Viewport, or null. */

@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { notWiringWords } from "./commands-typical.ts";
 import path from "node:path";
 import { builtinWirings } from "../document/circuit/index.ts";
 import { SENSOR_PRESETS } from "../document/typical-gen/presets/sensor-vape.ts";
@@ -58,7 +59,7 @@ function specFile(args: Args) {
   const raw = readJson(arg(args, 0, "the wiring spec JSON file"), "The wiring");
   rejectUnknownJacks((raw as { parts?: unknown } | null)?.parts ?? []);
   const spec = parseWiring(raw);
-  if (!spec) throw new Error("That is not wiring: it needs context, parts and cables");
+  if (!spec) throw new Error(notWiringWords(raw));
   return spec;
 }
 

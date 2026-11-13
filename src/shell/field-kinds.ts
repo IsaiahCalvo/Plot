@@ -44,6 +44,7 @@ type KindFacts = {
 
 const LENGTH_WORDS = ["ft", "feet", "foot", "in", "inch", "inches"] as const;
 const LENGTH_CHAR = /[\d\s.'"\-/a-z]/i;
+const HEIGHT_WORDS = ["aff", "afc", "field", "verify", "above", "below", "under", "at", "on", "the", "finished", "ceiling", "roof", "floor", "slab", "plenum", "grade", "pole", "wall", "coil"] as const;
 
 const KINDS: Readonly<Record<FieldKind, KindFacts>> = {
   whole: { char: /\d/, partial: /^\d*$/, say: "Whole numbers only", numeric: true },
@@ -56,7 +57,8 @@ const KINDS: Readonly<Record<FieldKind, KindFacts>> = {
   percent: { char: /[\d.]/, partial: /^\d*\.?\d*$/, say: "Type a percent as a number, like 50", numeric: true, unit: /\s*%$/ },
   length: { char: LENGTH_CHAR, partial: /^[\d\s.'"\-/a-z]*$/i, words: LENGTH_WORDS, say: "Type a length, like 12'-6\" or 0.5" },
   // A mounting height may say where it is measured from: 10'-0" AFF.
-  height: { char: LENGTH_CHAR, partial: /^[\d\s.'"\-/a-z]*$/i, words: [...LENGTH_WORDS, "aff"], say: "Type a height, like 10 ft or 10'-0\"" },
+  // Or a place in words, or "Field verify" (clock-heights.ts): Above ceiling, 10 ft coil.
+  height: { char: /[\d\s.'"\-/a-z,]/i, partial: /^[\d\s.'"\-/a-z,]*$/i, words: [...LENGTH_WORDS, ...HEIGHT_WORDS], say: "Type a height, like 10 ft or 10'-0\", a place like Above ceiling, or Field verify" },
   // A speaker's tap in watts: 1, 1/2, 2.5 W, 5 W @ 70 V (tap-text.ts reads it on commit).
   tap: { char: /[\d\s./@a-z]/i, partial: /^[\d\s./@a-z]*$/i, words: ["w", "watt", "watts", "v"], say: "Type the tap in watts, like 1 or 1/2" },
   point: { char: /[\d\s.'"\-/a-z,@<#+]/i, partial: /^[\d\s.'"\-/a-z,@<#+]*$/i, words: LENGTH_WORDS, say: "Type a length like 12'-6\", or a point like 4,2" },

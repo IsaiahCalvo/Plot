@@ -26,6 +26,7 @@ import { heightsPaneState } from "./mounting-heights-pane.ts";
 import { setHeightDone } from "../document/mounting-heights-actions.ts";
 import type { PartKind } from "../document/typical-gen/types.ts";
 import { readTypicalPicture } from "./typical-picture.ts";
+import { bindNewTypical, openNewTypical } from "./typical-new.ts";
 import { openTerminalEditor } from "./terminal-editor.ts";
 import { bindTerminalEditorEvents } from "./terminal-editor-bind.ts";
 
@@ -82,14 +83,7 @@ function onClick(event: MouseEvent): void {
   }
   const typical = openTypical();
   if (hit("[data-ty-add]")) {
-    const kind = (document.querySelector<HTMLSelectElement>("[data-ty-new-kind]")?.value ?? "door") as TypicalKind;
-    const id = newId("typical");
-    beginTypical(id);
-    const refused = send({ type: "addTypical", kind, id }, "Typical added");
-    if (refused) typicalsPaneState.openId = null;
-    settleTypical();
-    if (refused) say(refused);
-    requestAnimationFrame(() => focusKey("subtitle"));
+    openNewTypical((document.querySelector<HTMLSelectElement>("[data-ty-new-kind]")?.value ?? "door") as TypicalKind);
     return;
   }
   const copy = hit("[data-ty-copy]");
@@ -299,6 +293,7 @@ function onKey(event: KeyboardEvent): void {
 
 export function bindTypicalsEvents(): void {
   bindTerminalEditorEvents();
+  bindNewTypical();
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
   // On the window, so it runs before any press handler that blurs the field (tab-start.ts leaveField).

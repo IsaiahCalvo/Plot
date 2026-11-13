@@ -1,4 +1,5 @@
 import { jobKey, sameJob } from "../document/job-key.ts";
+import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { FieldKind } from "../shell/field-kinds.ts";
 import type { BomItemAction } from "../document/bom-items.ts";
 import { BOM_ITEM_ROW, OTHER_ITEMS } from "../document/set-schedules/bom.ts";
@@ -12,7 +13,7 @@ import {
 } from "../document/patching.ts";
 import { isReadOnlyScheduleKind, parseScheduleTable, type ReadOnlyScheduleKind, type ScheduleExcelRow } from "../document/schedule.ts";
 import type { SetCellEdit } from "../document/set-schedules/index.ts";
-import { cableLengthProblem, cableLengthTbd, isDeviceFieldKey, typedCableFeet, type DeviceFieldKey } from "../document/device.ts";
+import { NO_HOME_CLOSET, cableLengthProblem, cableLengthTbd, isDeviceFieldKey, typedCableFeet, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { compareTypicals, typicalCode } from "../document/typicals.ts";
 import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
@@ -82,6 +83,8 @@ export type GridView = {
   readonly typicalSource?: readonly string[];
   /** The Cable column's picks: the Project's Cable Types codes, in that table's order. */
   readonly cableSource?: readonly string[];
+  /** Patching's Closet column picks: each closet's label, and its id, then Plot's own pick. */
+  readonly closetSource?: readonly { readonly id: string; readonly label: string }[];
   /** A schedule read off the model: what typing in each column changes, by column. */
   readonly setEdits?: readonly (SetCellEdit | undefined)[];
   /** And which Device and cable run each row writes to, by row id. */
@@ -287,7 +290,32 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     overridden,
     typicalSource,
     cableSource: shown.cableTypes.map((type) => type.code),
+    ...(shownColumns.some((column) => column.key === "closet") ? { closetSource: closetSourceOf(document) } : {}),
   };
+}
+
+/** What a typed or picked Closet cell can say: Plot's own pick, then each closet's label. */
+export const PLOTS_CLOSET_PICK = "Plot's pick";
+
+function closetSourceOf(document: PlotDocument): { id: string; label: string }[] {
+  const plan = closetPlanOf(document);
+  return plan.closets.map((closet) => ({ id: closet.id, label: closetLabelIn(closet, plan.closets) }));
+}
+
+/**
+ * A Closet cell typed or picked: the row's Device runs to that closet (setHomeCloset), the same
+ * choice as the plan's "Send to closet" and a riser group dropped on a closet. "Plot's pick" (or a
+ * cleared cell) gives the choice back to the floor rule. A name no closet has is refused.
+ */
+function closetActionFor(view: GridView, edit: GridEdit): GridEditAction | null {
+  const typed = edit.value.trim();
+  if (!typed || typed.toLowerCase() === PLOTS_CLOSET_PICK.toLowerCase()) return { type: "setHomeCloset", deviceIds: [edit.deviceId], closetId: null };
+  const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");
+  const want = squash(typed);
+  if (want === "nocloset") return { type: "setHomeCloset", deviceIds: [edit.deviceId], closetId: NO_HOME_CLOSET };
+  const hit = (view.closetSource ?? []).find((item) => squash(item.label) === want) ?? (view.closetSource ?? []).find((item) => squash(item.label).replace(/\(.*\)$/, "") === want.replace(/\(.*\)$/, ""));
+  if (!hit) throw new Error(`No closet is named ${typed}. Pick one from the list.`);
+  return { type: "setHomeCloset", deviceIds: [edit.deviceId], closetId: hit.id };
 }
 
 /**
@@ -343,6 +371,7 @@ export type GridEditAction =
   | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> }
   | Extract<CustomTableAction, { type: "editCustomTable" }>
   | Extract<PanelHandAction, { type: "setPanelPort" }>
+  | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
   | BomItemAction
   | CellNoteAction;
 
@@ -482,6 +511,7 @@ function actionValue(action: GridEditAction): string {
   // A port move is already no change when it would be: always sent.
   if (action.type === "setPanelPort") return "\u0000";
   if (action.type === "setRunLength") return action.lengthFt === null ? "" : `${action.lengthFt} ft`;
+  if (action.type === "setHomeCloset") return "\u0000";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }
 
@@ -495,7 +525,11 @@ export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): Gri
     const row = view.ids.indexOf(edit.deviceId);
     const col = view.columns.findIndex((item) => item.key === edit.key);
     const current = row >= 0 && col >= 0 ? (view.cells[row]?.[col] ?? "") : null;
-    const list = isReadOnlyScheduleKind(view.kind) ? setActionsForEdit(view, edit, edits) : [actionForEdit(view.kind, edit)].filter((item): item is GridEditAction => item !== null);
+    const list = isReadOnlyScheduleKind(view.kind)
+      ? setActionsForEdit(view, edit, edits)
+      : edit.key === "closet" && view.closetSource
+        ? (current?.trim() === edit.value.trim() ? [] : [closetActionFor(view, edit)].filter((item): item is GridEditAction => item !== null))
+        : [actionForEdit(view.kind, edit)].filter((item): item is GridEditAction => item !== null);
     const action = list[0] ?? null;
     const shown = action?.type === "setDeviceLinkText" && action.field === "typical" ? current?.replace(/\s*\([^)]*\)\s*$/, "") : current;
     if (action && shown !== actionValue(action) && shown?.trim() !== actionValue(action)) {
