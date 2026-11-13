@@ -133,6 +133,8 @@ const ALL = [
   "offsetDeviceSymbol",
   // A scan's gray ground and specks cleaned, the scan kept beside it: plot sheet clean-scan.
   "cleanUnderlayScan", "restoreUnderlayScan",
+  // Every library Typical a dropped file names, copied in one step (the New Typical window's Add all). plot act only.
+  "copyLibraryTypicals",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
