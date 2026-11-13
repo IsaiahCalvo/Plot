@@ -19,20 +19,20 @@ afterEach(() => {
 
 describe("the Opening prompt follows the kind (UI audit 41)", () => {
   it("a door asks for the wall, then the side it swings to", () => {
-    expect(commandPrompt("opening", 0)).toBe("Click a wall to place the opening, then the side it swings to");
+    expect(commandPrompt("opening", 0)).toBe("Click a wall to place the opening, or drag along it for the width, then the side it swings to");
     setOpeningSwingNext(true);
     expect(commandPrompt("opening", 0)).toBe("Click the side the door opens to");
   });
 
   it("a window goes in with one click and never speaks of a swing", () => {
     wallDraft.openingKind = "window";
-    expect(openingPrompt()).toBe("Click a wall to place the window");
+    expect(openingPrompt()).toBe("Click a wall to place the window, or drag along it for the width");
     expect(commandPrompt("opening", 0)).not.toMatch(/swing|side/);
   });
 
   it("a sliding door slides", () => {
     wallDraft.openingKind = "sliding";
-    expect(openingPrompt()).toBe("Click a wall to place the door, then the side it slides on");
+    expect(openingPrompt()).toBe("Click a wall to place the door, or drag along it for the width, then the side it slides on");
     setOpeningSwingNext(true);
     expect(openingPrompt()).toBe("Click the side the door slides on");
   });
