@@ -77,6 +77,7 @@ export function keepListFocus(): () => void {
     }
   }
   const pane = active instanceof HTMLElement && active.matches(KEPT_ROWS) ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
+  if (active instanceof HTMLElement && !pane) return keepPaneButton(active);
   if (!(active instanceof HTMLElement) || !pane) return () => {};
   const name = pane.dataset.leftPane ?? "";
   const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-left-panel-host] [data-left-pane="${CSS.escape(name)}"] :is(${KEPT_ROWS})`)];
@@ -89,5 +90,27 @@ export function keepListFocus(): () => void {
     const list = rows();
     const again = (markup ? list.find((row) => row.dataset.markup === markup) : undefined) ?? list[Math.min(index, list.length - 1)];
     if (again && again.getClientRects().length > 0) again.focus({ preventScroll: true });
+  };
+}
+
+/**
+ * Any other button of a left panel with the keys on it: Add note, Add, Remove, Make page numbers live in
+ * Notes, Show on plan in Closets. A press by Enter, or Ctrl+Z pressed there, painted the panel anew and the
+ * keys fell on the plan (round four, fault 88). The button with the same words, at the same place among
+ * its like, takes them back; a button the paint took away leaves them where they fell.
+ */
+function keepPaneButton(active: HTMLElement): () => void {
+  const pane = active.matches("button") ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
+  if (!pane) return () => {};
+  const name = pane.dataset.leftPane ?? "";
+  const words = (button: HTMLElement): string => button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "";
+  const said = words(active);
+  const like = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-left-panel-host] [data-left-pane="${CSS.escape(name)}"] button`)].filter((button) => words(button) === said);
+  const index = like().indexOf(active);
+  return () => {
+    const now = document.activeElement;
+    if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+    const again = like()[index];
+    if (again && again.getClientRects().length > 0 && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
   };
 }

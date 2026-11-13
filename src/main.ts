@@ -290,7 +290,7 @@ import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
-import { syncSnapMenu } from "./shell/zoom-control.ts";
+import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 
@@ -840,9 +840,13 @@ function typeIntoField(key: string, action: PlotAction, label?: string): void {
     closeFieldSession();
   }
   const before = state.document;
+  const fresh = fieldSession === null;
   state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
   const plain = label ?? historyLabel(action);
   fieldSession = { key, label: plain ? nameTheStep(plain, action, before, state.document) : undefined, pick: fieldSession?.pick ?? before.selection };
+  // A step typed where no paint follows (a Note in the Notes panel): the Undo button kept the last paint's
+  // words, "Undo Add note", over an "Edit note" step (round four, fault 87). Its slot alone is painted again.
+  if (fresh) paintSlotOnly("history", historyHtml());
 }
 
 /**

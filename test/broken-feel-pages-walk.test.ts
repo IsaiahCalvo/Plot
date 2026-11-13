@@ -1332,4 +1332,31 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.activeElement?.matches("[data-stencil-search]") ?? false)).toBe(true);
     await page.context().close();
   }, 120_000);
+  it("in the Notes panel: the Undo button names a typed note's step, and Ctrl+Z or Add pressed on a panel button keeps the keys there", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.click('[data-left-panel="notes"]');
+    const button = (words: string) => page.locator("[data-left-pane=notes] button:visible").filter({ hasText: new RegExp(`^${words}$`) }).first();
+    const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
+    const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.tagName || "none");
+    await button("Add note").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-left-pane=notes] textarea.nl-text:focus");
+    // The Undo button kept "Undo Add note" over the Edit note step he was typing.
+    await page.keyboard.type("Seal every box");
+    await page.waitForTimeout(300);
+    expect(await undoWords()).toBe("Undo Edit note");
+    await page.keyboard.press("Tab");
+    expect(await active()).toBe("Add note");
+    // Ctrl+Z there walked the note back and dropped the keys on the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(500);
+    expect(await active()).toBe("Add note");
+    // Add, a note from the library, by Enter: the keys fell on the plan too.
+    await button("Add").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    expect(await active()).toBe("Add");
+    await page.context().close();
+  }, 120_000);
 });
