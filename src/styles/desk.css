@@ -343,6 +343,38 @@
   fill-opacity: 0.35;
 }
 
+/* A door dragged on a panel's H page (panel-door-drag.ts): the board under it lights, and a label follows the pointer. */
+body.is-door-dragging,
+body.is-door-dragging * {
+  cursor: grabbing !important;
+}
+
+.detail-sheet .ds-hit.is-drop {
+  fill: var(--accent-wash);
+  fill-opacity: 0.6;
+  stroke: var(--accent);
+  stroke-width: 0.02;
+}
+
+.detail-sheet .ds-hit.is-no-drop {
+  fill: var(--warn-wash);
+  fill-opacity: 0.6;
+}
+
+.pd-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  padding: var(--sp-05) var(--sp-15);
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--paper, #fff);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
 /* The inside of a Viewport is an endless canvas (Isaiah, Nov 10: "why is there an invisible border on this").
    A page's SVG is one Viewport wide, and an SVG crops at its own box by default: a label or closet dragged past
    that box vanished at an edge nobody could see once the Viewport was zoomed out. The Viewport's frame
