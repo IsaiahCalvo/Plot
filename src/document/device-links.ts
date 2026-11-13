@@ -94,7 +94,8 @@ export function parseCableText(text: string, types: readonly CableType[]): Cable
 
 export function parseTypicalText(text: string, typicals: readonly Typical[]): TypicalSlot {
   const raw = text.trim();
-  if (!raw) return { kind: "blank" };
+  // "none" or a dash says no Typical, as blank does (Elizabeth gap 5: `--typical none` was refused).
+  if (!raw || /^(none|-{1,2}|n\/a)$/i.test(raw)) return { kind: "blank" };
   if (raw.toUpperCase() === "TBD" || raw === "?") return { kind: "tbd" };
   const typical = typicalByCode(typicals, raw);
   if (!typical) throw new DeviceLinkError(`Typical ${raw.toUpperCase()} is not in this Project`);

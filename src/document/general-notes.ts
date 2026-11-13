@@ -16,7 +16,8 @@ export const GENERAL_NOTES_WIDTH_IN = 6.4;
  * as it is now, and follows the riser when its Sheets renumber. Before there
  * is a riser it prints "See the riser for ...".
  */
-export const RISER_NOTE = "See {sheet:riser} for closets, backbones and head-end equipment.";
+import { RISER_NOTE } from "./note-refs.ts";
+export { RISER_NOTE };
 
 export function generalNoteTexts(_document?: PlotLike): string[] {
   return [

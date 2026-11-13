@@ -76,9 +76,10 @@ const titleCase = (words: string): string => words.replace(/(^|[\s-])([a-z])/g, 
  * (Alpine, Manchester Phase 3), and "Network Riser" on a cabling job with no security system at all (Rahway: the
  * hub retitled "Security Systems Riser" by hand on both schools). The switch every job has names no system.
  */
-export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"] }): string {
+export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"]; readonly sound?: boolean }): string {
   const drawn = new Set((model.groups ?? []).map((group) => group.system).filter((system) => !model.hidden.includes(system)));
   const real = [...drawn].filter((system) => system !== "network");
+  if (model.sound && real.length === 1 && real[0] === "paging") return "Sound System Riser";
   if (real.length === 1) return `${titleCase(RISER_SYSTEM_LABELS[real[0]!])} Riser`;
   if (real.length === 0 && drawn.has("network")) return "Network Riser";
   const shown = RISER_SYSTEMS.filter((system) => !model.hidden.includes(system));

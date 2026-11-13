@@ -48,7 +48,7 @@ describe("the desk (UI audit 29)", () => {
   });
 
   it("steps the Opening prompt once a wall is clicked", () => {
-    expect(commandPrompt("opening", 0)).toBe("Click a wall to place the opening, then the side it swings to");
+    expect(commandPrompt("opening", 0)).toBe("Click a wall to place the opening, or drag along it for the width, then the side it swings to");
     setOpeningSwingNext(true);
     expect(commandPrompt("opening", 0)).toBe("Click the side the door opens to");
     setOpeningSwingNext(false);

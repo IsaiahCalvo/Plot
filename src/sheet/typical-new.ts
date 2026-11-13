@@ -7,9 +7,11 @@ import { fileKind, officeWords } from "../document/file-words.ts";
 import {
   rankTypicals,
   readProducts,
+  typicalsNamedIn,
   wantFromText,
   withNearModels,
   type KnownProduct,
+  type NamedTypical,
   type NearProduct,
   type RankedTypical,
   type WantedTypical,
@@ -73,9 +75,11 @@ type State = {
   ranked: RankedTypical[];
   near: readonly NearProduct[];
   products: readonly KnownProduct[];
+  /** Every library Typical the dropped file names (a Visio page of a job): "Add all" copies them in one step. */
+  named: readonly NamedTypical[];
 };
 
-const state: State = { kind: null, parts: new Set(), words: new Set(), door: undefined, text: "", file: null, chosen: null, ranked: [], near: [], products: [] };
+const state: State = { kind: null, parts: new Set(), words: new Set(), door: undefined, text: "", file: null, chosen: null, ranked: [], near: [], products: [], named: [] };
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -141,7 +145,28 @@ function fileLine(): string {
   const found = [...state.products.map((p) => `${p.maker} ${p.model}`), ...state.near.map((n) => `${n.said} (nearest in the library: ${n.near.model})`)];
   const what = found.length ? `Found ${found.join(", ")}.` : state.file.words ? "No model the library knows. Plot used the device words in it." : "Plot found no words in it.";
   const picture = state.file.picture ? `<button type="button" class="tn-link" data-tn-picture>Keep it as a picture on a blank Typical instead</button>` : "";
-  return `<p class="tn-file" data-tn-file-line>${icon("image", 12)}<span><b>${esc(state.file.name)}</b> ${esc(what)} ${picture}</span><button type="button" class="p-btn is-icon is-small" data-tn-file-clear aria-label="Forget the file">${icon("x", 12)}</button></p>`;
+  return `<p class="tn-file" data-tn-file-line>${icon("image", 12)}<span><b>${esc(state.file.name)}</b> ${esc(what)} ${picture}</span><button type="button" class="p-btn is-icon is-small" data-tn-file-clear aria-label="Forget the file">${icon("x", 12)}</button></p>${allLine()}`;
+}
+
+/** The Typicals the file names, not yet in this job. */
+function namedToAdd(doc: PlotDocument | null): NamedTypical[] {
+  return state.named.filter((row) => !inJob(doc, row.typical) || row.near.length);
+}
+
+/** A file that names two or more Typicals (a job's Visio page): each named, and one button for all of them. */
+function allLine(): string {
+  if (state.named.length < 2) return "";
+  const doc = typicalsDocument();
+  const fresh = namedToAdd(doc);
+  const codes = state.named
+    .map((row) => {
+      const have = inJob(doc, row.typical);
+      const tip = `${row.typical.subtitle || TYPICAL_KIND_INFO[row.typical.kind].label}: ${row.models.join(", ")}${have && !row.near.length ? `, in this job as ${typicalCode(have)}` : ""}`;
+      return `<span class="tn-all-code num${have && !row.near.length ? " is-have" : ""}" data-tip="${esc(tip)}" tabindex="0">${esc(typicalCode(row.typical))}</span>`;
+    })
+    .join("");
+  const label = fresh.length === state.named.length ? `Add all ${fresh.length}` : fresh.length ? `Add the ${fresh.length} new` : "All in this job";
+  return `<div class="tn-all" data-tn-all-line><span>It names ${state.named.length} Typicals</span><span class="tn-all-codes">${codes}</span><button type="button" class="secondary is-small" data-tn-all ${fresh.length ? "" : "disabled"}>${esc(label)}</button></div>`;
 }
 
 function resultsHtml(doc: PlotDocument | null): string {
@@ -254,6 +279,7 @@ function reset(): void {
   state.ranked = [];
   state.near = [];
   state.products = [];
+  state.named = [];
 }
 
 let opener: HTMLElement | null = null;
@@ -303,6 +329,25 @@ function add(): void {
   close();
   settleTypical();
   requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor-title]")?.focus({ preventScroll: true }));
+}
+
+/** Every Typical the file names that the job lacks, copied in one undo step; the first one opens. */
+function addAll(): void {
+  const doc = typicalsDocument();
+  const rows = namedToAdd(doc);
+  if (!rows.length) return;
+  const library = currentLibrary();
+  const ids = rows.map(() => newId());
+  beginTypical(ids[0]!);
+  const codes = rows.map((row) => typicalCode(row.typical)).join(", ");
+  const refused = send({ type: "copyLibraryTypicals", typicals: rows.map((row) => withNearModels(row.typical, row.near)), cableTypes: library.cableTypes, ids }, `${codes} copied into this job`);
+  if (refused) {
+    typicalsPaneState.openId = null;
+    refuse(refused);
+    return;
+  }
+  close();
+  settleTypical();
 }
 
 /** A blank Typical of the kind he picked; with a picture file, that file as its stand-in drawing. */
@@ -366,6 +411,7 @@ async function takeFile(file: File): Promise<void> {
     const words = await readFileWords(file);
     if (!root() || state.file?.name !== file.name) return;
     state.file = { name: file.name, words, picture };
+    state.named = typicalsNamedIn(words, currentLibrary().typicals);
     // The models in the file say its kind, over the kind he had picked: a camera sheet dropped on the Door picks
     // turns the window to cameras, and the door picks go, since a camera has no strike.
     const library = currentLibrary().typicals;
@@ -446,8 +492,10 @@ export function bindNewTypical(): void {
       if (event.detail >= 2) add();
       return;
     }
+    if (target.closest("[data-tn-all]")) return addAll();
     if (target.closest("[data-tn-file-clear]")) {
       state.file = null;
+      state.named = [];
       return paint({ file: true });
     }
     if (target.closest("[data-tn-picture]")) return addBlank(state.file?.picture ?? null);

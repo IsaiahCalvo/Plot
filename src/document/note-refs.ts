@@ -45,6 +45,10 @@ export type NoteRefHost = {
  * with its cover, Legend and Drawing List, so a note that points at one he
  * deleted warns (bughunt 13).
  */
+/** General note 3 as Plot writes it (general-notes.ts). */
+export const RISER_NOTE = "See {sheet:riser} for closets, backbones and head-end equipment.";
+/** What general note 3 prints on a job with no riser page. */
+export const NO_RISER_NOTE = "See {sheet:schedule:cable} for the closet and head-end equipment each cable lands on.";
 const NAMED_PAGES = new Set(["riser", "diagram", "system diagram"]);
 /** His own Sheet takes the place of Plot's System Diagram by its title (system-page/diagram-sheets.ts). */
 const DIAGRAM_TITLE = /\bsystems? diagram\b/i;
@@ -206,6 +210,9 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
  * the ones that found only a draft (`drafts`, token and the draft's number).
  */
 export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
+  // Plot's own general note 3 on a job with no riser page pointed at "the riser", a page the set never has
+  // (hub, Rutgers Prep gap 11: reworded by hand on all three plans). It names the Cable Schedule instead.
+  if (text.trim() === RISER_NOTE && !resolveRef(host, "sheet", "riser", from).ok && !resolveRef(host, "sheet", "riser", from).draft && resolveRef(host, "sheet", "schedule:cable", from).ok) text = NO_RISER_NOTE;
   const bad: string[] = [];
   const drafts: { token: string; sheet: string }[] = [];
   const out = text.replace(TOKEN, (token, kind: string, what: string) => {

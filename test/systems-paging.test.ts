@@ -31,7 +31,7 @@ const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices
 
 describe("paging typicals V11 to V27", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30"]));
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
     expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
     const t = generateTypical(spec);
@@ -158,6 +158,9 @@ describe("a paging-only job's riser title (Watchung 4, Hazlet 4)", () => {
     const { riserKindTitle } = await import("../src/document/riser/riser-pages.ts");
     const g = (system: string) => ({ system }) as never;
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("paging")] })).toBe("Paging Riser");
+    // Mic inputs and no paging station: a gym sound system (Elizabeth gap 4), but only when paging is its one system.
+    expect(riserKindTitle({ hidden: [], sound: true, groups: [g("paging")] })).toBe("Sound System Riser");
+    expect(riserKindTitle({ hidden: [], sound: true, groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("paging"), g("video")] })).toBe("Security Systems Riser");
     expect(riserKindTitle({ hidden: [], groups: [g("video")] })).toBe("Video Riser");
     // The switch every job has names no system (Alpine, Manchester Phase 3: access control only).

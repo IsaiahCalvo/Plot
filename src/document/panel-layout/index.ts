@@ -128,12 +128,13 @@ export function panelJob(host: PanelHost): PanelJob {
   const panels = jobPanels(host).filter((panel) => !isOffJob(panel.device));
   const doors = jobDoors(host).filter((door) => !isOffJob(door.lead));
   // A wireless lock (C1) lands by radio on its gateway; the gateway (M4) takes the reader port (audit 3 C1).
-  // A lock that stands alone wants no gateway (Mt Vernon gap 2).
-  const locks = doors.filter((door) => isWirelessDoor(door) && !isStandaloneLock(door.wiring));
+  // A lock that stands alone wants no gateway and no port: it reaches no panel at all (Mt Vernon gap 2).
+  const standalone = doors.filter((door) => isWirelessDoor(door) && isStandaloneLock(door.wiring));
+  const locks = doors.filter((door) => isWirelessDoor(door) && !standalone.includes(door));
   const gateways = jobGateways(host);
   // A PIM400-1501 is its own controller on the network: its locks pair with it, and it takes no panel port.
   const ownControllers = gateways.filter((g) => gatewayProductOf(g.wiring)?.ownController);
-  const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways.filter((g) => !ownControllers.includes(g))];
+  const ported = [...doors.filter((door) => !locks.includes(door) && !standalone.includes(door)), ...gateways.filter((g) => !ownControllers.includes(g))];
   const buildingOf = sheetBuildingOf(host);
   const splits: SplitManTrap[] = [];
   const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null);

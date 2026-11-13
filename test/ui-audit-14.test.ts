@@ -4,13 +4,13 @@ import { applyAction, type PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { withDeviceField } from "../src/document/device.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
-import { resolveNoteText } from "../src/document/note-refs.ts";
+import { resolveNoteText, RISER_NOTE } from "../src/document/note-refs.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
 import { patchingPrintCell } from "../src/document/patching-print.ts";
 import { ceilingTypeWord } from "../src/document/set-schedules/camera.ts";
 import { setScheduleOf, tableRows } from "../src/document/set-schedules/index.ts";
 import { typicalOf, type SetScheduleHost } from "../src/document/set-schedules/table.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 
 /** UI audit 14: round 13's Left list (docs/ui/audit-ui/ROUND-14.md). */
 
@@ -37,6 +37,19 @@ describe("UI audit 14", { timeout: 60000 }, () => {
   it("still lets general note 3 say \"the riser\" before a job has one", () => {
     const resolved = resolveNoteText({ sections: [] }, "See {sheet:riser} for closets.");
     expect([resolved.text, resolved.bad]).toEqual(["See the riser for closets.", []]);
+  });
+
+  it("prints Plot's own general note 3 as a Cable Schedule note on a job with no riser page", () => {
+    // Rutgers Prep gap 11: "See the riser for closets..." on a job that never has a riser.
+    // No riser and no wall layout (a one-closet job points at its wall layout instead, bughunt 27).
+    const riser = allSheets(sample()).filter((sheet) => sheet.generated?.recipe === "riser" || sheet.kind === "riser" || sheet.generated?.recipe === "wallLayout");
+    const cable = allSheets(sample()).find((sheet) => sheet.generated?.key === "schedule:cable:1")!;
+    expect(riser.length).toBeGreaterThan(0);
+    expect(resolveNoteText(sample(), RISER_NOTE).text).toMatch(/^See [A-Z]\d{2} for closets, backbones/);
+    const none = { ...sample(), sections: sample().sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => !riser.includes(sheet)) })) };
+    const resolved = resolveNoteText(none, RISER_NOTE);
+    expect(resolved.bad).toEqual([]);
+    expect(resolved.text).toMatch(new RegExp(`^See ${drawingNumber(cable.id)}( through [A-Z]\\d{2})? for the closet and head-end equipment each cable lands on\\.$`));
   });
 
   it("leaves a Patching row's Location blank when Plot finds no room, not the Sheet number", () => {

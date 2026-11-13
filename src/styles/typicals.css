@@ -742,3 +742,40 @@ button.ty-live:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+
+/* A file that names two or more Typicals: their codes and one Add all. */
+.tn-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-15);
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-control);
+  border: 1px solid var(--accent-wash);
+  color: var(--ink-body);
+  font-size: var(--text-sm);
+}
+
+.tn-all-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-05);
+  flex: 1 1 auto;
+}
+
+.tn-all-code {
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.tn-all-code.is-have {
+  color: var(--ink-muted);
+}
+
+.tn-all-code:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

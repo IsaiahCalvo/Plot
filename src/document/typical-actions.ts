@@ -63,6 +63,8 @@ export type TypicalAction =
   | { readonly type: "addTypical"; readonly kind: TypicalKind; readonly family?: string; readonly id?: string; readonly patch?: TypicalPatch }
   /** With `deviceIds`, the copy is also set on those Devices (the rail's library pick): one undo step. */
   | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string; readonly deviceIds?: readonly string[] }
+  /** Several library Typicals at once (the New Typical window's "Add all" for a file that names them): one undo step. */
+  | { readonly type: "copyLibraryTypicals"; readonly typicals: readonly Typical[]; readonly cableTypes: readonly CableType[]; readonly ids?: readonly string[] }
   /** A copy of a job Typical, numbered next in its family, to change for one job (Revit's Duplicate type). */
   | { readonly type: "duplicateTypical"; readonly typicalId: string; readonly id?: string }
   | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
@@ -90,7 +92,7 @@ export type TypicalAction =
   | { readonly type: "setTagFit"; readonly fit: TagFitPick };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
-  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
+  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "copyLibraryTypicals", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle", "setTagFit",
   "addBlock", "editBlock", "deleteBlock", "setDeviceBlock",
 ];
@@ -256,6 +258,16 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       const value = { kind: "ref" as const, typicalId: typical.id };
       return { ...added, devices: editDevices({ ...host, ...added }, action.deviceIds, (device) => withTypicalChoice(device, value)) };
     }
+    case "copyLibraryTypicals": {
+      let now: { typicals: readonly Typical[]; cableTypes: readonly CableType[] } = { typicals: host.typicals, cableTypes: host.cableTypes };
+      action.typicals.forEach((source, i) => {
+        const copied = copyLibraryTypical(now, source, action.cableTypes, action.ids?.[i]);
+        const libToJob = new Map(now.typicals.filter((item) => item.library && libraryCodeOf(item) !== typicalCode(item)).map((item) => [libraryCodeOf(item), typicalCode(item)] as const));
+        const typical = libToJob.size ? withTypeRefs([copied.typical], libToJob)[0]! : copied.typical;
+        now = { typicals: [...now.typicals, typical], cableTypes: copied.cableTypes };
+      });
+      return now;
+    }
     case "duplicateTypical": {
       const current = requireTypical(host, action.typicalId);
       const id = action.id ?? newId("typical");
@@ -420,6 +432,9 @@ function partsAfterSwap(typical: Typical, wiring: TypicalSpec, partId: string): 
   return has ? typical.parts.map((item) => (item.key === key ? row : item)) : [...typical.parts, row].sort((a, b) => a.key - b.key);
 }
 
+/** The last word of a part's name, never a maker's: "Magnetic Lock", "Door Position Contact", "Push Button". */
+const PART_NOUN = /\b(?:lock|maglock|strike|contact|reader|camera|speaker|horn|strobe|button|sensor|detector|switch|supply|controller|panel|module|keypad|intercom|station|box|enclosure|bracket|mount|jack|outlet|plate|relay|hub|bar|closer|operator|siren|amplifier|antenna|phone|clock|display|transformer|battery|device|input|output)s?$/i;
+
 /** "GRI, Door Position Contact, Surface Mount, 4460A": maker first, model last (it has a digit); else all words. */
 export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
   // The row's own By others box says it; the words would print it twice.
@@ -429,7 +444,8 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<Typica
   // writes it (St Leos A8 printed maker "Door Position Contact", part "GRI 4460A"). A short first bit is a maker
   // with a two-word model ("Bogen, Speaker, Control 126WT") unless the last bit opens with a maker's initials.
   const last = /^([A-Z][A-Za-z&.-]*(?: [A-Z][A-Za-z&.-]*)?) (\S*\d\S*)$/.exec(bits[bits.length - 1]!);
-  const wordsFirst = last && bits.length >= 2 && (bits.length === 2 || bits[0]!.split(/\s+/).length >= 3 || /^[A-Z]{2,}\b/.test(last[1]!));
+  // A first bit that names a part ("Magnetic Lock, 1200 lb, Securitron MG600DT") is the words, not a maker (St John's gap 12).
+  const wordsFirst = last && bits.length >= 2 && (bits.length === 2 || bits[0]!.split(/\s+/).length >= 3 || /^[A-Z]{2,}\b/.test(last[1]!) || PART_NOUN.test(bits[0]!));
   if (last && wordsFirst) return { maker: last[1]!, description: bits.slice(0, -1).join(", "), partNumber: last[2]! };
   if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!)) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
   return { maker: "", description: words, partNumber: "" };

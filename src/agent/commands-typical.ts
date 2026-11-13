@@ -330,7 +330,11 @@ export const TYPICAL_COMMANDS: Command[] = [
         const wiring = typicalWiring(typical);
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
-        const chosen = named ? libraryPartNamed(library.parts ?? [], named) : libraryTypicalPart(library.typicals, from!, drawn);
+        const picked = named ? libraryPartNamed(library.parts ?? [], named) : libraryTypicalPart(library.typicals, from!, drawn);
+        // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
+        const { byOthers: _theirs, ...bare } = picked;
+        void _theirs;
+        const chosen = (drawn.byOthers ? { ...bare, byOthers: true } : bare) as typeof picked;
         const swap = { type: "editTypicalWiring", typicalId: typical.id, edit: { op: "replacePart", part: drawn.id, with: chosen } } as PlotAction;
         // A heading that names the part swapped out names the new one: N16 still read "Verkada CD43-E Outdoor Dome"
         // over a CD53-E (hub, Hoboken, 2026-11-12). A heading that does not name it is his words and stays.

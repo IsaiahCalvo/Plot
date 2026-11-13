@@ -3,6 +3,9 @@ import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { addedSwitches } from "../document/land-all.ts";
+import { homeClosetOf } from "../document/links/index.ts";
+import { closetSwitchByOthers } from "../document/closet-network.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
@@ -326,6 +329,10 @@ export const DEVICE_COMMANDS: Command[] = [
           named !== undefined
             ? equipment.find((item) => item.kind === "switch" && item.name.toLowerCase() === named.trim().toLowerCase())
             : equipment.find((item) => item.id === onNow && item.kind === "switch") ?? equipment.find((item) => first?.b.kind === "port" && item.id === first.b.equipmentId && item.kind === "switch");
+        // A switch added to the closet's wall layout (`gear add SW24`, tagged SW-1 there) becomes a switch with ports on first use (St John's gap 1).
+        const closet = !target && named !== undefined ? homeClosetOf(doc, device)?.closet : undefined;
+        const added = closet ? addedSwitches(doc, closet).find((item) => item.name.toLowerCase() === named!.trim().toLowerCase()) : undefined;
+        if (closet && added) return [{ type: "landRuns", on: { newSwitch: { name: added.name, closetId: closet.id, portCount: added.ports, ...(closetSwitchByOthers(doc, closet.id) ? { byOthers: true } : {}) } }, lands: [{ runId: run.id, port: text.trim() }] } as PlotAction];
         if (!target) throw new Error(named !== undefined ? `No switch is named "${named}". Its switches: ${equipment.filter((item) => item.kind === "switch").map((item) => item.name).join(", ") || "none"}.` : `${device.name} has no cable on a switch yet. Name the switch with --switch.`);
         return [{ type: "landRun", runId: run.id, on: { equipmentId: target.id }, port: text.trim() }];
       }),
