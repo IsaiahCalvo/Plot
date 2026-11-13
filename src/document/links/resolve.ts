@@ -53,7 +53,8 @@ export function findEquipment(doc: LinkLists, id: string): Equipment | undefined
 
 /** Ports a switch's product name states: "8-Port PoE+ Switch", or Altronix's NETWAYSP8WP (the digits after SP). */
 function portsInWords(text: string): number | undefined {
-  const found = /\b(\d{1,2})[- ]?port\b/i.exec(text) ?? /\bNETWAY\w*?SP(\d{1,2})/i.exec(text);
+  // "24-port", a NetWay's SP8, or a maker's port count in the name: Aruba's "1930 24G Class4 PoE" (St John's gap 1).
+  const found = /\b(\d{1,2})[- ]?port\b/i.exec(text) ?? /\bNETWAY\w*?SP(\d{1,2})/i.exec(text) ?? /\b(8|10|12|16|24|28|48|52)G\b/.exec(text);
   const count = found ? Number(found[1]) : 0;
   return count > 0 && count <= 96 ? count : undefined;
 }
@@ -67,7 +68,15 @@ export function portCountOf(doc: LinkLists, equipment: Equipment | null | undefi
   if (!equipment) return undefined;
   if (equipment.portCount) return equipment.portCount;
   if (equipment.kind !== "switch" || !equipment.closetId) return undefined;
-  if (equipmentOf(doc).filter((item) => item.kind === "switch" && item.closetId === equipment.closetId).length !== 1) return undefined;
+  const first = equipmentOf(doc).filter((item) => item.kind === "switch" && item.closetId === equipment.closetId);
+  // The model he gave the closet's first switch on its wall layout (`gear set sw1 --model JL684B`): a typed 24-port
+  // switch took drops on ports 25 to 32 (St John's gap 1). A catalog pick names its size (SW24).
+  if (first[0]?.id === equipment.id) {
+    const typed = ((doc as { overrides?: Record<string, { value?: unknown }> }).overrides ?? {})[`wall/${equipment.closetId}/sw1/model`]?.value as { id?: string; partNumber?: string; description?: string } | undefined;
+    const ports = typed ? (typed.id ? Number(/^SW(\d+)/i.exec(typed.id)?.[1]) || undefined : portsInWords(`${typed.description ?? ""} ${typed.partNumber ?? ""}`)) : undefined;
+    if (ports) return ports;
+  }
+  if (first.length !== 1) return undefined;
   const closet = closetsOf(doc).find((item) => item.id === equipment.closetId);
   const lines = (closet?.contents ?? []).filter((line) => /switch/i.test(line) && !/by others/i.test(line));
   return lines.length === 1 ? portsInWords(lines[0]!) : undefined;
