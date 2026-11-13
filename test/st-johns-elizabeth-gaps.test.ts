@@ -1,5 +1,8 @@
 // St John's Tenafly (hub job 38) gaps 3 and 4, Elizabeth gym AV (job 39) gap 5, Nov 13.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { runCommand } from "../src/agent/commands.ts";
 import { describe, expect, it } from "vitest";
 import { lintSpec } from "../src/agent/lint.ts";
 import { parseTypicalText } from "../src/document/device-links.ts";
@@ -25,5 +28,27 @@ describe("a cable that lands nowhere", () => {
 describe("--typical none", () => {
   it("means no Typical, as blank does", () => {
     for (const words of ["none", "None", "--", "-", "N/A", ""]) expect(parseTypicalText(words, [])).toEqual({ kind: "blank" });
+  });
+});
+
+describe("typical swap-part keeps who furnishes the part (St John's gap 13)", () => {
+  it("a maglock swapped in from B5, by others there, is EDC's on A6", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-swap-"));
+    const ok = async (...argv: string[]): Promise<any> => {
+      const reply = await runCommand(root, argv);
+      if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    try {
+      await ok("job", "new", "S", "--name", "S");
+      await ok("typical", "new", "S", "--from-library", "A6");
+      await ok("typical", "swap-part", "S", "A6", "1", "--from", "B5:ML");
+      const parts = (await ok("typical", "show", "S", "A6")).parts as string[];
+      expect(parts[0]).toMatch(/^1\. Magnetic Lock/);
+      expect(parts[0]).not.toMatch(/by others/);
+      expect(parts[3]).toMatch(/\(by others\)$/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
