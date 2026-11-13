@@ -112,14 +112,22 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet edit",
-    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off]',
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--backbone none|existing]',
     summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const patch = closetPatch(args);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents or --verify");
-        return [{ type: "editCloset", closetId: closet.id, patch }];
+        // --backbone none|existing on a closet already in the job: its backbones go, or read Existing (By Others).
+        const backbone = flag(args, "backbone")?.trim().toLowerCase();
+        if (backbone !== undefined && backbone !== "none" && backbone !== "existing") throw new ArgsError("--backbone takes none or existing. Add one with: plot riser backbone add");
+        const mine = backbone === undefined ? [] : closetPlanOf(doc).backbones.filter((item) => item.fromClosetId === closet.id);
+        if (backbone !== undefined && mine.length === 0 && Object.keys(patch).length === 0) throw new ArgsError(`No backbone leaves ${closet.name}. See them with: plot riser show`);
+        if (backbone === undefined && Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents, --verify or --backbone");
+        return [
+          ...(Object.keys(patch).length ? [{ type: "editCloset", closetId: closet.id, patch } as PlotAction] : []),
+          ...mine.map((item) => (backbone === "none" ? ({ type: "deleteBackbone", backboneId: item.id } as PlotAction) : ({ type: "editBackbone", backboneId: item.id, existing: true } as PlotAction))),
+        ];
       }),
   },
   {
@@ -170,7 +178,7 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y [--knee x,y] [--tip x,y] [--width 2.6]] [--only]",
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only]",
     summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines.',
     run: (ctx, args) => {
       const place = (doc: PlotDocument): PlotAction[] => {

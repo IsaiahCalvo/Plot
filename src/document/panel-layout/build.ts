@@ -1,7 +1,7 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import {
   ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
-  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import { isIntercomDoor, type JobDoor, type JobPanel } from "./doors.ts";
@@ -295,7 +295,12 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
   if (family === "lens") return [];
   const sfx = tagSuffix(tag);
   // A wireless-only Mercury panel in a Trove1 kit: the kit's own supply powers the boards and gateways; no lock supply.
-  if (kit) return [{ tag: `DPS1-${sfx}`, product: TROVE1_SUPPLY, role: "board", inKit: true }];
+  // With a few wired locks beside the gateways (the 4-door kit), its ACM4 feeds them: one more row, the same supply.
+  if (kit) {
+    const board: PlacedSupply = { tag: `DPS1-${sfx}`, product: TROVE1_SUPPLY, role: "board", inKit: true };
+    const lock: PlacedSupply = { tag: `LPS1-${sfx}`, product: TROVE1_LOCK_SUPPLY, role: "lock", inKit: true };
+    return dryLocks > 0 ? [lock, board] : [board];
+  }
   const locksOf = (product: Supply, min: number, outside: boolean): PlacedSupply[] =>
     Array.from({ length: Math.max(min, lockSupplyCount(dryLocks, product.outputs)) }, (_, i) => ({ tag: `LPS${i + 1}-${sfx}`, product, role: "lock" as const, ...(outside ? { outside, enclosureTag: `LPS-${sfx}${i > 0 ? LETTERS[i] : ""}` } : {}) }));
   if (family === "verkada") return locksOf(ALTRONIX_LOCK, 0, true);
@@ -423,12 +428,17 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Trove2M2 with a lock supply and a board supply beside it (Manchester HS, gap 5).
   // Door-ajar points alone (South Amboy Elementary: LP1501 and MR16IN in a Trove1) draw no lock power either.
   const wirelessOnly = (mercuryBus || monitors.length > 0) && !lsp && pims + monitors.length === doors.length && dry.length === 0 && intercomDry.length === 0;
+  const locks = dry.length + intercomDry.length;
   const pick = (count: number) => {
     const amag = family === "amag" ? amagBuild(count) : null;
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : MERCURY_MR16IN));
     const boardsFor = family === "verkada" ? null : amag ? amag.boards : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
-    const kit = wirelessOnly && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = family === "verkada" ? null : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
+    // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
+    // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
+    // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
+    const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
+    const kit = (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
+    const enclosure = family === "verkada" ? null : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };

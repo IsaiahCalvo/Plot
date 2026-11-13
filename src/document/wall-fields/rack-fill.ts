@@ -24,6 +24,8 @@ export type Drop = { readonly deviceId?: string; readonly tag: string; readonly 
 export type RackInput = {
   readonly closet: Closet;
   readonly cat6: readonly Device[];
+  /** Data drops on cable already in the walls: they end on the panel that is there, and take a port on the switch (Clifton). */
+  readonly reused?: readonly Device[];
   readonly cat6a: readonly Device[];
   /** Gear in the closet that needs its own drop (controllers, alarm panel, recorder). */
   readonly own: readonly Drop[];
@@ -72,12 +74,13 @@ const landing = (drop: Drop, code: string, at: string): Landing => ({ deviceId: 
 export function rackFor(input: RackInput): RackOut | null {
   const six = [...input.cat6.map(asDrop), ...input.own];
   const sixA = input.cat6a.map(asDrop);
-  const total = six.length + sixA.length;
+  const old = (input.reused ?? []).map(asDrop);
+  const total = six.length + sixA.length + old.length;
   if (total === 0) return null;
   // A room that holds only panels (Manchester's Room 120: one Trove, one CAT6 for its controller) gets no
   // rack: no switch, patch panel, PDU or UPS for the panel's own drop, which joins the building network.
   // His rack pick, a switch on the plan, a recorder, fiber or a box he changed still gives the rack.
-  if (input.cat6.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && (input.choice ?? "auto") === "auto" && !(input.edits && input.edits.size > 0)) return null;
+  if (input.cat6.length === 0 && old.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && (input.choice ?? "auto") === "auto" && !(input.edits && input.edits.size > 0)) return null;
   const others = input.byOthers;
   const cabling = input.cablingByOthers === true;
   const panelsTheirs = cabling || input.ownersPanels === true;
@@ -93,7 +96,7 @@ export function rackFor(input: RackInput): RackOut | null {
   };
   cut(six, GEAR.PP6!, "A1");
   cut(sixA, GEAR.PP6A!, "A4");
-  const all = [...six, ...sixA];
+  const all = [...six, ...sixA, ...old];
   const needed = switchCount(total, input.switches.length);
   const switches: GearItem[] = [];
   for (let s = 0; s < needed; s += 1) {

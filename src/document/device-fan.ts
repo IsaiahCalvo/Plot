@@ -92,5 +92,5 @@ export function drawnAt<T extends Device>(device: T, shifts: ReadonlyMap<string,
   if ((!shift && !off) || device.placement.kind !== "placed") return device;
   const dx = (shift?.dxIn ?? 0) + (off?.dxIn ?? 0);
   const dy = (shift?.dyIn ?? 0) + (off?.dyIn ?? 0);
-  return { ...device, placement: { ...device.placement, xIn: device.placement.xIn + dx, yIn: device.placement.yIn + dy }, ...(off ? { spotAt: { dxIn: -off.dxIn, dyIn: -off.dyIn } } : {}) };
+  return { ...device, placement: { ...device.placement, xIn: device.placement.xIn + dx, yIn: device.placement.yIn + dy }, ...(off && !off.noMark ? { spotAt: { dxIn: -off.dxIn, dyIn: -off.dyIn } } : {}) };
 }

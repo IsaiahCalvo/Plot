@@ -90,7 +90,10 @@ describe("view cones in a job", () => {
     const underlay = { ...sheet.viewport.underlay!, placement: { xIn: 2, yIn: 1, widthIn: 10, heightIn: 6 } };
     const withTone = (tone: "faded" | "photo" | "color") => ({ ...sheet, viewport: { ...sheet.viewport, underlay: { ...underlay, crop: undefined, display: { tone, opacity: 1 } } } }) as typeof sheet;
     expect(coneClipBox(withTone("photo"))).toEqual({ x: 2, y: 1, w: 10, h: 6 });
-    expect(coneClipBox(withTone("color"))).toEqual({ x: 2, y: 1, w: 10, h: 6 });
+    // A picture file in Color has an edge that shows; a PDF line drawing in Color is white paper to its edge (hub, Clifton B02).
+    const picture = withTone("color");
+    expect(coneClipBox({ ...picture, viewport: { ...picture.viewport, underlay: { ...picture.viewport.underlay!, source: { ...picture.viewport.underlay!.source, kind: "image" } } } } as typeof sheet)).toEqual({ x: 2, y: 1, w: 10, h: 6 });
+    expect(coneClipBox({ ...picture, viewport: { ...picture.viewport, underlay: { ...picture.viewport.underlay!, source: { ...picture.viewport.underlay!.source, kind: "pdf" } } } } as typeof sheet)).toEqual({ x: 0, y: 0, w: view.w, h: view.h });
     // Noor-Ul-Iman C-1-02 (look pass 8): the paper is white past a line drawing's edge, so no cut there.
     expect(coneClipBox(withTone("faded"))).toEqual({ x: 0, y: 0, w: view.w, h: view.h });
   });

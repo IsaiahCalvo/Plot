@@ -1,5 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type PanelBuild } from "../document/panel-layout/index.ts";
+import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { ArgsError, arg, flag, need, type Args } from "./args.ts";
@@ -20,11 +20,36 @@ function typeOf(document: PlotDocument, build: PanelBuild): { type: string; shee
 }
 
 /** An ACP by its tag. A miss lists the ACPs. */
+/** An ACP marked Existing, by tag or id: Plot builds nothing for it, but doors land on it and new boards hang on its bus. */
+export function existingPanelRef(document: PlotDocument, ref: string): ExistingPanel | null {
+  return panelJob(document).existing.find((one) => one.panel.tag.toUpperCase() === ref.trim().toUpperCase() || one.panel.device.id === ref.trim()) ?? null;
+}
+
+/** The tag of any ACP on the job, built or Existing: what a door's Panel field takes. */
+function panelTagRef(document: PlotDocument, ref: string): string {
+  return existingPanelRef(document, ref)?.panel.tag ?? findPanelRef(document, ref).panel.tag;
+}
+
+function existingShow(document: PlotDocument, kept: ExistingPanel) {
+  const job = panelJob(document);
+  return {
+    panel: kept.panel.tag,
+    model: kept.panel.model,
+    existing: true,
+    room: kept.panel.room,
+    newBoards: kept.added.map((board) => board.model),
+    landings: kept.doors.map((door) => ({ door: door.name, devices: door.members.map((device) => device.name), landsOn: landingWords(job, door.id) })),
+    note: "An Existing panel: Plot draws none of its own boards or supplies and buys only the new boards hung on its bus (plot panel board --add). Field verify ports and lock power.",
+  };
+}
+
 export function findPanelRef(document: PlotDocument, ref: string): PanelBuild {
   const builds = panelJob(document).builds;
   const hit = builds.find((build) => build.panel.tag.toUpperCase() === ref.trim().toUpperCase() || build.panel.device.id === ref.trim());
   if (hit) return hit;
   const have = builds.map((build) => build.panel.tag);
+  const kept = existingPanelRef(document, ref);
+  if (kept) throw new AgentRefError(`${kept.panel.tag} is marked Existing, so Plot builds no boards, supplies or Panel Type for it. Land doors on it with plot panel assign, hang a new board on its bus with plot panel board ${kept.panel.tag} --add MR52, and read it with plot panel show.`);
   throw new AgentRefError(`There is no ACP "${ref}". ${have.length ? `This job has: ${have.join(", ")}.` : "This job has no ACP yet; drop one with plot device add --block ACP."}`);
 }
 
@@ -48,6 +73,7 @@ export function panelList(document: PlotDocument) {
       boards: build.boards.map((board) => board.product.model),
       supplies: build.supplies.map((supply) => supply.product.model),
     })),
+    ...(job.existing.length ? { existing: job.existing.map((kept) => ({ panel: kept.panel.tag, model: kept.panel.model, room: kept.panel.room, doors: kept.doors.map((door) => door.name), newBoards: kept.added.map((board) => board.model) })) } : {}),
     findings: job.findings.map((finding) => finding.text),
   };
 }
@@ -84,12 +110,12 @@ function setField(deviceId: string, field: "model" | "location" | "panel", value
 }
 
 function panelActions(document: PlotDocument, args: Args): PlotAction[] {
-  const build = findPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01"));
+  const id = (existingPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01"))?.panel ?? findPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01")).panel).device.id;
   const out: PlotAction[] = [];
   const model = flag(args, "model");
-  if (model !== undefined) out.push(setField(build.panel.device.id, "model", model === "true" ? "" : model));
+  if (model !== undefined) out.push(setField(id, "model", model === "true" ? "" : model));
   const room = flag(args, "room");
-  if (room !== undefined) out.push(setField(build.panel.device.id, "location", room));
+  if (room !== undefined) out.push(setField(id, "location", room));
   if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick) or --room "1-03"');
   return out;
 }
@@ -100,7 +126,10 @@ export const PANEL_COMMANDS: Command[] = [
     name: "panel show",
     usage: "plot panel show <job> <ACP>",
     summary: "One panel as Section H draws it: enclosure, boards, supplies, batteries, each door's board and port, the power budget and findings.",
-    run: (ctx, args) => read(ctx, args, (doc) => panelShow(doc, findPanelRef(doc, arg(args, 1, "the ACP, like ACP-1-01")))),
+    run: (ctx, args) => read(ctx, args, (doc) => {
+      const kept = existingPanelRef(doc, arg(args, 1, "the ACP, like ACP-1-01"));
+      return kept ? existingShow(doc, kept) : panelShow(doc, findPanelRef(doc, arg(args, 1, "the ACP, like ACP-1-01")));
+    }),
   },
   {
     name: "panel set",
@@ -109,7 +138,7 @@ export const PANEL_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;
-      const hint = read(ctx, args, (doc) => panelModelHint(findPanelRef(doc, arg(args, 1, "the ACP"))));
+      const hint = read(ctx, args, (doc) => (existingPanelRef(doc, arg(args, 1, "the ACP")) ? null : panelModelHint(findPanelRef(doc, arg(args, 1, "the ACP")))));
       return hint ? { ...result, hints: [hint] } : result;
     },
   },
@@ -127,13 +156,13 @@ export const PANEL_COMMANDS: Command[] = [
           return items.map((item) => {
             const [door, panel] = item.split("=").map((word) => word?.trim() ?? "");
             if (!door || !panel) throw new ArgsError(`"${item}" is not door=panel, like D-1-01=AC12-1-01`);
-            return setField(findDeviceRef(doc, door).id, "panel", /^none$/i.test(panel) ? "" : findPanelRef(doc, panel).panel.tag);
+            return setField(findDeviceRef(doc, door).id, "panel", /^none$/i.test(panel) ? "" : panelTagRef(doc, panel));
           });
         }
         const refs = args.positional.slice(1);
         if (!refs.length) throw new ArgsError("Name at least one door Device by its tag");
         const want = need(args, "panel", "the ACP tag, or none");
-        const tag = /^none$/i.test(want) ? "" : findPanelRef(doc, want).panel.tag;
+        const tag = /^none$/i.test(want) ? "" : panelTagRef(doc, want);
         return refs.map((ref) => setField(findDeviceRef(doc, ref).id, "panel", tag));
       }),
   },

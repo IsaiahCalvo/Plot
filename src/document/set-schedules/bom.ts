@@ -194,7 +194,9 @@ function splitMaker(maker: string, part: string, makers: readonly string[]): [st
  * (Wi-Fi). Hillsdale's calculator buys each one an ACCX-TBL-3 iPad, an ACCX-TBL-STD-1 stand and a LIC-TX
  * license (ClickUp rebuild S26-7; the license in bom-licenses.ts).
  */
-const DESK_IPAD = { maker: "Apple", part: "ACCX-TBL-3", description: "Apple 11-inch iPad, 128GB (intercom desk station)" };
+// Both are Verkada order numbers: EDC's estimates list them under Verkada ("Stouchi Tablet Stand, Verkada,
+// ACCX-TBL-STD-1"; "Apple 11-inch iPad, 128GB, Verkada, ACCX-TBL-3"), and Apple makes no ACCX stand (hub, job 35).
+const DESK_IPAD = { maker: "Verkada", part: "ACCX-TBL-3", description: "Apple 11-inch iPad, 128GB (intercom desk station)" };
 /**
  * The iPads Verkada sells for the desk station, by the Model typed on the DS Device. St Leo's calculator buys the
  * ACCX-TBL-2 ("Apple 10.9" 64GB"), and the BOM printed the ACCX-TBL-3 over it (Nov 9 audit).
@@ -211,7 +213,7 @@ function deskIpad(model: string): { maker: string; part: string; description: st
   if (known) return { maker: DESK_IPAD.maker, part: typed.toUpperCase(), description: known };
   return { maker: /^ACCX-TBL/i.test(typed) || /ipad/i.test(typed) ? DESK_IPAD.maker : "", part: typed, description: "Intercom desk station" };
 }
-const DESK_STAND = { maker: "Apple", part: "ACCX-TBL-STD-1", description: "Apple iPad Stand" };
+const DESK_STAND = { maker: "Verkada", part: "ACCX-TBL-STD-1", description: "Stouchi Tablet Stand" };
 const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation";
 
 /**

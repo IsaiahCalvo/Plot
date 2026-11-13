@@ -16,6 +16,7 @@ import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
 import { cloudDeltaSvg } from "../document/cloud-delta.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
+import { rectangleTurnOf, turnedRectangleCorners } from "../document/draw.ts";
 import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 
@@ -56,7 +57,7 @@ import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { startsOnBox } from "../document/vertex-edit.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
 import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
@@ -147,7 +148,7 @@ export type DrawCommit =
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number }
-  | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
+  | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number }
   | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPen"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -619,7 +620,8 @@ export function drawHint(tool: DeskTool, pending: number): string {
       : "Polygon · Click points · Click the first point to close · Esc cancels";
   }
   if (tool === "rectangle") {
-    return pending ? "Rectangle · Click the opposite corner · Esc cancels" : "Rectangle · Click two corners";
+    const square = rectangleTurnNow() ? " · Square to the building (F3 draws it upright)" : "";
+    return pending ? `Rectangle · Click the opposite corner${square} · Esc cancels` : `Rectangle · Click two corners${square}`;
   }
   if (tool === "circle") {
     return pending ? "Circle · Click the next point · Esc cancels" : "Circle · Pick a method, then click in the Viewport";
@@ -1164,7 +1166,9 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
             ? { kind: "cloud", a: pts[0]!, b: pts[1]! }
             : live.tool === "text"
               ? { kind: "text", origin: { xIn: Math.min(pts[0]!.xIn, pts[1]!.xIn), yIn: Math.min(pts[0]!.yIn, pts[1]!.yIn) }, widthIn: Math.abs(pts[1]!.xIn - pts[0]!.xIn) || 0.4, heightIn: Math.abs(pts[1]!.yIn - pts[0]!.yIn) || 0.3, text: "" }
-              : { kind: "rectangle", a: pts[0]!, b: pts[1]! }
+              : rectangleTurnNow(live)
+                ? { kind: "polyline", points: turnedRectangleCorners(pts[0]!, pts[1]!, rectangleTurnNow(live)), closed: true }
+                : { kind: "rectangle", a: pts[0]!, b: pts[1]! }
           : live.tool === "callout" && pts.length >= 2
             ? {
                 kind: "callout",
@@ -1214,7 +1218,13 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
   const last = pts[pts.length - 1];
   const before = pts[pts.length - 2];
   if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "freehand") {
-    if (live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text") {
+    const turn = live.tool === "rectangle" ? rectangleTurnNow(live) : 0;
+    if (turn) {
+      // A Rectangle square to a turned building reads its two sides' lengths along those sides.
+      const [a, b, c] = turnedRectangleCorners(pts[0]!, last, turn);
+      const middle = { xIn: (a!.xIn + c!.xIn) / 2, yIn: (a!.yIn + c!.yIn) / 2 };
+      parts.push(sidePillSvg(a!, b!, middle, zoom, scale), sidePillSvg(b!, c!, middle, zoom, scale));
+    } else if (live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text") {
       parts.push(boxPillsSvg(pts[0]!, last, zoom, scale));
     } else if (live.tool === "circle" && live.circle === "radius") {
       parts.push(segmentPillsSvg(pts[0]!, last, zoom, scale));
@@ -1413,6 +1423,15 @@ const MATCH_PROMPTS = [
 /** The axis the live session squares to: one its first edge just set, else the Sheet's. */
 function liveAxis(live: DrawSession | null, sheet: Sheet): number | null {
   return live?.traceAxisDeg ?? sheetAxisDeg(sheet);
+}
+
+/**
+ * The turn a Rectangle draws at: the building's traced axis while Snap is on,
+ * so a room box on a turned plan lies square to its walls; upright with Snap
+ * off (F3), as a line is freed from the axis.
+ */
+export function rectangleTurnNow(live: DrawSession | null = session): number {
+  return snapping ? rectangleTurnOf(live?.sheetAxis ?? undefined) : 0;
 }
 
 /** Trace's prompt in the command bar, step by step. */
@@ -1706,7 +1725,8 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     return commit;
   }
   if (tool === "rectangle" && pts[0] && pts[1]) {
-    const commit = { type: "drawRectangle" as const, a: pts[0], b: pts[1], stroke };
+    const turnDeg = rectangleTurnNow(session);
+    const commit = { type: "drawRectangle" as const, a: pts[0], b: pts[1], stroke, ...(turnDeg ? { turnDeg } : {}) };
     resetDrawSession();
     return commit;
   }

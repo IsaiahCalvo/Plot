@@ -232,6 +232,36 @@ export function segmentPillsSvg(a: Point, b: Point, zoom: number, scale: number 
   );
 }
 
+/**
+ * One side of a turned Rectangle: its length along the side, on the face away
+ * from `inside` (the box's middle), with no bearing: the turn is the building's.
+ */
+export function sidePillSvg(a: Point, b: Point, inside: Point, zoom: number, scale: number | null): string {
+  const lengthIn = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
+  if (lengthIn * PX_PER_IN * Math.max(zoom, FLOOR_ZOOM) < 6) {
+    return "";
+  }
+  const A = at(a);
+  const B = at(b);
+  const C = at(inside);
+  const ux = (B.x - A.x) / (lengthIn * PX_PER_IN);
+  const uy = (B.y - A.y) / (lengthIn * PX_PER_IN);
+  let nx = uy;
+  let ny = -ux;
+  const mx = (A.x + B.x) / 2;
+  const my = (A.y + B.y) / 2;
+  if ((C.x - mx) * nx + (C.y - my) * ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  let turn = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
+  // Words never read upside down.
+  if (turn > 90) turn -= 180;
+  if (turn <= -90) turn += 180;
+  const off = px(14, zoom);
+  return pillSvg({ x: mx + nx * off, y: my + ny * off }, formatLength(lengthIn, scale), turn, zoom);
+}
+
 /** Rectangle readout: width under the bottom edge, height beside the left edge. */
 export function boxPillsSvg(a: Point, b: Point, zoom: number, scale: number | null): string {
   const x0 = Math.min(a.xIn, b.xIn) * PX_PER_IN;

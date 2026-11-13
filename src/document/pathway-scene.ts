@@ -35,6 +35,12 @@ export type PathwayDrawing = {
   readonly labels: readonly PathwayLabel[];
 };
 
+/** A home run that leaves this floor for a closet above or below, and the Sheet that shows the closet (pathway-floors.ts). */
+export type RunLeave = { readonly way: "up" | "down"; readonly see?: string };
+
+/** The riser mark a run that leaves the floor ends on: a ring, with a dot for up and a cross for down, as a conduit turned up or down is drawn. */
+export const RISER_MARK_R_IN = 0.08;
+
 export const HOME_RUN_IN = 0.02;
 /** A home run's white edge on a photo: about 0.6 pt each side, the width of a label's halo at 3 pt type. */
 export const HOME_RUN_HALO_IN = 0.008;
@@ -131,7 +137,7 @@ function sideLabel(points: readonly Point[], text: string, gapIn: number): Pathw
  * A home run that ends on the panel in the closet stops at the panel's
  * glyph: the arrow touches it and TO IDF-1 sits beside the shaft, never under it.
  */
-function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly GlyphBox[] = [], words: readonly WordBox[] = []): Omit<PathwayDrawing, "id"> {
+function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly GlyphBox[] = [], words: readonly WordBox[] = [], leave?: RunLeave): Omit<PathwayDrawing, "id"> {
   const pts = pathway.points;
   const end = pts[pts.length - 1]!;
   const prev = pts[pts.length - 2]!;
@@ -147,7 +153,10 @@ function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly Glyp
   // Beside the shaft at the arrow's base, not past the tip: past the tip is
   // the panel and its tag bubble, and the words landed on both.
   const side = n.y < 0 || (n.y === 0 && n.x < 0) ? n : { x: -n.x, y: -n.y };
-  const labels = to ? [closetLabel(`TO ${to.toUpperCase()}`, base, u, side, distance(prev, base), glyphs, words)] : [];
+  const said = to ? `${leave ? `${leave.way.toUpperCase()} ` : ""}TO ${to.toUpperCase()}` : "";
+  const first = said ? closetLabel(said, base, u, side, distance(prev, base), glyphs, words) : null;
+  // The Sheet that shows the closet goes on a second line, so the words stay as narrow as TO MDF was.
+  const labels = first ? [first, ...(leave?.see ? [{ ...first, text: `SEE ${leave.see}`, yIn: first.yIn + (first.sizePt * 1.2) / 72 }] : [])] : [];
   return { strokes: [{ points: line, weightIn: HOME_RUN_IN, dash: [] }], fills: [head], labels };
 }
 
@@ -224,10 +233,10 @@ export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
   return hit ? Math.max(hit.widthIn, hit.heightIn) / 2 + 0.02 : 0;
 }
 
-export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = []): PathwayDrawing {
+export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = [], leave?: RunLeave): PathwayDrawing {
   const body =
     pathway.kind === "homeRun"
-      ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), glyphs, words)
+      ? homeRunDrawing(pathway, Math.max(closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), leave ? RISER_MARK_R_IN : 0), glyphs, words, leave)
       : pathway.kind === "jHooks"
         ? jHookDrawing(pathway, scale)
         : pathway.kind === "tray"
@@ -243,6 +252,7 @@ const NAMED_END_IN = 0.6;
 export function pathwayScene(
   sheet: Pick<Sheet, "id" | "pathways" | "layerStates" | "viewport"> & Partial<Pick<Sheet, "shapes">>,
   devices: readonly { readonly layerId: string; readonly placement: Device["placement"] }[] = [],
+  leaving: ReadonlyMap<string, RunLeave> = new Map(),
 ): PathwayDrawing[] {
   const scale = planScaleOf(sheet);
   const glyphs = devices.flatMap((device) =>
@@ -256,7 +266,7 @@ export function pathwayScene(
     return [{ x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn }];
   });
   const drawings = shown.map((pathway) => {
-    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words);
+    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words, leaving.get(pathway.id));
     // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
     if (pathway.kind === "homeRun" && drawing.labels.length && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
     return drawing;
@@ -281,8 +291,29 @@ export function pathwayScene(
     if (to && named.some((tag) => tag.words.startsWith(to) && tag.tips.some((tip) => distance(tip, end) <= NAMED_END_IN))) return { ...drawing, labels: [] };
     if (said.some((item) => item.to === to && distance(item.end, end) <= ONE_CLOSET_IN)) return { ...drawing, labels: [] };
     said.push({ to, end });
-    return drawing;
+    const leave = leaving.get(pathway.id);
+    // The run that says where the cables go carries the riser mark; others into the same point end at it.
+    return leave ? { ...drawing, strokes: [...drawing.strokes, ...riserMark(end, leave.way)] } : drawing;
   });
+}
+
+/** The ring at a run's end where it leaves the floor, with its dot (up) or cross (down). */
+function riserMark(end: Point, way: RunLeave["way"]): PathwayStroke[] {
+  const r = RISER_MARK_R_IN;
+  const ring = Array.from({ length: 25 }, (_, k): Point => ({ xIn: end.xIn + Math.cos((k * Math.PI) / 12) * r, yIn: end.yIn + Math.sin((k * Math.PI) / 12) * r }));
+  const weightIn = HOME_RUN_IN * 0.6;
+  if (way === "up") {
+    // A dot: the cables come toward the reader. Drawn as a short heavy stroke so every painter fills it.
+    const d = r * 0.3;
+    const dot = Array.from({ length: 13 }, (_, k): Point => ({ xIn: end.xIn + Math.cos((k * Math.PI) / 6) * d * 0.5, yIn: end.yIn + Math.sin((k * Math.PI) / 6) * d * 0.5 }));
+    return [{ points: ring, weightIn, dash: [] }, { points: dot, weightIn: d, dash: [] }];
+  }
+  const c = r * Math.SQRT1_2;
+  return [
+    { points: ring, weightIn, dash: [] },
+    { points: [{ xIn: end.xIn - c, yIn: end.yIn - c }, { xIn: end.xIn + c, yIn: end.yIn + c }], weightIn, dash: [] },
+    { points: [{ xIn: end.xIn - c, yIn: end.yIn + c }, { xIn: end.xIn + c, yIn: end.yIn - c }], weightIn, dash: [] },
+  ];
 }
 
 /** Home runs that end this close end on one point. */

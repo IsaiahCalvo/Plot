@@ -193,6 +193,9 @@ function factOf(host: DiagramHost, device: Device): Fact | null {
   if (isOffJob(device)) return null;
   const block = findBlock(host.stencil, device.blockId);
   if (!block) return null;
+  // An existing analog Device (an old Aiphone that stays and unlatches the door) is not on the network: it has no
+  // cable of its own and its words say analog. Alpine's C02 hung one off the LAN and counted it (look pass 20).
+  if (isExisting(device) && specItems(device.cable).length === 0 && /\banalog(ue)?\b/i.test(`${device.description ?? ""} ${deviceField(device, "model")} ${block.name}`)) return null;
   const typical = deviceTypical(host, device);
   const key = deviceSymbol(host, device, block);
   const parsed = parseSymbolKey(key).id;

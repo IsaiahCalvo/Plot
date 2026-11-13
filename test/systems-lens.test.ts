@@ -120,7 +120,7 @@ describe("LENS job checks", () => {
     expect(strobe[6]).toBe("LENSRECT37B");
     expect(strobe[7]).toMatch(/\(auto\)$/);
     const supplies = Object.fromEntries(table.groups[0]!.rows.map((r) => [r.cells[0], r.cells[8]]));
-    expect(supplies).toEqual({ "EXP-1-01": "0.8 of 10", "LENS-1-01": "2.5 of 4" });
+    expect(supplies).toEqual({ "EXP-1-01": "0.8 A of 10 A", "LENS-1-01": "2.5 A of 4 A" });
   });
 
   it("seeds a LENS IP riser Sheet with the field, the head end and police", () => {

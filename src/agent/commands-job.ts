@@ -138,6 +138,8 @@ export const JOB_COMMANDS: Command[] = [
         cables: {
           ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
           rows: found.cables.rows,
+          // The schedule prints more rows than the check reads: cable by others and each leg of a composite cable.
+          ...(found.cables.notChecked ? { printedRows: found.cables.rows + found.cables.notChecked, notChecked: `${found.cables.notChecked} rows not checked: cable by others, or a leg of a composite cable` } : {}),
           ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
           // Rows that say TBD because their closet is marked verify in field: owed, and said so on the set.
@@ -268,9 +270,14 @@ export const JOB_COMMANDS: Command[] = [
       const job = openJob(ctx.root, jobArg(args));
       await settlePlansCli(job);
       const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet"));
-      const name = flag(args, "out") ?? draftPdfName(path.basename(job.path), sheet.id);
+      const asked = flag(args, "out");
+      // As job issue: a full path landed inside the job folder under that whole path, or failed with ENOENT.
+      if (asked !== undefined && (path.posix.isAbsolute(asked) || path.win32.isAbsolute(asked))) throw new ArgsError("Give --out a file name, like B01.pdf, not a full path. The PDF goes in the job folder.");
+      const name = asked ?? draftPdfName(path.basename(job.path), sheet.id);
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`));
-      const bytes = await renderDraftPdf(job.document, sheet.id);
+      // The page as Issue prints it: notes he never moved in their blank corner, blank Locations named from the plan.
+      // A draft used to print the notes at the spot the file holds, over a plan placed again since.
+      const bytes = await renderDraftPdf(await withPlanRoomsCli(await settleNotesForIssue(job.document)), sheet.id);
       writeFileSync(file, bytes);
       const number = drawingNumber(sheet.id);
       return { pdf: path.relative(ctx.root, file), sheet: number, pages: inspectIssuePdf(bytes).pageCount, paper: printPaperLabel(setPaper(job.document)), inSet: isInSet(sheet), note: isInSet(sheet) ? `${number} is in the set. This print is marked as a draft all the same.` : `${number} stays a draft. Nothing in the set changed.` };

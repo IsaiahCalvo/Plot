@@ -6393,7 +6393,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : nextFill("polygon")) };
   }
   if (commit.type === "drawRectangle") {
-    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...nextFill("rectangle") };
+    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...(commit.turnDeg ? { turnDeg: commit.turnDeg } : {}), ...nextFill("rectangle") };
   }
   if (commit.type === "drawCircle") {
     return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke, ...nextFill("circle") };
@@ -6502,7 +6502,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return commit.traceAxisDeg !== undefined ? "Traced the outline. Plot squares your next lines to this building." : isTraceMode() ? "Traced the outline" : "Drew a Polygon";
   }
   if (commit.type === "drawRectangle") {
-    return "Drew a Rectangle";
+    return commit.turnDeg ? `Drew a Rectangle square to the building, at ${commit.turnDeg} degrees` : "Drew a Rectangle";
   }
   if (commit.type === "drawCircle") {
     return `Drew a ${commit.construction} Circle`;

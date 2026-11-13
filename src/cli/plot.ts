@@ -41,4 +41,10 @@ async function main(): Promise<void> {
   process.exitCode = reply.ok ? 0 : 1;
 }
 
+// A reader that stops early (| head) closes the pipe: the work is done, so leave quietly.
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code === "EPIPE") process.exit(0);
+  throw error;
+});
+
 await main();
