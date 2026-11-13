@@ -144,6 +144,12 @@
   width: min(720px, calc(100vw - var(--sp-8)));
 }
 
+/* The window lives in the rail, which sits under an open table's band: while a window is up the rail
+   comes above the band, or the band covered the window's lower half and its buttons (fault 69). */
+.region-right-rail:has(.rw-backdrop:not([hidden])) {
+  z-index: var(--z-popover);
+}
+
 /* Pinned where it opened (rail-more.ts pin): it grows down, never re-centers. */
 .rw-backdrop.is-pinned {
   align-items: start;

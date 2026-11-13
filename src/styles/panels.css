@@ -2099,6 +2099,9 @@ button.sc-sync:hover > span {
   }
 
   .sc-head {
+    /* Two rows tall here, and it keeps both: the card squeezed it back to one row's height, so its
+       buttons hung over the "Matches the plan" line (phone-width pass, fault 70). */
+    flex: none;
     flex-wrap: wrap;
     row-gap: var(--sp-1);
     padding: var(--sp-2) 0;

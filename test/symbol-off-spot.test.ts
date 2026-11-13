@@ -111,6 +111,21 @@ describe("a symbol moved off its Device's real spot", () => {
     expect(() => act(doc, off(doc, { by: { dxIn: 9, dyIn: 0 } }))).toThrow(/within 6 in/);
   });
 
+  it("leaves the dot and leader off when told, through a save and a plan resize, and draws them again", () => {
+    let doc = job();
+    doc = act(doc, off(doc, { by: { dxIn: 0.6, dyIn: 0 }, mark: false }));
+    const drawn = () => drawnAt(doc.devices[0]!, fanShifts(doc.devices, "B1"));
+    expect(drawn().spotAt).toBeUndefined();
+    expect(symbolOf(doc).xIn).toBeCloseTo(placed(doc).xIn + 0.6, 6);
+    doc = act(parsePlot(serializePlot(doc)), { type: "resizePlan", sheetId: "B1", k: 0.5 } as PlotAction);
+    expect(doc.devices[0]!.symbolAt?.noMark).toBe(true);
+    expect(drawn().spotAt).toBeUndefined();
+    // The mark alone, on a symbol already moved.
+    doc = act(doc, off(doc, { mark: true }));
+    expect(drawn().spotAt).toBeTruthy();
+    expect(doc.devices[0]!.symbolAt?.noMark).toBeUndefined();
+  });
+
   it("scales the offset with the plan, so the spot stays on its room", () => {
     let doc = job();
     doc = act(doc, off(doc, { by: { dxIn: 0.6, dyIn: 0 } }));

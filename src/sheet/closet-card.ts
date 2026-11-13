@@ -9,6 +9,8 @@ import { bindEquipment, equipmentHtml } from "./closet-equipment.ts";
 import { choiceResetActions, closetChoiceOf, plotChoice, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
 import { CHOICE_WORDS } from "../document/wall-fields/gear-words.ts";
 import type { PlotAction } from "../document/model.ts";
+import { isRedoKeyEvent, isUndoKeyEvent } from "../document/history.ts";
+import { historyStep } from "../shell/contracts.ts";
 
 /**
  * Double-click a closet's column on a G Sheet: a small card with the two
@@ -183,6 +185,13 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
     closeOpen = null;
     window.removeEventListener("pointerdown", away, true);
     window.removeEventListener("keydown", escAway, true);
+    window.removeEventListener("plot:stepped", stepped);
+  };
+  // Undo or Redo with the card open: it showed the choice the step took back (round four, fault 74).
+  // It draws the job as it now stands, or shuts when the closet is gone.
+  const stepped = (): void => {
+    if (cardHtml(key)) redraw();
+    else close();
   };
   // Esc with the keys outside the card (Tab walked out of it): the card shuts first. Esc left the
   // Viewport behind it and the card stayed up, with no key left that could shut it (fault 48).
@@ -195,9 +204,19 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
   closeOpen = close;
   window.addEventListener("pointerdown", away, true);
   window.addEventListener("keydown", escAway, true);
+  window.addEventListener("plot:stepped", stepped);
   card.addEventListener("submit", (event) => { event.preventDefault(); close(); });
   card.addEventListener("keydown", (event) => {
     event.stopPropagation();
+    // Undo and Redo walk the job with the card open, as in the Abbreviations window, and the card redraws (fault 76).
+    // A field with words he has changed keeps the browser's own text undo first.
+    if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) {
+      const field = event.target instanceof HTMLInputElement && !["checkbox", "radio"].includes(event.target.type) ? event.target : null;
+      if (field && field.value !== field.defaultValue) return;
+      event.preventDefault();
+      historyStep.peek()?.(isUndoKeyEvent(event) ? "undo" : "redo");
+      return;
+    }
     if (event.key === "Escape") { event.preventDefault(); close(); }
   });
   bind();

@@ -84,7 +84,10 @@ function leaveField(desk: HTMLElement, target: Element): void {
   if (!button && (!typing || !active.closest(".props-panel, .left-panel") || active.closest("[data-schedule], .split-host"))) return;
   if (target.closest("input, textarea, select, [contenteditable]")) return;
   active.blur();
-  if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(desk);
+  // The blur commits the field, and a page Plot draws can paint its desk anew inside that blur (a hand gear page
+  // renamed from its card): the pressed desk is gone, so the keys go to the one now standing (round four, fault 73).
+  const standing = desk.isConnected ? desk : document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(standing);
 }
 
 function clear(event: Event): void {
@@ -94,6 +97,9 @@ function clear(event: Event): void {
     chosen = desk !== null;
     if (desk) delete desk.dataset[AUTO];
     if (desk && target) leaveField(desk, target);
+    // The press is on a desk that the field's commit just painted over. Its mousedown would land on nothing and
+    // the browser would hand the keys to the page body; the press is spent, so keep the keys where they now are.
+    if (desk && !desk.isConnected) event.preventDefault();
   } else if (event.type === "focusin" && !quiet) {
     // Focus a paint put back on a fresh desk is not a choice; anything else is.
     chosen = desk !== null;

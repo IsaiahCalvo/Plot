@@ -41,7 +41,8 @@ export type RiserItem =
       readonly floor?: string;
     }
   /** Schneider's cable tick: a small ellipse across the line, its code beside it. */
-  | { readonly kind: "tick"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly widthPt: number; readonly trace?: RiserTrace };
+  /** A cable tick, or with `dot` a filled junction dot where a feed joins a trunk that runs on both ways. */
+  | { readonly kind: "tick"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly widthPt: number; readonly trace?: RiserTrace; readonly dot?: true };
 
 export function textWidth(text: string, sizePt: number, bold = false): number {
   return bold ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt);

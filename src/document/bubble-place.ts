@@ -21,7 +21,7 @@ export type BubbleInput = {
   readonly w: number;
   readonly h: number;
   /** His hand-set bubble center, from the Device's center. */
-  readonly pinned?: { readonly dxIn: number; readonly dyIn: number };
+  readonly pinned?: { readonly dxIn: number; readonly dyIn: number; /** Where he bent its leader, from the Device's center. */ readonly knee?: { readonly dxIn: number; readonly dyIn: number } };
   /**
    * Where the last layout set this bubble. It stays there while that spot is
    * still clear (no glyph, bubble or own word under it, inside the frame), so
@@ -384,6 +384,7 @@ export function placeBubbles(
     }
     if (!moved) break;
   }
+  bendAtKnees(items, out, r);
   bendRoundWords(items, out, r, rects, texts.filter((text) => text.own));
   return out;
 }
@@ -393,6 +394,35 @@ const STUCK_COST = LEADER_CROSS;
 
 /** A bent leader may run this much longer than the straight one, or it stays straight. */
 const BEND_REACH = 1.6;
+/**
+ * The leader of a bubble he set with a bend: from the symbol's outline toward the bend, then to the ring. It is
+ * his path, drawn as given while the bubble stands on his spot. A bend inside the symbol or the ring is no bend.
+ */
+export function kneeLeader(item: Pick<BubbleInput, "w" | "h" | "edge">, dx: number, dy: number, r: number, knee: { readonly dxIn: number; readonly dyIn: number }): BubbleLeader | undefined {
+  const toBend = Math.hypot(knee.dxIn, knee.dyIn);
+  const tx = dx - knee.dxIn;
+  const ty = dy - knee.dyIn;
+  const toRing = Math.hypot(tx, ty);
+  if (toBend < 1e-9 || toRing <= r + 1e-6) return undefined;
+  const cos = knee.dxIn / toBend;
+  const sin = knee.dyIn / toBend;
+  const start = Math.min(item.edge?.(cos, sin) ?? edgeReach(item.w, item.h, cos, sin), toBend);
+  if (toBend - start < 1e-6) return undefined;
+  const round = (v: number): number => Math.round(v * 10000) / 10000;
+  return { x1: round(cos * start), y1: round(sin * start), x2: round(dx - (tx / toRing) * r), y2: round(dy - (ty / toRing) * r), bend: { x: round(knee.dxIn), y: round(knee.dyIn) } };
+}
+
+function bendAtKnees(items: readonly BubbleInput[], out: BubblePlace[], r: number): void {
+  items.forEach((item, index) => {
+    const knee = item.pinned?.knee;
+    const place = out[index]!;
+    // Moved off his spot (it was taken): the bend was for that spot, so the leader runs straight.
+    if (!knee || !item.pinned || Math.hypot(place.dx - item.pinned.dxIn, place.dy - item.pinned.dyIn) > 1e-6) return;
+    const leader = kneeLeader(item, place.dx, place.dy, item.r ?? r, knee);
+    if (leader) out[index] = { ...place, leader };
+  });
+}
+
 /** The sharpest turn a bend may make: a leader that doubles back no longer reads as one line. */
 const BEND_MOST_DEG = 90;
 

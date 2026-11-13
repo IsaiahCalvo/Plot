@@ -9,6 +9,7 @@ import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
 import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { DOOR_VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
+import { DOOR_VERKADA_TD33_MAGLOCK } from "./typical-gen/presets/door-verkada-td33-maglock.ts";
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
@@ -224,4 +225,24 @@ export const BUILTIN_A15 = verkadaDoor(
   DOOR_VERKADA_DOUBLE, cables("L"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+/**
+ * A TD33 intercom door with a maglock (Clifton, hub job 35): the intercom's dry relay (30 VDC, 1 A) triggers
+ * an AL175ULX lock supply; the REX motion sensor and the push button break the magnet's power directly.
+ */
+export const BUILTIN_A16: Typical = {
+  ...verkadaDoor(
+    "lib-door-a16", "A", 16, "Verkada TD33 Slim Intercom Door, Maglock, REX Motion Sensor and Push Button",
+    [
+      part(1, "Slim Mullion Video Intercom with Built-in Card Reader", "Verkada", "TD33-HW"),
+      part(2, "Door Position Contact, HD Metal, Wired", "GRI", "4460A"),
+      part(3, "Magnetic Lock, 500 lb Holding Force, Magnetic Bond Sensor, Relock Time Delay, Door Position Switch", "Schlage", "M420P"),
+      part(4, "Request-to-exit Motion Sensor", "Schlage", "SCAN 2B"),
+      part(5, "Request-to-exit Push Button, Single Gang, Red, \"PUSH TO EXIT\"", "Schlage", "623-RD-EX-SF626"),
+      part(6, "Junction Box", "", "", true),
+    ],
+    DOOR_VERKADA_TD33_MAGLOCK, cables("A1", "E1", "L2", "E2", "L4", "L3"),
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

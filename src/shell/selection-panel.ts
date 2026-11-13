@@ -880,6 +880,12 @@ function commitByKey(field: PanelField, step: number | null): void {
   }
   showStored(field);
   if (step === null) {
+    // An Add box is blank again once its words are sent, ready for the next: the Cable Types box
+    // kept the code just added, as if it were still to send (fault 67).
+    if (outcome === "sent" && field.dataset.ppEdit === "front-cable-add" && field.isConnected) {
+      field.value = "";
+      field.dataset.ppSent = "";
+    }
     if (stayInWindow(field)) return;
     handBack(field);
     return;
@@ -895,6 +901,9 @@ function commitByKey(field: PanelField, step: number | null): void {
  * words stayed. Only while the field still holds just what was sent.
  */
 function showStored(field: PanelField): void {
+  // A field that waits on another (a new abbreviation's code, until its meaning is typed) has stored
+  // nothing yet: its typed words are all there is, and Tab out of it wiped them (fault 66).
+  if (waits.has(field)) return;
   const sent = field.value;
   requestAnimationFrame(() => {
     if (!field.isConnected || document.activeElement === field || field.value !== sent) return;
@@ -943,6 +952,15 @@ function onFieldKey(event: KeyboardEvent): void {
   } else if (event.key === "Enter" && !event.isComposing) {
     event.preventDefault();
     commitByKey(field, null);
+  } else if (event.key === "Tab" && field.closest(MODAL)) {
+    // In a window Tab is the browser's own, held inside by the window's trap, so it stops on every
+    // button too. The field-to-field hop skipped a row's x and its grip, wrapped onto the fields of
+    // the card behind the window, and Shift+Tab on the first field went nowhere (keys-only walk, fault 64).
+    if (commitField(field, true) === "refused") {
+      event.preventDefault();
+      event.stopPropagation();
+      field.focus({ preventScroll: true });
+    } else showStored(field);
   } else if (event.key === "Tab") {
     event.preventDefault();
     event.stopPropagation();
@@ -1091,6 +1109,9 @@ function onFieldChange(event: Event): void {
  * rules, docs/ui/field-kinds.md). Kept in the field it stayed red after Tab,
  * and Tab could not leave until it was fixed (WCAG 2.1.2, no keyboard trap).
  */
+/** Fields whose words were typed but not yet sent, because the action needs another field too. */
+const waits = new WeakSet<HTMLElement>();
+
 function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "same" {
   const send = panelAction.peek();
   if (!send || field.dataset.ppSent === field.value) return "same";
@@ -1102,7 +1123,11 @@ function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "s
     field.dataset.ppSent = field.value;
     return "refused";
   }
-  if (!action) return "same";
+  if (!action) {
+    waits.add(field);
+    return "same";
+  }
+  waits.delete(field);
   const refused = send(action.action, action.done, true);
   if (typeof refused === "string") {
     refuse(field, refused.replace(/\.$/, ""));

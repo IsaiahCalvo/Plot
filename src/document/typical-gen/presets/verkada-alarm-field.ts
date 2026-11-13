@@ -1,6 +1,6 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
-import { BK22, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { BK22, BK22_POE, BP32, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
 import { backBox, cat6 } from "./av-parts.ts";
 import { junctionBox } from "./door-a1.ts";
 import type { PartSpec } from "../types.ts";
@@ -184,4 +184,50 @@ export const ALARM_I10: TypicalSpec = landed({
   ] },
 });
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10];
+/** The QC11-W: battery, no cable, paired in Command to the site's VLink hub (a BP32, a BK22 or a WH52). */
+export const ALARM_I11: TypicalSpec = {
+  ...base("I11"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Door Frame Head - Elevation", widthIn: 36 }] },
+  parts: [QC11_W],
+  cables: [], avLines: [],
+  operation: { heading: "Wireless Door Sensor", paragraphs: ["The sensor reports the door open or shut through the site's VLink hub (the BP32, a BK22 keypad or a WH52) to Verkada Command. Battery: no cable."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Sensor on the frame head (or the frame's hinge-opposite jamb), its magnet on the door's top edge, lined up with the sensor's mark. Gap 2.4 in at most on a wood door, 1.5 in on a metal door; use the spacer for more.",
+    "2. Two AA lithium batteries (Energizer L91), shipped in the sensor, about 5 years. Fix with the screws (wood or metal) or the supplied tape.",
+    "3. Pair to the site's panel in Command. Keep it in range of a VLink hub: up to 2,000 ft open field, less indoors; add a WH52 or a BK22 nearer if it reports weak.",
+    "4. Sensor shall be mounted {DPC} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+/** The BP32 on PoE+: one CAT6 home run, to a telecom outlet in a 4 in square box behind its mount plate. */
+export const ALARM_I12: TypicalSpec = {
+  ...base("I12"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Wall Mount - Elevation", widthIn: 36 }], cableCallout: ["CAT6 Cable (A1)", "thru J-hooks or 3/4\" conduit"] },
+  parts: [BP32, backBox("BOX", "4 in Square Box", 72)],
+  cables: [cat6("A1", "To PoE+ Switch (By Others)", "BP-xx-yy", "BP")],
+  avLines: [{ cable: "A1", drops: [{ part: "BP", lands: ["ETHERNET"] }], outlet: true }],
+  operation: { heading: "Wireless Alarm Panel", paragraphs: ["The BP32 is the site's alarm panel and its wireless hub: it pairs up to 160 Verkada wireless sensors, reports to Verkada Command over CAT6 and over its own LTE when the network is down, and its battery carries it about 30 hours in an outage."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. CAT6 (A1) to a PoE+ switch port, 802.3at, 24.5 W at most. On 802.3af it runs with no RS-485 output.",
+    "2. Mount on its plate, wall or ceiling, central to the wireless sensors it serves, with room above for the two antennas (13.5 in tall with them). Never inside a metal enclosure.",
+    "3. The LTE communicator and its Verkada SIM are built in; no separate cellular part.",
+    "4. Panel shall be mounted {BP} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+/** A BK22 on its own CAT6 (PoE): no RS-485 run to the panel, and it is a VLink hub for wireless sensors too. */
+export const ALARM_I13: TypicalSpec = {
+  ...base("I13"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Keypad at the Entry - Wall Elevation", widthIn: 36 }], cableCallout: ["CAT6 Cable (A1)", "thru J-hooks or 3/4\" conduit"] },
+  parts: [BK22_POE, backBox("BOX", "4 in Square Box", 44)],
+  cables: [cat6("A1", "To PoE Switch (By Others)", "KP-xx-yy", "KP")],
+  avLines: [{ cable: "A1", drops: [{ part: "KP", lands: ["ETHERNET"] }], outlet: true }],
+  operation: { heading: "Keypad on PoE", paragraphs: ["Users arm and disarm with their own codes. On PoE the keypad joins the panel over the network, shows live camera feeds and talks, and pairs nearby wireless sensors as a VLink hub."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. CAT6 (A1) to a PoE switch port, 802.3af, 13 W at most. Put it on the same network as the site's panel in Command.",
+    "2. Mount the BK22 level, in landscape only, on its mount plate over the box.",
+    "3. Keypad shall be mounted {KP} AFF to center, unless otherwise noted, so its top stays within the 48 in reach range.",
+  ] },
+};
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13];

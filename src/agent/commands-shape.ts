@@ -434,8 +434,11 @@ export const SHAPE_COMMANDS: Command[] = [
         return [draw({ xIn: at.x - (box.xIn + box.widthIn / 2 - at.x), yIn: at.y - (box.yIn + box.heightIn / 2 - at.y) })];
       };
       const result = write(ctx, args, steps, "Text");
-      if (flag(args, "dry-run")) return result;
-      return { ...result, shapes: read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "")).shapes.filter((s) => !before.has(s.id)).map(textRow)) };
+      // --size is canvas points, not paper points: 9 prints 4.1 pt and fails the set's text height check (hub, Rutgers Prep).
+      const paperPt = size !== undefined ? (size * 4.5) / 9.82 : undefined;
+      const small = paperPt !== undefined && paperPt < 4.5 - 0.01 ? { warning: `--size ${size} prints ${paperPt.toFixed(1)} pt on paper, under the 4.5 pt the set check asks for. --size is canvas points: 9.82 prints 4.5 pt, 13.1 prints 6 pt.` } : {};
+      if (flag(args, "dry-run")) return { ...result, ...small };
+      return { ...result, ...small, shapes: read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "")).shapes.filter((s) => !before.has(s.id)).map(textRow)) };
     },
   },
   {
@@ -452,10 +455,12 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape delete",
-    usage: "plot shape delete <job> <ids>  |  plot shape delete <job> [<sheet>] --ids a,b",
+    usage: "plot shape delete <job> [<sheet>] <ids>  |  plot shape delete <job> [<sheet>] --ids a,b",
     summary: "Delete Shapes by id (comma separated; a unique start of an id works; plot shape list shows them), as picking them and pressing Delete. --ids works too, as shape text and shape wipeout take them. A Shape on a locked Layer is refused. One undo step.",
     run: (ctx, args) => {
-      const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, words(args, "ids", "shape ids, comma separated") ?? arg(args, 1, "the shape ids")).map(({ sheet, ids }) => ({ type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }));
+      // `shape delete <job> B01 <ids>`: a Sheet before the ids is taken, as shape text takes one (it read "There is no shape B01").
+      const typed = args.positional[2] !== undefined && /^[A-Za-z]\d{1,3}$/.test(args.positional[1] ?? "") ? args.positional[2] : undefined;
+      const steps = (doc: PlotDocument): PlotAction[] => findShapes(doc, words(args, "ids", "shape ids, comma separated") ?? typed ?? arg(args, 1, "the shape ids")).map(({ sheet, ids }) => ({ type: "deleteShapes", sheetId: sheet.id, shapeIds: ids }));
       return write(ctx, args, steps, "Delete");
     },
   },

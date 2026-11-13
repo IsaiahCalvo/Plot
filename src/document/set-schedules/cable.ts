@@ -408,8 +408,9 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // TBD typed in Cable length: nobody knows the length yet. A length typed on the one cable still wins.
   if (run?.lengthFt == null && cableLengthTbd(deviceField(device, "cableLength"))) return { closet: where.closet, length: "", feet: null, pathway: TBD_TYPED, tbd: true, asked: true };
   // Cable already in the walls is bought and pulled by no one: a guess at its length says nothing, so the row
-  // prints none. A route he drew or a length he typed still shows (Alpine gap 20: six reused cables read 20 to 245 ft).
-  if (typed === null && /^Estimate:/i.test(where.pathway) && run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED };
+  // prints none, even where a drawn home run passes its Device (Clifton: three reused cables read 52 to 71 ft off a
+  // route drawn for the new ones). A length he typed still shows (Alpine gap 20: six reused cables read 20 to 245 ft).
+  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED };
   if (typed === null) return where;
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };

@@ -66,7 +66,7 @@ Nothing to migrate. A PLT with no `enlargedPlans` has one view, the main one, ex
 ## Hit testing and Viewport mode
 
 - The extra views lie over the main view on the paper. A press on a view's frame picks that view; a press elsewhere in the main box is the main view, as today.
-- Double-click (or double-tap) on an extra view enters Viewport mode in that view; on the main view it enters the main view, as today. The double-click handler asks `viewportAt(sheet, paperPoint)` (topmost extra first) which one, then calls the same `onFocus("viewport")` slice 2's page dispatch uses, with the view id set first. Esc, Done or a click outside the live view leaves, and the plan goes back to its printed framing (critique 4, finding 2: zoom inside a view is a look-around).
+- Double-click (or double-tap) on an extra view enters Viewport mode in that view; on the main view it enters the main view, as today. The double-click handler asks `viewportAt(sheet, paperPoint)` (topmost extra first) which one, then calls the same `onFocus("viewport")` slice 2's page dispatch uses, with the view id set first. Esc, Done or a click outside the live view leaves. An added view goes back to its printed framing; the floor plan's main view keeps the view he left, and that view is what prints (see "The main view works as AutoCAD's" below).
 - Wheel and pinch inside a live view zoom only that view's plan about the cursor; the Sheet camera is frozen (two cameras). The zoom limits are taken relative to the view's own `k`, so a 4x enlarged view can still zoom in and out by the same steps as the main view.
 - A view whose `rotationDeg` is not 0 opens Viewport mode turned, as it prints, and stays turned while you work in it (see "Working inside a turned view" below).
 
@@ -201,3 +201,16 @@ Every place that turned a screen move into plan inches on its own now goes throu
 ## Plot's own pages (2026-10-22)
 
 Isaiah: a double-click on a plan said "Viewport", the same double-click on a riser, a wall layout, a schedule or a detail page said nothing, so he could not tell what he could change. One rule now, AutoCAD's: a double-click inside any page's Viewport goes into Viewport mode, with the same strip, blue frame and Done. Ctrl+wheel zooms and the wheel pans inside the frame, and the view stays after Done, as on a plan; it never changes what prints. On Plot's own pages the double-click still opens what is under it too (the door type in Typicals, the row in its table, the closet card), so one double-click does both. The page's own picks (rows, door types, wall boxes, riser groups) work the same in either mode. Walk: `scripts/detail-select-viewport-walk.mjs`.
+
+## The main view works as AutoCAD's (2026-11-13)
+
+Isaiah: zoom inside a Viewport stopped at a distance, he could not pan, and leaving zoomed back out to what it was. "It should maintain that, just like it does in AutoCAD." So on a floor plan (Section B) the main view follows AutoCAD's MSPACE rules:
+
+- **No working zoom limit.** `VP_MIN_ZOOM` / `VP_MAX_ZOOM` are 1/500 and 500 times (they were 0.35 and 3.2).
+- **The mouse wheel zooms** about the cursor inside the Viewport (`isMouseWheelClick` in `wheel.ts`); a trackpad or Magic Mouse scroll still pans, and Ctrl/Cmd + wheel or a pinch zooms as everywhere. The wheel button, Space and the Pan tool pan.
+- **Leaving keeps the view, and it is what prints.** On leaving, the desk hands the working camera to `onPlanViewLeft`; main.ts applies `setPlanView`, which scales everything on the plan by the zoom about the frame's corner and slides it by the pan (`local = (xIn, yIn) + plan * zoom`, the camera's own mapping), Layers locked or not, with the plan's scale growing by the same amount so lengths stay true. One undo step. The plan holds still on every frame of the leave; symbols and tags, drawn bigger while zoomed in, settle in 200 ms to the paper size they print at (`is-paper-settle`).
+- **The scale button reads the scale the view will print at** while he zooms.
+- **Lock view** (`Sheet.viewLocked`, action `setViewLocked`, a button in the Viewport strip) is AutoCAD's Display Locked: a zoom or pan inside moves the Sheet and nothing printed changes.
+- Riser, schedule and other pages Plot lays out keep the look-around view (kept after Done, never printed); added views go back to their framing.
+
+Walk: `scripts/viewport-keeps-view-walk.mjs` (17 checks). Test: `test/viewport-keeps-view.test.ts`.

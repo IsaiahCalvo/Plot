@@ -47,8 +47,15 @@ export type Pathway = {
   readonly size?: string;
   /** A home run's closet end, IDF-1. */
   readonly toLabel?: string;
+  /** Where he put the closet label (TO IDF-1) by hand: the words' middle, Viewport inches. Plot's own spot when missing. */
+  readonly labelAt?: Point;
   /** J-hook spacing in real feet. */
   readonly spacingFt?: number;
+  /**
+   * Feet a home run goes on past its last drawn point, off the Sheet: a plan cropped to part of a floor ends the
+   * run at "TO MDF" on the crop's edge, and the cable still runs the rest (Hoboken Jackson St, B02: 206 ft typed).
+   */
+  readonly beyondFt?: number;
   readonly deviceIds: readonly string[];
 };
 
@@ -71,11 +78,12 @@ export function spacingOf(pathway: Pick<Pathway, "spacingFt">): number {
 }
 
 /** What the Schedule and the panel call it: Conduit 3/4", Home run to IDF-1. */
-export function pathwayLabel(pathway: Pick<Pathway, "kind" | "size" | "toLabel" | "spacingFt">): string {
+export function pathwayLabel(pathway: Pick<Pathway, "kind" | "size" | "toLabel" | "spacingFt" | "beyondFt">): string {
   const word = PATHWAY_WORD[pathway.kind];
   if (pathway.kind === "homeRun") {
     const to = pathway.toLabel?.trim();
-    return to ? `${word} to ${to}` : word;
+    const beyond = pathway.beyondFt ? `, ${pathway.beyondFt} ft more off the Sheet` : "";
+    return `${to ? `${word} to ${to}` : word}${beyond}`;
   }
   if (pathway.kind === "jHooks") {
     return `${word} every ${spacingOf(pathway)} ft`;
@@ -109,6 +117,7 @@ export function parsePathway(value: unknown): Pathway | null {
   const size = cleanText(value.size);
   const toLabel = cleanText(value.toLabel);
   const spacing = typeof value.spacingFt === "number" && Number.isFinite(value.spacingFt) && value.spacingFt > 0 ? value.spacingFt : undefined;
+  const labelAt = value.kind === "homeRun" && toLabel && value.labelAt !== undefined ? parsePoint(value.labelAt) : null;
   return {
     id: value.id,
     kind: value.kind,
@@ -116,7 +125,9 @@ export function parsePathway(value: unknown): Pathway | null {
     points: points as Point[],
     ...(size ? { size } : {}),
     ...(toLabel ? { toLabel } : {}),
+    ...(labelAt ? { labelAt } : {}),
     ...(spacing ? { spacingFt: spacing } : {}),
+    ...(value.kind === "homeRun" && typeof value.beyondFt === "number" && Number.isFinite(value.beyondFt) && value.beyondFt > 0 ? { beyondFt: value.beyondFt } : {}),
     deviceIds,
   };
 }
@@ -297,7 +308,10 @@ export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: Cabl
   const serving = (sheet.pathways ?? []).filter((pathway) => pathway.deviceIds.includes(device.id));
   if (serving.length === 0) return null;
   const route = serving.find((pathway) => pathway.kind === "homeRun") ?? serving[0]!;
-  const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0), planScaleOf(sheet), SLACK_FT, rounding);
+  const scale = planScaleOf(sheet);
+  // The feet typed for the part off the Sheet, as paper inches at this plan's scale, so they round with the rest.
+  const beyondIn = scale ? beyondFtOf(sheet.pathways ?? [], route) * 12 * scale : 0;
+  const lengthFt = cableFeet(routeLengthIn(route.points, at) + (route.kind === "homeRun" ? trunkBeyondIn(sheet.pathways ?? [], route) : 0) + beyondIn, scale, SLACK_FT, rounding);
   const label = [...new Set(serving.map(pathwayLabel))].join(", ");
   return { pathwayId: route.id, sheetId: sheet.id, lengthFt, label };
 }
@@ -332,6 +346,20 @@ export function trunkBeyondIn(pathways: readonly Pathway[], run: Pathway): numbe
   while (at && !seen.has(at.trunk.id)) {
     seen.add(at.trunk.id);
     total += Math.max(0, polylineLengthIn(at.trunk.points) - at.alongIn);
+    at = trunkOf(pathways, at.trunk);
+  }
+  return total;
+}
+
+/** Feet a home run goes on off the Sheet: its own, and those of each trunk it rides to the closet. */
+export function beyondFtOf(pathways: readonly Pathway[], run: Pathway): number {
+  if (run.kind !== "homeRun") return 0;
+  let total = run.beyondFt ?? 0;
+  const seen = new Set([run.id]);
+  let at = trunkOf(pathways, run);
+  while (at && !seen.has(at.trunk.id)) {
+    seen.add(at.trunk.id);
+    total += at.trunk.beyondFt ?? 0;
     at = trunkOf(pathways, at.trunk);
   }
   return total;

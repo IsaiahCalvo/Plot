@@ -30,7 +30,7 @@ import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { headEndStacks, stackLabelPt } from "./head-end-stack.ts";
 import { widthOf } from "./front-layout-kit.ts";
-import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
+import { BUBBLE_GAP_IN, type BubbleLeader, bubbleLeader, edgeReach, kneeLeader, LEADER_FROM_IN, leaderPieces, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, sheetWordPt, tagsOnPlan, type BubbleHost, type TagFit } from "./tag-bubble.ts";
 
 /**
@@ -276,7 +276,7 @@ function printedBubbles(
   // His own spots, each settled against its symbol. A spot set for a smaller ring can land on another
   // hand-set bubble once the ring grows (Saddle River's three amplifiers, 0.25 in apart): the later one
   // then finds its own clear spot, as an unpinned tag does, so no two rings ever print lapped.
-  const pins: ({ dxIn: number; dyIn: number } | undefined)[] = [];
+  const pins: ({ dxIn: number; dyIn: number; knee?: { dxIn: number; dyIn: number } } | undefined)[] = [];
   items.forEach((item, index) => {
     const set = item.device.tagAt ? settledBubbleSpot(item.device.placement.widthIn, item.device.placement.heightIn, item.device.tagAt, item.w / 2, edgeOf(symbols, item.device).edge) : undefined;
     // A spot past the frame's clear box comes back inside it: no bubble prints across the frame line (Watchung SPK-1-177).
@@ -293,7 +293,10 @@ function printedBubbles(
       const ny = Math.min(Math.max(item.cy + spot.dyIn, other.cy - p.heightIn / 2), other.cy + p.heightIn / 2);
       return Math.hypot(item.cx + spot.dxIn - nx, item.cy + spot.dyIn - ny) < r - PIN_ON_SYMBOL_SLACK_IN;
     });
-    pins[index] = lapped || onSymbol ? undefined : spot;
+    // His bend goes with his spot while the bubble stands where he typed it; a spot Plot pulled in has none.
+    const typed = item.device.tagAt;
+    const knee = spot && typed && Math.hypot(spot.dxIn - typed.dxIn, spot.dyIn - typed.dyIn) < 1e-6 ? typed.knee : undefined;
+    pins[index] = lapped || onSymbol ? undefined : spot && knee ? { dxIn: spot.dxIn, dyIn: spot.dyIn, knee } : spot;
   });
   const places = placeBubbles(
     items.map((item, index) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(pins[index] ? { pinned: pins[index]! } : {}), ...keptOf(item), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
@@ -393,7 +396,7 @@ export type TagDrop = { readonly at: { readonly dxIn: number; readonly dyIn: num
 export const TAG_SNAP_BUBBLES = 0.5;
 export const TAG_SNAP_LINES = 2;
 
-export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string, at: { dxIn: number; dyIn: number; exact?: true }): TagDrop | null {
+export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string, at: { dxIn: number; dyIn: number; exact?: true; knee?: { dxIn: number; dyIn: number } }): TagDrop | null {
   const devices = shownDevices(document, sheet);
   const device = devices.find((item) => item.id === deviceId);
   if (!device) return null;
@@ -403,7 +406,8 @@ export function tagDropFor(document: TagDocument, sheet: Sheet, deviceId: string
     const r = bubbleIn / 2;
     const { edge } = edgeOf(symbolHostOf(document), device);
     const spot = settledBubbleSpot(w, h, at, r, edge);
-    const leader = bubbleLeader(w, h, spot.dxIn, spot.dyIn, r, edge);
+    const bent = at.knee && spot === at ? kneeLeader({ w, h, ...(edge ? { edge } : {}) }, spot.dxIn, spot.dyIn, r, at.knee) : undefined;
+    const leader = bent ?? bubbleLeader(w, h, spot.dxIn, spot.dyIn, r, edge);
     return { at: spot, ...(leader ? { leader } : {}) };
   }
   const tw = tagWidthIn(device.name, tagSizePt(document.tagSizePt));
@@ -478,7 +482,7 @@ export function shownDevices(document: { readonly devices: readonly Device[] }, 
  * pill (fidelity audit 2) or a room's name.
  */
 export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = [], devices: readonly Device[] = []): PlanTextBox[] {
-  const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices)];
+  const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices, planText)];
   if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return out;
   const scene = wallScene(sheet, wordsAndGlyphs(sheet, planText, devices));
   for (const opening of scene.openings) {
@@ -503,7 +507,7 @@ export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] 
  * route's size and closet, and match line labels (fidelity audit 3: a
  * bubble covered a conduit's size and a marker covered a bubble's codes).
  */
-function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[] {
+function annotationWords(sheet: Sheet, devices: readonly Device[], planText: readonly PlanTextBox[] = []): PlanTextBox[] {
   const out: PlanTextBox[] = [];
   for (const marker of sheet.markers) {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) continue;
@@ -511,7 +515,7 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
     out.push({ text: markerText(printedMarkerNumber(sheet.notes, marker)), own: true, x0: oval.cx - oval.rx, y0: oval.cy - oval.ry, x1: oval.cx + oval.rx, y1: oval.cy + oval.ry });
   }
   if (sheet.pathways?.length && !isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) {
-    for (const drawing of pathwayScene(sheet, devices)) {
+    for (const drawing of pathwayScene(sheet, devices, undefined, planText)) {
       for (const label of drawing.labels) {
         const h = label.sizePt / 72;
         out.push({ text: label.text, own: true, x0: label.xIn, y0: label.yIn - h, x1: label.xIn + tagWidthIn(label.text, label.sizePt), y1: label.yIn + h * 0.25 });

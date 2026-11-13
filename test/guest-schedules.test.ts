@@ -48,6 +48,16 @@ describe("a Section's short schedules ride Section G's schedule Sheet", () => {
     expect(setScheduleKindsOnSheet(sheet(back, "G1"))).toEqual(["cable", "bom", "camera"]);
   });
 
+  it("says where the Camera Schedule went when its own Sheet folds away (Mt Vernon gap 5)", async () => {
+    const { changesBetween } = await import("../src/agent/changes.ts");
+    const split = step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "camera", alone: true });
+    const back = step(split, { type: "setScheduleAlone", kind: "camera", alone: false });
+    const changes = changesBetween(split, back);
+    expect(changes.removed).toContain("Sheet N01");
+    expect(changes.moved).toEqual(["Camera Schedule (was N01) is on G01 now"]);
+    expect(changesBetween(back, split).moved).toBeUndefined();
+  });
+
   it("moves a Section's schedules together and in order: the zone and amplifier schedules stay side by side", () => {
     let doc = drop(job(), "block-spk", 4);
     const speaker = doc.devices.find((device) => device.blockId === "block-spk")!;

@@ -179,6 +179,9 @@ export const historyFacts: Slot<HistoryFacts> = createSlot<HistoryFacts>("histor
 /** Undo or redo one step of the one history, for surfaces that own their keys (the terminal editor). */
 export const historyStep: Slot<(direction: "undo" | "redo") => void> = createSlot("historyStep");
 
+/** Copy or Delete on the pick, as the keys do: a row picked on a schedule page copies its Device or asks to delete it. True when it acted. */
+export const pickVerb: Slot<(verb: "copy" | "delete") => boolean> = createSlot("pickVerb");
+
 /** The open job as it is now, for a modal that outlives the app's repaints. */
 export const currentDocument: Slot<() => PlotDocument | null> = createSlot("currentDocument");
 

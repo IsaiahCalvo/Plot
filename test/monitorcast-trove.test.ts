@@ -77,4 +77,16 @@ describe("MonitorCast panels and Mercury parts", () => {
     await ok("schedule", "licenses", JOB, "on");
     expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(true);
   });
+
+  it("takes a typed count and part for a license line, and gives Plot's line back", async () => {
+    const line = (await bom()).find((l) => /LIC-|IPMC-UL/.test(l))!;
+    const part = /(LIC-[\w-]+|IPMC-UL[\w-]*)/.exec(line)![1]!;
+    await ok("schedule", "licenses", JOB, "--count", `${part}=17`, "--part", `${part}=TYPED-LICENSE`);
+    const typed = (await bom()).find((l) => l.includes("TYPED-LICENSE"))!;
+    expect(typed).toMatch(/\| 17 \|/);
+    expect((await bom()).some((l) => l.includes(part))).toBe(false);
+    expect((await runCommand(root, ["schedule", "licenses", JOB, "--count", "LIC-NOPE=2"])).ok).toBe(false);
+    await ok("schedule", "licenses", JOB, "--plot", part);
+    expect((await bom()).find((l) => /LIC-|IPMC-UL/.test(l))).toBe(line);
+  });
 });

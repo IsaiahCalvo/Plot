@@ -3,6 +3,7 @@ import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { panelJob } from "../document/panel-layout/index.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
@@ -139,6 +140,15 @@ function addOneSteps(root: string, args: Args): Step[] {
 
 const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
 
+/** Each door's panel by the door's name, built panels and Existing ones alike. */
+function doorPanels(doc: PlotDocument): Map<string, string> {
+  const job = panelJob(doc);
+  return new Map([
+    ...job.builds.flatMap((build) => build.landings.map((landing) => [landing.door.name, build.panel.tag] as const)),
+    ...job.existing.flatMap((kept) => kept.doors.map((door) => [door.name, kept.panel.tag] as const)),
+  ]);
+}
+
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
   {
@@ -158,7 +168,13 @@ export const DEVICE_COMMANDS: Command[] = [
           throw error;
         }
       });
-      return write(ctx, args, () => rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+      const before = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
+      const result = write(ctx, args, () => rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+      if (bool(args, "dry-run")) return result;
+      // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
+      const after = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
+      const moved = [...after].flatMap(([door, panel]) => (before.has(door) && before.get(door) !== panel ? [`${door} now lands on ${panel} (was ${before.get(door)})`] : []));
+      return moved.length ? { ...result, doorsMoved: moved, note: "Doors land on the nearest ACP. To keep one where it was: plot panel assign <job> <door> --panel <ACP>." } : result;
     },
   },
   {

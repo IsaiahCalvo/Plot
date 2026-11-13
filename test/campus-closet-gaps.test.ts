@@ -164,12 +164,42 @@ describe("S24-3: Kent's MDF fills its first switch", () => {
       { type: "addEquipment", equipment: { id: "sw2", kind: "switch", name: "SW-2", closetId, portCount: 2 } } as PlotAction,
       ...[1, 2, 3, 4, 5, 6, 7].map((n) => drop("block-vk-cd43", n)));
     const plan = landAllPlans(doc)[0]!;
-    expect([plan.count, plan.switchName]).toEqual([4, "SW-2, SW-3"]);
+    // Placing fills SW-MDF and then SW-2 by itself; Land all puts the last two on a new SW-3.
+    expect([plan.count, plan.switchName]).toEqual([2, "SW-3"]);
     doc = act(doc, plan.action as PlotAction);
     const on = doc.devices.map((device) => { const view = devicePortView(doc, device.id); return `${view.switch} ${view.switchPort}`; });
     expect(on).toEqual(["SW-MDF 1", "SW-MDF 2", "SW-MDF 3", "SW-2 1", "SW-2 2", "SW-3 1", "SW-3 2"]);
     expect(equipmentOf(doc).filter((item) => item.kind === "switch").map((item) => item.name)).toEqual(["SW-MDF", "SW-2", "SW-3"]);
     expect(landAllPlans(doc)).toEqual([]);
+  });
+});
+
+describe("Mt Vernon gap 3: Land all with no switch yet fills SW-MDF, then SW-2, in one pass", () => {
+  it("lands the 49th camera on a new SW-2", async () => {
+    const { landAllPlans } = await import("../src/document/land-all.ts");
+    const { equipmentOf, devicePortView } = await import("../src/document/links/index.ts");
+    let doc = act(newProjectDocument({ name: "Mt Vernon" }), closet("MDF"), ...Array.from({ length: 49 }, (_, i) => drop("block-vk-cd43", 1 + i * 0.2)));
+    const plan = landAllPlans(doc)[0]!;
+    expect([plan.count, plan.switchName, plan.isNew]).toEqual([49, "SW-MDF and SW-2", true]);
+    const { renderLinksListHtml } = await import("../src/sheet/links-panel.ts");
+    expect(renderLinksListHtml(doc).replace(/<[^>]+>/g, "")).toContain("Land 49 cables on a new SW-MDF and SW-2");
+    doc = act(doc, plan.action as PlotAction);
+    expect(equipmentOf(doc).filter((item) => item.kind === "switch").map((item) => item.name)).toEqual(["SW-MDF", "SW-2"]);
+    const last = devicePortView(doc, doc.devices.find((device) => device.name === "C-1-49")!.id);
+    expect(`${last.switch} ${last.switchPort}`).toBe("SW-2 1");
+    expect(landAllPlans(doc)).toEqual([]);
+  });
+
+  it("a camera placed after the first switch is full lands on SW-2 by itself", async () => {
+    const { devicePortView } = await import("../src/document/links/index.ts");
+    let doc = act(newProjectDocument({ name: "Mt Vernon" }), closet("MDF"));
+    const closetId = closetsOf(doc)[0]!.id;
+    doc = act(doc,
+      { type: "addEquipment", equipment: { id: "sw1", kind: "switch", name: "SW-MDF", closetId, portCount: 1 } } as PlotAction,
+      { type: "addEquipment", equipment: { id: "sw2", kind: "switch", name: "SW-2", closetId, portCount: 4 } } as PlotAction,
+      drop("block-vk-cd43", 1), drop("block-vk-cd43", 2));
+    const on = doc.devices.map((device) => { const view = devicePortView(doc, device.id); return `${view.switch} ${view.switchPort}`; });
+    expect(on).toEqual(["SW-MDF 1", "SW-2 1"]);
   });
 });
 

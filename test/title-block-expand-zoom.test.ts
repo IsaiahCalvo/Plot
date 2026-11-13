@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { overscrollMargin, stepZoom } from "../src/sheet/camera.ts";
-import { VP_MAX_ZOOM } from "../src/sheet/viewport-camera.ts";
 import {
+  CARD_MAX_ZOOM,
   FIT_CAM,
   TB_MAX_SCALE,
   cardSize,
@@ -38,7 +38,7 @@ describe("the big title block's camera", () => {
     expect(maxCardZoom(FRAME.fit)).toBeCloseTo(TB_MAX_SCALE / FRAME.fit, 9);
     expect(clampCardZoom(99, FRAME.fit) * FRAME.fit).toBeCloseTo(TB_MAX_SCALE, 9);
     // A wide window where the fit is the title block's own size: the Viewport's 3.2 times.
-    expect(maxCardZoom(1.5)).toBe(VP_MAX_ZOOM);
+    expect(maxCardZoom(1.5)).toBe(CARD_MAX_ZOOM);
   });
 
   it("fills the room's width at the fit, in the middle", () => {

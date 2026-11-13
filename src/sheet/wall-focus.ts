@@ -38,12 +38,15 @@ export function setOpeningSwingNext(on: boolean): void {
  */
 export function openingPrompt(): string {
   if (wallDraft.openingKind === "window") {
-    return "Click a wall to place the window";
+    return "Click a wall to place the window, or drag along it for the width";
+  }
+  if (wallDraft.openingKind === "cased") {
+    return "Click a wall to place the cased opening, or drag along it for the width";
   }
   if (wallDraft.openingKind === "sliding") {
-    return swingNext ? "Click the side the door slides on" : "Click a wall to place the door, then the side it slides on";
+    return swingNext ? "Click the side the door slides on" : "Click a wall to place the door, or drag along it for the width, then the side it slides on";
   }
-  return swingNext ? "Click the side the door opens to" : "Click a wall to place the opening, then the side it swings to";
+  return swingNext ? "Click the side the door opens to" : "Click a wall to place the opening, or drag along it for the width, then the side it swings to";
 }
 
 /** A picked opening only stands while its Wall is the one thing selected. */

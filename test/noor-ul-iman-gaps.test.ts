@@ -3,7 +3,7 @@ import { lensForProduct } from "../src/document/typical-gen/camera-lens.ts";
 import { floorReachM, viewCone } from "../src/document/view-cone-geometry.ts";
 import { patchDeviceView } from "../src/document/view-cone.ts";
 import { pathwayScene } from "../src/document/pathway-scene.ts";
-import { deviceRunOn, trunkBeyondIn, type Pathway } from "../src/document/pathways.ts";
+import { beyondFtOf, deviceRunOn, parsePathway, pathwayLabel, trunkBeyondIn, type Pathway } from "../src/document/pathways.ts";
 import { switchFor } from "../src/document/wall-fields/catalog.ts";
 import { EDC_MOUNT_CAMERAS } from "../src/document/typical-gen/presets/camera-mounts.ts";
 
@@ -39,6 +39,32 @@ describe("home runs into one closet (S12 items 4, 5)", () => {
     expect(length).toBeGreaterThanOrEqual(88);
     expect(length).toBeLessThan(100);
     expect(pathwayScene(sheet([trunk, branch]))[1]!.labels).toEqual([]);
+  });
+});
+
+describe("a home run that leaves a cropped plan (Hoboken Jackson St)", () => {
+  const device = { id: "d1", placement: { kind: "placed", sheetId: "B1", xIn: 4, yIn: 1, widthIn: 0.3, heightIn: 0.3 } } as const;
+
+  it("adds the feet typed for the part off the Sheet, and says so", () => {
+    const plain = run("b", [[4, 1], [4, 5]], "MDF", ["d1"]);
+    const cut = { ...plain, beyondFt: 150 } as Pathway;
+    const drawn = deviceRunOn(sheet([plain]), device)!;
+    const whole = deviceRunOn(sheet([cut]), device)!;
+    expect(whole.lengthFt! - drawn.lengthFt!).toBe(150);
+    expect(whole.label).toBe("Home run to MDF, 150 ft more off the Sheet");
+    expect(pathwayLabel(plain)).toBe("Home run to MDF");
+  });
+
+  it("a branch takes its trunk's feet off the Sheet", () => {
+    const trunk = { ...run("t", [[1, 5], [11, 5]]), beyondFt: 100 } as Pathway;
+    const branch = run("b", [[4, 1], [4, 5]], "MDF", ["d1"]);
+    expect(beyondFtOf([trunk, branch], branch)).toBe(100);
+    expect(deviceRunOn(sheet([trunk, branch]), device)!.lengthFt! - deviceRunOn(sheet([run("t", [[1, 5], [11, 5]]), branch]), device)!.lengthFt!).toBe(100);
+  });
+
+  it("is kept in the job file for a home run only", () => {
+    expect(parsePathway({ id: "a", kind: "homeRun", layerId: "layer-pathways", points: [{ xIn: 1, yIn: 1 }, { xIn: 2, yIn: 1 }], beyondFt: 150, deviceIds: [] })?.beyondFt).toBe(150);
+    expect(parsePathway({ id: "a", kind: "conduit", layerId: "layer-pathways", points: [{ xIn: 1, yIn: 1 }, { xIn: 2, yIn: 1 }], beyondFt: 150, deviceIds: [] })?.beyondFt).toBeUndefined();
   });
 });
 

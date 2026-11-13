@@ -417,6 +417,10 @@ body.is-door-dragging * {
   fill: var(--paper);
 }
 
+.riser-sheet .rs-dot {
+  fill: var(--paper-ink);
+}
+
 .riser-sheet .rs-text {
   fill: var(--paper-ink);
   font-family: var(--font-paper);
@@ -504,6 +508,17 @@ body.is-door-dragging * {
   fill: none;
   stroke: var(--accent);
   stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* The closet a dragged riser group will run to when let go (riser-trace.ts closetUnder). */
+.riser-sheet .rs-drop {
+  fill: var(--accent);
+  fill-opacity: 0.08;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }

@@ -18,6 +18,9 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I8: "Wireless Panic Button, Battery (Verkada BR33)",
   I9: "Double Door Position Contacts in Series on One Alarm Zone (two GRI 4460A)",
   I10: "Wired Duress Button on an Alarm Zone, Under Desk (LENS LD2)",
+  I11: "Wireless Door Sensor, Battery (Verkada QC11-W)",
+  I12: "Wireless Alarm Panel on PoE+ (Verkada BP32)",
+  I13: "Touchscreen Keypad on PoE (Verkada BK22)",
 };
 
 /**

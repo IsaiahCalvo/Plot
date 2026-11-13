@@ -53,3 +53,55 @@ export function deskView(view: AvView, ctx: AvContext, parts: PartSpec[], keys: 
   const dx = Math.max(0, x0 - all.x);
   return { prims: dx ? shift(out, dx, 0) : out, w: all.x + all.w - x0 + dx + pt(4), h: all.y + all.h - top + pt(4) };
 }
+
+/**
+ * A tablet on its stand on a desk or counter top (a Verkada desk station:
+ * an iPad on a tablet stand), as a section: the gray wall, the desk top
+ * standing off it, the stand's foot and post, and the tablet leaning on it.
+ * It runs on Wi-Fi and its own charger, so no conduit and no cable unless
+ * the Typical names one. No dimension: the desk is by others.
+ */
+const TOP = { run: 0.9, thick: 0.05, drop: 1.25, below: 0.8, foot: { w: 0.26, h: 0.03 }, pad: { len: 0.42, thick: 0.03 } } as const;
+
+export function deskTopView(view: AvView, ctx: AvContext, parts: PartSpec[], keys: Map<string, number>, x0: number, top: number): ViewOut {
+  const out: Prim[] = [];
+  const callouts: Co[] = [];
+  const wallL = x0 + N2.ceilingRun;
+  const y0 = top + pt(16) + 0.26;
+  const deskY = y0 + TOP.drop;
+  const yBot = deskY + TOP.below;
+  out.push({ t: "text", x: wallL + N2.wall / 2, y: top + pt(8), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
+  out.push(grayWall(wallL, y0, yBot), wallWord(wallL, yBot));
+  const deskL = wallL - TOP.run;
+  out.push({ t: "rect", x: deskL, y: deskY, w: TOP.run, h: TOP.thick, sw: WEIGHT.thin, fill: N2.gray, tag: "desk" });
+  // The stand near the desk's middle: a foot on the top, a post leaning back, the tablet across the post's head.
+  const stand = parts.find((p) => p.kind === "mountKit" || /stand/i.test(p.label ?? "")) ?? parts[1];
+  const pad = parts.find((p) => p !== stand) ?? parts[0];
+  const fx = deskL + (TOP.run - TOP.foot.w) / 2;
+  const footY = deskY - TOP.foot.h;
+  // The tablet from its side: a thin slab leaning back 20 degrees on the foot, the stand's prop behind it.
+  const lean = (20 * Math.PI) / 180;
+  const ax = Math.sin(lean), ay = -Math.cos(lean);
+  const nx = -ay * TOP.pad.thick, ny = ax * TOP.pad.thick;
+  const bx = fx + 0.06, by = footY;
+  const tx = bx + ax * TOP.pad.len, ty = by + ay * TOP.pad.len;
+  const headX = bx + nx + ax * TOP.pad.len * 0.6;
+  const headY = by + ny + ay * TOP.pad.len * 0.6;
+  if (stand) {
+    out.push({ t: "rect", x: fx, y: footY, w: TOP.foot.w, h: TOP.foot.h, sw: WEIGHT.box, fill: "#fff", tag: `part:${stand.id}` });
+    out.push({ t: "line", x1: fx + TOP.foot.w - 0.02, y1: footY, x2: headX, y2: headY, w: WEIGHT.frame, tag: "standPost" });
+    const k = keys.get(stand.id);
+    if (k) out.push(...keyAt(fx + TOP.foot.w, footY + TOP.foot.h / 2, k, pt(20), -pt(8)));
+  }
+  if (pad) {
+    out.push({ t: "path", segs: [["M", bx, by], ["L", tx, ty], ["L", tx + nx, ty + ny], ["L", bx + nx, by + ny], ["Z"]], w: WEIGHT.box, fill: "#fff", tag: `part:${pad.id}` });
+    const k = keys.get(pad.id);
+    if (k) out.push(...keyAt(tx, ty, k, -pt(18), -pt(12)));
+  }
+  callouts.push({ lines: ctx.cableCallout ?? [], target: [headX + 0.04, headY], side: 1, end: "arrow", dy: -0.3 });
+  callouts.push({ lines: ["Desk or Counter", "(by others)"], target: [wallL - 0.12, deskY + TOP.thick / 2], side: 1, end: "arrow", dy: 0.1 });
+  out.push(...stackCallouts(callouts.filter((c) => c.lines.length), wallL + N2.column, pt(11.25)));
+  const all = inkBounds(out);
+  const dx = Math.max(0, x0 - all.x);
+  return { prims: dx ? shift(out, dx, 0) : out, w: all.x + all.w - x0 + dx + pt(4), h: all.y + all.h - top + pt(4) };
+}

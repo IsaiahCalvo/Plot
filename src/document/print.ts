@@ -1,3 +1,4 @@
+import { runsLeavingFloor } from "./pathway-floors.ts";
 import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
 import { EDC_COMPANY } from "./template.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
@@ -530,7 +531,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawRanges(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText, document.devices);
     // Cable pathways run over the plan and its walls, under the Devices they serve.
-    drawPathways(page, document, sheet);
+    drawPathways(page, document, sheet, runsLeavingFloor(document, sheet), planText);
     // Words go over the routes, as the desk stacks them: a room name's white halo breaks the line behind it,
     // where the line used to run through the letters (St Leos B02 "VP", "NURSE", hub Nov 12).
     drawShapes(page, sheet, "text");
@@ -545,7 +546,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     const drawPlanIn: DrawPlanContent = (inner, seen) => {
       inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null));
       drawShapes(inner, seen, "strokes", planText, document.devices);
-      drawPathways(inner, document, seen);
+      drawPathways(inner, document, seen, runsLeavingFloor(document, seen));
       drawShapes(inner, seen, "text");
     };
     drawEnlargedPlans(page, document, sheet, drawPlanIn);

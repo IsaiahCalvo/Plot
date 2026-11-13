@@ -89,6 +89,9 @@ function trap(modal: HTMLElement): void {
   // Reached from the keyboard or a menu: the paint that shuts the dialog hands the keys to the desk, but he goes back where he was.
   const byKeys = carried ? carried.byKeys : fromMenu !== null || was.keys;
   homes.set(modal, { home, byKeys });
+  // A dialog whose answer opens another Sheet (Duplicate Sheet opens the copy) hands the keys to that page:
+  // going back to the old Sheet's tab put Delete on the Sheet he had left (broken-feel round four, fault 79).
+  const sheetAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId;
   const focusTrap = createFocusTrap(modal, {
     // The dialog decides its first field; take focus only when nothing inside has it.
     initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
@@ -105,6 +108,8 @@ function trap(modal: HTMLElement): void {
     setReturnFocus: (previous) => {
       const toDesk = byKeys && document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-desk]");
       if (!(focusIsLost() || toDesk) || document.querySelector(MODAL)) return false;
+      const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+      if (desk && sheetAt && desk.dataset.sheetId !== sheetAt) return toDesk ? false : desk;
       return spotElement(home) ?? (previous instanceof HTMLElement && previous.isConnected ? previous : false);
     },
     tabbableOptions: { displayCheck: "full" },

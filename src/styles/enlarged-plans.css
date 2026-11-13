@@ -626,3 +626,25 @@
 .enlarged-plan-world [data-plan-words] {
   scale: calc(1 / var(--view-k, 1));
 }
+
+/* Leaving a floor plan's Viewport keeps the view as what prints (AutoCAD). The
+   plan holds still; the symbols and tags, drawn bigger while he zoomed in, settle
+   to the paper size they print at instead of snapping to it. */
+.device-layer.is-paper-settle > .device-mark {
+  animation: plot-paper-settle 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes plot-paper-settle {
+  from {
+    scale: var(--settle-from, 1);
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-layer.is-paper-settle > .device-mark {
+    animation: none;
+  }
+}

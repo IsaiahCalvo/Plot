@@ -1,5 +1,5 @@
-import type { Device } from "../device.ts";
-import { systemHead, type HomeHost } from "../closet-homes.ts";
+import { deviceField, type Device } from "../device.ts";
+import { isWallAlarmPanel, systemHead, type HomeHost } from "../closet-homes.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
@@ -28,6 +28,18 @@ export const ALARM_EXPANDER: Equipment = {
   size: size(BE32.size), power: "From the alarm panel",
 };
 
+/**
+ * The panel as his Model field names it: a BP32 is not a BP52 with a battery and cellular module inside, so its
+ * box carries its own part number and plain words (the wall showed a BP52 the job did not have; hub job 35).
+ */
+function typedAlarmPanel(device: Device): Equipment {
+  const model = deviceField(device, "model").trim();
+  if (!model || /BP52/i.test(model)) return ALARM_PANEL;
+  const label = /\bB[A-Z]\d{2}\b/i.exec(model)?.[0].toUpperCase() ?? model;
+  const { amps: _amps, ...rest } = ALARM_PANEL;
+  return { ...rest, id: label, label, description: "Alarm Panel", partNumber: model };
+}
+
 const host = (h: WallFieldHost) => h as unknown as HomeHost;
 
 /** The alarm panels, then the expanders, homed to this closet, in tag order. */
@@ -37,7 +49,9 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
   for (const d of [...closet.headEnds, ...closet.field]) if (!seen.has(d.id)) { seen.add(d.id); here.push(d); }
   const of = (kind: "bp" | "be") => here.filter((d) => systemHead(host(h), d) === kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return [
-    ...of("bp").map((d) => ({ equipment: ALARM_PANEL, tag: d.name, deviceId: d.id, lands: [] })),
+    // A panel whose Location names a room that is not this closet (a BP32 in the lobby, hub job 35) is not on this wall,
+    // as an expander out in the building is not. One whose Model names another panel is drawn as that model.
+    ...of("bp").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: typedAlarmPanel(d), tag: d.name, deviceId: d.id, lands: [] })),
     // An expander out in the building (its Location names no closet) mounts near its zones, not on this wall.
     ...of("be").filter((d) => expanderInCloset(d, closet)).map((d) => ({ equipment: ALARM_EXPANDER, tag: d.name, deviceId: d.id, lands: [] })),
   ];
@@ -45,5 +59,5 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
 
 /** Whether the job has an alarm panel Device anywhere: then no closet makes up a BP52 of its own. */
 export function jobHasAlarmPanel(h: WallFieldHost): boolean {
-  return h.devices.some((d) => systemHead(host(h), d) === "bp");
+  return h.devices.some((d) => systemHead(host(h), d) === "bp" || isWallAlarmPanel(d));
 }

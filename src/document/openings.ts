@@ -8,7 +8,8 @@ import { clampOpening, isDoorKind, LAYER_OPENINGS, type Opening, type OpeningKin
  * leaf standing open at 90 degrees from its hinge jamb plus the quarter arc it
  * sweeps; a pair is two of those meeting in the middle; a slider is two thin
  * panels passing inside the wall; a window is the two sill lines on the wall
- * faces and the glass line between them.
+ * faces and the glass line between them; a cased opening is the bare hole, its
+ * two jambs the wall's own cut ends, so it has no marks.
  *
  * Every mark here is paper inches, so the screen and the issued PDF draw the
  * same thing from the same numbers.
@@ -84,6 +85,9 @@ export function openingMarks(geom: WallGeom, opening: Opening): SymbolMark[] {
     const depth = Math.max(f.h / 3, 0.004);
     const lap = o.widthIn * 0.06;
     return [panel(geom, s0, o.offsetIn + lap, f.h / 3, depth), panel(geom, o.offsetIn - lap, s1, -f.h / 3, depth)];
+  }
+  if (o.kind === "cased") {
+    return [];
   }
   return [
     { kind: "line", a: wallPoint(geom, s0, f.h), b: wallPoint(geom, s1, f.h), heavy: false },

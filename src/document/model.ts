@@ -83,6 +83,7 @@ import {
 } from "./scale.ts";
 import {
   buildUnderlay,
+  classifyUnderlay,
   nudgeUnderlayPlacement,
   type PlaceUnderlayInput,
   type Underlay,
@@ -230,6 +231,7 @@ import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { fitNotesFrame, legacyNotesPlaced, wasAutoHeight } from "./notes-fit.ts";
+import { notesFreedOffPlan } from "./notes-off-plan.ts";
 import { withGeneralNotes } from "./general-notes.ts";
 import { isFloorPlanSheet } from "./plan-furniture.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
@@ -525,6 +527,11 @@ export type PlotDocument = {
    */
   readonly licensesOff?: true;
   /**
+   * License lines he set by hand, by the part Plot lists: a count (0 drops the line) and the part the estimate
+   * buys in its place (the alarm license's tier, LIC-BX-MB for LIC-BX-MA; hub, Clifton access, 2026-11-12).
+   */
+  readonly licenseEdits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string }>>;
+  /**
    * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
    * so the job is brought onto it once when it opens (old-frame.ts): its plans
    * slide whole inside the new frame and its typed scales keep their meaning.
@@ -584,6 +591,9 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
   return Math.max(MIN_TAG_PT, document.tagSizePt ?? DEFAULT_TAG_PT);
 }
 
+/** How far a swapped picture's shape may differ from the old one's (width over height) and still sit on the same spots. */
+const SWAP_SHAPE_SLACK = 0.01;
+
 export type PlotAction =
   | LinkAction
   /** His own tables (tables/custom-actions.ts, slice 17). */
@@ -601,7 +611,7 @@ export type PlotAction =
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
-  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean }
+  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>> }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -626,6 +636,14 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** AutoCAD's Display Locked on the floor plan's main Viewport (`Sheet.viewLocked`). */
+  | { readonly type: "setViewLocked"; readonly sheetId: string; readonly on: boolean }
+  /**
+   * Leaving a floor plan's unlocked Viewport: the view he zoomed and panned to is what prints, as in
+   * AutoCAD. Everything on the plan scales by `zoom` about the Viewport's corner, then slides by
+   * (xIn, yIn): the same mapping the Viewport camera showed (local = (xIn, yIn) + plan * zoom).
+   */
+  | { readonly type: "setPlanView"; readonly sheetId: string; readonly zoom: number; readonly xIn: number; readonly yIn: number }
   /** Keep a place this size for a key plan picture of his own on a plan Sheet, or null for Plot's key plan again (`Sheet.keyPlanOwn`). */
   | { readonly type: "setOwnKeyPlan"; readonly sheetId: string; readonly size: { readonly widthIn: number; readonly heightIn: number; readonly shapeId?: string } | null }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
@@ -658,6 +676,22 @@ export type PlotAction =
   | { readonly type: "cleanUnderlayScan"; readonly sheetId: string; readonly mimeType: string; readonly bytesBase64: string; readonly clean: ScanClean }
   /** Clean scan off: the plan is the picture as it came in again. */
   | { readonly type: "restoreUnderlayScan"; readonly sheetId: string }
+  /**
+   * Swap the plan's picture for another of the same view (a cleaner or sharper copy, another pixel size): the
+   * plan keeps its spot and size on the Sheet, its crop (carried into the new pixels), Drawing Scale and look, so
+   * nothing drawn on it moves. The new picture must have the old one's shape.
+   */
+  | {
+      readonly type: "swapUnderlayPicture";
+      readonly sheetId: string;
+      readonly fileName: string;
+      readonly mimeType: string;
+      readonly bytesBase64: string;
+      readonly sourceWidth: number;
+      readonly sourceHeight: number;
+      /** The picture is the scan a PDF plan held, taken out for Clean scan: the PDF plan becomes this picture plan. */
+      readonly fromPdfScan?: true;
+    }
   /** Trace (trace.ts): the building's axis, and whether the photo prints. */
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   /** Crop plan (underlay-clip.ts): show only this part of the page, in the page's units from its top left. */
@@ -718,7 +752,7 @@ export type PlotAction =
   /** Turn two radios to face each other and pair them, one undo step. */
   | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
-  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number; readonly exact?: true } | null }
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number; readonly exact?: true; readonly knee?: { readonly dxIn: number; readonly dyIn: number } } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   /** Visio's pin on each Device: where it turns about, as fractions of its symbol. Null puts it back to the Block's. */
   | { readonly type: "setDevicePin"; readonly deviceIds: readonly string[]; readonly pin: DevicePin | null }
@@ -730,7 +764,7 @@ export type PlotAction =
    * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
    * `to` sets it that far from the spot, `reset` puts it back on the spot. The Device's place never changes.
    */
-  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true }
+  | { readonly type: "offsetDeviceSymbol"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly by?: { readonly dxIn: number; readonly dyIn: number }; readonly to?: { readonly dxIn: number; readonly dyIn: number }; readonly reset?: true; /** false: no dot and leader at the real spot; true: draw them again. */ readonly mark?: boolean }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -781,7 +815,7 @@ export type PlotAction =
   | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
   /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
   | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
-  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
+  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle; readonly turnDeg?: number }
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
@@ -1285,6 +1319,44 @@ function resizePlanOn(document: PlotDocument, sheetId: string, by: { k?: number;
   // Fit centers the part that shows in the Viewport; everything on the plan slides with it.
   const centered = by.fit ? movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: view.w / 2 - middle.xIn, dyIn: view.h / 2 - middle.yIn }) : { sheet: resized, devices: scaled.devices };
   return withDevices(updateSheet(document, sheetId, centered.sheet, now), centered.devices, now);
+}
+
+/**
+ * The view he left an unlocked Viewport at becomes what prints (AutoCAD). A view change moves
+ * everything on the plan together, so a locked Layer goes with it too: locks guard edits, and the
+ * plan under a locked Layer did not move relative to it. Cable lengths do not change: the plan's
+ * scale grows by the same amount as every distance on it.
+ */
+function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: number; xIn: number; yIn: number }, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  const { zoom: k, xIn, yIn } = view;
+  if (![k, xIn, yIn].every(Number.isFinite) || !(k > 0)) throw new PlotDocumentError("The Viewport's view needs a zoom over 0 and a real spot.");
+  if (Math.abs(k - 1) < 1e-9 && Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9) return document;
+  const free: Sheet = { ...current, layerStates: [] };
+  const origin = { xIn: 0, yIn: 0 };
+  const scaled = Math.abs(k - 1) < 1e-9 ? { sheet: free, devices: [...document.devices] } : scalePlanContents({ sheet: free, devices: document.devices, k, pivot: origin });
+  const underlay = current.viewport.underlay;
+  let viewport = current.viewport;
+  if (underlay && Math.abs(k - 1) >= 1e-9) {
+    const scales = underlay.pageScales.map((scale) => {
+      const paperInPerWorldIn = scale.paperInPerWorldIn * k;
+      return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
+    });
+    const own = scales.find((scale) => scale.page === underlay.source.page);
+    const p = underlay.placement;
+    viewport = {
+      ...viewport,
+      drawingScale: own ? own.label : viewport.drawingScale,
+      underlay: { ...underlay, pageScales: scales, placement: { ...p, xIn: p.xIn * k, yIn: p.yIn * k, widthIn: p.widthIn * k, heightIn: p.heightIn * k } },
+    };
+  } else if (!underlay && Math.abs(k - 1) >= 1e-9 && viewport.drawingScale) {
+    // A plan drawn by hand keeps its typed scale true the same way.
+    const typed = scaleOfLabel(viewport.drawingScale);
+    if (typed && typed > 0) viewport = { ...viewport, drawingScale: formatDrawingScale(typed * k) };
+  }
+  const resized: Sheet = { ...scaled.sheet, viewport };
+  const moved = Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9 ? { sheet: resized, devices: scaled.devices } : movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: xIn, dyIn: yIn });
+  return withDevices(updateSheet(document, sheetId, { ...moved.sheet, layerStates: current.layerStates }, now), moved.devices, now);
 }
 
 function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, now?: Date): PlotDocument {
@@ -2107,7 +2179,17 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return syncStep(input.document, held, input.action);
+  return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
+}
+
+/** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
+function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: PlotAction): PlotDocument {
+  if (after === before) return after;
+  if (action.type !== "placeUnderlay" && action.type !== "setUnderlayClip" && action.type !== "clearUnderlayClip" && action.type !== "resizePlan" && action.type !== "movePlan" && action.type !== "nudgeUnderlay") return after;
+  const now = findSheet(after, action.sheetId);
+  if (!now) return after;
+  const freed = notesFreedOffPlan(findSheet(before, action.sheetId), now);
+  return freed === now ? after : updateSheetQuiet(after, action.sheetId, freed);
 }
 
 /**
@@ -2339,18 +2421,23 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
  * (Nov 9 audit X2): a one-closet job's new C01 printed with no X on the Drawing List and no row in its
  * title block, in 5 of 6 sets. The riser draws the closets and runs the other pages already issued,
  * so it belongs with them. A page he took out of a revision himself is no new page, so it stays out.
+ * So do the schedule and detail pages Plot adds by itself (Nov 12 rebuilds): a Typical set after
+ * revision 0 added K02 with no X, and nothing said so. A Sheet he adds by hand still waits for him.
  */
+const FOLLOWS_ISSUE: ReadonlySet<string> = new Set(["riser", DIAGRAM_RECIPE, "detail", "schedule"]);
 export function newRiserPagesInIssue<D extends { readonly sections: PlotDocument["sections"]; readonly issues?: readonly SetIssue[] }>(beforeSections: PlotDocument["sections"], after: D): D {
   const issues = after.issues;
   if (!issues?.length || after.sections === beforeSections) return after;
   const was = new Set(beforeSections.flatMap((section) => section.sheets.flatMap((sheet) => (sheet.generated ? [sheet.generated.key] : []))));
-  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => (sheet.generated?.recipe === "riser" || sheet.generated?.recipe === DIAGRAM_RECIPE) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
+  const fresh = after.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated !== undefined && FOLLOWS_ISSUE.has(sheet.generated.recipe) && !was.has(sheet.generated.key) && !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
   if (fresh.length === 0) return after;
   const order = after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
   const newest = issues[issues.length - 1]!;
   const wanted = new Set([...newest.sheetIds, ...fresh.map((sheet) => sheet.id)]);
   const sheetIds = [...order.filter((id) => wanted.has(id)), ...newest.sheetIds.filter((id) => !order.includes(id))];
-  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])] } : {};
+  // In the set's order, so pages added one at a time and pages added at once read the same.
+  const place = new Map<string, number>(after.sections.flatMap((section) => section.sheets).flatMap((sheet, index) => (sheet.generated ? [[`${sheet.generated.recipe}|${sheet.generated.key}`, index] as const] : [])));
+  const pageKeys = newest.pageKeys ? { pageKeys: [...new Set([...newest.pageKeys, ...fresh.map((sheet) => `${sheet.generated!.recipe}|${sheet.generated!.key}`)])].map((key, index) => ({ key, index })).sort((a, b) => (place.get(a.key) ?? -1) - (place.get(b.key) ?? -1) || a.index - b.index).map((item) => item.key) } : {};
   return { ...after, issues: [...issues.slice(0, -1), { ...newest, sheetIds, ...pageKeys }] };
 }
 
@@ -2878,9 +2965,17 @@ function applyActionCore(input: {
     case "setLicenseYears": {
       if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
       const off = action.off ?? Boolean(document.licensesOff);
-      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff)) return document;
-      const { licenseYears: _was, licensesOff: _off, ...rest } = document;
-      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff) && !action.edits) return document;
+      const { licenseYears: _was, licensesOff: _off, licenseEdits: had, ...rest } = document;
+      const edits: Record<string, { qty?: number; part?: string }> = { ...(had ?? {}) };
+      for (const [part, edit] of Object.entries(action.edits ?? {})) {
+        if (edit === null) delete edits[part];
+        else {
+          if (edit.qty !== undefined && (!Number.isInteger(edit.qty) || edit.qty < 0)) throw new PlotDocumentError("A license count is a whole number, 0 or more");
+          edits[part] = { ...(edits[part] ?? {}), ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part?.trim() ? { part: edit.part.trim() } : {}) };
+        }
+      }
+      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
@@ -3027,6 +3122,14 @@ function applyActionCore(input: {
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
     }
+    case "setViewLocked": {
+      const current = requireSheet(document, action.sheetId);
+      if (Boolean(current.viewLocked) === action.on) return document;
+      const { viewLocked: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, action.on ? { ...rest, viewLocked: true } : rest, input.now);
+    }
+    case "setPlanView":
+      return setPlanViewOn(document, action.sheetId, action, input.now);
     case "setOwnKeyPlan": {
       const current = requireSheet(document, action.sheetId);
       if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet has a key plan.");
@@ -3069,6 +3172,30 @@ function applyActionCore(input: {
       const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
       const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken) };
       const underlay = { ...was, source: { ...was.source, mimeType: action.mimeType, bytesBase64: action.bytesBase64, asScanned, clean } };
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "swapUnderlayPicture": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was || (was.source.kind !== "image" && !(action.fromPdfScan && was.source.kind === "pdf"))) throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Sheet has none.");
+      if (classifyUnderlay({ fileName: action.fileName, mimeType: action.mimeType }) !== "image") throw new PlotDocumentError("Swap picture takes a PNG or JPEG.");
+      if (!action.bytesBase64 || !(action.sourceWidth > 0) || !(action.sourceHeight > 0)) throw new PlotDocumentError("The new picture is empty.");
+      const shapeOld = was.source.width / was.source.height;
+      const shapeNew = action.sourceWidth / action.sourceHeight;
+      if (Math.abs(shapeNew / shapeOld - 1) > SWAP_SHAPE_SLACK) {
+        throw new PlotDocumentError(`The new picture is ${action.sourceWidth} x ${action.sourceHeight}, not the shape of the old one (${was.source.width} x ${was.source.height}), so it would not sit on the same spots. Crop it to the old shape first, or place it as a new plan.`);
+      }
+      const kx = action.sourceWidth / was.source.width;
+      const ky = action.sourceHeight / was.source.height;
+      const clip = was.clip ? { x0: was.clip.x0 * kx, y0: was.clip.y0 * ky, x1: was.clip.x1 * kx, y1: was.clip.y1 * ky } : undefined;
+      // A clean scan was of the old picture: the new one comes in as it is.
+      const { asScanned: _scan, clean: _clean, printed: _printed, ...rest } = was.source;
+      // From a PDF's scan the page's own words go: it is a picture of one page now, in pixels.
+      const fromPdf = was.source.kind === "pdf" ? { kind: "image" as const, page: 1, pageCount: 1, unit: "px" as const } : {};
+      const source = { ...rest, ...fromPdf, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight, ...(was.source.kind === "image" && was.source.printed ? { printed: was.source.printed } : {}) };
+      // A page of a many-page PDF kept its scale under its page number; the picture is page 1.
+      const pageScales = was.source.kind === "pdf" ? was.pageScales.filter((scale) => scale.page === was.source.page).map((scale) => ({ ...scale, page: 1 })) : was.pageScales;
+      const underlay: Underlay = { ...was, source, pageScales, ...(clip ? { clip } : {}) };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
     case "restoreUnderlayScan": {
@@ -3374,22 +3501,23 @@ function applyActionCore(input: {
       const sheet = requireSheet(document, action.sheetId);
       const ids = new Set(action.deviceIds);
       const said = action.to ?? action.by;
-      if (!action.reset && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
+      if (!action.reset && action.mark === undefined && (!said || !Number.isFinite(said.dxIn) || !Number.isFinite(said.dyIn))) throw new PlotDocumentError("Say how far to move the symbol");
       for (const device of document.devices) if (ids.has(device.id)) wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: device.layerId, verb: "move" }));
       let changed = false;
       const devices = document.devices.map((device) => {
         const place = device.placement;
         if (!ids.has(device.id) || place.kind !== "placed" || place.sheetId !== sheet.id) return device;
         const was = device.symbolAt ?? { dxIn: 0, dyIn: 0 };
-        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : { dxIn: was.dxIn + action.by!.dxIn, dyIn: was.dyIn + action.by!.dyIn };
+        const next = action.reset ? { dxIn: 0, dyIn: 0 } : action.to ? { dxIn: action.to.dxIn, dyIn: action.to.dyIn } : action.by ? { dxIn: was.dxIn + action.by.dxIn, dyIn: was.dyIn + action.by.dyIn } : { dxIn: was.dxIn, dyIn: was.dyIn };
+        const quiet = action.mark === undefined ? Boolean(device.symbolAt?.noMark) : !action.mark;
         if (Math.abs(next.dxIn) > SYMBOL_AT_MAX_IN || Math.abs(next.dyIn) > SYMBOL_AT_MAX_IN) throw new PlotDocumentError(`Keep ${device.name}'s symbol within ${SYMBOL_AT_MAX_IN} in of its real spot`);
         const move = { dxIn: next.dxIn - was.dxIn, dyIn: next.dyIn - was.dyIn };
-        if (move.dxIn === 0 && move.dyIn === 0) return device;
+        if (move.dxIn === 0 && move.dyIn === 0 && quiet === Boolean(device.symbolAt?.noMark)) return device;
         changed = true;
         const { symbolAt: _was, ...rest } = device;
         // A bubble he pinned stays where it is on the paper: its offset is from the symbol's middle, which moved.
         const pinned = { ...(device.tagAt ? { tagAt: { ...device.tagAt, dxIn: device.tagAt.dxIn - move.dxIn, dyIn: device.tagAt.dyIn - move.dyIn } } : {}) };
-        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: next };
+        return Math.hypot(next.dxIn, next.dyIn) < SYMBOL_AT_MIN_IN ? { ...rest, ...pinned } : { ...rest, ...pinned, symbolAt: quiet ? { ...next, noMark: true as const } : next };
       });
       return changed ? withDevices(document, devices, input.now) : document;
     }
@@ -4427,6 +4555,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
+    ...(value.viewLocked === true ? { viewLocked: true as const } : {}),
     ...(isRecord(value.keyPlanOwn) && typeof value.keyPlanOwn.widthIn === "number" && typeof value.keyPlanOwn.heightIn === "number" && value.keyPlanOwn.widthIn > 0 && value.keyPlanOwn.heightIn > 0
       ? { keyPlanOwn: { widthIn: value.keyPlanOwn.widthIn, heightIn: value.keyPlanOwn.heightIn, ...(typeof value.keyPlanOwn.shapeId === "string" ? { shapeId: value.keyPlanOwn.shapeId } : {}) } }
       : {}),
@@ -4570,6 +4699,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
+    ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),

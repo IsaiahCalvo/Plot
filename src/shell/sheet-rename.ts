@@ -7,7 +7,7 @@
  * One rename is one undo step.
  */
 
-let open: { input: HTMLInputElement; tab: HTMLElement; back: HTMLElement | null } | null = null;
+let open: { input: HTMLInputElement; tab: HTMLElement; back: HTMLElement | null; fromTab: boolean } | null = null;
 
 export function isRenamingSheet(): boolean {
   return open !== null && open.input.isConnected;
@@ -36,9 +36,12 @@ function finish(keep: boolean, commit: (name: string) => void, was: string): voi
   // so the desk keys stopped until a click. Hand it back to where it was, as Excel does.
   if (hadFocus) {
     const shown = (el: HTMLElement | null | undefined): el is HTMLElement => !!el?.isConnected && el.getClientRects().length > 0 && !el.closest("[hidden], .popover");
-    // A row in the Sheets pane keeps the keyboard on itself; a tab hands it to the desk.
+    // A row in the Sheets pane keeps the keyboard on itself; a tab hands it to the desk, unless the keys were
+    // on the tab when the rename began (F2 on a tab): they go back to it. On the desk, a second F2 renamed
+    // the open Sheet, not the tab he had renamed a moment before (broken-feel round four, fault 80).
     const row = current.tab.closest<HTMLElement>(".sl-row");
-    const back = shown(current.back) ? current.back : shown(row) ? row : document.querySelector<HTMLElement>(".desk[data-desk]");
+    const tab = current.fromTab ? document.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(current.tab.dataset.sheetTab ?? "")}"]`) : null;
+    const back = shown(current.back) ? current.back : shown(row) ? row : shown(tab) ? tab : document.querySelector<HTMLElement>(".desk[data-desk]");
     back?.focus({ preventScroll: true });
   }
   if (keep && name && name !== was) {
@@ -67,7 +70,7 @@ export function startSheetRename(tab: HTMLElement, name: string, commit: (name: 
   const back = was instanceof HTMLElement && was !== document.body && was !== tab ? was : null;
   tab.after(input);
   tab.hidden = true;
-  open = { input, tab, back };
+  open = { input, tab, back, fromTab: was === tab };
   input.addEventListener("keydown", (event) => {
     // Every key belongs to the name: no tool letter or desk shortcut.
     event.stopPropagation();

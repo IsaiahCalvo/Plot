@@ -66,12 +66,13 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
     } else if (item.kind === "tick") {
       const k = 0.5523;
       const { cx, cy, rx, ry } = item;
+      if (item.dot) page.fillRgb(INK);
       page.strokeRgb(INK).lineWidthIn(item.widthPt / 72).pathIn({ xIn: x(cx + rx), yIn: y(cy) }, [
         { kind: "C", c1: { xIn: x(cx + rx), yIn: y(cy - ry * k) }, c2: { xIn: x(cx + rx * k), yIn: y(cy - ry) }, to: { xIn: x(cx), yIn: y(cy - ry) } },
         { kind: "C", c1: { xIn: x(cx - rx * k), yIn: y(cy - ry) }, c2: { xIn: x(cx - rx), yIn: y(cy - ry * k) }, to: { xIn: x(cx - rx), yIn: y(cy) } },
         { kind: "C", c1: { xIn: x(cx - rx), yIn: y(cy + ry * k) }, c2: { xIn: x(cx - rx * k), yIn: y(cy + ry) }, to: { xIn: x(cx), yIn: y(cy + ry) } },
         { kind: "C", c1: { xIn: x(cx + rx * k), yIn: y(cy + ry) }, c2: { xIn: x(cx + rx), yIn: y(cy + ry * k) }, to: { xIn: x(cx + rx), yIn: y(cy) } },
-      ], "s");
+      ], item.dot ? "b" : "s");
     } else {
       const runs = textRuns(item);
       const width = runsWidth(runs, item.bold);

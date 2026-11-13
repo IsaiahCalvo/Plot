@@ -22,7 +22,11 @@ export type PathwayPatch = {
   /** Blank clears it. */
   readonly size?: string;
   readonly toLabel?: string;
+  /** The closet label's middle, set by hand; null gives it back to Plot. */
+  readonly labelAt?: Point | null;
   readonly spacingFt?: number;
+  /** A home run's feet past its last point, off the Sheet. Null clears it. */
+  readonly beyondFt?: number | null;
   readonly points?: readonly Point[];
   readonly deviceIds?: readonly string[];
 };
@@ -38,6 +42,7 @@ export type PathwayAction =
       readonly size?: string;
       readonly toLabel?: string;
       readonly spacingFt?: number;
+      readonly beyondFt?: number;
       /** Devices he clicked while drawing; the ones the route passes are added. */
       readonly deviceIds?: readonly string[];
     }
@@ -89,10 +94,18 @@ function cleanSpacing(value: number | undefined): number | undefined {
   return value;
 }
 
+function cleanBeyond(value: number | null | undefined): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Number.isFinite(value) || value <= 0 || value > 5000) throw new Error("Type the feet the run goes on off the Sheet, from 1 to 5,000");
+  return Math.round(value);
+}
+
 /** The Pathway as stored: words trimmed, empty ones left off. */
-function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt"> & { size?: string; toLabel?: string; spacingFt?: number }): Pathway {
+function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt" | "beyondFt" | "labelAt"> & { size?: string; toLabel?: string; spacingFt?: number; beyondFt?: number; labelAt?: Point }): Pathway {
   const size = kindHasSize(input.kind) ? cleanText(input.size) : undefined;
   const toLabel = input.kind === "homeRun" ? cleanText(input.toLabel) : undefined;
+  // A label spot means nothing once there are no words to print there.
+  const labelAt = toLabel && input.labelAt ? requirePoint(input.labelAt, "Closet label spot") : undefined;
   const spacingFt = input.kind === "jHooks" ? input.spacingFt : undefined;
   return {
     id: input.id,
@@ -101,7 +114,9 @@ function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt"> & { size?
     points: input.points,
     ...(size ? { size } : {}),
     ...(toLabel ? { toLabel } : {}),
+    ...(labelAt ? { labelAt } : {}),
     ...(spacingFt ? { spacingFt } : {}),
+    ...(input.kind === "homeRun" && input.beyondFt ? { beyondFt: input.beyondFt } : {}),
     deviceIds: [...new Set(input.deviceIds)],
   };
 }
@@ -129,6 +144,7 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     size: action.size ?? defaultSize(action.kind),
     toLabel: action.toLabel,
     spacingFt: cleanSpacing(action.spacingFt),
+    beyondFt: cleanBeyond(action.beyondFt),
     deviceIds: [...clicked, ...passed],
   });
   if ((sheet.pathways ?? []).some((item) => item.id === pathway.id)) throw new Error("That pathway is already on this Sheet");
@@ -150,10 +166,21 @@ export function editPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     points: patch.points ? cleanPoints(sheet, patch.points) : current.points,
     size,
     toLabel: patch.toLabel !== undefined ? patch.toLabel : current.toLabel,
+    labelAt: patch.labelAt === null ? undefined : patch.labelAt !== undefined ? labelSpot(sheet, patch.labelAt) : current.labelAt,
     spacingFt: patch.spacingFt !== undefined ? cleanSpacing(patch.spacingFt) : current.spacingFt,
+    beyondFt: patch.beyondFt !== undefined ? cleanBeyond(patch.beyondFt) : current.beyondFt,
     deviceIds: patch.deviceIds ? onlyHere(patch.deviceIds, devices, sheet.id) : current.deviceIds,
   });
   return { ...sheet, pathways: (sheet.pathways ?? []).map((item) => (item.id === current.id ? next : item)) };
+}
+
+/** A hand-set closet label stays on the canvas, as a route's points do. */
+function labelSpot(sheet: Sheet, raw: Point): Point {
+  const point = requirePoint(raw, "Closet label spot");
+  // Past the Viewport's edge the words are cut off in print, so the spot stays inside it.
+  const view = viewportBoxInches(sheet);
+  if (!(point.xIn >= 0 && point.yIn >= 0 && point.xIn <= view.w && point.yIn <= view.h)) throw new Error(`Put the closet label inside the Viewport: x 0 to ${Math.round(view.w * 100) / 100}, y 0 to ${Math.round(view.h * 100) / 100}`);
+  return point;
 }
 
 /** Delete with the Pathway picked. The Sheet loses the field when it was the last. */
@@ -179,7 +206,7 @@ export function carryPathwaysOn(sheet: Sheet, pathwayIds: readonly string[], to:
   refuseLocked(sheet);
   const view = viewportBoxInches(sheet);
   const keep = (point: Point): Point => ({ xIn: Math.min(view.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)), yIn: Math.min(view.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)) });
-  return { ...sheet, pathways: sheet.pathways.map((item) => (wanted.has(item.id) ? { ...item, points: item.points.map((point) => keep(to(point))) } : item)) };
+  return { ...sheet, pathways: sheet.pathways.map((item) => (wanted.has(item.id) ? { ...item, points: item.points.map((point) => keep(to(point))), ...(item.labelAt ? { labelAt: keep(to(item.labelAt)) } : {}) } : item)) };
 }
 
 /**
@@ -197,6 +224,7 @@ export function copyPathwaysOn(sheet: Sheet, pathways: readonly Pathway[], to: (
     ...structuredClone(pathway),
     id: crypto.randomUUID(),
     points: pathway.points.map((point) => keep(to(point))),
+    ...(pathway.labelAt ? { labelAt: keep(to(pathway.labelAt)) } : {}),
     deviceIds: pathway.deviceIds.flatMap((id) => (copyOf.has(id) ? [copyOf.get(id)!] : [])),
   }));
   return { sheet: { ...sheet, pathways: [...(sheet.pathways ?? []), ...made] }, made: made.map((item) => item.id) };

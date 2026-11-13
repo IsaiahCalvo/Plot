@@ -817,6 +817,8 @@ export interface AvView {
   wall?: "gray" | "hatched";
   /** wall view only: the device hangs under a desk or counter top that stands off the wall (a discreet duress button), not on the wall. */
   under?: "desk";
+  /** wall view only: a tablet on its stand on a desk or counter top (a desk station), not on the wall. */
+  on?: "desk";
 }
 
 /**

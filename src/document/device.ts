@@ -240,9 +240,29 @@ export function normalRotation(value: unknown): number | null {
  * `exact`: a typed offset (`plot device tag --at`), drawn as typed wherever the bubble clears its symbol. A drag's
  * spot has none: close to its symbol it settles against it (print-devices.ts `settledBubbleSpot`).
  */
-export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number; readonly exact?: true };
+export type DeviceTagAt = {
+  readonly dxIn: number;
+  readonly dyIn: number;
+  readonly exact?: true;
+  /**
+   * Where the leader bends on its way to the bubble, from the Device's center like the spot itself: his own
+   * path round a room name or a wall (`plot device tag --at --knee`; Alpine, "leader paths cannot be set").
+   * Absent: straight, or Plot's own bend round its words (bubble-place.ts).
+   */
+  readonly knee?: { readonly dxIn: number; readonly dyIn: number };
+};
 
-export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number };
+/** A tag spot turned or leaned with its plan: the bend goes with the bubble. */
+export function turnedTagAt(at: DeviceTagAt, turn: (v: { dxIn: number; dyIn: number }) => { dxIn: number; dyIn: number }): DeviceTagAt {
+  const { knee, ...rest } = at;
+  return { ...rest, ...turn({ dxIn: at.dxIn, dyIn: at.dyIn }), ...(knee ? { knee: turn(knee) } : {}) };
+}
+
+/**
+ * `noMark`: no dot on the real spot and no leader to the symbol. For head-end gear in a small closet, where the
+ * closet's marker already says where it is and two dots crowd it (hub, Clifton, 2026-11-12).
+ */
+export type DeviceSymbolAt = { readonly dxIn: number; readonly dyIn: number; readonly noMark?: true };
 
 /** A symbol sits at most this far from its Device's real spot: farther is a typed slip. */
 export const SYMBOL_AT_MAX_IN = 6;
@@ -255,7 +275,7 @@ export function parseSymbolAt(value: unknown): DeviceSymbolAt | undefined {
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
   if (Math.hypot(dxIn, dyIn) < SYMBOL_AT_MIN_IN || Math.abs(dxIn) > SYMBOL_AT_MAX_IN || Math.abs(dyIn) > SYMBOL_AT_MAX_IN) return undefined;
-  return { dxIn, dyIn };
+  return value.noMark === true ? { dxIn, dyIn, noMark: true } : { dxIn, dyIn };
 }
 
 /** Where the symbol is drawn and picked: the real spot, or off it by `symbolAt`. */
@@ -297,7 +317,9 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
   const { dxIn, dyIn } = value;
   if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
   if (Math.abs(dxIn) > TAG_AT_MAX_IN || Math.abs(dyIn) > TAG_AT_MAX_IN) return undefined;
-  return value.exact === true ? { dxIn, dyIn, exact: true } : { dxIn, dyIn };
+  const k = value.knee;
+  const knee = isRecord(k) && typeof k.dxIn === "number" && typeof k.dyIn === "number" && Number.isFinite(k.dxIn) && Number.isFinite(k.dyIn) && Math.abs(k.dxIn) <= TAG_AT_MAX_IN && Math.abs(k.dyIn) <= TAG_AT_MAX_IN ? { knee: { dxIn: k.dxIn, dyIn: k.dyIn } } : {};
+  return { dxIn, dyIn, ...(value.exact === true ? { exact: true as const } : {}), ...knee };
 }
 
 /**
@@ -630,7 +652,7 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "clocks-ip", name: "Clocks IP", ip: true, seriesIds: ["series-cp", "series-cp2", "series-mc"] }),
       // Verkada intrusion alarm (family I). The panel and the wireless hub are on the network; the rest ride its RS-485 ports and zones.
       defaultCategory({ id: "intrusion-ip", name: "Intrusion IP", ip: true, seriesIds: ["series-bp", "series-wh"] }),
-      defaultCategory({ id: "intrusion", name: "Intrusion", ip: false, seriesIds: ["series-be", "series-kp", "series-ms", "series-ss", "series-dpc", "series-db"] }),
+      defaultCategory({ id: "intrusion", name: "Intrusion", ip: false, seriesIds: ["series-be", "series-kp", "series-ms", "series-ss", "series-dpc", "series-db", "series-wds"] }),
       // Where the staff watch and answer (Davion gap 7): the iPad desk station (ACCX-TBL-3, a Wi-Fi iPad) takes
       // intercom calls on the Wi-Fi, so it brings no cable home; the VX52 viewing station shows the cameras on a
       // monitor, on a data drop (its one Gigabit port).
@@ -684,6 +706,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ss", "SS"),
       defaultSeries("series-dpc", "DPC"),
       defaultSeries("series-db", "DB"),
+      defaultSeries("series-wds", "WDS"),
       defaultSeries("series-ds", "DS"),
       defaultSeries("series-vs", "VS"),
       defaultSeries("series-sol", "SOL"),
@@ -746,6 +769,8 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-dpc", name: "DPC", categoryId: "intrusion", seriesId: "series-dpc", figure: "alarmContact" }),
       defaultBlock({ id: "block-wh", name: "WH", categoryId: "intrusion-ip", seriesId: "series-wh", figure: "hub" }),
       defaultBlock({ id: "block-db", name: "DB", categoryId: "intrusion", seriesId: "series-db", figure: "button" }),
+      // A battery door sensor (Verkada QC11-W, Type I11): no cable, pairs with a VLink hub (Clifton gap 7).
+      defaultBlock({ id: "block-wds", name: "WDS", categoryId: "intrusion", seriesId: "series-wds", figure: "alarmContact" }),
       defaultBlock({ id: "block-ds", name: "DS", categoryId: "desk-stations", seriesId: "series-ds", figure: "deskStation" }),
       defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
       // A solar power and LTE unit on a camera pole (Gridless Sentry 2, M11): the pole's cameras home to its PoE ports (Camden gaps 1, 6).
@@ -1397,7 +1422,7 @@ const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-do": "lib-net-j1",
   "block-sol": "lib-misc-m11",
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
-  "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8",
+  "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8", "block-wds": "lib-alarm-i11",
 };
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {

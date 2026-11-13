@@ -1,5 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { deviceField, reachValue, type Device } from "../document/device.ts";
+import { deviceField, NO_HOME_CLOSET, reachValue, type Device } from "../document/device.ts";
+import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
+import { deviceHome, placedFloorHome, type HomeHost } from "../document/closet-homes.ts";
 import { modelReach, type DiagramHost } from "../document/system-page/diagram-model.ts";
 import { cableSpecText, defaultCableFor, defaultTypicalSlot, typicalSlotText, type TypicalSlot } from "../document/device-links.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
@@ -113,10 +115,42 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
     ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: cables.size > 1 ? "Mixed" : CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
+    ${closetRow(document, devices, who)}
     ${reachRow(document, devices, who)}
     ${cableDatalistHtml(document)}`;
   // A group's count shows once, in the Selection head (UI audit 26).
   return section("links", "Typical and cable", rows);
+}
+
+/**
+ * The closet the Devices run to: Plot's pick (the floor rule, else the nearest closet), a closet he
+ * names, or none. The same choice as the plan's "Send to closet" and a riser group dropped on a
+ * closet, so the riser, the schedules and the wall layouts all follow it.
+ */
+function closetRow(document: PlotDocument, devices: readonly Device[], who: string): string {
+  const { row, selectBox, stat, canEdit } = ppKit;
+  const plan = closetPlanOf(document);
+  if (plan.closets.length === 0) return "";
+  const host = document as unknown as HomeHost;
+  const label = (id: string): string => {
+    const closet = plan.closets.find((item) => item.id === id);
+    return closet ? closetLabelIn(closet, plan.closets) : "";
+  };
+  const own = new Set(devices.map((device) => (device.homeClosetId && (device.homeClosetId === NO_HOME_CLOSET || plan.closets.some((c) => c.id === device.homeClosetId)) ? device.homeClosetId : "")));
+  const set = own.size === 1 ? [...own][0]! : null;
+  // What Plot picks with no choice of his: the floor rule or the nearest closet.
+  const plots = new Set(devices.map((device) => placedFloorHome(host, plan, device)?.closet.id ?? ""));
+  const plotWord = plots.size === 1 ? (label([...plots][0]!) || "none") : "each its own";
+  const now = new Set(devices.map((device) => deviceHome(host, device)?.closet.id ?? NO_HOME_CLOSET));
+  const shown = now.size === 1 ? [...now][0]! : null;
+  if (!canEdit()) return row("Closet", stat(shown === null ? "Mixed" : shown === NO_HOME_CLOSET ? "No closet" : label(shown), "The closet the cable runs to"));
+  const options = [
+    ...(set === null ? [{ value: "mixed", label: "Mixed", on: true }] : []),
+    { value: "", label: `Plot's pick: ${plotWord}`, on: set === "" },
+    ...plan.closets.map((closet) => ({ value: closet.id, label: closetLabelIn(closet, plan.closets), on: set === closet.id })),
+    { value: NO_HOME_CLOSET, label: "No closet", on: set === NO_HOME_CLOSET },
+  ];
+  return row("Closet", selectBox(`data-link-select="closet" ${who} title="The closet each cable runs to. Plot's pick follows the floor rule, else the nearest closet. The riser and the schedules follow this."`, options, "The closet the cable runs to"), set ? "data-override" : "");
 }
 
 /** "Reaches the network by": Cable or Cell. Blank follows the model; the System Diagram draws a cell Device under a cell cloud, off the LAN bar. */
@@ -156,6 +190,13 @@ export function linkResetAction(button: HTMLElement): { action: PlotAction; done
 
 export function linkSelectAction(field: HTMLSelectElement): { action: PlotAction; done: string } | null {
   const deviceIds = linkDeviceIds(field);
+  if (field.dataset.linkSelect === "closet") {
+    if (deviceIds.length === 0 || field.value === "mixed") return null;
+    const closetId = field.value === "" ? null : field.value;
+    const who = deviceIds.length === 1 ? "1 Device" : `${deviceIds.length} Devices`;
+    const name = field.selectedOptions[0]?.textContent ?? "that closet";
+    return { action: { type: "setHomeCloset", deviceIds, closetId }, done: closetId === null ? `${who} back to Plot's pick` : closetId === NO_HOME_CLOSET ? `${who} run to no closet` : `Sent ${who} to ${name}` };
+  }
   if (field.dataset.linkSelect === "reach") {
     if (deviceIds.length === 0 || field.value === "mixed") return null;
     const value = reachValue(field.value);

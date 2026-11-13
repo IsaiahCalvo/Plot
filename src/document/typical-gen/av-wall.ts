@@ -4,7 +4,7 @@ import { keyAt, stackCallouts, type ViewOut, inkBounds } from "./av-view-parts.t
 import { deviceArt, deviceScale } from "./av-wall-art.ts";
 import { N2, cableOverCeiling, conduit, grayWall, wallWord } from "./av-wall-n2.ts";
 import { surfaceView } from "./av-wall-surface.ts";
-import { deskView } from "./av-wall-desk.ts";
+import { deskTopView, deskView } from "./av-wall-desk.ts";
 import type { AvContext, AvView, PartSpec } from "./types.ts";
 
 /**
@@ -27,6 +27,7 @@ const GAP = 0.32;
 
 export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], _aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number): ViewOut {
   if (view.under === "desk") return deskView(view, ctx, parts, keys, x0, top);
+  if (view.on === "desk") return deskTopView(view, ctx, parts, keys, x0, top);
   if (view.mount === "outdoor" || view.wall === "hatched") return surfaceView(view, ctx, parts, keys, x0, top);
   const out: Prim[] = [];
   const callouts: Co[] = [];

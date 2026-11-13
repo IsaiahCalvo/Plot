@@ -4,6 +4,8 @@ import { typicalCode } from "../document/typicals.ts";
 import { cableTagSnapshot, tagChangeText, tagChanges } from "../document/cable-tag-changes.ts";
 import { deviceField } from "../document/device.ts";
 import { keptWords } from "../document/generated-keep.ts";
+import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
+import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
 
 /**
  * What one step changed, by name: so an agent reads "added C-1-03, changed
@@ -20,6 +22,8 @@ export type Changes = {
   readonly tags?: readonly string[];
   /** A step that took Sheets away says what the set holds now: a `gear set` joined two wall layouts on one page and the set went from 16 pages to 15 with no word (hub, Manchester Phase 3). */
   readonly pages?: string;
+  /** Where a removed Sheet's schedule went: "Camera Schedule (was N01) is on G01 now" (Mt Vernon gap 5: adding K2 removed N01 with no word). */
+  readonly moved?: readonly string[];
 };
 
 /**
@@ -44,6 +48,17 @@ function diff(before: readonly Named[], after: readonly Named[], out: { added: s
   for (const item of before) if (!now.has(item.key)) out.removed.push(item.name);
 }
 
+function cablesByDevice(document: PlotDocument): Named[] {
+  const names = new Map(document.devices.map((device) => [device.id, device.name]));
+  const runs = new Map<string, unknown[]>();
+  for (const run of document.cableRuns ?? []) {
+    const end = run.a as { kind: string; deviceId?: string };
+    if (end.kind !== "device" || !end.deviceId || !names.has(end.deviceId)) continue;
+    runs.set(end.deviceId, [...(runs.get(end.deviceId) ?? []), run]);
+  }
+  return [...runs].map(([deviceId, value]) => ({ key: `cables:${deviceId}`, name: `Cables of ${names.get(deviceId)}`, value }));
+}
+
 function things(document: PlotDocument): Named[][] {
   return [
     document.devices.map((device) => ({ key: `device:${device.id}`, name: `Device ${device.name}`, value: device })),
@@ -55,6 +70,9 @@ function things(document: PlotDocument): Named[][] {
     (document.closets ?? []).map((closet) => ({ key: `closet:${closet.id}`, name: `Closet ${closet.building ? `${closet.name}, ${closet.building}` : closet.name}`, value: closet })),
     (document.riser?.backbones ?? []).map((backbone) => ({ key: `backbone:${backbone.id}`, name: `Backbone ${closetWord(document, backbone.fromClosetId)} to ${closetWord(document, backbone.toClosetId)}`, value: backbone })),
     (document.issues ?? []).map((issue) => ({ key: `issue:${issue.id}`, name: `Revision ${issue.number}`, value: issue })),
+    // A Device's cables: a port, a far end, a typed length or label changes the run, not the Device
+    // (`device cable-port` replied with an empty list though it moved the port).
+    cablesByDevice(document),
   ];
 }
 
@@ -86,6 +104,11 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const a = things(before);
   const b = things(after);
   a.forEach((list, index) => diff(list, b[index]!, out));
+  // A Device that comes or goes brings or takes its cables: "Cables of C-1-01" says nothing "Device C-1-01" does not.
+  for (const list of [out.added, out.removed]) {
+    const devices = new Set(list.filter((name) => name.startsWith("Device ")).map((name) => name.slice("Device ".length)));
+    for (let i = list.length - 1; i >= 0; i -= 1) if (list[i]!.startsWith("Cables of ") && devices.has(list[i]!.slice("Cables of ".length))) list.splice(i, 1);
+  }
   if (differs(before.stencil, after.stencil)) out.changed.push("Stencil");
   if (differs(before.mountingHeights, after.mountingHeights)) out.changed.push("Mounting heights");
   if (differs(before.front, after.front)) out.changed.push("Front of the set");
@@ -98,5 +121,23 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const was = allSheets(before).length;
   const now = allSheets(after).length;
   const pages = now < was && out.removed.some((name) => name.startsWith("Sheet ")) ? `The set has ${now} Sheets now. It had ${was}.` : "";
-  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}), ...(pages ? { pages } : {}) };
+  const moved = movedSchedules(before, after);
+  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}), ...(pages ? { pages } : {}), ...(moved.length > 0 ? { moved } : {}) };
+}
+
+/** Each schedule a removed Sheet printed, and the Sheet it prints on now. */
+function movedSchedules(before: PlotDocument, after: PlotDocument): string[] {
+  const now = allSheets(after);
+  const ids = new Set(now.map((sheet) => sheet.id));
+  const out: string[] = [];
+  for (const sheet of allSheets(before)) {
+    if (ids.has(sheet.id)) continue;
+    for (const kind of setScheduleKindsOnSheet(sheet)) {
+      const on = setScheduleSheetsOf(now, kind).map((one) => drawingNumber(one.id));
+      const what = `${SET_SCHEDULE_INFO[kind].title} (was ${drawingNumber(sheet.id)})`;
+      const text = on.length > 0 ? `${what} is on ${on.join(", ")} now` : `${what} is no longer in the set`;
+      if (!out.some((line) => line.startsWith(`${SET_SCHEDULE_INFO[kind].title} (`))) out.push(text);
+    }
+  }
+  return out;
 }
