@@ -209,6 +209,8 @@ export function typicalView(document: PlotDocument, typical: Typical) {
     cableLabelRule: typical.cableLabelRule,
     devices: users,
     wiring: wiring ? wiringView(wiring) : null,
+    // The summary above is for reading; the wiring to change and send back is another shape (Mt Vernon gap 9).
+    ...(wiring ? { wiringToEdit: `plot spec from <job> ${typicalCode(typical)} --out wiring.json` } : {}),
   };
 }
 

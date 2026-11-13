@@ -24,11 +24,27 @@ import { read, write, type Command } from "./command-types.ts";
 
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
 export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
-  const spec = parseWiring(readJson(need(args, name, "the wiring as a JSON file"), "The wiring"));
-  if (!spec) throw new Error("That is not wiring: it needs context, parts and cables");
+  const raw = readJson(need(args, name, "the wiring as a JSON file"), "The wiring");
+  const spec = parseWiring(raw);
+  if (!spec) throw new Error(notWiringWords(raw));
   const problems = lintSpec(spec).errors;
   if (problems.length && !bool(args, "force")) throw new Error(`Fix the wiring first (or pass --force):\n- ${problems.join("\n- ")}`);
   return spec;
+}
+
+/**
+ * Why a file is no wiring. `typical show`'s wiring is a summary (terminals as words, "RJ45 [data]"): it read as
+ * wiring to the hub, and `typical new --wiring` refused it with no word on where the real one is (Mt Vernon gap 9).
+ */
+export function notWiringWords(raw: unknown): string {
+  // The wiring alone, the show result, or the whole reply ({ ok, result: { wiring } }).
+  const top = raw as { wiring?: unknown; result?: { wiring?: unknown } } | null;
+  const body = top?.wiring ?? top?.result?.wiring ?? raw;
+  const parts = (body as { parts?: unknown } | null)?.parts;
+  const summary = Array.isArray(parts) && parts.some((part) => Array.isArray((part as { terminals?: unknown })?.terminals) && ((part as { terminals: unknown[] }).terminals).some((terminal) => typeof terminal === "string"));
+  return summary
+    ? "That is the summary `plot typical show` prints, not wiring. Get the wiring to change with `plot spec from <job> <code> --out wiring.json`, then send that file back."
+    : "That is not wiring: it needs context, parts and cables. `plot spec from <job> <code>` prints a Typical's wiring to start from.";
 }
 
 /** Door families by lock, as the EDC library numbers them: maglock doors are B (B4, B5), strike and lockset doors A. */
