@@ -139,6 +139,18 @@ export function isWirelessDoor(door: Pick<JobDoor, "wiring">): boolean {
   return !!spec && spec.cables.length === 0 && spec.parts.some((p) => p.kind === "lock" && /wireless/i.test(`${p.label} ${p.keyText ?? ""}`));
 }
 
+/**
+ * A wireless lock that stands alone, set up at the lock or in its own app with no gateway or panel (an owner's
+ * ENGAGE BE467F in basic mode, Mt Vernon gap 2): its wiring's notes or the lock's words say so. Not a lock the
+ * "No gateway" check asks a gateway for.
+ */
+export function isStandaloneLock(spec: TypicalSpec | undefined): boolean {
+  if (!spec) return false;
+  const lock = spec.parts.find((p) => p.kind === "lock");
+  const text = [lock?.label ?? "", lock?.keyText ?? "", ...(spec.notes?.paragraphs ?? [])].join(" ");
+  return /\bstands? ?-?alone\b|\bstandalone\b|\boffline\b|\bno gateway\b/i.test(text);
+}
+
 /** Which radio a wireless lock speaks: AD-400/AD-300 on a PIM, LE/NDE/Control on ENGAGE. Null: not known. */
 export function lockLineOf(spec: TypicalSpec | undefined): LockLine | null {
   const lock = spec?.parts.find((p) => p.kind === "lock");

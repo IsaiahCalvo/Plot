@@ -258,14 +258,17 @@ function zoneAmp(devices: readonly Device[], words: string): { amp: Device; chan
  * legend ("yy-Floor Number", "zz-Port Number"). With no legend: xx is the
  * floor and yy the Device number, as on Schneider's door details.
  */
-function placeholders(legend: readonly string[] | undefined): Map<string, string> {
-  const out = new Map<string, string>();
+function placeholders(legend: readonly string[] | undefined, order: readonly string[] = []): Map<string, string> {
+  const lines: [string, string][] = [];
   for (const line of legend ?? []) {
     const match = /^([a-z]{2})\s*-\s*(.+)$/i.exec(line.trim());
-    if (match) out.set(match[1]!.toLowerCase(), match[2]!.toLowerCase());
+    if (match) lines.push([match[1]!.toLowerCase(), match[2]!.toLowerCase()]);
   }
+  // A legend whose letters are not the rule's means them in order: "yy-Floor, zz-Device" under IC-xx-yy is xx the
+  // floor and yy the Device (Mt Vernon K1 read yy as the floor, so six stations on a floor all printed IC-02-02).
+  if (order.length > 0 && lines.length === order.length && lines.some(([ph]) => !order.includes(ph))) return new Map(lines.map(([, what], at) => [order[at]!, what]));
   // No legend: cableTag reads each placeholder by its place (xx-yy is floor, then Device).
-  return out;
+  return new Map(lines);
 }
 
 /**
@@ -305,13 +308,13 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
   const head = speakerHead(device, rule.split("-")[0]);
   if (tail && head) {
-    const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined);
+    const order = placeholderOrder(tail);
+    const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined, order);
     const far = portViewOfEnd(host, run.b);
     const farEq = run.b.kind === "port" || run.b.kind === "equipment" ? findEquipment(host, run.b.equipmentId)?.name ?? "" : "";
     const farKind = run.b.kind === "port" || run.b.kind === "equipment" ? findEquipment(host, run.b.equipmentId)?.kind : undefined;
     // A placeholder the legend does not name goes by its place, Schneider's way: the last
     // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
-    const order = placeholderOrder(tail);
     const zoneWords = deviceField(device, "zone").trim();
     const zone = zoneWords.split(/\s+/)[0] ?? "";
     const fedBy = zoneAmp(host.devices, zoneWords);

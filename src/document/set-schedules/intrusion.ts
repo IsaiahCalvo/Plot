@@ -1,5 +1,5 @@
 import type { Device } from "../device.ts";
-import { intrusionPoints, INTRUSION_ROLE_WORDS, type IntrusionPoint } from "../systems/intrusion-points.ts";
+import { intrusionPoints, INTRUSION_ROLE_WORDS, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -24,7 +24,7 @@ const COLUMNS: readonly SetColumn[] = [
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
-const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB" };
+const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS" };
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
@@ -33,7 +33,9 @@ export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
 function landsOn(p: IntrusionPoint): string {
   if (p.role === "bp") return "Network (WAN)";
   if (p.role === "wh") return "Network";
-  if (p.role === "db") return p.board ? `${p.board}, wireless${p.auto ? " (auto)" : ""}` : "No wireless hub";
+  // A BK22 on its own CAT6 joins the panel over the network, not a port (Type I13).
+  if (p.role === "kp" && p.input === "Network") return "Network (PoE)";
+  if (isWirelessRole(p.role)) return p.board ? `${p.board}, wireless${p.auto ? " (auto)" : ""}` : "No wireless hub";
   if (!p.board) return p.role === "ms" || p.role === "dpc" ? "No free zone" : "No panel";
   if (!p.input) return `${p.board}, no RS-485 chain free`;
   return `${p.board} ${p.input}${p.auto ? " (auto)" : ""}`;
@@ -62,9 +64,11 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   });
   const byPanel = (a: IntrusionPoint, b: IntrusionPoint) => a.panel.localeCompare(b.panel, undefined, { numeric: true });
   const zones = points.filter((p) => p.role === "ms" || p.role === "dpc").sort((a, b) => byPanel(a, b) || (a.zone || 1e6) - (b.zone || 1e6));
-  const bus = points.filter((p) => p.role === "be" || p.role === "kp" || p.role === "ss").sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
-  const heads = points.filter((p) => p.role === "bp" || p.role === "wh");
-  const wireless = points.filter((p) => p.role === "db").sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }));
+  const networked = (p: IntrusionPoint) => p.role === "kp" && p.input === "Network";
+  const bus = points.filter((p) => (p.role === "be" || p.role === "kp" || p.role === "ss") && !networked(p)).sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
+  const heads = points.filter((p) => p.role === "bp" || p.role === "wh" || networked(p));
+  const wireless = points.filter((p) => isWirelessRole(p.role)).sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }) || (a.role === b.role ? 0 : a.role === "wds" ? -1 : 1));
+  const wirelessWords = [wireless.some((p) => p.role === "wds") ? "Door Sensors" : "", wireless.some((p) => p.role === "db") ? "Panic Buttons" : ""].filter(Boolean).join(" and ");
   // Two panels (two schools on one set): each panel's zones and RS-485 Devices under its own heading, as each is wired.
   const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
   const split = panels.length > 1;
@@ -76,8 +80,8 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     ]),
     // A point that found no panel stays on the schedule, never dropped.
     ...(split ? [{ heading: "No Panel", rows: [...zones, ...bus].filter((p) => !panels.includes(p.panel)).map(row) }] : []),
-    { heading: "Wireless Devices (Panic Buttons)", rows: wireless.map(row) },
-    { heading: "Alarm Panels", rows: heads.map(row) },
+    { heading: `Wireless Devices (${wirelessWords || "Panic Buttons"})`, rows: wireless.map(row) },
+    { heading: heads.some(networked) ? "Alarm Panels and Network Devices" : "Alarm Panels", rows: heads.map(row) },
   ].filter((g) => g.rows.length > 0);
   return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };
 }

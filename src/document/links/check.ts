@@ -268,7 +268,14 @@ export function checkModel(host: CheckHost): ModelFinding[] {
       run.a.kind === "device" && deviceTypical(host, devices.get(run.a.deviceId)!)?.kind === "av";
     if (same.every(zoneLine)) continue;
     const first = same[0]!;
-    out.push(finding("Tag", `ctag:${first.id}`, `${countWord(same.length)} cables share tag ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
+    // Several Devices of one Type, none typed by hand: the Type's label rule and legend make the clash (Mt Vernon gap 4).
+    const typicals = new Set(same.map((run) => (run.a.kind === "device" && !run.label && devices.get(run.a.deviceId) ? deviceTypical(host, devices.get(run.a.deviceId)!) : null)));
+    const owners = new Set(same.map((run) => (run.a.kind === "device" ? run.a.deviceId : run.id)));
+    const ruled = typicals.size === 1 ? [...typicals][0] : null;
+    const why = ruled?.cableLabelRule.trim() && owners.size > 1
+      ? ` They come from Type ${typicalCode(ruled)}'s label rule ${ruled.cableLabelRule.trim()}: check its legend says which letters are the floor and which the Device number.`
+      : " Give each its own label.";
+    out.push(finding("Tag", `ctag:${first.id}`, `${countWord(same.length)} cables share tag ${cableTag(host, first)}.${why}`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }
   for (const same of seen.values()) {
     if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Devices are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));

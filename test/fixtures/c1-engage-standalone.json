@@ -1,0 +1,53 @@
+{
+ "title": "Door Type C1 Layout and Wiring",
+ "context": {
+  "kind": "door",
+  "widthIn": 36,
+  "heightIn": 84,
+  "frameIn": 3,
+  "hingeSide": "right",
+  "ceilingIn": 108,
+  "conduit": "3/4\u201d Conduit"
+ },
+ "parts": [
+  {
+   "id": "LK",
+   "kind": "lock",
+   "label": "Wireless Deadbolt",
+   "keyText": "Schlage, ENGAGE Wireless Keypad Deadbolt, BE467F",
+   "productId": "Schlage BE467F",
+   "size": {
+    "w": 3,
+    "h": 6.5,
+    "d": 2.5
+   },
+   "mount": {
+    "heightIn": 42,
+    "ref": "floor"
+   },
+   "slot": "latchEdge",
+   "face": "both",
+   "operable": true,
+   "elevation": {
+    "conduit": false
+   },
+   "terminals": [],
+   "byOthers": true
+  }
+ ],
+ "cables": [],
+ "deviceOrder": [],
+ "layout": {
+  "noWiringBox": true
+ },
+ "notes": {
+  "heading": "Door Operation",
+  "paragraphs": [
+   "Ingress: The resident unlocks the apartment door with the BE467F keypad, credential or the ENGAGE app. The lock stands alone: no gateway, no panel, no live control from the building access control.",
+   "Egress: Free egress at all times by the inside thumbturn.",
+   "Fire Alarm Condition: Battery lock, no wire to cut. It stays as it is.",
+   "No Cable: The lock runs on four AA batteries. Pull no cable to the door.",
+   "By Others: The owner furnishes and installs the lock. EDC sets up each lock in its own basic ENGAGE account (one per apartment, no shared credentials) and tests it."
+  ]
+ }
+}

@@ -62,6 +62,8 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   "ST-I": "Interior strobe",
   // The wireless panic button draws as a button, read by its job (Cape May, Verkada BR33).
   DB: "Wireless panic button",
+  // The battery door sensor shares the wired contact's figure (Verkada QC11-W).
+  WDS: "Wireless door sensor",
   EXP: "LENS expansion",
   LDB: "Lockdown button",
   LDS: "Lockdown station",
