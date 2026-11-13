@@ -14,6 +14,8 @@ import { patchingClosetGroups, type PatchingGroupHost } from "./patching-groups.
 import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
 import { patchingExcelKeys, sortPatchingLines, type PatchingPrintKey } from "./patching-print.ts";
+import { isDataType, patchRunOf, portViewOfEnd, runsOfDevice } from "./links/index.ts";
+import type { SlotHost } from "./links/slots.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -226,6 +228,12 @@ export type PatchingRowView = {
   readonly blockName?: string;
   /** The Device's Typical code ("N1"), for the printed row's detail reference; absent when it has none. */
   readonly typical?: string;
+  /**
+   * The jack this row is for when the Device has more than one data cable (2 for a two-jack outlet's
+   * second cable): the paper gives each jack its own row and port, as the Cable Schedule gives it its own
+   * line (Rahway Franklin hub fault 2). Absent on a Device's own row, which the grid and Excel edit.
+   */
+  readonly jack?: number;
 };
 
 /** A printed line: a closet heading across the table, or a Device's row. */
@@ -413,6 +421,44 @@ function rowViewOf(device: Device, closet: string, document: PatchingRowsHost): 
   };
 }
 
+/**
+ * A row for each of a Device's data cables after its first: the second jack of a two-jack outlet
+ * lands on its own switch port (`device cable-port --n 2`), which the Device's row cannot hold.
+ * Paper only: the row reads the run, and the Device's own row stays the one the grid and Excel edit.
+ */
+function jackRowsOf(document: PatchingRowsHost, row: PatchingRowView): PatchingRowView[] {
+  const host = document as Partial<SlotHost>;
+  if (!host.cableRuns || !host.cableTypes) return [];
+  const links = host as SlotHost;
+  const first = patchRunOf(links, row.deviceId);
+  const data = runsOfDevice(links, row.deviceId).filter((run) => !run.cord && run.id !== first?.id && run.cableTypeId !== null && isDataType(links.cableTypes.find((type) => type.id === run.cableTypeId)));
+  if (data.length === 0) return [];
+  const order = (slot: string | undefined): number => Number(/#(\d+)$/.exec(slot ?? "")?.[1] ?? 0);
+  return data
+    .sort((a, b) => order(a.slot) - order(b.slot) || (a.slot ?? "").localeCompare(b.slot ?? ""))
+    .map((run, at) => {
+      const port = portViewOfEnd(links, run.b);
+      return {
+        ...row,
+        switch: port.switch,
+        switchPort: port.switchPort,
+        patchPanelPort: port.patchPanelPort,
+        vlan: "",
+        ip: "",
+        subnetMask: "",
+        gateway: "",
+        mac: "",
+        jack: at + 2,
+      };
+    });
+}
+
+/** A Device's row and then a row for each further jack. */
+function deviceLines(document: PatchingRowsHost, device: Device, closet: string): PatchingLine[] {
+  const row = rowViewOf(device, closet, document);
+  return [row, ...jackRowsOf(document, row)].map((one) => ({ kind: "row" as const, row: one }));
+}
+
 export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
   return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading, document)));
 }
@@ -421,7 +467,7 @@ export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
 export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
   return patchingDeviceGroups(document).flatMap((group) => [
     ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
-    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading, document) })),
+    ...group.devices.flatMap((device) => deviceLines(document, device, group.closet ?? group.heading)),
   ]);
 }
 
@@ -750,7 +796,8 @@ export function patchingTableOf(document: PatchingRowsHost, cells: "shown" | "ty
   const tagAt = keys.indexOf("tag");
   return [
     headers,
-    ...sortPatchingLines(patchingLinesOf(document), document).map((line) =>
+    // A further jack's row is paper only: Excel keeps one row a tag, so a round trip edits the Device.
+    ...sortPatchingLines(patchingLinesOf(document).filter((line) => line.kind === "band" || line.row.jack === undefined), document).map((line) =>
       line.kind === "band" ? keys.map((_key, at) => (at === tagAt ? line.heading : "")) : keys.map((key) => (cells === "typed" && key === "description" ? line.row.description : xlsxCell(line.row, key))),
     ),
   ];
