@@ -1407,4 +1407,27 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await onRow()).toBe("B1");
     await page.context().close();
   }, 120_000);
+  it("90 degrees left in the card's More, pressed by key, keeps the keys through the turn and its Undo, so Enter turns it again", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.className || "none");
+    const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
+    await page.locator(".pp-more-btn").first().focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#pp-more-page button:visible").filter({ hasText: /^90° left/ }).first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    // The turn painted the plan and the keys went to it, so a second Enter did nothing.
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Rotate plan/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForTimeout(400);
+    expect(await active()).toMatch(/^90° left/);
+    // Ctrl+Z there turned it back and dropped the keys on the plan too.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => !/Rotate plan/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForTimeout(400);
+    expect(await active()).toMatch(/^90° left/);
+    expect(await undoWords()).not.toMatch(/Rotate plan/);
+    await page.context().close();
+  }, 120_000);
 });

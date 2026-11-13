@@ -1,6 +1,7 @@
 import { planTurnRefusal, turnedPdfBytes, type PlanTurn } from "../document/turn-plan.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
+import { keepKeysOn } from "../shell/keep-keys.ts";
 
 /**
  * Rotate plan 90° on the desk (Davion gap 24, turn-plan.ts): the plan's
@@ -44,6 +45,10 @@ function onClick(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-turn-plan]:not(:disabled)") : null;
   if (!target) return;
   event.preventDefault();
+  // Pressed by key, the button keeps the keys through the turn's paint, so Enter again turns it again:
+  // they went to the plan, and a second Enter did nothing (round four, fault 92). The page turns a moment
+  // after the press, so the watch runs longer than a plain button's.
+  if (event.detail === 0) keepKeysOn(`[data-turn-plan="${CSS.escape(target.dataset.turnPlan ?? "")}"]`, 400);
   void turnPlan(target.dataset.turnPlan === "-90" ? -90 : 90);
 }
 
