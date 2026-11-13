@@ -781,7 +781,7 @@ export type PlotAction =
   | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
   /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
   | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
-  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
+  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle; readonly turnDeg?: number }
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }

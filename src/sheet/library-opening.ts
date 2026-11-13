@@ -12,7 +12,7 @@ import { nearestWall, placeOn } from "./wall-tools.ts";
  * scale and moves with the Wall, exactly as if the Opening tool had placed it.
  * Off a Wall it stays a loose symbol, which is what a door on a bare Underlay
  * wants. The symbols the Opening model has no kind for (revolving, overhead,
- * folding, a cased opening) stay symbols even on a Wall, and the toast says so
+ * folding) stay symbols even on a Wall, and the toast says so
  * and names the Opening tool.
  *
  * Why this and not "always steer to the Opening tool": the Opening is already
@@ -38,7 +38,7 @@ const BY_SYMBOL: Readonly<Record<string, OpeningFact | null>> = {
   "drawio-floorplan/door-bi-fold": null,
   "drawio-floorplan/door-overhead": null,
   "drawio-floorplan/door-accordion": null,
-  "drawio-floorplan/opening": null,
+  "drawio-floorplan/opening": { kind: "cased" },
 };
 
 /** The Opening a library symbol turns into on a Wall; null when it has none. */
