@@ -4,7 +4,7 @@ import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
 import { closetSpotOn, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
-import { nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
+import { beyondFtOf, nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import { normalizeAxisDeg, sheetAxisDeg } from "../trace.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
@@ -236,7 +236,7 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel, sheet) : null;
   const leg = end && landing ? backboneFeet(host, end, landing) : 0;
   const rise = end ? riseFeet(host, sheet, end) : 0;
-  const feet = routeLengthIn(route.points, at) / scale / 12 + rise;
+  const feet = routeLengthIn(route.points, at) / scale / 12 + rise + beyondFtOf(sheet.pathways ?? [], route);
   const riser = end ? riseWords(sheet, end, rise) : "";
   // A leg nothing measures (two closets no plan shows together) keeps the drawn part, and says so.
   if (leg === null) return { feet: total(host, feet), pathway: `${label}${riser}${backboneWords(end, landing)} (not counted)`, estimated: false };
@@ -264,7 +264,7 @@ function along(host: Host, sheet: Sheet, pick: Run | undefined, scale: number, a
   const leg = backboneFeet(host, pick.end, landing);
   if (leg === null) return null;
   const rise = riseFeet(host, sheet, pick.end);
-  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + leg, words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise)}${backboneWords(pick.end, landing)}` };
+  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + leg + beyondFtOf(sheet.pathways ?? [], pick.run), words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise)}${backboneWords(pick.end, landing)}` };
 }
 
 /** Square across to the nearest closet the Sheet shows, then on by backbone. */

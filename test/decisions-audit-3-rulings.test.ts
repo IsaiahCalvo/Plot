@@ -163,6 +163,20 @@ describe("C1: a wireless lock lands on its gateway, the gateway on the panel", (
     expect(words.some((w) => /^To Schlage PIM400-485 Gateway \(Typ\. of 1\):/.test(w))).toBe(true);
     expect(words.some((w) => /Wireless Locks/.test(w))).toBe(false);
   });
+
+  it("the gateway's line says how many wireless locks it serves, and an existing gateway stays for them", () => {
+    const job = withClosets(lockJob("LP1502"), [{ id: "mdf", name: "MDF", floor: 1 }]);
+    const label = (doc: PlotDocument) => buildRiserModel(doc as never).groups.map((g) => g.label).find((text) => /Gateway/.test(text));
+    expect(label(job)).toMatch(/^To Schlage PIM400-485 Gateway \(Typ\. of 1\): \S+; serving \(1\) wireless lock$/);
+    // Manchester Phase 3: new locks on hubs already on the wall. The riser dropped the hubs with every existing Device.
+    const gateway = job.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-M4")!;
+    const reused = { ...job, devices: job.devices.map((d) => (d.id === gateway.id ? { ...d, status: "existing" as const } : d)) };
+    expect(label(reused)).toMatch(/^To Existing Schlage PIM400-485 Gateway \(Typ\. of 1\): \S+; serving \(1\) wireless lock$/);
+    // An existing gateway no new lock talks to still leaves the riser.
+    const lock = job.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-C1")!;
+    const idle = { ...reused, devices: reused.devices.filter((d) => d.id !== lock.id) };
+    expect(label(idle)).toBeUndefined();
+  });
 });
 
 describe("G02 hangs the paging head end and the master clock", () => {

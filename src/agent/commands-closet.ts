@@ -112,14 +112,22 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet edit",
-    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off]',
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--backbone none|existing]',
     summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const patch = closetPatch(args);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents or --verify");
-        return [{ type: "editCloset", closetId: closet.id, patch }];
+        // --backbone none|existing on a closet already in the job: its backbones go, or read Existing (By Others).
+        const backbone = flag(args, "backbone")?.trim().toLowerCase();
+        if (backbone !== undefined && backbone !== "none" && backbone !== "existing") throw new ArgsError("--backbone takes none or existing. Add one with: plot riser backbone add");
+        const mine = backbone === undefined ? [] : closetPlanOf(doc).backbones.filter((item) => item.fromClosetId === closet.id);
+        if (backbone !== undefined && mine.length === 0 && Object.keys(patch).length === 0) throw new ArgsError(`No backbone leaves ${closet.name}. See them with: plot riser show`);
+        if (backbone === undefined && Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents, --verify or --backbone");
+        return [
+          ...(Object.keys(patch).length ? [{ type: "editCloset", closetId: closet.id, patch } as PlotAction] : []),
+          ...mine.map((item) => (backbone === "none" ? ({ type: "deleteBackbone", backboneId: item.id } as PlotAction) : ({ type: "editBackbone", backboneId: item.id, existing: true } as PlotAction))),
+        ];
       }),
   },
   {
