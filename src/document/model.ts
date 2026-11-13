@@ -668,7 +668,17 @@ export type PlotAction =
    * plan keeps its spot and size on the Sheet, its crop (carried into the new pixels), Drawing Scale and look, so
    * nothing drawn on it moves. The new picture must have the old one's shape.
    */
-  | { readonly type: "swapUnderlayPicture"; readonly sheetId: string; readonly fileName: string; readonly mimeType: string; readonly bytesBase64: string; readonly sourceWidth: number; readonly sourceHeight: number }
+  | {
+      readonly type: "swapUnderlayPicture";
+      readonly sheetId: string;
+      readonly fileName: string;
+      readonly mimeType: string;
+      readonly bytesBase64: string;
+      readonly sourceWidth: number;
+      readonly sourceHeight: number;
+      /** The picture is the scan a PDF plan held, taken out for Clean scan: the PDF plan becomes this picture plan. */
+      readonly fromPdfScan?: true;
+    }
   /** Trace (trace.ts): the building's axis, and whether the photo prints. */
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   /** Crop plan (underlay-clip.ts): show only this part of the page, in the page's units from its top left. */
@@ -3095,7 +3105,7 @@ function applyActionCore(input: {
     case "swapUnderlayPicture": {
       const current = requireSheet(document, action.sheetId);
       const was = current.viewport.underlay;
-      if (!was || was.source.kind !== "image") throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Sheet has none.");
+      if (!was || (was.source.kind !== "image" && !(action.fromPdfScan && was.source.kind === "pdf"))) throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Sheet has none.");
       if (classifyUnderlay({ fileName: action.fileName, mimeType: action.mimeType }) !== "image") throw new PlotDocumentError("Swap picture takes a PNG or JPEG.");
       if (!action.bytesBase64 || !(action.sourceWidth > 0) || !(action.sourceHeight > 0)) throw new PlotDocumentError("The new picture is empty.");
       const shapeOld = was.source.width / was.source.height;
@@ -3107,9 +3117,13 @@ function applyActionCore(input: {
       const ky = action.sourceHeight / was.source.height;
       const clip = was.clip ? { x0: was.clip.x0 * kx, y0: was.clip.y0 * ky, x1: was.clip.x1 * kx, y1: was.clip.y1 * ky } : undefined;
       // A clean scan was of the old picture: the new one comes in as it is.
-      const { asScanned: _scan, clean: _clean, ...rest } = was.source;
-      const source = { ...rest, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight };
-      const underlay: Underlay = { ...was, source, ...(clip ? { clip } : {}) };
+      const { asScanned: _scan, clean: _clean, printed: _printed, ...rest } = was.source;
+      // From a PDF's scan the page's own words go: it is a picture of one page now, in pixels.
+      const fromPdf = was.source.kind === "pdf" ? { kind: "image" as const, page: 1, pageCount: 1, unit: "px" as const } : {};
+      const source = { ...rest, ...fromPdf, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight, ...(was.source.kind === "image" && was.source.printed ? { printed: was.source.printed } : {}) };
+      // A page of a many-page PDF kept its scale under its page number; the picture is page 1.
+      const pageScales = was.source.kind === "pdf" ? was.pageScales.filter((scale) => scale.page === was.source.page).map((scale) => ({ ...scale, page: 1 })) : was.pageScales;
+      const underlay: Underlay = { ...was, source, pageScales, ...(clip ? { clip } : {}) };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
     case "restoreUnderlayScan": {
