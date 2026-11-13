@@ -23,11 +23,18 @@ export const MOUNT_HEIGHT_MAX_IN = 720;
  */
 export const MOUNT_HEIGHT_VERIFY = /^(field verify|verify in field)$/i;
 
+/**
+ * A place in words, not a height: "Above ceiling, 10 ft coil" (Mt Vernon gap 10, a future-use outlet's coil),
+ * "In ceiling", "On roof". The cell prints the words; reach and cable length use the Typical's height, as with
+ * "Field verify". Made by Claude; Isaiah may overrule.
+ */
+export const MOUNT_HEIGHT_PLACE = /^(?:(?:above|below|under|in|at|on)\s+(?:the\s+|finished\s+)?(?:ceiling|roof|floor|slab|plenum|grade|pole|wall)|(?:ceiling|roof|plenum)(?:\s+mount(?:ed)?)?)\b/i;
+
 export function mountHeightProblem(text: string): string | null {
   const t = text.trim();
-  if (!t || MOUNT_HEIGHT_VERIFY.test(t)) return null;
+  if (!t || MOUNT_HEIGHT_VERIFY.test(t) || MOUNT_HEIGHT_PLACE.test(t)) return null;
   const inches = /^-/.test(t) ? null : parseHeightIn(t);
-  if (inches === null || inches <= 0) return `Type a Mount Height above the floor, like 10 ft or 10'-0", or "Field verify" when the drawings give none. Plot can't read "${t}".`;
+  if (inches === null || inches <= 0) return `Type a Mount Height above the floor, like 10 ft or 10'-0", a place like "Above ceiling", or "Field verify" when the drawings give none. Plot can't read "${t}".`;
   if (inches > MOUNT_HEIGHT_MAX_IN) return `Type a Mount Height of 60 ft or less. "${t}" is taller than Plot takes.`;
   return null;
 }

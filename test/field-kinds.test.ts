@@ -186,7 +186,7 @@ describe("schedule cells: a number-only column refuses letters as typed", () => 
     expect(cellKindOf(view([{ key: "fps" }], { customKeys: ["c1"] }), 0)).toBeNull();
   });
 
-  it("a height takes feet, inches and AFF, and no other word", () => {
+  it("a height takes feet, inches, AFF and place words, and no other word", () => {
     for (const good of ["10 ft", "10'-0\"", "96", "96 in", "8'-6\" AFF", "10 f", "9' a"]) expect(fits("height", good), good).toBe(true);
     for (const bad of ["ten", "10 m", "10 high"]) expect(fits("height", bad), bad).toBe(false);
     expect(offer("whole", "1", "x", "")).toEqual({ insert: null, refused: true });
