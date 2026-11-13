@@ -1,5 +1,5 @@
 import { degrees, PDFDocument } from "pdf-lib";
-import type { Device } from "./device.ts";
+import { turnedTagAt, type Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 import { rotateShapeAbout, turnPoint, type Point } from "./shapes.ts";
@@ -95,7 +95,7 @@ export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device
       ...(device.movedFrom ? { movedFrom: { ...device.movedFrom, ...turn(device.movedFrom) } } : {}),
       ...(device.symbolAt ? { symbolAt: { ...device.symbolAt, ...(deg === 90 ? { dxIn: -device.symbolAt.dyIn, dyIn: device.symbolAt.dxIn } : { dxIn: device.symbolAt.dyIn, dyIn: -device.symbolAt.dxIn }) } } : {}),
       // A tag he set beside its symbol stays on the same side of it as the plan turns.
-      ...(device.tagAt ? { tagAt: deg === 90 ? { ...device.tagAt, dxIn: -device.tagAt.dyIn, dyIn: device.tagAt.dxIn } : { ...device.tagAt, dxIn: device.tagAt.dyIn, dyIn: -device.tagAt.dxIn } } : {}),
+      ...(device.tagAt ? { tagAt: turnedTagAt(device.tagAt, (v) => (deg === 90 ? { dxIn: -v.dyIn, dyIn: v.dxIn } : { dxIn: v.dyIn, dyIn: -v.dxIn })) } : {}),
       ...(device.tagKept ? { tagKept: { ...device.tagKept, ...(deg === 90 ? { dxIn: -device.tagKept.dyIn, dyIn: device.tagKept.dxIn } : { dxIn: device.tagKept.dyIn, dyIn: -device.tagKept.dxIn }) } } : {}),
     };
   });

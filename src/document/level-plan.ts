@@ -1,5 +1,5 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFName, PDFOperator, PDFOperatorNames, popGraphicsState, pushGraphicsState } from "pdf-lib";
-import type { Device } from "./device.ts";
+import { turnedTagAt, type Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
 import { pagePictureShapes } from "./move-plan.ts";
 import type { Sheet } from "./sheet.ts";
@@ -305,7 +305,7 @@ export function levelPlanContents(input: { sheet: Sheet; devices: readonly Devic
       ...(device.movedFrom ? { movedFrom: { ...device.movedFrom, ...turn(device.movedFrom) } } : {}),
       ...(device.symbolAt ? { symbolAt: lean(device.symbolAt) } : {}),
       // A tag he set beside its symbol keeps its side for a small turn: the offset is left as he set it.
-      ...(device.tagAt && Math.abs(deg) > 45 ? { tagAt: lean(device.tagAt) } : {}),
+      ...(device.tagAt && Math.abs(deg) > 45 ? { tagAt: turnedTagAt(device.tagAt, (v) => { const q = lean(v); return { dxIn: q.dxIn, dyIn: q.dyIn }; }) } : {}),
       ...(device.tagKept && Math.abs(deg) > 45 ? { tagKept: lean(device.tagKept) } : {}),
     };
   });

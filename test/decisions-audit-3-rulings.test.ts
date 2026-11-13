@@ -17,6 +17,7 @@ import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
 import { NQ_RACK } from "../src/document/typical-gen/presets/av-nyquist-parts.ts";
 import { NET_W2 } from "../src/document/typical-gen/presets/net-ap.ts";
 import { generateTypical } from "../src/document/typical-gen/index.ts";
+import { modelFindings } from "../src/document/links/document.ts";
 
 /**
  * The coordinator's rulings on decisions audit 3 (2026-10-03,
@@ -163,6 +164,20 @@ describe("C1: a wireless lock lands on its gateway, the gateway on the panel", (
     expect(words.some((w) => /^To Schlage PIM400-485 Gateway \(Typ\. of 1\):/.test(w))).toBe(true);
     expect(words.some((w) => /Wireless Locks/.test(w))).toBe(false);
   });
+
+  it("the gateway's line says how many wireless locks it serves, and an existing gateway stays for them", () => {
+    const job = withClosets(lockJob("LP1502"), [{ id: "mdf", name: "MDF", floor: 1 }]);
+    const label = (doc: PlotDocument) => buildRiserModel(doc as never).groups.map((g) => g.label).find((text) => /Gateway/.test(text));
+    expect(label(job)).toMatch(/^To Schlage PIM400-485 Gateway \(Typ\. of 1\): \S+; serving \(1\) wireless lock$/);
+    // Manchester Phase 3: new locks on hubs already on the wall. The riser dropped the hubs with every existing Device.
+    const gateway = job.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-M4")!;
+    const reused = { ...job, devices: job.devices.map((d) => (d.id === gateway.id ? { ...d, status: "existing" as const } : d)) };
+    expect(label(reused)).toMatch(/^To Existing Schlage PIM400-485 Gateway \(Typ\. of 1\): \S+; serving \(1\) wireless lock$/);
+    // An existing gateway no new lock talks to still leaves the riser.
+    const lock = job.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-C1")!;
+    const idle = { ...reused, devices: reused.devices.filter((d) => d.id !== lock.id) };
+    expect(label(idle)).toBeUndefined();
+  });
 });
 
 describe("G02 hangs the paging head end and the master clock", () => {
@@ -187,5 +202,29 @@ describe("W2's junction box callout ends in a word", () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect(words).toContain("For");
     expect(words).toContain("Access Point");
+  });
+});
+
+describe("a door whose own Device is its controller (Verkada TD33 intercom)", () => {
+  const lib = builtinTypicalsLibrary();
+  const own = lib.typicals.find((t) => t.kind === "door" && (t.wiring?.cables ?? []).some((c) => !!(c as { homePart?: string }).homePart && /intercom/i.test(c.home ?? "")))!;
+  const plain = lib.typicals.find((t) => typicalCode(t) === "A1")!;
+  const door = (typical: typeof own): PlotDocument => {
+    let doc = newProjectDocument({ name: "Doors" });
+    const sheet = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: sheet, blockId: "block-cr", xIn: 2, yIn: 4 } });
+    doc = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical, cableTypes: lib.cableTypes, id: "job-door" } });
+    return applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: "job-door" } } });
+  };
+  const open = (doc: PlotDocument): string[] => modelFindings(doc).filter((f) => /has no far end/.test(f.text)).map((f) => f.text);
+
+  it("warns of no far end only for its data cable: the detail lands the rest", () => {
+    expect(own).toBeDefined();
+    // Clifton access: ten "Not landed" warnings for two TD33 doors whose Cable Schedule rows each read a To.
+    expect(open(door(own)).every((text) => /\(A\d\)/.test(text))).toBe(true);
+  });
+
+  it("a plain reader door with no panel in the job still says so", () => {
+    expect(open(door(plain)).some((text) => !/\(A\d\)/.test(text))).toBe(true);
   });
 });

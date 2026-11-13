@@ -21,6 +21,8 @@ export const U = {
   closetDash: [10.8, 6.48] as const,
   tickRx: 1.7,
   tickRy: 3.4,
+  /** A junction dot's radius, where a closet's feed joins a trunk running on up and down. */
+  dotR: 1.4,
   bend: 7.7,
   /** Floor lines run 18 u in from each side; the floor's name sits 5 u above its line, flush right. */
   floorInset: 18,

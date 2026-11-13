@@ -63,6 +63,24 @@ function systemLanded(host: CheckHost, run: CableRun, device: Device | undefined
   return !!typical && SYSTEM_KINDS.includes(typical.kind);
 }
 
+/**
+ * An intercom that is its own door controller (Verkada TD33, TD53): its reader, REX, contact and lock cables
+ * end on the intercom or the lock supply its detail draws, with no panel in the job. The Cable Schedule prints
+ * that To end from the Typical's wiring, so the cable has a far end (Clifton access: ten "Not landed" warnings
+ * for two doors whose rows each read a To). Data cables still need a switch port.
+ */
+function detailLanded(host: CheckHost, run: CableRun, device: Device | undefined): boolean {
+  if (!device || !run.cableTypeId) return false;
+  const code = findCableType(host.cableTypes, run.cableTypeId)?.code;
+  if (!code || /^A\d+$/i.test(code)) return false;
+  const typical = deviceTypical(host, device);
+  if (!typical) return false;
+  // Only on a door whose own Device is the controller: some cable of the detail ends on the Device itself (homePart).
+  const wiring = typical.wiring?.cables ?? [];
+  if (!wiring.some((cable) => !!(cable as { homePart?: string }).homePart)) return false;
+  return (wiringCablesOf(host, run, typical) ?? []).some((cable) => !!cable.home?.trim() && !/\b(access control|panel|controller|acp)\b/i.test(cable.home));
+}
+
 function cableName(host: CheckHost, run: CableRun): string {
   const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code : undefined;
   const tag = cableTag(host, run);
@@ -100,7 +118,7 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     }
     // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
-    if (!reused && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device)) || run.a.kind === "open")) {
+    if (!reused && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device) && !detailLanded(host, run, device)) || run.a.kind === "open")) {
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }

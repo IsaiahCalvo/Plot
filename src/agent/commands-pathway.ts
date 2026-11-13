@@ -22,7 +22,7 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 type TagSaid = { device: string; landed?: [number, number]; prints: [number, number]; paper: string; centersIn: number; clearIn: number; leader: boolean; note?: string };
 
 /** Where a pinned tag will print: the settled spot, and its distances on the set's paper (Specialty Steel: "a pin of 1.1 printed about 0.5 in from the symbol"). */
-function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number; exact?: true }): TagSaid[] {
+function tagSaid(document: PlotDocument, device: PlotDocument["devices"][number], at: { dxIn: number; dyIn: number; exact?: true; knee?: { dxIn: number; dyIn: number } }): TagSaid[] {
   if (device.placement.kind !== "placed") return [];
   const placement = device.placement;
   const sheet = allSheets(document).find((item) => item.id === placement.sheetId);
@@ -60,6 +60,7 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
         ...(pathway.size ? { size: pathway.size } : {}),
         ...(pathway.toLabel ? { to: pathway.toLabel } : {}),
         ...(pathway.spacingFt ? { spacingFt: pathway.spacingFt } : {}),
+        ...(pathway.beyondFt ? { beyondFt: pathway.beyondFt } : {}),
         points: pathway.points.map((point) => [round(point.xIn), round(point.yIn)]),
         devices: pathway.deviceIds.map((id) => tags.get(id) ?? id),
         // Real feet along the route at the plan's scale; null with no scaled plan.
@@ -105,6 +106,13 @@ function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: n
   if (flag(args, "to") !== undefined) patch.toLabel = /^\s*(none|-)?\s*$/i.test(flag(args, "to")!) ? "" : flag(args, "to");
   const spacing = num(args, "spacing");
   if (spacing !== undefined) patch.spacingFt = spacing;
+  // --beyond 150: the run goes on that many feet past its last point, off a cropped plan. none clears it.
+  const beyond = flag(args, "beyond");
+  if (beyond !== undefined) {
+    if (/^\s*(none|0)?\s*$/i.test(beyond)) patch.beyondFt = null;
+    else if (Number.isFinite(Number(beyond))) patch.beyondFt = Number(beyond);
+    else throw new ArgsError(`--beyond takes feet, like 150, or none. "${beyond}" is neither.`);
+  }
   if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
   const square = squareArg(args);
   if (square !== undefined && (patch.points ?? drawn)) patch.points = squaredRoute(patch.points ?? drawn!, square);
@@ -154,7 +162,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway add",
-    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
     summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it; with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -168,7 +176,7 @@ export const PATHWAY_COMMANDS: Command[] = [
         if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
         const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
         const id = crypto.randomUUID();
-        const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, deviceIds: patch.deviceIds };
+        const action: PlotAction = { type: "drawPathway", id, sheetId: sheet.id, kind, points, size: patch.size ?? (trunk ? trunk.pathway.size : undefined), toLabel: patch.toLabel ?? trunk?.pathway.toLabel, spacingFt: patch.spacingFt ?? trunk?.pathway.spacingFt, ...(patch.beyondFt ? { beyondFt: patch.beyondFt } : {}), deviceIds: patch.deviceIds };
         // A leg that rides a trunk passes every Device on it, and they have routes of their own: it serves the Devices
         // named and no other (DO-2-03, only passed, joined DO-2-04's run).
         // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
@@ -178,13 +186,13 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--spacing 5] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--spacing 5] [--beyond 150|none] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
     summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), J-hook spacing, route or Devices. --square alone squares the route it has (see pathway add).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
         const patch = patchArgs(doc, args, pathway.points);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --spacing, --points, --square or --devices");
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --spacing, --beyond, --points, --square or --devices");
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
       }),
   },
@@ -206,8 +214,8 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "device tag",
-    usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
-    summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
+    usage: "plot device tag <job> <device...> (--at dx,dy [--knee kx,ky] | --back)",
+    summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. --knee kx,ky bends the leader there on its way to the bubble (counted from the symbol's middle too), to take it round a room name or a wall; with none the leader runs straight. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
     run: (ctx, args) => {
       let said: TagSaid[] = [];
       const result = write(ctx, args, (doc) => {
@@ -215,8 +223,12 @@ export const PATHWAY_COMMANDS: Command[] = [
         if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
         const at = flag(args, "back") !== undefined ? null : parsePairArg(args, "at", "the offset, like 0.4,-0.3, or --back");
         const devices = refs.map((ref) => findDeviceRef(doc, ref));
-        if (at) said = devices.flatMap((device) => tagSaid(doc, device, { dxIn: at.x, dyIn: at.y, exact: true }));
-        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: at ? { dxIn: at.x, dyIn: at.y, exact: true } : null }];
+        // --knee: where the leader bends, counted from the symbol's middle as --at is. His path round a room name or a wall.
+        const bend = flag(args, "knee") !== undefined ? parsePairArg(args, "knee", "where the leader bends, like 0.4,0 (from the symbol's middle, as --at)") : null;
+        if (bend && !at) throw new ArgsError("--knee goes with --at: the bubble's spot, then where its leader bends on the way.");
+        const spot = at ? { dxIn: at.x, dyIn: at.y, exact: true as const, ...(bend ? { knee: { dxIn: bend.x, dyIn: bend.y } } : {}) } : null;
+        if (spot) said = devices.flatMap((device) => tagSaid(doc, device, spot));
+        return [{ type: "setDeviceTag", deviceIds: devices.map((device) => device.id), at: spot }];
       });
       if (!said.length) return result;
       if (flag(args, "dry-run")) return { ...result, tags: said };

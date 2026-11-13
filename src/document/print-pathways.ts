@@ -1,3 +1,4 @@
+import type { RunLeave } from "./pathway-scene.ts";
 import type { Device } from "./device.ts";
 import type { Point } from "./geom.ts";
 import { HALO_COLOR } from "./halo.ts";
@@ -46,8 +47,8 @@ export const PATHWAY_LABEL_MIN_PT = 7;
  * over the plan and under the Devices, as the desk stacks them. The caller
  * has already clipped to the Viewport.
  */
-export function drawPathways(page: PdfPageBuilder, document: { readonly layers?: readonly Layer[]; readonly devices: readonly Device[] }, sheet: Sheet): void {
-  const quiet = pathwayScene(sheet, document.devices);
+export function drawPathways(page: PdfPageBuilder, document: { readonly layers?: readonly Layer[]; readonly devices: readonly Device[] }, sheet: Sheet, leaving: ReadonlyMap<string, RunLeave> = new Map()): void {
+  const quiet = pathwayScene(sheet, document.devices, leaving);
   if (quiet.length === 0) return;
   const kindOf = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway.kind]));
   const apart = homeRunsStandApart(sheet);

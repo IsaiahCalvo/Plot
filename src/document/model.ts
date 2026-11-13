@@ -230,6 +230,7 @@ import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { fitNotesFrame, legacyNotesPlaced, wasAutoHeight } from "./notes-fit.ts";
+import { notesFreedOffPlan } from "./notes-off-plan.ts";
 import { withGeneralNotes } from "./general-notes.ts";
 import { isFloorPlanSheet } from "./plan-furniture.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
@@ -723,7 +724,7 @@ export type PlotAction =
   /** Turn two radios to face each other and pair them, one undo step. */
   | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
-  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number; readonly exact?: true } | null }
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number; readonly exact?: true; readonly knee?: { readonly dxIn: number; readonly dyIn: number } } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   /** Visio's pin on each Device: where it turns about, as fractions of its symbol. Null puts it back to the Block's. */
   | { readonly type: "setDevicePin"; readonly deviceIds: readonly string[]; readonly pin: DevicePin | null }
@@ -2112,7 +2113,17 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return syncStep(input.document, held, input.action);
+  return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
+}
+
+/** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
+function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: PlotAction): PlotDocument {
+  if (after === before) return after;
+  if (action.type !== "placeUnderlay" && action.type !== "setUnderlayClip" && action.type !== "clearUnderlayClip" && action.type !== "resizePlan" && action.type !== "movePlan" && action.type !== "nudgeUnderlay") return after;
+  const now = findSheet(after, action.sheetId);
+  if (!now) return after;
+  const freed = notesFreedOffPlan(findSheet(before, action.sheetId), now);
+  return freed === now ? after : updateSheetQuiet(after, action.sheetId, freed);
 }
 
 /**

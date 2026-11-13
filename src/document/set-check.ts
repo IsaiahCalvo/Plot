@@ -59,7 +59,7 @@ export type SetCheck = {
   readonly camerasWithoutCone: readonly string[];
   /** Check 7: cables with no length, or no far end. */
   /** `tbd`: rows that print TBD for length because their closet is marked verify in field. They pass: the set says what it does not know. */
-  readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[]; readonly tbd?: number };
+  readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[]; readonly tbd?: number; /** Printed rows the check passes over: cable by others, and the legs of a composite cable. */ readonly notChecked?: number };
   /** Check 5, the part a machine can read: symbols on the plans that the Legend leaves out (a row hidden by hand). */
   readonly notInLegend: readonly { readonly symbol: string; readonly placed: number }[];
   /**
@@ -158,14 +158,15 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     if (!sheet || !sheet.viewport.underlay || aimOptics(document, device).kind !== "lens") return [];
     return deviceViewCone(document, sheet, device) ? [] : [device.name];
   });
-  const runs = cableRunsOf(document).filter((run) => !run.byOthers && !run.part);
+  const everyRun = cableRunsOf(document);
+  const runs = everyRun.filter((run) => !run.byOthers && !run.part);
   const name = (run: (typeof runs)[number]): string => run.tag || `${run.device} ${run.code}`;
   return {
     notInLegend,
     counts: countChecks(document),
     plans,
     camerasWithoutCone,
-    cables: { rows: runs.length, noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
+    cables: { rows: runs.length, ...(everyRun.length > runs.length ? { notChecked: everyRun.length - runs.length } : {}), noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
       noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
   };
 }

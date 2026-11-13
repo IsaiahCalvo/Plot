@@ -68,7 +68,7 @@ export function itemSvg(item: RiserItem): string {
     case "box":
       return `<rect class="rs-box"${attrs}${sw(item.widthPt)}${item.dash ? ` stroke-dasharray="${r(item.dash[0])} ${r(item.dash[1])}"` : ""} x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}"/>`;
     case "tick":
-      return `<ellipse class="rs-tick"${attrs}${sw(item.widthPt)} cx="${r(item.cx)}" cy="${r(item.cy)}" rx="${r(item.rx)}" ry="${r(item.ry)}"/>`;
+      return `<ellipse class="rs-tick${item.dot ? " rs-dot" : ""}"${attrs}${sw(item.widthPt)} cx="${r(item.cx)}" cy="${r(item.cy)}" rx="${r(item.rx)}" ry="${r(item.ry)}"/>`;
     case "text":
       return textSvg(item, attrs);
   }

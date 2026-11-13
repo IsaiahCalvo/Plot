@@ -173,10 +173,17 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
  */
 function patchCode(input: DrawInput, info: RiserClosetInfo): string {
   const counts = new Map<string, number>();
+  let reused = false;
   for (const item of info.bundles.left) {
-    const code = input.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "";
-    if (patched(code)) counts.set(code, (counts.get(code) ?? 0) + item.count);
+    const type = input.cableTypes.find((one) => one.id === item.cableTypeId);
+    const code = type?.code ?? "";
+    if (!patched(code)) continue;
+    // A reused run's code names the cable in the wall, not the new cord at the panel (Clifton: "A2 Patch Cords").
+    if ((type as { existing?: boolean } | undefined)?.existing) reused = true;
+    else counts.set(code, (counts.get(code) ?? 0) + item.count);
   }
+  // Every data run here is reused: the new cords are plain CAT6, the job's A1.
+  if (counts.size === 0 && reused) return input.cableTypes.find((type) => type.code === "A1" && !(type as { existing?: boolean }).existing)?.code ?? "";
   // The code most of the closet's data runs use: three A7 pole cameras beside 21 A1 runs patch on A1 (UI audit 19).
   return [...counts].reduce<[string, number]>((best, one) => (one[1] > best[1] ? one : best), ["", 0])[0];
 }
