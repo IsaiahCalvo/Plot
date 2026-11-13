@@ -333,9 +333,14 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     // Any other takes the Device's tag number: its own, unless another Device's tag has it (tag-number.ts).
     // A zone line's yy is its amplifier's number across every amplifier on the job (bughunt 18), so a head end and an AMP both numbered 1 never share ZN-01-01.
     const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : /^ZN$/i.test(head) && isZoneAmp(device) ? ampNumber(host.devices, device) : tagNumber(host, device);
+    // A Device tagged with letters for its floor or area (C-CH-01 in the church, C-C-10 on floor "C") keeps them, and its
+    // own number, in its cable's tag: they printed C-01-29 and C-LL-10 (St John's gap 2).
+    const ownTag = /^PIM$|^ZN$/i.test(head) ? null : /^[A-Z]+-([A-Z][A-Z0-9]*)-(\d+)$/i.exec(device.name.trim());
+    const floorWord = ownTag ? ownTag[1]!.toUpperCase() : floorTwo(device.buildingFloor);
+    const seqWord = ownTag ? two(Number(ownTag[2])) : two(seq);
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
-      return at === order.length - 1 ? two(seq) : at === order.length - 2 ? floorTwo(device.buildingFloor) : ph;
+      return at === order.length - 1 ? seqWord : at === order.length - 2 ? floorWord : ph;
     };
     // A placeholder whose meaning Plot cannot fill yet (the head end's own rack and port) goes by
     // its place too, so the schedule never prints "PA-yy-zz" (Schneider fidelity audit).
@@ -346,7 +351,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const named = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
       const what = meaning.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
-      if (/floor/.test(what)) return floorTwo(device.buildingFloor);
+      if (/floor/.test(what)) return floorWord;
       // "Port or Zone": a landed port wins (V17's uplink on switch port 6 is PA-01-06).
       // Words that are no port ("By school IT", which Issue flags) never go into a cable's tag (Fort Lee gap 9).
       const port = [far.patchPanelPort, far.switchPort].find((value) => value && isSwitchPort(value)) ?? "";
@@ -358,6 +363,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       if (/port/.test(what) && port) return /^\d+$/.test(port) ? two(Number(port)) : port;
       if (/zone/.test(what)) return zoneNo ? two(Number(zoneNo)) : ph;
       if (/amp/.test(what)) return fedBy ? two(ampNumber(host.devices, fedBy.amp)) : ph;
+      if (/device/.test(what) && !/pim/.test(what)) return seqWord;
       if (/device|pim/.test(what)) return two(seq);
       if (/port/.test(what)) return port || ph;
       // A rack or board number comes from the far end's name, never a switch's: "PA-SW-MDF-01" read as a rack (CLI-E2E-2).
