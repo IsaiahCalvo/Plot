@@ -1311,4 +1311,25 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await active()).toBe("More for Door hardware");
     await page.context().close();
   }, 120_000);
+  it("Down in the Stencil search goes into the hits, the ringed tile first, and Up from the top row comes back", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.evaluate(() => {
+      if (!document.querySelector("[data-left-pane=stencil] .tile")?.getClientRects().length) document.querySelector<HTMLElement>("[data-left-panel=stencil]")!.click();
+    });
+    const search = "[data-left-pane=stencil] [data-stencil-search]";
+    await page.focus(search);
+    await page.keyboard.type("camera");
+    await page.waitForTimeout(300);
+    // Down did nothing: the second hit took a Tab past every fold button.
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => document.activeElement?.matches(".tile.is-top") ?? false)).toBe(true);
+    await page.fill(search, "");
+    await page.focus(search);
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => document.activeElement?.matches(".tile") ?? false)).toBe(true);
+    await page.keyboard.press("ArrowUp");
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-stencil-search]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
 });
