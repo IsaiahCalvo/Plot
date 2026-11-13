@@ -1094,4 +1094,24 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(onTop).toEqual({ overlap: true, inWindow: true });
     await page.context().close();
   }, 120_000);
+
+  it("at phone width a table's buttons sit clear of its \"Matches the plan\" line, and the page never scrolls sideways", async () => {
+    const page = await open();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForSelector(".is-phone");
+    await page.locator('nav [data-phone-stop="layers"]').click();
+    await page.locator('[data-phone-pane="schedules"]:visible').first().click();
+    await page.locator('[data-open-schedule="door"]:visible').first().click();
+    await page.waitForSelector(".schedule-dock [data-schedule-grid] tbody tr");
+    await page.waitForFunction(() => (document.querySelector(".schedule-dock .sc-sync-slot")?.firstElementChild?.getBoundingClientRect().height ?? 0) > 0, undefined, { timeout: 8000 });
+    // The header wraps to two rows here; the card squeezed it to one row's height and the buttons hung over the line below.
+    const boxes = await page.evaluate(() => {
+      const actions = document.querySelector(".schedule-dock .sc-actions")!.getBoundingClientRect();
+      const head = document.querySelector(".schedule-dock .sc-head")!.getBoundingClientRect();
+      return { actionsBottom: Math.round(actions.bottom), lineTop: Math.round(head.bottom), pageWidth: document.documentElement.scrollWidth, window: window.innerWidth };
+    });
+    expect(boxes.actionsBottom).toBeLessThanOrEqual(boxes.lineTop);
+    expect(boxes.pageWidth).toBeLessThanOrEqual(boxes.window);
+    await page.context().close();
+  }, 120_000);
 });
