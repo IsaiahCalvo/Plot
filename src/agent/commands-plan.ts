@@ -35,7 +35,7 @@ type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy
 type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 
-type Inspected = { input: PlaceUnderlayInput; printed: number | null };
+type Inspected = { input: PlaceUnderlayInput; printed: number | null; dpi?: number };
 
 /**
  * The one page a Sheet shows, as its own PDF (Kent Place: a 44-page set stored
@@ -109,7 +109,36 @@ async function inspectFile(file: string, page: number, whole = false): Promise<I
   if (page !== 1) throw new ArgsError("An image has one page. Leave out --page.");
   const size = imageSize(bytes);
   if (!size) throw new Error(`Plot can't read ${path.basename(file)} as an image.`);
-  return { input: { fileName: path.basename(file), mimeType, bytesBase64: encodeUnderlayBytes(bytes), page: 1, sourceWidth: size.width, sourceHeight: size.height }, printed: null };
+  const dpi = imageDpi(bytes);
+  return { input: { fileName: path.basename(file), mimeType, bytesBase64: encodeUnderlayBytes(bytes), page: 1, sourceWidth: size.width, sourceHeight: size.height }, printed: null, ...(dpi ? { dpi } : {}) };
+}
+
+/**
+ * Pixels per inch a PNG (pHYs) or JPEG (JFIF) header states, or null: a scan saved at 300 dpi says so,
+ * and that is what turns a printed scale into a size for a picture.
+ */
+export function imageDpi(bytes: Uint8Array): number | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length > 24 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+    for (let at = 8; at + 12 <= bytes.length; ) {
+      const size = view.getUint32(at);
+      const type = String.fromCharCode(bytes[at + 4]!, bytes[at + 5]!, bytes[at + 6]!, bytes[at + 7]!);
+      if (type === "pHYs" && size >= 9) {
+        const perMetre = view.getUint32(at + 8);
+        return bytes[at + 16] === 1 && perMetre > 0 ? Math.round(perMetre * 0.0254 * 100) / 100 : null;
+      }
+      if (type === "IDAT" || type === "IEND") return null;
+      at += 12 + size;
+    }
+    return null;
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.length > 18 && bytes[2] === 0xff && bytes[3] === 0xe0 && String.fromCharCode(...bytes.slice(6, 10)) === "JFIF") {
+    const units = bytes[13];
+    const x = view.getUint16(14);
+    if (!(x > 1)) return null;
+    return units === 1 ? x : units === 2 ? Math.round(x * 2.54 * 100) / 100 : null;
+  }
+  return null;
 }
 
 /** The paper a job's set prints on, so a typed or picked scale reads true there (S11: Arch D). */
@@ -134,7 +163,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
 function cropArg(args: Args): UnderlayClip | undefined {
@@ -153,7 +182,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
@@ -183,15 +212,21 @@ export const PLAN_COMMANDS: Command[] = [
         if (kept) input = { ...input, clip: kept };
         const keptW = kept ? kept.x1 - kept.x0 : input.sourceWidth;
         const keptH = kept ? kept.y1 - kept.y0 : input.sourceHeight;
-        if (!bool(args, "fit") && input.mimeType === "application/pdf") {
+        // A picture at --printed: its pixels per inch (--dpi, or what its header says) give the page's paper size (St John's gap 10).
+        const picture = input.mimeType !== "application/pdf";
+        const dpi = picture ? (num(args, "dpi") ?? seen.dpi ?? null) : null;
+        if (picture && dpi !== null && !(dpi > 0)) throw new ArgsError("--dpi takes the scan's pixels per inch, like 300.");
+        if (picture && native !== null && dpi === null && !bool(args, "fit")) throw new ArgsError("That picture does not say its pixels per inch, so --printed can't size it. Give --dpi (the scan's pixels per inch, like 300), or set the scale off two points with plot sheet scale.");
+        if (!bool(args, "fit") && (!picture || dpi !== null)) {
+          const perIn = picture ? dpi! : 72;
           if (wanted !== undefined && native === null) throw new ArgsError("Plot can't find a printed scale on that page. Give --printed (the scale the architect drew it at) with --scale.");
           if (native !== null) {
             const view = viewportBoxInches(sheet);
             const target = wanted !== undefined
               ? { label: scaleLabelOnPaper(wanted, paper), paperInPerWorldIn: wanted }
-              : largestFittingScale({ pageWidthIn: keptW / 72, pageHeightIn: keptH / 72, native, view, paper });
+              : largestFittingScale({ pageWidthIn: keptW / perIn, pageHeightIn: keptH / perIn, native, view, paper });
             // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13); so does a new crop.
-            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label }, ...(wanted !== undefined || kept ? { keepScale: false } : {}) };
+            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label, ...(picture ? { perIn } : {}) }, ...(wanted !== undefined || kept ? { keepScale: false } : {}) };
           }
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).

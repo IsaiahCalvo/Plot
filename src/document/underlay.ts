@@ -101,8 +101,9 @@ export type PlaceUnderlayInput = {
   /**
    * Place the page at a standard scale, off the scale its architect printed on
    * it (`native`, paper in per real in). Missing fits the page to the Viewport.
+   * `perIn` is the page's units to its paper inch: 72 for a PDF, the scan's pixels per inch for a picture.
    */
-  readonly placeAt?: { readonly native: number; readonly target: number; readonly label: string };
+  readonly placeAt?: { readonly native: number; readonly target: number; readonly label: string; readonly perIn?: number };
   /** The scale printed on the page, physical inches per real inch, even when he fits the page instead. */
   readonly printed?: number;
   /** Crop plan: show only this part of the page (page units, top left). Fit and placeAt then size this part. */
@@ -202,19 +203,20 @@ export function placeAtScale(input: {
   sourceHeight: number;
   native: number;
   target: number;
+  perIn?: number;
 }): UnderlayPlacement {
   if (!(input.native > 0) || !(input.target > 0)) {
     throw new Error("The floor plan scale needs a number above 0.");
   }
-  const k = input.target / input.native / PDF_UNITS_PER_IN;
+  const k = input.target / input.native / (input.perIn ?? PDF_UNITS_PER_IN);
   const widthIn = input.sourceWidth * k;
   const heightIn = input.sourceHeight * k;
   return { xIn: (input.viewport.w - widthIn) / 2, yIn: (input.viewport.h - heightIn) / 2, widthIn, heightIn };
 }
 
 /** The Drawing Scale a page placed at a standard scale carries: across the full page width. */
-function placedPageScale(page: number, sourceWidth: number, at: { native: number; target: number; label: string }): UnderlayPageScale {
-  const worldInches = sourceWidth / PDF_UNITS_PER_IN / at.native;
+function placedPageScale(page: number, sourceWidth: number, at: { native: number; target: number; label: string; perIn?: number }): UnderlayPageScale {
+  const worldInches = sourceWidth / (at.perIn ?? PDF_UNITS_PER_IN) / at.native;
   return { page, label: at.label, paperInPerWorldIn: at.target, worldInches, a: { u: 0, v: 0 }, b: { u: 1, v: 0 } };
 }
 
@@ -248,7 +250,9 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
   const clip = input.clip ? normalizeClip(input.clip, { width: sourceWidth, height: sourceHeight }) : null;
   // A cropped page is sized and centered by the part that shows, then the whole page goes round it.
   const shown = clip ? { w: clip.x1 - clip.x0, h: clip.y1 - clip.y0 } : { w: sourceWidth, h: sourceHeight };
-  const fitted = input.placeAt && kind === "pdf"
+  // A picture goes on at scale only with its pixels per inch (sheet plan --printed with --dpi; St John's gap 10).
+  const atScale = input.placeAt !== undefined && (kind === "pdf" || (input.placeAt.perIn ?? 0) > 0);
+  const fitted = atScale && input.placeAt
     ? placeAtScale({ viewport: input.viewport, sourceWidth: shown.w, sourceHeight: shown.h, ...input.placeAt })
     : fitUnderlayInViewport({ viewport: input.viewport, sourceWidth: shown.w, sourceHeight: shown.h });
   const k = fitted.widthIn / shown.w;
@@ -269,7 +273,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       ...printedOf(kind, input.printed ?? input.placeAt?.native),
     },
     placement,
-    pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],
+    pageScales: atScale && input.placeAt ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
     display: {
       tone: isUnderlayTone(input.tone) ? input.tone : suggestUnderlayTone(kind),
