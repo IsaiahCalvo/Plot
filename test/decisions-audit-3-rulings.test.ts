@@ -17,6 +17,7 @@ import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
 import { NQ_RACK } from "../src/document/typical-gen/presets/av-nyquist-parts.ts";
 import { NET_W2 } from "../src/document/typical-gen/presets/net-ap.ts";
 import { generateTypical } from "../src/document/typical-gen/index.ts";
+import { modelFindings } from "../src/document/links/document.ts";
 
 /**
  * The coordinator's rulings on decisions audit 3 (2026-10-03,
@@ -201,5 +202,29 @@ describe("W2's junction box callout ends in a word", () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect(words).toContain("For");
     expect(words).toContain("Access Point");
+  });
+});
+
+describe("a door whose own Device is its controller (Verkada TD33 intercom)", () => {
+  const lib = builtinTypicalsLibrary();
+  const own = lib.typicals.find((t) => t.kind === "door" && (t.wiring?.cables ?? []).some((c) => !!(c as { homePart?: string }).homePart && /intercom/i.test(c.home ?? "")))!;
+  const plain = lib.typicals.find((t) => typicalCode(t) === "A1")!;
+  const door = (typical: typeof own): PlotDocument => {
+    let doc = newProjectDocument({ name: "Doors" });
+    const sheet = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: sheet, blockId: "block-cr", xIn: 2, yIn: 4 } });
+    doc = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical, cableTypes: lib.cableTypes, id: "job-door" } });
+    return applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: "job-door" } } });
+  };
+  const open = (doc: PlotDocument): string[] => modelFindings(doc).filter((f) => /has no far end/.test(f.text)).map((f) => f.text);
+
+  it("warns of no far end only for its data cable: the detail lands the rest", () => {
+    expect(own).toBeDefined();
+    // Clifton access: ten "Not landed" warnings for two TD33 doors whose Cable Schedule rows each read a To.
+    expect(open(door(own)).every((text) => /\(A\d\)/.test(text))).toBe(true);
+  });
+
+  it("a plain reader door with no panel in the job still says so", () => {
+    expect(open(door(plain)).some((text) => !/\(A\d\)/.test(text))).toBe(true);
   });
 });

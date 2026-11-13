@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { systemHead, type HomeHost } from "../closet-homes.ts";
+import { isWallAlarmPanel, systemHead, type HomeHost } from "../closet-homes.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { BE32, BP52 } from "../typical-gen/presets/verkada-alarm-parts.ts";
@@ -59,5 +59,5 @@ export function alarmHeads(h: WallFieldHost, closet: Closet): HeadEndBox[] {
 
 /** Whether the job has an alarm panel Device anywhere: then no closet makes up a BP52 of its own. */
 export function jobHasAlarmPanel(h: WallFieldHost): boolean {
-  return h.devices.some((d) => systemHead(host(h), d) === "bp");
+  return h.devices.some((d) => systemHead(host(h), d) === "bp" || isWallAlarmPanel(d));
 }

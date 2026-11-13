@@ -146,7 +146,7 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   return out;
 }
 
-function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Placed): RiserItem[] {
+function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Placed, all: readonly Trunk[] = [trunk]): RiserItem[] {
   const { u } = input;
   const box = where.boxes.get(trunk.closetId);
   if (!box || trunk.feed === null) return [];
@@ -159,6 +159,9 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   if (turn) points.push([u.x(trunk.x), u.x(y + 2 * turn)]);
   points.push([u.x(trunk.x), u.x(y)], [u.x(anchor.x), u.x(y)]);
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
+  // The feed meets a trunk that runs on up and down: a dot says the lines join, not cross (Alpine C01 IDF-2,
+  // where a row level with the feed made it a four-way meeting that read as two runs crossing).
+  if (!turn && trunk.lo < y - 0.5 && trunk.hi > y + 0.5) out.push({ kind: "tick", cx: u.x(trunk.x), cy: u.x(y), rx: u.x(U.dotR), ry: u.x(U.dotR), widthPt: u.pt(U.lineW), trace, dot: true });
   // Past the fork only the data runs go on to the patch panel; strobe and speaker runs have their own ticks (ruling 2026-10-02).
   const codeOf = (id: string) => input.cableTypes.find((type) => type.id === id)?.code ?? "";
   const own = trunk.side === "left" && info.direct?.length ? info.bundles.left.filter((item) => patched(codeOf(item.cableTypeId))) : info.bundles[trunk.side];
@@ -166,15 +169,25 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const bundle = trunk.side === "left" && info.patchedRight ? addCables([...own], info.patchedRight) : own;
   const count = cableCountText(bundle, input.cableTypes);
   // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
-  const tx0 = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - FEED_TICK_U) : box.x + box.w + 24;
+  // On the right, a count whose longest part does not fit before a trunk that runs on both ways slides its tick
+  // toward the box (not past 8 u off its edge), so its words keep off the trunk (Alpine C01 IDF-2: "(4) LX, (2) EX").
+  // Another closet's trunk standing between the box and this one, over the words' height, bounds them too
+  // (riser thread, Nov 13: Devices sent to a closet on another floor put a trunk through the count).
+  const parts = count.split(", ");
+  const widest = Math.max(...parts.map((part) => widthU(`${part},`, true)));
+  const wordsTop = y - 5.1 - parts.length * U.linePitch;
+  const wall = Math.min(trunk.x, ...all.filter((other) => other !== trunk && other.col === trunk.col && other.side === "right" && other.x > box.x + box.w && other.x < trunk.x && other.hi > wordsTop && other.lo < y).map((other) => other.x));
+  const rightTx = Math.max(box.x + box.w + 8, Math.min(box.x + box.w + 24, wall - widest - U.codeGap - 3));
+  const tx0 = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - FEED_TICK_U) : rightTx;
   // With a fork (riser-box.ts, at 45% of the way in), the data tick sits past it.
   const tx = trunk.side === "left" && info.direct?.length ? Math.min(Math.max(tx0, box.x + (anchor.x - box.x) * 0.45 + 6), anchor.x - FEED_TICK_U) : tx0;
   // A row level with the feed carries the code itself: one tick on one cable, as Galaxy's door run.
-  // (C01 keeps both on the left: "A1 (Typ.)" on the row and "(8) A1" inside the box.)
-  const level = trunk.side === "right" && trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
+  // (C01 keeps both on the left: "A1 (Typ.)" on the row and "(8) A1" inside the box.) Only when that row is
+  // all the trunk carries: with more rows (Alpine IDF-2's LX and EX) the feed holds them all and prints its count.
+  const level = trunk.side === "right" && trunk.ends.length === 0 && trunk.rows.length === 1 && Math.abs(trunk.rows[0]!.y - y) < 0.5;
   if (count && !level) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, trunk, trace) : leftFeedLabel(u, tx, y, count, box.x, trace)));
+    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, { x: wall, lo: trunk.lo, hi: trunk.hi }, trace) : leftFeedLabel(u, tx, y, count, box.x, trace)));
   }
   return out;
 }
@@ -243,7 +256,7 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
     const trace: RiserTrace = { kind: "closet", id: trunk.closetId };
     if (trunk.hi - trunk.lo > 0.5) out.push(line(u.x(trunk.x), u.x(trunk.lo), u.x(trunk.x), u.x(trunk.hi), u.pt(U.lineW), trace));
     for (const row of trunk.rows) out.push(...branchItems(input, page, trunk, row));
-    out.push(...feedItems(input, page, trunk, where));
+    out.push(...feedItems(input, page, trunk, where, all));
     for (const end of new Set(trunk.ends)) {
       const top = end === TOP_EDGE_U;
       const closet = input.model.closets.find((info) => info.closet.id === trunk.closetId)?.closet;

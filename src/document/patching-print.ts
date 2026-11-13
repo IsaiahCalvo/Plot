@@ -83,7 +83,11 @@ export function patchingExcelKeys(host: object): PatchingPrintKey[] {
 export function patchingPrintCell(row: PatchingRowView, key: PatchingPaperKey, host?: object): string {
   if (key === "typical") return row.typical ?? "";
   if (key === "sheet") return row.sheet;
-  if (key === "description" && !row.description.trim()) return row.blockName ?? "";
+  if (key === "description") {
+    const words = row.description.trim() ? row.description : row.blockName ?? "";
+    // A two-jack outlet's second cable has its own row and port; the words say which jack it is.
+    return row.jack === undefined ? words : `${words ? `${words}, ` : ""}jack ${row.jack}`;
+  }
   // A typed "MDF 120" prints as its closet heading does, "MDF (120)" (UI audit 28).
   if (key === "location" && host) return closetWords(row.location, host);
   return row[key];
