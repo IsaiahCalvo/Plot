@@ -47,6 +47,8 @@ export type Pathway = {
   readonly size?: string;
   /** A home run's closet end, IDF-1. */
   readonly toLabel?: string;
+  /** Where he put the closet label (TO IDF-1) by hand: the words' middle, Viewport inches. Plot's own spot when missing. */
+  readonly labelAt?: Point;
   /** J-hook spacing in real feet. */
   readonly spacingFt?: number;
   readonly deviceIds: readonly string[];
@@ -109,6 +111,7 @@ export function parsePathway(value: unknown): Pathway | null {
   const size = cleanText(value.size);
   const toLabel = cleanText(value.toLabel);
   const spacing = typeof value.spacingFt === "number" && Number.isFinite(value.spacingFt) && value.spacingFt > 0 ? value.spacingFt : undefined;
+  const labelAt = value.kind === "homeRun" && toLabel && value.labelAt !== undefined ? parsePoint(value.labelAt) : null;
   return {
     id: value.id,
     kind: value.kind,
@@ -116,6 +119,7 @@ export function parsePathway(value: unknown): Pathway | null {
     points: points as Point[],
     ...(size ? { size } : {}),
     ...(toLabel ? { toLabel } : {}),
+    ...(labelAt ? { labelAt } : {}),
     ...(spacing ? { spacingFt: spacing } : {}),
     deviceIds,
   };

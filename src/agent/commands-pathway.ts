@@ -59,6 +59,7 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
         label: pathwayLabel(pathway),
         ...(pathway.size ? { size: pathway.size } : {}),
         ...(pathway.toLabel ? { to: pathway.toLabel } : {}),
+        ...(pathway.labelAt ? { labelAt: [round(pathway.labelAt.xIn), round(pathway.labelAt.yIn)] } : {}),
         ...(pathway.spacingFt ? { spacingFt: pathway.spacingFt } : {}),
         points: pathway.points.map((point) => [round(point.xIn), round(point.yIn)]),
         devices: pathway.deviceIds.map((id) => tags.get(id) ?? id),
@@ -103,6 +104,9 @@ function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: n
   if (flag(args, "size") !== undefined) patch.size = flag(args, "size");
   // --to none takes the closet label off the run (Noor-Ul-Iman 3: it printed "TO NONE").
   if (flag(args, "to") !== undefined) patch.toLabel = /^\s*(none|-)?\s*$/i.test(flag(args, "to")!) ? "" : flag(args, "to");
+  // --label 12.4,6.1 puts the closet label's middle there by hand; --label auto gives it back to Plot (Rutgers Prep 16).
+  const label = flag(args, "label");
+  if (label !== undefined) patch.labelAt = /^\s*(auto|none|-)?\s*$/i.test(label) ? null : (({ x, y }) => ({ xIn: x, yIn: y }))(parsePairArg(args, "label", "the label's middle, like 12.4,6.1"));
   const spacing = num(args, "spacing");
   if (spacing !== undefined) patch.spacingFt = spacing;
   if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
@@ -178,13 +182,13 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--spacing 5] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
-    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), J-hook spacing, route or Devices. --square alone squares the route it has (see pathway add).",
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
+    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), where the closet label prints (--label x,y puts the middle of its words there, in Viewport inches like the points; --label auto gives it back to Plot, which keeps it off Devices, Text and the plan's own words), J-hook spacing, route or Devices. --square alone squares the route it has (see pathway add).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
         const patch = patchArgs(doc, args, pathway.points);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --spacing, --points, --square or --devices");
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --label, --spacing, --points, --square or --devices");
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
       }),
   },
