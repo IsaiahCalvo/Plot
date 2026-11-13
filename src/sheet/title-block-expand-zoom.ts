@@ -1,5 +1,6 @@
 import { overscrollMargin, stepZoom } from "./camera.ts";
-import { VP_MAX_ZOOM } from "./viewport-camera.ts";
+/** The big title block's own zoom ceiling (the Viewport's old one, kept when the Viewport lost its cap). */
+export const CARD_MAX_ZOOM = 3.2;
 
 /**
  * The camera of the big title block (title-block-expand.ts): Isaiah,
@@ -41,7 +42,7 @@ export type CardFrame = {
 };
 
 export function maxCardZoom(fit: number): number {
-  return fit > 0 ? Math.max(VP_MAX_ZOOM, TB_MAX_SCALE / fit) : VP_MAX_ZOOM;
+  return fit > 0 ? Math.max(CARD_MAX_ZOOM, TB_MAX_SCALE / fit) : CARD_MAX_ZOOM;
 }
 
 export function clampCardZoom(k: number, fit: number): number {

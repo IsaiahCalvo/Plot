@@ -97,3 +97,39 @@ export function createWheelRegimeLock(now: () => number = () => performance.now(
     return regime;
   };
 }
+
+/** What a wheel event carries beyond `WheelLike` for telling a mouse wheel from a trackpad. */
+export type WheelSource = WheelLike & { readonly wheelDeltaY?: number };
+
+/**
+ * A mouse wheel's click, not a trackpad or Magic Mouse scroll. Inside a
+ * Viewport the mouse wheel zooms, as in AutoCAD (Isaiah, 2026-11-13); a
+ * two-finger scroll still pans. Browsers report a wheel click as a line step,
+ * or with the legacy `wheelDeltaY` a whole multiple of 120; Chrome on a Mac
+ * gives a trackpad a `wheelDeltaY` of exactly -3 times its `deltaY`. When it
+ * cannot tell, it says no, and the event pans as it always did.
+ */
+export function isMouseWheelClick(event: WheelSource): boolean {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaY === 0 || event.deltaX !== 0) return false;
+  if (event.deltaMode === 1) return true;
+  if (event.deltaMode !== 0) return false;
+  const legacy = event.wheelDeltaY;
+  if (typeof legacy !== "number" || legacy === 0 || legacy % 120 !== 0) return false;
+  return Math.abs(legacy + 3 * event.deltaY) > 1e-6;
+}
+
+/**
+ * Holds a scroll stream to what its first event was, so a trackpad flick
+ * whose later events look like clicks keeps panning, and a run of wheel clicks
+ * keeps zooming, until the wheel rests.
+ */
+export function createMouseWheelLock(now: () => number = () => performance.now()): (event: WheelSource) => boolean {
+  let mouse: boolean | null = null;
+  let last = -Infinity;
+  return (event) => {
+    const t = now();
+    if (mouse === null || t - last > WHEEL_SETTLE_MS) mouse = isMouseWheelClick(event);
+    last = t;
+    return mouse;
+  };
+}
