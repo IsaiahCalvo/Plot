@@ -134,7 +134,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
 function cropArg(args: Args): UnderlayClip | undefined {
@@ -153,15 +153,20 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
       if (bool(args, "uncrop") || (crop && flag(args, "file") === undefined)) return cropOnly(ctx, args, crop);
       const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
+      if (bool(args, "swap")) return swapPicture(ctx, args, file);
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
       const seen = await inspectFile(file, page, bool(args, "whole-file"));
+      // A picture states no scale and is fitted: --scale and --printed did nothing and the reply said ok (Manchester Phase 3, 34).
+      if (seen.input.mimeType !== "application/pdf" && (flag(args, "scale") !== undefined || flag(args, "printed") !== undefined)) {
+        throw new ArgsError("A picture plan goes on fitted: --scale and --printed are for a PDF that prints its scale. Place the picture, then set its scale with plot sheet scale (--from --to --length). To put a sharper or cleaner copy of the same view in place of the picture already there, with every Device kept where it is, use --swap.");
+      }
       const native = physicalScaleArg(args, "printed") ?? seen.printed;
       scaleArg(args, "scale", "half");
       // The plan's own line tone, measured once here over the part that will show: a plan that is not black
@@ -602,6 +607,30 @@ function docAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction
 function planAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]) {
   const doc = docAfter(ctx, args, steps);
   return planView(findSheetRef(doc, arg(args, 1, "the Sheet")), paperOf(doc));
+}
+
+/**
+ * sheet plan --swap: another picture of the same view in place of the picture plan there, nothing moved
+ * (Manchester Phase 3 34, St Leos and Hazlet swapped the bytes in the .plt by hand to keep their Devices).
+ */
+async function swapPicture(ctx: Ctx, args: Args, file: string) {
+  const alone = ["crop", "uncrop", "at", "scale", "printed", "fit", "page", "whole-file"].filter((name) => flag(args, name) !== undefined);
+  if (alone.length) throw new ArgsError(`--swap keeps the plan's spot, size, crop and scale, so it takes no --${alone.join(", --")}.`);
+  const seen = await inspectFile(file, 1);
+  if (seen.input.mimeType === "application/pdf") throw new ArgsError("--swap puts a PNG or JPEG in place of a picture plan. A new PDF goes on with plot sheet plan --file.");
+  const steps = (doc: PlotDocument): PlotAction[] => {
+    const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+    const old = sheet.viewport.underlay;
+    if (!old) throw new ArgsError(`${drawingNumberOf(arg(args, 1, ""))} has no floor plan to swap. Place one with plot sheet plan --file.`);
+    if (old.source.kind !== "image") throw new ArgsError(`${drawingNumberOf(arg(args, 1, ""))}'s plan is a PDF page. --swap is for a picture plan; place the new file with plot sheet plan --file.`);
+    const { fileName, mimeType, bytesBase64, sourceWidth, sourceHeight } = seen.input;
+    return [{ type: "swapUnderlayPicture", sheetId: sheet.id, fileName, mimeType, bytesBase64, sourceWidth, sourceHeight }];
+  };
+  const was = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")).viewport.underlay?.source;
+  const result = write(ctx, args, steps, `Swap plan picture for ${seen.input.fileName}`);
+  const plan = planAfter(ctx, args, steps);
+  const k = was ? Math.round((seen.input.sourceWidth / was.width) * 100) / 100 : 1;
+  return { ...result, plan, note: `The plan's picture is now ${seen.input.fileName} (${seen.input.sourceWidth} x ${seen.input.sourceHeight}, ${k} times the old pixels across). Its spot, size, crop, scale and look are as they were, and nothing on it moved.` };
 }
 
 /** Words when the plan now runs past the Viewport, or null. */

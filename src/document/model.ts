@@ -83,6 +83,7 @@ import {
 } from "./scale.ts";
 import {
   buildUnderlay,
+  classifyUnderlay,
   nudgeUnderlayPlacement,
   type PlaceUnderlayInput,
   type Underlay,
@@ -585,6 +586,9 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
   return Math.max(MIN_TAG_PT, document.tagSizePt ?? DEFAULT_TAG_PT);
 }
 
+/** How far a swapped picture's shape may differ from the old one's (width over height) and still sit on the same spots. */
+const SWAP_SHAPE_SLACK = 0.01;
+
 export type PlotAction =
   | LinkAction
   /** His own tables (tables/custom-actions.ts, slice 17). */
@@ -659,6 +663,12 @@ export type PlotAction =
   | { readonly type: "cleanUnderlayScan"; readonly sheetId: string; readonly mimeType: string; readonly bytesBase64: string; readonly clean: ScanClean }
   /** Clean scan off: the plan is the picture as it came in again. */
   | { readonly type: "restoreUnderlayScan"; readonly sheetId: string }
+  /**
+   * Swap the plan's picture for another of the same view (a cleaner or sharper copy, another pixel size): the
+   * plan keeps its spot and size on the Sheet, its crop (carried into the new pixels), Drawing Scale and look, so
+   * nothing drawn on it moves. The new picture must have the old one's shape.
+   */
+  | { readonly type: "swapUnderlayPicture"; readonly sheetId: string; readonly fileName: string; readonly mimeType: string; readonly bytesBase64: string; readonly sourceWidth: number; readonly sourceHeight: number }
   /** Trace (trace.ts): the building's axis, and whether the photo prints. */
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   /** Crop plan (underlay-clip.ts): show only this part of the page, in the page's units from its top left. */
@@ -3080,6 +3090,26 @@ function applyActionCore(input: {
       const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
       const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken) };
       const underlay = { ...was, source: { ...was.source, mimeType: action.mimeType, bytesBase64: action.bytesBase64, asScanned, clean } };
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "swapUnderlayPicture": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was || was.source.kind !== "image") throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Sheet has none.");
+      if (classifyUnderlay({ fileName: action.fileName, mimeType: action.mimeType }) !== "image") throw new PlotDocumentError("Swap picture takes a PNG or JPEG.");
+      if (!action.bytesBase64 || !(action.sourceWidth > 0) || !(action.sourceHeight > 0)) throw new PlotDocumentError("The new picture is empty.");
+      const shapeOld = was.source.width / was.source.height;
+      const shapeNew = action.sourceWidth / action.sourceHeight;
+      if (Math.abs(shapeNew / shapeOld - 1) > SWAP_SHAPE_SLACK) {
+        throw new PlotDocumentError(`The new picture is ${action.sourceWidth} x ${action.sourceHeight}, not the shape of the old one (${was.source.width} x ${was.source.height}), so it would not sit on the same spots. Crop it to the old shape first, or place it as a new plan.`);
+      }
+      const kx = action.sourceWidth / was.source.width;
+      const ky = action.sourceHeight / was.source.height;
+      const clip = was.clip ? { x0: was.clip.x0 * kx, y0: was.clip.y0 * ky, x1: was.clip.x1 * kx, y1: was.clip.y1 * ky } : undefined;
+      // A clean scan was of the old picture: the new one comes in as it is.
+      const { asScanned: _scan, clean: _clean, ...rest } = was.source;
+      const source = { ...rest, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight };
+      const underlay: Underlay = { ...was, source, ...(clip ? { clip } : {}) };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
     case "restoreUnderlayScan": {
