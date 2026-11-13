@@ -401,11 +401,30 @@ function onChromeContextMenu(event: MouseEvent): void {
 const PANEL_ROWS = LIST_ROWS;
 
 /**
+ * On a Layer's eye, lock, print or More button, Up and Down go to the same button on the next Layer, as in
+ * AutoCAD's Layer list: the keys sat on Lock Cameras and the arrows did nothing (round four, fault 83).
+ */
+function walkLayerColumn(event: KeyboardEvent): boolean {
+  const toggle = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-left-panel-host] .layer-row .layer-toggle") : null;
+  const row = toggle?.closest<HTMLElement>(".layer-row");
+  const list = row?.parentElement;
+  if (!toggle || !row || !list) return false;
+  const column = [...toggle.attributes].find((attr) => attr.name.startsWith("data-layer-"))?.name;
+  const rows = [...list.querySelectorAll<HTMLElement>(":scope > .layer-row")].filter((el) => el.getClientRects().length > 0);
+  const next = rows[rows.indexOf(row) + (event.key === "ArrowDown" ? 1 : -1)];
+  event.preventDefault();
+  event.stopPropagation();
+  (column ? next?.querySelector<HTMLElement>(`[${column}]`) : null)?.focus();
+  return true;
+}
+
+/**
  * Up and Down step through the rows of a left panel list, as they do in a file list. The keys sat on
  * a row and the arrows did nothing, so a list of forty Typicals took forty Tabs (keys-only walk, fault 45).
  */
 function walkPanelRows(event: KeyboardEvent): boolean {
   if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  if (walkLayerColumn(event)) return true;
   const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(PANEL_ROWS) : null;
   const pane = row?.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]");
   if (!row || !pane) return false;

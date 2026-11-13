@@ -1284,4 +1284,31 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.flyout)).toBe("zoom");
     await page.context().close();
   }, 120_000);
+  it("in the Layers panel by keys: arrows walk a column, Ctrl+Z keeps the keys on the button, a rename from More gives them back to it", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "none");
+    await page.click('[data-left-panel="layers"]');
+    await page.focus('[data-left-pane=layers] [data-layer-id="layer-cameras"] [data-layer-lock]');
+    // Down did nothing on a Layer's buttons.
+    await page.keyboard.press("ArrowDown");
+    expect(await active()).toBe("Lock Doors");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(300);
+    expect(await active()).toBe("Unlock Doors");
+    // Ctrl+Z walked the lock back and the paint dropped the keys on the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("Lock Doors");
+    // Rename by keys from More: Enter left the keys on the plan.
+    await page.focus('[data-left-pane=layers] [data-layer-id="layer-doors"] [data-layer-more]');
+    await page.keyboard.press("Enter");
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Rename/ }).first().click();
+    await page.waitForSelector("input.layer-name-edit");
+    await page.keyboard.type("Door hardware");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("More for Door hardware");
+    await page.context().close();
+  }, 120_000);
 });
