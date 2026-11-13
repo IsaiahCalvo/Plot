@@ -420,6 +420,9 @@ function partsAfterSwap(typical: Typical, wiring: TypicalSpec, partId: string): 
   return has ? typical.parts.map((item) => (item.key === key ? row : item)) : [...typical.parts, row].sort((a, b) => a.key - b.key);
 }
 
+/** The last word of a part's name, never a maker's: "Magnetic Lock", "Door Position Contact", "Push Button". */
+const PART_NOUN = /\b(?:lock|maglock|strike|contact|reader|camera|speaker|horn|strobe|button|sensor|detector|switch|supply|controller|panel|module|keypad|intercom|station|box|enclosure|bracket|mount|jack|outlet|plate|relay|hub|bar|closer|operator|siren|amplifier|antenna|phone|clock|display|transformer|battery|device|input|output)s?$/i;
+
 /** "GRI, Door Position Contact, Surface Mount, 4460A": maker first, model last (it has a digit); else all words. */
 export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
   // The row's own By others box says it; the words would print it twice.
@@ -429,7 +432,8 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<Typica
   // writes it (St Leos A8 printed maker "Door Position Contact", part "GRI 4460A"). A short first bit is a maker
   // with a two-word model ("Bogen, Speaker, Control 126WT") unless the last bit opens with a maker's initials.
   const last = /^([A-Z][A-Za-z&.-]*(?: [A-Z][A-Za-z&.-]*)?) (\S*\d\S*)$/.exec(bits[bits.length - 1]!);
-  const wordsFirst = last && bits.length >= 2 && (bits.length === 2 || bits[0]!.split(/\s+/).length >= 3 || /^[A-Z]{2,}\b/.test(last[1]!));
+  // A first bit that names a part ("Magnetic Lock, 1200 lb, Securitron MG600DT") is the words, not a maker (St John's gap 12).
+  const wordsFirst = last && bits.length >= 2 && (bits.length === 2 || bits[0]!.split(/\s+/).length >= 3 || /^[A-Z]{2,}\b/.test(last[1]!) || PART_NOUN.test(bits[0]!));
   if (last && wordsFirst) return { maker: last[1]!, description: bits.slice(0, -1).join(", "), partNumber: last[2]! };
   if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!)) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
   return { maker: "", description: words, partNumber: "" };

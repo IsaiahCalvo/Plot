@@ -28,6 +28,8 @@ describe("Use a library part", () => {
     expect(rowWords({ label: "x", keyText: "Door Position Contact, recessed, GRI 4460A" })).toEqual({ maker: "GRI", description: "Door Position Contact, recessed", partNumber: "4460A" });
     expect(rowWords({ label: "x", keyText: "Card Reader, Verkada AD34" })).toEqual({ maker: "Verkada", description: "Card Reader", partNumber: "AD34" });
     expect(rowWords({ label: "x", keyText: "Bogen, Speaker, Control 126WT" })).toEqual({ maker: "Bogen", description: "Speaker", partNumber: "Control 126WT" });
+    // St John's gap 12: a part name first is the words, so the maker is Securitron, not "Magnetic Lock".
+    expect(rowWords({ label: "x", keyText: "Magnetic Lock, 1200 lb, Securitron MG600DT" })).toEqual({ maker: "Securitron", description: "Magnetic Lock, 1200 lb", partNumber: "MG600DT" });
     expect(rowWords({ label: "Door Contact" })).toEqual({ maker: "", description: "Door Contact", partNumber: "" });
     expect(rowWords({ label: "x", keyText: "Electric Strike, fail-secure (by others)" })).toEqual({ maker: "", description: "Electric Strike, fail-secure", partNumber: "" });
   });
