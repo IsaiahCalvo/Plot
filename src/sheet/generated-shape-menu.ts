@@ -18,8 +18,10 @@ import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
 import { pickedSpot, pickSpotForMenu } from "../shell/show-on.ts";
 import { pickVerb } from "../shell/contracts.ts";
-import { goOfHit, runPageGo } from "./page-go.ts";
-import { findSheet } from "../document/sheet.ts";
+import { goOfHit, PAGE_HIT_SELECTOR, runPageGo } from "./page-go.ts";
+import type { PageGo } from "../document/page-sources.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing, pickedDetails } from "./detail-column-pick.ts";
 
 /**
@@ -215,6 +217,40 @@ function rowSpotRows(target: Element, at: { x: number; y: number }): Row[] | nul
   return rows;
 }
 
+const PANE_WORDS: Record<string, string> = { sheets: "Open Sheets", typicals: "Open Typicals", closets: "Open Closets", stencil: "Open the Stencil" };
+
+/** What the double-click on a hit does, in the menu's words. */
+function goWords(go: PageGo): string {
+  switch (go.kind) {
+    case "pane": return PANE_WORDS[go.pane] ?? "Open";
+    case "sheet": return `Open ${drawingNumber(go.sheetId)}`;
+    case "closet": return "Closet settings…";
+    case "typical": return "Open in Typicals";
+    case "schedule": return "Open in the table";
+    case "device": return "Open";
+    case "legend": return "Edit in the Legend";
+    case "field": return go.field.startsWith("tb:") ? "Edit in the title block" : "Edit in the card";
+  }
+}
+
+/**
+ * Any other spot a double-click opens on a page Plot draws (a Legend row, a Drawing List row, a closet's
+ * column, a revision, a table's block): the menu leads with what the double-click does. It showed the
+ * plan's menu with every row grayed but Select all (broken-feel audit round four, fault 78).
+ */
+function pageHitRows(target: Element, at: { x: number; y: number }): Row[] | null {
+  const desk = target.closest<HTMLElement>("[data-desk]");
+  if (!desk) return null;
+  const hit = [target, ...document.elementsFromPoint(at.x, at.y)].map((node) => (desk.contains(node) ? node.closest(PAGE_HIT_SELECTOR) : null)).find(Boolean) ?? null;
+  const go = hit ? goOfHit(hit) : null;
+  // The cover's picture has a menu of its own (coverPictureRows in context-menu-bind.ts).
+  if (!go || (go.kind === "field" && go.field === COVER_PICTURE_FIELD)) return null;
+  const doc = sheetHost.peek()?.document();
+  const sheet = doc && desk.dataset.sheetId ? findSheet(doc, desk.dataset.sheetId) : undefined;
+  if (!doc || !sheet) return null;
+  return [item("page-go", goWords(go), () => runPageGo(go, at, { document: doc, sheet }), { key: keyText("edit-text") })];
+}
+
 /** The menu rows for the drawn shape under a right-click, or null when it is on none. */
 export function generatedShapeRows(target: Element | null, at: { x: number; y: number }): Row[] | null {
   if (!target) return null;
@@ -228,7 +264,7 @@ export function generatedShapeRows(target: Element | null, at: { x: number; y: n
   if (detail) return detailRows(detail);
   const riser = target.closest(".riser-sheet") ? target : under(at, ".riser-sheet [data-riser-group], .riser-sheet [data-riser-label], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet], .riser-sheet [data-riser-backbone]");
   if (riser) return riserRows(riser, at);
-  return rowSpotRows(target, at);
+  return rowSpotRows(target, at) ?? pageHitRows(target, at);
 }
 
 /** The drawn shape under a point: the Viewport's hit lies over the page, as wall-box-drag.ts finds its boxes. */

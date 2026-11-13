@@ -1197,4 +1197,27 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => /^B\d/.test(document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? ""), undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+
+  it("a right-click on what a double-click opens on a drawn page leads with that, not the plan's grayed menu", async () => {
+    const page = await open();
+    const menuOn = async (selector: string): Promise<string[]> => {
+      const box = (await page.locator(`[data-desk]:not(.sp-desk) ${selector}`).first().boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+      await page.waitForFunction(() => [...document.querySelectorAll("[role=menu] [role=menuitem]")].some((b) => b.getClientRects().length > 0));
+      return page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>("[role=menu] [role=menuitem]")].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent!.trim()));
+    };
+    // A Drawing List row: it showed Copy, Cut, Paste... all grayed, and Select all.
+    await openSheet(page, "A3");
+    const rows = await menuOn('[data-open-page="A1"]');
+    expect(rows[0]).toMatch(/^Open A01/);
+    expect(rows.some((label) => label.startsWith("Copy"))).toBe(false);
+    await page.locator("[role=menu] [role=menuitem]:visible").first().click();
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "A1");
+    // A closet's column on a second wall layout.
+    await openSheet(page, "G3");
+    expect((await menuOn("[data-open-closet]"))[0]).toMatch(/^Closet settings/);
+    await page.locator("[role=menu] [role=menuitem]:visible").first().click();
+    await page.waitForSelector(".closet-card");
+    await page.context().close();
+  }, 120_000);
 });
