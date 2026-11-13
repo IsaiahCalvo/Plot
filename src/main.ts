@@ -24,7 +24,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { deskScaleLabel } from "./sheet/live-viewport.ts";
+import { deskScaleLabel, liveCamFor, liveViewScaleLabel } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
@@ -59,6 +59,7 @@ import {
   currentDocument,
   showStatus,
   historyStep,
+  pickVerb,
   setPlainScale,
   saveState,
   selection,
@@ -136,7 +137,7 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
-import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onViewportViewMoved, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -254,7 +255,7 @@ import { bindSelectionBar } from "./sheet/selection-bar.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
-import { editBarHtml, LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
+import { editBarHtml, LEAVE_MODE_CODE, provideViewLock } from "./sheet/edit-mode.ts";
 import { nextFloor, sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
@@ -1008,7 +1009,8 @@ function settleLatePagesAndCard(): boolean {
 }
 setClosetStepsLate(() => pagesLate);
 
-const history = createHistory();
+// The open Sheet goes with each step, so Undo of a Duplicate goes back to the Sheet it was made from.
+const history = createHistory({ openSheet: () => state.selectedSheetId });
 
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
 const landingView: { sort: LandingSort; query: string } = { sort: "saved", query: "" };
@@ -1871,7 +1873,9 @@ function paintInto(app: HTMLElement): void {
   deskFocus.set(state.focus);
   // A patch paint skips bindDesk, so a step that changes the scale without a new desk (the set's paper) names it here.
   const scaleSheet = selectedSheet();
-  if (scaleSheet) statusFacts.set({ ...statusFacts.get(), scaleLabel: deskScaleLabel(scaleSheet, state.document?.printPaper, state.focus === "viewport") });
+  // In a floor plan's Viewport the scale reads the zoom he is at: that is the scale it will print at.
+  const workingZoom = scaleSheet && state.focus === "viewport" && viewCommits(scaleSheet) && liveCamFor() === null ? viewportCamFor(scaleSheet.id).zoom : 1;
+  if (scaleSheet) statusFacts.set({ ...statusFacts.get(), scaleLabel: workingZoom !== 1 ? liveViewScaleLabel(scaleSheet, state.document?.printPaper, workingZoom) : deskScaleLabel(scaleSheet, state.document?.printPaper, state.focus === "viewport") });
   selection.set(state.document?.selection ?? null);
   scheduleNotesSettle();
 
@@ -3415,6 +3419,44 @@ let viewSaveTimer: number | undefined;
  * settles, so a reload shows the same view (Oct 20 complaints walk,
  * 2026-10-21). Only when the view really differs from the one saved.
  */
+/**
+ * AutoCAD's viewport: he left a floor plan's unlocked Viewport with the plan zoomed or panned, so
+ * that view is what prints now. One undo step; the scale button and title block read the new scale.
+ */
+onPlanViewLeft((sheetId, cam) => {
+  if (!state.document || !findSheet(state.document, sheetId)) {
+    render();
+    return;
+  }
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setPlanView", sheetId, zoom: cam.zoom, xIn: cam.xIn, yIn: cam.yIn } });
+    saveSoon("Saved");
+    const sheet = findSheet(state.document, sheetId);
+    const scale = sheet ? deskScaleLabel(sheet, state.document.printPaper, false) : "";
+    setStatus(scale && scale !== "None" ? `The Viewport prints as you left it, at ${scale}` : "The Viewport prints as you left it");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't keep that view", "error");
+  }
+  render();
+  // Symbols were drawn at the zoom he left; they settle to their printed size rather than snap to it.
+  const layer = document.querySelector<HTMLElement>(`[data-desk='sheet'][data-sheet-id="${CSS.escape(sheetId)}"] [data-device-layer]`);
+  if (layer && Math.abs(cam.zoom - 1) > 0.02) {
+    layer.style.setProperty("--settle-from", String(cam.zoom));
+    layer.classList.add("is-paper-settle");
+    window.setTimeout(() => {
+      layer.classList.remove("is-paper-settle");
+      layer.style.removeProperty("--settle-from");
+    }, 240);
+  }
+});
+
+/** The view lock the Viewport strip offers: only on a floor plan, whose view is what prints. */
+provideViewLock(() => {
+  const sheet = selectedSheet();
+  if (!sheet || !viewCommits(sheet)) return null;
+  return { sheetId: sheet.id, locked: sheet.viewLocked === true };
+});
+
 onViewportViewMoved(() => {
   window.clearTimeout(viewSaveTimer);
   viewSaveTimer = window.setTimeout(() => {
@@ -5681,7 +5723,11 @@ function pickWords(pick: AwayPick): { what: string; many: boolean } {
  */
 function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   const verb = matchesShortcut(event, "copy") ? "copy" : matchesShortcut(event, "cut") ? "cut" : matchesShortcut(event, "duplicate") ? "duplicate" : null;
-  if (!verb || !state.document) return false;
+  return verb !== null && clipOnAwayPick(verb);
+}
+
+function clipOnAwayPick(verb: "copy" | "cut" | "duplicate"): boolean {
+  if (!state.document) return false;
   if (sayFramePick(verb)) return true;
   const away = awayPick();
   if (!away) return false;
@@ -5698,6 +5744,31 @@ function clipKeyOnAwayPick(event: KeyboardEvent): boolean {
   }
   render();
   return true;
+}
+
+/** What Delete does with the pick, from the key or a menu (a schedule row's right-click). True when it acted. */
+function deleteOnPick(): boolean {
+  if (state.deletePromptId) return false;
+  if (sayHiddenPick("delete") || sayFramePick("delete")) return true;
+  if (state.document?.selection.kind === "marker") {
+    void deleteSelectedMarker();
+    return true;
+  }
+  if (state.document?.selection.kind === "note") {
+    void deleteSelectedNote();
+    return true;
+  }
+  if (state.document && selectionItems(state.document.selection).length > 0) {
+    promptDeleteSelection();
+    return true;
+  }
+  if (state.selectedDeviceId) {
+    state.deletePromptId = state.selectedDeviceId;
+    state.deletePromptIds = [state.selectedDeviceId];
+    render();
+    return true;
+  }
+  return sayOpenTypical();
 }
 
 /**
@@ -6795,7 +6866,10 @@ async function undoStep(): Promise<void> {
     return;
   }
   const before = state.document;
-  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  // Undo of a step that made the open Sheet (Duplicate, Detach's copy) goes back to the Sheet he made it from,
+  // not to whatever tab now sits in its place (broken-feel audit round four: Undo of Duplicate G02 opened H01).
+  const madeFrom = step.sheetBefore && !findSheet(step.document, state.selectedSheetId ?? "") && findSheet(step.document, step.sheetBefore) ? step.sheetBefore : null;
+  state.selectedSheetId = madeFrom ?? followSheet(state.document, step.document, state.selectedSheetId);
   const from = state.selectedSheetId;
   showStepSheet(before, step.document);
   const shownSheet = state.selectedSheetId && state.selectedSheetId !== from ? state.selectedSheetId : undefined;
@@ -6807,6 +6881,8 @@ async function undoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
+  // A card standing open over the page (a closet's) shows the step too, as Visio's Shape Data window does.
+  window.dispatchEvent(new CustomEvent("plot:stepped"));
   // The save's own status would take the words away a moment later: it keeps them.
   showSavedInFieldAtRest();
   const said = sayUnseenStep("Undid", step.label, shown);
@@ -6836,6 +6912,8 @@ async function redoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
+  // A card standing open over the page (a closet's) shows the step too, as Visio's Shape Data window does.
+  window.dispatchEvent(new CustomEvent("plot:stepped"));
   showSavedInFieldAtRest();
   const said = sayUnseenStep("Redid", step.label, shown);
   await persistStep(before, said ?? `Redo ${step.label}`);
@@ -7260,33 +7338,7 @@ function bindGlobalKeys(): void {
       return;
     }
     if (matchesShortcut(event, "delete") && !state.deletePromptId) {
-      if (sayHiddenPick("delete") || sayFramePick("delete")) {
-        event.preventDefault();
-        return;
-      }
-      if (state.document?.selection.kind === "marker") {
-        event.preventDefault();
-        void deleteSelectedMarker();
-        return;
-      }
-      if (state.document?.selection.kind === "note") {
-        event.preventDefault();
-        void deleteSelectedNote();
-        return;
-      }
-      if (state.document && selectionItems(state.document.selection).length > 0) {
-        event.preventDefault();
-        promptDeleteSelection();
-        return;
-      }
-      if (state.selectedDeviceId) {
-        event.preventDefault();
-        state.deletePromptId = state.selectedDeviceId;
-        state.deletePromptIds = [state.selectedDeviceId];
-        render();
-        return;
-      }
-      if (sayOpenTypical()) event.preventDefault();
+      if (deleteOnPick()) event.preventDefault();
     }
   });
 }
@@ -7826,6 +7878,7 @@ function provideSlots(): void {
     render();
   });
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
+  pickVerb.provide((verb) => (verb === "copy" ? clipOnAwayPick("copy") : deleteOnPick()));
   setPlainScale.provide((label) => void setPlainDrawingScale(label));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();

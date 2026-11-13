@@ -62,7 +62,7 @@ describe("the Patching Schedule on a job with two closets", () => {
 
   it("leads the desk grid with a Closet column in the same order", () => {
     const view = gridViewOf(twoClosets(), "patching");
-    expect(view.columns[0]).toMatchObject({ key: "closet", title: "Closet", readOnly: true });
+    expect(view.columns[0]).toMatchObject({ key: "closet", title: "Closet", readOnly: false });
     expect(view.cells.map((row) => `${row[0]} ${row[1]}`)).toEqual(["MDF (1-03) C-1-01", "MDF (1-03) C-1-02", "IDF 2 C-2-01", "IDF 2 C-2-02"]);
   });
 

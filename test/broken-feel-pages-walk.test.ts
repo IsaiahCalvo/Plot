@@ -1114,4 +1114,140 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(boxes.pageWidth).toBeLessThanOrEqual(boxes.window);
     await page.context().close();
   }, 120_000);
+
+  it("Undo of Duplicate goes back to the Sheet it was copied from, and the copy's card asks for no floor plan", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".props-panel button:visible").filter({ hasText: "Duplicate" }).first().click();
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G7");
+    // The copy holds the wall layout as Shapes: its card asked for "this floor's plan", as if it were a blank floor.
+    const card = await page.evaluate(() => document.querySelector<HTMLElement>(".props-panel")!.innerText);
+    expect(card).not.toMatch(/Place this floor's plan/);
+    await page.keyboard.press("Control+z");
+    // It opened H01, the tab that took G07's place, not G02 where the copy was made.
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G2", undefined, { timeout: 5000 });
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "G7", undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("a card field left by a click on a page Plot paints anew gives that page the keys", async () => {
+    const page = await open();
+    await openSheet(page, "H1");
+    const name = page.locator('.props-panel input[aria-label="Sheet name"]:visible').first();
+    await name.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Z");
+    // The rename commits as the press leaves the field and paints the hand gear page anew under the pointer.
+    // The press then landed on nothing and the keys fell to the page body.
+    const box = (await page.locator("[data-desk]:not(.sp-desk)").first().boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.9);
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    expect(await undoLabel(page)).toMatch(/^Undo /);
+    await page.context().close();
+  }, 120_000);
+
+  it("a closet's card keeps the keys through a choice, and Ctrl+Z inside it takes the choice back and shows it", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Devices home here" }).first().click();
+    const wall = page.locator(".closet-card [data-closet-wall]");
+    await wall.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => /^Undo Closet setting/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    // The desk's paint took the keys to the plan while the card stayed up.
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => document.activeElement?.matches(".closet-card [data-closet-wall]") ?? false)).toBe(true);
+    expect(await wall.inputValue()).toBe("existing");
+    // Ctrl+Z in the card did nothing; from the plan it undid the step and the card kept showing it.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector<HTMLSelectElement>(".closet-card [data-closet-wall]")?.value === "new", undefined, { timeout: 5000 });
+    expect(await undoLabel(page)).not.toMatch(/Closet setting/);
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction(() => document.querySelector<HTMLSelectElement>(".closet-card [data-closet-wall]")?.value === "existing", undefined, { timeout: 5000 });
+    expect(await page.evaluate(() => document.activeElement?.matches(".closet-card [data-closet-wall]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+
+  it("a right-click on a schedule row picks it and offers what the keys do with it: Copy, Delete, Show on plan", async () => {
+    const page = await open();
+    await openSheet(page, "D1");
+    const row = page.locator('[data-desk] rect.ds-hit[data-open-row]:not([data-open-row="#table"])').first();
+    const box = (await row.boundingBox())!;
+    const items = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>("[role=menu] [role=menuitem]")].filter((b) => b.getClientRects().length > 0 && !b.disabled).map((b) => b.textContent!.trim()));
+    // It picked nothing and showed the plan's menu, with Copy and Delete grayed.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.waitForFunction(() => /Selecting/.test(document.body.textContent ?? ""));
+    const rows = await items();
+    expect(rows.some((label) => label.startsWith("Open in the table"))).toBe(true);
+    expect(rows.some((label) => label.startsWith("Copy"))).toBe(true);
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Copy/ }).first().click();
+    await page.waitForFunction(() => /^Copied /.test(document.querySelector(".toast")?.textContent?.trim() ?? ""));
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Delete/ }).first().click();
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((el) => el.getClientRects().length > 0 && /^\s*Delete /.test(el.textContent ?? "")));
+    await page.keyboard.press("Escape");
+    // Shift+F10 on the picked row gives the same menu, by keys.
+    await page.keyboard.press("Shift+F10");
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=menu] [role=menuitem]")].some((b) => b.getClientRects().length > 0 && /^Show on plan/.test(b.textContent?.trim() ?? "")));
+    await page.keyboard.press("Escape");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Show on plan/ }).first().click();
+    await page.waitForFunction(() => /^B\d/.test(document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? ""), undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+
+  it("a right-click on what a double-click opens on a drawn page leads with that, not the plan's grayed menu", async () => {
+    const page = await open();
+    const menuOn = async (selector: string): Promise<string[]> => {
+      const box = (await page.locator(`[data-desk]:not(.sp-desk) ${selector}`).first().boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+      await page.waitForFunction(() => [...document.querySelectorAll("[role=menu] [role=menuitem]")].some((b) => b.getClientRects().length > 0));
+      return page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>("[role=menu] [role=menuitem]")].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent!.trim()));
+    };
+    // A Drawing List row: it showed Copy, Cut, Paste... all grayed, and Select all.
+    await openSheet(page, "A3");
+    const rows = await menuOn('[data-open-page="A1"]');
+    expect(rows[0]).toMatch(/^Open A01/);
+    expect(rows.some((label) => label.startsWith("Copy"))).toBe(false);
+    await page.locator("[role=menu] [role=menuitem]:visible").first().click();
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "A1");
+    // A closet's column on a second wall layout.
+    await openSheet(page, "G3");
+    expect((await menuOn("[data-open-closet]"))[0]).toMatch(/^Closet settings/);
+    await page.locator("[role=menu] [role=menuitem]:visible").first().click();
+    await page.waitForSelector(".closet-card");
+    await page.context().close();
+  }, 120_000);
+
+  it("on a Sheet tab by keys: Esc in a rename keeps the keys on that tab, and Duplicate by Enter hands them to the copy", async () => {
+    const page = await open();
+    await openSheet(page, "A1");
+    const active = (): Promise<string> => page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el?.matches("[data-desk]") ? `desk ${el.dataset.sheetId}` : el?.dataset.sheetTab ? `tab ${el.dataset.sheetTab}` : el?.dataset.sheetRename ? `rename ${el.dataset.sheetRename}` : el?.tagName ?? "none";
+    });
+    // F2 on B02's tab, Esc: the keys went to A01's page, and a second F2 renamed A01.
+    await page.locator('[data-sheet-tab="B2"]').focus();
+    await page.keyboard.press("F2");
+    await page.waitForSelector("input.sheet-tab-rename");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    expect(await active()).toBe("tab B2");
+    await page.keyboard.press("F2");
+    await page.waitForSelector("input.sheet-tab-rename");
+    expect(await active()).toBe("rename B2");
+    await page.keyboard.press("Escape");
+    // Duplicate from the tab's menu, answered with Enter: the copy opened and the keys went back to B02's tab,
+    // so Delete offered to delete B02.
+    await page.keyboard.press("Shift+F10");
+    await page.locator(".menu-item:visible, [role=menuitem]:visible").filter({ hasText: "Duplicate" }).first().click();
+    await page.waitForSelector("#duplicate-sheet-form");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "B3");
+    await page.waitForTimeout(600);
+    expect(await active()).toBe("desk B3");
+    await page.context().close();
+  }, 120_000);
 });

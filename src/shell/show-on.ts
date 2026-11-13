@@ -293,6 +293,36 @@ function spotAt(desk: HTMLElement, x: number, y: number): HTMLElement | null {
   return null;
 }
 
+/**
+ * A right-click on a schedule row, a panel board or a door row picks it as a click does, unless it is
+ * already in the pick (Excel and Visio keep the pick a right-click lands in). The Devices it stands for,
+ * or null off those spots. It picked nothing and showed the plan's menu with Copy and Delete grayed
+ * (broken-feel audit round four, fault 77).
+ */
+export function pickSpotForMenu(desk: HTMLElement, x: number, y: number): string[] | null {
+  if (!live) return null;
+  const spot = spotAt(desk, x, y);
+  if (!spot || spot.hasAttribute("data-wall-box") || spot.dataset.openRow === "#table") return null;
+  const ids = spotPicks(spot);
+  if (ids.length === 0) return null;
+  const had = pickedDeviceIds(selection.get() ?? live.selection);
+  if (ids.every((id) => had.includes(id))) return ids;
+  if (rowOf(spot)) pickRows(live, [spot], false);
+  else pickDevices(live, ids, openSheetId());
+  return ids;
+}
+
+/** The first row, board or door row on the open page that the pick stands on, for Shift+F10's menu. */
+export function pickedSpot(desk: HTMLElement): HTMLElement | null {
+  if (!live) return null;
+  const ids = pickedDeviceIds(selection.get() ?? live.selection);
+  if (ids.length === 0) return null;
+  const rows = pickedRowSelector(ids);
+  const row = rows ? desk.querySelector<HTMLElement>(`:is(${rows})`) : null;
+  if (row) return row;
+  return [...desk.querySelectorAll<HTMLElement>("[data-open-row], [data-open-device]")].find((spot) => spot.dataset.openRow !== "#table" && !spot.hasAttribute("data-wall-box") && spotPicks(spot).some((id) => ids.includes(id))) ?? null;
+}
+
 type RowRef = { schedule: string; n: string };
 const rowOf = (spot: HTMLElement): RowRef | null => (spot.dataset.rowN && spot.dataset.rowSchedule ? { schedule: spot.dataset.rowSchedule, n: spot.dataset.rowN } : null);
 const sameRow = (a: RowRef, b: RowRef): boolean => a.schedule === b.schedule && a.n === b.n;

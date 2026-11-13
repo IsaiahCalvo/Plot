@@ -6,7 +6,8 @@ import { parseFloor } from "../document/floor-label.ts";
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
-import { planFurniture } from "../document/plan-furniture.ts";
+import { isFloorPlanSheet, planFurniture } from "../document/plan-furniture.ts";
+import { findSheet } from "../document/sheet.ts";
 import { planLegend } from "../document/plan-legend.ts";
 import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
@@ -34,7 +35,7 @@ import {
   stepZoom,
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
-import { WHEEL_SETTLE_MS, createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
@@ -103,7 +104,7 @@ import { notesFrameAsPrinted } from "../document/notes-fit.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { calloutsSvgHtml, keyPictureHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
-import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
+import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
 import { viewportAt, viewportCamOf, type PlotViewport } from "../document/viewports.ts";
 import { sheetSeenBy } from "../document/print-enlarged.ts";
 import { paperInchesFromClient } from "./notes.ts";
@@ -420,6 +421,35 @@ export function seedViewportViews(views: Readonly<Record<string, ViewportView>> 
   for (const [id, view] of Object.entries(views ?? {})) workCams.set(id, { zoom: view.zoom, xIn: view.xIn, yIn: view.yIn });
 }
 
+/**
+ * AutoCAD's viewport: on a floor plan, the view he zooms and pans to inside the
+ * main Viewport is what prints once he leaves it (Isaiah, 2026-11-13: "it should
+ * maintain that, just like it does in AutoCAD"). Riser, schedule and other pages
+ * Plot lays out keep a look-around view that never changes what prints.
+ */
+export function viewCommits(sheet: Pick<Sheet, "id" | "kind">): boolean {
+  return isFloorPlanSheet(sheet);
+}
+
+/** Display Locked (AutoCAD): a zoom or pan inside the Viewport moves the Sheet instead, so nothing printed changes. */
+export function viewLockedOn(sheet: Pick<Sheet, "id" | "kind" | "viewLocked">): boolean {
+  return viewCommits(sheet) && sheet.viewLocked === true;
+}
+
+let planViewLeft: ((sheetId: string, cam: ViewportCam) => void) | null = null;
+/** Called once he leaves a floor plan's Viewport with its view changed: the job takes that view as what prints. */
+export function onPlanViewLeft(run: ((sheetId: string, cam: ViewportCam) => void) | null): void {
+  planViewLeft = run;
+}
+
+function commitPlanView(sheetId: string, cam: ViewportCam): void {
+  if ((cam.rotationDeg ?? 0) !== 0) return;
+  if (Math.abs(cam.zoom - 1) < 1e-9 && Math.abs(cam.xIn) < 1e-9 && Math.abs(cam.yIn) < 1e-9) return;
+  const run = planViewLeft;
+  // After the paint that left the Viewport, in the same task, so no frame shows the old framing.
+  if (run) queueMicrotask(() => run(sheetId, cam));
+}
+
 let viewMoved: (() => void) | null = null;
 /** The Sheet whose added view has the one camera now, if any. */
 let extraLiveOn: string | null = null;
@@ -560,6 +590,14 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
 
   // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
   if (input.focus !== "sheet" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
+  // A floor plan left in its Viewport by a jump to another Sheet still takes the view he left as what prints.
+  for (const [id, cam] of [...viewportCams]) {
+    if (id === input.sheet.id || id === extraLiveOn) continue;
+    const other = input.document ? findSheet(input.document, id) : undefined;
+    if (!other || !viewCommits(other)) continue;
+    viewportCams.delete(id);
+    commitPlanView(id, cam);
+  }
   if (input.focus !== "viewport") {
     // The main view keeps the zoom and pan he set inside it when he leaves, as
     // an AutoCAD viewport does (Isaiah, 2026-10-20: "that is one of the main
@@ -571,10 +609,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       if (main) viewportCams.set(input.sheet.id, main);
       else viewportCams.delete(input.sheet.id);
     }
-    // On the paper the plan shows what prints; the working view waits for the next time in.
+    // A floor plan's view is what prints (AutoCAD): the view he left becomes the printed one.
+    // Any other page's working view waits for the next time in; its paper shows what prints.
     const working = viewportCams.get(input.sheet.id);
     if (working) {
-      if (working.zoom !== 1 || working.xIn !== 0 || working.yIn !== 0) workCams.set(input.sheet.id, working);
+      if (viewCommits(input.sheet)) commitPlanView(input.sheet.id, working);
+      else if (working.zoom !== 1 || working.xIn !== 0 || working.yIn !== 0) workCams.set(input.sheet.id, working);
       viewportCams.delete(input.sheet.id);
     }
     endMovePlan(false);
@@ -601,7 +641,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   // Back in the main view: the working zoom and pan he left are there again.
   if (input.focus === "viewport" && !liveVp) {
     const working = workCams.get(input.sheet.id);
-    if (working) viewportCams.set(input.sheet.id, working);
+    // A floor plan opens at what prints: a working view kept by an older Plot is dropped.
+    if (working && !viewCommits(input.sheet)) viewportCams.set(input.sheet.id, working);
     workCams.delete(input.sheet.id);
   }
   noteLiveViewportCam(viewportCamFor(input.sheet.id));
@@ -1050,6 +1091,12 @@ export function bindDesk(input: {
   // natively under a finger, and every pan moves the plan instead.
   desk.classList.toggle("is-plan-camera", input.focus === "viewport");
   let vpCam = viewportCamFor(sheet.id);
+  /**
+   * Whether a zoom or pan moves the plan inside the frame. Viewport mode does,
+   * unless the floor plan's view is locked (AutoCAD's Display Locked): then the
+   * Sheet moves instead and what prints never changes.
+   */
+  const planMoves = (): boolean => input.focus === "viewport" && !viewLockedOn(sheet);
   /** The added view under a client point, or null for the main view (viewports.ts). */
   const viewUnder = (clientX: number, clientY: number): string | null => {
     if (!paper) return null;
@@ -1308,15 +1355,20 @@ export function bindDesk(input: {
     const box = desk.getBoundingClientRect();
     return { left: box.left, right: box.right, height: desk.clientHeight, windowHeight: window.innerHeight };
   };
-  const viewKey = (): string => `${sheet.id}|${input.focus === "viewport" ? "viewport" : "paper"}`;
+  const viewKey = (): string => `${sheet.id}|${planMoves() ? "viewport" : "paper"}`;
   const publish = (): void => {
     noteCenter();
     if (started && desk.isConnected && input.focus !== "titleBlock") {
-      noteView(viewKey(), input.focus === "viewport" ? { vp: vpCam } : { sheet: { zoom: camera.zoom, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop } });
+      noteView(viewKey(), planMoves() ? { vp: vpCam } : { sheet: { zoom: camera.zoom, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop } });
+    }
+    // Zooming in a floor plan's Viewport sets the scale it prints at, so the scale button reads it live.
+    if (planMoves() && viewCommits(sheet) && !liveExtraViewport(sheet)) {
+      const scaleLabel = liveViewScaleLabel(sheet, input.document?.printPaper, vpCam.zoom);
+      if (statusFacts.get().scaleLabel !== scaleLabel) statusFacts.set({ ...statusFacts.get(), scaleLabel });
     }
     cameraStore.set({
       // An added view reads 100% at its printed framing, not its k (docs/ui/viewports/DESIGN.md, Polish).
-      zoom: input.focus === "viewport" ? vpCam.zoom / viewportZoomBase() : camera.zoom,
+      zoom: planMoves() ? vpCam.zoom / viewportZoomBase() : camera.zoom,
       scrollLeft: desk.scrollLeft,
       scrollTop: desk.scrollTop,
       fitted: camera.fitted === true,
@@ -1510,7 +1562,7 @@ export function bindDesk(input: {
     pointerOnDesk = null;
   });
   const zoomAbout = (nextZoom: number, about?: { clientX: number; clientY: number }, stretched = false): void => {
-    if (input.focus === "viewport") {
+    if (planMoves()) {
       zoomPlanAbout(nextZoom, about);
       return;
     }
@@ -1602,7 +1654,7 @@ export function bindDesk(input: {
     }
   };
   const glideTo = (target: number, about: { clientX: number; clientY: number } | undefined, mode: GlideMode): void => {
-    const plan = input.focus === "viewport";
+    const plan = planMoves();
     const shown = plan ? vpCam.zoom : camera.zoom;
     if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
       stopGlide();
@@ -1617,7 +1669,7 @@ export function bindDesk(input: {
     if (!glideFrame) glideFrame = requestAnimationFrame(runGlide);
   };
   /** Where the glide is headed, so the next notch adds to it rather than to what is shown. */
-  const glideTarget = (): number => (glide && glidePlan === (input.focus === "viewport") ? glide.target : input.focus === "viewport" ? vpCam.zoom : camera.zoom);
+  const glideTarget = (): number => (glide && glidePlan === planMoves() ? glide.target : planMoves() ? vpCam.zoom : camera.zoom);
 
   /**
    * Survey's stretch past the limit (elasticEdges.js `rubberScale`): a trackpad
@@ -1794,7 +1846,7 @@ export function bindDesk(input: {
     const h = Math.max(box.bottom - box.top, 8);
     const cx = (box.left + box.right) / 2;
     const cy = (box.top + box.bottom) / 2;
-    if (input.focus === "viewport") {
+    if (planMoves()) {
       const frame = viewportEl?.getBoundingClientRect();
       if (!frame) {
         return;
@@ -1867,7 +1919,7 @@ export function bindDesk(input: {
         card.setZoom(zoom, about);
         return;
       }
-      if (input.focus === "viewport") {
+      if (planMoves()) {
         zoomPlanAbout(zoom * viewportZoomBase(), about);
         return;
       }
@@ -1886,7 +1938,7 @@ export function bindDesk(input: {
       }
       // Survey's buttons and Ctrl +/- glide to the next rung; a quick second
       // press carries on from where the glide is headed.
-      if (input.focus === "viewport") {
+      if (planMoves()) {
         glideTo(stepZoom(glideTarget(), direction), undefined, "tween");
         return;
       }
@@ -1899,7 +1951,7 @@ export function bindDesk(input: {
         return;
       }
       if (choice === "fit-sheet") {
-        if (input.focus === "viewport") {
+        if (planMoves()) {
           // An added view's Fit is its own printed framing.
           const home = liveExtraViewport(sheet);
           vpCam = home ? viewportCamOf(home) : IDENTITY_VIEWPORT_CAM;
@@ -1921,7 +1973,7 @@ export function bindDesk(input: {
       // Ctrl+1 zooms about the pointer when it is over the plan, as Ctrl+wheel
       // does, so what he points at stays put (critique 3, finding 11).
       const chosen = choice === "actual" ? 1 : choice;
-      if (input.focus === "viewport") {
+      if (planMoves()) {
         // 100% in an added view is its printed framing.
         zoomPlanAbout(chosen * viewportZoomBase(), pointerOnDesk ?? undefined);
         return;
@@ -1971,7 +2023,7 @@ export function bindDesk(input: {
       if (liveCardCamera()) return false;
       // AutoCAD's ZOOM Extents: "Zooms to display the maximum extents of all objects." On the paper
       // the objects are the Sheet and its title block, so it is Fit sheet.
-      if (input.focus !== "viewport" || !viewportEl) {
+      if (!planMoves() || !viewportEl) {
         api.apply("fit-sheet");
         return true;
       }
@@ -1998,11 +2050,11 @@ export function bindDesk(input: {
       viewBack.set(key, back.slice(0, -1));
       viewRestoring = true;
       try {
-        if (mark.vp && input.focus === "viewport") {
+        if (mark.vp && planMoves()) {
           vpCam = mark.vp;
           applyViewportWorld();
           publish();
-        } else if (mark.sheet && input.focus !== "viewport") {
+        } else if (mark.sheet && !planMoves()) {
           sizePaper(mark.sheet.zoom);
           camera = { zoom: mark.sheet.zoom, scrollLeft: mark.sheet.scrollLeft, scrollTop: mark.sheet.scrollTop, fitted: false };
           applyCamera();
@@ -2216,14 +2268,22 @@ export function bindDesk(input: {
     if (from === "viewport" && focus !== "viewport") {
       const working = viewportCams.get(sheet.id);
       if (working) {
-        workCams.set(sheet.id, working);
         viewportCams.delete(sheet.id);
+        if (viewCommits(sheet)) {
+          // The plan stays exactly where he left it; the job takes that view as what prints and
+          // the paint that follows shows the same picture from the new plan (AutoCAD).
+          commitPlanView(sheet.id, working);
+          lastBoundFocus = { sheetId: sheet.id, focus, pendingMarker: false };
+          publish();
+          return true;
+        }
+        workCams.set(sheet.id, working);
       }
     } else if (focus === "viewport") {
       const working = workCams.get(sheet.id);
       if (working) {
         workCams.delete(sheet.id);
-        viewportCams.set(sheet.id, working);
+        if (!viewCommits(sheet)) viewportCams.set(sheet.id, working);
       }
     }
     const want = viewportCamFor(sheet.id);
@@ -2308,19 +2368,22 @@ export function bindDesk(input: {
   cullSoon();
   guardPageZoom();
   const wheelRegime = createWheelRegimeLock();
+  const mouseWheel = createMouseWheelLock();
   const onDeskWheel = (event: WheelEvent): void => {
     const regime = event.ctrlKey || event.metaKey ? wheelRegime(event, desk.clientHeight) : undefined;
-    const intent = wheelIntent(event, desk.clientHeight, regime);
+    // Inside the Viewport a mouse wheel click zooms about the cursor, as in AutoCAD; a two-finger scroll pans.
+    const clickZoom = input.focus === "viewport" && mouseWheel(event as WheelEvent & { wheelDeltaY?: number });
+    const intent: WheelIntent = clickZoom ? { kind: "zoom", factor: wheelZoomFactor(event.deltaY, event.deltaMode, "notch", desk.clientHeight), regime: "notch" } : wheelIntent(event, desk.clientHeight, regime);
     if (intent.kind === "zoom" && intent.regime === "notch" && !prefersReducedMotion()) {
       // A mouse-wheel notch glides (Survey, owner 2026-10-07); a trackpad pinch stays 1:1 with the fingers.
       event.preventDefault();
       const at = { clientX: event.clientX, clientY: event.clientY };
       const target = glideTarget() * intent.factor;
-      glideTo(input.focus === "viewport" ? target : floored(target), at, "chase");
+      glideTo(planMoves() ? target : floored(target), at, "chase");
       return;
     }
     if (intent.kind === "zoom") stopGlide();
-    if (input.focus === "viewport") {
+    if (planMoves()) {
       event.preventDefault();
       if (intent.kind === "zoom") {
         asGesture(() => zoomPlanAbout(vpCam.zoom * intent.factor, event));
@@ -2349,7 +2412,7 @@ export function bindDesk(input: {
     busy: () => pinch.size > 0,
     zoom(factor, at) {
       stopGlide();
-      if (input.focus === "viewport") asGesture(() => zoomPlanAbout(vpCam.zoom * factor, at));
+      if (planMoves()) asGesture(() => zoomPlanAbout(vpCam.zoom * factor, at));
       else asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * factor), at) : pinchSheet(factor, at)));
     },
   });
@@ -2366,7 +2429,7 @@ export function bindDesk(input: {
       // A second finger turns a one-finger pan into a pinch, as in Survey.
       ownPan?.end(null);
       ownPan = null;
-      pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom, center: pinchCenter(pinch) };
+      pinchStart = { gap: pinchGap(pinch), zoom: planMoves() ? vpCam.zoom : camera.zoom, center: pinchCenter(pinch) };
     }
   });
   desk.addEventListener("pointermove", (event) => {
@@ -2380,12 +2443,12 @@ export function bindDesk(input: {
     event.preventDefault();
     const center = pinchCenter(pinch);
     const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
-    asGesture(() => zoomAbout(input.focus === "viewport" ? pinchZoom : floored(pinchZoom), { clientX: center.x, clientY: center.y }));
+    asGesture(() => zoomAbout(planMoves() ? pinchZoom : floored(pinchZoom), { clientX: center.x, clientY: center.y }));
     // Two fingers that travel together pan with the zoom.
     const dx = center.x - pinchStart.center.x;
     const dy = center.y - pinchStart.center.y;
     pinchStart = { ...pinchStart, center };
-    if (input.focus === "viewport") {
+    if (planMoves()) {
       const perIn = PX_PER_IN * camera.zoom;
       vpCam = panViewport(vpCam, dx / perIn, dy / perIn);
       asGesture(applyViewportWorld);
@@ -2468,9 +2531,9 @@ export function bindDesk(input: {
   const planScroll = (): { left: number; top: number } => ({ left: -vpCam.xIn * camera.zoom * PX_PER_IN, top: -vpCam.yIn * camera.zoom * PX_PER_IN });
   const panGlide = createPanGlide({
     alive: () => desk.isConnected,
-    getScroll: () => (input.focus === "viewport" ? planScroll() : { left: desk.scrollLeft, top: desk.scrollTop }),
+    getScroll: () => (planMoves() ? planScroll() : { left: desk.scrollLeft, top: desk.scrollTop }),
     scrollBy: (dx, dy) => {
-      if (input.focus === "viewport") {
+      if (planMoves()) {
         vpCam = panViewport(vpCam, -dx / camera.zoom / PX_PER_IN, -dy / camera.zoom / PX_PER_IN);
         applyViewportWorld();
         publish();
@@ -2493,7 +2556,7 @@ export function bindDesk(input: {
     const y0 = event.clientY;
     // Viewport mode freezes the sheet: a drag-pan anywhere moves the plan, the
     // same camera the wheel moves in this mode.
-    const plan = input.focus === "viewport";
+    const plan = planMoves();
     const fromCam = vpCam;
     const fromLeft = desk.scrollLeft;
     const fromTop = desk.scrollTop;
@@ -3297,7 +3360,8 @@ export function bindDesk(input: {
   // So does a title block field he is typing in, on the Sheet or in the big copy (title-block-expand.ts).
   // So does the schedule's Find box: a hit on another Sheet opens that Sheet, and the next Enter
   // must find again (Excel's Find Next), not walk the grid a row down (hand walk 2026-11-10).
-  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing, [data-grid-find], [data-grid-filter-menu], [data-grid-note]")) focusDeskForKeys(desk);
+  // So does a closet's card: a choice made there redraws the whole desk, and the next arrow moved the plan (fault 75).
+  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing, [data-grid-find], [data-grid-filter-menu], [data-grid-note], .closet-card")) focusDeskForKeys(desk);
 }
 
 /** The bound desk's dock binder (bindDesk), for a patch that swaps the dock slot alone. */

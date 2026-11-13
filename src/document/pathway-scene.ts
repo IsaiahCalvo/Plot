@@ -6,6 +6,7 @@ import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from 
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
+import type { PlanTextBox } from "./plan-text.ts";
 import { canvasPt, TYPE } from "./paper-tokens.ts";
 
 /**
@@ -154,10 +155,18 @@ function homeRunDrawing(pathway: Pathway, clearIn: number, glyphs: readonly Glyp
   // the panel and its tag bubble, and the words landed on both.
   const side = n.y < 0 || (n.y === 0 && n.x < 0) ? n : { x: -n.x, y: -n.y };
   const said = to ? `${leave ? `${leave.way.toUpperCase()} ` : ""}TO ${to.toUpperCase()}` : "";
-  const first = said ? closetLabel(said, base, u, side, distance(prev, base), glyphs, words) : null;
+  // Where he put it by hand, else Plot's clear spot beside the shaft.
+  const first = !said ? null : pathway.labelAt ? labelCentered(said, pathway.labelAt) : closetLabel(said, base, u, side, distance(prev, base), glyphs, words);
   // The Sheet that shows the closet goes on a second line, so the words stay as narrow as TO MDF was.
   const labels = first ? [first, ...(leave?.see ? [{ ...first, text: `SEE ${leave.see}`, yIn: first.yIn + (first.sizePt * 1.2) / 72 }] : [])] : [];
   return { strokes: [{ points: line, weightIn: HOME_RUN_IN, dash: [] }], fills: [head], labels };
+}
+
+/** A closet label where he put it: its words' middle on the spot. */
+function labelCentered(text: string, middle: Point): PathwayLabel {
+  const w = boldWidthIn(text, CLOSET_PT);
+  const h = capIn(CLOSET_PT);
+  return { text, xIn: middle.xIn - w / 2, yIn: middle.yIn + h / 2, sizePt: CLOSET_PT, bold: true };
 }
 
 /**
@@ -171,26 +180,29 @@ export type WordBox = { readonly x0: number; readonly y0: number; readonly x1: n
 
 function closetLabel(text: string, base: Point, u: Unit, side: Unit, room: number, glyphs: readonly GlyphBox[], words: readonly WordBox[] = []): PathwayLabel {
   const other = { x: -side.x, y: -side.y };
-  const hits = (label: PathwayLabel): boolean => {
-    const w = boldWidthIn(label.text, label.sizePt);
-    const h = capIn(label.sizePt);
-    const pad = 0.04;
-    if (words.some((box) => label.xIn < box.x1 + pad && label.xIn + w > box.x0 - pad && label.yIn - h < box.y1 + pad && label.yIn > box.y0 - pad)) return true;
-    return glyphs.some(
-      (g) => label.xIn < g.xIn + g.widthIn / 2 + pad && label.xIn + w > g.xIn - g.widthIn / 2 - pad && label.yIn - h < g.yIn + g.heightIn / 2 + pad && label.yIn > g.yIn - g.heightIn / 2 - pad,
-    );
-  };
-  const make = (back: number, way: Unit) => labelOut(text, at(base, u, -back), way, ARROW_HALF_IN + 0.04, CLOSET_PT, true);
+  const w = boldWidthIn(text, CLOSET_PT);
+  const h = capIn(CLOSET_PT);
+  const pad = 0.04;
+  const overlap = (label: PathwayLabel, x0: number, y0: number, x1: number, y1: number): number =>
+    Math.max(0, Math.min(label.xIn + w, x1 + pad) - Math.max(label.xIn, x0 - pad)) * Math.max(0, Math.min(label.yIn, y1 + pad) - Math.max(label.yIn - h, y0 - pad));
+  // What a spot covers: a Device's symbol counts far more than words, so when no spot is clear
+  // the label lands on a room name sooner than on the panel it points at (Rutgers Prep B01).
+  const cost = (label: PathwayLabel): number =>
+    glyphs.reduce((sum, g) => sum + 20 * overlap(label, g.xIn - g.widthIn / 2, g.yIn - g.heightIn / 2, g.xIn + g.widthIn / 2, g.yIn + g.heightIn / 2), 0) +
+    words.reduce((sum, box) => sum + overlap(label, box.x0, box.y0, box.x1, box.y1), 0);
   // Further out from the shaft too: the closet's own name often sits right beside the arrow (Noor-Ul-Iman, third look pass).
+  let best: { label: PathwayLabel; cost: number } | null = null;
   for (const out of [0, 0.14, 0.3]) {
     for (const back of [0.04, 0.12, 0.24, 0.4, 0.7, 1.1].filter((d, i) => i === 0 || d < room)) {
       for (const way of [side, other]) {
         const label = labelOut(text, at(base, u, -back), way, ARROW_HALF_IN + 0.04 + out, CLOSET_PT, true);
-        if (!hits(label)) return label;
+        const c = cost(label);
+        if (c === 0) return label;
+        if (!best || c < best.cost - 1e-9) best = { label, cost: c };
       }
     }
   }
-  return make(0.04, side);
+  return best!.label;
 }
 
 function jHookDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawing, "id"> {
@@ -253,6 +265,7 @@ export function pathwayScene(
   sheet: Pick<Sheet, "id" | "pathways" | "layerStates" | "viewport"> & Partial<Pick<Sheet, "shapes">>,
   devices: readonly { readonly layerId: string; readonly placement: Device["placement"] }[] = [],
   leaving: ReadonlyMap<string, RunLeave> = new Map(),
+  planText: readonly PlanTextBox[] = [],
 ): PathwayDrawing[] {
   const scale = planScaleOf(sheet);
   const glyphs = devices.flatMap((device) =>
@@ -265,10 +278,12 @@ export function pathwayScene(
     if (g.kind !== "text" || g.rotDeg || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
     return [{ x0: g.origin.xIn, y0: g.origin.yIn, x1: g.origin.xIn + g.widthIn, y1: g.origin.yIn + g.heightIn }];
   });
+  // The architect's own words too: TO LENS-1-01 printed on "SENIOR LOUNGE" (Rutgers Prep B01, look pass 26).
+  words.push(...planText.filter((box) => !box.own));
   const drawings = shown.map((pathway) => {
     const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words, leaving.get(pathway.id));
     // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
-    if (pathway.kind === "homeRun" && drawing.labels.length && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
+    if (pathway.kind === "homeRun" && drawing.labels.length && !pathway.labelAt && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
     return drawing;
   });
   // Runs that come into one closet from different sides each said TO MDF, stacked near each other
@@ -281,13 +296,19 @@ export function pathwayScene(
     if (g.kind !== "callout" || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
     return [{ words: g.text.trim().toUpperCase(), tips: [g.tip, ...(g.measure ? [g.measure] : [])] }];
   });
-  return withoutRepeatedLabels(sharedEnds(shown, drawings, glyphs)).map((drawing) => clearOfBoxes(clearOfBoxes(drawing, boxes), names, true)).map((drawing, at) => {
+  // A label he put by hand prints where he put it: no pass below moves or drops it.
+  const byHand = new Set(drawings.flatMap((drawing, at) => (shown[at]!.labelAt ? drawing.labels : [])));
+  return withoutRepeatedLabels(sharedEnds(shown, drawings, glyphs), byHand).map((drawing) => clearOfBoxes(clearOfBoxes(drawing, boxes), names, true)).map((drawing, at) => {
     const pathway = shown[at]!;
     if (pathway.kind !== "homeRun" || drawing.labels.length === 0) return drawing;
     const to = (pathway.toLabel ?? "").trim().toUpperCase();
     const end = pathway.points[pathway.points.length - 1]!;
     // The closet's own label points at this end with its arrow ("IT Rack (IT Office 227D)"): TO IT RACK beside
     // it says the same twice, and on Roosevelt B04 it sat on the architect's own words (look pass 19).
+    if (pathway.labelAt) {
+      said.push({ to, end });
+      return drawing;
+    }
     if (to && named.some((tag) => tag.words.startsWith(to) && tag.tips.some((tip) => distance(tip, end) <= NAMED_END_IN))) return { ...drawing, labels: [] };
     if (said.some((item) => item.to === to && distance(item.end, end) <= ONE_CLOSET_IN)) return { ...drawing, labels: [] };
     said.push({ to, end });
@@ -442,7 +463,7 @@ function clearOfBoxes(drawing: PathwayDrawing, boxes: readonly Box[], keepFills 
  * arrows: the one clear of the other runs' lines and arrowheads. Different
  * words that touch keep both. Plot's own; drafters letter converging runs once.
  */
-function withoutRepeatedLabels(drawings: PathwayDrawing[]): PathwayDrawing[] {
+function withoutRepeatedLabels(drawings: PathwayDrawing[], byHand: ReadonlySet<PathwayLabel> = new Set()): PathwayDrawing[] {
   type Box = { left: number; top: number; right: number; bottom: number };
   const boxOf = (label: PathwayLabel): Box => {
     const w = label.bold ? boldWidthIn(label.text, label.sizePt) : regularWidthIn(label.text, label.sizePt);
@@ -468,7 +489,8 @@ function withoutRepeatedLabels(drawings: PathwayDrawing[]): PathwayDrawing[] {
   const scored = all.map((item) => ({ ...item, hits: hits(item.box, item.at) }));
   const keep = new Set<PathwayLabel>();
   const kept: typeof scored = [];
-  for (const item of [...scored].sort((a, b) => a.hits - b.hits)) {
+  // Hand-set labels first: they stay, and the same words touching one go.
+  for (const item of [...scored].sort((a, b) => Number(byHand.has(b.label)) - Number(byHand.has(a.label)) || a.hits - b.hits)) {
     const pad = capIn(item.label.sizePt) * 0.5;
     const o = item.box;
     const repeat = kept.some((other) => other.label.text === item.label.text && o.left < other.box.right + pad && o.right > other.box.left - pad && o.top < other.box.bottom + pad && o.bottom > other.box.top - pad);

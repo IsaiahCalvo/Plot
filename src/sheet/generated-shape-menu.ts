@@ -7,7 +7,8 @@ import { keyText } from "../shell/keymap.ts";
 import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
 import { setRiserShapePick } from "./riser-shape-pick.ts";
-import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
+import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
+import { editRiserLabel, openClosetsPane, pickRiserGroup, riserGroupHome, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { alignPickedWallBoxes, pickedWallBox, pickWallBox, wallBoxSpot, wallPickCount } from "./wall-box-drag.ts";
 import { ALIGN_ROW } from "./edit-spec.ts";
@@ -16,6 +17,12 @@ import { alignHandPicks } from "./hand-gear-group.ts";
 import { copyPicked, deletePicked, duplicatePicked, handPick, handPicks, handSheetOf, isHandPicked, runHand, setHandPick } from "./hand-gear-pick.ts";
 import { editTagInPlace } from "./hand-gear-text.ts";
 import { findBox } from "../document/hand-gear.ts";
+import { pickedSpot, pickSpotForMenu } from "../shell/show-on.ts";
+import { pickVerb } from "../shell/contracts.ts";
+import { goOfHit, PAGE_HIT_SELECTOR, runPageGo } from "./page-go.ts";
+import type { PageGo } from "../document/page-sources.ts";
+import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { detailUnder, devicesUsing, openDetail, pickDetail, pickedDetail, pickDevicesUsing, pickedDetails } from "./detail-column-pick.ts";
 
 /**
@@ -99,6 +106,21 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
       item("riser-words", "Edit the words", () => editRiserLabel(group), { key: keyText("edit-text"), off: locked }),
       item("riser-show", "Show on plan", () => showRiserGroupOnPlan(group)),
     ];
+    // Send the group's Devices to another closet, as the plan's "Send to closet" does (or drag the label onto that closet).
+    const home = riserGroupHome(group);
+    const doc = sheetHost.peek()?.document();
+    const plan = doc ? closetPlanOf(doc) : null;
+    if (home && plan && plan.closets.length > 1) {
+      const count = home.deviceIds.length;
+      const sends: Row[] = plan.closets.map((closet) => ({
+        kind: "item" as const,
+        id: `riser-send:${closet.id}`,
+        label: closetLabelIn(closet, plan.closets),
+        ...(closet.id === home.closetId ? { icon: "check" as const, off: true } : {}),
+        run: () => panelAction.peek()?.({ type: "setHomeCloset", deviceIds: home.deviceIds, closetId: closet.id }, `Sent ${count === 1 ? "1 Device" : `${count} Devices`} to ${closetLabelIn(closet, plan.closets)}`),
+      }));
+      rows.push({ kind: "sub", id: "riser-send", label: "Send to closet", rows: sends });
+    }
     const moved = riserLabelMoved(group), retyped = riserLabelRetyped(group);
     if (moved || retyped) rows.push(rule);
     if (moved) rows.push(item("riser-home", "Put the label back", () => panelAction.peek()?.({ type: "moveRiserLabel", key: group, dxIn: 0, dyIn: 0 }, "Moved the label back"), { off: locked }));
@@ -178,6 +200,73 @@ function handBoxRows(hit: SVGElement): Row[] | null {
   ];
 }
 
+/**
+ * A row of a schedule page, a panel board or a door row: the right-click picks it, as a click does, and
+ * offers what the keys already do with it (Ctrl+C copies its Device, Delete asks), with the double-click's
+ * Open in the table first and Show on plan, as a wall box offers.
+ */
+function rowSpotRows(target: Element, at: { x: number; y: number }): Row[] | null {
+  const desk = target.closest<HTMLElement>("[data-desk]");
+  const ids = desk ? pickSpotForMenu(desk, at.x, at.y) : null;
+  const doc = sheetHost.peek()?.document();
+  if (!ids || !doc) return null;
+  const spot = desk ? document.elementsFromPoint(at.x, at.y).map((node) => node.closest("[data-open-row], [data-open-device]")).find(Boolean) ?? null : null;
+  const go = spot ? goOfHit(spot) : null;
+  const sheetId = desk?.dataset.sheetId;
+  const sheet = sheetId ? findSheet(doc, sheetId) : undefined;
+  const placed = ids.map((id) => doc.devices.find((device) => device.id === id)?.placement).find((placement) => placement?.kind === "placed");
+  const many = ids.length > 1;
+  const rows: Row[] = [];
+  if (go && sheet) rows.push(item("row-open", go.kind === "schedule" ? "Open in the table" : "Open", () => runPageGo(go, at, { document: doc, sheet }), { key: keyText("edit-text") }));
+  if (placed?.kind === "placed") {
+    const home = placed.sheetId;
+    rows.push(item("row-show", "Show on plan", () => {
+      const on = ids.filter((id) => { const p = doc.devices.find((device) => device.id === id)?.placement; return p?.kind === "placed" && p.sheetId === home; });
+      sheetHost.peek()?.open(home);
+      panelAction.peek()?.({ type: "selectItems", sheetId: home, items: on.map((id) => ({ kind: "device" as const, id })) }, "");
+    }));
+  }
+  rows.push(rule);
+  rows.push(item("row-copy", many ? `Copy ${ids.length} Devices` : "Copy", () => void pickVerb.peek()?.("copy"), { key: keyText("copy") }));
+  rows.push(rule);
+  rows.push(item("row-delete", "Delete…", () => void pickVerb.peek()?.("delete"), { key: keyText("delete") }));
+  return rows;
+}
+
+const PANE_WORDS: Record<string, string> = { sheets: "Open Sheets", typicals: "Open Typicals", closets: "Open Closets", stencil: "Open the Stencil" };
+
+/** What the double-click on a hit does, in the menu's words. */
+function goWords(go: PageGo): string {
+  switch (go.kind) {
+    case "pane": return PANE_WORDS[go.pane] ?? "Open";
+    case "sheet": return `Open ${drawingNumber(go.sheetId)}`;
+    case "closet": return "Closet settings…";
+    case "typical": return "Open in Typicals";
+    case "schedule": return "Open in the table";
+    case "device": return "Open";
+    case "legend": return "Edit in the Legend";
+    case "field": return go.field.startsWith("tb:") ? "Edit in the title block" : "Edit in the card";
+  }
+}
+
+/**
+ * Any other spot a double-click opens on a page Plot draws (a Legend row, a Drawing List row, a closet's
+ * column, a revision, a table's block): the menu leads with what the double-click does. It showed the
+ * plan's menu with every row grayed but Select all (broken-feel audit round four, fault 78).
+ */
+function pageHitRows(target: Element, at: { x: number; y: number }): Row[] | null {
+  const desk = target.closest<HTMLElement>("[data-desk]");
+  if (!desk) return null;
+  const hit = [target, ...document.elementsFromPoint(at.x, at.y)].map((node) => (desk.contains(node) ? node.closest(PAGE_HIT_SELECTOR) : null)).find(Boolean) ?? null;
+  const go = hit ? goOfHit(hit) : null;
+  // The cover's picture has a menu of its own (coverPictureRows in context-menu-bind.ts).
+  if (!go || (go.kind === "field" && go.field === COVER_PICTURE_FIELD)) return null;
+  const doc = sheetHost.peek()?.document();
+  const sheet = doc && desk.dataset.sheetId ? findSheet(doc, desk.dataset.sheetId) : undefined;
+  if (!doc || !sheet) return null;
+  return [item("page-go", goWords(go), () => runPageGo(go, at, { document: doc, sheet }), { key: keyText("edit-text") })];
+}
+
 /** The menu rows for the drawn shape under a right-click, or null when it is on none. */
 export function generatedShapeRows(target: Element | null, at: { x: number; y: number }): Row[] | null {
   if (!target) return null;
@@ -190,7 +279,8 @@ export function generatedShapeRows(target: Element | null, at: { x: number; y: n
   const detail = target.closest<SVGElement>("svg.detail-sheet [data-open-typical]") ?? detailUnder(at.x, at.y);
   if (detail) return detailRows(detail);
   const riser = target.closest(".riser-sheet") ? target : under(at, ".riser-sheet [data-riser-group], .riser-sheet [data-riser-label], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet], .riser-sheet [data-riser-backbone]");
-  return riser ? riserRows(riser, at) : null;
+  if (riser) return riserRows(riser, at);
+  return rowSpotRows(target, at) ?? pageHitRows(target, at);
 }
 
 /** The drawn shape under a point: the Viewport's hit lies over the page, as wall-box-drag.ts finds its boxes. */
@@ -215,10 +305,21 @@ export function pickedShapeMenu(): { rows: Row[]; at: { x: number; y: number } }
   const el = wall ? document.querySelector<SVGElement>(`[data-desk] svg.wall-field-sheet [data-wall-box="${CSS.escape(wall)}"]`)
     : hand ? document.querySelector<SVGElement>(`[data-desk] svg[data-hand-sheet="${CSS.escape(hand.sheetId)}"] [data-hand-box="${CSS.escape(hand.boxId)}"]`)
     : detail ? document.querySelector<SVGElement>(`[data-desk] svg.detail-sheet [data-open-typical="${CSS.escape(detail)}"]`) : null;
-  if (!el) return null;
+  if (!el) return pickedRowMenu();
   const r = el.getBoundingClientRect();
   // Under the shape's top-left, kept on the screen when the shape is taller than it.
   const at = { x: Math.max(8, Math.min(window.innerWidth - 8, r.left + 8)), y: Math.max(8, Math.min(window.innerHeight - 8, Math.min(r.bottom, r.top + 24))) };
   const rows = wall ? wallBoxRows(el, at) : hand ? handBoxRows(el) : detailRows(el);
+  return rows ? { rows, at } : null;
+}
+
+/** Shift+F10 with a schedule row, a board or a door row picked: that row's menu, under it, as a right-click gives (fault 77). */
+function pickedRowMenu(): { rows: Row[]; at: { x: number; y: number } } | null {
+  const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
+  const spot = desk ? pickedSpot(desk) : null;
+  if (!spot) return null;
+  const r = spot.getBoundingClientRect();
+  const at = { x: Math.max(8, Math.min(window.innerWidth - 8, r.left + Math.min(24, r.width / 2))), y: Math.max(8, Math.min(window.innerHeight - 8, r.top + r.height / 2)) };
+  const rows = rowSpotRows(spot, at);
   return rows ? { rows, at } : null;
 }

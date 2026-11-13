@@ -83,6 +83,7 @@ import {
 } from "./scale.ts";
 import {
   buildUnderlay,
+  classifyUnderlay,
   nudgeUnderlayPlacement,
   type PlaceUnderlayInput,
   type Underlay,
@@ -590,6 +591,9 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
   return Math.max(MIN_TAG_PT, document.tagSizePt ?? DEFAULT_TAG_PT);
 }
 
+/** How far a swapped picture's shape may differ from the old one's (width over height) and still sit on the same spots. */
+const SWAP_SHAPE_SLACK = 0.01;
+
 export type PlotAction =
   | LinkAction
   /** His own tables (tables/custom-actions.ts, slice 17). */
@@ -632,6 +636,14 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** AutoCAD's Display Locked on the floor plan's main Viewport (`Sheet.viewLocked`). */
+  | { readonly type: "setViewLocked"; readonly sheetId: string; readonly on: boolean }
+  /**
+   * Leaving a floor plan's unlocked Viewport: the view he zoomed and panned to is what prints, as in
+   * AutoCAD. Everything on the plan scales by `zoom` about the Viewport's corner, then slides by
+   * (xIn, yIn): the same mapping the Viewport camera showed (local = (xIn, yIn) + plan * zoom).
+   */
+  | { readonly type: "setPlanView"; readonly sheetId: string; readonly zoom: number; readonly xIn: number; readonly yIn: number }
   /** Keep a place this size for a key plan picture of his own on a plan Sheet, or null for Plot's key plan again (`Sheet.keyPlanOwn`). */
   | { readonly type: "setOwnKeyPlan"; readonly sheetId: string; readonly size: { readonly widthIn: number; readonly heightIn: number; readonly shapeId?: string } | null }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
@@ -664,6 +676,22 @@ export type PlotAction =
   | { readonly type: "cleanUnderlayScan"; readonly sheetId: string; readonly mimeType: string; readonly bytesBase64: string; readonly clean: ScanClean }
   /** Clean scan off: the plan is the picture as it came in again. */
   | { readonly type: "restoreUnderlayScan"; readonly sheetId: string }
+  /**
+   * Swap the plan's picture for another of the same view (a cleaner or sharper copy, another pixel size): the
+   * plan keeps its spot and size on the Sheet, its crop (carried into the new pixels), Drawing Scale and look, so
+   * nothing drawn on it moves. The new picture must have the old one's shape.
+   */
+  | {
+      readonly type: "swapUnderlayPicture";
+      readonly sheetId: string;
+      readonly fileName: string;
+      readonly mimeType: string;
+      readonly bytesBase64: string;
+      readonly sourceWidth: number;
+      readonly sourceHeight: number;
+      /** The picture is the scan a PDF plan held, taken out for Clean scan: the PDF plan becomes this picture plan. */
+      readonly fromPdfScan?: true;
+    }
   /** Trace (trace.ts): the building's axis, and whether the photo prints. */
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   /** Crop plan (underlay-clip.ts): show only this part of the page, in the page's units from its top left. */
@@ -1291,6 +1319,44 @@ function resizePlanOn(document: PlotDocument, sheetId: string, by: { k?: number;
   // Fit centers the part that shows in the Viewport; everything on the plan slides with it.
   const centered = by.fit ? movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: view.w / 2 - middle.xIn, dyIn: view.h / 2 - middle.yIn }) : { sheet: resized, devices: scaled.devices };
   return withDevices(updateSheet(document, sheetId, centered.sheet, now), centered.devices, now);
+}
+
+/**
+ * The view he left an unlocked Viewport at becomes what prints (AutoCAD). A view change moves
+ * everything on the plan together, so a locked Layer goes with it too: locks guard edits, and the
+ * plan under a locked Layer did not move relative to it. Cable lengths do not change: the plan's
+ * scale grows by the same amount as every distance on it.
+ */
+function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: number; xIn: number; yIn: number }, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  const { zoom: k, xIn, yIn } = view;
+  if (![k, xIn, yIn].every(Number.isFinite) || !(k > 0)) throw new PlotDocumentError("The Viewport's view needs a zoom over 0 and a real spot.");
+  if (Math.abs(k - 1) < 1e-9 && Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9) return document;
+  const free: Sheet = { ...current, layerStates: [] };
+  const origin = { xIn: 0, yIn: 0 };
+  const scaled = Math.abs(k - 1) < 1e-9 ? { sheet: free, devices: [...document.devices] } : scalePlanContents({ sheet: free, devices: document.devices, k, pivot: origin });
+  const underlay = current.viewport.underlay;
+  let viewport = current.viewport;
+  if (underlay && Math.abs(k - 1) >= 1e-9) {
+    const scales = underlay.pageScales.map((scale) => {
+      const paperInPerWorldIn = scale.paperInPerWorldIn * k;
+      return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
+    });
+    const own = scales.find((scale) => scale.page === underlay.source.page);
+    const p = underlay.placement;
+    viewport = {
+      ...viewport,
+      drawingScale: own ? own.label : viewport.drawingScale,
+      underlay: { ...underlay, pageScales: scales, placement: { ...p, xIn: p.xIn * k, yIn: p.yIn * k, widthIn: p.widthIn * k, heightIn: p.heightIn * k } },
+    };
+  } else if (!underlay && Math.abs(k - 1) >= 1e-9 && viewport.drawingScale) {
+    // A plan drawn by hand keeps its typed scale true the same way.
+    const typed = scaleOfLabel(viewport.drawingScale);
+    if (typed && typed > 0) viewport = { ...viewport, drawingScale: formatDrawingScale(typed * k) };
+  }
+  const resized: Sheet = { ...scaled.sheet, viewport };
+  const moved = Math.abs(xIn) < 1e-9 && Math.abs(yIn) < 1e-9 ? { sheet: resized, devices: scaled.devices } : movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: xIn, dyIn: yIn });
+  return withDevices(updateSheet(document, sheetId, { ...moved.sheet, layerStates: current.layerStates }, now), moved.devices, now);
 }
 
 function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, now?: Date): PlotDocument {
@@ -3056,6 +3122,14 @@ function applyActionCore(input: {
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
     }
+    case "setViewLocked": {
+      const current = requireSheet(document, action.sheetId);
+      if (Boolean(current.viewLocked) === action.on) return document;
+      const { viewLocked: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, action.on ? { ...rest, viewLocked: true } : rest, input.now);
+    }
+    case "setPlanView":
+      return setPlanViewOn(document, action.sheetId, action, input.now);
     case "setOwnKeyPlan": {
       const current = requireSheet(document, action.sheetId);
       if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet has a key plan.");
@@ -3098,6 +3172,30 @@ function applyActionCore(input: {
       const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
       const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken) };
       const underlay = { ...was, source: { ...was.source, mimeType: action.mimeType, bytesBase64: action.bytesBase64, asScanned, clean } };
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "swapUnderlayPicture": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was || (was.source.kind !== "image" && !(action.fromPdfScan && was.source.kind === "pdf"))) throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Sheet has none.");
+      if (classifyUnderlay({ fileName: action.fileName, mimeType: action.mimeType }) !== "image") throw new PlotDocumentError("Swap picture takes a PNG or JPEG.");
+      if (!action.bytesBase64 || !(action.sourceWidth > 0) || !(action.sourceHeight > 0)) throw new PlotDocumentError("The new picture is empty.");
+      const shapeOld = was.source.width / was.source.height;
+      const shapeNew = action.sourceWidth / action.sourceHeight;
+      if (Math.abs(shapeNew / shapeOld - 1) > SWAP_SHAPE_SLACK) {
+        throw new PlotDocumentError(`The new picture is ${action.sourceWidth} x ${action.sourceHeight}, not the shape of the old one (${was.source.width} x ${was.source.height}), so it would not sit on the same spots. Crop it to the old shape first, or place it as a new plan.`);
+      }
+      const kx = action.sourceWidth / was.source.width;
+      const ky = action.sourceHeight / was.source.height;
+      const clip = was.clip ? { x0: was.clip.x0 * kx, y0: was.clip.y0 * ky, x1: was.clip.x1 * kx, y1: was.clip.y1 * ky } : undefined;
+      // A clean scan was of the old picture: the new one comes in as it is.
+      const { asScanned: _scan, clean: _clean, printed: _printed, ...rest } = was.source;
+      // From a PDF's scan the page's own words go: it is a picture of one page now, in pixels.
+      const fromPdf = was.source.kind === "pdf" ? { kind: "image" as const, page: 1, pageCount: 1, unit: "px" as const } : {};
+      const source = { ...rest, ...fromPdf, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight, ...(was.source.kind === "image" && was.source.printed ? { printed: was.source.printed } : {}) };
+      // A page of a many-page PDF kept its scale under its page number; the picture is page 1.
+      const pageScales = was.source.kind === "pdf" ? was.pageScales.filter((scale) => scale.page === was.source.page).map((scale) => ({ ...scale, page: 1 })) : was.pageScales;
+      const underlay: Underlay = { ...was, source, pageScales, ...(clip ? { clip } : {}) };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
     case "restoreUnderlayScan": {
@@ -4457,6 +4555,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
+    ...(value.viewLocked === true ? { viewLocked: true as const } : {}),
     ...(isRecord(value.keyPlanOwn) && typeof value.keyPlanOwn.widthIn === "number" && typeof value.keyPlanOwn.heightIn === "number" && value.keyPlanOwn.widthIn > 0 && value.keyPlanOwn.heightIn > 0
       ? { keyPlanOwn: { widthIn: value.keyPlanOwn.widthIn, heightIn: value.keyPlanOwn.heightIn, ...(typeof value.keyPlanOwn.shapeId === "string" ? { shapeId: value.keyPlanOwn.shapeId } : {}) } }
       : {}),

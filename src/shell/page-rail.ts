@@ -274,7 +274,8 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
   const noTypical = devicesWithNoTypical(document, sheet.id);
   const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
-  const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
+  // A Sheet that already holds drawing (a Duplicate or a Detach of a page Plot drew) is not a floor waiting for its plan.
+  const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && sheet.shapes.length === 0 && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
   const paging = pagingSteps(document, sheet.id);
   const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
   if (!step) return "";

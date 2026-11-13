@@ -104,6 +104,11 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const a = things(before);
   const b = things(after);
   a.forEach((list, index) => diff(list, b[index]!, out));
+  // A Device that comes or goes brings or takes its cables: "Cables of C-1-01" says nothing "Device C-1-01" does not.
+  for (const list of [out.added, out.removed]) {
+    const devices = new Set(list.filter((name) => name.startsWith("Device ")).map((name) => name.slice("Device ".length)));
+    for (let i = list.length - 1; i >= 0; i -= 1) if (list[i]!.startsWith("Cables of ") && devices.has(list[i]!.slice("Cables of ".length))) list.splice(i, 1);
+  }
   if (differs(before.stencil, after.stencil)) out.changed.push("Stencil");
   if (differs(before.mountingHeights, after.mountingHeights)) out.changed.push("Mounting heights");
   if (differs(before.front, after.front)) out.changed.push("Front of the set");
