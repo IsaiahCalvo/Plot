@@ -1220,4 +1220,34 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForSelector(".closet-card");
     await page.context().close();
   }, 120_000);
+
+  it("on a Sheet tab by keys: Esc in a rename keeps the keys on that tab, and Duplicate by Enter hands them to the copy", async () => {
+    const page = await open();
+    await openSheet(page, "A1");
+    const active = (): Promise<string> => page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el?.matches("[data-desk]") ? `desk ${el.dataset.sheetId}` : el?.dataset.sheetTab ? `tab ${el.dataset.sheetTab}` : el?.dataset.sheetRename ? `rename ${el.dataset.sheetRename}` : el?.tagName ?? "none";
+    });
+    // F2 on B02's tab, Esc: the keys went to A01's page, and a second F2 renamed A01.
+    await page.locator('[data-sheet-tab="B2"]').focus();
+    await page.keyboard.press("F2");
+    await page.waitForSelector("input.sheet-tab-rename");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    expect(await active()).toBe("tab B2");
+    await page.keyboard.press("F2");
+    await page.waitForSelector("input.sheet-tab-rename");
+    expect(await active()).toBe("rename B2");
+    await page.keyboard.press("Escape");
+    // Duplicate from the tab's menu, answered with Enter: the copy opened and the keys went back to B02's tab,
+    // so Delete offered to delete B02.
+    await page.keyboard.press("Shift+F10");
+    await page.locator(".menu-item:visible, [role=menuitem]:visible").filter({ hasText: "Duplicate" }).first().click();
+    await page.waitForSelector("#duplicate-sheet-form");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "B3");
+    await page.waitForTimeout(600);
+    expect(await active()).toBe("desk B3");
+    await page.context().close();
+  }, 120_000);
 });
