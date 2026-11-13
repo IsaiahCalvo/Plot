@@ -77,6 +77,22 @@ export function keepListFocus(): () => void {
     }
   }
   const pane = active instanceof HTMLElement && active.matches(KEPT_ROWS) ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
+  // A Sheet's row: the keys stay with that Sheet, not with the row at its old place. Undo of Alt+Down
+  // moved B01 back, the paint reused the rows in place, and the keys sat on B02's row, so the next
+  // Alt+Down moved the wrong Sheet (round four, fault 91).
+  const sheetRow = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-left-panel-host] .sl-row[data-open-sheet]") : null;
+  if (sheetRow) {
+    const id = sheetRow.dataset.openSheet ?? "";
+    return () => {
+      const now = document.activeElement;
+      const onRow = now instanceof HTMLElement && now.matches(".sl-row[data-open-sheet]");
+      if (onRow && (now as HTMLElement).dataset.openSheet === id) return;
+      if (!onRow && now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+      if (!onRow && lastInput !== "key") return;
+      const again = document.querySelector<HTMLElement>(`[data-left-panel-host] .sl-row[data-open-sheet="${CSS.escape(id)}"]`);
+      if (again && again.getClientRects().length > 0) again.focus({ preventScroll: true });
+    };
+  }
   if (active instanceof HTMLElement && !pane) return keepPaneButton(active);
   if (!(active instanceof HTMLElement) || !pane) return () => {};
   const name = pane.dataset.leftPane ?? "";

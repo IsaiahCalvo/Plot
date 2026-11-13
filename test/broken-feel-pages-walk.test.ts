@@ -1383,4 +1383,28 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await active()).toBe("What kind of closet");
     await page.context().close();
   }, 120_000);
+  it("on a Sheets panel row by keys, Alt+Down at a Section's end says why, and Undo of a move keeps the keys on the moved Sheet", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.evaluate(() => {
+      if (!document.querySelector("[data-left-pane=sheets] .sl-row")?.getClientRects().length) document.querySelector<HTMLElement>("[data-left-panel=sheets]")!.click();
+    });
+    const onRow = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.openSheet ?? "none");
+    const toast = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll(".toast")].map((n) => n.textContent!.trim()).join("|"));
+    await page.locator('[data-left-pane=sheets] .sl-row[data-open-sheet="A2"]').focus();
+    await page.keyboard.press("ArrowDown");
+    // A03 is the last A Sheet: the key did nothing and said nothing.
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForTimeout(300);
+    expect(await toast()).toContain("A03 is already the last Sheet in Section A");
+    await page.keyboard.press("ArrowDown");
+    expect(await onRow()).toBe("B1");
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForTimeout(400);
+    // Undo moved B01 back, and the keys stayed on the row's old place, now B02's.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    expect(await onRow()).toBe("B1");
+    await page.context().close();
+  }, 120_000);
 });
