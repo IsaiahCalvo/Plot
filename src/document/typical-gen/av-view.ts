@@ -4,6 +4,7 @@ import { ceilingView } from "./av-section.ts";
 import { wallView } from "./av-wall.ts";
 import { rackView } from "./av-rack.ts";
 import { cabinetView } from "./av-cabinet.ts";
+import { hungView } from "./av-hung.ts";
 import type { AvContext, AvView, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -37,7 +38,9 @@ export function avViews(spec: TypicalSpec, ctx: AvContext, aff: Record<string, n
   let height = 0;
   for (const view of ctx.views) {
     const parts = viewParts(spec, view);
-    const v = view.mount === "cabinet"
+    const v = view.mount === "hung"
+      ? hungView(view, ctx, parts, keys, x, 0)
+      : view.mount === "cabinet"
       ? cabinetOf(spec, view, parts, keys, x)
       : view.mount === "tile" || view.mount === "hardLid"
       ? ceilingView(view, ctx, parts, keys, x, 0)

@@ -428,6 +428,7 @@ const LABELS: Record<string, string | null> = {
   deleteCableType: "Delete Cable Type",
   addTypical: "Add Typical",
   copyLibraryTypical: "Add Typical from the library",
+  copyLibraryTypicals: "Add Typicals from the library",
   duplicateTypical: "Duplicate Typical",
   editTypical: "Edit Typical",
   editTypicalWiring: "Edit terminals",
