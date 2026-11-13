@@ -5,7 +5,7 @@ import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
-import { gatewayForLine, gatewayModel, gatewayProductOf, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { gatewayForLine, gatewayModel, gatewayProductOf, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardByModel, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
@@ -128,7 +128,8 @@ export function panelJob(host: PanelHost): PanelJob {
   const panels = jobPanels(host).filter((panel) => !isOffJob(panel.device));
   const doors = jobDoors(host).filter((door) => !isOffJob(door.lead));
   // A wireless lock (C1) lands by radio on its gateway; the gateway (M4) takes the reader port (audit 3 C1).
-  const locks = doors.filter(isWirelessDoor);
+  // A lock that stands alone wants no gateway (Mt Vernon gap 2).
+  const locks = doors.filter((door) => isWirelessDoor(door) && !isStandaloneLock(door.wiring));
   const gateways = jobGateways(host);
   // A PIM400-1501 is its own controller on the network: its locks pair with it, and it takes no panel port.
   const ownControllers = gateways.filter((g) => gatewayProductOf(g.wiring)?.ownController);
