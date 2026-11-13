@@ -101,7 +101,10 @@ export function keepListFocus(): () => void {
  */
 function keepPaneButton(active: HTMLElement): () => void {
   const pane = active.matches("button") ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
-  if (!pane) return () => {};
+  // A button clicked with the mouse holds the keys only by the browser's habit: the desk may take them (the
+  // tab-start rule). A press that opened another Sheet hands them to that page, as a dialog does (fault 79).
+  if (!pane || lastInput !== "key") return () => {};
+  const sheetAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId;
   const name = pane.dataset.leftPane ?? "";
   const words = (button: HTMLElement): string => button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "";
   const said = words(active);
@@ -110,7 +113,15 @@ function keepPaneButton(active: HTMLElement): () => void {
   return () => {
     const now = document.activeElement;
     if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+    if (document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId !== sheetAt) return;
     const again = like()[index];
     if (again && again.getClientRects().length > 0 && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
   };
+}
+
+/** Whether his last act was a key or a press: only keys hold a panel button through a paint. */
+let lastInput: "key" | "pointer" = "pointer";
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", () => (lastInput = "key"), true);
+  window.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
 }
