@@ -367,7 +367,7 @@ export const PLAN_COMMANDS: Command[] = [
         if (bare) {
           const why = pdfScans.get(bare.id);
           if (typeof why === "string") throw new ArgsError(`${drawingNumber(bare.id)}'s PDF plan is not a scan Clean scan can take: ${why}. A PDF plan's look is set with sheet display (--contrast, --weight).`);
-          throw new ArgsError(`${drawingNumber(bare.id)} has no ${off ? "picture" : "scanned"} plan. Clean scan is for a scan or a photo (PNG or JPEG, or a PDF that is one scanned picture); a PDF plan's look is set with sheet display.`);
+          throw new ArgsError(`${drawingNumber(bare.id)} has no picture plan${off ? "" : " or scanned PDF plan"}. Clean scan is for a scan or a photo (PNG or JPEG, or a PDF that is one scanned picture); a PDF plan's look is set with sheet display.`);
         }
         if (!list.length) throw new ArgsError("No Sheet in this job has a picture plan or a scanned PDF plan.");
         return list;
