@@ -4,6 +4,8 @@ import { typicalCode } from "../document/typicals.ts";
 import { cableTagSnapshot, tagChangeText, tagChanges } from "../document/cable-tag-changes.ts";
 import { deviceField } from "../document/device.ts";
 import { keptWords } from "../document/generated-keep.ts";
+import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
+import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
 
 /**
  * What one step changed, by name: so an agent reads "added C-1-03, changed
@@ -20,6 +22,8 @@ export type Changes = {
   readonly tags?: readonly string[];
   /** A step that took Sheets away says what the set holds now: a `gear set` joined two wall layouts on one page and the set went from 16 pages to 15 with no word (hub, Manchester Phase 3). */
   readonly pages?: string;
+  /** Where a removed Sheet's schedule went: "Camera Schedule (was N01) is on G01 now" (Mt Vernon gap 5: adding K2 removed N01 with no word). */
+  readonly moved?: readonly string[];
 };
 
 /**
@@ -112,5 +116,23 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const was = allSheets(before).length;
   const now = allSheets(after).length;
   const pages = now < was && out.removed.some((name) => name.startsWith("Sheet ")) ? `The set has ${now} Sheets now. It had ${was}.` : "";
-  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}), ...(pages ? { pages } : {}) };
+  const moved = movedSchedules(before, after);
+  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}), ...(pages ? { pages } : {}), ...(moved.length > 0 ? { moved } : {}) };
+}
+
+/** Each schedule a removed Sheet printed, and the Sheet it prints on now. */
+function movedSchedules(before: PlotDocument, after: PlotDocument): string[] {
+  const now = allSheets(after);
+  const ids = new Set(now.map((sheet) => sheet.id));
+  const out: string[] = [];
+  for (const sheet of allSheets(before)) {
+    if (ids.has(sheet.id)) continue;
+    for (const kind of setScheduleKindsOnSheet(sheet)) {
+      const on = setScheduleSheetsOf(now, kind).map((one) => drawingNumber(one.id));
+      const what = `${SET_SCHEDULE_INFO[kind].title} (was ${drawingNumber(sheet.id)})`;
+      const text = on.length > 0 ? `${what} is on ${on.join(", ")} now` : `${what} is no longer in the set`;
+      if (!out.some((line) => line.startsWith(`${SET_SCHEDULE_INFO[kind].title} (`))) out.push(text);
+    }
+  }
+  return out;
 }
