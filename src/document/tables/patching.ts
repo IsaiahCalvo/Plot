@@ -1,5 +1,5 @@
 import { patchingRowsOf } from "../patching.ts";
-import { CABLE, LOCATION, SHEET, TAG, TYPICAL, linkCells, shown, typed } from "./device-columns.ts";
+import { CABLE, LOCATION, SHEET, TAG, TYPICAL, linkCells, typed } from "./device-columns.ts";
 import { plural, type ColumnSpec, type TableSpec } from "./spec.ts";
 
 /**
@@ -26,7 +26,8 @@ export const PATCHING_COLUMNS: readonly ColumnSpec[] = [
 ];
 
 /** Two or more closets: a Closet column leads, as Floor leads the Cable Schedule. */
-export const PATCHING_CLOSET_COLUMN: ColumnSpec = shown("closet", "Closet", 100, "Plot groups the rows by the closet each Device's cable runs to. Send the Device to another closet to move it.");
+/** Picking another closet sends the Device there, as the plan's "Send to closet" does (schedule-grid-map.ts closetActionFor). */
+export const PATCHING_CLOSET_COLUMN: ColumnSpec = typed("closet", "Closet", 100);
 
 export const patchingSpec: TableSpec = {
   id: "patching",

@@ -9,7 +9,7 @@ import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
 import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./schedule-grid-notes.ts";
 import { REFUSED_KEY } from "../shell/field-guard.ts";
-import { cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { PLOTS_CLOSET_PICK, cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
@@ -212,6 +212,8 @@ function pickOf(view: GridView, index: number, types: readonly jspreadsheet.Drop
   if (column.key === "type" && types.length > 0) return { list: types, raw: false };
   if (column.key === "typical" || (how?.kind === "link" && how.field === "typical")) return { list: typicalPicks(view), raw: true };
   if (view.cableSource && (column.key === "cable" || (how?.kind === "link" && how.field === "cable"))) return { list: cablePicks(view), raw: true };
+  // Patching's Closet: the job's closets, as the plan's "Send to closet" lists them, then Plot's own pick.
+  if (column.key === "closet" && view.closetSource?.length) return { list: [...view.closetSource.map((item) => ({ id: item.label, name: item.label })), { id: PLOTS_CLOSET_PICK, name: PLOTS_CLOSET_PICK }], raw: true };
   if (how?.kind === "field" && how.field === "panel" && view.panelTags?.length) return { list: view.panelTags.map((tag) => ({ id: tag, name: tag })), raw: true };
   if (how?.kind === "panelPort" && how.field === "board" && view.boardsByRow) {
     const letters = [...new Set([...view.boardsByRow.values()].flat())].sort();
@@ -1813,7 +1815,11 @@ function typedInList(state: Live, editing: HTMLTableCellElement, event: Keyboard
   const pick = pickOf(state.view, x, state.types);
   if (!header || !typed || !pick) return false;
   const want = typed.toUpperCase();
-  const item = pick.list.find((one) => typeof one === "object" && (String(one.id).toUpperCase() === want || String(one.name).toUpperCase() === want));
+  const exact = pick.list.find((one) => typeof one === "object" && (String(one.id).toUpperCase() === want || String(one.name).toUpperCase() === want));
+  // "IDF 1" names "IDF 1 (110)": an entry whose words before a closing "(room)" are the typed words, when only one is.
+  const bare = (text: string): string => text.replace(/\s*\([^)]*\)\s*$/, "").toUpperCase();
+  const loose = exact ? [] : pick.list.filter((one) => typeof one === "object" && bare(String(one.name)) === want);
+  const item = exact ?? (loose.length === 1 ? loose[0] : undefined);
   stopKey(event);
   if (!item || typeof item !== "object") {
     state.handlers.onError?.(`${typed} is not on the ${state.view.columns[x]?.title ?? ""} list. Alt+Down shows the list.`);

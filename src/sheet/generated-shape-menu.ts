@@ -7,7 +7,8 @@ import { keyText } from "../shell/keymap.ts";
 import { openClosetCard } from "./closet-card.ts";
 import type { Row } from "./context-menu.ts";
 import { setRiserShapePick } from "./riser-shape-pick.ts";
-import { editRiserLabel, openClosetsPane, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
+import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
+import { editRiserLabel, openClosetsPane, pickRiserGroup, riserGroupHome, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { alignPickedWallBoxes, pickedWallBox, pickWallBox, wallBoxSpot, wallPickCount } from "./wall-box-drag.ts";
 import { ALIGN_ROW } from "./edit-spec.ts";
@@ -99,6 +100,21 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
       item("riser-words", "Edit the words", () => editRiserLabel(group), { key: keyText("edit-text"), off: locked }),
       item("riser-show", "Show on plan", () => showRiserGroupOnPlan(group)),
     ];
+    // Send the group's Devices to another closet, as the plan's "Send to closet" does (or drag the label onto that closet).
+    const home = riserGroupHome(group);
+    const doc = sheetHost.peek()?.document();
+    const plan = doc ? closetPlanOf(doc) : null;
+    if (home && plan && plan.closets.length > 1) {
+      const count = home.deviceIds.length;
+      const sends: Row[] = plan.closets.map((closet) => ({
+        kind: "item" as const,
+        id: `riser-send:${closet.id}`,
+        label: closetLabelIn(closet, plan.closets),
+        ...(closet.id === home.closetId ? { icon: "check" as const, off: true } : {}),
+        run: () => panelAction.peek()?.({ type: "setHomeCloset", deviceIds: home.deviceIds, closetId: closet.id }, `Sent ${count === 1 ? "1 Device" : `${count} Devices`} to ${closetLabelIn(closet, plan.closets)}`),
+      }));
+      rows.push({ kind: "sub", id: "riser-send", label: "Send to closet", rows: sends });
+    }
     const moved = riserLabelMoved(group), retyped = riserLabelRetyped(group);
     if (moved || retyped) rows.push(rule);
     if (moved) rows.push(item("riser-home", "Put the label back", () => panelAction.peek()?.({ type: "moveRiserLabel", key: group, dxIn: 0, dyIn: 0 }, "Moved the label back"), { off: locked }));

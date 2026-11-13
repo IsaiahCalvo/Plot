@@ -116,6 +116,8 @@ type Drag = {
   frame: number;
   /** The other picked groups' labels: Visio moves every picked shape "the same distance and direction". */
   mates: { key: string; was: LabelOffset }[];
+  /** Another closet's box under the pointer: letting go there sends the Devices to that closet. */
+  target: string | null;
 };
 let drag: Drag | null = null;
 /**
@@ -354,7 +356,7 @@ function onLabelDown(event: PointerEvent): void {
   const boxes = boxesFor(key, sheetId, was, mateKeys);
   if (!boxes) return;
   const mates = mateKeys.map((other) => ({ key: other, was: offsets[other] ?? { dxIn: 0, dyIn: 0 } }));
-  drag = { key, svg, sheetId, x: event.clientX, y: event.clientY, was, ...boxes, at: was, moved: false, pointer: event.pointerId, frame: 0, mates };
+  drag = { key, svg, sheetId, x: event.clientX, y: event.clientY, was, ...boxes, at: was, moved: false, pointer: event.pointerId, frame: 0, mates, target: null };
 }
 
 function onLabelMove(event: PointerEvent): void {
@@ -379,7 +381,8 @@ function onLabelMove(event: PointerEvent): void {
   }
   const place = placeFor(d, event);
   d.at = place.at;
-  drawGuides(d.svg, place.gx, place.gy);
+  setDropTarget(d, closetUnder(d, event));
+  drawGuides(d.svg, d.target ? null : place.gx, d.target ? null : place.gy);
   if (d.frame) return;
   d.frame = requestAnimationFrame(() => {
     d.frame = 0;
@@ -387,8 +390,56 @@ function onLabelMove(event: PointerEvent): void {
   });
 }
 
+/**
+ * The closet box under the pointer, when it is not the dragged group's own closet. Visio and draw.io
+ * drop a shape into the container it is let go over; on a riser the container is a closet, so a group
+ * dropped on another closet's box runs to that closet. Every picked group must come from one closet
+ * that differs from the target, or the drop is only a move.
+ */
+function closetUnder(d: Drag, event: PointerEvent): string | null {
+  const svg = d.svg.isConnected ? d.svg : document.querySelector<SVGSVGElement>("svg.riser-sheet");
+  if (!svg) return null;
+  const hit = [...svg.querySelectorAll<SVGRectElement>("rect.rs-hit[data-open-closet]")].find((rect) => {
+    const box = rect.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+  });
+  const id = hit?.getAttribute("data-open-closet") ?? null;
+  if (!id) return null;
+  const groups = [d.key, ...d.mates.map((m) => m.key)].map(groupOf);
+  if (groups.some((group) => !group || group.closetId === id)) return null;
+  return id;
+}
+
+function setDropTarget(d: Drag, id: string | null): void {
+  if (d.target === id) return;
+  d.target = id;
+  clearDropMark();
+  if (!id || !current) return;
+  // On top of everything, as the closet pick's outline is: the box's paper fill would hide a mark under it.
+  const svg = d.svg.isConnected ? d.svg : document.querySelector<SVGSVGElement>("svg.riser-sheet");
+  const hit = svg?.querySelector<SVGRectElement>(`rect.rs-hit[data-open-closet="${CSS.escape(id)}"]`);
+  if (svg && hit) {
+    const mark = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    mark.setAttribute("class", "rs-drop");
+    for (const name of ["x", "y", "width", "height"] as const) mark.setAttribute(name, hit.getAttribute(name) ?? "0");
+    svg.append(mark);
+  }
+  const closet = findCloset(closetPlanOf(current), id);
+  const count = dragDeviceIds(d).length;
+  if (closet) editHost.peek()?.say(`Let go to send ${count === 1 ? "this Device" : `these ${count} Devices`} to ${closetLabelIn(closet, closetPlanOf(current).closets)}. Esc keeps them where they are.`);
+}
+
+function clearDropMark(): void {
+  document.querySelectorAll(".riser-sheet .rs-drop").forEach((el) => el.remove());
+}
+
+function dragDeviceIds(d: Drag): string[] {
+  return [...new Set([d.key, ...d.mates.map((m) => m.key)].flatMap((key) => groupOf(key)?.deviceIds ?? []))];
+}
+
 function endDrag(d: Drag): void {
   if (d.frame) cancelAnimationFrame(d.frame);
+  clearDropMark();
   clearGuides(d.svg);
   document.documentElement.classList.remove("is-riser-dragging");
 }
@@ -402,6 +453,16 @@ function onLabelUp(event: PointerEvent): void {
   event.preventDefault();
   event.stopPropagation();
   justDragged = true;
+  if (d.target) {
+    // Dropped on another closet: the Devices run there. The label stays where Plot draws it at that closet.
+    const ids = dragDeviceIds(d);
+    const plan = closetPlanOf(current);
+    const closet = findCloset(plan, d.target);
+    picked = null;
+    redrawGroups(d.svg, d.sheetId, dragMoves(d, d.was));
+    panelAction.peek()?.({ type: "setHomeCloset", deviceIds: ids, closetId: d.target }, `Sent ${ids.length === 1 ? "1 Device" : `${ids.length} Devices`} to ${closet ? closetLabelIn(closet, plan.closets) : "that closet"}`);
+    return;
+  }
   // The last frame may not have drawn yet: draw it now, so the commit's repaint matches what he sees.
   redrawGroups(d.svg, d.sheetId, dragMoves(d, d.at));
   if (Math.abs(d.at.dxIn - d.was.dxIn) < 0.0005 && Math.abs(d.at.dyIn - d.was.dyIn) < 0.0005) return;
@@ -1491,6 +1552,12 @@ export function showRiserGroupOnPlan(key: string): boolean {
  * A right-click on a group picks it, as a plain click does, unless it is
  * picked already (Visio keeps the selection a right-click lands in).
  */
+/** The closet a riser group runs to and its Devices, for the group's menu. */
+export function riserGroupHome(key: string): { closetId: string; deviceIds: readonly string[] } | null {
+  const group = groupOf(key);
+  return group ? { closetId: group.closetId, deviceIds: group.deviceIds } : null;
+}
+
 export function pickRiserGroup(key: string): void {
   const group = groupOf(key);
   if (!current || !group) return;
