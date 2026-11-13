@@ -11,11 +11,14 @@ import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, setOpeningSwing
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { nearestWall, openingGhostSvg, openingOf, placeOn, swingFor } from "./wall-tools.ts";
 import { sheetScale } from "../document/wall-scene.ts";
-import { LAYER_WALLS, OPENING_WORD, wallLength, type Opening, type WallGeom } from "../document/walls.ts";
+import { clampOpening, isOneClickKind, LAYER_WALLS, MIN_OPENING_IN, OPENING_WORD, wallLength, type Opening, type WallGeom } from "../document/walls.ts";
+import { projectOnWall } from "../document/openings.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { arrowToPlanAxis } from "./viewport-camera.ts";
 
 type Anchor = { wallId: string; geom: WallGeom; opening: Opening };
+/** A press in the Opening tool: a plain click puts the draft width under the pointer; a drag along the Wall sets the width jamb to jamb. */
+type Stretch = { pointerId: number; wallId: string; geom: WallGeom; s0: number; side: 1 | -1; start: Point; moved: boolean; click: Opening; opening: Opening };
 type Slide = { pointerId: number; wallId: string; openingId: string; start: Point; moved: boolean; to: { wallId: string; offsetIn: number } | null };
 
 function send(action: PlotAction, done: string): void {
@@ -51,6 +54,7 @@ type Ctx = {
 let ctx: Ctx | null = null;
 let anchor: Anchor | null = null;
 let slide: Slide | null = null;
+let stretch: Stretch | null = null;
 
 /** Sets or clears the first click, and steps the command bar's words with it. */
 function setAnchor(next: Anchor | null): void {
@@ -71,7 +75,7 @@ function paint(svg: string): void {
 
 function ghostAt(c: Ctx, point: Point): Anchor | null {
   if (anchor) {
-    const opening = wallDraft.openingKind === "window" ? anchor.opening : swingFor(anchor.geom, anchor.opening, point);
+    const opening = isOneClickKind(wallDraft.openingKind) ? anchor.opening : swingFor(anchor.geom, anchor.opening, point);
     return { ...anchor, opening };
   }
   const hit = nearestWall(c.sheet, point, c.zoom());
@@ -127,17 +131,73 @@ function onToolDown(event: PointerEvent): void {
   if (!ghost) {
     return;
   }
-  if (anchor || wallDraft.openingKind === "window") {
+  if (anchor) {
+    place(c, ghost);
+    return;
+  }
+  // The first press waits for its release: a drag along the Wall measures the
+  // hole from jamb to jamb, as Rayon's and AutoCAD's two-point openings do.
+  const at = projectOnWall(ghost.geom, point);
+  stretch = { pointerId: event.pointerId, wallId: ghost.wallId, geom: ghost.geom, s0: at.s, side: at.side, start: point, moved: false, click: ghost.opening, opening: ghost.opening };
+  window.addEventListener("pointermove", onStretchMove);
+  window.addEventListener("pointerup", onStretchUp);
+  window.addEventListener("pointercancel", endStretch);
+  paint(openingGhostSvg(ghost.geom, ghost.opening));
+}
+
+/** The hole a drag from `s0` to the pointer cuts: its two jambs where the press and the pointer fall on the Wall. */
+export function stretchedOpening(geom: WallGeom, s0: number, point: Point, base: Opening): Opening {
+  const length = wallLength(geom);
+  const a = Math.max(0, Math.min(length, s0));
+  const b = Math.max(0, Math.min(length, projectOnWall(geom, point).s));
+  const widthIn = Math.max(MIN_OPENING_IN, Math.abs(b - a));
+  // The leaf hangs on the jamb pressed first, as a door is drawn hinge first.
+  return clampOpening({ ...base, offsetIn: (a + b) / 2, widthIn, hinge: b >= a ? "start" : "end" }, length);
+}
+
+function onStretchMove(event: PointerEvent): void {
+  const c = ctx;
+  const s = stretch;
+  if (!c || !s || event.pointerId !== s.pointerId) {
+    return;
+  }
+  const point = c.pointFrom(event);
+  const travelPx = Math.hypot(point.xIn - s.start.xIn, point.yIn - s.start.yIn) * PX_PER_IN * c.zoom();
+  if (!s.moved && travelPx < 4) {
+    return;
+  }
+  s.moved = true;
+  s.opening = stretchedOpening(s.geom, s.s0, point, s.click);
+  paint(openingGhostSvg(s.geom, s.opening));
+}
+
+function endStretch(): void {
+  stretch = null;
+  window.removeEventListener("pointermove", onStretchMove);
+  window.removeEventListener("pointerup", onStretchUp);
+  window.removeEventListener("pointercancel", endStretch);
+}
+
+function onStretchUp(event: PointerEvent): void {
+  const c = ctx;
+  const s = stretch;
+  if (!c || !s || event.pointerId !== s.pointerId) {
+    return;
+  }
+  endStretch();
+  const opening = s.moved ? s.opening : s.click;
+  const ghost: Anchor = { wallId: s.wallId, geom: s.geom, opening };
+  if (isOneClickKind(opening.kind)) {
     place(c, ghost);
     return;
   }
   setAnchor(ghost);
-  paint(openingGhostSvg(ghost.geom, swingFor(ghost.geom, ghost.opening, point)));
+  paint(openingGhostSvg(s.geom, s.moved ? opening : swingFor(s.geom, opening, c.pointFrom(event))));
 }
 
 function onToolMove(event: PointerEvent): void {
   const c = ctx;
-  if (!c || c.tool !== "opening" || slide) {
+  if (!c || c.tool !== "opening" || slide || stretch) {
     return;
   }
   const ghost = ghostAt(c, c.pointFrom(event));
@@ -222,11 +282,13 @@ function onKey(event: KeyboardEvent): void {
   if (!c || isTyping(event.target)) {
     return;
   }
-  if (event.key === "Escape" && (anchor || slide)) {
+  if (event.key === "Escape" && (anchor || slide || stretch)) {
     event.preventDefault();
     event.stopPropagation();
     setAnchor(null);
     endSlide();
+    endStretch();
+    paint("");
     return;
   }
   const focus = focusedOpening();
@@ -268,6 +330,7 @@ let installed = false;
 export function bindWallGestures(next: Ctx): () => void {
   if (ctx?.tool !== next.tool || ctx?.sheet.id !== next.sheet.id) {
     anchor = null;
+    endStretch();
     setOpeningSwingNext(false);
   }
   ctx = next;

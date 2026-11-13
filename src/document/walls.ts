@@ -25,20 +25,23 @@ export const MAX_WALL_IN = 2;
 export const DEFAULT_WALL_WORLD_IN = 6;
 export const MIN_OPENING_IN = 0.05;
 
-export type OpeningKind = "door" | "double" | "sliding" | "window";
-export const OPENING_KINDS: readonly OpeningKind[] = ["door", "double", "sliding", "window"];
+/** "cased" is a cased opening: a hole through the wall with no leaf, as between two rooms. */
+export type OpeningKind = "door" | "double" | "sliding" | "window" | "cased";
+export const OPENING_KINDS: readonly OpeningKind[] = ["door", "double", "sliding", "window", "cased"];
 export const OPENING_WORD: Readonly<Record<OpeningKind, string>> = {
   door: "Door",
   double: "Double door",
   sliding: "Sliding door",
   window: "Window",
+  cased: "Cased opening",
 };
-/** Real inches: a 3 ft door, a 6 ft pair, a 6 ft slider, a 4 ft window. */
+/** Real inches: a 3 ft door, a 6 ft pair, a 6 ft slider, a 4 ft window, a 3 ft cased opening. */
 export const OPENING_WORLD_WIDTH: Readonly<Record<OpeningKind, number>> = {
   door: 36,
   double: 72,
   sliding: 72,
   window: 48,
+  cased: 36,
 };
 
 export type Opening = {
@@ -61,6 +64,7 @@ export const DOOR_NUMBER_MAX = 8;
 
 /** Openings that are doors, and so can carry a door number and a door tag. */
 export function isDoorKind(kind: OpeningKind): boolean {
+  // A cased opening has no leaf, so no door number either.
   return kind === "door" || kind === "double" || kind === "sliding";
 }
 
@@ -181,4 +185,9 @@ export function parseWallGeom(value: Record<string, unknown>): WallGeom {
   const lengthIn = distance(a, b);
   const openings = Array.isArray(value.openings) ? value.openings.map((item) => parseOpening(item, lengthIn)) : [];
   return { kind: "wall", a, b, thicknessIn, fill: parseWallFill(value.fill), openings };
+}
+
+/** Openings that go in with one click: nothing swings or slides, so there is no side to pick. */
+export function isOneClickKind(kind: OpeningKind): boolean {
+  return kind === "window" || kind === "cased";
 }

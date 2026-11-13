@@ -39,7 +39,7 @@ export function wallModesHtml(tool: DeskTool): string {
   if (tool !== "opening") {
     return "";
   }
-  const words: Readonly<Record<OpeningKind, string>> = { door: "Door", double: "Double", sliding: "Sliding", window: "Window" };
+  const words: Readonly<Record<OpeningKind, string>> = { door: "Door", double: "Double", sliding: "Sliding", window: "Window", cased: "Cased" };
   const items = OPENING_KINDS.map(
     (kind) =>
       `<button type="button" class="seg-item" data-opening-kind="${kind}" aria-pressed="${wallDraft.openingKind === kind}" data-tip="${esc(OPENING_WORD[kind])}" aria-label="${esc(OPENING_WORD[kind])}">${words[kind]}</button>`,

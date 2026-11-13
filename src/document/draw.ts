@@ -30,6 +30,7 @@ import {
   requireSize,
   requireViewportDrop,
   requireViewportPoint,
+  turnPoint,
   type ArcConstruction,
   type Arrowheads,
   type CircleConstruction,
@@ -171,10 +172,40 @@ export function drawPolygonOn(
   return { ...drawn, viewport: { ...drawn.viewport, underlay: withUnderlayTrace(underlay, { axisDeg: input.traceAxisDeg }) } };
 }
 
-export function drawRectangleOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput }): Sheet {
+/**
+ * The four corners of a Rectangle drawn at `turnDeg` (page y down, as a Shape's
+ * turn): `a` and `b` are opposite corners, its sides run along the turn and
+ * square to it, as AutoCAD's RECTANG with a Rotation draws.
+ */
+export function turnedRectangleCorners(a: Point, b: Point, turnDeg: number): Point[] {
+  const local = turnPoint(b, -turnDeg, a);
+  return [a, { xIn: local.xIn, yIn: a.yIn }, local, { xIn: a.xIn, yIn: local.yIn }].map((point, i) => (i === 0 ? point : turnPoint(point, turnDeg, a)));
+}
+
+/** A turn a Rectangle draws square at, or 0: within a hundredth of a degree of a right angle is square. */
+export function rectangleTurnOf(turnDeg: number | undefined): number {
+  if (turnDeg === undefined || !Number.isFinite(turnDeg)) return 0;
+  const folded = ((turnDeg % 90) + 90) % 90;
+  return folded < 0.01 || folded > 89.99 ? 0 : folded;
+}
+
+export function drawRectangleOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput; turnDeg?: number }): Sheet {
   refuseLocked(sheet, "draw");
   const a = requireViewportPoint(sheet, input.a, "Rectangle");
   const b = requireViewportPoint(sheet, input.b, "Rectangle");
+  const turn = rectangleTurnOf(input.turnDeg);
+  if (turn) {
+    // At an angle it is a turned four-corner Polygon, the Shape Rotate makes of a Rectangle (isTurnedRectangle).
+    const corners = turnedRectangleCorners(a, b, turn);
+    const local = turnPoint(b, -turn, a);
+    if (Math.abs(local.xIn - a.xIn) < MIN_SEGMENT_IN || Math.abs(local.yIn - a.yIn) < MIN_SEGMENT_IN) {
+      throw new Error("Rectangle needs width and height");
+    }
+    corners.forEach((corner) => requireViewportPoint(sheet, corner, "Rectangle"));
+    const drawn = drawPolylineOn(sheet, { points: corners, stroke: input.stroke, closed: true });
+    const made = drawn.shapes[drawn.shapes.length - 1]!;
+    return { ...drawn, shapes: [...drawn.shapes.slice(0, -1), { ...made, turnDeg: turn }] };
+  }
   if (Math.abs(a.xIn - b.xIn) < MIN_SEGMENT_IN || Math.abs(a.yIn - b.yIn) < MIN_SEGMENT_IN) {
     throw new Error("Rectangle needs width and height");
   }

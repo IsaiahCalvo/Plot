@@ -3,6 +3,7 @@ import type { Point } from "./geom.ts";
 import { pageScaleOf } from "./scale.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { symbolCorners } from "./symbols.ts";
+import { isDoorKind } from "./walls.ts";
 
 /**
  * Critique 4, finding 7. Isaiah's doors are drawn in the architect's PDF, not
@@ -53,7 +54,7 @@ function doorSpots(sheet: Sheet): DoorSpot[] {
     if (g.kind === "wall") {
       const len = Math.hypot(g.b.xIn - g.a.xIn, g.b.yIn - g.a.yIn) || 1;
       for (const o of g.openings) {
-        if (o.kind === "window") continue;
+        if (!isDoorKind(o.kind)) continue;
         const t = o.offsetIn / len;
         const number = o.number?.trim();
         out.push({ id: `${shape.id}:${o.id}`, p: { xIn: g.a.xIn + (g.b.xIn - g.a.xIn) * t, yIn: g.a.yIn + (g.b.yIn - g.a.yIn) * t }, ...(number ? { number } : {}) });
