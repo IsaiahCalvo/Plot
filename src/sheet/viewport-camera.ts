@@ -13,8 +13,13 @@ export type ViewportCam = {
   readonly rotationDeg?: number;
 };
 
-export const VP_MIN_ZOOM = 0.35;
-export const VP_MAX_ZOOM = 3.2;
+/**
+ * How far the plan zooms inside a Viewport, from the view it opened at. AutoCAD
+ * sets no working limit (Isaiah, 2026-11-13: "it stops at a certain distance");
+ * these only keep the numbers sane: 1/500 to 500 times.
+ */
+export const VP_MIN_ZOOM = 0.002;
+export const VP_MAX_ZOOM = 500;
 export const VP_ZOOM_STEP = 1.09;
 
 export const IDENTITY_VIEWPORT_CAM: ViewportCam = { zoom: 1, xIn: 0, yIn: 0 };
