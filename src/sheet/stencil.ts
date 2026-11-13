@@ -336,6 +336,17 @@ export function bindStencil(input: {
         event.preventDefault();
         event.stopPropagation();
         armTopHit(input.document, box.value, input.onPickBlock);
+      } else if (event.key === "ArrowDown" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        // Down goes into what the search found, the ringed tile first, as in Visio's shape search: it did
+        // nothing, so reaching the second hit took a Tab past every fold button (round four, fault 86).
+        const pane = box.closest("[data-left-pane]") ?? stencil;
+        const shown = [...pane.querySelectorAll<HTMLElement>(".tile, [data-lib-hits] button")].filter((tile) => tile.getClientRects().length > 0);
+        const first = shown.find((tile) => tile.classList.contains("is-top")) ?? shown[0];
+        if (first) {
+          event.preventDefault();
+          event.stopPropagation();
+          first.focus();
+        }
       }
     });
   });
