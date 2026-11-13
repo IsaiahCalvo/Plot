@@ -106,7 +106,7 @@ export function layerNameTaken(row: HTMLElement, name: string): boolean {
  * Enter on a name another Layer has keeps the field open with the name typed and says why under it, as
  * Rayon does (UI audit 36). A click away then puts the old name back, and the toast says why.
  */
-export function startRename(row: HTMLElement, onRename: (layerId: string, name: string) => void): void {
+export function startRename(row: HTMLElement, onRename: (layerId: string, name: string) => void, back?: string): void {
   const name = row.querySelector<HTMLElement>(".layer-name");
   const layerId = row.dataset.layerId;
   if (!name || !layerId) return;
@@ -138,7 +138,13 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
     const hadFocus = document.activeElement === field;
     field.replaceWith(name);
     // Esc, or Enter on the same name, left the keyboard on the page body: the desk keys stopped.
-    if (hadFocus) document.querySelector<HTMLElement>(".desk[data-desk]")?.focus({ preventScroll: true });
+    // A rename reached by keys (Enter on More, then Rename) gives them back to that More button, as a Sheet
+    // tab's rename does: they went to the plan, and the next arrow nudged the pick (round four, fault 85).
+    const backTo = back ? document.querySelector<HTMLElement>(back) : null;
+    if (hadFocus && backTo) {
+      backTo.focus({ preventScroll: true });
+      keepKeysOn(back!);
+    } else if (hadFocus) document.querySelector<HTMLElement>(".desk[data-desk]")?.focus({ preventScroll: true });
     if (keep && next && next !== name.textContent) onRename(layerId, next);
   };
   field.addEventListener("input", () => {
@@ -215,12 +221,13 @@ export function bindLayersPanel(input: {
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-more], [data-layer-color]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       const layerId = button.dataset.layerMore ?? button.dataset.layerColor;
       const row = button.closest<HTMLElement>(".layer-row");
       if (!layerId || !row) return;
       const box = button.getBoundingClientRect();
-      openLayerMenu({ layerId, x: box.left, y: box.bottom + 4, rename: () => startRename(row, rename), colorsOnly: button.dataset.layerColor !== undefined });
+      const back = event.detail === 0 && button.dataset.layerMore ? `[data-left-panel-host] [data-layer-more="${CSS.escape(layerId)}"]` : undefined;
+      openLayerMenu({ layerId, x: box.left, y: box.bottom + 4, rename: () => startRename(row, rename, back), colorsOnly: button.dataset.layerColor !== undefined });
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-hide]").forEach((button) => {

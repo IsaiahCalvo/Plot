@@ -60,6 +60,22 @@ const KEPT_ROWS = ".hl-row, .ml-row";
  */
 export function keepListFocus(): () => void {
   const active = typeof document === "undefined" ? null : document.activeElement;
+  // A Layer's eye, lock, print or More button: Ctrl+Z pressed there walked the job back and the paint
+  // dropped the keys on the plan (round four, fault 84). The same button on the same Layer takes them back.
+  const layerToggle = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-left-panel-host] .layer-row .layer-toggle") : null;
+  if (layerToggle) {
+    const column = [...layerToggle.attributes].find((attr) => attr.name.startsWith("data-layer-"));
+    const layerId = layerToggle.closest<HTMLElement>(".layer-row")?.dataset.layerId;
+    if (column && layerId) {
+      const selector = `[data-left-panel-host] .layer-row[data-layer-id="${CSS.escape(layerId)}"] [${column.name}]`;
+      return () => {
+        const now = document.activeElement;
+        if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+        const again = document.querySelector<HTMLElement>(selector);
+        if (again && again.getClientRects().length > 0) again.focus({ preventScroll: true });
+      };
+    }
+  }
   const pane = active instanceof HTMLElement && active.matches(KEPT_ROWS) ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
   if (!(active instanceof HTMLElement) || !pane) return () => {};
   const name = pane.dataset.leftPane ?? "";
