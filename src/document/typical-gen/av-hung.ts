@@ -29,13 +29,13 @@ export function hungView(view: AvView, ctx: AvContext, parts: PartSpec[], keys: 
   const bd = 12 * S;
   const tf = 0.6 * S;
   const beamBot = beamTop + bd;
-  const grey = "#f2f2f2";
+  const beamFill = "#f2f2f2";
   out.push({ t: "text", x: cx, y: top + pt(8), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
   out.push({ t: "text", x: cx + fw / 2 + pt(3), y: beamTop + pt(3), s: "Building Structure", size: TEXT.body, ...bi, tag: "structureLabel" });
   out.push(
-    { t: "rect", x: cx - fw / 2, y: beamTop, w: fw, h: tf, sw: WEIGHT.box, fill: grey, tag: "beam" },
-    { t: "rect", x: cx - 0.2 * S, y: beamTop + tf, w: 0.4 * S, h: bd - 2 * tf, sw: WEIGHT.box, fill: grey, tag: "beam" },
-    { t: "rect", x: cx - fw / 2, y: beamBot - tf, w: fw, h: tf, sw: WEIGHT.box, fill: grey, tag: "beam" },
+    { t: "rect", x: cx - fw / 2, y: beamTop, w: fw, h: tf, sw: WEIGHT.box, fill: beamFill, tag: "beam" },
+    { t: "rect", x: cx - 0.2 * S, y: beamTop + tf, w: 0.4 * S, h: bd - 2 * tf, sw: WEIGHT.box, fill: beamFill, tag: "beam" },
+    { t: "rect", x: cx - fw / 2, y: beamBot - tf, w: fw, h: tf, sw: WEIGHT.box, fill: beamFill, tag: "beam" },
   );
   if (!spk) return { prims: out, w: 2.7, h: beamBot - top };
   const d = spk.size.d * S;

@@ -370,7 +370,7 @@ body.is-door-dragging * {
   padding: var(--sp-05) var(--sp-15);
   border-radius: var(--r-control);
   background: var(--ink);
-  color: var(--paper, #fff);
+  color: var(--paper);
   font-size: var(--text-sm);
   white-space: nowrap;
 }
