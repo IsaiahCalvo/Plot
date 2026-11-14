@@ -4,6 +4,9 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import type { Typical } from "../typicals.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
+
+/** Location words for a spot out in the weather, under a roof or not: a portico, canopy, soffit, exterior wall. */
+const OUT_IN_THE_WEATHER = /\b(portico|canopy|overhang|soffit|exterior|outdoors?|outside|parking|light pole|pole)\b/i;
 import { lensRange } from "../typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
@@ -191,7 +194,8 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
     part1: garageSurface && TILE_MOUNTS.has((second?.partNumber ?? "").toUpperCase()) ? "" : second?.partNumber ?? "",
     part2: third?.partNumber ?? "",
     part3: keyed.slice(3).map((row) => row.partNumber.trim()).filter(Boolean).join(", "),
-    inOut: typical ? (outdoor ? "Outdoor" : "Indoor") : "",
+    // An indoor detail hung under a portico or canopy is still out in the weather: the Location says so (Harrington Park gap 6).
+    inOut: typical ? (outdoor || OUT_IN_THE_WEATHER.test(deviceField(device, "location")) ? "Outdoor" : "Indoor") : "",
     home: homeText(run?.home),
   };
 }

@@ -174,6 +174,8 @@ type Fact = {
   readonly isHead: boolean;
   /** It reaches the cloud over the cell network, not the owner's LAN. */
   readonly cell: boolean;
+  /** It reaches the LAN by its own Wi-Fi gateway (reach Wi-Fi): a dashed radio link to the bar, no cable (Denville). */
+  readonly wifi: boolean;
   readonly codes: readonly string[];
   readonly wireless: boolean;
   readonly gateway: boolean;
@@ -217,6 +219,7 @@ function factOf(host: DiagramHost, device: Device): Fact | null {
     head: systemHead(host, device),
     isHead: isHeadEnd(host, device),
     cell: reachIsCell(device, reachWords(host, device)),
+    wifi: reachValue(deviceField(device, "reach")) === "Wi-Fi",
     codes,
     wireless,
     gateway,
@@ -293,6 +296,8 @@ function groupLink(group: Group): { onBar: boolean; wireless: boolean } {
   const codes = [...new Set(group.facts.flatMap((fact) => fact.codes))];
   const wireless = group.facts.every((fact) => fact.wireless);
   const byKind = codes.length === 0 && !wireless && (first.isHead || ON_NETWORK.has(first.id) || SERVER.test(first.words));
+  // A Device on its own Wi-Fi gateway hangs off the bar by radio, cable or none (Denville's 30 pole cameras).
+  if (group.facts.every((fact) => fact.wifi)) return { onBar: true, wireless: false };
   return { onBar: net(codes) || byKind || DESK.has(first.id), wireless };
 }
 
@@ -464,7 +469,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const node = (group: Group, link: LinkKind, seen: ReadonlySet<Group>): DiagramNode => {
     const first = group.facts[0]!;
     const count = group.facts.length;
-    const name = `${count === 1 ? group.names[0] : group.names[1]}${first.existing ? " (Existing)" : ""}`;
+    const name = `${count === 1 ? group.names[0] : group.names[1]}${first.existing ? " (Existing)" : ""}${group.facts.every((fact) => fact.wifi) ? ` on ${count === 1 ? "its own" : "their own"} Wi-Fi Gateway${count === 1 ? "" : "s"}` : ""}`;
     const key = deviceSymbol(host, first.device, first.block!);
     // The lock at the far end of a radio link draws as a lock, whatever its reader's symbol.
     const keys = new Set(group.facts.map((fact) => deviceSymbol(host, fact.device, fact.block!)));
@@ -557,7 +562,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     for (const key of run) if (!rowOf.has(key)) rowOf.set(key, allApart ? "apart" : row);
   }
   const made = (row: Row): DiagramNode[] =>
-    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied, row !== "above");
+    sideBySide([...roots.filter((group) => rowOf.get(group.key) === row).map((group) => node(group, group.facts.every((fact) => fact.wifi) ? "wireless" : "network", new Set())), ...[...outsiders.values()].filter((one) => rowOf.get(one.key) === row)], tied, row !== "above");
   // The owner's switches carry the network unless the job brings its own.
   const switches = (host.equipment ?? []).filter((item) => item.kind === "switch");
   // Whose a closet's switch is follows the closet's own Network choice, as the wall page, the riser and the BOM read it:

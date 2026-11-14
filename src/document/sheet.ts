@@ -114,6 +114,12 @@ export type Sheet = {
    */
   readonly notToScale?: true;
   /**
+   * The picture under this plan Sheet is an elevation or a photo of a building front, not a floor plan (Harrington
+   * Park, hub job 54: the survey's street photo). A cone has no meaning on it, so none is drawn and job check asks
+   * for none, and the set check asks for no north arrow or bar scale. Devices still place, tag and cable.
+   */
+  readonly elevation?: true;
+  /**
    * AutoCAD's Display Locked for the floor plan's main Viewport: a zoom or pan
    * inside it moves the whole Sheet, so what prints never changes. Unlocked
    * (absent), a zoom or pan inside the Viewport is what prints after he leaves.

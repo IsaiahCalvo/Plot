@@ -8,6 +8,17 @@ import { parsePlot } from "../src/document/model.ts";
 import { accessSchedule } from "../src/document/set-schedules/access.ts";
 import { alarmChecks, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { lensForModel, lensForProduct } from "../src/document/typical-gen/camera-lens.ts";
+import { cameraOptics } from "../src/document/view-cone-resolve.ts";
+import { cleanScan, flattenPhoto } from "../src/document/scan-clean.ts";
+import { setWarnings } from "../src/document/issue-checks.ts";
+import { deviceViewCone } from "../src/document/view-cone-resolve.ts";
+import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
+import { homeClosetOf } from "../src/document/links/closets.ts";
+import { drawnPartClashes } from "../src/document/drawn-part-checks.ts";
+import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
+import { outwardHeads } from "../src/agent/commands-range.ts";
+import { closetNetworkBy } from "../src/document/closet-network.ts";
 
 async function withJob(run: (ok: (...argv: string[]) => Promise<void>, read: () => ReturnType<typeof parsePlot>) => Promise<void>): Promise<void> {
   const root = mkdtempSync(path.join(tmpdir(), "plot-g50-"));
@@ -51,6 +62,143 @@ describe("rebuild gaps 50", () => {
       const ms = intrusionPoints(doc as never).find((p) => p.device.name.startsWith("MS"))!;
       expect([ms.input, ms.board]).toEqual(["Wireless", "BP-1-01"]);
       expect(alarmChecks(doc as never).filter((f) => /No wireless hub/.test(f.text))).toEqual([]);
+    });
+  });
+
+  it("has lens figures for the CB52-E and Luxfer's Hanwha cameras, and a typed Model draws its cone (jobs 47, 53)", async () => {
+    expect(lensForProduct("Verkada CB52-E")?.hfovDeg).toEqual([99, 41]);
+    expect(lensForModel("QNV-C8083R")?.hfovDeg).toEqual([95, 29]);
+    expect(lensForModel("Hanwha PNM-7082RVD")?.sensors).toBe(2);
+    expect(lensForModel("CB52-512E-HW")?.hfovDeg).toEqual([99, 41]);
+    expect(builtinTypicalsLibrary().typicals.some((t) => t.id === "lib-camera-vk-q6")).toBe(true);
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "5,5", "--model", "XNF-8010RV");
+      const doc = read();
+      const optics = cameraOptics(doc as never, doc.devices[0]!);
+      expect(optics.kind === "lens" && optics.lens.layout).toBe("fisheye");
+    });
+  });
+
+  it("takes desk stations off the plan with a Location the client picks, and Issue does not call them missing (gap 4)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "DS", "--sheet", "B01", "--at", "5,5");
+      await ok("device", "unplace", "J", "DS-1-01", "--location", "Desk station, client to designate");
+      const doc = read();
+      expect(doc.devices[0]!.placement.kind).toBe("unplaced");
+      expect(setWarnings(doc as never).filter((w) => w.kind === "unplaced")).toEqual([]);
+    });
+  });
+
+  it("photo mode turns highlighter and shade white and keeps ink (jobs 48, 50)", () => {
+    const width = 200;
+    const height = 100;
+    const rgb = new Uint8Array(width * height * 3);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * 3;
+        // Paper in shade on the left (150) to light on the right (240), a yellow highlighter band, a black line.
+        const paper = Math.round(150 + (90 * x) / width);
+        const [r, g, b] = x === 100 ? [20, 20, 20] : y >= 40 && y < 50 ? [paper, paper, 40] : [paper, paper, paper];
+        rgb[i] = r!;
+        rgb[i + 1] = g!;
+        rgb[i + 2] = b!;
+      }
+    }
+    const flat = flattenPhoto({ width, height, rgb });
+    const at = (x: number, y: number) => flat.rgb[(y * width + x) * 3]!;
+    expect(at(10, 10)).toBeGreaterThan(235);
+    expect(at(190, 10)).toBeGreaterThan(235);
+    expect(at(30, 45)).toBeGreaterThan(235);
+    expect(at(100, 20)).toBeLessThan(60);
+    const cleaned = cleanScan({ width, height, rgb }, 100, { ground: 0.9, speckIn: 0, darken: 0, photo: true });
+    expect(cleaned.channels).toBe(1);
+    expect(cleaned.pixels[45 * width + 30]).toBe(255);
+  });
+
+  it("an elevation Sheet draws and checks no cones (job 54 gap 1)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "P1");
+      const sheetOf = (doc: ReturnType<typeof read>) => doc.sections.flatMap((s) => s.sheets).find((sh) => sh.kind === "plan")!;
+      expect(sheetOf(read()).elevation).toBeUndefined();
+      await ok("sheet", "elevation", "J", "B01", "on");
+      const after = read();
+      expect(sheetOf(after).elevation).toBe(true);
+      expect(deviceViewCone(after as never, sheetOf(after), after.devices[0]!)).toBeNull();
+    });
+  });
+
+  it("ships the TD63 door (A20) and the TD63, CB52-E and CB63-TE parts (jobs 53, 54, 55)", () => {
+    const lib = builtinTypicalsLibrary();
+    const a20 = lib.typicals.find((t) => t.id === "lib-door-a20")!;
+    expect(a20.wiring?.parts.find((p) => p.kind === "intercom")?.productId).toBe("Verkada TD63");
+    expect((lib.parts ?? []).map((p) => p.id)).toEqual(expect.arrayContaining(["verkada-td63", "verkada-cb52-e", "verkada-cb63-te"]));
+  });
+
+  it("calls a CB63-TE row drawn as the CB63-E a clash (job 55 gap 3)", () => {
+    const lib = builtinTypicalsLibrary();
+    const q1 = lib.typicals.find((t) => t.family === "Q" && t.wiring?.parts.some((p) => p.productId === "Verkada CB63-E"));
+    expect(q1).toBeDefined();
+    const row = q1!.parts.findIndex((p) => /CB63-E/.test(p.partNumber));
+    expect(row).toBeGreaterThanOrEqual(0);
+    const parts = q1!.parts.map((p, i) => (i === row ? { ...p, partNumber: "CB63-TE" } : p));
+    const clashes = drawnPartClashes({ typicals: [{ ...q1!, parts }], devices: [{ typical: { kind: "ref", typicalId: q1!.id } }] } as never);
+    expect(clashes.length).toBeGreaterThan(0);
+  });
+
+  it("a camera on its own Wi-Fi gateway homes to no closet and pulls no cable (job 55 gap 1)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "P1");
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "9,5", "--typical", "P1");
+      await ok("device", "set", "J", "C-1-02", "--reach", "wifi");
+      const doc = read();
+      const runs = cableRunsOf(doc as never);
+      expect(runs.some((r) => r.device === "C-1-01")).toBe(true);
+      expect(runs.some((r) => r.device === "C-1-02")).toBe(false);
+      expect(homeClosetOf(doc as never, doc.devices.find((d) => d.name === "C-1-02")!)).toBeNull();
+    });
+  });
+
+  it("a switch set by EDC makes the closet's network EDC's, so the riser stops saying by others (job 54 gap 2)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "P1");
+      await ok("closet", "add", "J", "--floor", "1");
+      await ok("gear", "set", "J", "MDF", "SW-MDF", "--by", "edc");
+      const doc = read();
+      const closet = (doc.closets ?? [])[0]!;
+      expect(closetNetworkBy(doc as never, closet.id)).toBe("edc");
+    });
+  });
+
+  it("calls an indoor camera under a portico Outdoor on the Camera Schedule (job 54 gap 6)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "P1", "--location", "Front Entrance, Portico Ceiling");
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "9,5", "--typical", "P1", "--location", "Lobby");
+      const rows = cameraSchedule(read() as never).groups.flatMap((g) => g.rows).map((r) => r.cells.join(" | "));
+      expect(rows.find((r) => /Portico/.test(r)) ?? rows[0]).toMatch(/Outdoor/);
+      expect(rows.find((r) => /Lobby/.test(r))).toMatch(/Indoor/);
+    });
+  });
+
+  it("aims a corner multisensor outward, heads over the half circle (job 53 gap 5)", () => {
+    expect(outwardHeads(0, 4)).toEqual([270, 330, 30, 90]);
+    expect(outwardHeads(270, 4)).toEqual([180, 240, 300, 0]);
+    expect(outwardHeads(90, 3)).toEqual([0, 90, 180]);
+  });
+
+  it("a BK22 given Cat6 takes Type I13 and lands on the switch (jobs 60, 61)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("closet", "add", "J", "--floor", "1");
+      await ok("device", "add", "J", "--block", "KP", "--sheet", "B01", "--at", "9,5", "--cable", "A1");
+      await ok("device", "add", "J", "--block", "KP", "--sheet", "B01", "--at", "12,5");
+      await ok("device", "set", "J", "KP-1-02", "--cable", "A1");
+      const doc = read();
+      const codes = doc.devices.map((d) => {
+        const ref = d.typical as { typicalId?: string } | undefined;
+        const t = doc.typicals.find((one) => one.id === ref?.typicalId);
+        return t ? `${t.family}${t.number}` : "";
+      });
+      expect(codes).toEqual(["I13", "I13"]);
+      expect(doc.devices.every((d) => !d.cable?.override)).toBe(true);
     });
   });
 });

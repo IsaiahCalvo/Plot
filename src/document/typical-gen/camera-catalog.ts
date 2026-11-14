@@ -73,6 +73,8 @@ export const CAMERAS: Record<string, Product> = {
   // temperature), 802.3at without. CB62-E: L 254 mm, Ø 85 mm, 802.3at with IR (14.9 W), 802.3af without. CD53-E: the CD43-E's
   // housing, Ø 155 x 111.4 mm with its mount plate, 802.3at with IR (16.8 W), 802.3af without.
   "CH52-E": cam("Verkada", "CH52-E", "Multisensor Camera", "vkCH52E", 10.82, 4.65, "multiSensor", "802.3bt Type 3 (802.3at without IR)", true),
+  // CB52-E (CB52-E-F datasheet, docs.verkada.com, read 2026-11-14): L 10.00 in, Ø 3.35 in, the CB62-E's body; 802.3at with IR.
+  "CB52-E": cam("Verkada", "CB52-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
   "CB62-E": cam("Verkada", "CB62-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
   // CD52-E (Kent Place): the older 5 MP outdoor dome, 6.1 x 4.5 in, 802.3at (CDW's CD52-E-F page, Verkada's spec, read 2026-11-03).
   "CD52-E": cam("Verkada", "CD52-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.5, "dome", "802.3at", true),

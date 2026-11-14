@@ -348,18 +348,26 @@ export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "h
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
-/** "Reaches the network by": Cable (the owner's LAN) or Cell (an LTE modem straight to the cloud). Blank follows the model. */
-export const REACH_VALUES = ["Cable", "Cell"] as const;
+/**
+ * "Reaches the network by": Cable (the owner's LAN), Cell (an LTE modem straight to the cloud), or Wi-Fi (its own
+ * Wi-Fi gateway at the Device, a Verkada GW31-E on each light pole: Denville, hub job 55). Blank follows the model.
+ */
+export const REACH_VALUES = ["Cable", "Cell", "Wi-Fi"] as const;
 export type Reach = (typeof REACH_VALUES)[number];
 
 /** What he typed as Cable or Cell, whatever the case; blank stays blank (it follows the model). */
 export function reachValue(text: string): Reach | "" {
   const want = text.trim().toLowerCase();
-  return want === "cell" || want === "cellular" || want === "lte" ? "Cell" : want === "cable" || want === "wired" || want === "lan" ? "Cable" : "";
+  return want === "cell" || want === "cellular" || want === "lte" ? "Cell" : want === "cable" || want === "wired" || want === "lan" ? "Cable" : /^(wi-?fi|wireless|gateway|wifi gateway|wi-fi gateway)$/.test(want) ? "Wi-Fi" : "";
+}
+
+/** A Device on its own Wi-Fi gateway: no closet, no home run (Denville, hub job 55). */
+export function onOwnGateway(device: Partial<Pick<Device, "fields">>): boolean {
+  return reachValue(device.fields?.reach ?? "") === "Wi-Fi";
 }
 
 export function reachProblem(text: string): string | null {
-  return text.trim() === "" || reachValue(text) !== "" ? null : "Reaches the network by takes Cable or Cell (blank follows the model)";
+  return text.trim() === "" || reachValue(text) !== "" ? null : "Reaches the network by takes Cable, Cell or Wi-Fi (blank follows the model)";
 }
 
 /**
@@ -597,6 +605,7 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cm42", "CM42", "lib-camera-vk-n7"],
   ["block-vk-cm41e", "CM41-E", "lib-camera-vk-n23"],
   ["block-vk-cb53", "CB53-E", "lib-camera-vk-q1"],
+  ["block-vk-cb52", "CB52-E", "lib-camera-vk-q6"],
   ["block-vk-cb62", "CB62-E", "lib-camera-vk-q5"],
   ["block-vk-cb63", "CB63-E", "lib-camera-vk-q4"],
   ["block-vk-ch52", "CH52-E", "lib-camera-vk-r12"],

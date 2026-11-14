@@ -5,7 +5,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { cableLengthTbd, deviceField, NO_HOME_CLOSET, typedCableFeet, type Device } from "../device.ts";
+import { cableLengthTbd, deviceField, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -567,6 +567,8 @@ const CABLED = new Set(["cameras", "waps", "intercoms"]);
 
 function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   if (blockOf(host, device)?.categoryId === "furniture") return [];
+  // On its own Wi-Fi gateway at the pole: no cable home, so no row (Denville, hub job 55).
+  if (onOwnGateway(device)) return [];
   // Sent to no closet, a cable still to choose is no cable: no TBD row (Cape May gap 17).
   const runs = device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device);
   // Sent to no closet (a solar camera with its own power and LTE): no cable to choose, so no TBD row (Cape May gap 17).

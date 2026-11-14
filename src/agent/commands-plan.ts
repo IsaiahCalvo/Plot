@@ -9,7 +9,7 @@ import { largestFittingScale, printedScalesIn } from "../document/printed-scale.
 import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
-import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_SPECK_IN, encodeScanPng, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
+import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_SPECK_IN, encodeScanPng, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { allSheets, drawingNumber, viewportBoxInches, type Sheet } from "../document/sheet.ts";
@@ -365,9 +365,9 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet clean-scan",
-    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
+    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100] [--photo on|off]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
     summary:
-      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
+      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. --photo on is for a phone photo or a scan marked with highlighter: yellow paper and highlighter turn white, and shade and curl even out, before the three steps (--photo off goes back to plain). Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
     run: async (ctx, args) => {
       const off = bool(args, "off");
       const groundWord = flag(args, "ground")?.trim().toLowerCase();
@@ -377,7 +377,9 @@ export const PLAN_COMMANDS: Command[] = [
       if (speck !== undefined && !(speck >= 0 && speck <= MAX_SPECK_IN)) throw new ArgsError(`--speck takes inches on the Sheet from 0 to ${MAX_SPECK_IN}, like ${DEFAULT_SPECK_IN}.`);
       const darken = num(args, "darken");
       if (darken !== undefined && !(darken >= 0 && darken <= 100)) throw new ArgsError("--darken takes a percent from 0 to 100.");
-      const asked = groundWord !== undefined || speck !== undefined || darken !== undefined;
+      const photoWord = flag(args, "photo")?.trim().toLowerCase();
+      if (photoWord !== undefined && photoWord !== "on" && photoWord !== "off") throw new ArgsError(`--photo takes on or off, not "${photoWord}".`);
+      const asked = groundWord !== undefined || speck !== undefined || darken !== undefined || photoWord !== undefined;
       if (off && asked) throw new ArgsError("--off goes alone: it puts the scan back as it came in.");
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
       const all = ref.trim().toLowerCase() === "all";
@@ -412,7 +414,7 @@ export const PLAN_COMMANDS: Command[] = [
       const rows = (doc: PlotDocument) =>
         sheetsOf(doc).map((s) => {
           const clean = s.viewport.underlay!.source.clean;
-          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100) } : {}) };
+          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100), ...(clean.photo ? { photo: true } : {}) } : {}) };
         });
       if (off) {
         const on = sheetsOf(before).filter((s) => s.viewport.underlay!.source.asScanned);
@@ -440,8 +442,12 @@ export const PLAN_COMMANDS: Command[] = [
           if (!picture) made.set(key, null);
           else {
             // A flag not given keeps what the plan had; a plan never cleaned takes the measured ground and the usual speck.
+            const photo = photoWord !== undefined ? photoWord === "on" : was?.photo === true;
+            // The photo mode's paper is white already: the ground is measured on the flattened picture (a new mode, a new ground).
+            const remeasure = groundWord === "auto" || !was || (photoWord !== undefined && photo !== (was.photo === true));
             const clean: ScanClean = {
-              ground: ground !== undefined ? clampGround(ground / 100) : groundWord === "auto" || !was ? measureGround(picture) : was.ground,
+              ...(photo ? { photo: true } : {}),
+              ground: ground !== undefined ? clampGround(ground / 100) : remeasure ? measureGround(photo ? flattenPhoto(picture) : picture) : was.ground,
               speckIn: clampSpeckIn(speck ?? was?.speckIn ?? DEFAULT_SPECK_IN),
               darken: clampDarken(darken !== undefined ? darken / 100 : (was?.darken ?? 0)),
             };
@@ -451,7 +457,7 @@ export const PLAN_COMMANDS: Command[] = [
         }
         const done = made.get(key);
         if (!done) unread.push(drawingNumber(sheet.id));
-        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), specksWiped: done.specks });
+        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), ...(done.clean.photo ? { photo: true } : {}), specksWiped: done.specks });
       }
       if (!report.length) throw new ArgsError(`Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so nothing was cleaned.`);
       const steps = (doc: PlotDocument): PlotAction[] =>
@@ -494,6 +500,18 @@ export const PLAN_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Resize plan");
       const past = pastAfter(ctx, args, steps);
       return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+    },
+  },
+  {
+    name: "sheet elevation",
+    usage: "plot sheet elevation <job> <sheet> on|off",
+    summary: "Mark a plan Sheet's picture as an elevation or a photo of a building front, not a floor plan (a survey's street photo), one undo step. Its cameras draw no cones and job check asks for none, and no north arrow or bar scale is asked for; Devices still place, tag and cable (type their cable lengths, as it has no plan scale). off makes it a floor plan again.",
+    run: (ctx, args) => {
+      const word = (args.positional[2] ?? "on").trim().toLowerCase();
+      if (!["on", "off"].includes(word)) throw new ArgsError(`Say on or off, not "${word}".`);
+      const on = word === "on";
+      const result = write(ctx, args, (doc) => [{ type: "setSheetElevation", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, on }], on ? "Mark Sheet an elevation" : "Sheet is a floor plan again");
+      return { ...result, note: on ? "Its cameras draw no cones, and job check asks for no cone, north arrow or bar scale on it." : "It is a floor plan again: cones draw, and job check asks for its north arrow and bar scale." };
     },
   },
   {

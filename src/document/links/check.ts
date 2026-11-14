@@ -193,7 +193,7 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
     const landed = wiringCablesOf(host, run, typical);
     if (landed && landed.length === 0) {
       const code = findCableType(host.cableTypes, run.cableTypeId)?.code ?? "this";
-      out.push(finding("No terminal", `term:${run.id}`, `${device.name}'s ${code} cable is not in Typical ${typicalCode(typical!)}'s wiring, so nothing says where it lands.`, { ...at, runId: run.id }));
+      out.push(finding("No terminal", `term:${run.id}`, `${device.name}'s ${code} cable is not in Typical ${typicalCode(typical!)}'s wiring, so nothing says where it lands.${keypadOnCat6(typical!, code) ? " A BK22 on Cat6/PoE takes Typical I13 (Touchscreen Keypad on PoE), which lands it on the closet switch." : ""}`, { ...at, runId: run.id }));
     }
   }
   const series = findSeries(host.stencil, device.seriesId);
@@ -284,4 +284,10 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Devices are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));
   }
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "problem" ? -1 : 1));
+}
+
+/** A data cable on a BK22's RS-485 Typical: the keypad wants I13, the PoE one (Loki 3PL and Herno, hub jobs 60 and 61). */
+function keypadOnCat6(typical: { readonly parts: readonly { readonly partNumber: string; readonly description: string }[]; readonly title: string }, code: string): boolean {
+  const words = typical.parts.map((part) => `${part.partNumber} ${part.description}`).join(" ");
+  return /^A\d/i.test(code) && /BK22/i.test(words) && !/\bPoE\b/i.test(`${words} ${typical.title}`);
 }

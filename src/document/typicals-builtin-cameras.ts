@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_Q6, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
@@ -31,6 +31,7 @@ export const VERKADA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonl
   { blockId: "block-vk-cm42", model: "CM42", spec: EDC_N7 },
   { blockId: "block-vk-cm41e", model: "CM41-E", spec: EDC_N23 },
   { blockId: "block-vk-cb53", model: "CB53-E", spec: EDC_Q1 },
+  { blockId: "block-vk-cb52", model: "CB52-E", spec: EDC_Q6 },
   { blockId: "block-vk-cb62", model: "CB62-E", spec: EDC_Q5 },
   { blockId: "block-vk-cb63", model: "CB63-E", spec: EDC_Q4 },
   { blockId: "block-vk-ch52", model: "CH52-E", spec: EDC_R12 },

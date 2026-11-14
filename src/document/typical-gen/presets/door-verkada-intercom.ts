@@ -67,23 +67,6 @@ const TD53_BASE: PartSpec = {
 /** The TD53 as EDC sets it: semi-flush on a double-gang back box, at the A&E drawing's depth (intercom-mount.ts). */
 export const VERKADA_TD53: PartSpec = withWallMount(TD53_BASE, "semiFlush")!;
 
-/**
- * The TD63 (keypad and reader): TD63 datasheet p.2, 4.7 x 10.4 x 1.3 in; the same relay and input block as the TD53
- * (datasheet p.4 labels it Relay 1, Relay 2). Power assumed as the TD53's PoE+ until the datasheet is read for it.
- * Top at 48 in AFF as the TD53, so its centre sits at 42.8 in. For a Typical retyped TD63 that still draws the TD53
- * (Waldo, ClickUp job 59 gap 3): plot typical swap-part <code> <key> --part verkada-td63.
- */
-export const VERKADA_TD63: PartSpec = withWallMount(
-  {
-    ...TD53_BASE,
-    keyText: "Video Intercom Keypad with Built-in Card Reader, Verkada TD63, semi-flush in a double-gang back box",
-    productId: "Verkada TD63",
-    size: { w: 4.7, h: 10.4, d: 1.3 },
-    mount: { heightIn: 42.8, ref: "floor" },
-  },
-  "semiFlush",
-)!;
-
 /** A1 (CAT 6) home run from the IDF PoE switch, plugged straight into the intercom's PoE port. */
 export const IC_A1: CableSpec = {
   id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [],
@@ -238,5 +221,38 @@ export const DOOR_VERKADA_TK74: TypicalSpec = {
   },
   circuitExceptions: [
     { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TK74 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
+  ],
+};
+
+/**
+ * Verkada TD63 video intercom with reader and keypad, semi-flush in a double-gang box (Harrington Park, hub job 54).
+ * Verkada's intercom table (docs/reference/products/verkada-access.md): 4.7 x 10.4 x 1.3 in, same I/O and accessory
+ * family as the TD53, and the same terminal block (datasheet p.4).
+ */
+export const VERKADA_TD63: PartSpec = withWallMount({
+  ...TD53_BASE,
+  keyText: "Video Intercom with Built-in Card Reader and Keypad, Verkada TD63, semi-flush in a double-gang back box",
+  productId: "Verkada TD63",
+  size: { w: 4.7, h: 10.4, d: 1.3 },
+  // Top of the unit at 48 in AFF (ADA reach, as the TD53): its centre at 42.8 in.
+  mount: { heightIn: 42.8, ref: "floor" },
+}, "semiFlush")!;
+
+/** A20: A9 with the TD63 (reader and PIN keypad) in place of the TD53. */
+export const DOOR_VERKADA_TD63: TypicalSpec = {
+  ...DOOR_VERKADA_INTERCOM,
+  code: "A20",
+  title: "Door Type A20 Layout and Wiring",
+  parts: DOOR_VERKADA_INTERCOM.parts.map((part) => (part.kind === "intercom" ? VERKADA_TD63 : part)),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      ...intercomDoorNotes("TD53", "p.20", true).map((line) => line.replace("(TD53 install guide p.20)", "(as Verkada's TD53 install guide p.20 wires it; the TD63 has the same inputs and relays)")),
+      'Video Intercom: Verkada TD63 on PoE (A1), 4.7 x 10.4 x 1.3 in. Keep the top of the intercom no higher than 48" above the floor, so the keypad and reader stay within ADA reach.',
+      "Mount it semi-flush in a double-gang back box, or on its surface box.",
+    ],
+  },
+  circuitExceptions: [
+    { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TD63 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
   ],
 };

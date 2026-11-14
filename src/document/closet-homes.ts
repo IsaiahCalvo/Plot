@@ -2,7 +2,7 @@ import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
 import { devicesNamedLoosely } from "./device-index.ts";
-import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
+import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -83,6 +83,8 @@ function homeOf(homes: ClosetPlan["homes"], deviceId: string): ClosetPlan["homes
 export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | null {
   // Sent to no closet: it has no home run (River Edge gap 6).
   if (device.homeClosetId === NO_HOME_CLOSET) return null;
+  // On its own Wi-Fi gateway at the Device: no closet, no riser group (Denville, hub job 55).
+  if (onOwnGateway(device)) return null;
   // Its cable ends at a Device out on the plan (a pole's solar unit), never in a closet: no riser group, no patch panel port.
   if (typedHomeDevice(host as Parameters<typeof typedHomeDevice>[0], device)) return null;
   const plan = closetPlanOf(host);

@@ -1,7 +1,9 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
-import { EDC_Q5 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_Q5, EDC_Q6 } from "./typical-gen/presets/camera-library.ts";
+import { swapDevices } from "./typical-gen/presets/camera-swap.ts";
+import { RC_Q2 } from "./typical-gen/presets/camera-rock-center.ts";
 import { VERKADA_TD63, VERKADA_TK74 } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { VERKADA_SV21, VERKADA_SV23 } from "./typical-gen/presets/sensor-vape.ts";
 import { BP42, BP52 } from "./typical-gen/presets/verkada-alarm-parts.ts";
@@ -135,9 +137,12 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "schlage-623rd-ex", name: "Push to exit button, Schlage 623RD-EX", part: SCHLAGE_623RD_EX, version: 1 },
     // The CB62-E as library Typical Q5 draws it, so a Q1 drawn with the CB53-E can take it (YMCA Camp Mason, Nov 9 audit E1).
     { id: "verkada-cb62-e", name: "Bullet camera, Verkada CB62-E", part: EDC_Q5.parts.find((p) => p.id === "CAM")!, version: 1 },
+    { id: "verkada-cb52-e", name: "Bullet camera, Verkada CB52-E", part: EDC_Q6.parts.find((p) => p.id === "CAM")!, version: 1 },
     // Daybright (hub job 50) and Washington Twp (job 46): a Typical retyped to these keeps drawing the old part until swapped.
-    { id: "verkada-td63", name: "Video intercom with keypad, Verkada TD63", part: VERKADA_TD63, version: 1 },
     { id: "verkada-tk74", name: "Touchscreen intercom, Verkada TK74", part: VERKADA_TK74, version: 1 },
+    { id: "verkada-td63", name: "Video intercom with keypad, Verkada TD63", part: VERKADA_TD63, version: 1 },
+    // Denville (hub job 55): a Q1 retyped CB63-TE kept drawing the CB63-E.
+    { id: "verkada-cb63-te", name: "Telephoto bullet camera (LPR), Verkada CB63-TE", part: swapDevices(RC_Q2, "Q1", "", { CAM: "CB63-TE" }).parts.find((p) => p.id === "CAM")!, version: 1 },
     { id: "verkada-sv21", name: "Air quality sensor, Verkada SV21", part: VERKADA_SV21, version: 1 },
     { id: "verkada-sv23", name: "Vape and air quality sensor, Verkada SV23", part: VERKADA_SV23, version: 1 },
     { id: "verkada-bp42", name: "Alarm panel, 10 zones, Verkada BP42", part: BP42, version: 1 },

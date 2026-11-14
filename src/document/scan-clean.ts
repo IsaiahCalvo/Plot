@@ -24,6 +24,13 @@ export type ScanClean = {
   readonly speckIn: number;
   /** 0 to 1: how far mid grays move toward black. 0 leaves them. */
   readonly darken: number;
+  /**
+   * Photo mode: a phone photo or a marked-up scan. Each pixel takes its lightest channel, so yellow paper and
+   * highlighter (pale in one channel only) go white while black ink stays black, then the picture is divided by a
+   * heavy blur of itself, so shade and curl even out. Done before the ground, specks and darken
+   * (PIK Rockaway job 48 and Daybright job 50 were flattened this way by hand).
+   */
+  readonly photo?: boolean;
 };
 
 export const DEFAULT_SPECK_IN = 0.015;
@@ -67,6 +74,73 @@ export function measureGround(picture: ScanPicture): number {
   return clampGround((mode - GROUND_MARGIN) / 255);
 }
 
+/** The blur's size in the photo mode, as a share of the picture's longer side: wide enough to see past any room's line work. */
+const PHOTO_BLUR_SHARE = 1 / 24;
+/** The blur is worked on a copy this many pixels across at most: lighting changes slowly, so detail is not needed. */
+const PHOTO_SMALL_SIDE = 480;
+
+/**
+ * Photo mode (ScanClean.photo): the lightest channel of each pixel, divided by a heavy blur of that, as gray. A pixel
+ * as light as the paper round it comes out white; ink keeps its share of the paper's tone. Pure.
+ */
+export function flattenPhoto(picture: ScanPicture): ScanPicture {
+  const { width, height, rgb } = picture;
+  const count = width * height;
+  const light = new Uint8Array(count);
+  for (let p = 0, i = 0; p < count; p += 1, i += 3) light[p] = Math.max(rgb[i]!, rgb[i + 1]!, rgb[i + 2]!);
+  // The paper's tone everywhere: a box blur, three passes (near Gaussian), on a small copy, read back between its pixels.
+  const k = Math.max(1, Math.ceil(Math.max(width, height) / PHOTO_SMALL_SIDE));
+  const sw = Math.ceil(width / k);
+  const sh = Math.ceil(height / k);
+  let small: Float32Array = new Float32Array(sw * sh);
+  const tally = new Uint32Array(sw * sh);
+  for (let y = 0; y < height; y += 1) {
+    const row = Math.floor(y / k) * sw;
+    for (let x = 0; x < width; x += 1) {
+      const at = row + Math.floor(x / k);
+      small[at]! += light[y * width + x]!;
+      tally[at]! += 1;
+    }
+  }
+  for (let i = 0; i < small.length; i += 1) small[i] = small[i]! / Math.max(1, tally[i]!);
+  const r = Math.max(1, Math.round((Math.max(sw, sh) * PHOTO_BLUR_SHARE) / 2));
+  const pass = (src: Float32Array, horizontal: boolean): Float32Array => {
+    const out = new Float32Array(src.length);
+    const [lines, along] = horizontal ? [sh, sw] : [sw, sh];
+    for (let line = 0; line < lines; line += 1) {
+      const at = (n: number) => (horizontal ? line * sw + n : n * sw + line);
+      let sum = 0;
+      for (let n = -r; n <= r; n += 1) sum += src[at(Math.min(along - 1, Math.max(0, n)))]!;
+      for (let n = 0; n < along; n += 1) {
+        out[at(n)] = sum / (2 * r + 1);
+        sum += src[at(Math.min(along - 1, n + r + 1))]! - src[at(Math.max(0, n - r))]!;
+      }
+    }
+    return out;
+  };
+  for (let n = 0; n < 3; n += 1) small = pass(pass(small, true), false);
+  const out = new Uint8Array(count * 3);
+  for (let y = 0; y < height; y += 1) {
+    const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / k - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < width; x += 1) {
+      const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) / k - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const tx = fx - x0;
+      const paper = (small[y0 * sw + x0]! * (1 - tx) + small[y0 * sw + x1]! * tx) * (1 - ty) + (small[y1 * sw + x0]! * (1 - tx) + small[y1 * sw + x1]! * tx) * ty;
+      const v = Math.min(255, Math.round((light[y * width + x]! / Math.max(paper, 1)) * 255));
+      const i = (y * width + x) * 3;
+      out[i] = v;
+      out[i + 1] = v;
+      out[i + 2] = v;
+    }
+  }
+  return { width, height, rgb: out };
+}
+
 export type CleanedScan = {
   readonly width: number;
   readonly height: number;
@@ -82,7 +156,7 @@ export type CleanedScan = {
  * pixels: the same scan placed larger has larger specks on the paper.
  */
 export function cleanScan(picture: ScanPicture, pxPerIn: number, clean: ScanClean): CleanedScan {
-  const { width, height, rgb } = picture;
+  const { width, height, rgb } = clean.photo ? flattenPhoto(picture) : picture;
   const count = width * height;
   let gray = true;
   for (let i = 0; i < count * 3 && gray; i += 3) gray = rgb[i] === rgb[i + 1] && rgb[i + 1] === rgb[i + 2];

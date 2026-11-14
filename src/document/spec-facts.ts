@@ -1,4 +1,4 @@
-import { findBlock, deviceField, type Device, type Stencil } from "./device.ts";
+import { findBlock, deviceField, onOwnGateway, type Device, type Stencil } from "./device.ts";
 import type { CableSpec as DeviceCableSpec } from "./device-links.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import type { Typical } from "./typicals.ts";
@@ -68,6 +68,8 @@ function hasHeight(spec: TypicalSpec | undefined): boolean {
 }
 
 function hasCable(device: Device, typical: Typical | null): boolean {
+  // On its own Wi-Fi gateway it needs no cable home (Denville, hub job 55).
+  if (onOwnGateway(device)) return true;
   const spec: DeviceCableSpec | null | undefined = device.cable ?? typical?.defaultCable;
   return !!spec && spec.kind !== "blank";
 }
@@ -93,7 +95,7 @@ function fieldCables(spec: TypicalSpec): TypicalSpec["cables"] {
  */
 function noCable(device: Device, typical: Typical | null): boolean {
   // He set its cable to "--": a head end the others land on, like Camden's solar Sentry (Camden gap 7).
-  if (device.cable?.kind === "none") return true;
+  if (device.cable?.kind === "none" || onOwnGateway(device)) return true;
   if (!typical?.wiring || fieldCables(typical.wiring).length) return false;
   return (device.cable ?? typical.defaultCable).kind === "none";
 }
