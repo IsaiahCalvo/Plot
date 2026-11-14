@@ -1,9 +1,10 @@
-// ClickUp rebuild gaps, Nov 14: Wildwood Elementary (hub job 71), i-PRO cameras.
+// ClickUp rebuild gaps, Nov 14: Wildwood Elementary (hub job 71), i-PRO cameras; Gamer's Choice (76).
 import { describe, expect, it } from "vitest";
 import { catalogProduct, withProduct } from "../src/document/typical-gen/presets/camera-swap.ts";
 import { lensForModel } from "../src/document/typical-gen/camera-lens.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { IPRO_CAMERA_BLOCK_IDS } from "../src/document/device.ts";
+import { typicalCamera } from "../src/document/view-cone-resolve.ts";
 import { EDC_N26, EDC_R16, EDC_P4, EDC_R11 } from "../src/document/typical-gen/presets/camera-library.ts";
 
 describe("Wildwood: i-PRO parts and Typicals", () => {
@@ -37,5 +38,16 @@ describe("Wildwood: i-PRO parts and Typicals", () => {
     const ids = builtinTypicalsLibrary().typicals.map((t) => t.library?.id);
     for (const id of ["lib-camera-ip-r16", "lib-camera-ip-n26", "lib-camera-ip-p4"]) expect(ids).toContain(id);
     expect(IPRO_CAMERA_BLOCK_IDS.find(([block]) => block === "block-ip-s4576")?.[2]).toBe("lib-camera-ip-p4");
+  });
+});
+
+describe("Gamer's Choice: a door and window sensor is no camera", () => {
+  it("asks no cone of I11's QC11-W, and still finds a multi-sensor camera by its words", () => {
+    const lib = builtinTypicalsLibrary().typicals;
+    const i11 = lib.find((t) => t.parts.some((row) => row.partNumber.includes("QC11")));
+    expect(i11).toBeDefined();
+    expect(typicalCamera(i11!)).toBeNull();
+    const words = { ...i11!, kind: "camera" as const, wiring: null, parts: [{ ...i11!.parts[0]!, maker: "Acme", partNumber: "X9", description: "Multi-Sensor Camera" }] };
+    expect(typicalCamera(words)?.product).toBe("Acme X9");
   });
 });

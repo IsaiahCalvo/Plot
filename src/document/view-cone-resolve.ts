@@ -36,7 +36,9 @@ export function deviceTypical(document: Doc, device: Device): Typical | null {
   return block?.defaultTypicalId ? (findTypical(typicals, block.defaultTypicalId) ?? null) : null;
 }
 
-const CAMERA_WORDS = /camera|dome|bullet|fisheye|sensor/i;
+// "Multi-Sensor" and "Dual-Sensor" are cameras; a bare "Sensor" is not: a QC11-W "Wireless Door and Window Sensor"
+// asked for a cone and failed job check (Gamer's Choice, hub job 76).
+const CAMERA_WORDS = /camera|dome|bullet|fisheye|\b(?:multi|dual|quad)[- ]?sensor/i;
 /** A mount, box or cover for a camera is not the camera. */
 const MOUNT_WORDS = /mount|bracket|box|cap|cover|housing|kit|arm|adapter|plate/i;
 
@@ -72,6 +74,8 @@ function rowProduct(row: Typical["parts"][number]): string {
 function keyCamera(typical: Typical): string | null {
   const lensRow = typical.parts.find((row) => row.partNumber && lensForProduct(rowProduct(row)));
   if (lensRow) return rowProduct(lensRow);
+  // Only a camera Typical is read by its words: an alarm or door Typical's rows are never its camera.
+  if (typical.kind !== "camera") return null;
   const named = typical.parts.find((row) => row.partNumber && CAMERA_WORDS.test(row.description) && !MOUNT_WORDS.test(row.description));
   return named ? rowProduct(named) : null;
 }
