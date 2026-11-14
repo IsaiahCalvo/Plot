@@ -9,7 +9,7 @@ import type { PlotAction, PlotDocument, Sheet } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
-import { closetSpotPt, closetSpotSize } from "../document/closet-spot.ts";
+import { closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { closetSpotsOf, closetTagPoint } from "../document/links/types.ts";
 import { setDeskFocus } from "./move-plan.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
@@ -190,7 +190,7 @@ function leaderClick(target: HTMLElement, doc: PlotDocument, what: string, close
   if (!closet || !sheet || !shape) return;
   if (what === "remove") {
     const tip = closetTagPoint(shape);
-    const size = closetSpotSize(closet, closetSpotPt(doc));
+    const size = closetSpotSize(closet, closetSpotPt(doc), spot?.riser ? riserSpotText(closet, sheet) : undefined);
     if (!tip) return;
     const refused = send({ type: "placeClosetSpot", closetId, sheetId: sheet.id, at: { xIn: tip.xIn - size.widthIn / 2, yIn: tip.yIn - size.heightIn / 2 } }, "Leader removed");
     if (refused) showError(target, refused);
@@ -265,7 +265,7 @@ function onClick(event: MouseEvent): void {
     const sheet = current?.sheet;
     made = { action: { type: "addCloset", closet: { buildingFloor: sheet?.buildingFloor ?? 1, building: sheet?.building ?? "" } }, done: "Closet added" };
   } else if (data.clMain) made = { action: { type: "setMainCloset", closetId: data.clMain }, done: "Main closet set" };
-  else if (data.clSpot && current?.sheet) made = { action: { type: "placeClosetSpot", closetId: data.clSpot, sheetId: current.sheet.id }, done: "Placed the closet tag in the middle of the plan" };
+  else if (data.clSpot && current?.sheet) made = { action: { type: "placeClosetSpot", closetId: data.clSpot, sheetId: current.sheet.id, ...(data.clRiser ? { riser: true } : {}) }, done: data.clRiser ? "Placed the riser tag in the middle of the plan" : "Placed the closet tag in the middle of the plan" };
   else if (data.clDelete) made = { action: { type: "deleteCloset", closetId: data.clDelete }, done: "Closet deleted" };
   else if (target.hasAttribute("data-cl-labels-reset")) made = { action: { type: "resetRiserLabels" }, done: "Riser labels put back" };
   else if (data.clBbDelete) made = { action: { type: "deleteBackbone", backboneId: data.clBbDelete }, done: "Backbone deleted" };
@@ -278,6 +278,7 @@ function onClick(event: MouseEvent): void {
   if (made?.action.type === "placeClosetSpot" && current?.sheet && doc) {
     // AutoCAD's INSERT: the tag rides the cursor and the next click on the plan sets it down.
     const { closetId, sheetId } = made.action;
+    const riser = made.action.riser ? { riser: true } : {};
     const closet = (doc.closets ?? []).find((item) => item.id === closetId);
     event.preventDefault();
     setDeskFocus.peek()?.("viewport");
@@ -291,8 +292,9 @@ function onClick(event: MouseEvent): void {
           closet,
           sheet,
           sizePt: closetSpotPt(doc),
+          ...(riser.riser ? { text: riserSpotText(closet, sheet), how: "Click where the cables leave the floor" } : {}),
           place: (at) => {
-            const refused = send({ type: "placeClosetSpot", closetId, sheetId, at }, "Placed the closet tag");
+            const refused = send({ type: "placeClosetSpot", closetId, sheetId, at, ...riser }, riser.riser ? "Placed the riser tag" : "Placed the closet tag");
             if (refused) showError(target, refused);
           },
         });

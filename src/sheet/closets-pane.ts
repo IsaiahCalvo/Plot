@@ -1,4 +1,5 @@
-import { closetSpotOn, closetSpotsOf } from "../document/links/types.ts";
+import { closetSpotOn, closetSpotsOf, sameBuildingName } from "../document/links/types.ts";
+import { isSitePlanSheet } from "../document/plan-furniture.ts";
 import { floorLabel } from "../document/floor-label.ts";
 import "../styles/closets.css";
 import { deviceHome } from "../document/closet-homes.ts";
@@ -72,7 +73,14 @@ function spotRow(document: PlotDocument, closet: Closet, sheet: Sheet | null, ed
   const where = spots.filter((spot) => allSheetsOf(document).some((item) => item.id === spot.sheetId)).map((spot) => drawingNumber(spot.sheetId));
   const fact = where.length > 0 ? `<span class="clo-cap">On ${esc(where.join(", "))}</span>` : "";
   if (!onPlan) return fact ? `<div class="clo-row">${fact}</div>` : "";
-  const words = sheet && raw && closetSpotOn(raw, sheet.id) ? "Move on this plan" : "Show on plan";
+  const here = sheet && raw ? closetSpotOn(raw, sheet.id) : undefined;
+  // A plan of another floor of the closet's building takes a riser tag, where the cables leave the floor (Mt Vernon gap 8).
+  const riser = !!sheet && !!raw && sheet.buildingFloor !== raw.buildingFloor && !isSitePlanSheet(sheet) && (raw.kind ?? "room") === "room" && (!raw.building?.trim() || !sheet.building?.trim() || sameBuildingName(raw.building, sheet.building));
+  if (riser) {
+    const label = here ? "Move riser tag" : "Show riser on plan";
+    return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" data-cl-riser="1" ${edit ? "" : "disabled"} title="Puts a tag like RISER DOWN TO ${esc(closet.name)} where this floor's cables go down or up to the closet: click to set it down. Esc cancels.">${icon("plus", 14)}${label}</button></div>`;
+  }
+  const words = here ? "Move on this plan" : "Show on plan";
   return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) on the plan: click in the room to set it down. Esc cancels.">${icon("plus", 14)}${words}</button></div>`;
 }
 

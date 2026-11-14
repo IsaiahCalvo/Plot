@@ -79,7 +79,7 @@ describe("a closet's tag on a plan of another floor or building", () => {
   it("warns when the closet moves down a floor and its tag stays on the upper plan", () => {
     const moved = act(campus(), { type: "editCloset", closetId: "idf-main", patch: { buildingFloor: 1, room: "105" } });
     expect(away(moved).map(setWarningText)).toEqual([
-      "B02 shows the tag for IDF 1 (105), Main, which is on Floor 1, not Floor 2. Cables on B02 measure to that tag, so their lengths leave out the run between floors. Move the tag onto a Floor 1 plan, or set IDF 1's floor to 2.",
+      "B02 shows the tag for IDF 1 (105), Main, which is on Floor 1, not Floor 2, so the plan prints the closet where it is not. Move the tag onto a Floor 1 plan, set IDF 1's floor to 2, or make it a riser tag where the cables leave the floor (closet card or closet spot --riser).",
     ]);
     // Show me opens B02 and picks the tag.
     const tag = moved.closets!.find((closet) => closet.id === "idf-main")!.spot!.shapeId;
@@ -93,5 +93,25 @@ describe("a closet's tag on a plan of another floor or building", () => {
     expect(away(wrong).map(setWarningText)).toEqual([
       "B01 shows the tag for IDF 1 (G10), Gym, which is in Gym, not Main. Cables on B01 measure to that tag, so their lengths leave out the run between buildings. Move the tag onto a plan of Gym.",
     ]);
+  });
+});
+
+describe("Mt Vernon gap 8: a riser tag on another floor of the closet's building", () => {
+  it("reads RISER DOWN TO, raises no warning, keeps the closet's own tag, and refuses the closet's own floor", async () => {
+    const { closetSpotsOf } = await import("../src/document/links/types.ts");
+    let doc = act(campus(), { type: "placeClosetSpot", closetId: "mdf", sheetId: "B2", at: { xIn: 4, yIn: 4 }, riser: true });
+    const mdf = doc.closets!.find((closet) => closet.id === "mdf")!;
+    expect(closetSpotsOf(mdf).map((spot) => [spot.sheetId, spot.riser === true])).toEqual([["B1", false], ["B2", true]]);
+    const tag = allSheets(doc).find((sheet) => sheet.id === "B2")!.shapes.find((shape) => shape.id === closetSpotsOf(mdf)[1]!.shapeId)!;
+    expect(tag.geom.kind === "text" && tag.geom.text).toBe("RISER DOWN TO MDF (101)");
+    expect(away(doc)).toEqual([]);
+    // A rename follows; moving it again keeps it a riser tag.
+    doc = act(doc, { type: "editCloset", closetId: "mdf", patch: { room: "102" } }, { type: "placeClosetSpot", closetId: "mdf", sheetId: "B2", at: { xIn: 5, yIn: 4 } });
+    const moved = closetSpotsOf(doc.closets!.find((closet) => closet.id === "mdf")!);
+    const again = allSheets(doc).find((sheet) => sheet.id === "B2")!.shapes.find((shape) => shape.id === moved[1]!.shapeId)!;
+    expect(moved[1]!.riser).toBe(true);
+    expect(again.geom.kind === "text" && again.geom.text).toBe("RISER DOWN TO MDF (102)");
+    expect(() => act(doc, { type: "placeClosetSpot", closetId: "mdf", sheetId: "B1", riser: true })).toThrow(/own floor/);
+    expect(() => act(doc, { type: "placeClosetSpot", closetId: "mdf", sheetId: "B3", riser: true })).toThrow(/another building/);
   });
 });

@@ -20,6 +20,8 @@ type Insert = {
   readonly sizePt: number;
   /** Place the tag with its top left at `at`, in Viewport inches. */
   readonly place: (at: { xIn: number; yIn: number }) => void;
+  /** The tag's words, when not the closet's own: a riser tag (Mt Vernon gap 8). */
+  readonly text?: string;
   /** What the next click does, in the hint: "Click in its room" unless said. */
   readonly how?: string;
 };
@@ -43,12 +45,13 @@ armed.closetTag = closetInsertArmed;
 export function armClosetInsert(insert: Insert): boolean {
   disarm?.();
   if (!liveViewport(insert.sheet.id)) return false;
-  const size = closetSpotSize(insert.closet, insert.sizePt);
+  const words = insert.text ?? closetSpotText(insert.closet);
+  const size = closetSpotSize(insert.closet, insert.sizePt, words);
   const box = viewportBoxInches(insert.sheet);
   const ghost = document.createElement("div");
   ghost.className = "closet-insert-ghost";
   ghost.setAttribute("aria-hidden", "true");
-  ghost.textContent = closetSpotText(insert.closet);
+  ghost.textContent = words;
   ghost.hidden = true;
   document.body.append(ghost);
   // Say what the next click does, before the pointer reaches the plan (week-two walk, 2026-11-09:
@@ -63,7 +66,7 @@ export function armClosetInsert(insert: Insert): boolean {
   const how = document.createElement("span");
   how.className = "frame-pick-how";
   how.textContent = `${insert.how ?? "Click in its room"}, or press Enter. Esc or a right-click cancels`;
-  hint.append(lead, ` ${closetSpotText(insert.closet)} `, how);
+  hint.append(lead, ` ${words} `, how);
   const planBox = liveViewport(insert.sheet.id)!.el.getBoundingClientRect();
   hint.style.left = `${Math.round(planBox.left + planBox.width / 2)}px`;
   hint.style.top = `${Math.round(Math.max(8, planBox.top + 12))}px`;

@@ -273,7 +273,7 @@ function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, la
     .flatMap((closet) => {
       const spot = closetPointOn(host, closet, sheet);
       const leg = spot ? backboneFeet(host, closet, landing) : null;
-      return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + leg }] : [];
+      return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + riseFeet(host, sheet, closet) + leg }] : [];
     })
     .sort((a, b) => a.feet - b.feet)[0];
   return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}` } : null;
@@ -289,7 +289,9 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   const own = along(host, sheet, runs.find((item) => item.end.id === landing.id), scale, at, landing);
   if (own) return own;
   const spot = closetPointOn(host, landing, sheet);
-  if (spot) return { feet: square(at, spot, sheet) / scale / 12, words: "Estimate: no route drawn" };
+  // A riser tag on another floor (Mt Vernon gap 8): square across to it, then down the riser.
+  const rise = spot ? riseFeet(host, sheet, landing) : 0;
+  if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };
   return along(host, sheet, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
 }
 

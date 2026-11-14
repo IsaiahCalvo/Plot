@@ -27,7 +27,8 @@ export type ClosetTagAway = {
 };
 
 /** Whether a closet's tag on this plan Sheet sits on another floor or building than the closet (a site plan never does). */
-export function tagIsAway(closet: Pick<Closet, "building" | "buildingFloor" | "kind">, sheet: Sheet): boolean {
+export function tagIsAway(closet: Pick<Closet, "building" | "buildingFloor" | "kind">, sheet: Sheet, spot?: { readonly riser?: true }): boolean {
+  if (spot?.riser) return false;
   if (isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return false;
   const otherBuilding = !!closet.building?.trim() && !!sheet.building?.trim() && !sameBuilding(closet.building, sheet.building);
   return otherBuilding || closet.buildingFloor !== sheet.buildingFloor;
@@ -38,7 +39,8 @@ export function closetTagsAway(host: { readonly closets?: readonly Closet[] }, s
   return closets.flatMap((closet) => closetSpotsOf(closet).flatMap((spot) => {
     const sheet = sheets.find((item) => item.id === spot.sheetId);
     // A pole or outdoor enclosure stands outside, beside any floor.
-    if (!sheet || isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return [];
+    // A riser tag stands on another floor on purpose (Mt Vernon gap 8).
+    if (!sheet || spot.riser || isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return [];
     // A building left blank on either side matches any: only two named buildings can differ.
     const otherBuilding = !!closet.building?.trim() && !!sheet.building?.trim() && !sameBuilding(closet.building, sheet.building);
     if (!otherBuilding && closet.buildingFloor === sheet.buildingFloor) return [];
@@ -60,5 +62,6 @@ export function closetTagAwayText(away: ClosetTagAway): string {
     return `${tag}, which is in ${away.building}, not ${away.sheetBuilding}. ${measure}, so their lengths leave out the run between buildings. Move the tag onto a plan of ${away.building}.`;
   }
   const there = floorText(away.closetFloor);
-  return `${tag}, which is on ${there}, not ${floorText(away.sheetFloor)}. ${measure}, so their lengths leave out the run between floors. Move the tag onto a ${there} plan, or set ${away.name}'s floor to ${floorLabel(away.sheetFloor)}.`;
+  // Lengths to it ride the riser 14 ft a floor (Mt Vernon gap 8); what is wrong is the closet printed where it is not.
+  return `${tag}, which is on ${there}, not ${floorText(away.sheetFloor)}, so the plan prints the closet where it is not. Move the tag onto a ${there} plan, set ${away.name}'s floor to ${floorLabel(away.sheetFloor)}, or make it a riser tag where the cables leave the floor (closet card or closet spot --riser).`;
 }

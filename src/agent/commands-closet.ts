@@ -11,7 +11,7 @@ import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } fro
 import { ArgsError, arg, bool, flag, flags, need, num, floorFlag, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { closetSpotPt, closetSpotSize } from "../document/closet-spot.ts";
+import { closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans } from "../document/land-all.ts";
 import { parsePair } from "./refs.ts";
 
@@ -178,15 +178,20 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet.',
     run: (ctx, args) => {
       const place = (doc: PlotDocument): PlotAction[] => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
         const only = bool(args, "only") ? { only: true } : {};
-        const size = closetSpotSize(closet, closetSpotPt(doc));
+        // --riser: the tag marks where the riser passes on another floor (Mt Vernon gap 8), "RISER DOWN TO IDF 1 (108)".
+        const asked = bool(args, "riser");
+        const wasRiser = closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.riser === true);
+        const riser = asked || wasRiser;
+        const riserFlag = asked ? { riser: true } : {};
+        const size = closetSpotSize(closet, closetSpotPt(doc), riser ? riserSpotText(closet, sheet) : undefined);
         const words = flag(args, "label") !== undefined ? parsePair(flag(args, "label")!, "--label") : null;
         const bend = flag(args, "knee") !== undefined ? parsePair(flag(args, "knee")!, "--knee") : null;
         if (bend && !words) throw new Error("--knee bends a label's leader. Give --label x,y with it.");
@@ -203,16 +208,18 @@ export const CLOSET_COMMANDS: Command[] = [
           // (hub, 2026-11-12: the bare command moved South Amboy's tag to the middle of the plan).
           const tag = closetSpotsOf(closet).find((spot) => spot.sheetId === sheet.id);
           const held = tag ? closetTagPoint(sheet.shapes.find((shape) => shape.id === tag.shapeId)) : null;
-          if (held && !words) {
+          if (held && !words && !(asked && !wasRiser)) {
             const here = `${Math.round(held.xIn * 100) / 100},${Math.round(held.yIn * 100) / 100}`;
             if (!bool(args, "only") || closetSpotsOf(closet).length === 1) throw new ArgsError(`${closet.name}'s tag is on ${drawingNumber(sheet.id)} already, its spot at ${here}. Give --at x,y to move it, or --label x,y to stand the words apart. Nothing changed.`);
             return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at: { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 }, ...only }];
           }
-          return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only, ...label }];
+          // A plain tag turned into a riser tag keeps its spot.
+          if (held && !words) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at: { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 }, ...only, ...riserFlag }];
+          return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only, ...label, ...riserFlag }];
         }
         const center = parsePair(where, "--at");
         const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
-        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label }];
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label, ...riserFlag }];
       };
       return write(ctx, args, place);
     },

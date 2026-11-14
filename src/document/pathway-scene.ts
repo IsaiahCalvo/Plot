@@ -296,6 +296,12 @@ export function pathwayScene(
     if (g.kind !== "callout" || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
     return [{ words: g.text.trim().toUpperCase(), tips: [g.tip, ...(g.measure ? [g.measure] : [])] }];
   });
+  const risers = (sheet.shapes ?? []).flatMap((shape) => {
+    const g = shape.geom;
+    if (g.kind !== "text" || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
+    const words = /^RISER (?:UP|DOWN) TO (.+)$/.exec(g.text.trim().toUpperCase());
+    return words ? [{ to: words[1]!, at: { xIn: g.origin.xIn + g.widthIn / 2, yIn: g.origin.yIn + g.heightIn / 2 } }] : [];
+  });
   // A label he put by hand prints where he put it: no pass below moves or drops it.
   const byHand = new Set(drawings.flatMap((drawing, at) => (shown[at]!.labelAt ? drawing.labels : [])));
   return withoutRepeatedLabels(sharedEnds(shown, drawings, glyphs), byHand).map((drawing) => clearOfBoxes(clearOfBoxes(drawing, boxes), names, true)).map((drawing, at) => {
@@ -313,10 +319,15 @@ export function pathwayScene(
     if (said.some((item) => item.to === to && distance(item.end, end) <= ONE_CLOSET_IN)) return { ...drawing, labels: [] };
     said.push({ to, end });
     const leave = leaving.get(pathway.id);
+    // A riser tag there ("RISER DOWN TO IDF 1", Mt Vernon gap 8) already says where the cables go: the ring stays, the words go.
+    if (to && risers.some((tag) => tag.to.startsWith(to) && distance(tag.at, end) <= RISER_TAG_IN)) return leave ? { ...drawing, labels: [], strokes: [...drawing.strokes, ...riserMark(end, leave.way)] } : { ...drawing, labels: [] };
     // The run that says where the cables go carries the riser mark; others into the same point end at it.
     return leave ? { ...drawing, strokes: [...drawing.strokes, ...riserMark(end, leave.way)] } : drawing;
   });
 }
+
+/** How near a riser tag's middle sits to a run's end to speak for it, Viewport inches: the tag's own half height and some. */
+const RISER_TAG_IN = 0.75;
 
 /** The ring at a run's end where it leaves the floor, with its dot (up) or cross (down). */
 function riserMark(end: Point, way: RunLeave["way"]): PathwayStroke[] {

@@ -246,7 +246,7 @@ const AX11_INPUT: PartSpec = {
 /** A wired panic (duress) button, normally closed, often the owner's own (St John's: four existing buttons). */
 const WIRED_PANIC: PartSpec = {
   id: "PB", kind: "pushButton", label: "Panic Button", nameLines: ["Wired Panic Button", "(Normally Closed)"],
-  keyText: "Panic Button, Wired, Normally Closed Contact", productId: "Wired panic button, NC", byOthers: true,
+  keyText: "Panic Button, Wired, Normally Closed Contact, Surface Mount", productId: "Wired panic button, NC", byOthers: true,
   size: { w: 3, h: 1.5, d: 2 }, mount: { heightIn: 27, ref: "floor" }, slot: "wall", face: "both", operable: true,
   drawMa: 0,
   terminals: [{ name: "C", role: "relayC", contact: "Push" }, { name: "NC", role: "relayNC", contact: "Push" }],
