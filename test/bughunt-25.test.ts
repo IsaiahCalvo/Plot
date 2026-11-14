@@ -1,5 +1,5 @@
 // Bughunt 25: bughunt 24's left list, then a school wing from scratch (docs/ui/build-v4/BUGHUNT-25.md).
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -68,10 +68,12 @@ describe("bughunt 25: bughunt 24's left list", () => {
     expect(found.find((f) => f.command.label === wap)!.score).toBe(95);
   });
 
-  it("refuses a full path for plot job issue --out (Left 3)", async () => {
-    const reply = await runCommand(root, ["job", "issue", "Wing", "--out", path.join(root, "elsewhere", "Set.pdf")]);
-    expect(reply.ok).toBe(false);
-    expect(reply.ok ? "" : reply.error).toBe("Give --out a file name, like Set.pdf, not a full path. The PDF goes in the job folder.");
+  it("writes plot job issue --out with a full path there, not inside the job folder (Left 3, Rutgers gap 14)", async () => {
+    const where = path.join(root, "elsewhere", "Set.pdf");
+    const reply = await runCommand(root, ["job", "issue", "Wing", "--out", where]);
+    expect(reply.ok).toBe(true);
+    expect(reply.ok && (reply.result as { pdf: string }).pdf).toBe(where);
+    expect(existsSync(where)).toBe(true);
     const win = await runCommand(root, ["job", "issue", "Wing", "--out", "C:\\Users\\me\\Set.pdf"]);
     expect(win.ok).toBe(false);
   });

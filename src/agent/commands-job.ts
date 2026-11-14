@@ -6,7 +6,7 @@ import { applyAction } from "../document/model.ts";
 import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { PlotAction, SectionLetter } from "../document/model.ts";
 import { allSheets, drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
@@ -88,16 +88,19 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "job issue",
-    usage: "plot job issue <job> [--out name.pdf] [--from 1 --to 4] [--paper 11x17]",
-    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
+    usage: "plot job issue <job> [--out name.pdf | /full/path.pdf] [--from 1 --to 4] [--paper 11x17]",
+    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does (--out with a full path writes it there instead). Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       await settlePlansCli(job);
       const out = flag(args, "out");
-      // A full path would land inside the job folder under that whole path (bughunt 24, left 3).
-      if (out !== undefined && (path.posix.isAbsolute(out) || path.win32.isAbsolute(out))) throw new ArgsError(`Give --out a file name, like Set.pdf, not a full path. The PDF goes in the job folder.`);
+      // A full path writes there, as page render --png does (Rutgers gap 14); a name goes in the job folder (bughunt 24, left 3).
+      const full = out !== undefined && path.isAbsolute(out);
+      if (out !== undefined && !full && path.win32.isAbsolute(out)) throw new ArgsError(`"${out}" is a Windows path; give a file name, like Set.pdf, or a full path on this computer.`);
       const name = out ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
-      const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.endsWith(".pdf") ? name : `${name}.pdf`));
+      const pdfName = name.endsWith(".pdf") ? name : `${name}.pdf`;
+      if (full) mkdirSync(path.dirname(pdfName), { recursive: true });
+      const file = full ? path.resolve(pdfName) : resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), pdfName));
       const from = num(args, "from");
       const scope = from === undefined ? { kind: "all" as const } : { kind: "range" as const, from, to: num(args, "to") ?? from };
       const named = flag(args, "paper");
@@ -114,7 +117,7 @@ export const JOB_COMMANDS: Command[] = [
       // Every gap the desk's Issue lists before the PDF goes out: warnings, never a stop.
       // Read off the set as it prints: notes settled into their blank corner no longer sit over Devices.
       const warnings = issueWarnings(settled);
-      return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
+      return { pdf: full ? issued : path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },
   {
