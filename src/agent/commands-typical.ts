@@ -168,17 +168,61 @@ function rowsAfterWiringOnly(typical: Typical, wiring: TypicalSpec, fileWins = f
  * or with --replace-parts: one keyless row silently dropped Waldo's TD63 row, and the BOM bought no intercom
  * and no license for it (ClickUp job 59 gap 1).
  */
+/**
+ * A whole new parts list: every row gets its words (a row with no maker crashed the edit on "reading 'trim'", Clifton,
+ * hub job 124 gap 1), and a row with no key takes the key of the old row it names (same part number, else the same
+ * words), so the drawn part keyed to it keeps its row: cutting A8's contact made the existing strike the Device row
+ * (gap 2). Rows that name no old row take the next free keys.
+ */
+function wholeList(have: readonly TypicalPart[], rows: readonly Partial<TypicalPart>[]): readonly TypicalPart[] {
+  const squash = (text: string | undefined): string => (text ?? "").toLowerCase().replace(/\((by others|existing)\)/g, "").replace(/[^a-z0-9]/g, "");
+  // "Electric Strike, never electrified" names the old "Electric Strike, fail-secure": the words before the first comma.
+  const head = (text: string | undefined): string => squash((text ?? "").split(",")[0]);
+  const taken = new Set(rows.flatMap((row) => (typeof row.key === "number" ? [row.key] : [])));
+  const named: (number | undefined)[] = rows.map((row) => (typeof row.key === "number" ? row.key : undefined));
+  const tests: ((row: Partial<TypicalPart>, one: TypicalPart) => boolean)[] = [
+    (row, one) => !!squash(row.partNumber) && squash(one.partNumber) === squash(row.partNumber),
+    (row, one) => !!squash(row.description) && squash(one.description) === squash(row.description),
+    (row, one) => !!head(row.description) && head(one.description) === head(row.description),
+  ];
+  for (const test of tests) {
+    rows.forEach((row, at) => {
+      if (named[at] !== undefined) return;
+      const old = have.find((one) => !taken.has(one.key) && test(row, one));
+      if (old) {
+        taken.add(old.key);
+        named[at] = old.key;
+      }
+    });
+  }
+  // Keys follow the list's order (typical-actions patched), so each row sits at its key's place; a row that names
+  // no old row fills the first free place, and a place nobody fills keeps its old row as "not used" (qty 0), so the
+  // drawn part keyed there still has its row and the rows after it keep their keys.
+  const slots: (TypicalPart | undefined)[] = [];
+  rows.forEach((row, at) => {
+    const key = named[at];
+    if (key !== undefined) slots[key - 1] = { description: "", maker: "", partNumber: "", byOthers: false, ...row, key } as TypicalPart;
+  });
+  rows.forEach((row, at) => {
+    if (named[at] !== undefined) return;
+    let place = 0;
+    while (slots[place]) place += 1;
+    slots[place] = { description: "", maker: "", partNumber: "", byOthers: false, ...row, key: place + 1 } as TypicalPart;
+  });
+  return Array.from(slots, (row, at) => row ?? ({ ...(have.find((one) => one.key === at + 1) ?? { description: "", maker: "", partNumber: "", byOthers: false }), key: at + 1, qty: 0 } as TypicalPart));
+}
+
 function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[], replace = false): readonly TypicalPart[] {
   const rows = (given as readonly Partial<TypicalPart>[]).map((row) =>
     typeof (row.key as unknown) === "string" && /^\s*\d+\s*$/.test(row.key as unknown as string) ? { ...row, key: Number(row.key) } : row,
   );
   const keyed = rows.filter((row) => typeof row.key === "number");
-  if (replace || rows.length === 0) return rows as readonly TypicalPart[];
+  if (replace || rows.length === 0) return wholeList(have, rows);
   if (keyed.length > 0 && keyed.length < rows.length) {
     throw new ArgsError("In --patch, give every parts row a key (to change those rows) or none (to replace the whole list with --replace-parts). Some rows here have a key and some do not.");
   }
   if (keyed.length === 0) {
-    if (rows.length >= have.length) return rows as readonly TypicalPart[];
+    if (rows.length >= have.length) return wholeList(have, rows);
     const lost = have.filter((_, i) => i >= rows.length).map((row) => `key ${row.key} ${[row.maker, row.partNumber || row.description].filter(Boolean).join(" ")}`.trim());
     throw new ArgsError(
       `In --patch, parts rows with no key replace the whole list, and these ${rows.length} would drop ${lost.length} of the Typical's rows (${lost.join("; ")}). Give each row the key it changes (plot typical show lists them), or pass --replace-parts to replace the list.`,
