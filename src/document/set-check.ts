@@ -57,6 +57,8 @@ export type SetCheck = {
   readonly plans: readonly { readonly sheet: string; readonly missing: readonly ("north arrow" | "bar scale")[] }[];
   /** Check 6: placed cameras that show no cone. */
   readonly camerasWithoutCone: readonly string[];
+  /** Of those, the camera models Plot has no lens figures for: they draw only once aimed, on a 90° stand-in (aimOptics). */
+  readonly conesNoLens?: readonly string[];
   /** Check 7: cables with no length, or no far end. */
   /** `tbd`: rows that print TBD for length because their closet is marked verify in field. They pass: the set says what it does not know. */
   readonly cables: { readonly rows: number; readonly noLength: readonly string[]; readonly noEnd: readonly string[]; readonly tbd?: number; /** Printed rows the check passes over: cable by others, and the legs of a composite cable. */ readonly notChecked?: number };
@@ -139,7 +141,7 @@ function countChecks(document: PlotDocument): SetCheck["counts"] {
   };
 }
 
-function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWithoutCone" | "cables" | "notInLegend" | "counts"> {
+function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWithoutCone" | "conesNoLens" | "cables" | "notInLegend" | "counts"> {
   const onPlans = placedCounts(document);
   const notInLegend = legendRows(document)
     .filter((row) => row.hidden && (onPlans.get(row.blockId) ?? 0) > 0)
@@ -159,6 +161,11 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     if (!sheet || !sheet.viewport.underlay || sheet.elevation || aimOptics(document, device).kind !== "lens") return [];
     return deviceViewCone(document, sheet, device) ? [] : [device.name];
   });
+  // A model with no lens figures (OneKey's XNP-C9253R) draws no cone until it is aimed: say which, so the fix is known.
+  const noLens = [...new Set(document.devices.filter((device) => camerasWithoutCone.includes(device.name)).flatMap((device) => {
+    const optics = aimOptics(document, device);
+    return optics.kind === "lens" && optics.assumed ? [optics.product.replace(/ \(90° lens assumed\)$/, "")] : [];
+  }))];
   const everyRun = cableRunsOf(document);
   const runs = everyRun.filter((run) => !run.byOthers && !run.part);
   const name = (run: (typeof runs)[number]): string => run.tag || `${run.device} ${run.code}`;
@@ -167,6 +174,7 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     counts: countChecks(document),
     plans,
     camerasWithoutCone,
+    ...(noLens.length ? { conesNoLens: noLens } : {}),
     cables: { rows: runs.length, ...(everyRun.length > runs.length ? { notChecked: everyRun.length - runs.length } : {}), noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
       noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
   };

@@ -64,6 +64,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Verkada CM42": fixed(95, 2592),
   "Verkada CM42-S": fixed(99, 2592),
   "Verkada CF83-E": fisheye(180, 3520),
+  // Kent Place's CF81-E: 12MP on a 4056 x 3040 sensor, 175° across after dewarping (Verkada Fisheye Series data sheet, read 2026-11-14).
+  "Verkada CF81-E": fisheye(175, 3040),
   "Verkada CB53-E": zoom(109, 38, 2688),
   "Verkada CH53-E": heads(4, [105, 39], 2592),
   "Verkada CY53-E": heads(2, [103, 40], 2592),
@@ -115,6 +117,11 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Hanwha PNM-7000VD": heads(2, 50.4, 1920),
   // Luxfer (hub job 47), read 2026-11-14 on hanwhavision.com product pages and the PNM-7082RVD datasheet.
   "Hanwha QNV-C8083R": zoom(95, 29, 2592),
+  // OneKey Mt Vernon's QNV-C9011R: 3.0 mm fixed, 108° across at 3840 px (hanwhavision.com product page, read 2026-11-14).
+  "Hanwha QNV-C9011R": fixed(108, 3840),
+  // Its 25x PTZ, 5 to 125 mm, 57.42° to 2.71° at 3840 px, and its 4K LPR bullet, 4.5 to 10 mm, 101.4° to 45.5° (same pages).
+  "Hanwha XNP-C9253R": zoom(57.42, 2.71, 3840),
+  "Hanwha PNO-A9081RLP": zoom(101.4, 45.5, 3840),
   "Hanwha XNF-8010RV": fisheye(192, 2048),
   "Hanwha XNF-8010R": fisheye(192, 2048),
   "Hanwha PNM-7082RVD": heads(2, [107, 56], 1920),

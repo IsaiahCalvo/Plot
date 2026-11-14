@@ -102,3 +102,12 @@ describe("Covenant House gap 5: the i-PRO models the job named are in the catalo
     expect(lensForModel("i-PRO WV-S85702-F3L")?.sensors).toBe(2);
   });
 });
+
+describe("Job check sweep, Nov 14: lens figures for models the rebuilt jobs use", () => {
+  it("knows Kent Place's CF81-E and OneKey's three Hanwha models", () => {
+    expect(lensForModel("CF81-E")?.layout).toBe("fisheye");
+    expect(lensForModel("Hanwha QNV-C9011R")?.hfovDeg).toBe(108);
+    expect(lensForModel("XNP-C9253R")?.hfovDeg).toEqual([57.42, 2.71]);
+    expect(lensForModel("PNO-A9081RLP")?.hfovDeg).toEqual([101.4, 45.5]);
+  });
+});

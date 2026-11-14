@@ -137,7 +137,11 @@ export const JOB_COMMANDS: Command[] = [
         templateWords: { ok: found.templateWords.length === 0, ...(found.templateWords.length ? { found: found.templateWords } : {}) },
         titleBlock: { ok: found.titleLines.length === 0, ...(found.titleLines.length ? { differ: found.titleLines } : {}) },
         plans: { ok: found.plans.length === 0, ...(found.plans.length ? { missing: found.plans } : {}) },
-        cones: { ok: found.camerasWithoutCone.length === 0, ...(found.camerasWithoutCone.length ? { camerasWithout: found.camerasWithoutCone } : {}) },
+        cones: {
+          ok: found.camerasWithoutCone.length === 0,
+          ...(found.camerasWithoutCone.length ? { camerasWithout: found.camerasWithoutCone } : {}),
+          ...(found.conesNoLens?.length ? { noLensFigures: found.conesNoLens, fixNoLens: "Plot has no lens figures for these models, so their cones wait for an aim: plot device view <job> <camera> --heading <deg> (drawn on a 90° stand-in lens), or add the model to camera-lens.ts." } : {}),
+        },
         cables: {
           ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
           rows: found.cables.rows,
