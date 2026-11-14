@@ -384,7 +384,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (/\(included with\b/i.test(part.description)) continue;
       // "Junction Box (See Note 2)" points at a note on the detail Sheet; on this Sheet there is no Note 2 (look pass 11).
       const words = part.description.replace(/\s*\(see note \d+[a-z]?\)/gi, "");
-      const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${words}`.toLowerCase();
+      // A part number that names no part ("TBD", "Model to confirm") is no one part: a receiver, a tablet, desk mics and
+      // a handheld all typed TBD made one row of 7 under the receiver's words (Riverdale, hub job 108 gap 4).
+      const named = part.partNumber && !NO_MODEL.test(part.partNumber.trim());
+      const key = named ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `${part.maker}\u0000${part.partNumber}\u0000${words}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
       const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
@@ -608,13 +611,16 @@ function chargesBatteries(partNumber: string): boolean {
   return /^(AL\d{3}|EFLOW|FPO)/i.test(partNumber.trim());
 }
 
+/** A typed model that names no model: TBD, "Model to confirm", "By District", unknown, a dash. */
+const NO_MODEL = /^(tbd\b.*|t\.b\.d\.?|by .+|unknown|n\/a|-+|(model )?to (be )?confirm(ed)?\b.*|tbc)$/i;
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description" | "orderAs">, where: string, deviceId?: string, system: BomSystem = "", plain?: string): void => {
     // A model word that names no model ("TBD", "By District") is not one part: a switch and a patch panel both typed
     // TBD made one row of 4 with the switch's Item and the patch panel's Description (hub, Manchester Phase 3, 2026-11-12).
-    const model = /^(tbd|t\.b\.d\.|by .+|unknown|n\/a|-+)?$/i.test(product.model.trim()) ? `${plain ?? ""}\u0000${product.description}` : product.model;
+    const model = !product.model.trim() || NO_MODEL.test(product.model.trim()) ? `${plain ?? ""}\u0000${product.description}` : product.model;
     const key = `${product.maker}\u0000${model}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.orderAs ?? product.model, qty: 0, where: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
     entry.qty += 1;

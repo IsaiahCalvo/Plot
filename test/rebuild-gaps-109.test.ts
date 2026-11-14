@@ -29,3 +29,29 @@ describe("a backbone-only job (hub job 109)", () => {
     }
   });
 });
+
+describe("BOM rows with no model (hub job 108 gap 4)", () => {
+  it("keeps two TBD parts of different words on their own rows", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-108-"));
+    try {
+      const ok = async (...argv: string[]): Promise<any> => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+        return reply.result;
+      };
+      await ok("job", "new", "N", "--name", "N");
+      await ok("closet", "add", "N", "--floor", "1");
+      await ok("device", "add", "N", "--block", "PA", "--typical", "V30");
+      const patch = { parts: [
+        { key: 40, maker: "TBD", description: "Wireless Mic Receiver", partNumber: "Model to confirm" },
+        { key: 41, maker: "TBD", description: "Tablet", partNumber: "Model to confirm" },
+      ] };
+      await ok("typical", "edit", "N", "V30", "--patch", JSON.stringify(patch));
+      const bom = JSON.stringify(await ok("schedule", "show", "N", "bom"));
+      expect(bom).toContain("Wireless Mic Receiver");
+      expect(bom).toContain("Tablet");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
