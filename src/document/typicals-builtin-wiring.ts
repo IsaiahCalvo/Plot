@@ -1,4 +1,5 @@
 import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
+import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, GRI_4400A, SCHLAGE_MT11, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
 import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G } from "./typical-gen/presets/door-aiphone.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
@@ -127,6 +128,41 @@ export const BUILTIN_A5: Typical = {
   pinned: false,
   library: { id: "lib-door-a5", version: 1 },
   wiring: A5_WIRING,
+};
+
+/** B6: a maglock door on a dry-relay panel (Mercury, AMAG, i-PRO), the lock on a lock supply output (Linden PAL, hub job 97). */
+export const BUILTIN_B6: Typical = {
+  id: "lib-door-b6",
+  kind: "door",
+  family: "B",
+  number: 6,
+  title: "Layout and Wiring",
+  subtitle: "Card Reader Door, Maglock on the Lock Power Supply, REX Motion Sensor and Push Button",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe", true), part(4, "Request-to-exit Motion Sensor"), part(5, "Request-to-exit Push Button, form Z"), part(6, "Junction Box", true)],
+  operation: {
+    ingress: "Valid card read switches the lock power supply's output and releases the magnetic lock.",
+    egress: "REX motion sensor or push button breaks the magnetic lock's power directly and tells the panel's REX input.",
+    fireAlarm: "The fire alarm drops the lock supply's fail-safe output: the door is free both ways.",
+  },
+  notes: [],
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },
+  cableLabelRule: "CR-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-b6", version: 1 },
+  wiring: DOOR_MAGLOCK_SUPPLY,
+};
+
+/** B7: B6 on a pair of doors, a maglock on each leaf on one lock supply output (Linden PAL, hub job 97). */
+export const BUILTIN_B7: Typical = {
+  ...BUILTIN_B6,
+  id: "lib-door-b7",
+  number: 7,
+  subtitle: "Pair of Doors, Card Reader, Two Maglocks on the Lock Power Supply, REX Motion Sensor and Push Button",
+  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe, one per leaf", true), part(4, "Request-to-exit Motion Sensor"), part(5, "Request-to-exit Push Button, form Z"), part(6, "Junction Box", true)],
+  operation: { ...BUILTIN_B6.operation, ingress: "Valid card read switches the lock power supply's output and releases both magnetic locks." },
+  library: { id: "lib-door-b7", version: 1 },
+  wiring: DOOR_MAGLOCK_SUPPLY_PAIR,
 };
 
 /** Library parts Plot ships. No OSDP reader: that one is made from the Wiegand reader. */

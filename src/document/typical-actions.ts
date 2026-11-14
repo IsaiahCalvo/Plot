@@ -10,7 +10,7 @@ import {
   type CableSpec,
   type TypicalSlot,
 } from "./device-links.ts";
-import { BLOCK_SYMBOL, FIGURE_IDS, type Block, type Device, type FigureId, type Stencil } from "./device.ts";
+import { BLOCK_SYMBOL, FIGURE_IDS, defaultStencil, type Block, type Device, type FigureId, type Stencil } from "./device.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
 import { libraryCodeOf, withTypeRefs } from "./typical-numbers.ts";
@@ -373,8 +373,14 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
     case "addBlock": {
       if (action.typicalId) requireTypical(host, action.typicalId);
       let made: ReturnType<typeof addBlockToStencil>;
+      // A built-in Block of the same name that no Device uses yet (GW, which new jobs carry since the wireless lock
+      // gateways of jobs 79 and 80) gives way to the one asked for, so an older script's `block add --name GW` still works.
+      const wanted = action.name.trim().toLowerCase();
+      const builtin = new Set(defaultStencil().blocks.map((block) => block.id));
+      const spare = host.stencil.blocks.find((block) => block.name.toLowerCase() === wanted && builtin.has(block.id) && !host.devices.some((device) => device.blockId === block.id));
+      const stencil = spare ? { ...host.stencil, blocks: host.stencil.blocks.filter((block) => block.id !== spare.id) } : host.stencil;
       try {
-        made = addBlockToStencil(host.stencil, action);
+        made = addBlockToStencil(stencil, action);
       } catch (error) {
         throw new TypicalActionError(error instanceof Error ? error.message : String(error));
       }

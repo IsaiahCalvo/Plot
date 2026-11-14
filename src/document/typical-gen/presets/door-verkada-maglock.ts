@@ -1,5 +1,5 @@
-import type { CableSpec, TypicalSpec } from "../types.ts";
-import { DOOR_A1, junctionBox } from "./door-a1.ts";
+import type { CableSpec, DoorContext, TypicalSpec } from "../types.ts";
+import { CARD_READER, DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_CTX, DOOR_MAGLOCK } from "./door-separate.ts";
 import { maglock } from "./hardware-locks.ts";
 import { rexPushButton } from "./hardware-devices.ts";
@@ -85,6 +85,82 @@ export const DOOR_VERKADA_MAGLOCK: TypicalSpec = {
       controllerTerminations(B5_CABLES),
       sensorPowerNote("With no power, the sensor reads as motion all the time, so the magnetic lock stays released."),
       SHIELD_NOTE,
+    ],
+  },
+};
+
+/** A cable with no Verkada controller landings: the panel's own reader port and inputs (Mercury, AMAG, i-PRO). */
+const panelRun = (cable: CableSpec): CableSpec => {
+  const { homeTerminals: _t, homeRatings: _r, fireRelease: _f, ...rest } = cable;
+  return rest;
+};
+
+/** The fire alarm on a lock supply with a fire alarm input (Altronix AL600ULACM: FACP terminals drop the fail-safe outputs). */
+const SUPPLY_FIRE_RELEASE = "Wire the fire alarm control panel's relay (by others) to the lock power supply's fire alarm input (Altronix AL600ULACM: FACP), which drops every fail-safe output.";
+
+/**
+ * B6: B5's maglock door for a dry-relay panel (Mercury, AMAG, i-PRO): the maglock runs to a lock power supply output,
+ * not to the controller (Linden PAL, hub job 97: B5 copied onto an MP1502 landed on no lock output). The reader is
+ * A1's OSDP reader on the panel's reader port; the motion sensor's relay 2 and the push button still break the lock's
+ * power in the junction box, so either drops it with no help from the panel.
+ */
+export const DOOR_MAGLOCK_SUPPLY: TypicalSpec = {
+  ...DOOR_VERKADA_MAGLOCK,
+  code: "B6",
+  title: "Door Type B6 Layout and Wiring",
+  parts: DOOR_VERKADA_MAGLOCK.parts.map((part) => (part.kind === "cardReader" ? CARD_READER : part)),
+  cables: B5_CABLES.map((cable) =>
+    cable.id === "L1"
+      ? DOOR_A1.cables[0]!
+      : cable.id === "L4"
+        ? { ...panelRun(cable), home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR, fireRelease: SUPPLY_FIRE_RELEASE }
+        : cable.home
+          ? panelRun(cable)
+          : cable,
+  ),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Ingress: Valid card read on the reader switches the lock power supply's output and releases the magnetic lock.",
+      "Egress: Request-to-exit motion sensor and/or request-to-exit push button break power to the magnetic lock directly, provide request-to-exit signal to the panel's REX input and allow egress.",
+      "Fire Alarm Condition: The fire alarm cuts the magnetic lock's power, so the door is free both ways. " + SUPPLY_FIRE_RELEASE,
+      "L4: Red to the lock supply output's fail-safe (NC) side, Black to its COM. The panel's lock relay triggers that output.",
+      sensorPowerNote("With no power, the sensor reads as motion all the time, so the magnetic lock stays released."),
+    ],
+  },
+};
+
+/**
+ * B7: B6 on a pair of doors, a maglock on each leaf, both on the one lock supply output (Linden PAL, hub job 97: the
+ * foyer pair's two MG600DTs, one reader, both leaves release together). The second maglock's leads are spliced to L4 in
+ * the junction box, + to + and − to −, so the motion sensor and the push button break power to both at once.
+ */
+export const DOOR_MAGLOCK_SUPPLY_PAIR: TypicalSpec = {
+  ...DOOR_MAGLOCK_SUPPLY,
+  code: "B7",
+  title: "Door Type B7 Layout and Wiring",
+  context: { ...(DOOR_CTX as DoorContext), opening: "pair", widthIn: 72 },
+  parts: DOOR_MAGLOCK_SUPPLY.parts.flatMap((part) =>
+    part.kind === "maglock"
+      ? [
+          { ...part, leaf: "active" as const, nameLines: ["Magnetic Lock", "Active Leaf"], elevation: { fromCenterIn: 9 } },
+          { ...part, id: "ML2", leaf: "inactive" as const, keyAs: "ML", nameLines: ["Magnetic Lock", "Inactive Leaf"], elevation: { fromCenterIn: -9 } },
+        ]
+      : [part],
+  ),
+  // The inactive leaf's lock takes its leads from the active leaf's, + to + and − to −, beside the locks.
+  jumpers: [
+    { a: { part: "ML", terminal: "Lock +" }, b: { part: "ML2", terminal: "Lock +" } },
+    { a: { part: "ML", terminal: "Lock -" }, b: { part: "ML2", terminal: "Lock -" } },
+  ],
+  // The pair is wider than B5's door: the key list sits further right.
+  layout: { columnGap: 10, keysAt: [250, 71.37], keysWidth: 140 },
+  deviceOrder: ["CR", "REX", "PB", "ML", "ML2", "DC"],
+  notes: {
+    ...DOOR_MAGLOCK_SUPPLY.notes!,
+    paragraphs: [
+      ...DOOR_MAGLOCK_SUPPLY.notes!.paragraphs,
+      "Magnetic Locks: One on the frame head over each leaf, both on L4, spliced in the junction box + to + and − to −. Size the lock supply output for both (two MG600DTs draw twice one).",
     ],
   },
 };

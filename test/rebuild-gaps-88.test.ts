@@ -100,3 +100,44 @@ describe("Gaming Labs (hub job 90)", () => {
     }
   });
 });
+
+describe("Linden PAL (hub job 97)", () => {
+  async function linden(typical: string, run: (show: any) => void) {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-97-"));
+    try {
+      const ok = async (...argv: string[]) => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+        return reply.result;
+      };
+      await ok("job", "new", "L", "--name", "L");
+      await ok("closet", "add", "L", "--floor", "1");
+      await ok("device", "add", "L", "--block", "ACP", "--sheet", "B01", "--at", "5,5");
+      await ok("device", "add", "L", "--block", "CR", "--sheet", "B01", "--at", "20,20", "--typical", typical);
+      await ok("panel", "set", "L", "ACP-1-01", "--model", "MP1502");
+      run(await ok("panel", "show", "L", "ACP-1-01"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  it("lands a Verkada maglock door on a Mercury panel's lock supply, and says its Typical homes the lock to the panel (gap 1)", async () => {
+    await linden("B5", (show) => {
+      expect(show.landings[0].lock).toBe("LPS1-1-01 output 1");
+      expect(show.findings.some((text: string) => text.startsWith("Lock run:"))).toBe(true);
+    });
+  });
+
+  it("has B6, a maglock on the lock supply, and B7 for a pair, both passing the circuit checker (gaps 1 and 2)", async () => {
+    await linden("B6", (show) => {
+      expect(show.landings[0].lock).toBe("LPS1-1-01 output 1");
+      expect(show.findings).toEqual([]);
+    });
+    const { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } = await import("../src/document/typical-gen/presets/door-verkada-maglock.ts");
+    for (const spec of [DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR]) {
+      expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text), spec.code).toEqual([]);
+      expect(spec.cables.find((cable) => cable.id === "L4")?.home).toBe("To Lock Power Supply");
+    }
+    expect(DOOR_MAGLOCK_SUPPLY_PAIR.parts.filter((part) => part.kind === "maglock")).toHaveLength(2);
+  });
+});

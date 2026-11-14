@@ -155,7 +155,17 @@ export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
 export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
   const spec = door.wiring;
   if (!spec) return family !== "verkada";
-  return spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""));
+  if (spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""))) return true;
+  // Mercury, AMAG and i-PRO relays are dry: a lock run a Verkada Typical homes to the controller (B5 copied onto an
+  // MP1502, Linden PAL, hub job 97) still needs a lock supply output. lockRunsToPanel says so on the panel.
+  return family !== "verkada" && lockRunsToPanel(door, family);
+}
+
+/** A door on a dry-relay panel whose Typical homes its lock run to the panel, not to a lock supply. */
+export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
+  const spec = door.wiring;
+  if (!spec || family === "verkada" || family === "lens") return false;
+  return spec.cables.some((cable) => isLockCable(spec, cable) && !/lock power/i.test(cable.home ?? ""));
 }
 
 /** Reader, lock and other door gear: a door with none of them and a door contact is a monitor point. */
@@ -558,6 +568,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     // A Verkada board's lock outputs are wet: with its lock supply taken off, the door's lock runs on the board.
     const dryLock = dry.includes(door) && (lockSupplies.length > 0 || family !== "verkada");
     let lockOutput: Landing["lockOutput"] = null;
+    if (dryLock && lockRunsToPanel(door, family)) notes.push({ door: door.name, text: `Lock run: ${doorWords(door)}'s Typical runs its lock to the access control panel, but ${panel.tag}'s relays are dry and cannot power it. Plot lands it on a lock supply output; set the lock run's home to To Lock Power Supply on the Typical so its drawing says so.` });
+    if (dryLock && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output, and ${panel.tag} has no lock power supply. Pick one with plot panel supply.` });
     if (dryLock && lockSupplies.length > 0) {
       lockOutput = lockKept.get(door) ?? nextLock();
       if (!lockOutput) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
