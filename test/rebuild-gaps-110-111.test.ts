@@ -62,4 +62,17 @@ describe("hub jobs 110 and 111", () => {
       expect(bom).not.toContain("Rack PDU");
     });
   });
+
+  it("tags an ES sensor's cable ES, and a typed length answers a verify-in-field closet", async () => {
+    await inJob(async (ok) => {
+      await ok("block", "add", "N", "--name", "ES", "--figure", "equipment", "--category", "Sensors", "--typical", "M5");
+      await ok("device", "add", "N", "--block", "ES");
+      await ok("closet", "edit", "N", "MDF", "--verify", "yes");
+      await ok("device", "set", "N", "ES-1-01", "--cableLength", "200");
+      const cable = JSON.stringify(await ok("schedule", "show", "N", "cable"));
+      expect(cable).toContain('"Cable Tag":"ES-01-01"');
+      expect(cable).toContain("200 ft");
+      expect(JSON.stringify(await ok("job", "check", "N"))).not.toMatch(/print TBD|prints TBD|to verify/i);
+    });
+  });
 });

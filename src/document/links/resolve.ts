@@ -293,7 +293,10 @@ function placeholders(legend: readonly string[] | undefined, order: readonly str
  */
 export function speakerHead(device: Pick<Device, "name">, head: string | undefined): string | undefined {
   const SPEAKER_HEADS = /^(SPK|HRN|HS|WSP)$/i;
+  // A vape or air quality sensor tagged ES, AQ or SV takes its own letters, not the M5 rule's VS (Beaufort, hub job 111 gap 5).
+  const SENSOR_HEADS = /^(VS|ES|AQ|SV|VAPE|ENV|EVS)$/i;
   const own = /^([A-Z]+)-/i.exec(device.name)?.[1];
+  if (head && own && SENSOR_HEADS.test(head) && SENSOR_HEADS.test(own)) return own.toUpperCase();
   return head && own && SPEAKER_HEADS.test(head) && SPEAKER_HEADS.test(own) ? own.toUpperCase() : head;
 }
 

@@ -415,7 +415,10 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED };
   if (typed === null) return where;
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
-  return { ...where, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
+  // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).
+  const { tbd: _owed, ...known } = where;
+  void _owed;
+  return { ...known, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
 }
 
 /** The Length of a cable whose closet is still to be found (a closet marked verify in field). */
