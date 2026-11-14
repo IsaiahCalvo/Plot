@@ -10,6 +10,7 @@ describe("closet words (Kuhl, hub job 114 gaps 7 and 8)", () => {
     expect(closetSpotText({ name: "MDF", room: "120" })).toBe("MDF (120)");
     expect(closetSpotText({ name: "IDF 2", room: "IDF 210" })).toBe("IDF 2 (IDF 210)");
     expect(roomRepeatsName("IT Room", "Gym")).toBe(false);
+    expect(closetSpotText({ name: "IDF 136", room: "136" })).toBe("IDF 136");
   });
   it("a closet named for its building prints the building once", () => {
     expect(withBuilding("Main Building", "Main Building")).toBe("Main Building");

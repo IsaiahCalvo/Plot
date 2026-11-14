@@ -13,6 +13,8 @@ export function roomRepeatsName(name: string, room: string): boolean {
   const b = room.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (a.length === 0 || b.length === 0) return false;
   if (a.join(" ") === b.join(" ")) return true;
+  // "IDF 136" in room 136: the name already holds the room (South River HS, hub job 115 gap 10).
+  if (b.length === 1 && a.length > 1 && a[a.length - 1] === b[0]) return true;
   if (a.length !== b.length || a.length < 2 || /\d/.test(room)) return false;
   return a.every((word, at) => (at === a.length - 1 ? word === b[at] : word[0] === b[at]![0]));
 }
