@@ -71,3 +71,20 @@ describe("rows added past the drawn parts stay through a rewire (hub job 108 gap
     });
   });
 });
+
+describe("an unkeyed lead part is said, not silently dropped (hub job 114 gap 1)", () => {
+  it("lint refuses a leadPart with no key and advises on an unkeyed amplifier", async () => {
+    const { lintSpec } = await import("../src/agent/lint.ts");
+    const { BUILTIN_TYPICALS } = await import("../src/document/typicals-builtin.ts").then((m) => ({ BUILTIN_TYPICALS: m.builtinTypicalsLibrary().typicals }));
+    const { typicalWiring } = await import("../src/document/typical-gen-input.ts");
+    const v13 = BUILTIN_TYPICALS.find((t) => t.family === "V" && t.number === 13)!;
+    const spec = structuredClone(typicalWiring(v13)!);
+    const amp = spec.parts.find((p) => p.kind === "amplifier")!;
+    amp.keyed = false;
+    delete amp.byOthers;
+    delete (amp as { existing?: boolean }).existing;
+    expect(lintSpec(spec).advice.join(" ")).toContain('is "keyed": false and not by others or existing');
+    spec.leadPart = amp.id;
+    expect(lintSpec(spec).errors.join(" ")).toContain(`leadPart ${amp.id} is not keyed`);
+  });
+});
