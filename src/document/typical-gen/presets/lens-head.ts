@@ -1,5 +1,5 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { AL400, ATS_INTEGRATOR, LENS_CAB_KEYED as LENS_CAB, dialer, fuseBlock, io1522 } from "./lens-parts.ts";
+import { AL400, ATS_INTEGRATOR, LENS_CAB as LENS_CAB_BESIDE, LENS_CAB_KEYED as LENS_CAB, dialer, fuseBlock, io1522 } from "./lens-parts.ts";
 import { LENS_LEGEND, ROOM, cable, inner, jump, landed } from "./lens-kit.ts";
 
 /**
@@ -66,7 +66,10 @@ export const LENS_X8: TypicalSpec = landed({
   font: "arial",
   context: { kind: "av", ...ROOM, views: [{ ...HEAD_VIEW, parts: ["CAB", "ATSI"] }] },
   deviceOrder: ["IO1", "ATSI", "ADP"],
-  parts: [LENS_CAB, io1522("IO1", "AC Power and Battery", ["1C", "1NO"]), ATS_INTEGRATOR, ADAPTER],
+  // The ATS Device is the integrator, not the cabinet it sits beside (job 127 gap 5: the BOM row read "LENS IP").
+  leadPart: "ATSI",
+  // The cabinet is drawn for where the integrator hangs, not keyed: the LENS IP Device buys it, not each ATS.
+  parts: [LENS_CAB_BESIDE, io1522("IO1", "AC Power and Battery", ["1C", "1NO"]), ATS_INTEGRATOR, ADAPTER],
   cables: [
     cable("ATS", "E2", ["Red", "Black"], { label: "ATS-yy-zz" }),
     { id: "NET", code: "A1", label: "ATS-yy-zz", home: "To Network Switch, Non-PoE Port (By Others)", plugTo: "ATSI", conductors: [] },

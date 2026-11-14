@@ -100,12 +100,14 @@ describe("LENS job checks", () => {
     expect(texts(doc).join("\n")).toMatch(/fail: Give ST-E-1-02 its own home run/);
   });
 
-  it("warns about a clear lens and an IP-only job with no reset", () => {
+  it("warns about a clear lens; an IP-only job with no reset box gets a note", () => {
     let doc = job([["block-lens-ip", 1], ["block-ldb", 1], ["block-st-i", 1]]);
     doc = field(doc, "ST-I-1-01", "model", "RECT-37 clear");
     const all = texts(doc).join("\n");
     expect(all).toMatch(/warn: Use a blue lens on ST-I-1-01/);
-    expect(all).toMatch(/warn: Add a button box with Reset/);
+    // A LENS IP head end resets from InformaCast (job 127 gap 3): a note, not a warning.
+    expect(all).toMatch(/info: IP lockdown buttons have no reset key: InformaCast resets/);
+    expect(all).not.toMatch(/warn: Add a button box with Reset/);
   });
 
   it("a strobes-only job, set off from another system, gets a note on reset, not a warning (Rutgers gap 15)", () => {

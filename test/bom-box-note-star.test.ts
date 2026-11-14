@@ -65,7 +65,9 @@ describe("look pass 11: the Bill of Materials and the Power Budget", { timeout: 
     expect(camera.cells[4]).not.toBe("TBD");
     expect(parts!.rows.filter((row) => row.cells[4] === camera.cells[4])).toEqual([]);
     const box = parts!.rows.find((row) => /^Junction Box/.test(row.cells[2]!))!;
-    expect(box.cells.slice(2, 5)).toEqual(['Junction Box, 4" Square, Weatherproof', "Generic", "Field supplied"]);
+    // R7 keys Verkada's own junction box mount, so the bare box is not bought twice (hub job 119 gap 5).
+    expect(box.cells.slice(2, 5)).toEqual(["Junction Box Mount", "Verkada", "ACC-MNT-YJBOX-1"]);
+    expect(parts!.rows.filter((row) => /Field supplied|TBD/.test(row.cells.join(" ")))).toEqual([]);
   });
 
   it("prints the starred footnote only under a Power Budget with a starred cell", async () => {

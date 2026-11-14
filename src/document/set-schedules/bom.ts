@@ -290,7 +290,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const lead = typical ? modelLead(typical) : undefined;
     const model = typical ? boughtModel(device, lead?.row, lead?.kind) : typedModel(device);
     // The owner's own unit (owner furnished, or its Typical's key row by others) is listed, not bought (Paramus gaps 3, 4).
-    const owner = isOwnerFurnished(device) || Boolean(lead?.row.byOthers);
+    // The naming row by others counts even when it is a box no typed Model names (job 127 gap 8: V15's wall cabinet,
+    // marked by others for the owner's paging, was still bought).
+    const named = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
+    const owner = isOwnerFurnished(device) || Boolean(lead?.row.byOthers ?? named?.byOthers);
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}`;
     const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, devices: [] };
     bucket.devices.push(device);

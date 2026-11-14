@@ -226,9 +226,16 @@ export function lensPlan(list: readonly LensDevice[], floorOverride?: number): L
     return tag;
   };
   const canGrow = heads.length > 0 && autoAllowed && list.some((x) => isStrobe(x.role));
-  while (canGrow && lensOver(power) && added.length < MAX_AUTO_EXP) {
-    const exp = virtualDevice(heads[0]!.device, nextTag());
-    const added1: LensDevice = { device: exp, role: "exp", building: heads[0]!.building };
+  // A building (or own site) that already has an expansion on the plan keeps it: a supply past 80% there is a warning
+  // to move strobes, not a second cabinet EDC's design never drew (job 127 gap 2). Past 100% Plot still adds one.
+  const placedExp = new Set(list.filter((x) => x.role === "exp").map((x) => (x.building ?? "").trim().toLowerCase()));
+  const needs = (p: LensPower) => p.loads.find((l) => l.totalA > l.model.ratingA + 1e-9 || l.outputAmps.some((a) => a > l.model.outputA + 1e-9))
+    ?? p.loads.find((l) => l.totalA > l.model.ratingA * 0.8 + 1e-9 && !placedExp.has((l.supply.building ?? "").trim().toLowerCase()));
+  while (canGrow && (power.orphans.length > 0 || needs(power)) && added.length < MAX_AUTO_EXP) {
+    const over = needs(power)?.supply;
+    const near = over && over.role !== "exp" ? over : heads.find((h) => (h.building ?? "") === (over?.building ?? "")) ?? heads[0]!;
+    const exp = virtualDevice(near.device, nextTag());
+    const added1: LensDevice = { device: exp, role: "exp", building: near.building, site: near.site };
     const next = lensPower([...work, added1]);
     // An expansion nothing lands on fixes nothing (strobes pinned by Panel): stop.
     if (!next.loads.find((l) => l.supply.device.id === exp.id)?.strobes.length) break;

@@ -40,11 +40,18 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   if (strobes.length && !list.some((x) => x.role === "bb2" || x.role === "bb4" || x.role === "ldbWired" || x.role === "rss")) {
     // Strobes with no lockdown button at all are set off from another system (Rutgers gap 15: InformaCast and
     // Verkada), which resets them too: a note, not a fault.
-    if (buttons.length) out.push(finding(L, "warn", "reset", "Add a button box with Reset: IP lockdown buttons have no reset key, so nothing on the plan turns the strobes off."));
+    // A LENS IP head end resets from InformaCast through its "Reset and Strobes" relay, as EDC's designs draw it
+    // with no button box (job 127 gap 3): a note. A LENS-2 has no such path, so it still needs a Reset key.
+    if (buttons.length && heads.length && heads.every((h) => h.role === "headIp")) out.push(finding(L, "info", "reset", "IP lockdown buttons have no reset key: InformaCast resets the strobes through the head end's \"Reset and Strobes\" relay. Add a button box with Reset if the school wants one on the wall."));
+    else if (buttons.length) out.push(finding(L, "warn", "reset", "Add a button box with Reset: IP lockdown buttons have no reset key, so nothing on the plan turns the strobes off."));
     else out.push(finding(L, "info", "reset", "No lockdown button on the plan: the strobes are set off and reset from another system (InformaCast, Verkada, the phone system). Say which in the notes."));
   }
-  const tdr = heads.filter((h) => !/tdr/i.test(deviceField(h.device, "model")));
-  if (heads.length > 1 && tdr.length) out.push(finding(L, "fail", "tdr", `Add a TDR (time delay relay) each way between ${tagList(heads.map((h) => h.device))}: two LENS controllers that trigger each other loop without one. Note "TDR" in each head end's Model.`, tdr.map((h) => h.device)));
+  // Head ends at two sites on their own Sheets are two systems, not two controllers that trigger each other (job 127 gap 1).
+  const bySite = new Map<string, LensDevice[]>();
+  for (const h of heads) bySite.set(h.site ?? "", [...(bySite.get(h.site ?? "") ?? []), h]);
+  const linked = [...bySite.values()].filter((group) => group.length > 1).flat();
+  const tdr = linked.filter((h) => !/tdr/i.test(deviceField(h.device, "model")));
+  if (linked.length > 1 && tdr.length) out.push(finding(L, "fail", "tdr", `Add a TDR (time delay relay) each way between ${tagList(linked.map((h) => h.device))}: two LENS controllers that trigger each other loop without one. Note "TDR" in each head end's Model.`, tdr.map((h) => h.device)));
   for (const h of heads.filter((x) => x.role === "head2")) out.push(finding(L, "info", "pbx", `${h.device.name}: the phone code trigger needs two analog station ports (Trig1, Trig2) and jumper J3 on ENA.`, [h.device]));
   const wired = list.filter((x) => x.role === "ldbWired" || isStrobe(x.role)).map((x) => x.device);
   if (wired.length) out.push(finding(L, "info", "unsupervised", "Wired lockdown stations and strobe runs are not supervised: LENS is not a listed fire or mass notification panel. The sheet says so in its notes.", wired));
