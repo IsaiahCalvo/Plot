@@ -62,3 +62,20 @@ describe("closets side by side keep inside the Sheet", () => {
     }
   });
 });
+
+describe("a lock supply with no panel on the plan", () => {
+  it("draws the intercom door's lock supply in its closet, its lock power landing on it (Harrington Park, job 54)", async () => {
+    const fs = await import("node:fs");
+    const file = "/mnt/project-files/clickup-rebuilds/jobs/Harrington Park/Borough of Harrington Park, Municipal Building Cameras and Intercom.plt";
+    if (!fs.existsSync(file)) return;
+    const { parsePlot } = await import("../src/document/index.ts");
+    const doc = parsePlot(fs.readFileSync(file, "utf8"));
+    const heads = buildRiserModel(doc).closets.flatMap((info) => info.headEnd);
+    const supply = heads.find((head) => head.power);
+    expect(supply?.name).toBe("LPS-1");
+    expect(supply?.codes).toBe("L4,E1,E2");
+    const words = riserItemsForSheet(doc, riserSheets(doc)[0]!).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words).toContain("LPS-1");
+    expect(words).toContain("L4,E1,E2");
+  });
+});

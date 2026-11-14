@@ -130,7 +130,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   const hx = x + headOffset(box.stack, f, box.info);
   // With no head-end gear, a door-side network cable (an intercom's) lands on the patch panel: the feed ran in
   // from the box's edge and stopped there, on nothing (River Edge, South Amboy IDF 1, look pass thirteen).
-  let right = { x: heads.length === 0 && box.info.patchedRight?.length && centers.length > 0 ? pp.x + pp.w : x + box.w, y: ppY };
+  // A lock supply (power only) takes no network run: the door's data still lands on the patch panel past it.
+  let right = { x: heads.every((head) => head.power) && box.info.patchedRight?.length && centers.length > 0 ? pp.x + pp.w : x + box.w, y: ppY };
   if (below) {
     // Too narrow for the column beside the stack: the gear stands under the switch, inside the box, each fed off the
     // feed before the patch panel as the direct runs are, its code stacked over the hook.
@@ -173,6 +174,20 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const cy = hy + U.headH / 2;
     out.push({ kind: "box", x: u.x(hx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
     out.push(text(u.x(hx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+    if (head.power) {
+      // A lock supply: the door's lock power and its contacts leave the feed under it and land on it, their codes
+      // by the tick; no run from the patch panel, which carries no data to it (Harrington Park, job 54 gap 4).
+      const px = hx + hw / 2;
+      const feedY = right.y;
+      if (feedY > hy + U.headH + 2) {
+        out.push(line(u.x(px), u.x(feedY), u.x(px), u.x(hy + U.headH), lw, trace));
+        const ty = (feedY + hy + U.headH) / 2;
+        out.push(tick(u, px, ty, true, trace));
+        // Left of the tick, toward the patch panel: on the right the codes ran over the box's dashed side.
+        if (head.codes) out.push(text(u.x(px - U.tickRy - 2), u.x(ty + 1.8), head.codes, { size: u.pt(U.textPt), bold: true, anchor: "end", trace }));
+      }
+      return;
+    }
     const tx = hx - (U.headX - U.headTick);
     if (col > 0) {
       // A later column is fed down the first column's lane, along under the columns, and up its own lane.

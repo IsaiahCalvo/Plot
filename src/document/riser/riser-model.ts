@@ -27,6 +27,8 @@ import { panelClosetOf } from "../set-schedules/where.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 import { wirelessLinks } from "./riser-wireless.ts";
+import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
+import { closetAccess } from "../gear-model/closet-access.ts";
 
 /**
  * The riser as data (riser decisions 2, 6, 7): one group per kind of Device,
@@ -109,7 +111,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -309,6 +311,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     }
     buckets.set(key, bucket);
   }
+  // A closet whose doors take lock power from a supply with no ACP on the plan (an intercom that is its own
+  // controller, its strike on the closet's LPS-1) draws that supply, so L4, E1 and E2 land on it, as the Cable
+  // Schedule and the wall layout say (Harrington Park, job 54 gap 4: three cables ran into the IDF to nothing).
+  for (const [closetId, supplies] of lockSupplies(host, new Set(headEnd.keys()))) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...supplies]);
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     const loop = loops.get(bucket.devices[0]!.id);
     // On a 70 V loop one Device runs to the closet and every other one is fed from the one before it. A zone that
@@ -625,4 +631,31 @@ function cellularGroups(host: RiserHost, plan: ClosetPlan, hidden: ReadonlySet<R
       return { key, building: bucket.building, head: groupHead(host, devices), tags: tagRange(devices), deviceIds: devices.map((device) => device.id) };
     })
     .sort((a, b) => a.head.localeCompare(b.head));
+}
+
+/** A door's own runs that land on a lock supply or panel: L, L1 to L9, LW. */
+const DOOR_RUN = /^L(W|\d)?$/;
+
+/**
+ * Lock supplies the wall layout hangs in a closet for doors with no ACP on the plan (closet-access.ts stand-ins),
+ * as head-end boxes "LPS-1". A closet that already holds a head end of its own keeps its panel's drawing.
+ */
+function lockSupplies(host: RiserHost, hasHeads: ReadonlySet<string>): Map<string, HeadEnd[]> {
+  const out = new Map<string, HeadEnd[]>();
+  const wallHost = host as unknown as WallFieldHost;
+  for (const closet of wallClosetsOf(wallHost)) {
+    if (hasHeads.has(closet.key)) continue;
+    const doors = closet.field.filter((device) => !isOffJob(device) && homeRunsOf(wallHost, device).some((run) => DOOR_RUN.test(run.code)));
+    if (doors.length === 0) continue;
+    const standIns = closetAccess(wallHost, closet, doors, []).filter((box) => box.panelTag === null);
+    // Doors with no ACP on the plan at all stand in a whole panel the riser does not draw; only an intercom's lone
+    // supply (no board, no enclosure beside it) is drawn.
+    if (standIns.some((box) => box.equipment.kind !== "lockPower")) continue;
+    const boxes = standIns;
+    if (boxes.length === 0) continue;
+    // The runs that land on it: the doors' home runs that are not data (L4, E1, E2; the A1 goes on to the patch panel).
+    const codes = [...new Set(doors.flatMap((device) => homeBound(host, device, specItems(device.cable)).map((item) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "")).filter((code) => code && !patched(code)))].join(",");
+    out.set(closet.key, boxes.map((box) => ({ id: `lock-supply:${closet.key}:${box.tag}`, name: box.tag || "LPS", codes, power: true as const })));
+  }
+  return out;
 }
