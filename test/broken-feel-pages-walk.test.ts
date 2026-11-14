@@ -1545,4 +1545,35 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge", undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+  it("in a Typical, Ctrl+Z after Add part gives the keys back to Add part, and so does Ctrl+Y", async () => {
+    const page = await open();
+    await page.locator('[data-left-panel="typicals"]').click();
+    const row = page.locator("[data-left-panel-host] .ty-row").first();
+    await row.waitFor();
+    await row.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    const add = page.locator("[data-left-panel-host] [data-ty-part-add]");
+    await add.waitFor();
+    const parts = (): Promise<number> => page.locator('[data-left-panel-host] button[aria-label^="Delete part"]').count();
+    const was = await parts();
+    await page.keyboard.press("Shift");
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll('[data-left-panel-host] button[aria-label^="Delete part"]').length === n + 1, was, { timeout: 5000 });
+    const onAdd = (): Promise<boolean> => page.evaluate(() => document.activeElement?.matches("[data-ty-part-add]") ?? false);
+    // The new part's field had the keys; Ctrl+Z took it away and the keys fell on the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((n) => document.querySelectorAll('[data-left-panel-host] button[aria-label^="Delete part"]').length === n, was, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await onAdd()).toBe(true);
+    // Redo reused the Add part node for the new part's Delete, and the keys went with it.
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction((n) => document.querySelectorAll('[data-left-panel-host] button[aria-label^="Delete part"]').length === n + 1, was, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await onAdd()).toBe(true);
+    expect(await parts()).toBe(was + 1);
+    await page.context().close();
+  }, 120_000);
 });

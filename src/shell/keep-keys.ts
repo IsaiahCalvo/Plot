@@ -137,12 +137,29 @@ function keepPaneButton(active: HTMLElement): () => void {
   // Only what shows: the panels keep hidden copies in the page.
   const like = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`${scope} ${kind}`)].filter((el) => words(el) === said && el.getClientRects().length > 0);
   const index = like().indexOf(active);
+  // The controls after it, for when a Ctrl+Z takes the control itself away: Undo of Add part removed
+  // the new part's field, and the keys fell on the plan (round four, fault 99). The next control that
+  // still shows takes them, as Add part does there.
+  const named = (el: HTMLElement): string => el.getAttribute("aria-label") ?? el.getAttribute("name") ?? (el.localName === "button" ? el.textContent?.trim() : "") ?? "";
+  const shown = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`${scope} button, ${scope} input, ${scope} select, ${scope} textarea`)].filter((el) => el.getClientRects().length > 0 && !(el as HTMLButtonElement).disabled);
+  const before = shown();
+  const after = before.slice(before.indexOf(active) + 1, before.indexOf(active) + 25).map((el) => ({ said: named(el), kind: el.localName, nth: before.filter((one) => one.localName === el.localName && named(one) === named(el)).indexOf(el) })).filter((next) => next.said !== "");
   return () => {
     const now = document.activeElement;
-    if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+    // A paint that reuses nodes in place can turn the focused button into another one (Redo of Add
+    // part made the Add part node the new part's Delete): that is lost too.
+    const morphed = now === active && named(active) !== said;
+    if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]") && !morphed) return;
     const deskNow = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
     if (deskNow?.dataset.sheetId !== sheetAt || deskNow?.dataset.tool !== toolAt) return;
-    const again = like()[index];
+    let again: HTMLElement | undefined = like()[index];
+    if (!again && (!active.isConnected || morphed)) {
+      const now = shown();
+      for (const next of after) {
+        again = now.filter((el) => el.localName === next.kind && named(el) === next.said)[next.nth];
+        if (again) break;
+      }
+    }
     if (!again || again.getClientRects().length === 0 || (again as HTMLButtonElement).disabled) return;
     again.focus({ preventScroll: true });
     if ((again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && typeof again.selectionStart === "number") again.select();
