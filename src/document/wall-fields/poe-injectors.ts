@@ -2,6 +2,7 @@ import { deviceField, findBlock, type Device } from "../device.ts";
 import { CAMERAS } from "../typical-gen/camera-catalog.ts";
 import { modelOfStorageSku } from "../typical-gen/camera-lens.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
+import { GEAR, type Equipment } from "./catalog.ts";
 import type { Closet, WallFieldHost } from "./closets.ts";
 
 /**
@@ -11,7 +12,7 @@ import type { Closet, WallFieldHost } from "./closets.ts";
  * closet switches give 802.3at only (HPE Aruba JL675A and Meraki MS130 are
  * Class 4, 30 W a port), so each such camera takes Verkada's ACC-POE-90W-NA
  * injector on the closet wall, as YMCA Camp Mason's survey and Varisco's
- * calculator buy it. A pole's NetWay has 802.3bt ports itself, so a pole
+ * calculator buy it; an exterior Type 3 camera takes the 60 W high-surge one (injectorFor). A pole's NetWay has 802.3bt ports itself, so a pole
  * enclosure takes none; a Typical that already keys an injector buys its own.
  */
 
@@ -31,6 +32,16 @@ function cameraModel(host: WallFieldHost, device: Device): string {
 export function needsPoePlusPlus(host: WallFieldHost, device: Device): boolean {
   if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return false;
   return /802\.3bt/i.test(CAMERAS[cameraModel(host, device)]?.power ?? "");
+}
+
+/**
+ * The injector Plot hangs for an 802.3bt camera: an exterior camera that draws 802.3bt Type 3 (60 W at most: CH63-E,
+ * CP63-E) takes Verkada's 60 W high-surge ACC-POE-60WHS-NA, as EDC's video calculator buys it for outdoor multisensors
+ * (Haven at Davidson, hub job 119 gap 3); anything else the 90 W ACC-POE-90W-NA.
+ */
+export function injectorFor(host: WallFieldHost, device: Device): Equipment {
+  const camera = CAMERAS[cameraModel(host, device)];
+  return camera?.exterior && /type 3/i.test(camera.power ?? "") ? GEAR.POE60HS! : GEAR.POE90!;
 }
 
 /** The injector a camera's own Typical keys ("ACC-POE-60W"), or "" when it keys none. */

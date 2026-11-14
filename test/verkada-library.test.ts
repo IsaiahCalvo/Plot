@@ -86,14 +86,14 @@ describe("PoE++ injectors and the Camera Schedule", () => {
         const closets = closetsOf(d as never);
         return closetGear(d as never, closets[0]!, closets.length, closets);
       };
-      expect(gear().wall.filter((g) => g.kind === "poeInjector").map((g) => [g.tag, g.partNumber, g.lands[0]?.tag])).toEqual([["INJ-1", "ACC-POE-90W-NA", "C-1-01"]]);
+      expect(gear().wall.filter((g) => g.kind === "poeInjector").map((g) => [g.tag, g.partNumber, g.lands[0]?.tag])).toEqual([["INJ-1", "ACC-POE-60WHS-NA", "C-1-01"]]);
       // The rack has a UPS, so the injector plugs into it: the UPS row carries its amps and the wall lists it no more.
       const { currentRows, injectorsOnUps, injectorPowerRows } = await import("../src/document/wall-fields/draw-tables.ts");
       expect(injectorsOnUps(gear()).map((g) => g.tag)).toEqual(["INJ-1"]);
       expect(currentRows(gear()).rows.some(([name]) => /ACC-POE/.test(name))).toBe(false);
-      expect(injectorPowerRows(injectorsOnUps(gear())).map((i) => i.row)).toEqual([["INJ-1, ACC-POE-90W-NA, for C-1-01", "0.75 A"]]);
+      expect(injectorPowerRows(injectorsOnUps(gear())).map((i) => i.row)).toEqual([["INJ-1, ACC-POE-60WHS-NA, for C-1-01", "0.50 A"]]);
       const bom = bomSchedule(doc() as never);
-      expect(bom.groups.flatMap((g) => g.rows).some((row) => row.cells.includes("ACC-POE-90W-NA"))).toBe(true);
+      expect(bom.groups.flatMap((g) => g.rows).some((row) => row.cells.includes("ACC-POE-60WHS-NA"))).toBe(true);
       const schedule = cameraSchedule(doc() as never);
       const col = (key: string) => schedule.columns.findIndex((c) => c.key === key);
       const [r14, n19] = schedule.groups[0]!.rows;

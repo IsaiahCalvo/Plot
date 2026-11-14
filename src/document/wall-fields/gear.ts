@@ -27,7 +27,7 @@ import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
-import { injectedCameras, poePlusPlusWarning, typicalInjectedCameras, typicalInjector } from "./poe-injectors.ts";
+import { injectedCameras, injectorFor, poePlusPlusWarning, typicalInjectedCameras, typicalInjector } from "./poe-injectors.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -316,7 +316,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const ownInjector = injectedCameras(host, closet);
   ownInjector.forEach((d, n) => {
     const code = homeRunsOf(host, d).find((r) => CAT6.test(r.code))?.code ?? "A1";
-    wall.push(item(GEAR.POE90!, `poe:${d.id}`, `INJ-${n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]));
+    wall.push(item(injectorFor(host, d), `poe:${d.id}`, `INJ-${n + 1}`, false, [{ deviceId: d.id, tag: d.name, code, at: "PoE Out" }]));
   });
   // One its Typical keys hangs here too, as the model the Typical names; the Typical's row buys it (`inTypical`).
   typicalInjectedCameras(host, closet).forEach((d, n) => {
