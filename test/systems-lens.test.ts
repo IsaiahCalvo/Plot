@@ -123,6 +123,16 @@ describe("LENS job checks", () => {
     for (const spec of [x13, x14]) expect(checkTypicalSpec(spec as never).pass).toBe(true);
   });
 
+  it("says when the mounting picture and the parts disagree (Rutgers gap 5)", async () => {
+    const { pictureAdvice } = await import("../src/agent/lint.ts");
+    const x5 = LENS_TYPICALS.find((spec) => spec.code === "X5")!;
+    const x6 = LENS_TYPICALS.find((spec) => spec.code === "X6")!;
+    expect(pictureAdvice(x5)).toEqual([]);
+    expect(pictureAdvice(x6)).toEqual([]);
+    expect(pictureAdvice({ ...x5, parts: x6.parts }).join(" ")).toMatch(/says interior but a part is exterior/);
+    expect(pictureAdvice({ ...x6, parts: x5.parts }).join(" ")).toMatch(/outdoor mount but the parts are interior/);
+  });
+
   it("two LENS-2 controllers need a TDR each way", () => {
     expect(texts(job([["block-lens-2", 2]])).join("\n")).toMatch(/fail: Add a TDR/);
   });
