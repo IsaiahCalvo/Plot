@@ -108,6 +108,12 @@ describe("LENS job checks", () => {
     expect(all).toMatch(/warn: Add a button box with Reset/);
   });
 
+  it("a strobes-only job, set off from another system, gets a note on reset, not a warning (Rutgers gap 15)", () => {
+    const all = texts(job([["block-lens-ip", 1], ["block-st-i", 1]])).join("\n");
+    expect(all).not.toMatch(/warn: Add a button box with Reset/);
+    expect(all).toMatch(/info: No lockdown button on the plan/);
+  });
+
   it("two LENS-2 controllers need a TDR each way", () => {
     expect(texts(job([["block-lens-2", 2]])).join("\n")).toMatch(/fail: Add a TDR/);
   });

@@ -38,7 +38,10 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   }
   networkRuns(out, host, list);
   if (strobes.length && !list.some((x) => x.role === "bb2" || x.role === "bb4" || x.role === "ldbWired" || x.role === "rss")) {
-    out.push(finding(L, "warn", "reset", "Add a button box with Reset: IP lockdown buttons have no reset key, so nothing on the plan turns the strobes off."));
+    // Strobes with no lockdown button at all are set off from another system (Rutgers gap 15: InformaCast and
+    // Verkada), which resets them too: a note, not a fault.
+    if (buttons.length) out.push(finding(L, "warn", "reset", "Add a button box with Reset: IP lockdown buttons have no reset key, so nothing on the plan turns the strobes off."));
+    else out.push(finding(L, "info", "reset", "No lockdown button on the plan: the strobes are set off and reset from another system (InformaCast, Verkada, the phone system). Say which in the notes."));
   }
   const tdr = heads.filter((h) => !/tdr/i.test(deviceField(h.device, "model")));
   if (heads.length > 1 && tdr.length) out.push(finding(L, "fail", "tdr", `Add a TDR (time delay relay) each way between ${tagList(heads.map((h) => h.device))}: two LENS controllers that trigger each other loop without one. Note "TDR" in each head end's Model.`, tdr.map((h) => h.device)));
