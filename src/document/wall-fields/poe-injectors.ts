@@ -37,11 +37,14 @@ export function needsPoePlusPlus(host: WallFieldHost, device: Device): boolean {
 /**
  * The injector Plot hangs for an 802.3bt camera: an exterior camera that draws 802.3bt Type 3 (60 W at most: CH63-E,
  * CP63-E) takes Verkada's 60 W high-surge ACC-POE-60WHS-NA, as EDC's video calculator buys it for outdoor multisensors
- * (Haven at Davidson, hub job 119 gap 3); anything else the 90 W ACC-POE-90W-NA.
+ * (Haven at Davidson, hub job 119 gap 3); a Type 3 PTZ the plain ACC-POE-60W; anything else the 90 W ACC-POE-90W-NA.
  */
 export function injectorFor(host: WallFieldHost, device: Device): Equipment {
   const camera = CAMERAS[cameraModel(host, device)];
-  return camera?.exterior && /type 3/i.test(camera.power ?? "") ? GEAR.POE60HS! : GEAR.POE90!;
+  if (!camera || !/type 3/i.test(camera.power ?? "")) return GEAR.POE90!;
+  // A PTZ (CP63-E, CP52-E) takes the plain 60 W, as EDC's Hardyston calculator buys six for six CP63s (hub job 129 gap 4).
+  if (camera.form === "ptz") return GEAR.POE60!;
+  return camera.exterior ? GEAR.POE60HS! : GEAR.POE90!;
 }
 
 /** The injector a camera's own Typical keys ("ACC-POE-60W"), or "" when it keys none. */
