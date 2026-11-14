@@ -157,10 +157,20 @@ export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: H
   return pins.size > 0 ? bookOf(stencil, leads, pins) : base;
 }
 
+/**
+ * A Door Block's own name: a tag in the floor-number form (D-1-03) reads as Plot's made name; a tag he typed in
+ * another form (D-AHE-01, an area for a floor) is the door's name on every page (Adelphi gap 1: D-AHE-01 printed
+ * D-1-01 on the panel pages, D-PSB-01 printed D-1-336).
+ */
+function doorBlockName(device: Device): string {
+  const tag = device.name.trim();
+  return tag && numberInTag(device) === null && !/^\d+$/.test(tag) ? tag : madeName(device.buildingFloor, ownNumber(device));
+}
+
 function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>): Map<string, string> {
-  const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map((device) => madeName(device.buildingFloor, ownNumber(device))));
+  const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map(doorBlockName));
   const out = new Map<string, string>();
-  for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, madeName(device.buildingFloor, ownNumber(device)));
+  for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, doorBlockName(device));
   // A lock that is the door's own Device on the plan (a wireless lock, WL-1-03) keeps its tag as the point
   // name, so the tag on the plan is found in the schedule (look pass six, Nov 10: Avon's 26 were in none).
   for (const device of leads) if (findBlock(stencil, device.blockId)?.figure === "lock") out.set(device.id, device.name);

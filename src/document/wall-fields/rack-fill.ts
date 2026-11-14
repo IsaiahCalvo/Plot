@@ -1,6 +1,6 @@
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
-import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
+import { FLOOR_RACKS, GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import { applyEdits, type GearItem, type Landing } from "./gear.ts";
@@ -133,7 +133,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const picked = choice === "6" || choice === "12" || choice === "18" ? RACK_BY_CHOICE[choice] : auto;
+  const picked = choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   const frameEq = choice === "existing" ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
@@ -144,7 +144,7 @@ export function rackFor(input: RackInput): RackOut | null {
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
   const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-${String(input.rackNumber ?? 1).padStart(2, "0")}`, others || choice === "existing");
-  const onWall = frameEq.id !== "RACK45";
+  const onWall = !FLOOR_RACKS.has(frameEq.id);
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
   return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };
 }

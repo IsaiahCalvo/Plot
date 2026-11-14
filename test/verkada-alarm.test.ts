@@ -123,8 +123,9 @@ describe("intrusion jobs", () => {
 
   it("buys one BE32 per expander on the plan, none extra for the panel's head end", () => {
     const bom = setScheduleOf(job([["block-bp", 1], ["block-be", 2]]) as never, "bom");
-    const be = bom.groups.find((g) => g.heading === "Parts")!.rows.filter((r) => r.cells[4] === "BE32-HW");
-    expect(be.map((r) => r.cells[5])).toEqual(["2"]);
+    // Bought once, on the expanders' Devices row; Parts does not list the lead part again (Greenwich PD gap 2).
+    const be = bom.groups.flatMap((g) => g.rows.filter((r) => r.cells[4] === "BE32-HW").map((r) => [g.heading, r.cells[5]]));
+    expect(be).toEqual([["Devices", "2"]]);
   });
 
   it("has no schedule rows on a job with no alarm Devices", () => {

@@ -110,3 +110,24 @@ describe("a BP32 and a PoE keypad on the closet switch", () => {
     expect(port("KP-1-02").switchPort).toBe("3");
   });
 });
+
+describe("St John's maglock doors (Types A17, A18)", () => {
+  it("are in the library, buy the job's door parts and pass the spec check", () => {
+    const a17 = lib("A17");
+    expect(a17.parts.map((p) => `${p.maker}|${p.partNumber}`)).toEqual(expect.arrayContaining(["Verkada|TD53", "Securitron|MG600DT", "Bosch|DS161"]));
+    expect(checkTypicalSpec(a17.wiring!, "A17").pass).toBe(true);
+    const a18 = lib("A18");
+    expect(a18.parts.map((p) => `${p.maker}|${p.partNumber}`)).toEqual(expect.arrayContaining(["Verkada|AD34", "Securitron|MG600DT"]));
+    expect(a18.parts.some((p) => /motion/i.test(p.description))).toBe(false);
+    expect(checkTypicalSpec(a18.wiring!, "A18").pass).toBe(true);
+  });
+});
+
+describe("Wired panic button on an AX11 input (Type I14)", () => {
+  it("is in the library, buys no AX11 per button, and passes the spec check", () => {
+    const i14 = lib("I14");
+    expect(i14.parts.some((p) => p.partNumber.includes("AX11"))).toBe(false);
+    expect(i14.parts.find((p) => /panic/i.test(p.description))?.byOthers).toBe(true);
+    expect(checkTypicalSpec(i14.wiring!, "I14").pass).toBe(true);
+  });
+});

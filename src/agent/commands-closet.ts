@@ -11,7 +11,7 @@ import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } fro
 import { ArgsError, arg, bool, flag, flags, need, num, floorFlag, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { closetSpotPt, closetSpotSize } from "../document/closet-spot.ts";
+import { closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans } from "../document/land-all.ts";
 import { parsePair } from "./refs.ts";
 
@@ -86,7 +86,7 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
 
 const WALLS: readonly WallKind[] = ["new", "existing"];
 const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
-const RACKS: readonly RackChoice[] = ["auto", "6", "12", "18", "existing"];
+const RACKS: readonly RackChoice[] = ["auto", "6", "12", "18", "25", "42", "existing"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -150,7 +150,7 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|existing] [--plot wall,network,rack,switches|all]",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|25|42|existing] [--plot wall,network,rack,switches|all]",
     summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba or Cisco Meraki), and the rack (auto: Plot sizes it; 6, 12 or 18U; or the existing rack, by others). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -162,11 +162,11 @@ export const CLOSET_COMMANDS: Command[] = [
         const switches = flag(args, "switches")?.toLowerCase();
         const rack = flag(args, "rack")?.toLowerCase().replace(/u$/, "");
         const plot = flag(args, "plot")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki, --rack auto|6|12|18|existing, or --plot wall,network,rack,switches|all");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki, --rack auto|6|12|18|25|42|existing, or --plot wall,network,rack,switches|all");
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
-        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 or existing, not "${flag(args, "rack")}"`);
+        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 (wall racks), 25, 42 (floor cabinets) or existing, not "${flag(args, "rack")}"`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba or meraki, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
@@ -178,15 +178,20 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet.',
     run: (ctx, args) => {
       const place = (doc: PlotDocument): PlotAction[] => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
         const only = bool(args, "only") ? { only: true } : {};
-        const size = closetSpotSize(closet, closetSpotPt(doc));
+        // --riser: the tag marks where the riser passes on another floor (Mt Vernon gap 8), "RISER DOWN TO IDF 1 (108)".
+        const asked = bool(args, "riser");
+        const wasRiser = closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.riser === true);
+        const riser = asked || wasRiser;
+        const riserFlag = asked ? { riser: true } : {};
+        const size = closetSpotSize(closet, closetSpotPt(doc), riser ? riserSpotText(closet, sheet) : undefined);
         const words = flag(args, "label") !== undefined ? parsePair(flag(args, "label")!, "--label") : null;
         const bend = flag(args, "knee") !== undefined ? parsePair(flag(args, "knee")!, "--knee") : null;
         if (bend && !words) throw new Error("--knee bends a label's leader. Give --label x,y with it.");
@@ -203,16 +208,18 @@ export const CLOSET_COMMANDS: Command[] = [
           // (hub, 2026-11-12: the bare command moved South Amboy's tag to the middle of the plan).
           const tag = closetSpotsOf(closet).find((spot) => spot.sheetId === sheet.id);
           const held = tag ? closetTagPoint(sheet.shapes.find((shape) => shape.id === tag.shapeId)) : null;
-          if (held && !words) {
+          if (held && !words && !(asked && !wasRiser)) {
             const here = `${Math.round(held.xIn * 100) / 100},${Math.round(held.yIn * 100) / 100}`;
             if (!bool(args, "only") || closetSpotsOf(closet).length === 1) throw new ArgsError(`${closet.name}'s tag is on ${drawingNumber(sheet.id)} already, its spot at ${here}. Give --at x,y to move it, or --label x,y to stand the words apart. Nothing changed.`);
             return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at: { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 }, ...only }];
           }
-          return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only, ...label }];
+          // A plain tag turned into a riser tag keeps its spot.
+          if (held && !words) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at: { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 }, ...only, ...riserFlag }];
+          return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, ...only, ...label, ...riserFlag }];
         }
         const center = parsePair(where, "--at");
         const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
-        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label }];
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label, ...riserFlag }];
       };
       return write(ctx, args, place);
     },

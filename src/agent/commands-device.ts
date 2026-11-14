@@ -1,4 +1,5 @@
-import { typedCableFeet } from "../document/device.ts";
+import { deviceField, typedCableFeet } from "../document/device.ts";
+import { aimOptics } from "../document/view-cone-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
@@ -21,6 +22,7 @@ import { libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
+import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
 import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
@@ -182,18 +184,30 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device import",
-    usage: 'plot device import <job> --survey points.json --sheet B01 [--page 1] [--map "NDEB=CR:C3,GWE=GWE:M10"] [--dry-run]',
+    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
     summary:
-      "Place Survey's points as Devices, one undo step (South Amboy gap 10). The file is Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. Survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block and each point it skipped, with why.",
-    run: (ctx, args) => {
-      const file = need(args, "survey", "Survey's survey-points file, like /full/path/layout.points.json");
-      const pages = readSurveyPages(file);
+      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its coloured marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
+    run: async (ctx, args) => {
+      const survey = flag(args, "survey");
+      const ss = flag(args, "system-surveyor");
+      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export) or --system-surveyor layout.pdf (System Surveyor's layout export).");
+      const pages: readonly SystemSurveyorPage[] = ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
       const plan = surveyRows(openJob(ctx.root, arg(args, 0, "the job")).document, args, pages);
-      if (plan.rows.length === 0) throw new Error(`No Survey point to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
-      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "sheet", "page", "map"].includes(name))) };
+      if (plan.rows.length === 0) throw new Error(`No ${ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
+      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "sheet", "page", "map"].includes(name))) };
       const rows = plan.rows.map((row) => ({ positional: base.positional, flags: new Map([...base.flags, ...Object.entries(row).map(([k, v]) => [k, [v]] as [string, string[]])]) }));
-      const result = write(ctx, args, () => rows.flatMap((row) => addOneSteps(ctx.root, row)), `Place ${rows.length} Survey point${rows.length === 1 ? "" : "s"}`);
-      return { ...result, placed: plan.blocks, skipped: plan.skipped };
+      // Each marker's aim, by its tag: the symbol turns and a camera's cone with it, as device aim does.
+      const placedTags = new Set(plan.rows.map((row) => row.oldTag?.toLowerCase()).filter(Boolean));
+      const aims = new Map(pages.flatMap((page) => page.points.flatMap((point) => (point.tag && point.headingDeg !== undefined && placedTags.has(point.tag.toLowerCase()) ? [[point.tag.toLowerCase(), point.headingDeg] as const] : []))));
+      const aim = (next: PlotDocument): PlotAction[] =>
+        next.devices.flatMap((device) => {
+          const deg = aims.get(deviceField(device, "oldTag").trim().toLowerCase());
+          if (deg === undefined || device.placement.kind !== "placed") return [];
+          return [{ type: "setDeviceRotation", deviceIds: [device.id], rotationDeg: deg } as PlotAction, ...(aimOptics(next, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: deg } } as PlotAction] : [])];
+        });
+      const what = ss ? "System Surveyor marker" : "Survey point";
+      const result = write(ctx, args, () => [...rows.flatMap((row) => addOneSteps(ctx.root, row)), ...(aims.size ? [aim] : [])], `Place ${rows.length} ${what}${rows.length === 1 ? "" : "s"}`);
+      return { ...result, placed: plan.blocks, skipped: plan.skipped, ...(aims.size ? { aimed: aims.size } : {}) };
     },
   },
   {
@@ -265,13 +279,13 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device status",
-    usage: "plot device status <job> <device...> new|existing|relocate|remove|future [--to x,y]",
+    usage: "plot device status <job> <device...> new|existing|relocate|remove|future|owner [--to x,y]",
     summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const words = args.positional.slice(1);
         const status = words.length > 0 ? statusFromWords(words[words.length - 1]!) : null;
-        if (!status) throw new Error("Say the status last: new, existing, relocate, remove or future. Like: plot device status job C-1-01 C-1-02 existing");
+        if (!status) throw new Error("Say the status last: new, existing, relocate, remove, future or owner (owner furnished, EDC installs). Like: plot device status job C-1-01 C-1-02 existing");
         const refs = words.slice(0, -1);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
         const ids = refs.map((ref) => findDeviceRef(doc, ref).id);
@@ -340,14 +354,18 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device aim",
     usage: "plot device aim <job> <device...> --deg 90",
-    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens does; the tag stays level.",
+    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const deg = Number(need(args, "deg", "the aim in degrees, like 90"));
         if (!Number.isFinite(deg)) throw new Error("--deg takes a number of degrees, like 90.");
         const refs = deviceRefs(args);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like S-1-01");
-        return [{ type: "setDeviceRotation", deviceIds: refs.map((ref) => findDeviceRef(doc, ref).id), rotationDeg: ((Math.round(deg) % 360) + 360) % 360 }];
+        const turn = ((Math.round(deg) % 360) + 360) % 360;
+        const devices = refs.map((ref) => findDeviceRef(doc, ref));
+        // A camera's cone turns with its symbol (Greenwich PD gap 1: 13 cones stayed put until device view --heading).
+        const cones = devices.filter((device) => aimOptics(doc, device).kind !== "none").map((device): PlotAction => ({ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turn } }));
+        return [{ type: "setDeviceRotation", deviceIds: devices.map((device) => device.id), rotationDeg: turn }, ...cones];
       }),
   },
   {

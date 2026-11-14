@@ -34,7 +34,21 @@ export function closetSpotPt(host: { readonly tagSizePt?: number }): number {
 /** "MDF (120)", or "MDF" while the room is blank. */
 export function closetSpotText(closet: Pick<Closet, "name" | "room">): string {
   const room = closet.room.trim();
-  return room ? `${closet.name} (${room})` : closet.name;
+  // A closet named for its room prints once: "MDF", not "MDF (MDF)" (job 46 gap 4).
+  return room && room.toLowerCase() !== closet.name.trim().toLowerCase() ? `${closet.name} (${room})` : closet.name;
+}
+
+/**
+ * A riser tag on another floor of the closet's building (Mt Vernon gap 8): "RISER DOWN TO IDF 1 (108)", up when the
+ * closet is on a floor above (a garage under the building).
+ */
+export function riserSpotText(closet: Pick<Closet, "name" | "room" | "buildingFloor">, sheet: Pick<Sheet, "buildingFloor">): string {
+  return `RISER ${closet.buildingFloor > sheet.buildingFloor ? "UP" : "DOWN"} TO ${closetSpotText(closet)}`;
+}
+
+/** The words of one of the closet's tags. */
+export function spotWords(closet: Closet, spot: { readonly riser?: true }, sheet: Pick<Sheet, "buildingFloor">): string {
+  return spot.riser ? riserSpotText(closet, sheet) : closetSpotText(closet);
 }
 
 /** One line of the tag with its padding. */
@@ -47,8 +61,8 @@ function widthFor(text: string, sizePt: number = SHAPE_TEXT_PT): number {
 }
 
 /** The tag's box, inches: what `plot closet spot --at` centers on its spot. */
-export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: number): { widthIn: number; heightIn: number } {
-  return { widthIn: widthFor(closetSpotText(closet), sizePt), heightIn: heightFor(sizePt) };
+export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: number, text: string = closetSpotText(closet)): { widthIn: number; heightIn: number } {
+  return { widthIn: widthFor(text, sizePt), heightIn: heightFor(sizePt) };
 }
 
 /**
@@ -58,8 +72,7 @@ export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: nu
  * none given it takes the elbow that crosses the fewest Walls (`leaderElbow`). `labelWidthIn` sets the words' box
  * narrower than one line, so a long name wraps (Hazlet's two-line tag).
  */
-export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point, labelWidthIn?: number): { sheet: Sheet; shapeId: string } {
-  const text = closetSpotText(closet);
+export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({}), label?: Point, knee?: Point, aim?: Point, labelWidthIn?: number, text: string = closetSpotText(closet)): { sheet: Sheet; shapeId: string } {
   const widthIn = widthFor(text, sizePt);
   const heightIn = heightFor(sizePt);
   const box = viewportBoxInches(sheet);
@@ -218,12 +231,12 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
         return { ...rest, ...(live[0] ? { spot: live[0] } : {}), ...(live.length > 1 ? { moreSpots: live.slice(1) } : {}) };
       });
     }
-    const text = closetSpotText(closet);
     // A tag placed before tags had a size grows to the rule too; the job's tag size moves it.
     const sizePt = closetSpotPt(host);
     for (const spot of live) {
       const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === spot.sheetId)!;
       const shape = sheet.shapes.find((item) => item.id === spot.shapeId)!;
+      const text = spotWords(closet, spot, sheet);
       if ((shape.geom.kind !== "text" && shape.geom.kind !== "callout") || (shape.geom.text === text && shape.geom.sizePt === sizePt)) continue;
       const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
       const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };

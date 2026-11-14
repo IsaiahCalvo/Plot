@@ -93,6 +93,32 @@ export function factoryWiringErrors(part: PartSpec, where = part.id): string[] {
   return out;
 }
 
+const OUTSIDE = /\b(?:exterior|outdoor|weather ?proof|wet[- ]rated)\b/i;
+const INSIDE = /\binterior\b|\bindoor\b/i;
+
+/**
+ * The mounting picture is the context's views, apart from the parts: swapping an interior strobe and box for exterior
+ * ones left "Surface Wall Mounted - Interior" over the exterior strobe (Rutgers Prep gap 5). Say so when the
+ * picture and the parts disagree.
+ */
+export function pictureAdvice(spec: TypicalSpec): string[] {
+  const views = ((spec.context as { views?: readonly { caption?: string; mount?: string }[] } | undefined)?.views ?? []);
+  if (!views.length) return [];
+  const words = (spec.parts ?? []).map((part) => [part.label, ...(part.nameLines ?? []), part.keyText ?? "", part.art ?? ""].join(" "));
+  // An outdoor-rated product hung indoors is common (a CM41-E mini dome in a hall): only an exterior part or a weather box counts.
+  const outsidePart = words.some((text) => /\bexterior\b|\bweather ?proof\b|weatherBox/i.test(text));
+  const insidePart = words.some((text) => INSIDE.test(text));
+  const out: string[] = [];
+  for (const view of views) {
+    const caption = view.caption ?? "";
+    const outsideView = OUTSIDE.test(caption) || view.mount === "outdoor";
+    const insideView = INSIDE.test(caption) && !outsideView;
+    if (outsideView && insidePart && !outsidePart) out.push(`the picture "${caption || view.mount}" shows an outdoor mount but the parts are interior: change context.views (caption and mount) with the parts`);
+    if (insideView && outsidePart) out.push(`the picture "${caption}" says interior but a part is exterior: change context.views (caption and mount "outdoor") with the parts`);
+  }
+  return out;
+}
+
 export function lintSpec(spec: TypicalSpec): Lint {
   const out: string[] = [];
   const advice: string[] = [];
@@ -121,6 +147,7 @@ export function lintSpec(spec: TypicalSpec): Lint {
     const off = [...rows].filter((id) => ids.has(id) && !keyed.has(id) && !spec.parts.find((p) => p.id === id)?.keyAs);
     if (off.length) out.push(`this drawing is a fixed one (${spec.scene}) whose key list keys ${off.join(", ")}: "keyed": false there leaves the page and the parts list at odds. Keep it keyed, and mark the row by others or existing if EDC does not buy it`);
   }
+  advice.push(...pictureAdvice(spec));
   for (const cable of spec.cables ?? []) {
     // A field cable: a home run EDC pulls (not a cord in the rack, not the electrician's 120 VAC feed).
     const roleAt = (r: { part: string; terminal: string }) => spec.parts.find((p) => p.id === r.part)?.terminals.find((t) => t.name === r.terminal)?.role;

@@ -55,6 +55,19 @@ export const BP52: PartSpec = {
 export const bp52With = (names: readonly string[], remote = false): PartSpec =>
   remote ? { ...pick(BP52, names), role: "remote", keyed: false, label: "Alarm Panel", nameLines: ["Alarm Panel", "(Verkada BP52, in the closet)"] } : pick(BP52, names);
 
+/**
+ * BP42 compact wired panel (Verkada BP42 product page, read 2026-11-14): 10 wired zones, 4 RS-485 outputs with
+ * 36 VDC aux, 2 relay outputs, a VLink sub-GHz transceiver (wireless sensors pair with it, no WH52), 1x PoE+ out,
+ * 100-240 VAC at 90 W max, 12.6 x 12.6 x 4.7 in with its enclosure, 75 Wh LiFePO4 battery.
+ */
+export const BP42: PartSpec = {
+  ...BP52,
+  nameLines: ["Alarm Panel, 10 Zones", "(Verkada BP42-HW-NA)"],
+  keyText: "Verkada, 10-Zone Alarm Panel with Enclosure and VLink Wireless, BP42-HW-NA", productId: "Verkada BP42",
+  // Two zones and four RS-485 ports drawn, as the BP52 (same screws, fewer zones).
+  size: { w: 12.6, h: 12.6, d: 4.7 },
+};
+
 /** No `within`: the AV views draw nothing inside a part (a nested part put NaN in the drawing). ACC-VBX-200WH: slides into the BP52's battery slot and clicks home; no wires (guide p. 21). Size not published. */
 export const VBX_BATTERY: PartSpec = {
   id: "BAT", kind: "mountKit", label: "Backup Battery", nameLines: ["Backup Battery", "(Slides into the BP52)"], keyText: "Verkada, 200 Wh Backup Battery (in the panel), ACC-VBX-200WH", productId: "Verkada ACC-VBX-200WH",
@@ -101,6 +114,18 @@ export const BR11: PartSpec = {
     { name: "+", text: "POWER (+)", role: "power+" },
   ],
   internals: [{ kind: "contactNC", terminals: ["ALARM 1", "ALARM 2"], caption: "Alarm" }],
+};
+
+/**
+ * QM11-W wireless wall motion sensor (dual technology): 4.7 x 2.3 x 2.0 in; up to 15 m, 85° view; two AA L91 lithium
+ * batteries (included), about 5 years; up to 2,000 ft open field to its VLink hub; corner, angle or wall mount; 32 to
+ * 122 °F (Q series sensors datasheet). Job 48 gap 3.
+ */
+export const QM11_W: PartSpec = {
+  id: "MS", kind: "rex", label: "Wireless Motion Sensor", nameLines: ["Wireless Motion Sensor", "(Verkada QM11-W-HW)"],
+  keyText: "Verkada, Wireless Wall Motion Sensor, Battery (2 AA), QM11-W-HW", productId: "Verkada QM11-W",
+  size: { w: 2.3, h: 4.7, d: 2.0 }, mount: { heightIn: 90, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  terminals: [],
 };
 
 /** BZ32 siren strobe: 7.7 in round, 1.9 in deep; 10-36 VDC, 12 W max, 0.58 A at 36 V (guide p. 5); smart wired on RS-485 (p. 12). */

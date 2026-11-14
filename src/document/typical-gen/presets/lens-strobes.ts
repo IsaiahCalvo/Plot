@@ -75,3 +75,64 @@ export const LENS_X6: TypicalSpec = landed({
     ],
   },
 });
+
+/**
+ * The two other pairings (Rutgers Prep gap 8): an exterior strobe on a head-end relay (X13) and an interior strobe
+ * on the expansion (X14). Same wiring as X5 and X6; the strobe, its box and the mounting picture swap.
+ */
+const x13Run = stripRun({
+  strip: "TS",
+  cable: cable("S1", "S1", ["Red", "Black"], { label: "ST-E-xx-yy" }),
+  device: { part: "STB", lands: ["+", "-"] },
+  routes: [["IO2", "1NO"], ["FB", "V3-"]],
+});
+const x13Feed = boardWire("F12", ["Red"], ["FB", ["V3+"]], ["IO2", ["1C"]]);
+
+export const LENS_X13: TypicalSpec = landed({
+  code: "X13",
+  title: "LENS Type X13 Detail",
+  font: "arial",
+  context: { kind: "av", ...ROOM, views: [{ mount: "outdoor", caption: "Surface Wall Mounted - Exterior, Over Entrance", widthIn: 60 }], cableCallout: ["18/2 Cable (S1)", "in raceway, wet rated"] },
+  deviceOrder: ["STB", "TS", "IO2", "FB"],
+  parts: [strobe(true), STROBE_BOX(true), LENS_CAB, fieldStrip("TS", 2), io1522("IO2", "Reset and Strobes", ["1C", "1NO"]), fuseBlock([3])],
+  cables: [...x13Run.cables, x13Feed.cable],
+  avLines: [...x13Run.avLines, x13Feed.line],
+  labelLegend: LENS_LEGEND,
+  operation: LENS_X5.operation,
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      ...STROBE_NOTES("the LENS IP head end", "STB"),
+      "6. A RECT-37 draws 0.79 A flashing (Tomar). Relay 1 and its D-1384 fuse carry 3 A: three strobes at most. The head end's 4 A supply also feeds the I/O modules and the dialer, so it takes two strobes at 80%; more go on a LENS expansion (Type X6 or X14).",
+      "7. Exterior strobes: outdoor rated with the bezel, wet-rated cable in raceway.",
+    ],
+  },
+  circuitExceptions: [switchedOn("STB", "+", "The strobe")],
+});
+
+const x14Run = stripRun({
+  strip: "TS",
+  cable: cable("S1", "S1", ["Red", "Black"], { label: "ST-I-xx-yy" }),
+  device: { part: "STB", lands: ["+", "-"] },
+  routes: [["ACM", "OUT1+"], ["ACM", "OUT1-"]],
+});
+
+export const LENS_X14: TypicalSpec = landed({
+  code: "X14",
+  title: "LENS Type X14 Detail",
+  font: "arial",
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["18/2 Cable (S1)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["STB", "TS", "ACM", "IO2"],
+  parts: [strobe(false), STROBE_BOX(false), EXP_CAB, fieldStrip("TS", 2, "EXPC"), acm8([1]), LENS_CAB, io1522("IO2", "Reset and Strobes", ["2C", "2NO"])],
+  cables: [...x14Run.cables, cable("TRG", "E1", ["Red", "Black"], { label: "EXP-xx-yy" })],
+  avLines: [...x14Run.avLines, { cable: "TRG", from: { part: "IO2", lands: ["2C", "2NO"] }, drops: [{ part: "ACM", lands: ["CTRL+", "CTRL-"] }] }],
+  labelLegend: LENS_LEGEND,
+  operation: LENS_X6.operation,
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      ...STROBE_NOTES("the LENS expansion", "STB"),
+      "6. Set each ACM8 output used for strobes to fail-secure (power on when triggered). Each output takes 2.5 A (three RECT-37 at 0.79 A), the AL1012ULXB 10 A: keep the strobes at 80% (8 A), ten RECT-37, or less.",
+    ],
+  },
+});

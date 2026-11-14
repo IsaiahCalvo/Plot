@@ -139,6 +139,8 @@ const ALL = [
   "swapUnderlayPicture",
   // Every library Typical a dropped file names, copied in one step (the New Typical window's Add all). plot act only.
   "copyLibraryTypicals",
+  // Reused cable listed a row a cable, one row per Device, or not at all: plot schedule existing.
+  "setExistingCables",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

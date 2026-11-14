@@ -309,6 +309,18 @@ export const SCHEDULE_COMMANDS: Command[] = [
     },
   },
   {
+    name: "schedule existing",
+    usage: "plot schedule existing <job> [each|device|off]",
+    summary: "How the Cable Schedule lists cable the job reuses (Cable Types marked existing): each (a row a cable, Plot's way), device (one row per Device for all its reused cables), or off (none, and one row says how many are reused). The Bill of Materials buys none either way. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ existing: doc.existingCables ?? "each" }));
+      const rows = named.toLowerCase();
+      if (rows !== "each" && rows !== "device" && rows !== "off") throw new ArgsError(`Existing cable rows are each, device or off, not "${named}".`);
+      return write(ctx, args, () => [{ type: "setExistingCables", rows }]);
+    },
+  },
+  {
     name: "schedule licenses",
     usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
     summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. With no pick it says the job's. One undo step.",

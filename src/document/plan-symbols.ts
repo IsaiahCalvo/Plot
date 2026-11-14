@@ -150,8 +150,10 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
 export function symbolWords(key: SymbolKey): string {
   const { id, exterior, model, marks } = parseSymbolKey(key);
   const meaning = id === "intercom" ? INTERCOM_MARK_WORDS : id === "lock" ? LOCK_MARK_WORDS : MARK_WORDS;
-  const marked = [marks?.t1, marks?.t2].flatMap((mark) => (mark && meaning[mark] && !SYMBOL_WORDS[id].toLowerCase().includes(meaning[mark]!) ? [meaning[mark]!] : []));
-  const side = TWO_FILL.has(id) ? `${SYMBOL_WORDS[id]}, ${exterior ? "exterior" : "interior"}` : SYMBOL_WORDS[id];
+  // A lockdown figure marked P is an alarm panic button (Verkada BR33), not a LENS lockdown button (job 46 gap 1).
+  const base = id === "lockdown" && (marks?.t1 === "P" || marks?.t2 === "P") ? "Panic button" : SYMBOL_WORDS[id];
+  const marked = [marks?.t1, marks?.t2].flatMap((mark) => (mark && meaning[mark] && !base.toLowerCase().includes(meaning[mark]!) ? [meaning[mark]!] : []));
+  const side = TWO_FILL.has(id) ? `${base}, ${exterior ? "exterior" : "interior"}` : base;
   const words = marked.length ? `${side}, ${marked.join(", ")}` : side;
   return model ? `${words} (${model})` : words;
 }

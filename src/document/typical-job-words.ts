@@ -39,7 +39,7 @@ function facts(host: Host): { head: boolean; existing: boolean } {
     const library = libraryOf(host, device);
     if (!library?.startsWith("lib-av-")) continue;
     if (library === V17 && statusOf(device) !== "remove" && statusOf(device) !== "future") head = true;
-    if (statusOf(device) !== "new" && statusOf(device) !== "future") existing = true;
+    if (statusOf(device) !== "new" && statusOf(device) !== "future" && statusOf(device) !== "owner") existing = true;
   }
   return { head, existing: existing || head };
 }

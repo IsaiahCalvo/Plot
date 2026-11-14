@@ -58,6 +58,16 @@ describe("look pass 11: the Bill of Materials and the Power Budget", { timeout: 
     expect(all.filter((row) => /see note/i.test(row))).toEqual([]);
   });
 
+  it("buys a camera once, on its Devices row, and names a bare junction box (Greenwich PD gaps 2 and 3)", () => {
+    const table = bomSchedule(docOf("Note") as never);
+    const [devices, parts] = table.groups;
+    const camera = devices!.rows.find((row) => row.cells[0] === "R7")!;
+    expect(camera.cells[4]).not.toBe("TBD");
+    expect(parts!.rows.filter((row) => row.cells[4] === camera.cells[4])).toEqual([]);
+    const box = parts!.rows.find((row) => /^Junction Box/.test(row.cells[2]!))!;
+    expect(box.cells.slice(2, 5)).toEqual(['Junction Box, 4" Square, Weatherproof', "Generic", "Field supplied"]);
+  });
+
   it("prints the starred footnote only under a Power Budget with a starred cell", async () => {
     const JOB = "Box";
     const build = panelJob(docOf(JOB) as unknown as PanelHost).builds[0]!;

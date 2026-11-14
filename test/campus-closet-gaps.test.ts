@@ -322,3 +322,32 @@ describe("S36: an old job whose riser pages shifted before this fix", () => {
     expect(riser()).toHaveLength(pages.length);
   });
 });
+
+describe("Mt Vernon gap 7: an analog phone link lands on the 66 block, not a switch", { timeout: 60000 }, () => {
+  it("leaves it off Land all and Not landed, and names it on the riser", async () => {
+    const { landAllPlans } = await import("../src/document/land-all.ts");
+    const { isVoiceLink } = await import("../src/document/voice-link.ts");
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    expect(isVoiceLink({ name: "DO-1-01", description: "Analog phone link to the FACP: from the IDF 66 block, RJ11 surface jack" })).toBe(true);
+    expect(isVoiceLink({ name: "PH-1-01", description: "VoIP phone, RJ11 handset cord" })).toBe(false);
+    let doc = act(newProjectDocument({ name: "Mt Vernon" }), closet("MDF"), drop("block-vk-cd43", 1), drop("block-vk-cd43", 2));
+    const phone = doc.devices[1]!.id;
+    doc = { ...doc, devices: doc.devices.map((d) => (d.id === phone ? { ...d, description: "Analog phone link to the elevator controller, RJ11 surface jack" } : d)) };
+    expect(landAllPlans(doc)[0]!.count).toBe(1);
+    expect(modelFindings(doc).filter((f) => f.deviceId === phone && /no far end/.test(f.text))).toEqual([]);
+    expect(buildRiserModel(doc as never).groups.map((g) => g.head)).toContain("To Phone Link (Typ. of 1):");
+  });
+
+  it("takes a phone link saved on a switch port off it when the job opens", async () => {
+    const { landAllPlans } = await import("../src/document/land-all.ts");
+    let doc = act(newProjectDocument({ name: "Mt Vernon" }), closet("MDF"), drop("block-vk-cd43", 1), drop("block-vk-cd43", 2));
+    doc = act(doc, landAllPlans(doc)[0]!.action as PlotAction);
+    const [data, phone] = doc.devices.map((d) => d.id);
+    const end = (one: PlotDocument, id: string) => one.cableRuns!.find((run) => run.a.kind === "device" && run.a.deviceId === id)!.b.kind;
+    expect(end(doc, phone!)).toBe("port");
+    doc = { ...doc, devices: doc.devices.map((d) => (d.id === phone ? { ...d, description: "Analog phone link to the FACP, 66 block" } : d)) };
+    const opened = parsePlot(serializePlot(doc));
+    expect(end(opened, phone!)).toBe("open");
+    expect(end(opened, data!)).toBe("port");
+  });
+});

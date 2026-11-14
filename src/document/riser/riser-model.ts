@@ -1,3 +1,4 @@
+import { isVoiceLink } from "../voice-link.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
 import { isPlainFloor } from "../floor-label.ts";
 import { isOffJob, isWork } from "../device-status.ts";
@@ -284,7 +285,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey, isWork(device) ? "" : "existing"].join("|");
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey, isWork(device) ? "" : "existing", isVoiceLink(device) ? "voice" : ""].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -312,7 +313,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
     const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
-    const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? groupHead(host, bucket.devices) : groupHead(host, bucket.devices).replace(/^To /, "To Existing ");
+    // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
+    const voice = isVoiceLink(bucket.devices[0]!);
+    const named = voice ? `To ${bucket.devices.length === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${bucket.devices.length}):` : groupHead(host, bucket.devices);
+    const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, "To Existing ");
     // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
     const locks = bucket.devices.reduce((sum, device) => sum + (served.get(device.id) ?? 0), 0);
     const serving = locks > 0 ? `; serving (${locks}) wireless lock${locks === 1 ? "" : "s"}` : "";

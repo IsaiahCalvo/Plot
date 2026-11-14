@@ -93,6 +93,34 @@ export const SENSOR_VAPE_M5: TypicalSpec = {
 };
 
 /**
+ * Verkada SV21 air quality sensor (no vape): temperature, humidity, CO2 and particles, made for IDF and MDF
+ * closets, server rooms and storage (SV21 datasheet, read 2026-11-14). 6.67 x 6.69 x 1.8 in, 17.6 oz, PoE
+ * 802.3af, 4 W. Same mount plate and install as the SV23 (SV21/23/25 install guide).
+ */
+export const VERKADA_SV21: PartSpec = {
+  ...VERKADA_SV23,
+  label: "Air Quality Sensor",
+  keyText: "Verkada, Air Quality Sensor with Mount Plate, SV21-HW",
+  productId: "Verkada SV21",
+};
+
+/** M14: the SV21 on the ceiling, grid and hard lid, as M5 draws the SV23 (Daybright's MDF, hub job 50). */
+export const SENSOR_AIR_M14: TypicalSpec = {
+  ...SENSOR_VAPE_M5,
+  code: "M14",
+  parts: SENSOR_VAPE_M5.parts.map((part) => (part === VERKADA_SV23 ? VERKADA_SV21 : part)),
+  context: { ...SENSOR_VAPE_M5.context, ceilingCallout: ["Ceiling 8'-0\" to 9'-0\" AFF"] } as TypicalSpec["context"],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Mount on the ceiling of the room it watches (closet, server room, storage), 8'-0\" to 9'-0\" above the floor, away from vents and the rack exhaust.",
+      "2. Grid: screw the mount plate through the tile with the three M4 machine screws, wing nuts and washers. Hard lid: fix the plate to the single-gang ring. Lock the sensor on with its T10 security screw.",
+      "3. PoE 802.3af, 4 W. No relay or dry contact output; alerts come from Verkada Command.",
+    ],
+  },
+};
+
+/**
  * The ceiling sensor wirings, named for `plot spec presets`: start any
  * ceiling-mounted PoE sensor (vape, air quality, people counting) here, as a
  * Typical of kind "misc" (family M) with context kind "sensor".

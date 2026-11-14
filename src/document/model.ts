@@ -279,11 +279,12 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
+import { voiceLinksOffSwitches } from "./voice-link.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
-import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf } from "./links/types.ts";
+import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, sameBuildingName } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
-import { closetLeaderIds, closetSpotPt, closetSpotSize, closetSpotsInStep, drawClosetSpot, holdLeaderTips, withoutShape } from "./closet-spot.ts";
+import { closetLeaderIds, closetSpotPt, closetSpotSize, closetSpotsInStep, closetSpotText, riserSpotText, drawClosetSpot, holdLeaderTips, withoutShape } from "./closet-spot.ts";
 import { renameClosetWords } from "./closet-rename.ts";
 import {
   applyTypicalAction,
@@ -519,6 +520,11 @@ export type PlotDocument = {
   readonly printPaper?: "ansiB";
   /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
   readonly cableRounding?: "upTenth" | "nearest";
+  /**
+   * How the Cable Schedule lists cable the job reuses (Adelphi gap 10: 1,392 existing rows, 44 pages). Missing: a row
+   * a cable, as new cable. "device": one row per Device for all its reused cables. "off": none, and one line says so.
+   */
+  readonly existingCables?: "device" | "off";
   /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's 3 years. */
   readonly licenseYears?: LicenseYears;
   /**
@@ -611,6 +617,7 @@ export type PlotAction =
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
+  | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
   | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>> }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
@@ -650,7 +657,7 @@ export type PlotAction =
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly unknown?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
-  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint; /** The width of the words' box, when a long name should wrap. */ readonly labelWidthIn?: number }
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint; /** The width of the words' box, when a long name should wrap. */ readonly labelWidthIn?: number; /** A riser tag on another floor of the closet's building (Mt Vernon gap 8); absent keeps what the tag on that Sheet is. */ readonly riser?: boolean }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
   | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
@@ -1125,23 +1132,31 @@ function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean
 /** How near a route's end sits to a closet's spot to count as ending on it, paper inches. */
 const ROUTE_END_ON_SPOT_IN = 0.06;
 
-function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint, aim?: DrawPoint, labelWidthIn?: number): PlotDocument {
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, only: boolean, label: DrawPoint | undefined, now?: Date, knee?: DrawPoint, aim?: DrawPoint, labelWidthIn?: number, riserAsked?: boolean): PlotDocument {
   const closet = (document.closets ?? []).find((item) => item.id === closetId);
   if (!closet) throw new PlotDocumentError("That closet is not in this job");
   let doc = document;
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
+  // A riser tag (Mt Vernon gap 8) stays one when it is moved; asked for, it must stand on another floor of the closet's building.
+  const riser = riserAsked ?? spots.some((spot) => spot.sheetId === sheetId && spot.riser === true);
+  const target = requireSheet(doc, sheetId);
+  const otherBuilding = !!closet.building?.trim() && !!target.building?.trim() && !sameBuildingName(closet.building, target.building);
+  if (riser && (otherBuilding || target.buildingFloor === closet.buildingFloor)) {
+    throw new PlotDocumentError(`A riser tag goes on a plan of another floor of ${closet.name}'s building, where the riser passes; ${drawingNumber(sheetId)} is ${otherBuilding ? "another building" : `${closet.name}'s own floor`}.`);
+  }
   // A tag left on a plan of another floor or building (the closet moved) moves with this one, as before.
-  const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId)));
+  const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId), spot));
   // Words moved apart with no new spot: the tag on this Sheet keeps the spot it had, so no length moves.
   const was = label && !at ? spots.find((spot) => spot.sheetId === sheetId) : undefined;
   const held = was ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === was.shapeId)) : null;
-  const size = closetSpotSize(closet, closetSpotPt(doc));
+  const words = riser ? riserSpotText(closet, target) : closetSpotText(closet);
+  const size = closetSpotSize(closet, closetSpotPt(doc), words);
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
   if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Sheet first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
   const before = spots.find((spot) => spot.sheetId === sheetId);
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
-  const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined, label ? labelWidthIn : undefined));
+  const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined, label ? labelWidthIn : undefined, words));
   // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
   const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
   const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
@@ -1158,7 +1173,7 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   doc = updateSheet(doc, sheetId, routes ? { ...drawn.sheet, pathways: routes } : drawn.sheet, now);
   // The first tag stays first: the Closets card and Search go to it.
   const kept = spots.filter((spot) => !gone.includes(spot));
-  const fresh = { sheetId, shapeId: drawn.shapeId };
+  const fresh = { sheetId, shapeId: drawn.shapeId, ...(riser ? { riser: true as const } : {}) };
   const placed = spots[0] && !gone.includes(spots[0]) ? [...kept, fresh] : spots[0]?.sheetId === sheetId ? [fresh, ...kept] : [...kept, fresh];
   const closets = (doc.closets ?? []).map((item) => {
     if (item.id !== closetId) return item;
@@ -2977,6 +2992,12 @@ function applyActionCore(input: {
       }
       return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setExistingCables": {
+      if (!["each", "device", "off"].includes(action.rows)) throw new PlotDocumentError("Existing cable rows are each, device or off");
+      if ((document.existingCables ?? "each") === action.rows) return document;
+      const { existingCables: _was, ...rest } = document;
+      return { ...rest, ...(action.rows === "each" ? {} : { existingCables: action.rows }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
       if ((document.cableRounding ?? "up") === action.rounding) return document;
@@ -3110,7 +3131,7 @@ function applyActionCore(input: {
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now, action.unknown);
     case "placeClosetSpot":
-      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn);
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn, action.riser);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
@@ -4697,6 +4718,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...parsePhotos(raw.photos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
+    ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
@@ -4740,6 +4762,9 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
   const adopted = adoptSwitchDevices(parsed);
   if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
+  // A phone link saved on a switch port comes off it (Mt Vernon gap 7): it lands on the 66 block, which Plot does not draw.
+  const unvoiced = voiceLinksOffSwitches(parsed);
+  if (unvoiced) Object.assign(parsed, { cableRuns: unvoiced });
   // A door's Panel field naming no panel prints an empty panel and loses the door's board: clear it (control sweep 3).
   const named = withoutDanglingPanelNames(parsed as never);
   if (named !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = named;

@@ -1,6 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { symbolPlacement } from "../document/device.ts";
-import { isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
+import { beyondFtOf, isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
@@ -98,6 +98,31 @@ function squareArg(args: Args): number | undefined {
   return Number.isFinite(deg) && value.trim() !== "" ? deg : 0;
 }
 
+/**
+ * The feet a run goes on along a route on another Sheet: from where it joins (that route's first point, or the
+ * x,y after @) to that route's closet end, at that Sheet's scale, plus that route's own feet beyond.
+ */
+/** The reply says how far a --continues run goes on, so the feet are not a surprise on the Cable Schedule. */
+function withContinues<T extends object>(ctx: Parameters<Command["run"]>[0], args: Args, result: T): T | (T & { continues: string }) {
+  const text = flag(args, "continues");
+  if (text === undefined) return result;
+  const on = read(ctx, args, (doc) => continuedFeet(doc, text));
+  return { ...result, continues: `Goes on ${on.feet} ft along ${text.split("@")[0]!.trim()} to its closet. Each cable on it counts those feet.` };
+}
+
+export function continuedFeet(document: PlotDocument, text: string): { feet: number; toLabel: string } {
+  const [ref, at] = text.split("@");
+  const { sheet, pathway, name } = findPathwayRef(document, ref!.trim());
+  if (pathway.kind !== "homeRun") throw new ArgsError(`${name} is a ${pathway.kind}, not a home run. --continues follows a home run to its closet.`);
+  const scale = planScaleOf(sheet);
+  if (!scale) throw new ArgsError(`${drawingNumber(sheet.id)} has no Drawing Scale, so ${name} has no length. Set one with plot sheet scale.`);
+  const join = at ? (([x, y]) => ({ xIn: Number(x), yIn: Number(y) }))(at.split(",")) : pathway.points[0]!;
+  if (!Number.isFinite(join.xIn) || !Number.isFinite(join.yIn)) throw new ArgsError(`--continues takes a route and where the run joins it, like B01/2@4.5,3.2. "${text}" is not one.`);
+  const feet = routeLengthIn(pathway.points, join) / scale / 12 + beyondFtOf(sheet.pathways ?? [], pathway);
+  const to = pathway.toLabel?.trim() ?? "";
+  return { feet: Math.round(feet * 10) / 10, toLabel: to ? `${to} (cont. on ${drawingNumber(sheet.id)})` : `cont. on ${drawingNumber(sheet.id)}` };
+}
+
 function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
   const patch: { -readonly [K in keyof PathwayPatch]: PathwayPatch[K] } = {};
   const kind = kindArg(args);
@@ -116,6 +141,15 @@ function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: n
     if (/^\s*(none|0)?\s*$/i.test(beyond)) patch.beyondFt = null;
     else if (Number.isFinite(Number(beyond))) patch.beyondFt = Number(beyond);
     else throw new ArgsError(`--beyond takes feet, like 150, or none. "${beyond}" is neither.`);
+  }
+  // --continues B01/2: the run leaves this Sheet and goes on along a route on another (St John's gap 6: the church's
+  // runs to the MDF on B01 measured only to the Sheet edge). It joins that route at its first point, or at @x,y.
+  const continues = flag(args, "continues");
+  if (continues !== undefined) {
+    if (beyond !== undefined) throw new ArgsError("Give --continues or --beyond, not both: --continues works out the feet beyond.");
+    const on = continuedFeet(document, continues);
+    patch.beyondFt = on.feet;
+    if (flag(args, "to") === undefined && on.toLabel) patch.toLabel = on.toLabel;
   }
   if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
   const square = squareArg(args);
@@ -166,10 +200,10 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway add",
-    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
     summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it; with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+      withContinues(ctx, args, write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
         const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
@@ -186,19 +220,19 @@ export const PATHWAY_COMMANDS: Command[] = [
         // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
         const exact = patch.deviceIds !== undefined;
         return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }] : [action];
-      }),
+      })),
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--beyond 150|none] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
-    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), where the closet label prints (--label x,y puts the middle of its words there, in Viewport inches like the points; --label auto gives it back to Plot, which keeps it off Devices, Text and the plan's own words), J-hook spacing, feet past a cropped plan (--beyond), route or Devices. --square alone squares the route it has (see pathway add).",
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2|none] [--label x,y|auto] [--spacing 5] [--beyond 150|none | --continues B01/2[@x,y]] [--points "..."] [--square [deg]] [--devices C-1-01,...|none]`,
+    summary: "Change a pathway: its kind, size, closet end (--to none takes the closet label off), where the closet label prints (--label x,y puts the middle of its words there, in Viewport inches like the points; --label auto gives it back to Plot, which keeps it off Devices, Text and the plan's own words), J-hook spacing, feet past a cropped plan (--beyond), or --continues B01/2 for a run that leaves this Sheet and goes on along a home run on another (it joins that route at its first point, or @x,y; the feet from there to its closet count, and the closet label reads MDF (cont. on B01)), route or Devices. --square alone squares the route it has (see pathway add).",
     run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+      withContinues(ctx, args, write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
         const patch = patchArgs(doc, args, pathway.points);
         if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --label, --spacing, --beyond, --points, --square or --devices");
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
-      }),
+      })),
   },
   {
     name: "pathway delete",

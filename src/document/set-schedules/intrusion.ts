@@ -24,7 +24,7 @@ const COLUMNS: readonly SetColumn[] = [
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
-const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS" };
+const TAG: Readonly<Record<IntrusionPoint["role"], string>> = { bp: "BP", be: "BE", kp: "KP", ms: "MS", ss: "SS", dpc: "DPC", wh: "WH", db: "DB", wds: "WDS", wms: "MS" };
 
 export function intrusionScheduleDevices(host: SetScheduleHost): Device[] {
   return intrusionPoints(host).map((p) => p.device);
@@ -68,7 +68,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const bus = points.filter((p) => (p.role === "be" || p.role === "kp" || p.role === "ss") && !networked(p)).sort((a, b) => byPanel(a, b) || portOf(a) - portOf(b));
   const heads = points.filter((p) => p.role === "bp" || p.role === "wh" || networked(p));
   const wireless = points.filter((p) => isWirelessRole(p.role)).sort((a, b) => a.board.localeCompare(b.board, undefined, { numeric: true }) || (a.role === b.role ? 0 : a.role === "wds" ? -1 : 1));
-  const wirelessWords = [wireless.some((p) => p.role === "wds") ? "Door Sensors" : "", wireless.some((p) => p.role === "db") ? "Panic Buttons" : ""].filter(Boolean).join(" and ");
+  const wirelessWords = [wireless.some((p) => p.role === "wds") ? "Door Sensors" : "", wireless.some((p) => p.role === "wms") ? "Motion Sensors" : "", wireless.some((p) => p.role === "db") ? "Panic Buttons" : ""].filter(Boolean).join(wireless.length && new Set(wireless.map((p) => p.role)).size > 2 ? ", " : " and ");
   // Two panels (two schools on one set): each panel's zones and RS-485 Devices under its own heading, as each is wired.
   const panels = [...new Set(points.filter((p) => p.role === "bp").map((p) => p.panel))];
   const split = panels.length > 1;

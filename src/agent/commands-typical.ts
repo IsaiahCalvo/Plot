@@ -14,7 +14,7 @@ import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { arg, bool, flag, flags, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { typicalList, typicalView } from "./describe.ts";
-import { lintSpec } from "./lint.ts";
+import { lintSpec, pictureAdvice } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
 import { renumberTypicalActions } from "../document/typical-numbers.ts";
@@ -246,7 +246,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         if (wiring) steps.push({ type: "setTypicalWiring", typicalId: id, wiring });
         return steps;
       }, label);
-      return note ? { ...step, note } : step;
+      const picture = wiring ? pictureAdvice(wiring) : [];
+      return { ...step, ...(note ? { note } : {}), ...(picture.length ? { picture } : {}) };
     },
   },
   {
@@ -300,7 +301,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });
-      return note ? { ...step, note } : step;
+      const picture = pictureAdvice(wiring);
+      return { ...step, ...(note ? { note } : {}), ...(picture.length ? { picture } : {}) };
     },
   },
   {

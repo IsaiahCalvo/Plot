@@ -96,8 +96,10 @@ describe("the set's schedules, read off the demo job", () => {
   it("counts Devices, the parts their Typicals call for, and cable runs", () => {
     const table = setScheduleOf(demo(), "bom");
     expect(table.groups.map((group) => group.heading)).toEqual(["Devices", "Parts", "Head End", "Cables"]);
-    const camera = table.groups[1]!.rows.find((row) => row.cells[4] === "P3265-LV")!;
+    // A camera is bought once, on its Devices row: Parts lists only what its Typical adds (Greenwich PD gap 2).
+    const camera = table.groups[0]!.rows.find((row) => row.cells[4] === "P3265-LV")!;
     expect(camera.cells[5]).toBe("11");
+    expect(table.groups[1]!.rows.some((row) => row.cells[4] === "P3265-LV")).toBe(false);
     // The two contacts on doors whose Typical lists a contact count once, as parts.
     expect(table.total?.[5]).toBe(String(demo().devices.filter((item) => item.blockId !== "block-chair").length - 2));
   });

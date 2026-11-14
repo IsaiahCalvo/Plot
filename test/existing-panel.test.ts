@@ -108,6 +108,17 @@ describe("cable EDC does not buy", { timeout: 120000 }, () => {
     expect(await bomCodes()).not.toMatch(/"A1"/);
     const cable = JSON.stringify(await ok("schedule", "show", JOB, "cable"));
     expect(cable).toMatch(/\(existing, reused\)/);
+    // Adelphi gap 10: reused cable a row per Device, or not listed with one line that says so.
+    await ok("schedule", "existing", JOB, "device");
+    const perDevice = JSON.stringify(await ok("schedule", "show", JOB, "cable"));
+    expect(perDevice).toMatch(/Existing cable, reused \(1 cable\)/);
+    expect(perDevice).not.toMatch(/\(existing, reused\)/);
+    await ok("schedule", "existing", JOB, "off");
+    const off = JSON.stringify(await ok("schedule", "show", JOB, "cable"));
+    expect(off).toMatch(/Existing cable, reused: \d+ cables? at \d+ Devices?, not listed/);
+    expect(docOf().existingCables).toBe("off");
+    await ok("schedule", "existing", JOB, "each");
+    expect(docOf().existingCables).toBeUndefined();
     await ok("cable", "edit", JOB, "A1", "--existing", "no");
     await ok("cable", "edit", JOB, "all", "--by", "others");
     expect(docOf().cableTypes.every((t) => t.byOthers === true)).toBe(true);

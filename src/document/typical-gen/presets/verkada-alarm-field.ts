@@ -1,6 +1,6 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
-import { BK22, BK22_POE, BP32, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { BK22, BK22_POE, BP32, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, QM11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
 import { backBox, cat6 } from "./av-parts.ts";
 import { junctionBox } from "./door-a1.ts";
 import type { PartSpec } from "../types.ts";
@@ -230,4 +230,57 @@ export const ALARM_I13: TypicalSpec = {
   ] },
 };
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13];
+/**
+ * The AX11 I/O controller's input, drawn as the far end of the button's cable: 16 dry contact inputs at a nominal
+ * 5 VDC, line under 100 ohms (AX11 manual). It is a panel in the closet, bought once, so the button's Typical does
+ * not buy it. Terminal words "IN 1" and "GND" follow Verkada's AC4x inputs; check them against the AX11 guide.
+ */
+const AX11_INPUT: PartSpec = {
+  id: "AX", kind: "other", label: "I/O Controller", nameLines: ["I/O Controller Input", "(Verkada AX11)"],
+  keyText: "Verkada, I/O Controller, 16 Inputs and 16 Outputs, AX11-HW", productId: "Verkada AX11", drawMa: 0,
+  role: "remote", keyed: false,
+  size: { w: 12.58, h: 16.36, d: 4.4 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
+  terminals: [{ name: "IN 1", text: "IN 1", role: "signal" }, { name: "GND", text: "GND", role: "ground" }],
+};
+
+/** A wired panic (duress) button, normally closed, often the owner's own (St John's: four existing buttons). */
+const WIRED_PANIC: PartSpec = {
+  id: "PB", kind: "pushButton", label: "Panic Button", nameLines: ["Wired Panic Button", "(Normally Closed)"],
+  keyText: "Panic Button, Wired, Normally Closed Contact, Surface Mount", productId: "Wired panic button, NC", byOthers: true,
+  size: { w: 3, h: 1.5, d: 2 }, mount: { heightIn: 27, ref: "floor" }, slot: "wall", face: "both", operable: true,
+  drawMa: 0,
+  terminals: [{ name: "C", role: "relayC", contact: "Push" }, { name: "NC", role: "relayNC", contact: "Push" }],
+};
+
+/** St John's Tenafly gap 8: the owner's wired panic buttons land on a Verkada AX11's inputs, not an alarm zone. */
+export const ALARM_I14: TypicalSpec = landed({
+  ...base("I14"),
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", under: "desk", caption: "Under the Desk or Counter - Section", widthIn: 36 }], cableCallout: ["22/2 Cable (L3)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["AX", "PB"],
+  parts: [AX11_INPUT, WIRED_PANIC],
+  cables: [{ id: "L3", code: "L3", label: "PB-xx-yy", conductors: [wire("Red"), wire("Black")] }],
+  avLines: [{ cable: "L3", from: { part: "AX", lands: ["IN 1", "GND"] }, drops: [{ part: "PB", lands: ["C", "NC"] }] }],
+  operation: { heading: "Wired Panic Button", paragraphs: ["The contact is closed at rest. Pressing the button opens the AX11 input, and Verkada Command raises the panic alarm and its response (an AUX Input, or a Lockdown Trigger)."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Fix the button under the desk or counter top, out of sight, where the seated person's hand reaches it. Confirm each spot with the owner. Existing buttons: field verify the contact is normally closed and reuse the cable where it tests good.",
+    "2. 22/2 (L3) to one AX11 input and its ground. Keep each button on its own input, so Command names the room that called.",
+    "3. Add the input in Command as an AUX Input, normally closed, named for the room. The AX11 takes 16 inputs: one AX11 serves up to 16 buttons.",
+  ] },
+});
+
+/** The QM11-W: battery, no cable, paired in Command to the site's VLink hub (job 48: a wireless sensor beside a BP32 wanted a wired zone). */
+export const ALARM_I15: TypicalSpec = {
+  ...base("I15"),
+  context: { kind: "av", ...ROOM, ceilingIn: 120, views: [{ mount: "wall", caption: "Corner or Wall Mount - Elevation", widthIn: 36 }] },
+  parts: [QM11_W],
+  cables: [], avLines: [],
+  operation: { heading: "Wireless Motion Sensor", paragraphs: ["The sensor reports motion through the site's VLink hub (the BP32, a BK22 keypad or a WH52) to Verkada Command. Battery: no cable."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Mount in a corner, angled or flat on the wall, about 7'-6\" above the floor. It sees up to 15 m (49 ft) across 85°: aim it so intruders cross its view, away from windows, heaters and vents.",
+    "2. Two AA lithium batteries (Energizer L91), shipped in the sensor, about 5 years.",
+    "3. Pair to the site's panel in Command. Keep it in range of a VLink hub: up to 2,000 ft open field, less indoors; add a WH52 or a BK22 nearer if it reports weak.",
+    "4. Sensor shall be mounted {MS} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14, ALARM_I15];

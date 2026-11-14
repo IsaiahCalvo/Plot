@@ -34,12 +34,12 @@ export type Closet = {
    * The tag may be a Callout instead: its words stand clear of a Device on the closet's spot, and its tip is
    * the spot cables measure to (`closetTagPoint`).
    */
-  readonly spot?: { readonly sheetId: string; readonly shapeId: string };
+  readonly spot?: ClosetSpotRef;
   /**
    * Its tag on more plans, one per Sheet: a closet on the site aerial and on its own building's plan
    * (Varisco's IDF 1 on B01 and B02, S21-7), so cables on each plan measure to it.
    */
-  readonly moreSpots?: readonly { readonly sheetId: string; readonly shapeId: string }[];
+  readonly moreSpots?: readonly ClosetSpotRef[];
   /**
    * Its place is not known yet: the request names no closet, or nobody has seen it (Rahway's two schools, whose
    * cabling requests start that way). The riser and every list say "verify in field", its cables print TBD for
@@ -49,12 +49,19 @@ export type Closet = {
 };
 
 /** Every tag a closet has on the plans, the first one first. */
-export function closetSpotsOf(closet: Pick<Closet, "spot" | "moreSpots">): { readonly sheetId: string; readonly shapeId: string }[] {
+/**
+ * A closet's tag on one plan. `riser`: the tag stands on a plan of another floor of the closet's building and marks
+ * where the riser passes, "RISER DOWN TO IDF 1 (108)" (Mt Vernon gap 8): routes on that floor end there, and their
+ * cables ride the riser 14 ft a floor to the closet.
+ */
+export type ClosetSpotRef = { readonly sheetId: string; readonly shapeId: string; readonly riser?: true };
+
+export function closetSpotsOf(closet: Pick<Closet, "spot" | "moreSpots">): ClosetSpotRef[] {
   return [...(closet.spot ? [closet.spot] : []), ...(closet.moreSpots ?? [])];
 }
 
 /** The closet's tag on this Sheet, if it has one there. */
-export function closetSpotOn(closet: Pick<Closet, "spot" | "moreSpots">, sheetId: string): { readonly sheetId: string; readonly shapeId: string } | undefined {
+export function closetSpotOn(closet: Pick<Closet, "spot" | "moreSpots">, sheetId: string): ClosetSpotRef | undefined {
   return closetSpotsOf(closet).find((spot) => spot.sheetId === sheetId);
 }
 

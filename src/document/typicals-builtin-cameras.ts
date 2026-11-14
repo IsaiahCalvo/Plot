@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
@@ -111,3 +111,17 @@ function iproTypical(spec: TypicalSpec): Typical {
 }
 
 export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11].map(iproTypical);
+
+/**
+ * EDC's Hanwha cameras (Luxfer rebuild, job 47 gap 1): N11, the XND-C6083RV dome on the ceiling, and R4, the
+ * PNM-7000VD multi-directional dome, as the circuit checker has had them. A Device takes one by `--typical`; a job
+ * swaps its camera row to another Hanwha model with typical swap-part.
+ */
+function hanwhaTypical(spec: TypicalSpec): Typical {
+  const base = cameraTypical(spec);
+  const id = `lib-camera-hw-${spec.code.toLowerCase()}`;
+  const keyed = systemTypical(spec, "camera", "", ["Hanwha", "Ditek", "Altronix"]).parts;
+  return { ...base, id, library: { id, version: 1 }, parts: keyed };
+}
+
+export const BUILTIN_HANWHA_CAMERAS: readonly Typical[] = [EDC_N11, EDC_R4].map(hanwhaTypical);

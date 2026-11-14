@@ -12,6 +12,24 @@ const { ok, fails, revision, root } = useJob(async (cli) => {
 });
 
 describe("plot pathway", () => {
+  it("lets a home run go on along a route on another Sheet (St John's gap 6)", async () => {
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Church", "--floor", "1");
+    for (const sheet of ["B01", "B02"]) await ok("sheet", "scale", JOB, sheet, "--scale", `1" = 20'-0"`);
+    await ok("pathway", "add", JOB, "--sheet", "B01", "--kind", "homeRun", "--points", "2,2 12,2", "--to", "MDF");
+    const trunk = (await ok("pathway", "list", JOB, "--sheet", "B01"))[0];
+    const step = await ok("pathway", "add", JOB, "--sheet", "B02", "--kind", "homeRun", "--points", "2,2 6,2", "--continues", "B01/1");
+    expect(step.continues).toMatch(/^Goes on [\d.]+ ft along B01\/1/);
+    const run = (await ok("pathway", "list", JOB, "--sheet", "B02"))[0];
+    expect(run.to).toBe("MDF (cont. on B01)");
+    expect(Number(run.label.match(/(\d+(?:\.\d+)?) ft more off the Sheet/)![1])).toBeCloseTo(trunk.lengthFt, 0);
+    expect((await fails("pathway", "edit", JOB, "B02/1", "--continues", "B01/1", "--beyond", "20")).error).toMatch(/not both/);
+    await ok("undo", JOB);
+    await ok("undo", JOB);
+    await ok("undo", JOB);
+    await ok("undo", JOB);
+    await ok("undo", JOB);
+  });
+
   it("draws a conduit through two cameras, reads it back as B01/1, and undoes it", async () => {
     const step = await ok("pathway", "add", JOB, "--sheet", "B01", "--kind", "conduit", "--points", "5,5 8,5 8,2", "--size", '1"');
     expect(step.label).toBe("Draw pathway");

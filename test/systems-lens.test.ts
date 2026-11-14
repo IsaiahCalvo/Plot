@@ -108,6 +108,31 @@ describe("LENS job checks", () => {
     expect(all).toMatch(/warn: Add a button box with Reset/);
   });
 
+  it("a strobes-only job, set off from another system, gets a note on reset, not a warning (Rutgers gap 15)", () => {
+    const all = texts(job([["block-lens-ip", 1], ["block-st-i", 1]])).join("\n");
+    expect(all).not.toMatch(/warn: Add a button box with Reset/);
+    expect(all).toMatch(/info: No lockdown button on the plan/);
+  });
+
+  it("the library has the other two strobe pairings, X13 and X14 (Rutgers gap 8)", async () => {
+    const { checkTypicalSpec } = await import("../src/agent/check.ts");
+    const x13 = LENS_TYPICALS.find((spec) => spec.code === "X13")!;
+    const x14 = LENS_TYPICALS.find((spec) => spec.code === "X14")!;
+    expect((x13.context as { views?: { caption?: string }[] }).views?.[0]?.caption).toMatch(/Exterior/);
+    expect((x14.context as { views?: { caption?: string }[] }).views?.[0]?.caption).toMatch(/Interior/);
+    for (const spec of [x13, x14]) expect(checkTypicalSpec(spec as never).pass).toBe(true);
+  });
+
+  it("says when the mounting picture and the parts disagree (Rutgers gap 5)", async () => {
+    const { pictureAdvice } = await import("../src/agent/lint.ts");
+    const x5 = LENS_TYPICALS.find((spec) => spec.code === "X5")!;
+    const x6 = LENS_TYPICALS.find((spec) => spec.code === "X6")!;
+    expect(pictureAdvice(x5)).toEqual([]);
+    expect(pictureAdvice(x6)).toEqual([]);
+    expect(pictureAdvice({ ...x5, parts: x6.parts }).join(" ")).toMatch(/says interior but a part is exterior/);
+    expect(pictureAdvice({ ...x6, parts: x5.parts }).join(" ")).toMatch(/outdoor mount but the parts are interior/);
+  });
+
   it("two LENS-2 controllers need a TDR each way", () => {
     expect(texts(job([["block-lens-2", 2]])).join("\n")).toMatch(/fail: Add a TDR/);
   });

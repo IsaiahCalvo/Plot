@@ -152,6 +152,22 @@ export function landingOf(host: SetScheduleHost, door: AccessDoor): Landing | nu
   return null;
 }
 
+/** An intercom door's strike output on a panel's lock supply (bughunt 16), which takes no board port. */
+function intercomLockOf(host: SetScheduleHost, door: AccessDoor): { readonly door: Landing["door"]; readonly supply: NonNullable<Landing["lockOutput"]>["supply"]; readonly output: number } | null {
+  const job = panelJob(host as unknown as PanelHost);
+  for (const build of job.builds) {
+    const hit = (build.intercomLocks ?? []).find((item) => item.door.members.some((member) => member.id === door.lead.id));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** An intercom door's lock output, read as a landing's: "LPS1-1-01 / LU(L4)-Output 1" on the Door Schedule (Daybright gap 1). */
+function intercomLanding(host: SetScheduleHost, door: AccessDoor): Pick<Landing, "door" | "lockOutput"> | null {
+  const hit = intercomLockOf(host, door);
+  return hit ? { door: hit.door, lockOutput: { supply: hit.supply, output: hit.output } } : null;
+}
+
 const READER_CODES = /^(L1|L5|G4)$/i;
 const RETURN = /RTN|GND|−|-$/;
 
@@ -222,7 +238,7 @@ function devicePowerText(landing: Landing | null): string {
 }
 
 /** "LPS1-ACP-1-01 / LU(L4)-Output 3": the lock supply, then the lock cable on its output. */
-function landedLockText(landing: Landing): string {
+function landedLockText(landing: Pick<Landing, "door" | "lockOutput">): string {
   const spec = landing.door.wiring;
   const out = landing.lockOutput;
   if (!spec || !out) return "";
@@ -236,7 +252,7 @@ function boardText(cables: readonly WiringCable[], landing: Landing | null): str
   return landed || cables.filter((cable) => !isLockPower(cable)).map(landing_).join(" / ");
 }
 
-function lockPowerText(cables: readonly WiringCable[], landing: Landing | null): string {
+function lockPowerText(cables: readonly WiringCable[], landing: Pick<Landing, "door" | "lockOutput"> | null): string {
   const landed = landing ? landedLockText(landing) : "";
   if (landed) return landed;
   const power = cables.filter(isLockPower);
@@ -389,6 +405,18 @@ function existingPanelNote(notes: string, panel: Device | null, added = ""): str
   return notes ? `${notes} ${note}` : note;
 }
 
+/**
+ * An intercom joined to this door by its Door field (Mt Vernon gap 1: IC-1-02's relay into D-1-05's input) is said
+ * in the notes, since the door's own Typical does not draw it.
+ */
+function withRelayNote(host: SetScheduleHost, door: AccessDoor, notes: string): string {
+  const names = new Set([door.door, door.lead.name, deviceField(door.lead, "door")].map((word) => word.trim().toLowerCase()).filter(Boolean));
+  const relays = host.devices.filter((device) => device.id !== door.lead.id && names.has(deviceField(device, "door").trim().toLowerCase()) && (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false) && !(typicalOf(host, door.lead)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false));
+  if (!relays.length) return notes;
+  const note = `${relays.map((device) => device.name).join(", ")} relay${relays.length === 1 ? "" : "s"} into this door's REX input: field verify the input.`;
+  return notes ? `${notes} ${note}` : note;
+}
+
 /** The cells of one door's row; the first two name its panel. */
 function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<string, AccessDoor | null>): SetRow {
   // A Verkada intercom door (A2, A9) on the plan's door rows is still its own controller: no ACP (Hillsdale 9).
@@ -414,7 +442,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
-      existingPanelNote(withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))), panel, panel ? newBoardOn(host, panel) : ""),
+      existingPanelNote(withRelayNote(host, door, withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id)))), panel, panel ? newBoardOn(host, panel) : ""),
       door.lead.name,
       sheetOf(door.lead),
     ],
@@ -462,7 +490,7 @@ function ownControllerRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       boardText(cables, null),
-      lockPowerText(cables, null),
+      lockPowerText(cables, intercomLanding(host, door)),
       "",
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),

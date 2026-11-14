@@ -69,15 +69,16 @@ export const BLOCK_COMMANDS: Command[] = [
   },
   {
     name: "block edit",
-    usage: 'plot block edit <job> <block> [--name "Existing ACP"] [--symbol ACP|none]',
-    summary: "Rename a Block, or set the 2 to 4 capitals its head-end box prints on the plan (--symbol ACP; none goes back to the name's, or the figure's own word). One undo step.",
+    usage: `plot block edit <job> <block> [--name "Existing ACP"] [--symbol ACP|none] [--figure ${FIGURE_IDS.join("|")}]`,
+    summary: "Rename a Block, set the 2 to 4 capitals its head-end box prints on the plan (--symbol ACP; none goes back to the name's, or the figure's own word), or change its figure (a radio made a clock repeater becomes equipment); its Devices keep their tags. One undo step.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const blockId = findBlockRef(doc, arg(args, 1, "the Block")).id;
         const name = flag(args, "name");
         const symbol = flag(args, "symbol");
-        if (name === undefined && symbol === undefined) throw new ArgsError("Give --name or --symbol");
-        return [{ type: "editBlock", blockId, ...(name !== undefined ? { name } : {}), ...(symbol !== undefined ? { symbol: /^none$/i.test(symbol) ? null : symbol } : {}) }];
+        const figure = flag(args, "figure");
+        if (name === undefined && symbol === undefined && figure === undefined) throw new ArgsError("Give --name, --symbol or --figure");
+        return [{ type: "editBlock", blockId, ...(name !== undefined ? { name } : {}), ...(symbol !== undefined ? { symbol: /^none$/i.test(symbol) ? null : symbol } : {}), ...(figure !== undefined ? { figure } : {}) }];
       }),
   },
   {

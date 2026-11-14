@@ -791,16 +791,42 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   const typedRuns = new Set((host.cableRuns ?? []).filter((run) => run.lengthFt !== undefined).map((run) => run.id));
   const lengthOf = (device: (typeof devices)[number], run: CableRun): string =>
     run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length || (run.tbd ? LENGTH_TBD : "");
-  const groups = groupByFloor(devices, (device) =>
-    (byDevice.get(device.id) ?? []).map((run) => ({
+  // Reused cable a row per Device, or none (Adelphi gap 10: 1,392 existing rows over 44 pages). `existingCables`.
+  const mode = (host as { existingCables?: "device" | "off" }).existingCables;
+  const reused = (run: CableRun): boolean => isExistingCable(cableTypeOf(host, run.code));
+  let hidden = 0;
+  const hiddenDevices = new Set<string>();
+  const rowsOf = (device: (typeof devices)[number]): SetRow[] => {
+    const runs = byDevice.get(device.id) ?? [];
+    const kept = mode ? runs.filter((run) => !reused(run)) : runs;
+    const old = mode ? runs.filter(reused) : [];
+    if (mode === "off" && old.length) {
+      hidden += old.length;
+      hiddenDevices.add(device.id);
+    }
+    const rows: SetRow[] = kept.map((run) => runRow(device, run));
+    if (mode === "device" && old.length) {
+      const codes = [...new Set(old.map((run) => run.code))];
+      rows.push({
+        deviceIds: [device.id],
+        cells: [old.map((run) => run.tag).filter(Boolean).join(", "), codes.join(", "), `Existing cable, reused (${old.length} cable${old.length === 1 ? "" : "s"})`, device.name, locationOf(device, host), old[0]!.closet, old[0]!.to, "", "Existing, reused", LENGTH_TBD, old[0]!.typical, sheetOf(device)],
+        locked: ["tag", "location", "length"],
+      });
+    }
+    return rows;
+  };
+  const runRow = (device: (typeof devices)[number], run: CableRun): SetRow => ({
       deviceIds: [device.id],
       cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.
       ...lockedOf(Boolean(run.part || !run.runId), Boolean(gearClosetName(host as unknown as WallFieldHost, device))),
-    })),
-  );
+    });
+  const groups = groupByFloor(devices, rowsOf);
+  if (hidden) {
+    groups.push({ heading: "Existing Cable", rows: [{ deviceIds: [...hiddenDevices], cells: ["", "", `Existing cable, reused: ${hidden} cable${hidden === 1 ? "" : "s"} at ${hiddenDevices.size} Device${hiddenDevices.size === 1 ? "" : "s"}, not listed. Test each before cutover; lengths to be verified in field.`, "", "", "", "", "", "", "", "", ""], locked: ["tag", "location", "length"] }] });
+  }
   const backbones = backboneRows(host);
   if (backbones.length) groups.push({ heading: BACKBONE_HEADING, rows: backbones });
   // Pathway and Length fill from drawn routes and run lengths. A job with

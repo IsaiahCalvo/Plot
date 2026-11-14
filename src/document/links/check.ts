@@ -1,3 +1,4 @@
+import { isVoiceLink } from "../voice-link.ts";
 import { closetNameIn } from "../closets.ts";
 import { isWork } from "../device-status.ts";
 import { findCableType, isExistingCable } from "../cable-types.ts";
@@ -118,7 +119,9 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     }
     // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
-    if (!reused && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device) && !detailLanded(host, run, device)) || run.a.kind === "open")) {
+    // An analog phone link lands on the closet's 66 block, which Plot does not draw (Mt Vernon gap 7).
+    const voice = run.b.kind === "open" && device !== undefined && isVoiceLink(device);
+    if (!reused && !voice && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device) && !detailLanded(host, run, device)) || run.a.kind === "open")) {
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }
