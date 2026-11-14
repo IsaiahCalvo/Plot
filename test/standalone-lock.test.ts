@@ -56,3 +56,29 @@ describe("a call-only intercom on a door Typical (Mt Vernon gap 1)", () => {
     expect(isCallOnlyIntercom({ wiring: { parts: [station, { id: "LK", kind: "lock", terminals: [] }], cables: [plug] } as never })).toBe(false);
   });
 });
+
+describe("an intercom whose relay goes into another door's input (Mt Vernon gap 1)", () => {
+  it("joins that door: no port and no door of its own, and I01 says so", async () => {
+    const job = "Relay";
+    await ok("job", "new", job, "--name", job);
+    await ok("typical", "new", job, "--from-library", "A9");
+    await ok("typical", "new", job, "--from-library", "A1");
+    await ok("device", "add", job, "--block", "ACP", "--sheet", "B01", "--at", "9,5", "--model", "MP1502");
+    const doc0 = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    const a1 = doc0.typicals.find((t) => t.library?.id === "lib-door-a1")!;
+    const a9 = doc0.typicals.find((t) => t.library?.id === "lib-door-a9")!;
+    await ok("device", "add", job, "--block", "D", "--sheet", "B01", "--at", "5,5", "--typical", `${a1.family}${a1.number}`);
+    const door = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8")).devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === a1.id)!.name;
+    await ok("device", "add", job, "--block", "D", "--sheet", "B01", "--at", "7,5", "--typical", `${a9.family}${a9.number}`);
+    const doc1 = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    const ic = doc1.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === a9.id)!.name;
+    await ok("device", "set", job, ic, "--door", door);
+    const panel = (await ok("panel", "list", job)).panels[0];
+    expect(panel.doors).toEqual([door]);
+    const shown = await ok("panel", "show", job, panel.panel);
+    expect(shown.landings.map((l: { devices: string[] }) => l.devices)).toEqual([[door, ic]]);
+    const { accessSchedule } = await import("../src/document/set-schedules/access.ts");
+    const doc2 = parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+    expect(JSON.stringify(accessSchedule(doc2 as never))).toContain(`${ic} relay into this door's REX input`);
+  });
+});

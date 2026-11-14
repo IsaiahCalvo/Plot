@@ -133,22 +133,41 @@ export function jobDoors(host: PanelHost): JobDoor[] {
   const onSchedule = (device: Device) => findBlock(host.stencil, device.blockId)?.categoryId === "doors";
   const isLead = (device: Device) =>
     doorRoleOf(host.stencil, device) !== null && (onSchedule(device) || onDoorTypical(device)) ? isDoorScheduleRow(host.stencil, device, attached) : onDoorTypical(device) && !attached.has(device.id);
-  const leads = host.devices.filter((device) => !notDoor(device) && isLead(device));
+  const all = host.devices.filter((device) => !notDoor(device) && isLead(device));
+  // An intercom whose Door names another door wires its relay into that door's input (Mt Vernon gap 1: IC-1-02's
+  // relay into D-1-05's REX input): it joins that door, so it takes no port of its own and the door is not printed twice.
+  const doorWord = (device: Device) => (deviceField(device, "door").trim() || hardware.get(device.id)?.name?.trim() || "").toLowerCase();
+  const into = new Map<string, Device>();
+  for (const lead of all) {
+    const named = deviceField(lead, "door").trim().toLowerCase();
+    if (!named || !onDoorTypical(lead) || !isIntercomTypical(host, lead)) continue;
+    const target = all.find((other) => other.id !== lead.id && !isIntercomTypical(host, other) && (other.name.toLowerCase() === named || doorWord(other) === named));
+    if (target) into.set(lead.id, target);
+  }
+  const leads = all.filter((device) => !into.has(device.id));
   const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }));
   return leads
     .map((lead) => {
-      const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];
+      const members = [lead, ...host.devices.filter((device) => (attached.get(device.id)?.id === lead.id || into.get(device.id)?.id === lead.id) && device.id !== lead.id)];
       const typical = doorTypical(host, members);
       const panelText = members.map((device) => deviceField(device, "panel").trim()).find(Boolean) ?? "";
       const given = deviceField(lead, "door").trim() || hardware.get(lead.id)?.name?.trim() || "";
       // One name on every page: I01 prints the same (door-schedule.ts doorPointName).
-      const name = doorPointName(members, given, lead, book);
+      // A joined intercom's Door names this door; it is not the door's own name.
+      const name = doorPointName(members.filter((device) => !into.has(device.id)), given, lead, book);
       const landedOnId = members.map((device) => landings.get(device.id)).find(Boolean);
       // Doors take ports in the order they always did (by the room name), so no issued job's doors move.
       return { door: { id: lead.id, name, floor: lead.buildingFloor, lead, members, typical, wiring: typical?.wiring, panelText, ...(landedOnId ? { landedOnId } : {}) }, order: given || lead.name };
     })
     .sort((a, b) => a.door.floor - b.door.floor || a.order.localeCompare(b.order, undefined, { numeric: true }))
     .map((item) => item.door);
+}
+
+/** A Device on a door Typical that draws an intercom (TD53, IXG-DM7). */
+function isIntercomTypical(host: PanelHost, device: Device): boolean {
+  const link = device.typical;
+  const typical = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId) : undefined;
+  return typical?.kind === "door" && !!typical.wiring?.parts.some((part) => part.kind === "intercom");
 }
 
 function distance(a: Device, b: Device): number {
