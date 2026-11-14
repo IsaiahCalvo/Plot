@@ -117,6 +117,14 @@ export const CAMERAS: Record<string, Product> = {
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
+  // Luxfer (hub job 47), hanwhavision.com product pages (read 2026-11-14). No drawing of their own here, so each takes the
+  // nearest Hanwha (or, for the fisheye, i-PRO) drawing: QNV-C8083R ø140 x 110.2 mm, 802.3af Class 3, 12.95 W; XNF-8010RV
+  // ø146 x 65.8 mm, Class 3, 12.95 W; PNM-7082RVD 215 x 135 x 93.2 mm, 802.3at Class 4, 17 W; PNM-C16083RVQ ø250 x 114.2 mm,
+  // 802.3at Class 4, 25.5 W (802.3bt for IR at full power).
+  "QNV-C8083R": cam("Hanwha", "QNV-C8083R", "5MP Outdoor Dome Camera", "hwXNDC6083RV", 5.51, 4.34, "dome", "802.3af Class 3, 12.95 W", true),
+  "XNF-8010RV": cam("Hanwha", "XNF-8010RV", "6MP Outdoor Fisheye Camera", "iproS4556", 5.75, 2.59, "fisheye", "802.3af Class 3, 12.95 W", true),
+  "PNM-7082RVD": cam("Hanwha", "PNM-7082RVD", "2 x 2MP Multi-Directional Camera", "hwPNM7000VD", 8.46, 3.67, "dualLens", "802.3at Class 4, 17 W", true),
+  "PNM-C16083RVQ": cam("Hanwha", "PNM-C16083RVQ", "4 x 5MP Multi-Sensor Camera", "hwPNM9080VQ", 9.84, 4.5, "multiSensor", "802.3at Class 4, 25.5 W", true),
   "PNM-7000VD": cam("Hanwha", "PNM-7000VD", "Multi-Directional Fixed Dome Network Camera", "hwPNM7000VD", 6.3, 3.2, "dualLens", "PoE (802.3af)"),
 };
 
