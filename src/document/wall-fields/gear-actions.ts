@@ -3,6 +3,7 @@ import { overridesOf } from "../overrides.ts";
 import { addableGear, findGear, fitsAs, swapsFor } from "./catalog.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
 import { fixedBox } from "./gear-edit.ts";
+import { ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_LOCK, LSP_FPO150, LSP_FPO250 } from "../panel-layout/catalog.ts";
 import { ADD_SLOT, gearKey, gearKeyParts, nextAddSlot, TYPED_LIMITS, type GearProp, type ModelPick, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 
 /**
@@ -104,6 +105,14 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   const typed = text.trim();
   if (!typed) throw new GearError("Give the model: a catalog id like UPS3000, or a part number.");
   const eq = findGear(typed);
+  // A lock supply named by a supply Section H knows (AL175ULX) takes that supply's maker, words, size and draw,
+  // not just its part number (Clifton access gap 2: the stand-in LPS for the TD33 doors).
+  const supply = !eq && item.kind === "lockPower" ? [ALTRONIX_LOCK, ALTRONIX_AL175, ALTRONIX_BOARD, LSP_FPO250, LSP_FPO150].find((one) => one.model.toLowerCase() === typed.toLowerCase()) : undefined;
+  if (supply) {
+    const pick: TypedModel = { partNumber: supply.model, maker: supply.maker, description: supply.description, widthIn: supply.w, heightIn: supply.h, ...(supply.inputAmps !== undefined ? { amps: supply.inputAmps } : {}) };
+    const now = item.hand?.includes("model") ? item.typed : undefined;
+    return now && JSON.stringify(now) === JSON.stringify(pick) ? [] : [set(gear.closet.key, item.key, "model", pick, by)];
+  }
   if (eq && !fitsAs(eq, item)) {
     const where = eq.kind === item.kind ? (item.units !== undefined ? ", and it doesn't go in the rack" : ", and it goes in a rack") : "";
     throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}${where}. Pick one of: ${swapsFor(item).map((one) => one.id).join(", ")}.`);
