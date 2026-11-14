@@ -24,3 +24,25 @@ export function walksList(event: { key: string; target: unknown }): boolean {
   const element = event.target as { closest?: (selector: string) => unknown } | null;
   return !!element && typeof element.closest === "function" && element.closest(`${LIST_ROWS}, [data-left-panel-host]`) !== null;
 }
+
+/** How the keys reached the focused control: by a key (Tab, an arrow) or by a press. */
+let lastInput: "key" | "pointer" = "pointer";
+let focusedByKey = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", () => (lastInput = "key"), true);
+  window.addEventListener("pointerdown", () => { lastInput = "pointer"; focusedByKey = false; }, true);
+  window.addEventListener("focusin", () => (focusedByKey = lastInput === "key"), true);
+}
+
+/**
+ * True for an arrow, Delete or Backspace pressed on a right-hand card control that the keys reached
+ * by Tab or another key. The keys are in the card: an arrow on its More nudged the Device picked on
+ * the plan, and Delete there asked to delete it (broken-feel audit, fault 98). A control he clicked
+ * keeps the old way, so a click on a card button followed by an arrow still nudges the pick, as in
+ * Figma. Not `:focus-visible`: Chrome turns that on at the first key, even after a click.
+ */
+export function inCard(event: { key: string; target: unknown }): boolean {
+  if (!event.key.startsWith("Arrow") && event.key !== "Delete" && event.key !== "Backspace") return false;
+  const element = event.target as { closest?: (selector: string) => unknown } | null;
+  return focusedByKey && !!element && typeof element.closest === "function" && element.closest(".props-panel") !== null;
+}

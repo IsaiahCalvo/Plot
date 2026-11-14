@@ -1514,4 +1514,35 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await card()).toMatch(/Device\S* Tag/);
     await page.context().close();
   }, 120_000);
+  it("with a Device picked, an arrow or Delete on a card button reached by Tab stays in the card; after a click on it the arrows still nudge", async () => {
+    const page = await open();
+    await openSheet(page, "B2");
+    const frame = (await page.locator("[data-desk] [data-viewport]").first().boundingBox())!;
+    await page.mouse.dblclick(frame.x + 20, frame.y + 20);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.waitForTimeout(700);
+    const mark = await page.evaluate(() => [...document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark")].map((m) => {
+      const r = m.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }).find((p) => p.x > 100 && p.x < 1100 && p.y > 100 && p.y < 780));
+    await page.mouse.click(mark!.x, mark!.y);
+    await page.waitForSelector("[data-desk]:not(.sp-desk) .device-mark.is-selected");
+    const more = page.locator(".props-panel .pp-more-btn:visible").first();
+    // The keys reach it as Tab would: after a key, not a press.
+    await page.keyboard.press("Shift");
+    await more.focus();
+    expect(await page.evaluate(() => document.activeElement?.matches(".pp-more-btn") ?? false)).toBe(true);
+    // The arrow nudged the Device out of sight, and Delete asked to delete it.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Delete");
+    await page.waitForTimeout(500);
+    expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
+    expect(await page.locator(".delete-dialog").count()).toBe(0);
+    // A click on the button, then an arrow: the pick moves, as in Figma.
+    await page.mouse.click(mark!.x, mark!.y);
+    await more.click();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge", undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
 });

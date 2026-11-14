@@ -158,6 +158,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
+import { inCard } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import { closetStepsOwed, setClosetStepsLate } from "./shell/page-rail.ts";
 import "./shell/map-dialog.ts";
@@ -7356,7 +7357,8 @@ function bindGlobalKeys(): void {
       event.preventDefault();
       return;
     }
-    if (matchesShortcut(event, "delete") && !state.deletePromptId) {
+    // Delete on a card control reached by keys is the card's, not the pick's (inCard, fault 98).
+    if (matchesShortcut(event, "delete") && !state.deletePromptId && !inCard(event)) {
       if (deleteOnPick()) event.preventDefault();
     }
   });
