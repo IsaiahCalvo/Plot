@@ -13,7 +13,7 @@ const home = (spec: TypicalSpec) => spec.cables.find((c) => c.home && !c.from &&
 
 describe("pole, PTZ and LPR typicals", () => {
   it("join the EDC library with unique codes", () => {
-    expect(EDC_POLE_PTZ_LPR.map((s) => s.code)).toEqual(["N12", "N13", "Q3", "S1", "S2"]);
+    expect(EDC_POLE_PTZ_LPR.map((s) => s.code)).toEqual(["N12", "N13", "Q3", "S1", "S2", "S3"]);
     for (const s of EDC_POLE_PTZ_LPR) expect(EDC_CAMERAS).toContain(s);
     const codes = EDC_CAMERAS.map((s) => s.code);
     expect(new Set(codes).size).toBe(codes.length);
