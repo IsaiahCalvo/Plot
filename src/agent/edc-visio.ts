@@ -4,10 +4,10 @@ import { pageFills, pageWords, type Fill, type Pdfjs, type SystemSurveyorPage, t
 
 /**
  * `plot device import --edc-visio design.pdf` (Hawthorne Library, hub job 84 gap 1): EDC's own Visio design PDF read
- * as points. Each camera is a small filled dot in its model's colour, its tag beside it in pieces ("INT", "-", "2"),
- * and its view a filled triangle of the same colour opening from the dot. A legend on the page pairs each colour with
+ * as points. Each camera is a small filled dot in its model's color, its tag beside it in pieces ("INT", "-", "2"),
+ * and its view a filled triangle of the same color opening from the dot. A legend on the page pairs each color with
  * its model ("5MP Int CM42" by a yellow dot). Each tag becomes a point at the nearest dot, its category the legend's
- * model for that colour, and its heading the way its one cone opens (a multisensor's several cones give none: its
+ * model for that color, and its heading the way its one cone opens (a multisensor's several cones give none: its
  * Typical sets its heads).
  */
 
@@ -45,7 +45,7 @@ export function joinRuns(words: readonly Word[]): Word[] {
   return out.map((o) => ({ text: o.text, x: (o.x0 + o.x1) / 2, y: o.y }));
 }
 
-/** Each legend colour's models: a dot with words on its line, or the lines beside it, and no tag near it. */
+/** Each legend color's models: a dot with words on its line, or the lines beside it, and no tag near it. */
 export function legendOf(dots: readonly Fill[], words: readonly Word[]): Map<string, string[]> {
   const legend = new Map<string, string[]>();
   for (const dot of dots) {
@@ -62,7 +62,7 @@ export function legendOf(dots: readonly Fill[], words: readonly Word[]): Map<str
 }
 
 /**
- * A dot's category: its colour's one model; else, when the legend gives one colour to several models (Hawthorne's
+ * A dot's category: its color's one model; else, when the legend gives one color to several models (Hawthorne's
  * orange for both the CH53 and the CY53), the tag's letters ("MS4-EXT", "MS-INT"), so --map can tell them apart.
  */
 function modelOf(models: readonly string[] | undefined, tag: string): string {
@@ -123,7 +123,7 @@ export async function readEdcVisioPages(file: string): Promise<SystemSurveyorPag
       const view = page.getViewport({ scale: 1 });
       pages.push({ page: n, width: view.width, height: view.height, points: edcVisioMarkersOf(await pageFills(pdfjs, page, view), await pageWords(page, view)) });
     }
-    if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no design markers: no tag like INT-2 beside a coloured dot. Is it the design page saved from Visio as a PDF (vectors, not a scan)?`);
+    if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no design markers: no tag like INT-2 beside a colored dot. Is it the design page saved from Visio as a PDF (vectors, not a scan)?`);
     return pages;
   } finally {
     await pdf.destroy();

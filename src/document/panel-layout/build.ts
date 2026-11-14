@@ -426,7 +426,8 @@ function mercuryBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
-  const intercoms = given.filter(isIntercomDoor);
+  // One he pinned to a port runs its relay into the panel instead, and takes that port (hub job 98 gap 3).
+  const intercoms = given.filter((door) => isIntercomDoor(door) && !hand?.ports.has(door.id));
   const rest = given.filter((door) => !intercoms.includes(door));
   const wired = rest.filter((door) => !door.gateway);
   const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);

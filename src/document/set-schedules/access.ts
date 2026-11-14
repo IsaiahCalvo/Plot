@@ -85,7 +85,11 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const byName = new Map(host.devices.map((device) => [device.name, device]));
   // One made-up name per door, the panel pages' way (bughunt 12).
-  const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
+  const job = panelJob(host as unknown as PanelHost);
+  const own = job.builds.flatMap((build) => build.ownController);
+  // An exit reader is its door's hardware on the Door Schedule, but a point of its own here: it takes a reader port.
+  const exits = job.doors.filter((door) => door.exitOf);
+  const exitIds = new Set(exits.map((door) => door.id));
   // The intercom doors count too, so a reader door can't take the number an intercom door went out with.
   const leads = [...rows.map((row) => byId.get(row.deviceId)), ...own.map((door) => door.lead)].filter((device, at, all): device is Device => Boolean(device) && all.indexOf(device) === at);
   const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }), host.typicals);
@@ -93,9 +97,15 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
-    const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id)];
-    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead, book) }];
+    const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id && !exitIds.has(device!.id))];
+    const reader = row.reader.split(",").map((tag) => tag.trim()).filter((tag) => tag && !exitIds.has(byName.get(tag)?.id ?? "")).join(", ");
+    return [{ lead, members, reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead, book) }];
   });
+  for (const exit of exits) {
+    const at = doors.findIndex((door) => door.lead.id === exit.exitOf);
+    if (at < 0) continue;
+    doors.splice(at + 1, 0, { lead: exit.lead, members: [exit.lead], reader: exit.lead.name, contact: "", rex: "", door: `${doors[at]!.door} Exit` });
+  }
   // A Verkada intercom door (A9) is an access point too, with its strike, contact and REX, though no
   // panel takes it: I01 left the clinic's lobby door out (bughunt 15).
   const seen = new Set(doors.flatMap((door) => door.members.map((device) => device.id)));

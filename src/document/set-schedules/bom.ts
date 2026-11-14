@@ -27,6 +27,7 @@ import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
+import { lockModelWords } from "../lock-models.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import type { BomItem } from "../bom-items.ts";
@@ -173,7 +174,8 @@ function byLockModel(devices: readonly Device[], part: Typical["parts"][number])
     const words = typed.split(/\s+/);
     const at = words.findIndex((word) => /\d/.test(word));
     const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [part.maker, typed];
-    return [{ ...part, maker, partNumber }, users];
+    // Its words are the typed lock's, not the Typical's lock (hub job 98 gap 2).
+    return [{ ...part, maker, partNumber, description: lockModelWords(typed, part.description) }, users];
   });
 }
 

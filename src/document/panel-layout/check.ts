@@ -8,6 +8,7 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
+import { isIntercomDoor } from "./doors.ts";
 import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER } from "./catalog.ts";
 import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
@@ -68,7 +69,8 @@ export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): Ty
 function landingFindings(landing: Landing, tag: string): PanelFinding[] {
   const board = landing.board?.product;
   const spec = landing.door.wiring;
-  if (!board || !spec) return [];
+  // An intercom door pinned to a port (hub job 98 gap 3) homes its cables to the intercom's own inputs, not the board's.
+  if (!board || !spec || isIntercomDoor(landing.door)) return [];
   const known = new Set([...board.port, ...board.shared]);
   for (const c of spec.cables) {
     if (!c.homeTerminals || /lock power|poe|switch/i.test(c.home ?? "")) continue;

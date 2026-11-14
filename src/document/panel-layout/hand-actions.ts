@@ -59,8 +59,20 @@ export function doorLanding(host: Host, doorId: string) {
   throw new PanelHandError("That door lands on no panel yet. Put an ACP on the plan first.");
 }
 
+/**
+ * An intercom door that is its own controller (TD33, TD53) takes a port only when he pins one: its relay then runs into
+ * the panel (Haledon Municipal, hub job 98 gap 3: D-1-02's TD33 on ACP-1-03 port 2).
+ */
+export function ownControllerDoor(host: Host, doorId: string) {
+  for (const build of panelJob(host).builds) {
+    const door = build.ownController.find((one) => one.id === doorId || one.members.some((member) => member.id === doorId));
+    if (door) return { build, landing: { door, pimBus: undefined, aux: undefined } };
+  }
+  return null;
+}
+
 function setPort(host: Host, action: Extract<PanelHandAction, { type: "setPanelPort" }>): Host {
-  const { build, landing } = doorLanding(host, action.doorId);
+  const { build, landing } = ownControllerDoor(host, action.doorId) ?? doorLanding(host, action.doorId);
   const key = panelPortKey(build.panel.device.id, landing.door.id);
   if (action.board === null) return withOverride(host, key, undefined);
   if (landing.pimBus !== undefined || landing.aux) throw new PanelHandError(`${landing.door.name} has a ${gatewayModel(landing.door)} on the RS-485 chain. Plot places it on the chain, so it takes no port of its own.`);

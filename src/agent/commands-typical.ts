@@ -5,7 +5,7 @@ import { parseCableText } from "../document/device-links.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
-import { keyNumbers } from "../document/typical-gen/parts.ts";
+import { keyedQtyField, keyNumbers } from "../document/typical-gen/parts.ts";
 import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
 import { typicalGenInput, typicalWiring } from "../document/typical-gen-input.ts";
 import type { LibraryPart } from "../document/typicals-library-parts.ts";
@@ -106,7 +106,7 @@ export function keyedParts(spec: TypicalSpec): TypicalPart[] {
   const keys = keyNumbers(spec);
   return spec.parts.flatMap((part) => {
     const key = keys.get(part.id);
-    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false }];
+    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false, ...keyedQtyField(spec, part) }];
   });
 }
 

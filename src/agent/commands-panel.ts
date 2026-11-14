@@ -154,7 +154,7 @@ export const PANEL_COMMANDS: Command[] = [
   {
     name: "panel assign",
     usage: "plot panel assign <job> <door device...> --panel <ACP>|none  |  plot panel assign <job> --pairs \"D-1-01=AC12-1-01,D-1-02=AC12-1-02\"",
-    summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP. --pairs lands many doors, each on its own panel, in one undo step.",
+    summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP. --pairs lands many doors, each on its own panel, in one undo step. To put a door on one board and port, use plot panel port.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         // Many doors on many panels at once: 23 doors on 23 AC12s took 23 commands (Cape May gap 18).

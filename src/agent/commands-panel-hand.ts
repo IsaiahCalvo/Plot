@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { landingWords, panelJob, type PanelBuild } from "../document/panel-layout/index.ts";
 import { doorWords, portOnBoard } from "../document/panel-layout/hand-build.ts";
-import { doorLanding } from "../document/panel-layout/hand-actions.ts";
+import { doorLanding, ownControllerDoor } from "../document/panel-layout/hand-actions.ts";
 import { ArgsError, arg, bool, flag, need, type Args } from "./args.ts";
 import { findDeviceRef } from "./refs.ts";
 import { applySteps, openJob } from "./session.ts";
@@ -40,7 +40,9 @@ function portNumber(text: string): number {
   return Number(m[1]);
 }
 
-const panelOfDoor = (doc: PlotDocument, ref: string): PanelBuild => doorLanding(doc, findDeviceRef(doc, ref).id).build;
+/** The panel and door a door Device lands on, or would on a port he pins (an intercom door that is its own controller). */
+const portHome = (doc: PlotDocument, ref: string) => ownControllerDoor(doc as never, findDeviceRef(doc, ref).id) ?? doorLanding(doc, findDeviceRef(doc, ref).id);
+const panelOfDoor = (doc: PlotDocument, ref: string): PanelBuild => portHome(doc, ref).build;
 
 export const PANEL_HAND_COMMANDS: Command[] = [
   {
@@ -59,7 +61,7 @@ export const PANEL_HAND_COMMANDS: Command[] = [
           return [{ type: "setPanelPort", doorId, board: need(args, "board", "the board letter, like B"), port: portNumber(need(args, "port", 'the port, like "Reader 2"')), by: "cli" }];
         },
         (doc) => panelOfDoor(doc, ref).panel.tag,
-        (doc) => doorLanding(doc, findDeviceRef(doc, ref).id).landing.door.id,
+        (doc) => portHome(doc, ref).landing.door.id,
       );
     },
   },
