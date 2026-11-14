@@ -19,3 +19,11 @@ describe("Issue box checks", () => {
     expect(outside).toEqual([]);
   });
 });
+
+describe("Existing walls with no layout", () => {
+  it("are one line for every closet, by page", async () => {
+    const { setWarningText } = await import("../src/document/issue-checks.ts");
+    const text = setWarningText({ kind: "wallNotSurveyed", closet: "Police IDF (PD)", number: "G02", sheetId: "G2", others: [{ closet: "Fire IDF", number: "G02" }, { closet: "Grandstand IDF", number: "G03" }] });
+    expect(text).toBe(`3 closets' walls are marked existing and have no layout. G02 lists Police IDF (PD), Fire IDF; G03 lists Grandstand IDF. Their pages print "Existing conditions, field verify" and the equipment to fit. Once a wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`);
+  });
+});

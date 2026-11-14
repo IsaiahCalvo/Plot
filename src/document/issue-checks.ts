@@ -142,7 +142,7 @@ export type SetWarning =
   | { readonly kind: "closetTagAway"; readonly sheetId: string; readonly away: ClosetTagAway }
   /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
   /** A closet whose wall is marked existing: its G Sheet prints only the equipment to fit, no layout (look pass 2, item 6). A reminder, never a stop. */
-  | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string }
+  | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string; /** The other closets in the same state: one line for them all (Adelphi's 30 panel rooms were 30 lines). */ readonly others?: readonly { readonly closet: string; readonly number: string }[] }
   /** A set-wide title block line that reads another way on a few Sheets (issue-better.ts): "Davion Inc." on 18 Sheets and "Davion" on 12. */
   | { readonly kind: "titleDiffers"; readonly field: string; readonly label: string; readonly most: string; readonly others: readonly string[]; readonly sheetId: string; readonly numbers: readonly string[] }
   /** Cameras on a plan that print no view: no lens picked, or never aimed (issue-better.ts). */
@@ -335,7 +335,10 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
     // A page he keeps as a draft goes to no customer: nothing to remind him of.
     if (sheet) out.push({ kind: "wallNotSurveyed", closet: entry.gear.closet.name, number: drawingNumber(sheet.id), sheetId: sheet.id });
   }
-  return out;
+  // One line for them all, as the Issue box lists each kind once (polish plan item 9).
+  if (out.length < 2) return out;
+  const [first, ...rest] = out as Extract<SetWarning, { kind: "wallNotSurveyed" }>[];
+  return [{ ...first!, others: rest.map((one) => ({ closet: one.closet, number: one.number })) }];
 }
 
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
@@ -727,6 +730,12 @@ export function setWarningText(warning: SetWarning): string {
     case "closetTagAway":
       return closetTagAwayText(warning.away);
     case "wallNotSurveyed":
+      if (warning.others?.length) {
+        const all = [{ closet: warning.closet, number: warning.number }, ...warning.others];
+        // By page, as closet names often hold brackets of their own ("Police IDF (Police Department (field verify))").
+        const pages = [...new Set(all.map((one) => one.number))].map((number) => `${number} lists ${listed(all.filter((one) => one.number === number).map((one) => one.closet))}`);
+        return `${all.length} closets' walls are marked existing and have no layout. ${pages.slice(0, 3).join("; ")}${pages.length > 3 ? `; and ${pages.length - 3} more pages` : ""}. Their pages print "Existing conditions, field verify" and the equipment to fit. Once a wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
+      }
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
