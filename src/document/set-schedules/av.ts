@@ -1,4 +1,4 @@
-import { deviceTapWatts, speakerTap, tapWords } from "../systems/paging-zones.ts";
+import { ampZones, deviceTapWatts, speakerTap, tapWords } from "../systems/paging-zones.ts";
 import { productNamedIn } from "../systems/products.ts";
 import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -149,7 +149,8 @@ export function avSchedule(host: SetScheduleHost): SetTable {
         what.maker,
         what.model,
         // Which zone a speaker rides, so a page says it (Watchung gap 2).
-        deviceField(device, "zone").trim(),
+        // Read through the Zone list, so "Gym @ 70 V" prints "Gym" (Linwood, hub job 112 gap 4) and a quoted name keeps its quotes.
+        ampZones(device).map((name) => (name.includes(",") ? `"${name}"` : name)).join(", "),
         tapText(host, device),
         own.map((run) => run.tag).filter(Boolean).join(", "),
         device.patch.ip,

@@ -53,3 +53,23 @@ describe("library:V2 names the library's Typical when the job has its own V2 (hu
     }
   });
 });
+
+describe("zone names print without their line voltage (hub job 112 gap 4)", () => {
+  it("prints Gym, not Gym @ 70 V, on the AV schedule", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-112-"));
+    try {
+      const ok = async (...argv: string[]): Promise<any> => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+        return reply.result;
+      };
+      await ok("job", "new", "N", "--name", "N");
+      await ok("device", "add", "N", "--block", "AMP", "--zone", "Gym @ 70 V, Halls @ 25 V");
+      const av = JSON.stringify(await ok("schedule", "show", "N", "av"));
+      expect(av).toContain('"Zone":"Gym, Halls"');
+      expect(av).not.toContain("@ 70 V");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

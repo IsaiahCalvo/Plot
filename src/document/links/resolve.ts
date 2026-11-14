@@ -260,7 +260,8 @@ function zoneAmp(devices: readonly Device[], words: string): { amp: Device; chan
   const amps = zoneAmpsOf(devices).inList;
   for (const match of [(z: string) => z === key, (z: string) => z.split(" ")[0] === first]) {
     for (const amp of amps) {
-      const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
+      // A Zone list entry's line voltage ("Gym @ 70 V") is no part of its name (Linwood, hub job 112 gap 4).
+      const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.replace(/\s*(?:@\s*|\(\s*)(70|25)\s*V\s*\)?\s*$/i, "").trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
       if (at >= 0) return { amp, channel: at + 1 };
     }
   }

@@ -41,7 +41,7 @@ import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, run
 import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isHead, isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
-import { pagingZones, type Zone } from "../systems/paging-zones.ts";
+import { ampZones, pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
@@ -238,7 +238,8 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   // channel 1 on an amplifier set to zone 2 reads "Zone 2 Speakers", as its ZN-02 tag does (bughunt 7).
   const channel = /^Zone (\d+) Speakers\b/i.exec(words);
   if (channel) {
-    const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
+    // The Zone list as paging reads it: quoted names whole, "@ 70 V" off (Linwood, hub job 112 gap 4).
+    const zones = ampZones(device);
     const fed = zones[Number(channel[1]) - 1];
     if (fed) return zoneTypeWords(host, words.replace(/^Zone \d+/i, `Zone ${fed}`), fed);
   }
