@@ -382,6 +382,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
           : [[part, allUsers] as const],
     );
     for (const [typed, given] of rows) {
+      // A Verkada junction box mount is the camera's box: the stock box beside it is not bought too (Haven at Davidson,
+      // hub job 119 gap 5).
+      if (typed !== genericBox(typical, typed) && typical.parts.some((row) => /^ACC-MNT-\w*JBOX/i.test(row.partNumber.trim()))) continue;
       const part = genericBox(typical, typed);
       // A head end whose amplifier the AMP Devices replace buys none (hub job 99 gap 1).
       const partUsers = productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;

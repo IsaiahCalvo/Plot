@@ -52,12 +52,45 @@ export function verkadaCameraLibraryId(spec: Pick<TypicalSpec, "code">): string 
 const SEC_N = "Reference to SEC-N series drawings for mounting type.";
 export const PLAIN_SEC_N = "The N details show each way to mount the camera.";
 
+/**
+ * The mounts EDC's Verkada calculators buy that the traced details do not draw (Haven at Davidson, Sea Girt Library and
+ * Fuel One, hub jobs 119 to 121): a wall bullet on ACC-MNT-SJBOX-1 and no Ditek surge (EDC's Verkada jobs buy none),
+ * an L-bracket dome on an SJBOX, the CM42 on its MJBOX. An extra row prints in the key past the drawn parts and the
+ * Bill of Materials buys it (typical-gen-input keyExtras); the drawn Ditek row stays keyed with qty 0, "(not used)".
+ */
+const SJBOX_ROW = { description: "Square Junction Box Mount", maker: "Verkada", partNumber: "ACC-MNT-SJBOX-1" };
+const MJBOX_ROW = { description: "Mini Junction Box Mount", maker: "Verkada", partNumber: "ACC-MNT-MJBOX-1" };
+const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW }>> = {
+  Q1: { add: SJBOX_ROW, noDitek: true },
+  Q4: { add: SJBOX_ROW, noDitek: true },
+  Q5: { add: SJBOX_ROW, noDitek: true },
+  Q6: { add: SJBOX_ROW, noDitek: true },
+  Q7: { add: SJBOX_ROW, noDitek: true },
+  N16: { add: SJBOX_ROW },
+  N18: { add: SJBOX_ROW },
+  N25: { add: SJBOX_ROW },
+  N7: { add: MJBOX_ROW },
+};
+
+function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] {
+  const rule = EDC_MOUNT_ROWS[code];
+  if (!rule) return parts;
+  let rows = parts.map((row) => {
+    if (rule.noDitek && /ditek/i.test(`${row.maker} ${row.description}`)) return { ...row, qty: 0 };
+    // The CM42's box by others is its own Verkada mini box, EDC's to buy.
+    if (rule.boxIs && /junction box/i.test(row.description) && row.byOthers) return { ...row, ...rule.boxIs, byOthers: false };
+    return row;
+  });
+  if (rule.add && !rows.some((row) => row.partNumber === rule.add!.partNumber)) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...rule.add, byOthers: false }];
+  return rows;
+}
+
 function cameraTypical(spec: TypicalSpec): Typical {
   const base = systemTypical(spec, "camera", spec.title.replace(/^Camera Type \w+:\s*/, ""), ["Verkada", "Ditek", "Altronix"]);
   const id = verkadaCameraLibraryId(spec);
   // Plot's own words, not a Schneider copy: plain English, and EDC's camera label.
   const notes = base.notes.map((note) => (note === SEC_N ? PLAIN_SEC_N : note));
-  return { ...base, id, library: { id, version: 1 }, notes, cableLabelRule: "C-yy-zz" };
+  return { ...base, id, library: { id, version: 1 }, notes, cableLabelRule: "C-yy-zz", parts: withEdcMounts(spec.code, base.parts) };
 }
 
 /**

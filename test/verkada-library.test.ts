@@ -41,8 +41,11 @@ describe("the Verkada camera library", () => {
     expect(libraryRows("R14")).toEqual(["CH63-E", "ACC-MNT-HPEND-1", "ACC-MNT-XLARM-1", "ACC-MNT-CORNER-1"]);
     expect(libraryRows("N21")).toEqual(["CD53", "ACC-MNT-CJBOX-1"]);
     expect(libraryRows("N19")).toEqual(["CD53-E", "ACC-MNT-CJBOX-1"]);
-    expect(libraryRows("N18")).toEqual(["CD63-E", "ACC-MNT-LBRAC-1"]);
+    expect(libraryRows("N18")).toEqual(["CD63-E", "ACC-MNT-LBRAC-1", "ACC-MNT-SJBOX-1"]);
     expect(libraryRows("N22")).toEqual(["CM42", "ACC-MNT-MJBOX-1"]);
+    // EDC's calculators (hub jobs 119 to 121): wall bullets on an SJBOX with no Ditek, the CM42 on its MJBOX.
+    expect(libraryRows("Q6")).toEqual(["CB52-E", "DTK-MRJPOES", "ACC-MNT-SJBOX-1"]);
+    expect(libraryRows("N7")).toEqual(["CM42", "ACC-MNT-MJBOX-1"]);
   });
 
   it("points a camera typed CD53-E at the CD53-E Block, not the indoor CD53", () => {
