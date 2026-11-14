@@ -175,6 +175,9 @@ function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[],
 function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   const patch: Record<string, unknown> = {};
   for (const key of ["title", "subtitle"]) if (flag(args, key) !== undefined) patch[key] = flag(args, key);
+  // --title is the words after the code ("Detail"): a whole heading typed in ("Miscellaneous Type M1 Detail") printed the
+  // kind and code twice (hub job 106 gap 4), so they come off.
+  if (typeof patch.title === "string") patch.title = patch.title.replace(/^.*?\bType\s+[A-Z]+\d+[A-Z]?\s*:?\s*/i, "") || patch.title;
   const operation = Object.fromEntries(["ingress", "egress", "fireAlarm"].flatMap((key) => (flag(args, key) === undefined ? [] : [[key, flag(args, key)]])));
   if (Object.keys(operation).length) patch.operation = operation;
   if (args.flags.has("note")) patch.notes = args.flags.get("note");
@@ -217,7 +220,9 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
     out.notes = split.notes;
     if (Object.keys(split.operation).length) out.operation = split.operation;
   }
-  const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
+  // A home run the wiring calls optional or by others ("To Network Switch (Optional, By Others)") is no drop EDC pulls: it took a
+  // patch panel port and listed a switch and UPS in each closet (Northern Valley, hub job 106 gap 5).
+  const known = wiring.cables.filter((c) => c.home && !/\boptional\b|\bby others\b/i.test(c.home)).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
   // A wiring with no cable at all (a battery wireless lock, C1) takes none, so its bubble says "--" not TBD (South Amboy gap 15).
   else if (wiring.cables.length === 0) out.defaultCable = { kind: "none" };
@@ -226,7 +231,9 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
   // Typicals table and the detail title printed a bare "Detail" (Schneider fidelity audit).
   const named = /^[^:]*\bType\s+[A-Z]+\d+[A-Z]?\s*:\s*(.+)$/i.exec(wiring.title ?? "")?.[1]?.trim();
-  if (named) out.subtitle = named;
+  // The wiring's own subtitle names it first (hub job 106 gap 4: it was dropped for the main parts' labels).
+  if (wiring.subtitle?.trim()) out.subtitle = wiring.subtitle.trim();
+  else if (named) out.subtitle = named;
   // A title with no name after it ("Door Type D2 Layout and Wiring") printed "D2 | Layout and Wiring" on the
   // Legend and the Bill of Materials: name it by its main parts instead, "Card Reader, Roll-Up Door Operator" (bughunt 16).
   else {
@@ -297,7 +304,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical edit",
-    usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json [--replace-parts]]",
+    usage: "plot typical edit <job> <code> [--title (the words after the code, like Detail) --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json [--replace-parts]]",
     summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). --note sets the whole notes list: repeat it once for each note to keep, old ones too (plot typical show lists them). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list only when they are as many as the Typical's rows, or with --replace-parts, so a short keyless list is refused rather than dropping rows.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
