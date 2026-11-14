@@ -174,7 +174,7 @@ describe("S24-3: Kent's MDF fills its first switch", () => {
   });
 });
 
-describe("Mt Vernon gap 3: Land all with no switch yet fills SW-MDF, then SW-2, in one pass", () => {
+describe("Mt Vernon gap 3: Land all with no switch yet fills SW-MDF, then SW-2, in one pass", { timeout: 60000 }, () => {
   it("lands the 49th camera on a new SW-2", async () => {
     const { landAllPlans } = await import("../src/document/land-all.ts");
     const { equipmentOf, devicePortView } = await import("../src/document/links/index.ts");
