@@ -6,6 +6,7 @@ import { deviceField } from "../document/device.ts";
 import { keptWords } from "../document/generated-keep.ts";
 import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
 import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
+import { withBuilding } from "../document/closet-words.ts";
 
 /**
  * What one step changed, by name: so an agent reads "added C-1-03, changed
@@ -67,7 +68,7 @@ function things(document: PlotDocument): Named[][] {
     document.cableTypes.map((type) => ({ key: `cable:${type.id}`, name: `Cable Type ${type.code}`, value: type })),
     document.layers.map((layer) => ({ key: `layer:${layer.id}`, name: `Layer ${layer.name}`, value: layer })),
     // The first v4 wave's own records, named as the drawing names them.
-    (document.closets ?? []).map((closet) => ({ key: `closet:${closet.id}`, name: `Closet ${closet.building ? `${closet.name}, ${closet.building}` : closet.name}`, value: closet })),
+    (document.closets ?? []).map((closet) => ({ key: `closet:${closet.id}`, name: `Closet ${withBuilding(closet.name, closet.building ?? "")}`, value: closet })),
     (document.riser?.backbones ?? []).map((backbone) => ({ key: `backbone:${backbone.id}`, name: `Backbone ${closetWord(document, backbone.fromClosetId)} to ${closetWord(document, backbone.toClosetId)}`, value: backbone })),
     (document.issues ?? []).map((issue) => ({ key: `issue:${issue.id}`, name: `Revision ${issue.number}`, value: issue })),
     // A Device's cables: a port, a far end, a typed length or label changes the run, not the Device

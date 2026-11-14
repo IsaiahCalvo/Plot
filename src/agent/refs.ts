@@ -6,6 +6,7 @@ import { typicalCode, type Typical } from "../document/typicals.ts";
 import type { CableType } from "../document/cable-types.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { Pathway } from "../document/pathways.ts";
+import { withBuilding } from "../document/closet-words.ts";
 
 /**
  * How an agent names things in a job: the words a person reads on the
@@ -75,7 +76,7 @@ export function findCableTypeRef(document: PlotDocument, ref: string): CableType
 
 /** "MDF", or "IDF 1, Gym" on a campus: the words the riser prints. */
 export function closetName(closet: Closet): string {
-  return closet.building?.trim() ? `${closet.name}, ${closet.building.trim()}` : closet.name;
+  return withBuilding(closet.name, closet.building ?? "");
 }
 
 /** A Closet by name (MDF, IDF 2), name and building ("IDF 1, Gym"), room, or id. */

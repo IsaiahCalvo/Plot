@@ -5,6 +5,7 @@ import { closetsOf, equipmentOf } from "../links/types.ts";
 import { cableLengthText, deviceRuns, roundingOf, type CableRounding, type DeviceRun } from "../pathways.ts";
 import type { SetScheduleHost } from "./table.ts";
 import { drawnRouteFeet, estimatedRouteFeet } from "./route-estimate.ts";
+import { roomRepeatsName, withBuilding } from "../closet-words.ts";
 
 /**
  * Where a schedule row terminates and how its cable gets there, read off the
@@ -17,11 +18,11 @@ import { drawnRouteFeet, estimatedRouteFeet } from "./route-estimate.ts";
 /** "MDF (1-10)": the closet's name, then its room in brackets, as SE-011 prints "IT Room (C-10)". */
 export function closetText(closet: Pick<Closet, "name" | "room" | "building">, all: readonly Pick<Closet, "name" | "building">[] = []): string {
   const room = closet.room.trim();
-  const text = room && room !== closet.name ? `${closet.name} (${room})` : closet.name;
+  const text = room && !roomRepeatsName(closet.name, room) ? `${closet.name} (${room})` : closet.name;
   // On a campus, IDF 1 in Building B and IDF 1 in Building C read apart: "IDF 1 (120), Building B" (bughunt 15).
   const building = closet.building?.trim() ?? "";
   const twin = building && all.some((other) => other.name.trim().toLowerCase() === closet.name.trim().toLowerCase() && (other.building?.trim() ?? "").toLowerCase() !== building.toLowerCase());
-  return twin ? `${text}, ${building}` : text;
+  return twin ? withBuilding(text, building) : text;
 }
 
 function findCloset(host: SetScheduleHost, id: string | null | undefined): Closet | null {

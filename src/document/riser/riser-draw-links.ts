@@ -9,6 +9,7 @@ import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./rise
 import { buildingName, type RiserPage } from "./riser-pages.ts";
 import { addCables, cableCountText, floorNameIn } from "./riser-words.ts";
 import { patched } from "./riser-model.ts";
+import { withBuilding } from "../closet-words.ts";
 
 /**
  * The cables on a building Sheet, C01's way. Each group's branch runs from a
@@ -309,7 +310,7 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
       const floor = top ? floorAbove(high) : floorBelow(low);
       const at = away ? pageOfFloor(input.pages, closet.building, closet.buildingFloor) : from ? pageOfFloor(input.pages, from.building, from.floor) : pageOfFloor(input.pages, page.building, floor);
       const see = at >= 0 ? input.numbers[at]! : "";
-      const head = away ? `To ${closet.name}, ${closet.building}` : from ? `To ${buildingName(from.building)}` : `To ${floorNameIn(input.model.floorNames, page.building, floor)}`;
+      const head = away ? `To ${withBuilding(closet.name, closet.building ?? "")}` : from ? `To ${buildingName(from.building)}` : `To ${floorNameIn(input.model.floorNames, page.building, floor)}`;
       notes.push({ x: trunk.x, top, lines: see ? [head, `(See ${see}`, "for Continuation)"] : [head] });
     }
   }

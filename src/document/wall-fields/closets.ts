@@ -9,6 +9,7 @@ import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type Equipment
 import { deviceBuilding, deviceHome, type HomeHost } from "../closet-homes.ts";
 import { closetNetworkBy } from "../closet-network.ts";
 import { closetChoicesOf } from "./closet-choices.ts";
+import { roomRepeatsName, withBuilding } from "../closet-words.ts";
 
 /**
  * Closets (riser decision 3): the rooms that hold head-end gear, found from
@@ -203,11 +204,11 @@ export function closetsOf(host: WallFieldHost): Closet[] {
 /** "MDF (120)", or "MDF" while its room is blank. */
 export function modelClosetText(closet: Pick<ModelCloset, "name" | "room" | "building">, all: readonly Pick<ModelCloset, "name" | "building">[] = []): string {
   const room = closet.room.trim();
-  const text = room && room !== closet.name ? `${closet.name} (${room})` : closet.name;
+  const text = room && !roomRepeatsName(closet.name, room) ? `${closet.name} (${room})` : closet.name;
   // IDF 1 in Building B and IDF 1 in Building C: each G page and panel says which (bughunt 15).
   const building = closet.building?.trim() ?? "";
   const twin = building && all.some((other) => other.name.trim().toLowerCase() === closet.name.trim().toLowerCase() && (other.building?.trim() ?? "").toLowerCase() !== building.toLowerCase());
-  return twin ? `${text}, ${building}` : text;
+  return twin ? withBuilding(text, building) : text;
 }
 
 const gearCache = new WeakMap<readonly Device[], { host: WallFieldHost; names: ReadonlyMap<string, string> }>();

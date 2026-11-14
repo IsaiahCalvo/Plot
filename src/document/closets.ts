@@ -2,6 +2,7 @@ import type { CableItem } from "./device-links.ts";
 import { closetContentsOf } from "./closet-network.ts";
 import type { Device } from "./device.ts";
 import type { Closet as LinkCloset, FloorRule as LinkFloorRule } from "./links/types.ts";
+import { roomRepeatsName, withBuilding } from "./closet-words.ts";
 
 /**
  * Closets: the rooms the cables run to (riser decisions 3 and 4). A Closet
@@ -143,7 +144,7 @@ export function findCloset(plan: ClosetPlan, closetId: string): Closet | undefin
 /** "MDF (1-03)", or "MDF" with no room. */
 export function closetLabel(closet: Closet): string {
   const room = (closet.room ?? "").trim();
-  return room && room.toLowerCase() !== closet.name.trim().toLowerCase() ? `${closet.name} (${room})` : closet.name;
+  return room && !roomRepeatsName(closet.name, room) ? `${closet.name} (${room})` : closet.name;
 }
 
 /**
@@ -173,12 +174,12 @@ export function hasTwin(closet: NamedCloset, all: readonly NamedCloset[]): boole
 
 /** "IDF 1", or "IDF 1, Building B" when another building has an IDF 1: warnings and hints (bughunt 16). */
 export function closetNameIn(closet: NamedCloset, all: readonly NamedCloset[]): string {
-  return hasTwin(closet, all) ? `${closet.name}, ${closet.building!.trim()}` : closet.name;
+  return hasTwin(closet, all) ? withBuilding(closet.name, closet.building ?? "") : closet.name;
 }
 
 /** "MDF (1-03), Gym" on a campus. */
 export function closetFullLabel(closet: Closet): string {
-  return closet.building ? `${closetLabel(closet)}, ${closet.building}` : closetLabel(closet);
+  return withBuilding(closetLabel(closet), closet.building ?? "");
 }
 
 export function sameBuilding(a: string, b: string): boolean {

@@ -9,6 +9,7 @@ import type { Sheet } from "./sheet.ts";
 import { textBackgroundOf } from "./text-background.ts";
 import { textInkBoxes, type InkBox } from "./text-ink.ts";
 import { viewportBoxInches } from "./sheet.ts";
+import { roomRepeatsName } from "./closet-words.ts";
 
 /**
  * A closet's spot on the plan (first-use ruling 2026-10-03): a boxed tag,
@@ -37,7 +38,7 @@ export function closetSpotText(closet: Pick<Closet, "name" | "room">): string {
   const name = closet.name.trim();
   // A closet named for its room prints once: "MDF", not "MDF (MDF)" (job 46 gap 4). A room that starts with the
   // name prints alone: "IDF (per design)", not "IDF (IDF (per design))" (Hawthorne Library, hub job 84 gap 3).
-  if (!room || room.toLowerCase() === name.toLowerCase()) return closet.name;
+  if (!room || roomRepeatsName(name, room)) return closet.name;
   if (name && room.toLowerCase().startsWith(`${name.toLowerCase()} `)) return room;
   return `${closet.name} (${room})`;
 }
