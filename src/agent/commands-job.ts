@@ -143,7 +143,7 @@ export const JOB_COMMANDS: Command[] = [
           rows: found.cables.rows,
           // The schedule prints more rows than the check reads: cable by others and each leg of a composite cable.
           ...(found.cables.notChecked ? { printedRows: found.cables.rows + found.cables.notChecked, notChecked: `${found.cables.notChecked} rows not checked: cable by others, or a leg of a composite cable` } : {}),
-          ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10) } : {}),
+          ...(found.cables.noLength.length ? { noLength: found.cables.noLength.length, firstNoLength: found.cables.noLength.slice(0, 10), fixNoLength: "Draw a home run, or type --cableLength. A Device on a floor with no closet of its own measures once the riser is marked on its plan: plot closet spot <job> <closet> --sheet <its Page> --riser --at x,y (Lake Drive, hub job 73)." } : {}),
           ...(found.cables.noEnd.length ? { noEnd: found.cables.noEnd.length, firstNoEnd: found.cables.noEnd.slice(0, 10) } : {}),
           // Rows that say TBD because their closet is marked verify in field: owed, and said so on the set.
           ...(found.cables.tbd ? { lengthTbd: found.cables.tbd } : {}),

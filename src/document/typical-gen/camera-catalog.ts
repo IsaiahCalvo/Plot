@@ -100,6 +100,11 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S8543": cam("i-PRO", "WV-S8543", "Multi-Sensor Camera", "iproS8543", 11.81, 3.54, "multiSensor", "802.3at Class 4, 17.3 W", true),
   // Calvary Old Bridge: the indoor 12MP fisheye, Ø 150 x 49.5 mm, 802.3af Class 0, 8.6 W (WV-S4176A datasheet, read 2026-11-03).
   "WV-S4176A": cam("i-PRO", "WV-S4176A", "12MP Indoor 360 degree Fisheye Camera", "iproS4176A", 5.91, 1.95, "fisheye", "802.3af Class 0, 8.6 W"),
+  // Wildwood (hub job 71). The S4576L is the S4556L's outdoor housing with a 12MP sensor: Ø 154 x 60.3 mm on its attachment
+  // plate, 802.3af Class 0, 12.95 W (WV-S4576L family pages, i-pro.com, read 2026-11-14), so it takes the S4556L drawing.
+  "WV-S4576L": cam("i-PRO", "WV-S4576L", "12MP Outdoor 360 degree Fisheye Camera", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.95 W", true),
+  // The S25500-F3L is the S25500-V3LN's housing with a fixed 3.2 mm lens: Ø 154 x 105 mm, 802.3af Class 0, 10.6 W (WV-S25500-F3L data sheet R8, 2026-02).
+  "WV-S25500-F3L": cam("i-PRO", "WV-S25500-F3L", "Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 10.6 W", true),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
@@ -175,6 +180,12 @@ export const MOUNTS: Record<string, Product> = {
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),
   "WV-QJB500-W": mnt("i-PRO", "WV-QJB500-W", "Junction Box Adapter", "iproJbQJB", "box", 6, 1.4),
+  // i-PRO's US mounts on EDC's calculators (Wildwood, hub job 71). PWM485W is the PS485W pendant shroud on the PWM40W wall
+  // bracket, for the S25 domes; PACA4W is a corner adapter under the PWM40W or WV-QWL501-W (PWM485 and PACA4 installation
+  // guides, i-pro.com, read 2026-11-14). Their sizes are not published in text, so each draws at its i-PRO equivalent's size.
+  "PWM485W": mnt("i-PRO", "PWM485W", "Wall Mount and Pendant Shroud Kit", "iproShroudQSR503", "pendant", 8, 2.8),
+  "PWM40W": mnt("i-PRO", "PWM40W", "Wall Mount Bracket", "iproWallQWL501", "arm", 8, 2.8),
+  "PACA4W": mnt("i-PRO", "PACA4W", "Corner Mount Adapter", "iproCornerQCN", "bracket", 3, 7),
   // Hanwha.
   "SBP-329HM": mnt("Hanwha", "SBP-329HM", "Outdoor Mounting Cap", "hwCapSBP329HM", "pendant", 8.6, 2.4),
   "SBP-300HM6": mnt("Hanwha", "SBP-300HM6", "Pendant Kit", "hwPendSBP300HM6", "pendant", 5, 4),

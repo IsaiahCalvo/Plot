@@ -140,8 +140,28 @@ function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
  * printed NVR-1).
  */
 function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]): string {
-  const needs = all.filter((c) => c.key === closet.key || c.field.some((d) => nonVerkadaCamera(host, d)));
+  const keep = recorderClosets(host, all);
+  const needs = all.filter((c) => c.key === closet.key || keep.has(c.key));
   return `NVR-${Math.max(1, needs.findIndex((c) => c.key === closet.key) + 1)}`;
+}
+
+/**
+ * The closets that keep a recorder: one per building, not one per closet with a non-Verkada camera. EDC buys
+ * one NVR per school, and its IDF cameras record over the backbone (Wildwood, hub job 71: Plot put an NVR in
+ * the MDF and the IDF). It goes in the MDF or main closet, else the closet with the most such cameras.
+ */
+function recorderClosets(host: WallFieldHost, all: readonly Closet[]): Set<string> {
+  const buildings = new Map(linkClosetsOf(host as never).map((item) => [item.id, item.building ?? ""]));
+  const best = new Map<string, { key: string; score: number }>();
+  for (const c of all) {
+    const count = c.field.filter((d) => nonVerkadaCamera(host, d)).length;
+    if (count === 0) continue;
+    const score = (/\bMDF\b|\bmain\b/i.test(c.name) ? 100000 : 0) + (c.enclosure ? 0 : 10000) + count;
+    const building = buildings.get(c.key) ?? "";
+    const was = best.get(building);
+    if (!was || score > was.score) best.set(building, { key: c.key, score });
+  }
+  return new Set([...best.values()].map((item) => item.key));
 }
 
 /** A data line to the owner's network: its Patching's switch says so ("School network (by others)"), or none is typed and its Typical sends it there ("(By Others)"). */
@@ -313,6 +333,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   }
   // A recorder he added on the wall (i-PRO's tower NVR on a shelf, Calvary Old Bridge) is this closet's NVR: the rack
   // keeps no second one, and it takes the closet's recorder tag (NVR-1) unless he typed his own.
+  // One recorder per building (recorderClosets): an IDF's cameras record on the MDF's.
+  if (nvr && !recorderClosets(host, all).has(closet.key)) nvr = false;
   const wallNvrAt = nvr ? wall.findIndex((g) => g.kind === "nvr") : -1;
   if (wallNvrAt >= 0 && wall[wallNvrAt]!.added && !edits.get(wall[wallNvrAt]!.key)?.box?.tag?.trim()) wall[wallNvrAt] = { ...wall[wallNvrAt]!, tag: nvrTagFor(host, closet, all) };
   const rackNvr = nvr && wallNvrAt < 0;
@@ -323,7 +345,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;
-  if (nvrTag) own.push({ tag: nvrTag });
+  // A recorder he hid takes no patch panel or switch port (Wildwood gap 7: NVR-2 hidden, still on PP-1 and SW-IDF 1).
+  if (nvrTag && !edits.get("nvr")?.hidden) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
   // Before Land all names the closet's switch, the rack already prints the name it will give (SW-MDF), as the

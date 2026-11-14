@@ -27,12 +27,12 @@ describe("bughunt 36's left item 1: one NVR tag per closet", () => {
     sample();
   }, 180000);
 
-  it("numbers each closet's recorder, so no two wall layouts print NVR-1", () => {
+  it("keeps one recorder per building, in the MDF, so no two wall layouts print NVR-1 (Wildwood, hub job 71)", () => {
     const tags = closetTags(sample());
     const nvrs = [...tags.values()].flatMap((list) => list.filter((tag) => tag.startsWith("NVR")));
-    expect(nvrs).toEqual(["NVR-1", "NVR-2"]);
+    expect(nvrs).toEqual(["NVR-1"]);
     expect(tags.get("MDF (120)")).toContain("NVR-1");
-    expect(tags.get("IDF 1 (110)")).toContain("NVR-2");
+    expect(tags.get("IDF 1 (110)")).not.toContain("NVR-2");
   });
 });
 

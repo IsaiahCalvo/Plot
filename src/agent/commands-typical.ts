@@ -21,6 +21,7 @@ import { findTypicalRef } from "./refs.ts";
 import { renumberTypicalActions } from "../document/typical-numbers.ts";
 import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
+import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { read, write, type Command } from "./command-types.ts";
 
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
@@ -336,8 +337,8 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical swap-part",
-    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name> | --from <library Typical code>[:<part id>])",
-    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn.",
+    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name, or a camera or mount model Plot knows> | --from <library Typical code>[:<part id>])",
+    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn. --part with a camera or mount model Plot's catalog knows (WV-S8544L, PWM40W) draws that product over the drawn camera or mount, its terminals and place kept.",
     run: (ctx, args) => {
       const library = shownLibrary(ctx.root);
       const named = flag(args, "part");
@@ -348,7 +349,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const wiring = typicalWiring(typical);
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
-        const picked = named ? libraryPartNamed(library.parts ?? [], named) : libraryTypicalPart(library.typicals, from!, drawn);
+        const picked = named ? libraryPartNamed(library.parts ?? [], named, drawn) : libraryTypicalPart(library.typicals, from!, drawn);
         // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
@@ -459,11 +460,16 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
   return hit;
 }
 
-function libraryPartNamed(parts: readonly LibraryPart[], name: string): PartSpec {
+function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec): PartSpec {
   const want = name.trim().toLowerCase();
   const hit = parts.find((part) => part.id === want || part.name.toLowerCase() === want) ?? parts.find((part) => part.name.toLowerCase().includes(want) || (part.part.productId ?? "").toLowerCase().includes(want));
-  if (!hit) throw new Error(`The library has no part "${name}". It has: ${parts.map((part) => part.id).join(", ")}. See plot library list.`);
-  return hit.part;
+  if (hit) return hit.part;
+  // A camera or mount Plot's catalog knows draws over the drawn camera or mount: its art, words and size, the drawn part's
+  // terminals and place (i-PRO had no library parts, so Wildwood's R11, N9 and P3 rows were typed by hand, hub job 71).
+  const product = catalogProduct(name);
+  const cameraLike = drawn.kind === "camera" || drawn.kind === "mountKit";
+  if (product && cameraLike && (drawn.kind === "mountKit") === (product.form === undefined)) return withProduct(drawn, product);
+  throw new Error(`The library has no part "${name}". It has: ${parts.map((part) => part.id).join(", ")}${product ? `. ${product.maker} ${product.model} is a ${product.form ? "camera" : "mount"}; drawn part ${drawn.id} is not one` : ""}. See plot library list.`);
 }
 
 /** "Q5" or "Q5:CAM": a library Typical's part, the one with the drawn part's id, else its kind. */

@@ -372,6 +372,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing) continue;
+      // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
+      // Camera)") is drawn and keyed, but the other row buys it (Wildwood, hub job 71: it printed a TBD row).
+      if (/\(included with\b/i.test(part.description)) continue;
       // "Junction Box (See Note 2)" points at a note on the detail Sheet; on this Sheet there is no Note 2 (look pass 11).
       const words = part.description.replace(/\s*\(see note \d+[a-z]?\)/gi, "");
       const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${words}`.toLowerCase();

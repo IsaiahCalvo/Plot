@@ -100,6 +100,9 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S22500-F3L": fixed(95, 3072),
   "i-PRO WV-S4176A": fisheye(183, 2992),
   "i-PRO WV-S8543": heads(3, [100, 43], 2688),
+  // Wildwood (hub job 71): the S25500-F3L is 3.2 mm fixed, 95° across in 16:9 (data sheet R8); the S4576L the S4176A's 12MP fisheye.
+  "i-PRO WV-S25500-F3L": fixed(95, 3072),
+  "i-PRO WV-S4576L": fisheye(183, 2992),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),

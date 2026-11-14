@@ -631,6 +631,7 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s4176a", "WV-S4176A", "lib-camera-ip-p3"],
   ["block-ip-s8543", "WV-S8543", "lib-camera-ip-r10"],
   ["block-ip-s8544", "WV-S8544L", "lib-camera-ip-r3"],
+  ["block-ip-s4576", "WV-S4576L", "lib-camera-ip-p4"],
 ];
 
 export function defaultStencil(): Stencil {

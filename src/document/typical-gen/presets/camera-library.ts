@@ -127,8 +127,35 @@ export const EDC_R11 = onP3Wall(
   [1.5547, 0.972, 0.258, 0.6015],
   { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0.3, -0.05], text: { 84: "5" } }] },
 );
+/**
+ * Wildwood (hub job 71): EDC's calculator buys the S8544L on a corner as the QSR503 shroud bracket on a PWM40W wall
+ * mount over a PACA4W corner adapter, laid out as R11; and the S25500-F3L dome on the PWM485W kit, laid out as R10
+ * (its shroud on the PWM40W arm; the kit is bought as one row, so the arm reads as part of it).
+ */
+/** The PWM485W kit's own arm draws and keys, but the kit's row buys it: no part number of its own. */
+function armInKit(spec: TypicalSpec): TypicalSpec {
+  return { ...spec, parts: spec.parts.map((part) => (part.id === "MK2" ? { ...part, productId: "" } : part)) };
+}
+export const EDC_R16 = onP3Wall(
+  swapDevices(P3_CORNER, "R16", "i-PRO 4-Sensor Multi-Sensor – Corner", { CAM: "WV-S8544L", MK1: "WV-QSR503-W", MK2: "PWM40W", MK3: "PACA4W" }),
+  ["MK3", "MK2", "MK1", "CAM"],
+  [
+    { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+    { items: [57, 58], by: [-0.4845, -0.315] },
+    { items: [81, 82], by: [-0.4845, -0.132] },
+    { items: [83, 84], by: [-0.606, -0.05] },
+  ],
+  [1.5547, 0.972, 0.258, 0.6015],
+  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0.3, -0.05], text: { 84: "5" } }] },
+);
+export const EDC_N26 = onP3Wall(armInKit(swapDevices(RC_P3, "N26", "i-PRO Outdoor Dome – Wall Arm", { CAM: "WV-S25500-F3L", MK1: "PWM485W", MK2: "PWM40W" }, { MK2: "i-PRO, Wall Mount Bracket (included with PWM485W)" })), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.533] },
+  { items: [81, 82], by: [0.257, -0.213] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
 // The F3L dome sits on the ceiling on its own base, as Hanwha's N11 (no mount bought; Calvary's calculator).
 export const EDC_P3 = swapDevices(RC_R1, "P3", "i-PRO 12MP Fisheye – Surface Ceiling", { CAM: "WV-S4176A" });
+export const EDC_P4 = swapDevices(RC_R1, "P4", "i-PRO 12MP Outdoor Fisheye – Surface Ceiling", { CAM: "WV-S4576L" });
 export const EDC_N17 = swapDevices(RC_R1, "N17", "i-PRO Indoor Dome – Surface Ceiling", { CAM: "WV-S22500-F3L" });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
@@ -183,4 +210,4 @@ export const EDC_R15 = onP3Wall(swapDevices(RC_P3, "R15", "Verkada CH52-E Multis
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: EDC_R12.notes });
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_N17, EDC_P3, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
