@@ -1,5 +1,5 @@
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { addableGear, GEAR, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
+import { addableGear, findGear, GEAR, standInFor, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
@@ -158,13 +158,16 @@ export const GEAR_COMMANDS: Command[] = [
   {
     name: "gear add",
     usage: 'plot gear add <job> <closet> <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
-    summary: "Add a box from the catalog (plot gear catalog): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B.",
+    summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B.",
     run: (ctx, args) =>
       write(ctx, args, (document) => {
         const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
-        const what = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
+        const typedPart = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
+        // A part the catalog doesn't know goes in as the box it stands in for, typed as that part (job 122 gap 2).
+        const stand = findGear(typedPart) ? undefined : standInFor(typedPart);
+        const what = stand ? stand.id : typedPart;
         const add = guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
-        const model = flag(args, "model");
+        const model = flag(args, "model") ?? (stand ? typedPart : undefined);
         if (model === undefined) return add;
         // Typed in the same step (Covenant House gap 7: a second JL684B went in as SW24 and was retyped after).
         const after = add.reduce((doc, action) => applyAction({ document: doc, action }), document);

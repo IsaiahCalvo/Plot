@@ -95,6 +95,8 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   if (typeof text !== "string") {
     // Size it from Plot's box, not the box as swapped now.
     const base = { ...item, size: item.plot?.size ?? item.size, ...(item.plot?.units !== undefined ? { units: item.plot.units } : {}) };
+    // A closet with no rack (rack none) hangs its switch on the wall: size it in inches, not rack units (job 122 gap 2).
+    if (gear.closet.setting.rack === "none" && row.where === "wall") delete (base as { units?: number }).units;
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
     if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);

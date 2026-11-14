@@ -154,6 +154,22 @@ export function findGear(text: string): Equipment | undefined {
   return Object.values(GEAR).find((eq) => eq.id.toLowerCase() === want) ?? Object.values(GEAR).find((eq) => eq.partNumber.toLowerCase() === want);
 }
 
+/**
+ * The catalog box a typed part number stands in for when `gear add` is given a part
+ * Plot's catalog doesn't know: a network switch by its family (Netgear GSM/XSM/M4250,
+ * Aruba JL..A, Cisco C9x00/CBS/SG, Ubiquiti USW), sized by the port count the part
+ * names (job 122 gap 2: `gear add GSM4212UX` said "no box"). Undefined when it can't tell.
+ */
+export function standInFor(text: string): Equipment | undefined {
+  const part = text.trim().toUpperCase();
+  const netgear = /^(?:GSM|XSM|MSM|GS|XS)\d{1,2}(\d{2})/.exec(part);
+  const ports = netgear ? Number(netgear[1]) : Number(/(\d+)[- ]?PORT/.exec(part)?.[1] ?? NaN);
+  const isSwitch = netgear || /^(?:JL\d{3}A|C9[23]\d{2}|CBS\d{3}|SG\d{3}|USW|M4[23]50|MS\d{3}|ICX\d{4}|EX\d{4})/.test(part) || /\bSWITCH\b/.test(part);
+  if (!isSwitch) return undefined;
+  if (Number.isFinite(ports) && ports > 0) return ports <= 8 ? GEAR.SW8! : ports <= 28 ? GEAR.SW24! : GEAR.SW48!;
+  return GEAR.SW24!;
+}
+
 /** Wall racks by size, then the floor rack. */
 export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
 
