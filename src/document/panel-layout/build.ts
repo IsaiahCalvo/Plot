@@ -127,6 +127,15 @@ export interface PanelBuild {
   readonly intercomLocks?: readonly { readonly door: JobDoor; readonly supply: PlacedSupply; readonly output: number }[];
   /** His port picks, for the Panel Type: a panel with its own ports gets its own page. */
   readonly pinSig?: string;
+  /**
+   * A subpanel enclosure: its boards run on this controller's RS-485 from another closet (Mountain Lakes HS
+   * gap 2). It holds MR52s (and MR16INs) only, no controller.
+   */
+  readonly controller?: { readonly tag: string; readonly room: string };
+  /** A subpanel enclosure's boards take addresses after this many on its controller's bus. */
+  readonly addressFrom?: number;
+  /** The subpanel enclosures this panel's controller runs over RS-485, each in its own closet. */
+  readonly subpanels?: readonly { readonly tag: string; readonly room: string }[];
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -411,12 +420,15 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const rest = given.filter((door) => !intercoms.includes(door));
   const wired = rest.filter((door) => !door.gateway);
   const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);
+  // Subpanels on another panel's RS-485: Mercury and i-PRO MR52s. Other systems keep a controller in each box.
+  const sub = !!panel.controller && (family === "mercury" || family === "ipro");
   // A gateway (M4) lands its RS-485 pair on this family's reader port words.
   const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
   const lsp = (family === "mercury" || family === "amag" || family === "ipro") && lifeSafetyPower(panel.model);
   const access = family !== "lens";
   const pims = doors.filter((door) => door.gateway || hasGateway(door.wiring)).length;
-  const mercuryBus = (family === "mercury" || family === "ipro") && pims > 0;
+  // A subpanel enclosure has no controller of its own, so a gateway there lands on an MR52's reader port.
+  const mercuryBus = (family === "mercury" || family === "ipro") && pims > 0 && !sub;
   // Door-ajar points ride MR16IN inputs on a Mercury or i-PRO panel, sixteen to a module, and take no reader port.
   const monitors = family === "mercury" || family === "ipro" ? doors.filter(isMonitorDoor) : [];
   // Mercury: each chain of up to 8 gateways shares one controller's Reader 1, so a chain counts as one door
@@ -433,7 +445,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const pick = (count: number) => {
     const amag = family === "amag" ? amagBuild(count) : null;
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : MERCURY_MR16IN));
-    const boardsFor = family === "verkada" ? null : amag ? amag.boards : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const subBoards = sub ? Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52)) : null;
+    const boardsFor = family === "verkada" ? null : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
@@ -585,10 +598,12 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
   const hiddenBoards = all.filter((b) => hand?.hidden.has(b.position));
+  if (panel.controller && !sub) notes.push({ text: `No subpanels: ${panel.tag}'s Panel field names ${panel.controller.tag}, and a ${FAMILY_NAME[family]} panel's boards cannot run on another panel's RS-485. Plot builds ${panel.tag} with its own controller. Clear the field, or use Mercury or i-PRO boards.` });
   return {
     panel, family, enclosure, boards, supplies: supplied, batteries: batteries(family, boards, supplied),
     others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
     ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}), ...(intercomLocks.length > 0 ? { intercomLocks } : {}),
+    ...(sub ? { controller: { tag: panel.controller!.tag, room: panel.controller!.room } } : {}),
   };
 }
 

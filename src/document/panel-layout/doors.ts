@@ -54,6 +54,12 @@ export interface JobPanel {
   /** Null: Plot picks from the doors (Verkada or Mercury). */
   readonly family: PanelFamily | null;
   readonly room: string;
+  /**
+   * The panel whose controller runs this one's boards over RS-485, when its Panel field names another ACP
+   * (Mountain Lakes HS gap 2: one LP1502 in the MDF, its MR52s in a second Trove in an IDF). This enclosure
+   * then holds subpanels only, no controller.
+   */
+  readonly controller?: { readonly id: string; readonly tag: string; readonly room: string };
 }
 
 /** What his Model words say the panel is. */
@@ -73,7 +79,7 @@ export function isPanelDevice(stencil: Stencil, device: Device): boolean {
 
 export function jobPanels(host: PanelHost): JobPanel[] {
   const zones = zoneRoomsOf(host as unknown as Parameters<typeof zoneRoomsOf>[0]);
-  return host.devices
+  const panels: JobPanel[] = host.devices
     .filter((device) => isPanelDevice(host.stencil, device))
     .map((device) => {
       const model = deviceField(device, "model").trim();
@@ -82,6 +88,16 @@ export function jobPanels(host: PanelHost): JobPanel[] {
       return { device, tag: device.name, model, family: familyOfModel(model), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+  // An ACP whose Panel field names another ACP hangs that panel's subpanels in its own enclosure. One step
+  // only: a controller that is itself a subpanel enclosure runs nothing.
+  const named = (panel: JobPanel) => {
+    const text = deviceField(panel.device, "panel").trim().toLowerCase();
+    return text ? panels.find((other) => other !== panel && other.tag.toLowerCase() === text) : undefined;
+  };
+  return panels.map((panel) => {
+    const head = named(panel);
+    return head && !named(head) ? { ...panel, controller: { id: head.device.id, tag: head.tag, room: head.room } } : panel;
+  });
 }
 
 function doorTypical(host: PanelHost, members: readonly Device[]): Typical | undefined {

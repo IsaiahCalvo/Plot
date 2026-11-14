@@ -87,6 +87,8 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
     ...modelHint(build),
     ...typeOf(document, build),
     room: build.panel.room,
+    ...(build.controller ? { controller: build.controller.tag } : {}),
+    ...(build.subpanels?.length ? { subpanels: build.subpanels.map((one) => one.tag) } : {}),
     enclosure: build.enclosure?.model ?? null,
     boards: build.boards.map((board) => ({ position: board.position, model: board.product.model, where: board.where })),
     supplies: build.supplies.map((supply) => ({ tag: supply.tag, model: supply.product.model, role: supply.role })),
@@ -116,7 +118,14 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
   if (model !== undefined) out.push(setField(id, "model", model === "true" ? "" : model));
   const room = flag(args, "room");
   if (room !== undefined) out.push(setField(id, "location", room));
-  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick) or --room "1-03"');
+  // A subpanel enclosure in another closet (Mountain Lakes HS gap 2): its Panel field names its controller.
+  const controller = flag(args, "controller");
+  if (controller !== undefined) {
+    const tag = controller === "true" || /^none$/i.test(controller) ? "" : panelTagRef(document, controller);
+    if (tag && findPanelRef(document, tag).panel.device.id === id) throw new ArgsError("An ACP cannot be its own controller. Name the ACP whose controller runs this one's boards.");
+    out.push(setField(id, "panel", tag));
+  }
+  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03" or --controller ACP-1-01');
   return out;
 }
 
@@ -133,8 +142,8 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|LP1502|MonitorCast|LENS|""] [--room 1-03]',
-    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals.",
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|LP1502|MonitorCast|LENS|""] [--room 1-03] [--controller ACP-1-01|none]',
+    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller over RS-485 from another closet, and the riser draws the RS-485 run between the two closets (its Panel field names the controller; none makes it a full panel again).",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;

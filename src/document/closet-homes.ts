@@ -217,6 +217,8 @@ function panelCloset(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen:
   if (!text || !host.devices || !device.id || seen.has(device.id)) return null;
   const panel = devicesNamedLoosely(host.devices, text).find((item) => item.id !== device.id);
   if (!panel || panel.homeClosetId === NO_HOME_CLOSET) return null;
+  // An ACP whose Panel field names its controller (a subpanel enclosure in an IDF) stays in its own closet.
+  if ((device as Partial<Pick<Device, "blockId">>).blockId === "block-acp" && panel.blockId === "block-acp") return null;
   const own = panel.homeClosetId ? plan.closets.find((closet) => closet.id === panel.homeClosetId) : undefined;
   if (own) return own;
   return placedFloorHome(host, plan, panel, new Set([...seen, device.id]))?.closet ?? null;

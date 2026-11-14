@@ -24,6 +24,7 @@ import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateway
 import { jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
+import { rs485Links } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 import { wirelessLinks } from "./riser-wireless.ts";
@@ -438,7 +439,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const working = (host.devices as readonly Device[]).filter((device) => !isOffJob(device));
   const sound = working.some((device) => MIC_INPUT.test(`${device.name} ${device.description ?? ""} ${deviceField(device, "model")}`)) && !working.some((device) => isStationSpeaker(host, device));
   const cellular = cellularGroups(host, plan, hidden, buildings);
-  return { buildings, closets, groups, backbones: [...plan.backbones, ...wirelessLinks(host, plan)], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
+  return { buildings, closets, groups, backbones: [...plan.backbones, ...wirelessLinks(host, plan), ...(hidden.has("access") ? [] : rs485Links(host, plan))], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
 }
 
 /**
