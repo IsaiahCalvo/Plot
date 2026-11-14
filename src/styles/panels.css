@@ -2597,6 +2597,28 @@ button.sc-sync:hover > span {
   margin-top: 0;
 }
 
+/* Polish plan item 9: every check before issuing reads as one list, its groups split by a hairline,
+   not as separate boxes scattered round the revision fields. */
+.print-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: var(--sp-2) 0;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.print-checks > .print-warn,
+.print-checks > .print-check {
+  margin: 0;
+  border-radius: 0;
+}
+
+.print-checks > .print-check {
+  padding: var(--sp-2);
+  background: var(--fill);
+}
+
 /* Check the printed set: a quiet line until it finds something, then a warning group like the rest. */
 .print-check {
   margin: var(--sp-2) 0;

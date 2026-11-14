@@ -507,17 +507,9 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             </div>
           </div>
           ${draftsHtml(prompt)}
-          ${setHtml(prompt)}
-          ${printedHtml(prompt, disabled)}
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds, prompt.fileStem, prompt.newClouds) : ""}
           ${lockOutHtml(prompt, disabled)}
-          ${overflowHtml(prompt)}
-          ${unprintableHtml(prompt)}
-          ${networkHtml(prompt)}
-          ${panelsHtml(prompt)}
-          ${tbdHtml(prompt)}
-          ${linksHtml(prompt)}
-          ${typicalGapsHtml(prompt)}
+          ${checksHtml(prompt, disabled)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -532,6 +524,16 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
         </form>
       </div>
     </div>`;
+}
+
+/**
+ * Every check before issuing, in one list under the revision fields (polish plan item 9: three blocks of warnings sat
+ * above, between and below the fields, and read like a report). One group per kind, each line with its fix; a list
+ * that empties (Land all, the printed check) only moves what is under it, never the fields he is typing in.
+ */
+function checksHtml(prompt: PrintPrompt, disabled: string): string {
+  const groups = [setHtml(prompt), printedHtml(prompt, disabled), overflowHtml(prompt), unprintableHtml(prompt), networkHtml(prompt), panelsHtml(prompt), tbdHtml(prompt), linksHtml(prompt), typicalGapsHtml(prompt)].filter((html) => html.trim());
+  return groups.length ? `<div class="print-checks" data-print-checks>${groups.join("")}</div>` : "";
 }
 
 /** "Lock the pages that went out" (slice 13, page-states.md): off by default, ruling 2026-10-06. */

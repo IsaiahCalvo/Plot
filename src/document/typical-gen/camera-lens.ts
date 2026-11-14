@@ -103,6 +103,11 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // Wildwood (hub job 71): the S25500-F3L is 3.2 mm fixed, 95° across in 16:9 (data sheet R8); the S4576L the S4176A's 12MP fisheye.
   "i-PRO WV-S25500-F3L": fixed(95, 3072),
   "i-PRO WV-S4576L": fisheye(183, 2992),
+  // Covenant House (hub job 70): the S8563L's three 3.1 mm heads are 108° across at 3328 px; the S85702's two 3.1 mm heads 104° at 3840 px.
+  "i-PRO WV-S4576LA": fisheye(183, 2992),
+  "i-PRO WV-S8563L": heads(3, 108, 3328),
+  "i-PRO WV-S85702-F3L": heads(2, 104, 3840),
+  "i-PRO WV-S85702-F3L1": heads(2, 104, 3840),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),
