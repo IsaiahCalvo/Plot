@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
+import { existingCables, wiringDiagram } from "../src/document/typical-gen/wiring.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { accessSchedule } from "../src/document/set-schedules/access.ts";
 import { alarmChecks, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
@@ -269,5 +270,18 @@ describe("rebuild gaps 50", () => {
     const n25 = lib.typicals.find((t) => t.id === "lib-camera-vk-n25")!;
     expect(n25.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["CD53-E", "ACC-MNT-LBRAC-1"]));
     expect((lib.parts ?? []).map((p) => p.id)).toEqual(expect.arrayContaining(["verkada-cp52-e", "verkada-lbrac"]));
+  });
+  it("A22: a TD63 relaying into an existing panel; existing parts and cables draw dashed and buy nothing (Waldo gap 6)", () => {
+    const lib = builtinTypicalsLibrary();
+    const a22 = lib.typicals.find((t) => t.id === "lib-door-a22")!;
+    expect(a22.parts.filter((p) => p.existing).map((p) => p.key)).toEqual([1, 3, 4]);
+    const spec = a22.wiring!;
+    expect([...existingCables(spec)].sort()).toEqual(["L1", "L2", "L3", "L4"]);
+    const out = wiringDiagram(spec);
+    const dashedRects = out.prims.filter((p) => p.t === "rect" && p.dash && p.tag?.startsWith("device:")).map((p) => p.tag);
+    expect(dashedRects.sort()).toEqual(["device:DC", "device:ES", "device:REX"]);
+    expect(out.prims.some((p) => p.t === "line" && p.tag === "net:A1" && p.dash)).toBe(false);
+    expect(out.prims.some((p) => p.t === "line" && p.tag?.startsWith("net:L4") && p.dash)).toBe(true);
+    expect(out.prims.filter((p) => p.t === "text" && p.s === "(existing)").length).toBe(3);
   });
 });

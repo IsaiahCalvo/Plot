@@ -28,7 +28,7 @@ const isJack = (slot: DeviceSlot) => !!slot.part.internals?.some((i) => i.kind =
 export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   const { part, box } = slot;
   const h = deviceBoxHeight(slot);
-  const out: Prim[] = [{ t: "rect", x: box.x, y: top, w: box.w, h, sw: WEIGHT.box, tag: `device:${part.id}` }];
+  const out: Prim[] = [{ t: "rect", x: box.x, y: top, w: box.w, h, sw: WEIGHT.box, ...(part.existing ? { dash: DASH } : {}), tag: `device:${part.id}` }];
   const panel = isPortPanel(part);
   if (panel) {
     out.push(...drawPortPanel(part, slot.pins, slot.wired, top));
@@ -91,6 +91,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   const font = part.nameFont;
   const words = part.nameLines ? [...part.nameLines] : wrap(part.label, TEXT.name, box.w + 2 * NAME_OVERHANG + 1e-6, { font });
   if (part.byOthers) words.push("(by others)");
+  if (part.existing) words.push("(existing)");
   words.forEach((s, i) =>
     out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName", ...(font ? { font } : {}) }),
   );
