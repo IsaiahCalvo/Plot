@@ -15,7 +15,9 @@ export type PlotPick = { readonly id: string; readonly maker: string; readonly p
 
 /** Can he swap this box's model or hide it? Not a box that is a Device on the plan or part of a panel: change those on the plan. */
 export function fixedBox(item: Pick<GearItem, "deviceId" | "panelTag" | "kind">): boolean {
-  return item.kind === "rack" || item.deviceId !== undefined || item.panelTag !== undefined;
+  // A stand-in panel's box (panelTag null: doors with no ACP on the plan, such as an intercom door's lock supply)
+  // has no Device to change, so the closet's own box commands change it (Clifton access gap 2).
+  return item.kind === "rack" || item.deviceId !== undefined || (item.panelTag !== undefined && item.panelTag !== null);
 }
 
 const EQ_FIELDS = ["id", "kind", "label", "maker", "description", "partNumber", "size", "amps", "power", "units", "doors", "art", "drops"] as const;

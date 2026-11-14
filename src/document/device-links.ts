@@ -98,6 +98,8 @@ export function parseTypicalText(text: string, typicals: readonly Typical[]): Ty
   if (!raw || /^(none|-{1,2}|n\/a)$/i.test(raw)) return { kind: "blank" };
   if (raw.toUpperCase() === "TBD" || raw === "?") return { kind: "tbd" };
   const typical = typicalByCode(typicals, raw);
+  // "none" clears the Typical, as `--closet none` clears the closet (Alpine gap 5), unless the job names a Typical NONE.
+  if (!typical && /^none$/i.test(raw)) return { kind: "blank" };
   if (!typical) throw new DeviceLinkError(`Typical ${raw.toUpperCase()} is not in this Project`);
   return { kind: "ref", typicalId: typical.id };
 }

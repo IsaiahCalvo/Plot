@@ -276,7 +276,8 @@ function place(boards: readonly Board[], enclosure: Enclosure | null): PlacedBoa
 
 /** "1-01" from "ACP-1-01": the part of the tag Schneider repeats on every board and supply (LPS1-C-01, SC1-26-01). */
 export function tagSuffix(tag: string): string {
-  return tag.replace(/^ACP-?/i, "") || tag;
+  // A stand-in panel is "ACP 1" (closet-access.ts): its supply is LPS-1, not "LPS- 1" (Clifton access gap 2).
+  return tag.replace(/^ACP[- ]?/i, "") || tag;
 }
 
 /**
