@@ -1,3 +1,4 @@
+import { rs485Links, rs485Words } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById, deviceNamed } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
@@ -733,7 +734,8 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
   const closets = closetsOf(host);
   const riser = host.sections.flatMap((section) => section.sheets).find((sheet) => sheet.kind === "riser" && sheet.inSet !== false);
   const rows: SetRow[] = [];
-  for (const line of plan.backbones) {
+  // A controller's RS-485 to its subpanels in another closet is pulled too (Mountain Lakes HS gap 2).
+  for (const line of [...plan.backbones, ...rs485Links(host as never, plan)]) {
     const from = plan.closets.find((closet) => closet.id === line.fromClosetId);
     const to = plan.closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to) continue;
@@ -753,7 +755,7 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
           closetText(to, closets),
           to.name,
           "",
-          line.lengthFt ? "Backbone" : feet === null ? "Backbone" : "Backbone, estimate",
+          line.rs485 ? `${rs485Words(line)}${feet === null ? "" : ", estimate"}` : line.lengthFt ? "Backbone" : feet === null ? "Backbone" : "Backbone, estimate",
           feet === null ? "" : `${Math.round(feet)} ft`,
           "",
           riser ? drawingNumber(riser.id) : "",
