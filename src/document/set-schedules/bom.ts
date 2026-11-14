@@ -352,6 +352,17 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   return blockOf(host, device)?.categoryId === "cameras" && MOUNT_ROW.test(`${part.description} ${part.partNumber}`) && !/surge|license/i.test(part.description);
 }
 
+/**
+ * An owner-furnished Device's accessories from its own maker come in the owner's order with it: a BP52 the owner buys
+ * from Verkada brings its ACC-CEL-LTE-2 and ACC-VBX-200WH (Clifton, hub job 124 gap 3). Another maker's part (a lock,
+ * a box, cable) is still EDC's.
+ */
+function ownersAccessory(device: Device, part: TypicalPart, lead: TypicalPart | undefined): boolean {
+  if (!isOwnerFurnished(device) || !lead) return false;
+  const maker = lead.maker.trim().toLowerCase();
+  return !!maker && part.maker.trim().toLowerCase() === maker;
+}
+
 function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const uses = new Map<string, { typical: Typical; devices: Device[] }>();
   for (const device of devices) {
@@ -390,7 +401,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const partUsers = productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted).filter((device) => boughtFor(host, typed, device));
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
