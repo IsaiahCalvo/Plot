@@ -10,6 +10,8 @@ import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { DOOR_VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
 import { DOOR_VERKADA_TD33_MAGLOCK } from "./typical-gen/presets/door-verkada-td33-maglock.ts";
+import { DOOR_VERKADA_TD53_MAGLOCK } from "./typical-gen/presets/door-verkada-td53-maglock.ts";
+import { DOOR_VERKADA_MAGLOCK_PB } from "./typical-gen/presets/door-verkada-maglock-pb.ts";
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
@@ -245,4 +247,36 @@ export const BUILTIN_A16: Typical = {
   cableLabelRule: "IC-xx-yy",
 };
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+/** Cables by code, a code given twice counted twice (A17: the REX's and the push button's E1). */
+const counted = (...codes: string[]): CableSpec => ({ kind: "list", items: [...new Set(codes)].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: codes.filter((one) => one === code).length })) });
+
+const MG600DT = (key: number) => part(key, "Magnetic Lock, 600 lb, Fail-safe, Built-in Door Status Sensor", "Securitron", "MG600DT");
+const PNEUMATIC_PB = (key: number) => part(key, "Request-to-exit Push Button, Pneumatic Time Delay, Form Z");
+
+/**
+ * A TD53 intercom door with a maglock (St John's Tenafly, hub job 38, gap 9): the intercom's relay 1 triggers the
+ * lock supply; the DS161 and the push button break the magnet's power; L3 is the MG600DT's own door status sensor.
+ */
+export const BUILTIN_A17: Typical = {
+  ...verkadaDoor(
+    "lib-door-a17", "A", 17, "Verkada TD53 Intercom Door, Maglock, REX Motion Sensor and Push Button",
+    [
+      part(1, "Video Intercom with Built-in Card Reader", "Verkada", "TD53"),
+      MG600DT(2),
+      part(3, "Request-to-exit Motion Sensor", "Bosch", "DS161"),
+      PNEUMATIC_PB(4),
+      part(5, "Junction Box", "", "", true),
+    ],
+    DOOR_VERKADA_TD53_MAGLOCK, counted("A1", "E1", "L2", "E2", "E1", "D1", "L4", "L3"),
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
+/** An AD34 reader door with a maglock and a push button, no REX motion sensor (St John's Tenafly, gap 9). */
+export const BUILTIN_A18 = verkadaDoor(
+  "lib-door-a18", "A", 18, "Verkada Door, Maglock, Push Button, No REX Motion Sensor",
+  [READER(1), MG600DT(2), PNEUMATIC_PB(3), part(4, "Junction Box", "", "", true)],
+  DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
+);
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
