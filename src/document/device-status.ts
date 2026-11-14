@@ -16,9 +16,14 @@
  * this contract's work. It leaves cable, the riser, the closets, the panels
  * and their power, and the Bill of Materials, which lists it apart under
  * "Future (Phase 2)" (Somerset rebuild, gap 7-4).
+ *
+ * Owner furnished, EDC installs (OFCI): the owner has the unit on hand and EDC
+ * mounts, cables and programs it. It is EDC's work like New (cable, the riser,
+ * patching, power, its Typical's mounts and parts), prints solid with "OF",
+ * and the Bill of Materials lists it without buying the unit (Paramus gap 4).
  */
 
-export const DEVICE_STATUSES = ["new", "existing", "relocate", "remove", "future"] as const;
+export const DEVICE_STATUSES = ["new", "existing", "relocate", "remove", "future", "owner"] as const;
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
 
 /** The old spot of a relocated Device, in Viewport inches on its own Sheet. */
@@ -34,10 +39,15 @@ export function isDeviceStatus(value: unknown): value is DeviceStatus {
   return typeof value === "string" && (DEVICE_STATUSES as readonly string[]).includes(value);
 }
 
-/** EDC's work: a New or relocated Device. Cable, parts, the BOM, the riser, patching and power count only these. */
+/** EDC's work: a New, owner-furnished or relocated Device. Cable, parts, the BOM, the riser, patching and power count only these. */
 export function isWork(device: HasStatus): boolean {
   const status = statusOf(device);
-  return status === "new" || status === "relocate";
+  return status === "new" || status === "relocate" || status === "owner";
+}
+
+/** The owner supplies the unit and EDC installs it: listed on the BOM, not bought. */
+export function isOwnerFurnished(device: HasStatus): boolean {
+  return statusOf(device) === "owner";
 }
 
 /** A Device already on the wall and staying (not relocated). */
@@ -66,6 +76,7 @@ export const STATUS_WORDS: { readonly [Key in DeviceStatus]: string } = {
   relocate: "Existing to relocate",
   remove: "Remove",
   future: "Future (Phase 2)",
+  owner: "Owner furnished, EDC installs",
 };
 
 /** The one-letter mark on the plan and in the Legend: none for New. */
@@ -75,6 +86,7 @@ export const STATUS_MARK: { readonly [Key in DeviceStatus]: string } = {
   relocate: "R",
   remove: "X",
   future: "F",
+  owner: "OF",
 };
 
 /** What the Legend says each mark means. */
@@ -84,6 +96,7 @@ export const STATUS_LEGEND: { readonly [Key in DeviceStatus]: string } = {
   relocate: "Existing to relocate: dashed at the old spot, solid at the new",
   remove: "Existing to remove",
   future: "Future (Phase 2): shown for reference, not in this contract",
+  owner: "Owner furnished, EDC installs",
 };
 
 /** A saved status, or none for New, a missing one, or one Plot does not know. */
@@ -97,7 +110,7 @@ export function parseMovedFrom(value: unknown): { movedFrom?: MovedFrom } {
   return typeof xIn === "number" && typeof yIn === "number" && Number.isFinite(xIn) && Number.isFinite(yIn) ? { movedFrom: { xIn, yIn } } : {};
 }
 
-/** "new", "existing", "relocate", "remove", "future" and the words a person types for them. */
+/** "new", "existing", "relocate", "remove", "future", "owner" and the words a person types for them. */
 export function statusFromWords(text: string): DeviceStatus | null {
   const t = text.trim().toLowerCase();
   if (/^(new|n)$/.test(t)) return "new";
@@ -105,5 +118,6 @@ export function statusFromWords(text: string): DeviceStatus | null {
   if (/^(relocate|relocated|move|r|existing to relocate)$/.test(t)) return "relocate";
   if (/^(remove|removed|demo|demolish|demolition|x|existing to remove)$/.test(t)) return "remove";
   if (/^(future|fut|f|later|phase ?[2-9]|p[2-9]|future \(phase ?[2-9]\))$/.test(t)) return "future";
+  if (/^(owner|of|ofci|by owner|owner furnished|owner furnished,? edc installs|owner-furnished)$/.test(t)) return "owner";
   return null;
 }

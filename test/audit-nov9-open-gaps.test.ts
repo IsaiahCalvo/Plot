@@ -64,8 +64,9 @@ describe("MonitorCast panels (South Amboy)", () => {
     const facts = issueWarnings(docOf(JOB)).filter((line) => /^No (mounting height|back box|part number|voltage|cable|label)/.test(line));
     expect(facts.join(" ")).not.toMatch(/PIM-1-01|DO-1-01/);
     const bom = await cells(JOB, "bom");
-    expect(bom.find((row) => row.group === "Parts" && row["Part Number"] === "PIM400-1501")?.Qty).toBe("1");
-    expect(bom.find((row) => row.group === "Parts" && row["Part Number"] === "NVR-SFL-1-4TB-V5")?.System).toBe("Access Control");
+    // The lead part is bought once, on the Devices row (Greenwich PD gap 2).
+    expect(bom.find((row) => row.group === "Devices" && row["Part Number"] === "PIM400-1501")?.Qty).toBe("1");
+    expect(bom.find((row) => row.group === "Devices" && row["Part Number"] === "NVR-SFL-1-4TB-V5")?.System).toBe("Access Control");
   });
 
   it("buys a MonitorCast door license for each door past the ones its boards and hubs carry", async () => {

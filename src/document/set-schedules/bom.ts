@@ -1,6 +1,6 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
-import { isExisting, isFuture, isWork, statusOf } from "../device-status.ts";
+import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
@@ -21,6 +21,7 @@ import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
+import { typicalWiring } from "../typical-gen-input.ts";
 import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
@@ -262,25 +263,6 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
   return own.length > typed.length && own.toUpperCase().startsWith(base) ? "" : typed;
 }
 
-/**
- * The lead part bought as a typed model: a model Plot knows takes its own maker and words, so an NQ-GA40P3 typed on
- * a V18 AMP no longer reads "Nyquist Amplifier, 2 x 120 W at 70 V" (Kent Place gap 7). Any other keeps the row's words.
- */
-function typedPart(part: Typical["parts"][number], model: string): Typical["parts"][number] {
-  const known = productNamedIn(model);
-  return known ? { ...part, partNumber: model, maker: known.maker, description: known.description } : { ...part, partNumber: model };
-}
-
-/** The Devices by the model they buy: "" for the row's own part number, else each typed model. */
-function byTypedModel(devices: readonly Device[], row: Typical["parts"][number], kind?: string): [string, Device[]][] {
-  const groups = new Map<string, Device[]>();
-  for (const device of devices) {
-    const key = boughtModel(device, row, kind);
-    groups.set(key, [...(groups.get(key) ?? []), device]);
-  }
-  return [...groups.entries()];
-}
-
 /** The LENS cabinet a Block with the LENS panel figure stands for: an expansion, a LENS-2, else the LENS IP head end. */
 function lensCabinet(block: string): Equipment {
   return /^EXP\b/i.test(block) ? LENS_EXP : /LENS-?2/i.test(block) ? LENS_2_HEAD : LENS_IP_HEAD;
@@ -289,7 +271,7 @@ function lensCabinet(block: string): Equipment {
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -297,8 +279,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // A Device with no Typical yet still buys the Model typed on it (South Amboy's NVR, CPC's Algo 8180).
     const lead = typical ? modelLead(typical) : undefined;
     const model = typical ? boughtModel(device, lead?.row, lead?.kind) : typedModel(device);
-    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, devices: [] };
+    // The owner's own unit (owner furnished, or its Typical's key row by others) is listed, not bought (Paramus gaps 3, 4).
+    const owner = isOwnerFurnished(device) || Boolean(lead?.row.byOthers);
+    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, devices: [] };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -312,7 +296,8 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
-      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      const named = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : "";
+      const what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -334,6 +319,18 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
   return { heading: "Devices", rows: bySystem(rows, 1) };
 }
 
+/**
+ * A Typical's junction box with no maker or part ("Junction Box (See Note 2)": the box at the nearest accessible spot)
+ * is a stock box from the supply house, not an unknown: it buys as a 4" square box, weatherproof outside, field supplied.
+ * It read "Junction Box, TBD, TBD" (Greenwich PD gap 3).
+ */
+function genericBox(typical: Typical, part: Typical["parts"][number]): Typical["parts"][number] {
+  if (part.maker.trim() || part.partNumber.trim() || part.byOthers || !/^junction box\b/i.test(part.description.trim())) return part;
+  const views = (typicalWiring(typical)?.context as { views?: { exterior?: boolean }[] } | undefined)?.views ?? [];
+  const outside = views.some((view) => view.exterior) || /exterior|outdoor/i.test(`${typical.title} ${typical.subtitle}`);
+  return { ...part, description: `Junction Box, 4" Square${outside ? ", Weatherproof" : ""}`, maker: "Generic", partNumber: "Field supplied" };
+}
+
 function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const uses = new Map<string, { typical: Typical; devices: Device[] }>();
   for (const device of devices) {
@@ -349,26 +346,21 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurge = enclosureGearOf(host).flatMap((g) => g.wall.filter((item) => item.kind === "surge"));
   const boxSurgeParts = new Set(boxSurge.map((item) => item.partNumber.trim().toUpperCase()));
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
-  const makers = jobMakers(host, devices);
-  // A typed "Ubiquiti NS-5AC" on a row with no maker reads as maker and part (Englewood 19).
-  const splitTyped = (part: Typical["parts"][number]): Typical["parts"][number] => {
-    const [maker, partNumber] = splitMaker(part.maker, part.partNumber, makers);
-    return { ...part, maker, partNumber };
-  };
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
-    const leadOf = modelLead(typical);
-    const lead = leadOf?.row;
-    // A Device whose Model is typed (CD43-E on a CD43 Typical) buys that model, as its schedule prints.
+    const lead = modelLead(typical)?.row;
     const lock = lockPart(typical);
+    // The part that names the Device is bought on its Devices row (maker, part, count): listed again here it counted
+    // each camera twice (Greenwich PD gap 2, East Brunswick gap 2).
     const rows = typical.parts.flatMap((part) =>
       part === lead
-        ? byTypedModel(allUsers, part, leadOf?.kind).map(([model, users]) => [model ? splitTyped(typedPart(part, model)) : part, users] as const)
+        ? []
         : part === lock
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : [[part, allUsers] as const],
     );
-    for (const [part, partUsers] of rows) {
+    for (const [typed, partUsers] of rows) {
+      const part = genericBox(typical, typed);
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
@@ -615,8 +607,11 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const id = build.panel.device.id;
     // A panel marked Existing on the plan is already on the wall: listed, never bought (device-status.ts).
     // A relocated panel is the same panel moved: its boards are not bought again (bughunt 16).
-    const existing = statusOf(build.panel.device) !== "new";
-    const mark = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
+    const status = statusOf(build.panel.device);
+    const existing = status === "existing" || status === "relocate";
+    // An owner-furnished panel is on hand: EDC hangs it, nobody buys it.
+    const byOthers = othersPanels.has(tag) || status === "owner";
+    const mark = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P): P => (byOthers ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.

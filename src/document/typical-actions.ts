@@ -9,7 +9,7 @@ import {
   type CableSpec,
   type TypicalSlot,
 } from "./device-links.ts";
-import { BLOCK_SYMBOL, type Block, type Device, type Stencil } from "./device.ts";
+import { BLOCK_SYMBOL, FIGURE_IDS, type Block, type Device, type FigureId, type Stencil } from "./device.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
 import { libraryCodeOf, withTypeRefs } from "./typical-numbers.ts";
@@ -82,7 +82,7 @@ export type TypicalAction =
   /** A new Block for a device kind the Stencil lacks (block-add.ts): name, figure, tag prefix, Category. */
   | { readonly type: "addBlock"; readonly name: string; readonly figure: string; readonly prefix?: string; readonly category?: string; readonly typicalId?: string }
   /** Rename a Block, or give it the words its box prints on the plan (null: back to the name's). */
-  | { readonly type: "editBlock"; readonly blockId: string; readonly name?: string; readonly symbol?: string | null }
+  | { readonly type: "editBlock"; readonly blockId: string; readonly name?: string; readonly symbol?: string | null; readonly figure?: string }
   /** Take an unused Block out of the job's Blocks. */
   | { readonly type: "deleteBlock"; readonly blockId: string }
   /** Move placed Devices to another Block, keeping their tags. */
@@ -388,8 +388,12 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       if (name && host.stencil.blocks.some((block) => block.id !== current.id && block.name.toLowerCase() === name.toLowerCase())) throw new TypicalActionError(`The job already has a Block named ${name}`);
       const symbol = typeof action.symbol === "string" ? action.symbol.trim().toUpperCase() : action.symbol;
       if (typeof symbol === "string" && !BLOCK_SYMBOL.test(symbol)) throw new TypicalActionError("A Block's symbol is 2 to 4 capital letters, like ACP");
+      // A Block made with the wrong figure (a radio made a clock repeater) changes figure in place: its Devices keep their
+      // tags and spots (Paramus gap 1: it had to be deleted and redone, and its tags restarted at -05).
+      const figure = action.figure?.trim();
+      if (figure !== undefined && !(FIGURE_IDS as readonly string[]).includes(figure)) throw new TypicalActionError(`A figure is one of ${FIGURE_IDS.join(", ")}`);
       const { symbol: _old, ...rest } = current;
-      const next: Block = { ...(symbol === undefined ? current : rest), ...(name ? { name } : {}), ...(typeof symbol === "string" ? { symbol } : {}) };
+      const next: Block = { ...(symbol === undefined ? current : rest), ...(name ? { name } : {}), ...(typeof symbol === "string" ? { symbol } : {}), ...(figure ? { figure: figure as FigureId } : {}) };
       return { stencil: { ...host.stencil, blocks: host.stencil.blocks.map((block) => (block.id === current.id ? next : block)) } };
     }
     case "deleteBlock": {

@@ -57,7 +57,7 @@ describe("device status", { timeout: 120000 }, () => {
   });
 
   it("refuses words it does not know, and --to without relocate", async () => {
-    expect(await refused("device", "status", JOB, "C-1-01", "gone")).toMatch(/new, existing, relocate, remove or future/);
+    expect(await refused("device", "status", JOB, "C-1-01", "gone")).toMatch(/new, existing, relocate, remove, future or owner/);
     expect(await refused("device", "status", JOB, "C-1-03", "remove", "--to", "1,1")).toMatch(/relocate/);
   });
 
@@ -109,5 +109,25 @@ describe("device status", { timeout: 120000 }, () => {
     expect(buildRiserModel(doc as never).groups.flatMap((g) => g.deviceIds)).toEqual([]);
     const cams = await cells("camera");
     expect(cams.map((r) => r["Device Name"])).toContain("C-1-03 (Future)");
+  });
+  it("cables and patches an owner-furnished Device and lists it on the BOM without buying it (Paramus gap 4)", async () => {
+    await ok("device", "status", JOB, "C-1-03", "owner");
+    expect(byName("C-1-03").status).toBe("owner");
+    expect((await cells("cable")).map((r) => r.From)).toEqual(["C-1-03"]);
+    expect(patchingRowsOf(docOf()).map((r) => r.tag)).toEqual(["C-1-03"]);
+    const shown = (await ok("schedule", "show", JOB, "bom")) as { groups: { heading: string; rows: { cells: Record<string, string> }[] }[] };
+    const devices = shown.groups.find((g) => g.heading === "Devices")!;
+    expect(devices.rows.map((r) => r.cells.Description)).toEqual([expect.stringMatching(/\(owner furnished, EDC installs\)$/)]);
+    expect(shown.groups.find((g) => g.heading === "Parts")?.rows.some((r) => r.cells["Part Number"] === devices.rows[0]!.cells["Part Number"]) ?? false).toBe(false);
+  });
+
+  it("changes a Block's figure in place, its Devices keeping their tags (Paramus gap 1)", async () => {
+    await ok("block", "add", JOB, "--name", "PTP", "--figure", "repeater");
+    await ok("device", "add", JOB, "--block", "PTP", "--sheet", "B01", "--at", "20,8");
+    await ok("block", "edit", JOB, "PTP", "--figure", "equipment");
+    const doc = docOf();
+    expect(doc.stencil.blocks.find((b) => b.name === "PTP")!.figure).toBe("equipment");
+    expect(doc.devices.some((d) => d.name === "PTP-1-01")).toBe(true);
+    expect(await refused("block", "edit", JOB, "PTP", "--figure", "radio")).toMatch(/A figure is one of/);
   });
 });
