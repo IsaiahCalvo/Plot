@@ -86,7 +86,7 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
 
 const WALLS: readonly WallKind[] = ["new", "existing"];
 const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
-const RACKS: readonly RackChoice[] = ["auto", "6", "12", "18", "existing"];
+const RACKS: readonly RackChoice[] = ["auto", "6", "12", "18", "25", "42", "existing"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -150,7 +150,7 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|existing] [--plot wall,network,rack,switches|all]",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|25|42|existing] [--plot wall,network,rack,switches|all]",
     summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba or Cisco Meraki), and the rack (auto: Plot sizes it; 6, 12 or 18U; or the existing rack, by others). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -162,11 +162,11 @@ export const CLOSET_COMMANDS: Command[] = [
         const switches = flag(args, "switches")?.toLowerCase();
         const rack = flag(args, "rack")?.toLowerCase().replace(/u$/, "");
         const plot = flag(args, "plot")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki, --rack auto|6|12|18|existing, or --plot wall,network,rack,switches|all");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki, --rack auto|6|12|18|25|42|existing, or --plot wall,network,rack,switches|all");
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
-        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 or existing, not "${flag(args, "rack")}"`);
+        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 (wall racks), 25, 42 (floor cabinets) or existing, not "${flag(args, "rack")}"`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba or meraki, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);

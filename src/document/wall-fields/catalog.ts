@@ -64,6 +64,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
   RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 18U", partNumber: "", size: { h: 38.5, w: 23.4, d: 17.3 }, units: 18 },
   RACK40: { id: "RACK40", kind: "rack", label: "Wall Rack, 40U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 40U", partNumber: "11792-712", size: { h: 78.1, w: 21.7, d: 12.2 }, units: 40 },
+  // Floor-standing cabinets for a closet whose gear wants a full enclosure (St John's gap 7: the design buys a
+  // Tripp Lite SR25UB in each closet). Sizes from Tripp Lite's SmartRack data sheets, H x W x D in inches.
+  RACK25F: { id: "RACK25F", kind: "rack", label: "Floor Cabinet, 25U", maker: "Tripp Lite", description: "SmartRack 25U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR25UB", size: { h: 47.75, w: 23.62, d: 43.12 }, units: 25 },
+  RACK42F: { id: "RACK42F", kind: "rack", label: "Floor Cabinet, 42U", maker: "Tripp Lite", description: "SmartRack 42U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR42UB", size: { h: 78.5, w: 23.62, d: 43.12 }, units: 42 },
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   PP6A: rackItem("PP6A", "patchPanel", "Patch Panel, 24P, CAT6A", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6A Jacks", "CPP24FMWBLY + CJ6X88TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
@@ -148,7 +152,7 @@ export function findGear(text: string): Equipment | undefined {
 export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
 
 /** The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, or the existing rack, by others. */
-export type RackChoice = "auto" | "6" | "12" | "18" | "existing";
+export type RackChoice = "auto" | "6" | "12" | "18" | "25" | "42" | "existing";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki";
@@ -164,7 +168,10 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 
-export const RACK_BY_CHOICE: Readonly<Record<"6" | "12" | "18", Equipment>> = { "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18! };
+export const RACK_BY_CHOICE: Readonly<Record<"6" | "12" | "18" | "25" | "42", Equipment>> = { "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+
+/** Racks that stand on the floor, not hung on the plywood. */
+export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK25F", "RACK42F"]);
 
 /** Rack gear: it takes rack units and snaps to a rack's U rows on a wall you draw yourself (BUILD-PLAN slice 18). */
 export const RACK_GEAR_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "nvr"]);
