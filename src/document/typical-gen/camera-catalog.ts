@@ -117,6 +117,18 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S4576LA": cam("i-PRO", "WV-S4576LA", "12MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.95 W", true),
   "WV-S8563L": cam("i-PRO", "WV-S8563L", "3 x 6MP Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
   "WV-S85702-F3L": cam("i-PRO", "WV-S85702-F3L", "2 x 4K Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
+  // A camera the owner furnishes, model not known (Schweid & Sons, hub job 101: EDC cables and terminates, the owner hangs his
+  // own cameras). Drawn as a plain fixed dome at the Axis P3245-V's size, the most common small dome; nothing is bought for it.
+  OFE: cam("", "OFE", "Camera, Owner Furnished, Model by Owner", "axisP3245V", 5.86, 4.06, "dome", "PoE, per the owner's camera"),
+  // The 2026 i-PRO 4K line (North Plainfield DPW, hub job 102). S25700-V2LN: Ø154 x 105 mm, 802.3af Class 0, 11.5 W (WV-S25700-V2LN
+  // Letter R9, 2026-03): the S25500-V3LN's housing. S15700-V2LN: Ø133 x 383 mm, 802.3af Class 2, 3.8 W (as a reseller's copy of the
+  // data sheet gives it; the X15700-V2L in the same body says 802.3at Class 4, 14 W, so check the PoE budget against the data
+  // sheet). S15701-Z3L: Ø168 x 403 mm with its sunshade in, 802.3at Class 4, 24.8 W (i-pro.com product page, read 2026-11-14); no
+  // drawing of its own here, so it takes the S15500 bullet drawing. S8574L: four 4K heads, Ø300 x 90 mm, 802.3at Class 4, 25.4 W.
+  "WV-S25700-V2LN": cam("i-PRO", "WV-S25700-V2LN", "4K Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 11.5 W", true),
+  "WV-S15700-V2LN": cam("i-PRO", "WV-S15700-V2LN", "4K Outdoor Bullet Camera", "iproS15500", 15.08, 5.24, "bullet", "802.3af Class 2, 3.8 W", true),
+  "WV-S15701-Z3L": cam("i-PRO", "WV-S15701-Z3L", "4K Outdoor Bullet Camera, 30x Zoom", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W", true),
+  "WV-S8574L": cam("i-PRO", "WV-S8574L", "4 x 4K Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
   // i-PRO's U line (OneKey Omega, hub job 85; i-PRO datasheets read 2026-11-14): U31401-F2L Ø104 x 51 mm, 802.3af
   // Class 2 5.3 W; U2540LA Ø109 x 62 mm, 802.3af; U85402-V2L 250 x 150 x 105 mm, 802.3at; U65301-Z1 Ø165 x 139 mm,
   // 802.3af/at or 12 VDC; S1536LA Ø133 x 383 mm. Drawn with the nearest i-PRO art of the same shape.

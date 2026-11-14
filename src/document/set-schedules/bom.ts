@@ -323,7 +323,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const [maker, part] = splitMaker(typedMaker ?? first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : bucket.model ? maker : "", typical ? tbd(part, false) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };

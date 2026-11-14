@@ -107,6 +107,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.
   NVRSFL: { id: "NVRSFL", kind: "nvr", label: "NVR on Shelf", maker: "i-PRO", description: "Video Insight SFL-1 Tower NVR, 20 TB, on a Wall Shelf", partNumber: "NVR-SFL-1-20TB-V8", size: { h: 13.4, w: 3.6, d: 11.7 }, amps: 2.2, drops: 1 },
+  // i-PRO's 1U rack recorder (North Plainfield DPW, hub job 102; OneKey Omega, job 85). NVR-RL-1 data sheet: 1U, 1.7 H x 17.1 W x
+  // 21.5 D in, 20.1 lb, one 300 W fixed supply (2.5 A at 120 VAC at most), 2 x 1 GbE, 3 x 16 TB in RAID 5 (48 TB raw, 32 TB usable).
+  NVRRL: rackItem("NVRRL", "nvr", "NVR", "i-PRO", "Video Insight RL-1 Rack NVR, 48 TB raw (32 TB usable, RAID 5)", "NVR-RL-1-48TB-V8", 1, { size: { h: 1.7, w: 19, d: 21.5 }, amps: 2.5, drops: 1 }),
   // Verkada's PoE++ injectors (poe-injectors.ts). ACC-POE-90W data sheet: 802.3bt Type 4, 90 W out, 100-240 VAC 2.5 A in,
   // 166 x 80 x 44 mm, wall mount only, one GbE PoE port; amps are its 90 W at 120 VAC. The 60 W high-surge one feeds the
   // AC12 (Verkada's listing): no size is published, so it is drawn at the 90 W one's. ACC-POE-60W is the older 60 W

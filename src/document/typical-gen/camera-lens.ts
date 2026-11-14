@@ -110,6 +110,12 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S4576L": fisheye(183, 2992),
   // Covenant House (hub job 70): the S8563L's three 3.1 mm heads are 108° across at 3328 px; the S85702's two 3.1 mm heads 104° at 3840 px.
   "i-PRO WV-S4576LA": fisheye(183, 2992),
+  // The 2026 4K line (hub job 102), 16:9: S25700-V2LN 4.3-8.6 mm 101° to 52°; S15700-V2LN 104° to 53°; S15701-Z3L 4.5-135 mm
+  // 62° to 2.5°; S8574L four 3.1 mm heads at 108°, all 3840 px.
+  "i-PRO WV-S25700-V2LN": zoom(101, 52, 3840),
+  "i-PRO WV-S15700-V2LN": zoom(104, 53, 3840),
+  "i-PRO WV-S15701-Z3L": zoom(62, 2.5, 3840),
+  "i-PRO WV-S8574L": heads(4, 108, 3840),
   "i-PRO WV-S8563L": heads(3, 108, 3328),
   "i-PRO WV-S85702-F3L": heads(2, 104, 3840),
   "i-PRO WV-S85702-F3L1": heads(2, 104, 3840),

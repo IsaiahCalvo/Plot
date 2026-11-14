@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
@@ -119,7 +119,7 @@ function iproTypical(spec: TypicalSpec): Typical {
   return { ...base, id, library: { id, version: 1 }, parts: keyed };
 }
 
-export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11, EDC_R16, EDC_N26].map(iproTypical);
+export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11, EDC_R16, EDC_N26, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20].map(iproTypical);
 
 /**
  * EDC's Hanwha cameras (Luxfer rebuild, job 47 gap 1): N11, the XND-C6083RV dome on the ceiling, and R4, the
@@ -145,3 +145,10 @@ export const HANWHA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly
 ];
 
 export const BUILTIN_HANWHA_CAMERAS: readonly Typical[] = HANWHA_CAMERA_BLOCKS.map((item) => item.spec).map(hanwhaTypical);
+
+/** N33, a camera the owner furnishes (hub job 101): `device add --block C --typical N33` cables it with no camera bought. */
+export const BUILTIN_OFE_CAMERA: Typical = (() => {
+  const base = cameraTypical(EDC_N33);
+  const id = "lib-camera-ofe-n33";
+  return { ...base, id, library: { id, version: 1 } };
+})();
