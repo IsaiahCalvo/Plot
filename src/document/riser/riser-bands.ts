@@ -1,5 +1,5 @@
-import { sameBuilding } from "../closets.ts";
-import { U } from "./riser-geom.ts";
+import { closetOwnLabel, sameBuilding } from "../closets.ts";
+import { BACKBONE_LANE_GAP, U } from "./riser-geom.ts";
 import { textWidth, wrapHead, wrapLabel } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel, DirectRun } from "./riser-model.ts";
 
@@ -321,6 +321,9 @@ function rows(groups: readonly RiserGroup[], widthUnits: number): GroupRow[] {
   });
 }
 
+/** Clear room a closet box keeps from its column's edge (u), as a column of its own room leaves: its backbone lanes and their counts stand there. */
+const BOX_EDGE_U = 40;
+
 export function buildingLayout(model: RiserModel, building: string, widthUnits: number, only?: ClosetPart): BuildingLayout {
   const entry = model.buildings.find((item) => sameBuilding(item.name, building));
   if (!entry) return { columns: [], columnOf: new Map(), bands: [], f: 1, spans: [] };
@@ -342,7 +345,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
     // One closet a floor already draws as wide as the Sheet lets it; the cut is for closets side by side.
     return left || count === 1 ? 0 : NO_LEFT_CUT;
   });
-  const spans = wide.map((span, col) => span - cuts[col]!);
+  const lay = (spans: readonly number[]) => {
   const total = spans.reduce((sum, span) => sum + span, 0);
   const f = Math.min(widthUnits / total, 1.35);
   let x = 0;
@@ -355,12 +358,28 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
     const room = colW - (columnGeom(x, colW, spans[col]!, f, 0, cuts[col]).boxX - x) - 40;
     // Never narrower than its own parts, whatever the column leaves: Englewood's "NETWAYSP8WP PoE+ Switch" stuck out
     // past its closet's edge (look pass nine). With the gear dropped under the stack that is the least a box can be.
+    // Its name under it ends before its backbone lane, 12 u past its side (West Milford park: "Parking Lot Pole
+    // (Existing Pole near the Parking Lot)" ran through its own dashed wireless lane).
+    const named = (info: RiserClosetInfo) => widthU(closetOwnLabel(info.closet), true) + 6 + 3 - BACKBONE_LANE_GAP;
     const tight = Math.max(0, ...inCol(col).map((info) => closetLeastWidth(info, f)));
-    const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least, tight));
+    const boxW = Math.max(Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least, tight)), ...inCol(col).map(named));
     const geom = columnGeom(x, colW, span, f, boxW, cuts[col]);
     x += colW;
     return geom;
   });
+  return { f, columns };
+  };
+  // A box its own gear holds wider than its column gives its column the room, and every column shrinks to pay
+  // for it: the third pole enclosure at West Milford park (job 57) ran past the Sheet's edge into the title block.
+  const spans = wide.map((span, col) => span - cuts[col]!);
+  let grown = spans;
+  let { f, columns } = lay(spans);
+  for (let pass = 0; pass < 4; pass += 1) {
+    const over = columns.map((geom) => Math.max(0, geom.boxX + geom.boxW + BOX_EDGE_U - geom.end));
+    if (over.every((value) => value < 0.5)) break;
+    grown = grown.map((span, col) => span + over[col]! / f);
+    ({ f, columns } = lay(grown));
+  }
   const bands = entry.floors.map((floor, level): Band => {
     const cols = columns.map((geom, col): BandColumn => {
       const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor && mine(group.closetId) && (columnOf.get(group.closetId) ?? 0) === col);

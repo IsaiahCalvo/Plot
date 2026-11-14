@@ -10,7 +10,8 @@ import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
-import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
+import { closetPlanOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
+import { reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
 import { deviceField, findBlock, findCategory, findSeries, type Device } from "../device.ts";
@@ -111,12 +112,16 @@ export function patched(code: string): boolean {
 export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
+/** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
+export type RiserCellular = { readonly key: string; readonly building: string; readonly head: string; readonly tags: string; readonly deviceIds: readonly string[] };
 
 export type RiserModel = {
   readonly buildings: readonly RiserBuilding[];
   readonly closets: readonly RiserClosetInfo[];
   readonly groups: readonly RiserGroup[];
   readonly backbones: readonly Backbone[];
+  /** Devices that reach the cloud by cell and land in no closet (West Milford park's pole cameras on GC31-E gateways). */
+  readonly cellular?: readonly RiserCellular[];
   readonly hidden: readonly RiserSystem[];
   /** Floors the job's plan Sheets name another way than Plot would (riser-words.ts planFloorNames). */
   readonly floorNames?: FloorNames;
@@ -411,7 +416,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // Mic and line inputs with no paging station make a sound system, not a paging one (Elizabeth gym, gap 4).
   const working = (host.devices as readonly Device[]).filter((device) => !isOffJob(device));
   const sound = working.some((device) => MIC_INPUT.test(`${device.name} ${device.description ?? ""} ${deviceField(device, "model")}`)) && !working.some((device) => isStationSpeaker(host, device));
-  return { buildings, closets, groups, backbones: [...plan.backbones, ...wirelessLinks(host, plan)], hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
+  const cellular = cellularGroups(host, plan, hidden, buildings);
+  return { buildings, closets, groups, backbones: [...plan.backbones, ...wirelessLinks(host, plan)], ...(cellular.length ? { cellular } : {}), hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
 }
 
 /**
@@ -589,4 +595,34 @@ function onSitePlan(host: RiserHost, device: Device): boolean {
   const sheetId = device.placement.sheetId;
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
   return sheet ? isSitePlanSheet(sheet) : false;
+}
+
+/**
+ * Devices that reach the cloud over the cell network and land in no closet: each its own LTE gateway, no cable
+ * (West Milford park, job 57: three pole cameras on GC31-E gateways drew on no riser). They hang on the riser of
+ * their plan's building, else the main closet's, beside a cell cloud.
+ */
+function cellularGroups(host: RiserHost, plan: ClosetPlan, hidden: ReadonlySet<RiserSystem>, buildings: readonly RiserBuilding[]): RiserCellular[] {
+  if (buildings.length === 0) return [];
+  const main = plan.closets.find((closet) => closet.id === plan.mainId) ?? plan.closets[0];
+  const fallback = main?.building ?? buildings[0]!.name;
+  const buckets = new Map<string, { building: string; devices: Device[] }>();
+  for (const device of host.devices as readonly Device[]) {
+    const system = deviceSystem(host, device);
+    if (!system || hidden.has(system) || isOffJob(device) || !isWork(device) || deviceHome(host, device)) continue;
+    const words = `${findBlock(host.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`;
+    if (!reachIsCell(device, words)) continue;
+    const own = deviceBuilding(host, device);
+    const building = buildings.find((item) => sameBuilding(item.name, own))?.name ?? buildings.find((item) => sameBuilding(item.name, fallback))?.name ?? buildings[0]!.name;
+    const key = `cellular|${building.toLowerCase()}|${device.seriesId}`;
+    const bucket = buckets.get(key) ?? { building, devices: [] };
+    bucket.devices.push(device);
+    buckets.set(key, bucket);
+  }
+  return [...buckets.entries()]
+    .map(([key, bucket]) => {
+      const devices = [...bucket.devices].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      return { key, building: bucket.building, head: groupHead(host, devices), tags: tagRange(devices), deviceIds: devices.map((device) => device.id) };
+    })
+    .sort((a, b) => a.head.localeCompare(b.head));
 }
