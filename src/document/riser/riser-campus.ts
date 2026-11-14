@@ -1,5 +1,5 @@
 import { closetOwnLabel, sameBuilding } from "../closets.ts";
-import { backboneText, EXISTING_WORDS, WIRELESS_DASH } from "./riser-draw-backbones.ts";
+import { backboneText, backboneWordLines, EXISTING_WORDS, WIRELESS_DASH } from "./riser-draw-backbones.ts";
 import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
@@ -86,7 +86,11 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     const words = backboneText({ ...backbone, existing: undefined }, input);
     // A lane that leaves upward would run through words set by the tick: they start past the lane (South Amboy, look pass nine).
     const up = (a.building === b.building ? yb : bottom) < ya - 1;
-    if (!backbone.existing || backbone.cables.length > 0) out.push(text(u.x(up ? la + 3 : tx + 3), u.x(ya - 5.1), words, { size, trace }));
+    // The words stay inside the building's box: a long run ("Wireless Link: PTP-1-01 to PTP-1-02") breaks onto
+    // lines stacked over the run (riser walk, Nov 14: Paramus's radio words ran through the box's dashed edge).
+    const wx = up ? la + 3 : tx + 3;
+    const lines = backboneWordLines(words, a.x + a.w + CAMPUS.side - 8 - 3 - wx);
+    if (!backbone.existing || backbone.cables.length > 0) lines.forEach((line, k) => out.push(text(u.x(wx), u.x(ya - 5.1 - (lines.length - 1 - k) * U.linePitch), line, { size, trace })));
     if (backbone.existing) out.push(text(u.x(backbone.cables.length > 0 ? la + 3 : tx + 3), u.x(backbone.cables.length > 0 ? ya + 9 : ya - 5.1), EXISTING_WORDS, { size, trace, italic: true }));
   });
   out.push(text(u.x(U.floorInset), u.x(top - HEADING_U), "Backbone cables between closets", { bold: true, size }));
