@@ -47,7 +47,22 @@ describe("Gamer's Choice: a door and window sensor is no camera", () => {
     const i11 = lib.find((t) => t.parts.some((row) => row.partNumber.includes("QC11")));
     expect(i11).toBeDefined();
     expect(typicalCamera(i11!)).toBeNull();
-    const words = { ...i11!, kind: "camera" as const, wiring: null, parts: [{ ...i11!.parts[0]!, maker: "Acme", partNumber: "X9", description: "Multi-Sensor Camera" }] };
+    const words = { ...i11!, kind: "camera" as const, wiring: undefined, parts: [{ ...i11!.parts[0]!, maker: "Acme", partNumber: "X9", description: "Multi-Sensor Camera" }] };
     expect(typicalCamera(words)?.product).toBe("Acme X9");
+  });
+});
+
+describe("Plumsted: Verkada AL54 wireless locks on a WH32 hub", () => {
+  it("ships C4 and M16, pairs the AL54 with the WH32, and knows the hub's reach", async () => {
+    const { DOOR_WIRELESS_C4, GATEWAY_M16 } = await import("../src/document/typical-gen/presets/door-wireless-al54.ts");
+    const { gatewayForLine, gatewayProductOf, isWirelessDoor, lockLineOf } = await import("../src/document/panel-layout/wireless.ts");
+    const { reachForProduct } = await import("../src/document/radio-range.ts");
+    expect(lockLineOf(DOOR_WIRELESS_C4)).toBe("vlink");
+    expect(isWirelessDoor({ wiring: DOOR_WIRELESS_C4 })).toBe(true);
+    expect(gatewayProductOf(GATEWAY_M16)).toMatchObject({ model: "WH32", locks: 16, reachFt: 150 });
+    expect(gatewayForLine("vlink")?.type).toBe("M16");
+    expect(reachForProduct("Verkada WH32")?.reachFt).toBe(150);
+    const ids = builtinTypicalsLibrary().typicals.map((t) => t.library?.id);
+    expect(ids).toEqual(expect.arrayContaining(["lib-door-c4", "lib-misc-m16"]));
   });
 });

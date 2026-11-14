@@ -18,6 +18,7 @@ import { BUILTIN_INTRUSION } from "./typicals-builtin-intrusion.ts";
 import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
 import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
 import { GATEWAY_M10 } from "./typical-gen/presets/gateway-gwe.ts";
+import { DOOR_WIRELESS_C4, GATEWAY_M16 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { GATEWAY_M12 } from "./typical-gen/presets/gateway-pim1501.ts";
 import { SERVER_M13 } from "./typical-gen/presets/server-shelf.ts";
 import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
@@ -149,6 +150,35 @@ const BUILTIN_C3: Typical = {
 /** M10: the ENGAGE gateway, a Schlage GWE near the locks, one L6 on the panel's RS-485 gateway bus. */
 const BUILTIN_M10: Typical = systemTypical(GATEWAY_M10, "misc", "Wireless Lock Gateway (Schlage ENGAGE GWE)", ["Schlage"]);
 
+/** C4: Verkada's AL54 wireless lock alone at the door, on its WH32 hub (M16) by vLink. No cable (Plumsted MUA, hub job 75). */
+const BUILTIN_C4: Typical = {
+  id: "lib-door-c4",
+  kind: "door",
+  family: "C",
+  number: 4,
+  title: "Layout and Wiring",
+  subtitle: "Wireless Lock on its Hub (Verkada AL54, Type M16)",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [
+    part(1, "Door Position, built into the AL54 lock"),
+    part(2, "Wireless Lock, AL54 Cylindrical, Card Reader, REX and Door Position in the Lock, vLink 915 MHz, 8 AA Batteries", "Verkada", "AL54-CY-CC-01-26-HW"),
+  ],
+  operation: {
+    ingress: "The lock reads the card and sends it by vLink radio to its hub (Verkada WH32, Type M16), which passes it to the AC12 over RS-485. A valid card unlocks the outside lever.",
+    egress: "Free egress at all times by the inside lever. The lock reports door position, held open and forced open through the hub.",
+    fireAlarm: "Battery lock, no wire to cut. It stays as it is; the inside lever always lets people out.",
+  },
+  notes: DOOR_WIRELESS_C4.notes?.paragraphs.slice(3) ?? [],
+  defaultCable: { kind: "none" },
+  cableLabelRule: "",
+  pinned: false,
+  library: { id: "lib-door-c4", version: 1 },
+  wiring: DOOR_WIRELESS_C4,
+};
+
+/** M16: the WH32 hub for AL54 locks, on the ceiling or wall near them, one L6 to the AC12's reader port. */
+const BUILTIN_M16: Typical = systemTypical(GATEWAY_M16, "misc", "Wireless Lock Gateway (Verkada WH32 Hub for AL54 Locks)", ["Verkada"]);
+
 /** M12: the AD-400 hub that is its own controller, a Schlage PIM400-1501 on PoE, one CAT6 to the switch. */
 const BUILTIN_M12: Typical = systemTypical(GATEWAY_M12, "misc", "Wireless Lock Hub with Controller (Schlage PIM400-1501, PoE)", ["Schlage"]);
 
@@ -182,7 +212,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",

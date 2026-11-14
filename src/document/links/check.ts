@@ -80,7 +80,11 @@ function detailLanded(host: CheckHost, run: CableRun, device: Device | undefined
   const mine = wiringCablesOf(host, run, typical) ?? [];
   // A door released with no panel at all (Covenant House, hub job 70: strikes on a lock power supply's relay, released
   // from the front desk): a cable whose detail ends it on the lock power supply has that far end, homePart or not.
-  if (mine.some((cable) => notPanel(cable.home) && /\block power supply\b|\bLPS\b/i.test(cable.home ?? ""))) return true;
+  // Only a door no panel runs: no card reader, and no cable of its detail goes to a panel (an A1 with its ACP missing
+  // still has a far end owed, bughunt 1 finding 12).
+  const spec = typical.wiring;
+  const panelFree = !!spec && !spec.parts.some((part) => part.kind === "cardReader") && spec.cables.every((cable) => notPanel(cable.home));
+  if (panelFree && mine.some((cable) => /\block power supply\b|\bLPS\b/i.test(cable.home ?? ""))) return true;
   // Otherwise only on a door whose own Device is the controller: some cable of the detail ends on the Device itself (homePart).
   const wiring = typical.wiring?.cables ?? [];
   if (!wiring.some((cable) => !!(cable as { homePart?: string }).homePart)) return false;

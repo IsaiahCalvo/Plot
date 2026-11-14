@@ -34,6 +34,8 @@ export const RADIO_REACH: { readonly [product: string]: RadioReach } = {
   // ENGAGE GWE Gateway data sheet 110842: 30 ft with obstructions, 100 ft line of sight.
   "Schlage GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842: 30 ft through normal walls" },
   "Allegion GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842: 30 ft through normal walls" },
+  // Verkada WH32 in hub mode for AL54 locks (AL54 End-to-End Setup Guide: up to 150 ft in a typical building; Plumsted, hub job 75).
+  "Verkada WH32": { role: "gateway", kind: "circle", reachFt: 150, source: "Verkada AL54 End-to-End Setup Guide: 150 ft in a typical building" },
   // Aperio AH30 communication hub: "max. 25 m" to the locks.
   "Assa Abloy AH30": { role: "gateway", kind: "circle", reachFt: Math.round(25 * FT_PER_M), source: "Assa Abloy Aperio AH30 data sheet: 25 m" },
   // airFiber 60 LR tech specs (techspecs.ui.com): 1.6° at 3 dB, 12+ km.

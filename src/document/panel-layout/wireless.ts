@@ -27,8 +27,8 @@ import type { Sheet } from "../sheet.ts";
  *   a controller; "The AC62 does not support Wireless locks."
  */
 
-/** A wireless lock line: AD (900 MHz, on a PIM) or ENGAGE (Bluetooth, on a GWE). */
-export type LockLine = "ad" | "engage";
+/** A wireless lock line: AD (900 MHz, on a PIM), ENGAGE (Bluetooth, on a GWE) or Verkada vLink (915 MHz, AL54 on a WH32). */
+export type LockLine = "ad" | "engage" | "vlink";
 
 /** One gateway product: what it is called, how many locks it serves, and how far it reaches. */
 export interface GatewayProduct {
@@ -58,8 +58,11 @@ const PIM400_GATEWAY: GatewayProduct = { model: "PIM400-485", name: "Schlage PIM
  */
 const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage PIM400-1501", type: "", line: "ad", locks: 16, reachFt: 200, source: "Schlage PIM400 data sheets", ownController: true };
 const GWE_GATEWAY: GatewayProduct = { model: "GWE", name: "Schlage ENGAGE GWE", type: "M10", line: "engage", locks: 5, reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842", mA24: 100 };
+/** Verkada WH32 in hub mode for AL54 locks (AL54 End-to-End Setup Guide: 16 locks a hub, 150 ft; Plumsted, hub job 75). */
+const WH32_GATEWAY: GatewayProduct = { model: "WH32", name: "Verkada WH32", type: "M16", line: "vlink", locks: 16, reachFt: 150, source: "Verkada AL54 End-to-End Setup Guide" };
 /** Every gateway Plot knows, and the words that name it on a Typical's part. */
 const GATEWAYS: readonly (readonly [RegExp, GatewayProduct])[] = [
+  [/\bWH32\b/i, WH32_GATEWAY],
   [/PIM400-?1501/i, PIM1501_GATEWAY],
   [/PIM400/i, PIM400_GATEWAY],
   [/\bGWE\b|ENGAGE Gateway/i, GWE_GATEWAY],
@@ -159,6 +162,7 @@ export function lockLineOf(spec: TypicalSpec | undefined): LockLine | null {
   // Model words are capitals (LEB, NDEB, LEMS): "Lever" is not an LE.
   if ((/ENGAGE|Bluetooth/i.test(text) || /\b(LE|NDE)B?[A-Z]{0,3}\b/.test(text)) && !/\bAD-?\d00/i.test(text)) return "engage";
   if (/\bAD-?\d00|\bAD Series|900 MHz/i.test(text)) return "ad";
+  if (/\bAL54\b|vLink/i.test(text)) return "vlink";
   return null;
 }
 
@@ -169,7 +173,7 @@ export function isGatewaySpec(spec: TypicalSpec | undefined): boolean {
 
 /** "Schlage GWE (Type M10)" for the gateway this lock line needs, for the "No gateway" check. */
 export function gatewayForLine(line: LockLine | null): GatewayProduct | null {
-  return line === "ad" ? PIM400_GATEWAY : line === "engage" ? GWE_GATEWAY : null;
+  return line === "ad" ? PIM400_GATEWAY : line === "engage" ? GWE_GATEWAY : line === "vlink" ? WH32_GATEWAY : null;
 }
 
 /** "the PIM400-485" or "the gateway" for a door that lands a gateway, for messages. */
