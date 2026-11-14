@@ -1,0 +1,54 @@
+// ClickUp rebuild gaps, Nov 14: Midland Park alarm (hub job 110 gaps 1, 2) and Beaufort vape sensors (job 111 gaps 1, 3).
+import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { runCommand } from "../src/agent/commands.ts";
+
+async function inJob(run: (ok: (...argv: string[]) => Promise<any>) => Promise<void>) {
+  const root = mkdtempSync(path.join(tmpdir(), "plot-110-"));
+  try {
+    const ok = async (...argv: string[]): Promise<any> => {
+      const reply = await runCommand(root, argv);
+      if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await ok("job", "new", "N", "--name", "N");
+    await ok("closet", "add", "N", "--floor", "1");
+    await run(ok);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const bomText = async (ok: (...argv: string[]) => Promise<any>): Promise<string> => JSON.stringify(await ok("schedule", "show", "N", "bom"));
+
+describe("hub jobs 110 and 111", () => {
+  it("takes a part row off with qty 0 and gives a swapped license its own words", async () => {
+    await inJob(async (ok) => {
+      await ok("device", "add", "N", "--block", "BP");
+      expect(await bomText(ok)).toContain("ACC-CEL-LTE-2");
+      await ok("typical", "edit", "N", "I1", "--patch", JSON.stringify({ parts: [{ key: 3, qty: 0 }] }));
+      const shown = JSON.stringify(await ok("typical", "show", "N", "I1"));
+      expect(shown).toContain("(not used)");
+      await ok("schedule", "licenses", "N", "--part", "LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP");
+      const bom = await bomText(ok);
+      expect(bom).not.toMatch(/"Part Number":"ACC-CEL-LTE-2"/);
+      expect(bom).toContain("Verkada 3-Year Basic Video Alarms License");
+      expect(bom).not.toContain("Advanced Video Alarms");
+      expect(bom).not.toContain("LIC-BX-CEL");
+    });
+  });
+
+  it("licenses each SV sensor and lists none of the owner's UPS or PDU", async () => {
+    await inJob(async (ok) => {
+      await ok("block", "add", "N", "--name", "ES", "--figure", "equipment", "--category", "Sensors", "--typical", "M5");
+      await ok("device", "add", "N", "--block", "ES");
+      await ok("device", "add", "N", "--block", "ES");
+      const bom = await bomText(ok);
+      expect(bom).toMatch(/LIC-SV-3Y-CAP","Qty":"2"/);
+      expect(bom).not.toContain("Smart-UPS");
+      expect(bom).not.toContain("Rack PDU");
+    });
+  });
+});

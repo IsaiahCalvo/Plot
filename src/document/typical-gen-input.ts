@@ -35,7 +35,7 @@ function keyWords(part: TypicalPart): string {
   const number = part.partNumber.trim();
   const ends = number && description.toLowerCase().endsWith(number.toLowerCase());
   const words = [led ? "" : maker, description, ends ? "" : number].filter(Boolean).join(", ");
-  return partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;
+  return partQty(part) === 0 ? `${words} (not used)` : partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;
 }
 
 function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, typical: Typical): PartSpec[] {

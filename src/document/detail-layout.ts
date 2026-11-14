@@ -94,7 +94,7 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
     add("Parts", true);
     for (const part of typical.parts) {
       const product = [part.maker, part.partNumber].filter(Boolean).join(", ");
-      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}`);
+      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}${partQty(part) === 0 ? " (not used)" : ""}`);
     }
   }
   const op = typical.operation;

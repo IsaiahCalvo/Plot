@@ -90,6 +90,9 @@ export type TypicalPart = {
 
 /** A part row's count per Device: a whole number of 2 or more, else one. */
 export function partQty(part: Pick<TypicalPart, "qty">): number {
+  // Qty 0 takes a row off this job (Midland Park, hub job 110 gap 1: the cellular communicator stayed bought): the
+  // drawing keeps its bubble, the list says "not used", and nothing is bought.
+  if (part.qty === 0) return 0;
   return typeof part.qty === "number" && Number.isInteger(part.qty) && part.qty >= 2 ? part.qty : 1;
 }
 

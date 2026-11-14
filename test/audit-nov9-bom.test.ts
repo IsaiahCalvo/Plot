@@ -61,9 +61,8 @@ describe("Nov 9 audit: closet and BOM parts", { timeout: 240000 }, () => {
     expect(has(JOB, "Head End", /Patch Panel|Cable Manager/).every((row) => !/by others/.test(row))).toBe(true);
     expect(has(JOB, "Head End", /Patch Panel/).length).toBe(1);
     await ok("closet", "wall", JOB, "MDF", "--network", "others", "--rack", "existing");
-    const theirs = has(JOB, "Head End", /Patch Panel|Cable Manager/);
-    expect(theirs.length).toBe(2);
-    expect(theirs.every((row) => /\(by others\)/.test(row))).toBe(true);
+    // The owner's panel and manager in the owner's rack are nothing EDC buys: not listed (hub jobs 107, 111).
+    expect(has(JOB, "Head End", /Patch Panel|Cable Manager/).length).toBe(0);
   });
 
   it("licenses the CR63-E, and buys one alarm-video license a site", async () => {

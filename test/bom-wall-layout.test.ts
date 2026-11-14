@@ -22,7 +22,9 @@ function job(): PlotDocument {
 describe("the BOM's Head End follows the wall layout", () => {
   it("lists the rack, cable manager, patch panel, switch, PDU and UPS, each by others or not as the layout says", () => {
     const rows = headEnd(job());
-    for (const words of ["RACK-1-01|Network|", "Cable Manager|Network|2RU Horizontal Cable Manager|Panduit|NM2|1", "PP-1|Network|", "SW-MDF|Network|", "PDU-1|Network|", "UPS-1|Network|"]) expect(rows.some((row) => row.startsWith(words))).toBe(true);
+    for (const words of ["RACK-1-01|Network|", "Cable Manager|Network|2RU Horizontal Cable Manager|Panduit|NM2|1", "PP-1|Network|", "SW-MDF|Network|"]) expect(rows.some((row) => row.startsWith(words))).toBe(true);
+    // The owner's network (the default) brings the owner's PDU and UPS: nothing EDC buys, so not listed (hub jobs 107, 111).
+    for (const words of ["PDU-1|", "UPS-1|"]) expect(rows.some((row) => row.startsWith(words))).toBe(false);
   });
 
   it("buys an added lock supply with its two 12 V batteries", () => {

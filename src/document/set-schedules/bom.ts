@@ -378,7 +378,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
       // An existing part stays on site: nothing to buy (River Edge 4).
-      if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description)) continue;
+      if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
       // Camera)") is drawn and keyed, but the other row buys it (Wildwood, hub job 71: it printed a TBD row).
       if (/\(included with\b/i.test(part.description)) continue;
@@ -597,6 +597,7 @@ const EXISTING_ROW = /(?:^|,\s*|\(\s*)existing\b/i;
 /** The wall layout's boxes the BOM buys from it; the rest are panels, heads and Devices counted elsewhere. */
 /** The closet's NVR once it names a model (gear set ... --model): Plot's own stand-in has none, so buys nothing (job 70 gap 8). */
 const recorderNamed = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "nvr" && box.partNumber.trim() !== "";
+const OWNERS_NETWORK_GEAR = new Set<string>(["patchPanel", "cableManager", "pdu", "ups"]);
 const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "gateway", "lockPower"]);
 const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR" };
 const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video" };
@@ -695,6 +696,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const boxes = [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
     for (const box of boxes) {
       if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
+      // A closet whose network is the owner's lists only its switch: the patch panel, cable manager, PDU and UPS Plot
+      // drew for it are the owner's too and nothing EDC buys (Beaufort, hub job 111 gap 3; New Hanover, job 107 gap 5).
+      if (box.byOthers && !box.added && g.closet.setting.network === "others" && OWNERS_NETWORK_GEAR.has(box.kind)) continue;
       laidOut.add(g.closet.key);
       const description = box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);

@@ -1,6 +1,6 @@
 import type { Device } from "../device.ts";
 import { licenseYearsOf, type LicenseYears } from "./license-years.ts";
-import { typicalCode } from "../typicals.ts";
+import { partQty, typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -38,6 +38,10 @@ const LIC = {
   door: { part: "LIC-AC-3Y-CAP", description: "Verkada 3-Year Door License, Capacity Increase" },
   intercom: { part: "LIC-TD-3Y-CAP", description: "Verkada 3-Year Intercom License, Capacity Increase" },
   alarms: { part: "LIC-BX-MA-3Y-CAP", description: "Verkada 3-Year Advanced Video Alarms License" },
+  // The Basic tier, picked by hand on an estimate (`schedule licenses --part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP`, Midland Park gap 2).
+  basicAlarms: { part: "LIC-BX-MB-3Y-CAP", description: "Verkada 3-Year Basic Video Alarms License" },
+  // An SV environmental sensor (vape, air quality): one license each (Beaufort, hub job 111 gap 1).
+  sensor: { part: "LIC-SV-3Y-CAP", description: "Verkada 3-Year Environmental Sensor License, Capacity Increase" },
   desk: { part: "LIC-TX-3Y-CAP", description: "Verkada 3-Year Desk Station License, Capacity Increase" },
   cellular: { part: "LIC-BX-CEL-3Y-CAP", description: "Verkada 3-Year Cellular Backup License for BP32 or ACC-CEL-LTE-2, Capacity Increase" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
@@ -63,8 +67,18 @@ export function partLicense(partNumber: string): License | null {
   if (/^C[BDFMPR]\d/.test(part)) return LIC.camera;
   if (/^TD\d/.test(part)) return LIC.intercom;
   if (/^BP\d/.test(part)) return LIC.alarms;
+  if (/^SV\d/.test(part)) return LIC.sensor;
   if (part === "ACC-CEL-LTE-2") return LIC.cellular;
   return null;
+}
+
+/** The words of a license part Plot knows, at the term its part number says (LIC-BX-MB-5Y-CAP: "5-Year Basic"). */
+function licenseNamed(partNumber: string): string | undefined {
+  const part = partNumber.trim().toUpperCase();
+  const years = /-(\d+)Y-/.exec(part)?.[1];
+  const base = part.replace(/-\d+Y-/, "-3Y-");
+  const hit = (Object.values(LIC) as License[]).find((license) => license.part === base);
+  return hit ? hit.description.replace(/\b3-Year\b/, `${years ?? 3}-Year`) : undefined;
 }
 
 const isVerkada = (maker: string) => maker.trim().toLowerCase() === "verkada";
@@ -146,7 +160,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     const code = typicalCode(typical);
     const system = typicalSystem(typical);
-    const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers);
+    const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers && partQty(part) > 0);
     const found = verkada.flatMap((part) => partLicense(part.partNumber) ?? []);
     for (const license of new Set(found)) add(forTerm(license, years), device, code, system);
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
@@ -175,6 +189,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       const edit = edits[line.part];
       if (!edit) return [line];
       if (edit.qty === 0) return [];
-      return [{ ...line, ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part ? { part: edit.part } : {}) }];
+      // A part he swapped in takes its own words when Plot knows it: the Basic tier printed "Advanced" (Midland Park gap 2).
+      const known = edit.part ? licenseNamed(edit.part) : undefined;
+      return [{ ...line, ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part ? { part: edit.part } : {}), ...(known ? { description: known } : {}) }];
     });
 }
