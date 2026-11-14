@@ -1,3 +1,4 @@
+import { rs485Links } from "../riser/riser-rs485.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -485,7 +486,9 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   }
   // The backbones' cables are pulled too: the riser prints "(2) N1", so the Bill of Materials buys them (bughunt 20).
   const backbone = new Map<string, number>();
-  for (const line of closetPlanOf(host as unknown as ClosetSource).backbones) {
+  const plan = closetPlanOf(host as unknown as ClosetSource);
+  // A controller's RS-485 to its subpanels in another closet is bought with the access control (Mountain Lakes HS gap 2).
+  for (const line of [...plan.backbones, ...rs485Links(host as never, plan)]) {
     // The owner's backbone already in place: nothing to buy (S21-6).
     if (line.existing) continue;
     for (const item of line.cables) {
@@ -496,7 +499,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const entry = codes.get(code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
       entry.runs += item.count;
       // A backbone ties closets together: the network's.
-      entry.systems.add("Network");
+      entry.systems.add(line.rs485 ? "Access Control" : "Network");
       // No length typed: the leg Plot measures for the door cables on it, with slack (bughunt 36).
       const feet = backboneCableFeet(host, line);
       if (feet !== null) {

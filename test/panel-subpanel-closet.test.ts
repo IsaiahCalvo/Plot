@@ -75,6 +75,18 @@ describe("a subpanel enclosure in another closet", { timeout: 120000 }, () => {
     expect(job.findings.filter((f) => f.panel === "ACP-1-02")).toEqual([]);
   });
 
+  it("puts the RS-485 run on the Cable Schedule and buys it", async () => {
+    const rowsOf = (table: any) => (table.groups ?? [{ rows: table.rows }]).flatMap((g: any) => g.rows ?? []).map((r: any) => r.cells ?? r);
+    const cable = rowsOf(await ok("schedule", "show", JOB, "cable"));
+    const bus = cable.find((r: any) => Object.values(r).some((v) => /RS-485: ACP-1-01 to ACP-1-02/.test(String(v))));
+    expect(bus).toBeTruthy();
+    expect(Object.values(bus)).toContain("G1");
+    const bom = rowsOf(await ok("schedule", "show", JOB, "bom"));
+    const g1 = bom.find((r: any) => Object.values(r)[0] === "G1" || r.Code === "G1" || r["Cable"] === "G1");
+    expect(g1).toBeTruthy();
+    expect(JSON.stringify(g1)).toMatch(/Access Control/);
+  });
+
   it("buys the second enclosure, and none makes it a full panel again", async () => {
     const bom = await ok("schedule", "show", JOB, "bom");
     const box = (bom.groups ?? [{ rows: bom.rows }]).flatMap((g: any) => g.rows ?? []).find((r: any) => r.cells?.["Part Number"] === "Trove2M2");
