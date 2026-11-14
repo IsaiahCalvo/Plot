@@ -105,7 +105,7 @@ function boardFamily(family: string): string {
   return family === "ipro" ? "mercury" : family;
 }
 
-const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
+const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
 
 function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;

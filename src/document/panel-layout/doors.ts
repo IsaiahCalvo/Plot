@@ -71,6 +71,7 @@ export function familyOfModel(model: string): PanelFamily | null {
   if (/\bAC[\s-]?(12|41|42|43|62)\b|VERKADA/.test(m)) return "verkada";
   if (/I-?PRO|MONITORCAST|\bMC-/.test(m)) return "ipro";
   if (/AMAG|M2150|SYMMETRY/.test(m)) return "amag";
+  if (/BRIVO|\bACS[\s-]?6\d{3}\b/.test(m)) return "brivo";
   if (/LP\s?15|MP[\s-]?15|MR\s?5|MERCURY|ALTRONIX|LENEL|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";
   return null;
 }

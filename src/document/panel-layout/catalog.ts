@@ -7,7 +7,7 @@
  * the report lists them for Isaiah to confirm.
  */
 
-export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens";
+export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens" | "brivo";
 
 export const FAMILY_WORDS: Record<PanelFamily, string> = {
   verkada: "Verkada",
@@ -15,6 +15,7 @@ export const FAMILY_WORDS: Record<PanelFamily, string> = {
   amag: "AMAG Symmetry M2150",
   ipro: "i-PRO MonitorCast",
   lens: "LENS",
+  brivo: "Brivo ACS6100",
 };
 
 export interface Product {
@@ -357,6 +358,32 @@ export const LSP_E8M: Enclosure = {
 export const LENS_CABINET: Enclosure = {
   maker: "EDC", description: "LENS Cabinet (to be confirmed)", model: "LENS", h: 30, w: 24, slots: 4, doorSlots: 0, check: true,
 };
+
+/**
+ * Brivo ACS6100 (hub job 128, Bethlehem Township schools). Sources, read 2026-11-14: Alibi Security's listings of
+ * Brivo's B-ACS6100L-E-14DKIT and B-ACS6100R-E-6DSFBD kits (alibisecurity.com), quoting Brivo's sheet: the
+ * B-ACS6000-MBE Ethernet control board runs two readers; each B-ACS6100-DB door board two more; a board has
+ * 6 outputs (two Form C lock relays, wet 350 mA at 12 VDC, four aux) and 8 inputs (2 door position, 2 REX,
+ * 4 aux); boards are 5 x 11.5 in. The regular chassis (17.283 x 15.63 x 4 in) holds the main board and two
+ * door boards (6 readers); the large chassis (27.283 x 15.63 x 4 in) the main board and six (14 readers). Each
+ * chassis has a B-ACS6100-PSB supply board, 12 VDC 4.2 A "for expansion boards and readers only" (its aux 12 V
+ * 250 mA is not for locks), a 19 VDC 50 W transformer and a 12 V 14 Ah battery. So locks take an Altronix lock
+ * supply beside it, as on a Mercury panel. Terminal names and board draw are not on those pages (`check`).
+ */
+const BRIVO_PORT = ["RDR +12V", "RDR GND", "D0", "D1", "LED", "BZR", "DPS", "DPS GND", "REX", "REX GND", "NO", "C", "NC"];
+export const BRIVO_MAIN: Board = {
+  maker: "Brivo", description: "ACS6100 Ethernet Control Board, 2 Readers", model: "B-ACS6000-MBE", h: 5, w: 11.5, d: 1,
+  doors: 2, portWord: "Door", port: BRIVO_PORT, shared: [], readerMa: 250, check: true,
+};
+export const BRIVO_DOOR_BOARD: Board = { ...BRIVO_MAIN, description: "ACS6100 Door Board, 2 Readers", model: "B-ACS6100-DB" };
+export const BRIVO_CHASSIS: Enclosure = { maker: "Brivo", description: "ACS6100 Regular Expansion Chassis", model: "B-ACS6100R-EXP", h: 17.283, w: 15.63, d: 4, slots: 3, doorSlots: 0, check: true };
+export const BRIVO_CHASSIS_LARGE: Enclosure = { maker: "Brivo", description: "ACS6100 Large Expansion Chassis", model: "B-ACS6100L-EXP", h: 27.283, w: 15.63, d: 4, slots: 7, doorSlots: 0 };
+/** The chassis' own supply board: boards and readers only. */
+export const BRIVO_PSB: Supply = {
+  maker: "Brivo", description: "ACS6100 Power Supply Board (boards and readers only), with 19 VDC Transformer", model: "B-ACS6100-PSB", h: 5, w: 6, d: 1.5,
+  amps: 4.2, outputs: 4, outputAmps: 4.2, outputWord: "Output", voltageSetting: "12 VDC", check: true,
+};
+export const BATTERY_14AH: Battery = { maker: "Generic", description: "Battery, 12 V 14 Ah, sealed lead acid (Brivo chassis)", model: "12V 14Ah SLA", h: 3.9, w: 5.9, volts: 12, ah: 14 };
 
 export interface Battery extends Product {
   readonly volts: number;

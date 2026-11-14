@@ -233,7 +233,8 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   ink.balloon(inX(0.5) + 0.18, inY(enc.h) - 0.18, encKey, PT.small);
   // Batteries in the enclosure only when a supply sits inside it; a supply in its own box keeps its own (drawn there).
   // A kit's supply takes the batteries the build gives it (the Trove1 kit's one); an Altronix or LifeSafety supply two.
-  const kitBatteries = build.supplies.every((one) => one.inKit) ? build.batteries.length : 0;
+  // Brivo's chassis supply takes its one 14 Ah (hub job 128), not an Altronix pair.
+  const kitBatteries = build.supplies.every((one) => one.inKit) ? build.batteries.length : build.family === "brivo" ? 1 : 0;
   if (insideCount > 0 && build.batteries.length > 0) key.of(build.batteries[0]!, ` (${kitBatteries || insideCount * 2})`);
   return drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
 }

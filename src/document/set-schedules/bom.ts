@@ -687,7 +687,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // to buy, with its batteries (South River trailer, hub job 116 gap 2: a new AL175ULX printed "by others").
     const newBox = new Set(status === "owner" && !othersPanels.has(tag) ? build.supplies.filter((supply) => supply.role === "lock" && supply.enclosureTag).map((supply) => supply.enclosureTag!) : []);
     const markIn = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P, box: string | undefined): P => (box && newBox.has(box) ? product : mark(product));
-    for (const supply of build.supplies) if (!supply.inKit) add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
+    // A kit's own supply comes with the kit; Brivo's supply board is ordered beside the chassis (hub job 128).
+    for (const supply of build.supplies) if (!supply.inKit || supply.product.maker === "Brivo") add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
     const boxes = batteryBoxes(build);
     build.batteries.forEach((battery, at) => add("Battery", markIn(battery, boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);

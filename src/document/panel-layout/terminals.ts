@@ -38,6 +38,17 @@ function amag(code: string, color: string): string | undefined {
   return map[code]?.[color];
 }
 
+/** Brivo ACS6100 door port words (catalog BRIVO_PORT; names to confirm against Brivo's install guide). */
+function brivo(code: string, color: string): string | undefined {
+  const map: Record<string, Record<string, string>> = {
+    L1: { White: "D0", Green: "D1", Red: "RDR +12V", Black: "RDR GND" },
+    L5: { Red: "RDR +12V", Black: "RDR GND", Green: "D0", White: "D1", Orange: "LED", Brown: "BZR" },
+    L3: { Red: "DPS", Black: "DPS GND", White: "DPS", Green: "DPS GND" },
+    L2: { White: "REX", Green: "REX GND" },
+  };
+  return map[code]?.[color];
+}
+
 /**
  * A typical made for Mercury boards (A1, A2) on a Verkada door port: the
  * port's own words (catalog VERKADA_PORT). Wiegand lands on D0 D1 RLED GLED
@@ -111,6 +122,9 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A door monitor point (E1) on an MR16IN input: each input is a pair of screws with no polarity, so
   // each wire prints its own screw, as the Mercury board inputs do ("Input 3 (1st)", "Input 3 (2nd)").
   if (landing.input && board) return `${port} ${/red|white/i.test(k.color) ? "(1st)" : "(2nd)"}`;
+  // A Brivo door port prints its own words, whatever board a Mercury or Verkada Typical named (hub job 128).
+  const onBrivo = board?.product.maker === "Brivo" ? brivo(cable.code, k.color) : undefined;
+  if (onBrivo) return `${port} ${onBrivo}`;
   const named = cable.homeTerminals?.[k.color];
   if (named && board?.product.model === "AC41") {
     const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));

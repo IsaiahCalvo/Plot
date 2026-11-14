@@ -1,6 +1,6 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -141,14 +141,14 @@ export interface PanelBuild {
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** How many doors past its own a panel is sized for, at most, to keep the boards its doors went out on. */
 const MAX_GROW = 64;
-const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
+const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS", brivo: "Brivo" };
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
   // "OSDP card reader (e.g. HID Signo, Verkada AD34)" names examples, not the maker: A5 is not a Verkada door.
   const named = (words: string) => words.replace(/\(e\.g\.[^)]*\)/gi, "");
   const says = (re: RegExp) => doors.some((door) => door.wiring?.parts.some((part) => re.test(named(`${part.productId} ${part.keyText ?? ""}`))) || re.test(door.typical?.subtitle ?? ""));
-  return says(/verkada/i) ? "verkada" : says(/\bamag\b|m2150/i) ? "amag" : "mercury";
+  return says(/verkada/i) ? "verkada" : says(/\bamag\b|m2150/i) ? "amag" : says(/\bbrivo\b/i) ? "brivo" : "mercury";
 }
 
 /** The lock's home run goes to a lock power supply, not the board. */
@@ -232,6 +232,11 @@ export const MP1502_WORDS = /\bMP[\s-]?1502\b/i;
 
 /** His Model names a one-door controller ("LP1501", "MC-MP1501"; "PIM400-1501" is a gateway, not this). */
 export const LP1501_WORDS = /(^|[^-\w])(MC-)?[LM]P[\s-]?1501\b/i;
+
+/** Brivo ACS6100: the main board's two readers, then a door board for each two more (catalog.ts BRIVO_MAIN). */
+function brivoBoards(count: number): Board[] {
+  return [BRIVO_MAIN, ...Array.from({ length: Math.ceil(Math.max(0, count - BRIVO_MAIN.doors) / BRIVO_DOOR_BOARD.doors) }, () => BRIVO_DOOR_BOARD)];
+}
 
 function mercuryBoards(family: PanelFamily, count: number, model = "", controllers = 1): Board[] {
   const one = LP1501_WORDS.exec(model);
@@ -324,6 +329,8 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
   const locksOf = (product: Supply, min: number, outside: boolean): PlacedSupply[] =>
     Array.from({ length: Math.max(min, lockSupplyCount(dryLocks, product.outputs)) }, (_, i) => ({ tag: `LPS${i + 1}-${sfx}`, product, role: "lock" as const, ...(outside ? { outside, enclosureTag: `LPS-${sfx}${i > 0 ? LETTERS[i] : ""}` } : {}) }));
   if (family === "verkada") return locksOf(ALTRONIX_LOCK, 0, true);
+  // Brivo: the chassis' own supply board runs the boards and readers; locks take an Altronix supply beside it.
+  if (family === "brivo") return [...locksOf(ALTRONIX_LOCK, 0, true), { tag: `DPS1-${sfx}`, product: BRIVO_PSB, role: "board", inKit: true }];
   if (family === "amag") return [{ tag: `CPS1a-${sfx}`, product: cabinet!.psu, role: "board" }, ...locksOf(lsp ? LSP_FPO250 : ALTRONIX_LOCK, 1, true)];
   if (lsp) return [...locksOf(LSP_FPO250, 1, false), { tag: `DPS1-${sfx}`, product: LSP_FPO150, role: "board" }];
   // i-PRO MonitorCast: the Trove2 kit's own lock and board power (South Amboy gap 4); past its eight lock
@@ -362,6 +369,8 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
     return [...own, ...power.flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
   }
   if (family === "lens") return [BATTERY_7AH, BATTERY_7AH];
+  // Brivo: the chassis' 14 Ah first, then two 7 Ah for each Altronix lock supply beside it.
+  if (family === "brivo") return [BATTERY_14AH, ...power.filter((p) => !p.inKit).flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
   // Columbia SEC-J07: one 12 V battery on each AMAG supply, two on each Altronix supply.
   return power.flatMap((p) => (p.product.maker === "AMAG" ? [BATTERY_7AH] : [BATTERY_7AH, BATTERY_7AH]));
 }
@@ -457,13 +466,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const amag = family === "amag" ? amagBuild(count) : null;
     const inputs = Array.from({ length: Math.ceil(monitors.length / MR16IN_INPUTS) }, () => (family === "ipro" ? IPRO_MR16IN : MERCURY_MR16IN));
     const subBoards = sub ? Array.from({ length: Math.ceil(Math.max(0, count) / MERCURY_MR52.doors) }, () => (family === "ipro" ? IPRO_MR52 : MERCURY_MR52)) : null;
-    const boardsFor = family === "verkada" ? null : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
+    const boardsFor = family === "verkada" ? null : family === "brivo" ? brivoBoards(count) : amag ? amag.boards : subBoards ? [...subBoards, ...inputs] : access ? [...mercuryBoards(family, count, panel.model, chains), ...inputs] : [];
     // An i-PRO gateway panel with up to four wired locks and two boards fits the 4-door Trove1 kit, whose ACM4
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
     const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
     const kit = (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = family === "verkada" ? null : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
+    const enclosure = family === "verkada" ? null : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };
