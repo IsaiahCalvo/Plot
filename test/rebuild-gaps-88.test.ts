@@ -61,3 +61,14 @@ describe("Haledon ALPR", () => {
     expect(checkCircuit(EDC_Q10).problems.map((p) => p.text)).toEqual([]);
   });
 });
+
+describe("Precision Textiles (hub job 91)", () => {
+  it("has a TD63 door with no REX and no door contact, A26, that passes the circuit checker (gap 1)", async () => {
+    const { DOOR_VERKADA_TD63_NO_REX } = await import("../src/document/typical-gen/presets/door-verkada-intercom.ts");
+    expect(DOOR_VERKADA_TD63_NO_REX.parts.map((part) => part.kind)).not.toContain("doorContact");
+    expect(DOOR_VERKADA_TD63_NO_REX.parts.some((part) => part.id === "REX")).toBe(false);
+    expect(DOOR_VERKADA_TD63_NO_REX.cables.map((cable) => cable.id).sort()).toEqual(["A1", "E1", "L4"]);
+    expect(checkCircuit(DOOR_VERKADA_TD63_NO_REX).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
+    expect(generateTypical(DOOR_VERKADA_TD63_NO_REX).report.crossings).toBe(0);
+  });
+});
