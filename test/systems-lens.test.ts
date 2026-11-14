@@ -118,8 +118,8 @@ describe("LENS job checks", () => {
     const { checkTypicalSpec } = await import("../src/agent/check.ts");
     const x13 = LENS_TYPICALS.find((spec) => spec.code === "X13")!;
     const x14 = LENS_TYPICALS.find((spec) => spec.code === "X14")!;
-    expect(x13.context.views?.[0]?.caption).toMatch(/Exterior/);
-    expect(x14.context.views?.[0]?.caption).toMatch(/Interior/);
+    expect((x13.context as { views?: { caption?: string }[] }).views?.[0]?.caption).toMatch(/Exterior/);
+    expect((x14.context as { views?: { caption?: string }[] }).views?.[0]?.caption).toMatch(/Interior/);
     for (const spec of [x13, x14]) expect(checkTypicalSpec(spec as never).pass).toBe(true);
   });
 
