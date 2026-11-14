@@ -188,7 +188,10 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
   const at = { deviceId: device.id };
   const block = findBlock(host.stencil, device.blockId);
   const fits = block ? FITS[block.figure] : undefined;
-  if (typical && fits && !fits.includes(typical.kind)) {
+  // A cellular booster's dome antenna drawn with the access point figure is a misc detail by design: the WAP symbol is
+  // the nearest ceiling dome Plot draws (Mantua, hub job 117 gap 2).
+  const dome = block?.figure === "wap" && typical?.kind === "misc" && /antenna|booster|cellular|wilsonpro|\bdas\b|signal/i.test(`${typical.title} ${typical.subtitle}`);
+  if (typical && fits && !fits.includes(typical.kind) && !dome) {
     const what = TYPICAL_KIND_INFO[typical.kind].label.toLowerCase();
     out.push(finding("Wrong Typical", `kind:${device.id}`, `${device.name} is ${FIGURE_WORDS[block!.figure] ?? `a ${block!.name}`}, but Typical ${typicalCode(typical)} is a ${what} detail.`, { ...at, typicalId: typical.id }));
   }
