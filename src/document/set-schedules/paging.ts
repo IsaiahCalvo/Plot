@@ -96,7 +96,7 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
       const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
       return {
         deviceIds: [amp.id],
-        cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : z?.lineVs.length === 1 ? `${z.lineVs[0]} V` : "70 V", String(channel), rating ? String(rating) : "",
+        cells: [amp.name, deviceField(amp, "model") || product?.model || "", `${nyquist ? "Bridged, " : ""}${z?.lineVs.length === 1 ? z.lineVs[0] : 70} V`, String(channel), rating ? String(rating) : "",
           z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), ampPowerText(host, amp)],
       };
     });

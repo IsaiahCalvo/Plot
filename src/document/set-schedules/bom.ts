@@ -5,7 +5,7 @@ import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../dev
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
-import { pagingZones } from "../systems/paging-zones.ts";
+import { headEndAmpUnused, isAmpProduct, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -368,8 +368,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : [[part, allUsers] as const],
     );
-    for (const [typed, partUsers] of rows) {
+    for (const [typed, given] of rows) {
       const part = genericBox(typical, typed);
+      // A head end whose amplifier the AMP Devices replace buys none (hub job 99 gap 1).
+      const partUsers = productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
@@ -397,7 +399,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   for (const entry of parts.values()) if (entry.pole) entry.qty = poleCount(host, [...entry.ids].map((id) => byId.get(id)!));
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
-  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
+  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device), (device) => headEndAmpUnused(host as never, device)));
   const desks = devices.filter((device) => isDeskStation(host, device));
   if (desks.length) {
     const block = blockOf(host, desks[0]!)?.name ?? "DS";

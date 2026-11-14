@@ -9,7 +9,10 @@ import type { Typical } from "../typicals.ts";
  * does each V18 amplifier's own 10U cabinet. In one closet the amplifiers
  * (V18) fill the head end's spare space first, then pair up two to a
  * cabinet, so the Bill of Materials buys only the cabinets they fill.
- * Amplifiers with no closet each keep their own cabinet.
+ * Amplifiers with no closet each keep their own cabinet, unless the head end
+ * has no closet either: then they ride in its cabinet (Schroth School, hub job
+ * 99: the head end was on no plan). A head end whose own amplifier the AMP
+ * Devices replace holds two of them, its amplifier's space and the spare.
  */
 
 /** The 10U cabinet both V17 and V18 list. */
@@ -22,26 +25,29 @@ const PER_AMP_CABINET = 2;
 type Host = { readonly devices: readonly Device[] };
 
 /** How many V18 cabinets the job need not buy. */
-export function sharedAmpCabinets(host: Host, devices: readonly Device[], typicalOf: (device: Device) => Typical | null): number {
+export function sharedAmpCabinets(host: Host, devices: readonly Device[], typicalOf: (device: Device) => Typical | null, ampUnused: (device: Device) => boolean = () => false): number {
   const code = (device: Device): string => {
     const typical = typicalOf(device);
     return typical ? libraryCodeOf(typical) : "";
   };
   const closetOf = (device: Device): string | null => homeClosetOf(host as unknown as HomeClosetDoc, device)?.closet.id ?? null;
   const amps = new Map<string, number>();
-  const heads = new Set<string>();
+  const heads = new Map<string, number>();
+  const loose: Device[] = [];
   for (const device of devices) {
     const which = code(device);
     if (which !== "V17" && which !== "V18") continue;
-    const closet = closetOf(device);
-    if (!closet) continue;
-    if (which === "V17") heads.add(closet);
-    else amps.set(closet, (amps.get(closet) ?? 0) + 1);
+    const closet = closetOf(device) ?? "";
+    if (which === "V17") heads.set(closet, (heads.get(closet) ?? 0) + SPARE_IN_HEAD + (ampUnused(device) ? 1 : 0));
+    else if (closet) amps.set(closet, (amps.get(closet) ?? 0) + 1);
+    else loose.push(device);
   }
+  // Amplifiers on no closet ride a head end on no closet; with none, each keeps its own cabinet.
+  if (heads.has("") && loose.length > 0) amps.set("", loose.length);
   let saved = 0;
   for (const [closet, count] of amps) {
-    const ride = Math.min(count, heads.has(closet) ? SPARE_IN_HEAD : 0);
-    const own = Math.ceil((count - ride) / PER_AMP_CABINET);
+    const ride = Math.min(count, heads.get(closet) ?? 0);
+    const own = closet ? Math.ceil((count - ride) / PER_AMP_CABINET) : count - ride;
     saved += count - own;
   }
   return saved;
