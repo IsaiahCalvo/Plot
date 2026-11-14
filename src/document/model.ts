@@ -520,6 +520,11 @@ export type PlotDocument = {
   readonly printPaper?: "ansiB";
   /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
   readonly cableRounding?: "upTenth" | "nearest";
+  /**
+   * How the Cable Schedule lists cable the job reuses (Adelphi gap 10: 1,392 existing rows, 44 pages). Missing: a row
+   * a cable, as new cable. "device": one row per Device for all its reused cables. "off": none, and one line says so.
+   */
+  readonly existingCables?: "device" | "off";
   /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's 3 years. */
   readonly licenseYears?: LicenseYears;
   /**
@@ -612,6 +617,7 @@ export type PlotAction =
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
+  | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
   | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>> }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
@@ -2986,6 +2992,12 @@ function applyActionCore(input: {
       }
       return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setExistingCables": {
+      if (!["each", "device", "off"].includes(action.rows)) throw new PlotDocumentError("Existing cable rows are each, device or off");
+      if ((document.existingCables ?? "each") === action.rows) return document;
+      const { existingCables: _was, ...rest } = document;
+      return { ...rest, ...(action.rows === "each" ? {} : { existingCables: action.rows }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
       if ((document.cableRounding ?? "up") === action.rounding) return document;
@@ -4706,6 +4718,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...parsePhotos(raw.photos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
+    ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
     ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
